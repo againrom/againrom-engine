@@ -6,11 +6,6 @@ func (p *groupRouteProfile) runsGroupOrder(sub int32) bool {
 	return groupOrderSupported(sub) || p.dwells && sub == subCommandDwell
 }
 
-// runsGroupArm reports whether the game's group command table runs in.
-func (p *gameProfile) runsGroupArm(in ScriptInstant) bool {
-	return in.Op == ScriptInstantGroupOrder && p.groupRoute.runsGroupOrder(in.Args[0])
-}
-
 // scriptGuardProgramme is the programme byte a script's Guard or Dwell
 // writes, its own number 1 or 18 in both games (R2-ENGINE-1893).
 func scriptGuardProgramme(sub int32) uint8 {

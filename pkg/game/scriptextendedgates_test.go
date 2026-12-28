@@ -32,8 +32,7 @@ func runsOn(t *testing.T, op scriptprofile.OpID, extended bool) bool {
 
 // The simulation's check and instant gates read the row of an
 // extended-record operation: the extended machine runs every row, the
-// original machine a row marked Original; a test-only row is gated the same
-// way with no other code.
+// original machine a row marked Original. An action also needs a body.
 func TestScriptGatesReadTheExtendedRow(t *testing.T) {
 	check := func(rows []scriptprofile.ExtendedOp) {
 		t.Helper()
@@ -61,7 +60,9 @@ func TestScriptGatesReadTheExtendedRow(t *testing.T) {
 		t.Fatal("the probe opcodes run before their row exists")
 	}
 	scriptprofile.ExtendedOps = append(slices.Clone(scriptprofile.ExtendedOps), probe)
-	check([]scriptprofile.ExtendedOp{probe})
+	if !runsOn(t, probe.Ops[0], true) || runsOn(t, probe.Ops[1], true) {
+		t.Fatal("a probe row admits its check but cannot run an action without a body")
+	}
 }
 
 func TestExtendedOpOriginalFlagGatesCompileDispatchAndTrace(t *testing.T) {
@@ -171,6 +172,37 @@ func TestExtendedOpOriginalFlagGatesCompileDispatchAndTrace(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// Every action row of a game's family has a body, save a no-op or build-time
+// row, and every extended action has its limit word and a body.
+func TestScriptActionRowsHaveHandlers(t *testing.T) {
+	for d := sim.ScriptDialect(0); d.Known(); d++ {
+		runs := func(id uint32) bool {
+			t.Helper()
+			in := sim.ScriptInstant{Op: int32(id)}
+			if in.Op == sim.ScriptInstantGroupOrder {
+				in.Args[0] = sim.OrderGuard
+			}
+			s, err := sim.NewExtendedScript(d, 100, nil, []sim.ScriptInstant{in}, nil)
+			if err != nil {
+				t.Fatalf("dialect %d action %d: %v", d, id, err)
+			}
+			return len(s.Unsupported()) == 0
+		}
+		for _, row := range scriptprofile.OpRows(d.Profile().Ops, false) {
+			if got := runs(row.ID); got != (!row.NoOp && !row.BuildOnly) {
+				t.Errorf("dialect %d action %d (%s) handler=%v", d, row.ID, row.Name, got)
+			}
+		}
+		for _, row := range scriptprofile.ExtendedOps {
+			for _, op := range row.Ops {
+				if !op.Condition && (row.Word == "" || !runs(op.ID)) {
+					t.Errorf("dialect %d action %d (%s) missing limit word or handler", d, op.ID, row.Name)
+				}
+			}
 		}
 	}
 }

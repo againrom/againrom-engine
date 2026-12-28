@@ -124,36 +124,21 @@ func (w *World) groupOrder(cmds []Command, first int, runs *orderRuns) {
 	if !ok {
 		return
 	}
-	if kind == KindGroupRetreat {
-		w.commandRetreat(members)
-		return
-	}
-	ordered := cell{x: cmds[first].X, y: cmds[first].Y}
-	if kind == KindGroupStance && !w.stanceAdmitted(ordered.x) {
-		return
-	}
-	if kind == KindGroupDefend {
-		w.commandDefend(members, EntityID(uint32(ordered.x)))
-		return
-	}
+	commandKinds[kind].executeGroup(w, members, cell{x: cmds[first].X, y: cmds[first].Y})
+}
+
+func (w *World) cancelGroupCasts(members []int) {
 	for _, i := range members {
 		w.cancelScroll(i)
 		w.dropCastApproach(i)
 	}
-	switch kind {
-	case KindGroupMoveTo:
-		w.commandGroup(members, orderMove, ordered)
-		w.walkAtStateOne(members)
-		w.issueGroupDestination(members, ordered)
-	case KindGroupSwarmTo:
-		w.commandGroup(members, orderSwarm2, ordered)
-		w.walkAtStateOne(members)
-		w.issueGroupDestination(members, ordered)
-	case KindGroupStance:
-		w.commandStance(members, ordered.x)
-	case KindGroupPatrolTo:
-		w.commandPatrol(members, ordered)
-	}
+}
+
+func (w *World) commandMarch(members []int, order uint8, ordered cell) {
+	w.cancelGroupCasts(members)
+	w.commandGroup(members, order, ordered)
+	w.walkAtStateOne(members)
+	w.issueGroupDestination(members, ordered)
 }
 
 func isGroupKind(kind uint8) bool { return commandKinds[kind].Group }

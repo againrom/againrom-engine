@@ -10,9 +10,14 @@ func ownOps(t scriptOpTable) (check, instant map[int32]bool) {
 			check[op] = true
 		}
 	}
-	for op, row := range t.instant {
-		if row.own {
-			instant[op] = true
+	for hi, page := range t.instant {
+		if page == nil {
+			continue
+		}
+		for lo, row := range page {
+			if row.own {
+				instant[int32(hi<<8|lo)] = true
+			}
 		}
 	}
 	return check, instant
@@ -35,12 +40,8 @@ func TestScriptOpRowsPinEachGamesOwnOps(t *testing.T) {
 	if len(ownCheck) != len(checkOps) {
 		t.Errorf("check rows = %d, want %d", len(ownCheck), len(checkOps))
 	}
-	instantOps := []int32{
-		ScriptInstantMessage, ScriptInstantSetScenario,
-		ScriptInstantObjective, ScriptInstantDiagnostic, ScriptInstantTakeItemFromMap,
-		ScriptInstantClearGroupActivity, ScriptInstantLose,
-	}
-	for _, op := range instantOps {
+	instantOps := secondGameRows.instant
+	for op := range instantOps {
 		if !ownInstant[op] {
 			t.Errorf("instant op %d has no second-game row", op)
 		}

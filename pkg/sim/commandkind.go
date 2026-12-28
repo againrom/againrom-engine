@@ -43,6 +43,7 @@ type CommandClass struct {
 	Player            CommandPlayer
 	Target            CommandTarget
 	Group             bool
+	executeGroup      func(*World, []int, cell)
 	ListedTarget      bool
 	Page              bool
 	store             commandStore
@@ -84,6 +85,9 @@ var commandKinds = [256]CommandClass{
 	},
 	KindGroupMoveTo: {
 		Known: true, Pending: true, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			w.commandMarch(members, orderMove, at)
+		},
 	},
 	KindAttack: {
 		Known: true, Pending: true, Target: CommandTargetActor, ListedTarget: true,
@@ -99,12 +103,25 @@ var commandKinds = [256]CommandClass{
 	},
 	KindGroupStance: {
 		Known: true, Pending: true, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			if w.stanceAdmitted(at.x) {
+				w.cancelGroupCasts(members)
+				w.commandStance(members, at.x)
+			}
+		},
 	},
 	KindGroupPatrolTo: {
 		Known: true, Pending: true, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			w.cancelGroupCasts(members)
+			w.commandPatrol(members, at)
+		},
 	},
 	KindGroupSwarmTo: {
 		Known: true, Pending: true, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			w.commandMarch(members, orderSwarm2, at)
+		},
 	},
 	KindUnequip: {
 		Known: true, Pending: true, ChangesInventory: true, ChangesWorn: true,
@@ -133,9 +150,15 @@ var commandKinds = [256]CommandClass{
 	},
 	KindGroupDefend: {
 		Known: true, Pending: true, Target: CommandTargetActor, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			w.commandDefend(members, EntityID(uint32(at.x)))
+		},
 	},
 	KindGroupRetreat: {
 		Known: true, Pending: true, Player: CommandPlayerAlways, Group: true, PickupPredecessor: true,
+		executeGroup: func(w *World, members []int, at cell) {
+			w.commandRetreat(members)
+		},
 	},
 	KindUsePotion: {
 		Known: true, Pending: true, CarriedItem: CommandItemX, ChangesInventory: true,

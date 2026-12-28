@@ -242,12 +242,6 @@ const (
 	propertyAbsorption int32 = 16
 )
 
-// scriptCheckSupported and scriptInstantSupported are the two tables that decide
-// what this build can evaluate. They are the ONLY place either answer is given,
-// so the compile-time report and the runtime dispatch cannot come to disagree
-// about which arms exist — a switch with a silent default is exactly how an
-// unimplemented arm becomes an evaluated-false one. An operation only the
-// extended record runs is answered by its row of scriptprofile.ExtendedOps.
 func scriptCheckSupported(op int32) bool {
 	switch op {
 	case ScriptCheckGroupCount,
@@ -265,30 +259,8 @@ func scriptCheckSupported(op int32) bool {
 	return scriptprofile.ExtendedRuns(true, uint32(op), false)
 }
 
-// scriptInstantSupported takes the WHOLE instant, not the bare opcode:
-// opcode 6 is a second dispatch, so whether this build runs a given node is
-// a property of (Op, Args[0]) and not of Op alone. Every other opcode's
-// answer is unchanged and reads only Op, exactly as before.
 func scriptInstantSupported(in ScriptInstant) bool {
-	switch in.Op {
-	case ScriptInstantCounter,
-		ScriptInstantMessage,
-		ScriptInstantSetVariable, ScriptInstantWin, ScriptInstantLose,
-		ScriptInstantIncVariable, ScriptInstantRelation, ScriptInstantGiveUnit,
-		ScriptInstantGiveGroup, ScriptInstantGiveMoney, ScriptInstantGiveAll,
-		ScriptInstantAddItem, ScriptInstantTakeItem, ScriptInstantMoveItem,
-		ScriptInstantTakeOffMap, ScriptInstantReturnToMap, ScriptInstantSwapOnMap,
-		ScriptInstantGroupOffMap, ScriptInstantGroupOnMap,
-		ScriptInstantCastAtCell, ScriptInstantCastAtUnit, ScriptInstantCellEffectAge,
-		ScriptInstantFormation, ScriptInstantDropAll, ScriptInstantCellTail,
-		ScriptInstantUnitEffectAge, ScriptInstantProperty, ScriptInstantStructField,
-		ScriptInstantUndying, ScriptInstantObjective,
-		ScriptInstantRelocateUnit, ScriptInstantOutpostCountdown:
-		return true
-	case ScriptInstantGroupOrder:
-		return groupOrderSupported(in.Args[0])
-	}
-	return scriptprofile.ExtendedRuns(false, uint32(in.Op), false)
+	return firstGameOps.instant.at(in.Op).runs(in, scriptMachine{}, groupRouteProfile{})
 }
 
 // groupOrderSupported is opcode 6's own sub-table (SC-2, 1148): true for the
@@ -759,10 +731,6 @@ func (m scriptMachine) supportsCheck(op int32) bool {
 	return scriptCheckSupported(op) || scriptprofile.ExtendedRuns(true, uint32(op), m.extended)
 }
 
-func (m scriptMachine) supportsInstant(in ScriptInstant) bool {
-	return scriptInstantSupported(in) || scriptprofile.ExtendedRuns(false, uint32(in.Op), m.extended)
-}
-
 // Extended reports whether s runs on the extended machine.
 func (s *Script) Extended() bool { return s != nil && s.machine.extended }
 
@@ -857,7 +825,7 @@ func newScriptOn(dialect ScriptDialect, m scriptMachine, checks []ScriptCheck, i
 		poisoned[cp[i].Register] = true
 	}
 	for i := range ip {
-		if m.supportsInstant(ip[i]) || ops.instant[ip[i].Op].own || profile.runsGroupArm(ip[i]) {
+		if ops.instant.at(ip[i].Op).runs(ip[i], m, profile.groupRoute) {
 			continue
 		}
 		g := ScriptGap{Kind: ScriptGapInstant, Op: ip[i].Op, Index: int32(i)}
@@ -1181,7 +1149,7 @@ func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
 		if k != ScriptNone {
 			n.Actions++
 			in := w.script.instants[k]
-			n.Instants = append(n.Instants, InstantTrace{Index: k, Op: in.Op, Bad: !w.runsInstant(in)})
+			n.Instants = append(n.Instants, InstantTrace{Index: k, Op: in.Op, Bad: !w.scriptInstantRuns(in)})
 		}
 	}
 	obs.recordTriggerTrace(n)
@@ -1873,19 +1841,44 @@ func (w *World) runInstant(in ScriptInstant) {
 }
 
 func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
-	if op := w.game.scriptOps.instant[in.Op]; op.arm != nil && w.runsInstant(in) {
+	if op := w.game.scriptOps.instant.at(in.Op); op.runs(in, w.scriptMachine(), w.game.groupRoute) {
 		op.arm(w, in, obs)
 	}
 }
 
-// runsInstant reports whether the game has an arm for the instant's type.
-func (w *World) runsInstant(in ScriptInstant) bool {
-	return w.ownInstant(in) || w.scriptMachine().supportsInstant(in) || w.game.runsGroupArm(in)
-}
-
 // ownInstant reports whether the instant's arm is the game's own, not the
 // body both games share.
-func (w *World) ownInstant(in ScriptInstant) bool { return w.game.scriptOps.instant[in.Op].own }
+func (w *World) ownInstant(in ScriptInstant) bool { return w.game.scriptOps.instant.at(in.Op).own }
+
+var extendedActions = scriptprofile.ExtendedArms[instantArm]{
+	Message:   runMessageInstant,
+	UnitOrder: groupOrderInstantArm,
+	SetGlobal: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5108: wraps as a register does
+		w.setGlobal(in.Args[0], in.Args[1])
+	},
+	AddGlobal: func(w *World, in ScriptInstant, obs *castObs) {
+		w.setGlobal(in.Args[0], w.globalAt(in.Args[0])+in.Args[1])
+	},
+	GiveFolder: func(w *World, in ScriptInstant, obs *castObs) {
+		w.giveDocumentFolder(in, obs)
+	},
+	AddEntry: func(w *World, in ScriptInstant, obs *castObs) {
+		w.addDocumentEntry(in.Args[0], in.Args[1])
+	},
+	Undress: func(w *World, in ScriptInstant, obs *castObs) {
+		if i := indexOfEntity(w.entities, in.Unit); in.HasUnit && i >= 0 {
+			w.undress(i)
+		}
+	},
+	MissionDoll: func(w *World, in ScriptInstant, obs *castObs) {
+		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
+			w.setMissionDoll(in.Unit, in.Args[0])
+		}
+	},
+	Teleport: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5200: to the nearest free cell when the target is taken
+		w.teleportCellOccupants(in.Args[0], in.Args[1], in.Args[2], in.Args[3], obs)
+	},
+}
 
 // sharedInstantOps are the instant op bodies both games share, one row
 // per opcode. A game's own rows replace them in its op table
@@ -1898,35 +1891,11 @@ var sharedInstantOps = map[int32]instantArm{
 		w.setRegisterAt(r, w.registerAt(r)+1)
 	},
 
-	ScriptInstantMessage: runMessageInstant,
-
 	ScriptInstantSetVariable: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setRegisterAt(in.Args[0], in.Args[1])
 	},
 	ScriptInstantIncVariable: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setRegisterAt(in.Args[0], w.registerAt(in.Args[0])+1)
-	},
-	scriptprofile.SetGlobalOp: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5108: wraps as a register does
-		w.setGlobal(in.Args[0], in.Args[1])
-	},
-	scriptprofile.AddGlobalOp: func(w *World, in ScriptInstant, obs *castObs) {
-		w.setGlobal(in.Args[0], w.globalAt(in.Args[0])+in.Args[1])
-	},
-	scriptprofile.GiveFolderOp: func(w *World, in ScriptInstant, obs *castObs) {
-		w.giveDocumentFolder(in, obs)
-	},
-	scriptprofile.AddEntryOp: func(w *World, in ScriptInstant, obs *castObs) {
-		w.addDocumentEntry(in.Args[0], in.Args[1])
-	},
-	scriptprofile.UndressOp: func(w *World, in ScriptInstant, obs *castObs) {
-		if i := indexOfEntity(w.entities, in.Unit); in.HasUnit && i >= 0 {
-			w.undress(i)
-		}
-	},
-	scriptprofile.MissionDollOp: func(w *World, in ScriptInstant, obs *castObs) {
-		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
-			w.setMissionDoll(in.Unit, in.Args[0])
-		}
 	},
 	ScriptInstantWin: func(w *World, in ScriptInstant, obs *castObs) {
 		w.won++
@@ -2232,8 +2201,7 @@ var sharedInstantOps = map[int32]instantArm{
 		}
 	},
 
-	ScriptInstantGroupOrder:   groupOrderInstantArm,
-	scriptprofile.UnitOrderOp: groupOrderInstantArm,
+	ScriptInstantGroupOrder: groupOrderInstantArm,
 
 	// THE THREE SPELL ARMS (0165). The two cast arms only APPEND a pending
 	// record: nothing is cast here, because the decoded machine appends a
@@ -2313,10 +2281,6 @@ var sharedInstantOps = map[int32]instantArm{
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.setUndying(i, in.Args[0] != 0)
 		}
-	},
-
-	scriptprofile.TeleportCellOp: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5200: to the nearest free cell when the target is taken
-		w.teleportCellOccupants(in.Args[0], in.Args[1], in.Args[2], in.Args[3], obs)
 	},
 
 	ScriptInstantStructField: func(w *World, in ScriptInstant, obs *castObs) {
@@ -3115,5 +3079,5 @@ func (w *World) scriptMachine() scriptMachine {
 
 // scriptInstantRuns reports whether w's machine and game run the instant.
 func (w *World) scriptInstantRuns(in ScriptInstant) bool {
-	return w.scriptMachine().supportsInstant(in) || w.game.scriptOps.instant[in.Op].own || w.game.runsGroupArm(in)
+	return w.game.scriptOps.instant.at(in.Op).runs(in, w.scriptMachine(), w.game.groupRoute)
 }

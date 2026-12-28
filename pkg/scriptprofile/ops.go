@@ -59,6 +59,8 @@ type Op struct {
 	Word      string
 	Decoded   bool
 	Offered   bool
+	NoOp      bool
+	BuildOnly bool
 	Again     bool
 	Register  bool
 	Shape     Shape
@@ -771,7 +773,7 @@ var firstActions = []Op{
 		Presets: []WizardPreset{{Order: 29, Word: "editor.wizard.a.action7", Fields: map[string]string{"value": "value"}}}},
 	{ID: 8, Name: "Increment variable", Word: "editor.action.op8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable")), // TRIG-ACT-004
 		Presets: []WizardPreset{{Order: 15, Word: "editor.wizard.a.addvar", Fields: map[string]string{"variable": "variable"}}}},
-	{ID: 9, Name: "No-op arm", Word: "editor.action.op9", Decoded: true, Signature: sig()}, // TRIG-ACT-004, a dead arm
+	{ID: 9, Name: "No-op arm", NoOp: true, Word: "editor.action.op9", Decoded: true, Signature: sig()}, // TRIG-ACT-004, a dead arm
 	{ID: 10, Name: "Set relation", Word: "editor.action.op10", Decoded: true, Offered: true, Signature: sig(number("player"), number("player2"), number("value")), // TRIG-DIPLO-019
 		Presets: []WizardPreset{{Order: 14, Hint: "editor.wizard.a.relation.hint", Fields: map[string]string{"player": "player", "player2": "player2", "value": "relation"}}}},
 	moveItemActionRow(OpsFirst), // TRIG-XFERITEM-039
@@ -817,9 +819,9 @@ var firstActions = []Op{
 	{ID: 34, Name: "Set unit field", Word: "editor.action.op34", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector"), number("value")), // TRIG-PROPERTY-036
 		Presets: []WizardPreset{{Order: 23, Word: "editor.wizard.a.property", Fields: map[string]string{"selector": "property", "value": "value"}}}},
 	objectiveRow(OpsFirst),
-	{ID: constantOp, Name: "Drop location (build time)", Word: "editor.action.op65538", Decoded: true, Offered: true, Signature: sig(cell("cell")), CopyRefused: "editor.trigger.copydropzone", // TRIG-DROP-013
+	{ID: constantOp, Name: "Drop location (build time)", BuildOnly: true, Word: "editor.action.op65538", Decoded: true, Offered: true, Signature: sig(cell("cell")), CopyRefused: "editor.trigger.copydropzone", // TRIG-DROP-013
 		Presets: []WizardPreset{{Order: 12, Word: "editor.wizard.a.drop", SubjectWord: "editor.wizard.s.mission"}}},
-	{ID: formOp, Name: "Object form (build time)", Offered: true},
+	{ID: formOp, Name: "Object form (build time)", BuildOnly: true, Offered: true},
 	{ID: undying, Name: "Set undying (Againrom)", Word: "editor.action.op16640", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("undying"))}, // DIV-4009
 	setGlobalRow(OpsFirst),
 	addGlobalRow(OpsFirst),
@@ -930,7 +932,7 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 7, Name: "Set player's formation mode", Word: "editor.second.action.7", Decoded: true, Offered: true, Signature: sig(player("player"), number("mode"))}, // R2-ENGINE-4155
 	{Ops: OpsSecond, ID: 8, Name: "Add 1 to variable", Word: "editor.second.action.8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable")),
 		Presets: []WizardPreset{{Order: 15, Word: "editor.wizard.a.addvar", Fields: map[string]string{"variable": "variable"}}}},
-	{Ops: OpsSecond, ID: 9, Name: "No effect", Word: "editor.second.action.9", Decoded: true},
+	{Ops: OpsSecond, ID: 9, Name: "No effect", NoOp: true, Word: "editor.second.action.9", Decoded: true},
 	{Ops: OpsSecond, ID: 10, Name: "Change relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number("player"), number("player2"), number("value")), // R2-ENGINE-979
 		Presets: []WizardPreset{{Order: 14, Hint: "editor.wizard.a.relation.hint", Fields: map[string]string{"player": "player", "player2": "player2", "value": "relation"}}}},
 	moveItemActionRow(OpsSecond), // R2-ENGINE-1699
@@ -938,8 +940,8 @@ var secondActions = []Op{
 		Presets: []WizardPreset{{Order: 20, Word: "editor.wizard.a.giveitem"}}},
 	{Ops: OpsSecond, ID: 13, Name: "Destroy unit's item", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item), // R2-ENGINE-1747
 		Presets: []WizardPreset{{Order: 19, Word: "editor.wizard.a.takeitem"}}},
-	{Ops: OpsSecond, ID: 14, Name: "No effect on play", Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 14, Name: "No effect on play", NoOp: true, Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", NoOp: true, Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit")), // R2-ENGINE-1743
 		Presets: []WizardPreset{{Order: 8, Word: "editor.wizard.a.unitoff"}}},
 	unitOrderRow(OpsSecond, secondCommandVariants, 8),
@@ -1001,7 +1003,7 @@ var secondActions = []Op{
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the
 	// party placement's drop list (R2-ENGINE-2650).
-	{Ops: OpsSecond, ID: constantOp, Name: "Drop cell", Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
+	{Ops: OpsSecond, ID: constantOp, Name: "Drop cell", BuildOnly: true, Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
 		CopyNamed: true,
 		Presets:   []WizardPreset{{Order: 12, Word: "editor.wizard.a.drop", SubjectWord: "editor.wizard.s.mission"}}},
 }

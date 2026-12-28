@@ -300,19 +300,18 @@ func TestAGroupOrderCollectsByKindAndTag(t *testing.T) {
 func TestEveryGroupKindIsDispatched(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []uint8{KindGroupMoveTo, KindGroupSwarmTo, KindGroupStance, KindGroupPatrolTo} {
-		if !isGroupKind(kind) {
-			t.Fatalf("kind %d is a group kind and isGroupKind refuses it", kind)
+	for id, row := range commandKinds {
+		kind := uint8(id)
+		if isGroupKind(kind) != (row.executeGroup != nil) {
+			t.Fatalf("kind %d group=%v executor=%v", kind, row.Group, row.executeGroup != nil)
+		}
+		if !row.Group {
+			continue
 		}
 		w := engWorld(t, engRel(t), vocabUnit(1, SelfSlot, 5, 5))
-		Step(w, []Command{{Kind: kind, Entity: 1, X: OrderGuard, Y: 7, Group: 1}})
+		Step(w, []Command{{Kind: kind, Entity: 1, Player: SelfSlot, X: OrderGuard, Y: 7, Group: 1}})
 		if w.entities[0].CommandGroup == 0 {
 			t.Fatalf("kind %d was consumed by the group arm and built no command group", kind)
-		}
-	}
-	for _, kind := range []uint8{KindMoveTo, KindKill, KindDamage, KindAttack, KindEquip, KindCast, 10, 200} {
-		if isGroupKind(kind) {
-			t.Fatalf("kind %d is not a group kind and isGroupKind admits it", kind)
 		}
 	}
 }

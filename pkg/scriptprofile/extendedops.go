@@ -38,21 +38,25 @@ const messageOp = 2
 // SendsMessage reports whether instant id is the message action.
 func SendsMessage(id uint32) bool { return id == messageOp }
 
-// OpID is one opcode of an operation, a check (Condition) or an instant.
-type OpID struct {
+// The editor needs only the opcode. The simulation supplies the action bodies.
+type OpID = Opcode[struct{}]
+type ExtendedOp = ExtendedRow[struct{}]
+
+type Opcode[T any] struct {
 	Condition bool
 	ID        uint32
+	Arm       T
 }
 
-// ExtendedOp is one operation only the extended script record runs. Name
+// ExtendedRow is one operation only the extended script record runs. Name
 // keys the row; Ops are its opcodes. Interactive narrows the row to a
 // message node that asks for an interactive dialogue. Held is how many of
 // its nodes the original record holds. Word is the key of the refusal's
 // words, which take the node count where Counted. Original is that
 // Againrom's simulation runs it on a script of the original record too.
-type ExtendedOp struct {
+type ExtendedRow[T any] struct {
 	Name        string
-	Ops         []OpID
+	Ops         []Opcode[T]
 	Interactive bool
 	Held        int
 	Word        string
@@ -62,16 +66,26 @@ type ExtendedOp struct {
 
 // ExtendedOps is the one table of extended-record operations, in the order
 // the editor's refusal names them. A new such operation is one row here.
-var ExtendedOps = []ExtendedOp{
-	{Name: "dialogue", Ops: []OpID{{false, messageOp}}, Interactive: true, Word: "editor.script.limit.dialogue", Counted: true},
-	{Name: "leftcell", Ops: []OpID{{true, UnitLeftCellOp}}, Word: "editor.script.limit.leftcell"},
-	{Name: "global", Ops: []OpID{{true, ReadGlobalOp}, {false, SetGlobalOp}, {false, AddGlobalOp}}, Word: "editor.script.limit.global", Counted: true, Original: true},
-	{Name: "teleport", Ops: []OpID{{false, TeleportCellOp}}, Word: "editor.script.limit.teleport", Counted: true, Original: true},
-	{Name: "documents", Ops: []OpID{{false, GiveFolderOp}, {false, AddEntryOp}, {true, RegisterOpenedOp}, {true, EntryReadOp}}, Word: "editor.script.limit.documents", Counted: true, Original: true},
-	{Name: "unitorder", Ops: []OpID{{false, UnitOrderOp}}, Word: "editor.script.limit.unitorder", Original: true},
-	{Name: "doll", Ops: []OpID{{false, MissionDollOp}}, Word: "editor.script.limit.doll", Counted: true, Original: true},
-	{Name: "heroclass", Ops: []OpID{{true, HeroClassOp}}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
-	{Name: "undress", Ops: []OpID{{false, UndressOp}}, Word: "editor.script.limit.undress", Counted: true, Original: true},
+var ExtendedOps = ExtendedRows(ExtendedArms[struct{}]{})
+
+type ExtendedArms[T any] struct {
+	Message, SetGlobal, AddGlobal, Teleport, GiveFolder, AddEntry, UnitOrder, MissionDoll, Undress T
+}
+
+func ExtendedRows[T any](a ExtendedArms[T]) []ExtendedRow[T] {
+	check := func(id uint32) Opcode[T] { return Opcode[T]{Condition: true, ID: id} }
+	action := func(id uint32, arm T) Opcode[T] { return Opcode[T]{ID: id, Arm: arm} }
+	return []ExtendedRow[T]{
+		{Name: "dialogue", Ops: []Opcode[T]{action(messageOp, a.Message)}, Interactive: true, Word: "editor.script.limit.dialogue", Counted: true},
+		{Name: "leftcell", Ops: []Opcode[T]{check(UnitLeftCellOp)}, Word: "editor.script.limit.leftcell"},
+		{Name: "global", Ops: []Opcode[T]{check(ReadGlobalOp), action(SetGlobalOp, a.SetGlobal), action(AddGlobalOp, a.AddGlobal)}, Word: "editor.script.limit.global", Counted: true, Original: true},
+		{Name: "teleport", Ops: []Opcode[T]{action(TeleportCellOp, a.Teleport)}, Word: "editor.script.limit.teleport", Counted: true, Original: true},
+		{Name: "documents", Ops: []Opcode[T]{action(GiveFolderOp, a.GiveFolder), action(AddEntryOp, a.AddEntry), check(RegisterOpenedOp), check(EntryReadOp)}, Word: "editor.script.limit.documents", Counted: true, Original: true},
+		{Name: "unitorder", Ops: []Opcode[T]{action(UnitOrderOp, a.UnitOrder)}, Word: "editor.script.limit.unitorder", Original: true},
+		{Name: "doll", Ops: []Opcode[T]{action(MissionDollOp, a.MissionDoll)}, Word: "editor.script.limit.doll", Counted: true, Original: true},
+		{Name: "heroclass", Ops: []Opcode[T]{check(HeroClassOp)}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
+		{Name: "undress", Ops: []Opcode[T]{action(UndressOp, a.Undress)}, Word: "editor.script.limit.undress", Counted: true, Original: true},
+	}
 }
 
 // ExtendedOpAt is the index in ExtendedOps of the row of a node of the
@@ -83,7 +97,7 @@ func ExtendedOpAt(condition bool, id uint32, interactive bool) int {
 			continue
 		}
 		for _, op := range o.Ops {
-			if op == (OpID{condition, id}) {
+			if op.Condition == condition && op.ID == id {
 				return i
 			}
 		}
@@ -104,7 +118,7 @@ func InteractiveDialogue(id uint32, second int32) bool {
 			continue
 		}
 		for _, op := range o.Ops {
-			if op == (OpID{false, id}) {
+			if !op.Condition && op.ID == id {
 				return true
 			}
 		}
@@ -112,11 +126,10 @@ func InteractiveDialogue(id uint32, second int32) bool {
 	return false
 }
 
-// ExtendedRuns reports whether Againrom's simulation runs a node of the
-// family with opcode id that the row of an extended-record operation
-// names, on the extended machine where extended, else on the original.
-// False for an opcode no row names.
+func (row ExtendedRow[T]) Admits(extended bool) bool { return extended || row.Original }
+
+// ExtendedRuns checks the record format. An action also needs a handler.
 func ExtendedRuns(condition bool, id uint32, extended bool) bool {
 	i := ExtendedOpAt(condition, id, false)
-	return i >= 0 && (extended || ExtendedOps[i].Original)
+	return i >= 0 && ExtendedOps[i].Admits(extended)
 }

@@ -120,7 +120,7 @@ func secondGameScriptRows() scriptOpRows {
 				w.setROM2Scenario(in.Args[0], in.Args[1])
 			},
 			ScriptInstantObjective:  runObjectiveInstant,
-			ScriptInstantDiagnostic: func(*World, ScriptInstant, *castObs) {},
+			ScriptInstantDiagnostic: noOpInstant,
 			ScriptInstantTakeItemFromMap: func(w *World, in ScriptInstant, _ *castObs) {
 				if !in.HasItem {
 					return
@@ -145,6 +145,8 @@ func secondGameScriptRows() scriptOpRows {
 		},
 	}
 }
+
+func noOpInstant(*World, ScriptInstant, *castObs) {}
 
 func (w *World) ROM2ScenarioValue(index int32) (int32, bool) {
 	if w.rom2 == nil || index < 0 || index >= int32(len(w.rom2.Scenario)) {
