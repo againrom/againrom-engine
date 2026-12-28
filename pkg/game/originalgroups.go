@@ -71,6 +71,14 @@ func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSave
 		}
 	}
 	for _, a := range r.sources {
+		if a.HasCommand && !a.HasOrder && (a.ActorState == 8 || a.ActorState == 0x11) {
+			// Escort orders name their subject at +0x10 and range at +0x70
+			// (R2-ENGINE-1184, R2-ENGINE-5460).
+			a.HasOrder = sav.OrderOfCommand(a.Order[:], a.Command)
+			if a.HasOrder {
+				a.Order[0x70] = a.Command[0x70]
+			}
+		}
 		if id, bound := bindings[a.ArchiveIndex]; bound && a.HasOrder {
 			o := sim.SavedActorOrder{Entity: id, State: a.ActorState, Patrol: a.Patrol, RepairStage: a.Stage}
 			copy(o.Raw[:], a.Order[:144])

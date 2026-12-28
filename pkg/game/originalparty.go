@@ -1,14 +1,18 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -181,15 +185,71 @@ func withdrawSavedPartyPlacements(m *alm.Map, party []mapload.PartyMember) int {
 // Fallback so an empty, unplayable party is not silently substituted.
 func RestoreParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList,
 	t *mapload.Table) ([]mapload.PartyMember, RestoredParty) {
+	return restoreFileParty(sf, fresh, bodies, t, nil)
+}
 
+type partyRecords struct {
+	modifiedStats bool
+	hires         map[int]mapload.PartyMember
+}
+
+func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList, t *mapload.Table, town *Town) ([]mapload.PartyMember, RestoredParty) {
 	chars, err := sf.Party()
-	return restorePartyCharacters(chars, err, fresh, bodies, t)
+	kind := townRecord
+	if town != nil {
+		kind = missionRecord
+	}
+	read := recordRulesFor(base.Game(sf.EnvelopeGame()).Edition(), kind)
+	records := partyRecords{modifiedStats: read.modifiedStats, hires: missionHireRecords(chars, read.hires, fileCampaign(sf).hires(town, t))}
+	return restorePartyCharacters(chars, err, fresh, bodies, t, records)
+}
+
+// missionHireRecords matches the selected bank rows to unique actors in the
+// Player list. The hire producer resolves the installed collection and stage
+// variant (R2-ENGINE-380, R2-ENGINE-524, R2-ENGINE-525). An ambiguous
+// match stays empty so it cannot enter by the tavern rule.
+func missionHireRecords(chars []sav.Character, profile *hireProfile, s hireState) map[int]mapload.PartyMember {
+	if profile == nil || s.bank == nil || s.table == nil {
+		return nil
+	}
+	out := map[int]mapload.PartyMember{}
+	for _, row := range profile.rows {
+		if !row.marches(s) {
+			continue
+		}
+		members, ok := hireMembers(profile, s, row.identity, 1)
+		if !ok {
+			continue
+		}
+		m := members[0]
+		at, count := -1, 0
+		for i, c := range chars {
+			word := mapload.RecordKindWord(c.DisplayBacking)
+			if c.Hero || int(word) != row.identity {
+				continue
+			}
+			templateRow := c.DefRow == m.DefinitionRow && (c.Name == "" || c.Name == m.Name)
+			namedType := c.Name != "" && c.Name == m.Name && int32(c.DefRow) == m.ServerTypeID()
+			matches := c.Class == "Human" && (templateRow || namedType)
+			if m.UnitMember() {
+				matches = c.Class == "Unit" && templateRow
+			}
+			if matches {
+				out[c.Off] = mapload.PartyMember{}
+				at, count = i, count+1
+			}
+		}
+		if count == 1 {
+			out[chars[at].Off] = m
+		}
+	}
+	return out
 }
 
 // restorePartyCharacters is shared by original import and native provenance
 // verification. No fields from a persisted PartyMember baseline enter it.
 func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.PartyMember,
-	bodies data.BodyList, t *mapload.Table) ([]mapload.PartyMember, RestoredParty) {
+	bodies data.BodyList, t *mapload.Table, records partyRecords) ([]mapload.PartyMember, RestoredParty) {
 	r := RestoredParty{Err: err, LeadFrom: -1}
 	if len(chars) == 0 {
 		r.Fallback = true
@@ -197,7 +257,8 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 	}
 	persistent := chars[:0]
 	for _, c := range chars {
-		if persistentOriginalCharacter(c, t) {
+		hire, candidate := records.hires[c.Off]
+		if hire.Hired() || !candidate && persistentOriginalCharacter(c, t) {
 			persistent = append(persistent, c)
 		} else {
 			r.Temporary++
@@ -209,7 +270,19 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 		r.Fallback = true
 		return fresh, r
 	}
+	var entries map[int]int
+	if len(records.hires) != 0 {
+		entries = make(map[int]int, len(chars))
+		for i, c := range chars {
+			entries[c.Off] = i + 1
+		}
+	}
 	chars, r.LeadFrom, r.LeadRule = leadFirst(chars)
+	if entries != nil {
+		slices.SortStableFunc(chars, func(a, b sav.Character) int {
+			return cmp.Compare(records.hires[a.Off].CampaignHireID(), records.hires[b.Off].CampaignHireID())
+		})
+	}
 	out := make([]mapload.PartyMember, 0, len(chars))
 	for _, c := range chars {
 		r.SourceOffsets = append(r.SourceOffsets, c.Off)
@@ -218,12 +291,16 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 			r.Rebound++
 		}
 		before := len(r.Packed)
-		out = append(out, restoredMember(c, bodies, t, &r))
+		out = append(out, records.member(c, bodies, t, &r))
 		for i := before; i < len(r.Packed); i++ {
 			r.Packed[i].member = len(out) - 1
 		}
 	}
-	if r.LeadFrom > 0 {
+	if entries != nil {
+		for i, c := range chars {
+			out[i].Entry = entries[c.Off]
+		}
+	} else if r.LeadFrom > 0 {
 		// The hero leads the list; the file's own order seats the party.
 		for i := range out {
 			out[i].Entry = i + 1
@@ -239,7 +316,7 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 	// stores him with an empty name and shows the npcnames line of his
 	// identity (R2-SESSION-352, R2-ENGINE-908), the name his join gives.
 	for i, c := range chars {
-		if id, ok := originalPartyIdentity(c, t); ok {
+		if id, ok := originalPartyIdentity(c, t); ok && !out[i].Hired() {
 			out[i].CompanionNPC, out[i].ID = id, (mapload.Membership{Kind: mapload.CompanionMember, Identity: id}).ID(0)
 			out[i].OwnName = out[i].Name != ""
 			if !out[i].OwnName {
@@ -494,17 +571,20 @@ func moveToFront(chars []sav.Character, at int) []sav.Character {
 // restoredMember is one character, as a party member.
 func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	r *RestoredParty) mapload.PartyMember {
+	return partyRecords{}.member(c, bodies, t, r)
+}
 
-	// THE FOUR STATISTICS ARE THE FILE'S, and they are the only statistic
-	// axis that is: they are the four words SAV-UNITFLD-049 grades High off
-	// UNIT-STREAM-001's own slots 0 to 3, and they are exactly the four
-	// numbers character generation produces — so they go on Hero and the
-	// whole derived-stat graph folds them the way it folds a generated
-	// character's.
-	//
-	// THE SKILL LEVELS AND PER-SKILL EXPERIENCE COME FROM THIS CHARACTER'S OWN
-	// save record (SAV-HEROSKILL-064). The Humans row still supplies the profile,
-	// figure and class inputs that are not serialized as character progress.
+func (records partyRecords) member(c sav.Character, bodies data.BodyList, t *mapload.Table, r *RestoredParty) mapload.PartyMember {
+	bank, selected := records.hires[c.Off]
+	if selected {
+		c.DefRow = bank.DefinitionRow
+	}
+	if selected && bank.UnitMember() {
+		r.Statistics++
+		r.Definitions++
+		bank.Saved = restoredSaved(c, r)
+		return bank
+	}
 	if typ, ok := originalSiegeHire(c, t); ok {
 		if member, ok := siegeHireMember(t.Units, typ); ok {
 			r.Statistics++
@@ -535,6 +615,16 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	hero.Reaction = int32(c.Stat(sav.StatReaction))
 	hero.Mind = int32(c.Stat(sav.StatMind))
 	hero.Spirit = int32(c.Stat(sav.StatSpirit))
+	if records.modifiedStats && c.Hero && c.Basis != nil {
+		// Worn bonuses already enter the signed current words. A capped
+		// word leaves the original base unknown (R2-ENGINE-4560).
+		fields, _ := partyBaseFields(c, true, [4]int32{})
+		for i, value := range partyHeroFields(&hero)[:4] {
+			if int32(int16(fields[i].Wire)) < rules.StatCeiling {
+				*value = int32(fields[i].base())
+			}
+		}
+	}
 	for i := range hero.Skill {
 		hero.Skill[i] = int32(c.SkillLevels[i])
 	}
@@ -548,8 +638,8 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	wornItems, carriedItems := restoredItemLoadout(c, r, t)
 
 	// A companion's identity word is not a mercenary type.
-	mercType, hired := 0, false
-	if _, companion := originalPartyIdentity(c, t); !c.Hero && !companion {
+	mercType, hired := 0, selected
+	if _, companion := originalPartyIdentity(c, t); !selected && !c.Hero && !companion {
 		mercType, hired = originalMercenaryType(c, t)
 	}
 	if hired {
@@ -646,6 +736,9 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 		SpellbookPresent:   c.HasSpellbook,
 		SuppressCorpseLoot: suppressCorpseLoot,
 		HiredRotationSpeed: hiredRotationSpeed,
+	}
+	if selected {
+		member.ID, member.CampaignHire = bank.ID, bank.CampaignHire
 	}
 	if !hired {
 		look := heroAppearance(nil, 0, member, bodies, heroCreated)

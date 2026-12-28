@@ -49,6 +49,17 @@ func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.Terra
 		blocks = append(blocks, sim.SavedActorBlock{Cell: block.Cell, Dyn: block.Dyn, Static: block.Static})
 	}
 	planes := ms.World.CellPlanes(sim.CellPlaneStart{Base: base, Document: true, Blocks: blocks})
+	if fromHeld && ms.World.UsesCellEntries() && ms.Map != nil {
+		for i := range doc.World.Cells {
+			c := &doc.World.Cells[i]
+			key := c.Cell
+			if c.Cost|c.Static != 0 || c.GroundActor|c.AirActor == 0 || c.Building != 0 ||
+				int(key&255) >= ms.Map.Width || int(key>>8) >= ms.Map.Height || base.Cost[key] == 0 {
+				continue
+			}
+			c.Cost, c.Static = base.Cost[key], base.Static[key]
+		}
+	}
 	if err := ms.World.ImportOriginalCellPlanes(planes); err != nil {
 		return err
 	}

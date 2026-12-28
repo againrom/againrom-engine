@@ -545,10 +545,10 @@ func valueOf(r DocumentRecordData, name string) uint32 {
 // marks a unit that walks or steps; Target is the key of the unit it attacks,
 // 0 for none.
 type MoverKeep struct {
-	Position, Mover []byte
-	Static, Local   []uint16
-	Moves, Holds    bool
-	Target          uint32
+	Position, Mover    []byte
+	Static, Local      []uint16
+	Moves, Holds, Walk bool
+	Target             uint32
 }
 
 // movements writes each unit's movement into the record its Token Identity
@@ -595,7 +595,7 @@ func (o *formOrder) moves(b []byte, code uint32, k MoverKeep) {
 		}
 	}
 	at, casts := o.casting[code]
-	walks := k.Moves && (b[8] == walkPrepared || code == o.patrol && k.Mover[0x6c] == 1)
+	walks := k.Moves && (b[8] == walkPrepared || (k.Walk || code == o.patrol) && k.Mover[0x6c] == 1)
 	switch {
 	case casts && b[8] == at:
 	case k.Target != 0:

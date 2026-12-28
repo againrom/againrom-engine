@@ -480,9 +480,8 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	if src.graph.CurrentPopulation {
 		fresh = nil
 	}
-	restored, report := RestoreParty(sf, fresh, in.bodies, in.table)
+	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown)
 	applyOriginalCharacterName(restored, src.characterName)
-	// A hired creature returns only with the current party, at mission start.
 	mapload.NameParty(restored)
 	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {
 		return !l.party() || !slices.ContainsFunc(restored, func(p mapload.PartyMember) bool { return p.ID == l.Member })

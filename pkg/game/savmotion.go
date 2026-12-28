@@ -30,17 +30,11 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 	}
 	var motions []sim.SavedActorMotion
 	pursuitKeys := make(map[sim.EntityID]uint32)
-	deadlines := make(map[sim.EntityID]uint32, len(state.Actors))
 	for _, binding := range state.Actors {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(doc.Objects) {
 			return fmt.Errorf("saved actor motion has an invalid original binding")
 		}
 		record := &doc.Objects[binding.ObjectIndex-1]
-		deadline, err := savedStructureValue(record, "U138")
-		if err != nil {
-			return err
-		}
-		deadlines[binding.EntityID] = deadline
 		motion, err := readSavedActorMotion(record, binding.EntityID)
 		if err != nil {
 			return err
@@ -99,7 +93,21 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 		}
 	}
 	ms.World.ImportOriginalPursuits(victims)
-	return ms.World.ImportOriginalActionClocks(deadlines)
+	return importSavedActionClocks(ms.World, state)
+}
+
+// importSavedActionClocks takes the literal stamp, including zero and wrap,
+// from each bound Unit (SAV-REGENORDER-531, R2-ENGINE-1206, R2-ENGINE-1209).
+func importSavedActionClocks(w *sim.World, state *SnapshotSAVDocument) error {
+	deadlines := make(map[sim.EntityID]uint32, len(state.Actors))
+	for _, binding := range state.Actors {
+		deadline, err := savedStructureValue(&state.Document.Objects[binding.ObjectIndex-1], "U138")
+		if err != nil {
+			return err
+		}
+		deadlines[binding.EntityID] = deadline
+	}
+	return w.ImportOriginalActionClocks(deadlines)
 }
 
 // savedPursuitKey is the pursuit victim key mover +0x7c of a loaded actor
@@ -119,7 +127,7 @@ func collectOrderCell(record *sav.DocumentRecordData, command []byte) (sim.CellP
 }
 
 // importRecordedWalks hands the World the order code, patrol ring, step, walk,
-// pursuit, collect order and book casts of each actor in a held document's records (R2-ENGINE-3080). A held
+// pursuit and collect order of each actor in a held document (R2-ENGINE-3080). A held
 // document gives the actors no motion of their own: they go on as native
 // movers from these words.
 func importRecordedWalks(ms *Mission, held *heldDocument) error {
@@ -134,34 +142,30 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 	if keys.err != nil {
 		return nil // Ambiguous keys name no target; the actors stand.
 	}
+	if err := importSavedActionClocks(ms.World, view); err != nil {
+		return err
+	}
 	var rows []sim.RecordedWalk
-	var casts []sim.OriginalBookCast
-	spells := savedCastSourcesOf(held.doc)
 	for _, binding := range view.Actors {
 		record := &held.doc.Objects[binding.ObjectIndex-1]
-		command, commandErr := savedMotionRaw(record, "URaw184", 184)
+		command, commandErr := savedActionBlock(held.doc, record)
 		motion, motionErr := readSavedActorMotion(record, binding.EntityID)
 		code, codeErr := savedMotionRaw(record, "U50", 4)
 		ring, ringErr := savedMotionWords(record, "U158_90")
 		if commandErr != nil || motionErr != nil || codeErr != nil || ringErr != nil {
 			continue // A record without the blocks holds no movement.
 		}
-		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command), MoveLatch: binary.LittleEndian.Uint32(command[0x50:]), Ring: ring}
+		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command),
+			Passes: command[0x15], MoveLatch: binary.LittleEndian.Uint32(command[0x50:]), Ring: ring}
 		if key, mapped := savedPursuitKey(record, row.Motion); mapped {
-			row.Victim, _ = keys.Resolve(key)
+			row.Victim, row.HasVictim = keys.Resolve(key)
 		}
-		row.Target, _ = keys.Resolve(binary.LittleEndian.Uint32(command[0xc:]))
+		row.Target, row.HasTarget = keys.Resolve(binary.LittleEndian.Uint32(command[0xc:]))
 		row.Sack, row.Collects = collectOrderCell(record, command)
-		if phase, err := savedMotionRaw(record, "U58", 4); err == nil {
-			var own []sim.OriginalBookCast
-			own, row.CastWait = savedCastsOf(record, binding.EntityID, row.Order, motion.ActorAction, binary.LittleEndian.Uint32(phase), command, keys, spells)
-			casts = append(casts, own...)
-		}
 		rows = append(rows, row)
 	}
 	ms.World.ImportRecordedWalks(rows)
-	ms.World.ImportOriginalBookCasts(casts)
-	return nil
+	return importBoundActorActions(ms, view, keys)
 }
 
 func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (sim.SavedActorMotion, error) {

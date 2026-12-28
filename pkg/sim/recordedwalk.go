@@ -8,18 +8,19 @@ import (
 // RecordedWalk is the movement a second-game Unit record holds: the position,
 // the mover block and both route lists of Motion, the order code, the first 16
 // bytes of its command, the patrol ring, and the actors the pursuit key +0x7c
-// and the command's target +0x0c name, 0 for none. Collects marks the collect
-// order, Sack its cell. CastWait is the recovery left of a cast, in steps.
+// and the command's target +0x0c name. Collects marks the collect
+// order, Sack its cell.
 type RecordedWalk struct {
-	Motion         SavedActorMotion
-	Order          uint32
-	Command        [16]byte
-	MoveLatch      uint32
-	Ring           []uint16
-	Victim, Target EntityID
-	Sack           CellPoint
-	Collects       bool
-	CastWait       uint16
+	Motion               SavedActorMotion
+	Order                uint32
+	Command              [16]byte
+	Passes               byte
+	MoveLatch            uint32
+	Ring                 []uint16
+	Victim, Target       EntityID
+	HasVictim, HasTarget bool
+	Sack                 CellPoint
+	Collects             bool
 }
 
 // ImportRecordedWalks gives each actor the order, the step, the walk and the
@@ -30,11 +31,18 @@ func (w *World) ImportRecordedWalks(rows []RecordedWalk) {
 	for _, r := range rows {
 		i := indexOfEntity(w.entities, r.Motion.Entity)
 		if i >= 0 && w.motionFor(r.Motion.Entity) == nil {
-			if e := &w.entities[i]; e.Alive() || e.HealthOnly() {
-				e.CastWait = max(e.CastWait, r.CastWait)
-			}
 			w.adoptRecordedOrder(i, r)
 			w.importRecordedWalk(i, r)
+			w.entities[i].resumeRecordedTurn(&r.Motion)
+			if r.Command[9] == 1 && r.Motion.ActorAction == 3 {
+				o := w.savedOrder(r.Motion.Entity)
+				if g := w.savedGroupFor(r.Motion.Entity); o == nil && g != nil && w.buildsMissingOrders(g) {
+					o = w.constructMissingOrder(i)
+				}
+				if o != nil {
+					o.Raw[0x15] = r.Passes
+				}
+			}
 		}
 	}
 }
@@ -84,14 +92,12 @@ func (w *World) adoptRecordedOrder(i int, r RecordedWalk) {
 	default:
 		return
 	}
-	if w.savedOrder(e.ID) != nil {
-		return
-	}
 	held := w.recordedOrder(i)
 	if held == nil {
 		return
 	}
 	held.State, held.Authored = r.Order, false
+	copy(held.Raw[:2], r.Command[:2])
 	switch r.Order {
 	case 1:
 		held.setDestination(goal)
@@ -144,8 +150,8 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 	// The attack order holds its target between two pursuits too, when the
 	// prepared byte is 0.
 	ordered := r.Order == uint32(actorStateEngage)
-	attacks := (r.Command[8] == 5 || ordered && r.Command[8] == 0) && r.Target != 0 && r.Target != e.ID
-	if attacks && r.Victim == r.Target {
+	attacks := (r.Command[8] == 5 || ordered && r.Command[8] == 0) && r.HasTarget && r.Target != e.ID
+	if attacks && r.HasVictim && r.Victim == r.Target {
 		if p, ok := w.recordedPursuit(&m.Mover, r.Victim); ok {
 			e.Pursuit = p
 		}

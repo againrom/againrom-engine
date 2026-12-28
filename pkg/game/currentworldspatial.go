@@ -346,13 +346,12 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	// spans and slot keys. The record cell stays present with those fields. A
 	// motion cell's payload supplies the same span where no record holds it.
 	_, motionCells, _, _ := w.SavedActorMotions()
+	_, loadedPlanes := w.SavedCellPlanes()
 	for _, row := range motionCells {
 		v, p := cellAt(row.Cell), row.Payload
 		v.LayerCount, v.Residue03, v.Residue32 = p[2], p[3], binary.LittleEndian.Uint16(p[50:])
-		if w.UsesCellEntries() {
-			// Only a world with cell entries holds the record's own base
-			// bytes here; the first game's motion cell leaves them zero and
-			// its planes hold the current Cost and Static.
+		if w.UsesCellEntries() && loadedPlanes {
+			// A slot table alone has no payload. cellAt holds the base.
 			v.Cost, v.Static = p[0], p[1]
 		}
 		cells[row.Cell] = v
@@ -403,7 +402,6 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		}
 	}
 	useFootprints := w.UsesCellEntries()
-	_, loadedPlanes := w.SavedCellPlanes()
 	var footprints map[uint16][2]uint32
 	if useFootprints {
 		objects := map[sim.EntityID]archiveIndex{}

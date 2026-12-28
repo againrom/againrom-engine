@@ -47,6 +47,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Multiplayer lets you choose when several new characters appear and warns if the address could not be saved. Sending chat no longer hides a completed map download.
 - [BASE] Retrying Game Options keeps the chosen tooltip delay. Ctrl+O preserves menu edits, and repeated formation and autohealing shortcuts count in multiplayer. Timed autosave pauses if settings cannot be read. The Hall of Fame names the file it cannot read or write.
 - [BASE] The starter keeps every crash report until you close it, and forgets a check of the game that no longer fits the chosen mods. A mission without a window starts with the chosen skill.
+- [ROM2] After you load a mission save from the original game, a blow already in progress still lands, health and mana recover on time, and hired soldiers stay in your party.
 
 ### For map makers and modders
 

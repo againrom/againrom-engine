@@ -198,6 +198,36 @@ func (e *Entity) requestFacing(desired uint8, deferStep ...bool) bool {
 	return true
 }
 
+// resumeRecordedTurn restores the heading and active counter without taking
+// a step or starting a new action clock (R2-ENGINE-927, R2-ENGINE-3080).
+func (e *Entity) resumeRecordedTurn(m *SavedActorMotion) {
+	turn := moverTurnOf(&m.Mover)
+	head := MoverHeadOf(m.Mover[:])
+	if head.Rate == 0 || e.Facing != head.Facing ||
+		!e.Alive() || e.OffMap || e.Transit != 0 || !m.Position.centred() {
+		return
+	}
+	if turn.Active == 0 {
+		if turn.Estimate != 1 || turn.Counter == 0 || head.Facing != head.Desired {
+			return
+		}
+		e.holdDrawnFacing(e.Facing)
+		e.TurnState.Counter = turn.Counter
+		e.TurnRemaining, e.TurnTotal = 1, 1
+		return
+	}
+	if head.Facing == head.Desired {
+		return
+	}
+	e.RotationSpeed = int32(head.Rate)
+	e.TurnState.Active, e.TurnState.Counter = true, turn.Counter
+	e.requestFacing(head.Desired, true)
+	if turn.Estimate > 0 && turn.Estimate <= 128 {
+		e.TurnRemaining, e.TurnTotal = turn.Estimate, turn.Estimate
+		e.TurnState.DrawRemaining = turn.Estimate
+	}
+}
+
 // turnTicks is how long e, a copy, turns to h before a cast winds up.
 func turnTicks(e Entity, h heading) int32 {
 	if !e.requestFacing(uint8(h)) {

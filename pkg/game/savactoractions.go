@@ -3,7 +3,9 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
@@ -148,7 +150,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		// written back as the recovery it was read from: phase 7 and the
 		// remaining wait as countdown. A caster who stands after his Teleport
 		// recovers in action 0 (SAV-1254).
-		recovery := (castMotion[e.ID] || boundaryIdleMotion[e.ID]) && (e.Alive() || e.HealthOnly()) && e.CastWait != 0 && !keepLoadedOrder &&
+		recovery := (world.NativeMovers() || castMotion[e.ID] || boundaryIdleMotion[e.ID]) && (e.Alive() || e.HealthOnly()) && e.CastWait != 0 && !keepLoadedOrder &&
 			!e.HasAttackTarget && !e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone
 		if recovery {
 			phase = 7
@@ -300,6 +302,14 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 	return nil
 }
 
+// savedActionBlock selects the Unit block holding the order, progress,
+// victims and spell slots. A physical wind-up byte of zero in the second
+// game lasts 256 steps (R2-ENGINE-2918, R2-ENGINE-5580, R2-ENGINE-5934).
+func savedActionBlock(doc *sav.DocumentData, r *sav.DocumentRecordData) ([]byte, error) {
+	name, width := recordRulesFor(base.Game(doc.Game).Edition(), missionRecord).profile.CreatureSpellBlock()
+	return savedMotionRaw(r, name, width)
+}
+
 // The document's existing actor bindings provide the map. An unresolved raw
 // attribution key becomes null (SAV-908); no archive ordinal, ALM ID or
 // Token.Reference substitutes for it. The action decoder admits physical
@@ -315,6 +325,12 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	if keys.repeated {
 		return fmt.Errorf("SAV action actor key is ambiguous")
 	}
+	return importBoundActorActions(ms, state, keys)
+}
+
+// importBoundActorActions reads active and queued victims independently.
+// Only the complete document requires every actor to have a unique key.
+func importBoundActorActions(ms *Mission, state *SnapshotSAVDocument, keys *savedActorKeys) error {
 	byIDForTargeting := map[sim.EntityID]sim.Entity{}
 	for _, e := range ms.World.Entities() {
 		byIDForTargeting[e.ID] = e
@@ -358,13 +374,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			_, entity := byIDForTargeting[body]
 			a.Credit, a.HasCredit = body, entity
 		}
-		// HERO-DYINGTICK-145/AI-332: a dying (Stage != 0) record's order block
-		// is not special-cased by LOAD. Order::Serialize copies its own fixed
-		// block through one raw archive read/write pair regardless of stage,
-		// so a dying actor's attack target/phase/countdown restore exactly the
-		// same way an alive one's do. They stand still because the dying tick
-		// never reaches the order machine; the pass of his Group still writes
-		// his pending order.
+		// LOAD retains the strike while dying. Only the Group still updates the pending order (HERO-DYINGTICK-145, AI-332).
 		actionRaw, err := savedMotionRaw(r, "U54", 4)
 		if err != nil {
 			return err
@@ -373,7 +383,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		if err != nil {
 			return err
 		}
-		order, err := savedMotionRaw(r, "U158", 148)
+		order, err := savedActionBlock(state.Document, r)
 		if err != nil {
 			return err
 		}
@@ -383,17 +393,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		}
 		switch v := binary.LittleEndian.Uint32(stateRaw); v {
 		case 3, 8, 0xa, 0xb, 0xc, 0x11, 0x17:
-			// savedActorStateSupported's own raw order-state set (1, 3, 8, 0xa,
-			// 0xb, 0xc; savedgroupsai.go) is a DIFFERENT enum from sim's own
-			// Entity.ActorState (world.go): the two agree at engage(3),
-			// defend(8), patrol(0xa), guard(0xb) and acquire(0xc), but
-			// ActorState has no code 1 at all (pickup-completion is 2, never
-			// reached by this raw continuation field) — actorStateDefined
-			// rejects it and the native encoder refuses on that account
-			// (ActorRegistry1111/game0001.sav, CurrentWorldProjectileRefusal1170,
-			// entity 8/56 witnessed with raw U50=1). Forwarding raw 1 here was
-			// carrying the wrong enum's membership across; omit it so that raw
-			// state leaves ActorState at its no-override zero value instead.
+			if v == secondStoodState && ms.World.NativeMovers() && slices.Contains(ms.Start.IDs, b.EntityID) {
+				break
+			}
 			a.ActorState, a.PostX, a.PostY = uint8(v), int32(order[0]), int32(order[1])
 		}
 		action, phase := binary.LittleEndian.Uint32(actionRaw), binary.LittleEndian.Uint32(phaseRaw)
@@ -427,28 +429,12 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				}
 			}
 			if a.HasTarget && a.TargetKind == sim.AttackTargetUnit && a.Target == b.EntityID {
-				// A boundary-phase idle actor (AreaDamage1164/1111/1170 corpus
-				// fixtures, witnessed at full HP with U54=U58=U6C=0) carries its
-				// own Identity key back in U5C: this raw record's null-target
-				// convention is self-reference, not the omitted 0 that "SAV
-				// action actor key is ambiguous" above already reserves.
-				// sim.ImportOriginalActorActions treats target==self as
-				// definitionally invalid (never a real attack), so this parses
-				// as no restored target rather than a hard load failure.
+				// An idle actor can name itself in U5C. It has no attack target.
 				a.HasTarget = false
 			}
 			if a.HasTarget {
 				if source, ok := byIDForTargeting[b.EntityID]; !ok || (!source.Alive() && !source.Dying()) {
-					// HERO-DYINGTICK-145's frozen-order window is bounded by
-					// Dying() itself: projectSavedActorActions stops updating
-					// U54/U58/U5C/U6C/U158 the same tick a source leaves it
-					// (its own !Alive()&&!Dying() gate), so a record for a
-					// source that has decayed past that point carries only a
-					// stale leftover from an earlier stage, not a continuing
-					// order. sim.ImportOriginalActorActions refuses such a
-					// source outright rather than silently drop it, so this
-					// reader normalises it first, the same way a self-
-					// reference already is above.
+					// After the dying window the frozen attack words are stale (HERO-DYINGTICK-145).
 					a.HasTarget = false
 				}
 			}
@@ -465,12 +451,15 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				if a.Phase == sim.AttackCharging && savedWeaponCastBorrow(state.Document, r) {
 					a.Phase = sim.AttackCasting
 				}
+				if a.Phase == sim.AttackCharging && a.Countdown == 0 {
+					a.Countdown = recordRulesFor(base.Game(state.Document.Game).Edition(), missionRecord).zeroCharge
+				}
 			}
 		}
 		// R2-ENGINE-4089: a strike recovery with no victim goes on too, and the
 		// unit takes its next order after it. So does the recovery of a caster
 		// a Teleport left standing in his acquire order (SAV-1254).
-		if (action == 3 || action == 0 && command == 12) && phase == 7 && !a.HasTarget && value("U6C") <= 255 {
+		if (action == 3 || action == 0 && (command == 12 || ms.World.NativeMovers())) && phase == 7 && !a.HasTarget && value("U6C") <= 255 {
 			a.CastWait = sim.RecoverySteps(uint8(value("U6C")))
 		}
 		took[b.EntityID] = a.HasTarget
@@ -640,7 +629,7 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 		}
 		r := &state.Document.Objects[b.ObjectIndex-1]
 		if books[b.ObjectIndex] != 0 {
-			order, err := savedMotionRaw(r, "U158", 148)
+			order, err := savedActionBlock(state.Document, r)
 			if err != nil {
 				return err
 			}

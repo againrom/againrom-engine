@@ -28,7 +28,8 @@ func (s *CampaignSession) retainMissionCity(in townInstall, mission int, world *
 	}
 	// The baseline must be reproducible from the retained document alone, as
 	// on a cold original-city LOAD. Live carried values remain separate.
-	baseline, report := restorePartyCharacters(append([]sav.Character(nil), characters...), nil, nil, in.bodies, in.table)
+	read := recordRulesFor(tableEdition(in.table), townRecord)
+	baseline, report := restorePartyCharacters(append([]sav.Character(nil), characters...), nil, nil, in.bodies, in.table, partyRecords{modifiedStats: read.modifiedStats})
 	if report.Err != nil || report.Fallback {
 		return fmt.Errorf("cannot bind returned source roster: %v", report.Err)
 	}

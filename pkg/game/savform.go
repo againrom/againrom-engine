@@ -318,6 +318,8 @@ func secondMovers(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.MoverKeep
 			putSavedPosition(position, m.Position)
 			k := sav.MoverKeep{Position: position, Mover: m.Mover[:], Static: m.StaticRoute, Local: m.DynamicRoute,
 				Moves: e.HasTarget || e.Transit != 0,
+				Walk: e.HasTarget && w.HumanOwner(e.Owner) && !e.HasAttackTarget && !e.HasEscortTarget &&
+					!e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone && w.PendingCastKind(e.ID) == 0,
 				Holds: e.Alive() && !e.HasTarget && e.Transit == 0 && !e.Turning() && !e.HasAttackTarget && !e.Retreat.Known && e.CastWait == 0 && e.PendingOrder.Kind == sim.PendingNone}
 			if id, kind, attacks := e.RequestedAttackTarget(); attacks && kind == sim.AttackTargetUnit && id != e.ID {
 				k.Target = key(id)
@@ -514,6 +516,7 @@ type formHolding struct {
 	hero  archiveIndex
 	// values are the current values of the actor each record index holds.
 	values map[int]sim.ActorValues
+	party  map[int]*mapload.PartyMember
 	// ownNames are the record indices whose name is the actor's own, not
 	// his identity's line.
 	ownNames map[int]bool
@@ -572,8 +575,8 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-319, R2-ENGINE-320: the experience block opens with the main
 	// skill.
 	{class: "Human", field: "H1CC", site: holderFirstWord, value: secondMainSkillHeld},
-	// R2-ENGINE-319: the hero's +0xc is his template's row.
-	{class: "Human", field: "T0C", site: holderValue, value: secondHeroRow},
+	// R2-ENGINE-739: the template row is independent of the type.
+	{class: "Human", field: "T0C", site: holderValue, value: secondHumanRow},
 	// R2-ENGINE-320: template load writes a Human's +0x1c, and every party
 	// Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
@@ -687,9 +690,15 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 	return packed | uint32(kind), true
 }
 
-// secondHeroRow is the Humans row of the hero's record.
-func secondHeroRow(h *formHolding, i int) (uint32, bool) {
-	if h.table == nil || archiveIndex(i+1) != h.hero {
+func secondHumanRow(h *formHolding, i int) (uint32, bool) {
+	if h.table == nil {
+		return 0, false
+	}
+	if m, ok := h.party[i]; ok && m.CampaignHireID() != 0 && !m.UnitMember() {
+		row := data.FindHumanByName(h.table.Humans, m.Name)
+		return uint32(row), row > 0 && row <= 0xffff && h.table.Humans.EntryName(row) == m.Name
+	}
+	if archiveIndex(i+1) != h.hero {
 		return 0, false
 	}
 	if held, err := savedStructureValue(&h.doc.Objects[i], "T0C"); err == nil && mapload.KeptHeroRow(int(held), h.table) {
@@ -781,11 +790,18 @@ func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s 
 	if actions != nil {
 		h.items = actions.Ownership
 		h.values = make(map[int]sim.ActorValues)
+		h.party = make(map[int]*mapload.PartyMember)
 		for _, b := range actions.Bindings {
-			if v, present := actions.Values[b.ID]; present && !b.Structure && !b.Missing && b.Object != 0 {
+			if b.Structure || b.Missing || b.Object == 0 {
+				continue
+			}
+			if at := slices.Index(s.CurrentPartyIDs, b.ID); at >= 0 && at < len(s.Party) {
+				h.party[int(b.Object)-1] = &s.Party[at]
+			}
+			if v, present := actions.Values[b.ID]; present {
 				h.values[int(b.Object)-1] = v
 			}
-			if !b.Structure && !b.Missing && b.Object != 0 && actions.ownName(b.ID) {
+			if actions.ownName(b.ID) {
 				if h.ownNames == nil {
 					h.ownNames = map[int]bool{}
 				}
@@ -877,11 +893,10 @@ func secondMainSkillHeld(h *formHolding, i int) (uint32, bool) {
 	return 0, true
 }
 
-// secondRowExperienceHeld is a Human's +0x1c from the Humans row his record
-// names (secondRowExperience): the hero's, and in a town every member's. A
-// mission's other Human keeps his field.
+// secondRowExperienceHeld gives a town member his template's kill value.
+// Mission actors keep the current value projected into T1C (R2-ENGINE-4957).
 func secondRowExperienceHeld(h *formHolding, i int) (uint32, bool) {
-	if archiveIndex(i+1) != h.hero && h.s.Mission != 0 {
+	if h.s.Mission != 0 {
 		return 0, false
 	}
 	row, err := savedStructureValue(&h.doc.Objects[i], "T0C")
@@ -894,7 +909,7 @@ func secondRowExperienceHeld(h *formHolding, i int) (uint32, bool) {
 // secondUnitExperience is a creature's experience value.
 func secondUnitExperience(h *formHolding, i int) (uint32, bool) {
 	v, present := h.values[i]
-	return uint32(v.XPValue), present && v.XPValue > 0
+	return uint32(v.XPValue), present
 }
 
 // secondRowExperience is a Human's +0x1c: trunc(0.01 x the experience of his
