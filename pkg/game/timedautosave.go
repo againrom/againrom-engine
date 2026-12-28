@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 const timedAutosaveKey = "TimedAutosave"
@@ -14,6 +15,7 @@ func (s OptionsStore) timedAutosave() (ui.TimedAutosaveSettings, error) {
 	v := ui.TimedAutosaveSettings{Enabled: true, Minutes: 5}
 	m, err := s.readAll()
 	if err != nil {
+		v.Enabled = false
 		return v, err
 	}
 	if on, ok := (optionInt{timedAutosaveKey, 0, 1}).read(m); ok {
@@ -33,7 +35,7 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 	if clock == nil {
 		clock = time.Now
 	}
-	settings, _ := f.Options.timedAutosave()
+	settings, readErr := f.Options.timedAutosave()
 	var deadline time.Time
 	reset := func() { deadline = clock().Add(time.Duration(settings.Minutes) * time.Minute) }
 	// finished applies the outcome of every timed save that completed since the
@@ -57,6 +59,7 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 				return err
 			}
 			settings = v
+			readErr = nil
 			reset()
 			return nil
 		},
@@ -73,6 +76,10 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 		Poll: func(viewer *ui.Viewer, onMap, ready bool) error {
 			if err := finished(); err != nil {
 				return err
+			}
+			if ready && readErr != nil {
+				readErr = nil
+				return words.Refuse("autosave.options_unreadable")
 			}
 			now := clock()
 			if !settings.Enabled || now.Before(deadline) || !ready || current.Dir == "" {

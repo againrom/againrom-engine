@@ -172,6 +172,15 @@ func TestGameOptionsFailedWriteKeepsThePageOpen(t *testing.T) {
 	var log []optionWrite
 	fail := true
 	a := optionsApp(t, &values, &log, &fail)
+	a.SetTooltipDelayPreference(500, func(ms int) error {
+		if fail {
+			return errors.New("read-only profile")
+		}
+		return nil
+	})
+	if err := a.HeadlessGameMenuAction("tooltip-delay"); err != nil {
+		t.Fatal(err)
+	}
 	clickRect(t, a, gameOptionRect(gameMenuHealth))
 	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
@@ -181,6 +190,27 @@ func TestGameOptionsFailedWriteKeepsThePageOpen(t *testing.T) {
 	}
 	if a.flow.optionValues()[GameOptionHealth] != 0 {
 		t.Fatal("the copy was lost with the failure")
+	}
+	if a.TooltipDelay() != 500 || a.flow.gameOptions.draft.delay != 0 {
+		t.Fatal("failed OK applied or discarded the proposed delay")
+	}
+	fail = false
+	for range 5 {
+		if err := a.HeadlessGameMenuAction("tooltip-delay"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.HeadlessKey("ctrl-o"); err != nil {
+		t.Fatal(err)
+	}
+	if a.flow.optionValues()[GameOptionSmoothing] != 0 || values[GameOptionSmoothing] != 1 {
+		t.Fatal("shortcut did not stage smoothing")
+	}
+	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
+		t.Fatal(err)
+	}
+	if a.Screen() != ScreenMap || a.TooltipDelay() != 500 || values[GameOptionSmoothing] != 0 {
+		t.Fatal("retried OK did not apply the displayed values")
 	}
 	a.flow.screen, a.flow.msg = ScreenMap, ""
 	a.ReportOptionsWrite(errors.New("disk full"))

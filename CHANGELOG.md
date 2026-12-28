@@ -43,6 +43,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Modded inns give the quest you select when one speaker offers several. Offers and replies follow companion and quest conditions throughout the visit.
 - [BASE] In town talks, repeating an answer can now unlock another reply on the same page.
 - [BASE] Multiplayer lets you choose when several new characters appear and warns if the address could not be saved. Sending chat no longer hides a completed map download.
+- [BASE] Retrying Game Options keeps the chosen tooltip delay. Ctrl+O preserves menu edits, and repeated formation and autohealing shortcuts count in multiplayer. Timed autosave pauses if settings cannot be read. The Hall of Fame names the file it cannot read or write.
 
 ### For map makers and modders
 

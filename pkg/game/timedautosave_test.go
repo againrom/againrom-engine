@@ -72,6 +72,54 @@ func TestTimedAutosaveClockExpiry(t *testing.T) {
 	}
 }
 
+func TestTimedAutosaveSuspendsOnUnreadableOptions(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
+	if err := os.WriteFile(f.Options.Path, []byte("TimedAutosave=0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := SaveStore{Dir: t.TempDir()}
+	now := time.Unix(100, 0)
+	app := f.App("timed autosave")
+	prev := optionsReadFile
+	optionsReadFile = func(string) ([]byte, error) { return nil, os.ErrPermission }
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, func() time.Time { return now })
+	optionsReadFile = prev
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(messageText(app, f), "Cannot read settings") {
+		t.Fatal("silent options read failure", f.live.view.MessageLines())
+	}
+	f.live.view.ClearMessages()
+	now = now.Add(5 * time.Minute)
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(store.Dir, "rom1-timed-autosave-1.sav")
+	if _, err := os.Stat(path); !os.IsNotExist(err) || strings.Contains(messageText(app, f), "Cannot read settings") {
+		t.Fatal("unreadable options armed the timer or repeated the warning", err, f.live.view.MessageLines())
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"game-options", "timed-autosave", "page-return"} {
+		if err := app.HeadlessGameMenuAction(action); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now = now.Add(5 * time.Minute)
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("explicit choice did not restart timed saves", err)
+	}
+}
+
 func TestTimedAutosaveDeletedSlotRecovery(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	store := SaveStore{Dir: t.TempDir()}

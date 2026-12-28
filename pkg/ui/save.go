@@ -286,12 +286,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		selection = f.menuList.Selection()
 	}
 	if o, ok := actionOption(action); ok {
-		if f.gameOptions.draft != nil {
-			f.cycleDraftOption(o)
-			f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-		} else {
-			f.cycleGameOption(o)
-		}
+		f.cycleGameOption(o)
 		return
 	}
 	switch action {

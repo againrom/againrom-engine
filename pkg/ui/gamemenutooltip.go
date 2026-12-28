@@ -42,9 +42,12 @@ func (f *flow) cycleTooltipDelay() error {
 
 // setTooltipDelay takes and stores the player's delay.
 func (f *flow) setTooltipDelay(ms int) error {
-	f.tooltip.setDelay(ms)
+	var err error
 	if f.persistTooltipDelay != nil {
-		return f.persistTooltipDelay(ms)
+		err = f.persistTooltipDelay(ms)
 	}
-	return nil
+	if err == nil || f.gameOptions.draft == nil {
+		f.tooltip.setDelay(ms)
+	}
+	return err
 }

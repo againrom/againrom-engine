@@ -3,11 +3,13 @@ package game
 import (
 	"errors"
 	"image"
+	"os"
 
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 )
 
 // TerminalMission is the one end-of-campaign test: the installed flag plus the
@@ -81,6 +83,8 @@ func (f *FrontEnd) hallOfFame() ui.EndingView {
 		for _, row := range records {
 			view.Hall = append(view.Hall, ui.EndingHallRow{Name: vfs.DecodeText([]byte(row.Name)), Score: row.Score})
 		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		view.HallProblem = words.Said(f.Words.Engine, err)
 	}
 	return view
 }
@@ -94,14 +98,15 @@ func (f *FrontEnd) campaignEnding() (ui.EndingView, bool) {
 	if store.OriginalDir == "" && f.Archives != nil {
 		store.OriginalDir = f.Archives.Root
 	}
-	if result := f.fame.Result; result != nil {
-		if !result.Recorded && store.Dir != "" {
-			if _, err := store.add(fame.Record{Name: result.Name, Score: result.Score}); err == nil {
-				result.Recorded = true
-			}
-		}
+	var writeErr error
+	if result := f.fame.Result; result != nil && !result.Recorded && store.Dir != "" {
+		_, writeErr = store.add(fame.Record{Name: result.Name, Score: result.Score})
+		result.Recorded = writeErr == nil
 	}
 	view := f.hallOfFame()
+	if writeErr != nil && view.HallProblem == "" {
+		view.HallProblem = words.Said(f.Words.Engine, words.Refuse("ending.profile_write", fameFileName))
+	}
 	if result := f.fame.Result; result != nil {
 		view.HasScore, view.Score, view.Recorded = true, result.Score, result.Recorded
 	}

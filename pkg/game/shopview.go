@@ -95,7 +95,6 @@ func (t *shopController) shelfGrid() (string, []ShopItem) {
 
 // AtTownShop is on townscreen.go; ShopScreen and ShopClick complete the seam.
 
-// ShopScreen composes the whole screen for one frame.
 func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v := ui.ShopScreenView{Chosen: shopNoShelf}
 	if t == nil {
@@ -110,6 +109,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	purse := t.displayPurse(funds)
 	buy, sell := t.shownShopTotals()
 	v.Purse, v.Buy, v.Sell = purse, buy, sell
+	// The Exit plaque is the sum of the three plaques (R2-ENGINE-568).
 	v.Total = purse + sell - buy
 
 	// Buy and Sell accept a press even on an empty table. The transaction
@@ -132,7 +132,6 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	for i := range v.Shelf {
 		k := t.shelfBase + i
 		if k < 0 || k >= len(items) || sim.EmptyShopPlace(items[k].Count) {
-			// An emptied cell draws its empty back.
 			v.Shelf[i].Emptied = k >= 0 && k < len(items)
 			continue
 		}

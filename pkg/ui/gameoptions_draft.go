@@ -146,7 +146,11 @@ func (f *flow) commitGameOptions() error {
 		note(f.gameOptions.WriteDraft(f.gameOptionsOnMap(), offered, v))
 	}
 	if f.tooltip != nil && d.delay != d.delayStart {
-		note(f.setTooltipDelay(d.delay))
+		if err := f.setTooltipDelay(d.delay); err != nil {
+			note(err)
+		} else {
+			d.delayStart = d.delay
+		}
 	}
 	f.gameOptions.told = f.gameOptions.told && first != nil
 	if first == nil && d.speedChanged {

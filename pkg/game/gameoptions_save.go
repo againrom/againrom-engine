@@ -28,7 +28,7 @@ func eachQueuedParameter(commands []sim.Command, player uint32, visit func(param
 // queuedParameter is the value the latest waiting command of the local player
 // sets the parameter to; queued is false when none waits.
 func (mw *mapWorld) queuedParameter(parameter sim.PlayerParameter) (value int32, queued bool) {
-	eachQueuedParameter(mw.pending, mw.localSlot, func(p sim.PlayerParameter, y int32) {
+	eachQueuedParameter(mw.ordersNotCarried(), mw.localSlot, func(p sim.PlayerParameter, y int32) {
 		if p == parameter {
 			value, queued = y, true
 		}

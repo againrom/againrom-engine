@@ -77,6 +77,8 @@ var laterIDs = map[string]bool{
 	"town.book.page": true, "item.on_kill": true, "item.on_struck": true, "item.chance": true,
 	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,
 	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
+	"autosave.options_unreadable": true,
+	"ending.profile_read":         true, "ending.install_read": true, "ending.profile_write": true,
 	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
 	"diplomacy.visible": true, "diplomacy.disconnect": true, "diplomacy.disconnect.ask": true, "session.net.kicked": true, "session.net.removed": true, "session.net.returned": true,
 	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,

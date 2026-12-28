@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/random"
+	"againrom/pkg/words"
 )
 
 // The mutable hall belongs to the player profile. OriginalDir is a read-only
@@ -59,14 +60,21 @@ func readFameFile(path string) ([]fame.Record, []byte, error) {
 func (s fameStore) read() ([]fame.Record, error) {
 	if s.Dir != "" {
 		rows, _, err := readFameFile(filepath.Join(s.Dir, fameFileName))
+		if err == nil {
+			return rows, nil
+		}
 		if !errors.Is(err, os.ErrNotExist) {
-			return rows, err
+			return nil, words.Refuse("ending.profile_read", fameFileName)
 		}
 	}
 	if s.OriginalDir == "" {
 		return nil, os.ErrNotExist
 	}
-	return readInstalledFame(s.OriginalDir)
+	rows, err := readInstalledFame(s.OriginalDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, words.Refuse("ending.install_read", fameFileName)
+	}
+	return rows, err
 }
 
 // fallsBack is the original's start-up predicate (FAME-SEED-015): the first

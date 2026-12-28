@@ -54,13 +54,33 @@ func TestEarnedEndingFailedPublicationRetriesWithoutLosingOldHall(t *testing.T) 
 	f.hallStore.files = failFameReplace{}
 	f.fame = SnapshotFame{Known: true, Result: &FameResult{Name: "new", Score: 200}}
 	view, _ := f.campaignEnding()
+	if view.HallProblem != "Cannot write famehall.dat in profile" || len(view.Hall) != 1 {
+		t.Fatal("publication failure hid the file or old score", view)
+	}
 	actual, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(seed, actual) || !view.HasScore || view.Recorded || f.fame.Result.Recorded {
 		t.Fatal("failed publication changed old hall or consumed result", err, view)
 	}
 	f.hallStore.files = nil
+	f.hallStore.OriginalDir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(f.hallStore.OriginalDir, fameFileName), seed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte{1}, 0600); err != nil {
+		t.Fatal(err)
+	}
+	menu := f.hallOfFame()
 	view, _ = f.campaignEnding()
-	if !view.Recorded || len(view.Hall) != 2 || view.Hall[0].Name != "new" {
+	actual, err = os.ReadFile(path)
+	if menu.HallAvailable || menu.HallProblem != "Cannot read famehall.dat in profile" || view.HallProblem != menu.HallProblem ||
+		view.Recorded || err != nil || !bytes.Equal(actual, []byte{1}) {
+		t.Fatal("unreadable profile hall hidden or overwritten", menu, view, err)
+	}
+	if err := os.WriteFile(path, seed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	view, _ = f.campaignEnding()
+	if !view.Recorded || view.HallProblem != "" || len(view.Hall) != 2 || view.Hall[0].Name != "new" {
 		t.Fatal(view)
 	}
 	view, _ = f.campaignEnding()

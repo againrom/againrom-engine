@@ -43,6 +43,11 @@ func TestAcknowledgments1188CheckboxAcceptanceCancelAndFailedWrite(t *testing.T)
 	a.flow.viewer, a.flow.screen = fiViewer(t), ScreenMap
 	a.flow.menuFont = gameMenuTestFont()
 	on, fail, writes := true, false, 0
+	var values GameOptionValues
+	a.SetGameOptionControls(GameOptionControls{
+		Read:  func(bool) GameOptionValues { return values },
+		Write: func(_ bool, o GameOption, v int) error { values[o] = v; return nil },
+	})
 	a.SetGameMenuSettings(nil, nil, func() (bool, int, bool) { return true, 100, true }, nil)
 	a.SetSoundOptionControls(SoundOptionControls{Read: audio.FullChannelVolumes, Words: DefaultSoundOptionWords(),
 		ReadAcknowledgments: func() bool { return on }, WriteAcknowledgments: func(value bool) error {
@@ -86,6 +91,12 @@ func TestAcknowledgments1188CheckboxAcceptanceCancelAndFailedWrite(t *testing.T)
 		t.Fatal("Escape retained staged change")
 	}
 	toggle()
+	if err := a.HeadlessKey("ctrl-o"); err != nil {
+		t.Fatal(err)
+	}
+	if values[GameOptionSmoothing] != 1 || a.flow.menuPage != gameMenuSoundOptionsPage || a.flow.soundOptions.acknowledgments {
+		t.Fatal("smoothing shortcut switched pages or lost the pending checkbox")
+	}
 	fail = true
 	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)

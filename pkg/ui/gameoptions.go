@@ -293,10 +293,6 @@ func (f *flow) setGameOption(o GameOption, value int) {
 		return
 	}
 	err := f.gameOptions.Write(f.gameOptionsOnMap(), o, value)
-	if f.screen == ScreenGameMenu {
-		selection := f.menuList.Selection()
-		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-	}
 	f.keyOptionsWrite(err)
 }
 
@@ -324,6 +320,13 @@ func (a *App) ReportOptionsWrite(err error) {
 // False retains the standalone viewer's existing shortcut behavior when no
 // preference seam is installed.
 func (f *flow) cycleGameOption(o GameOption) bool {
+	if f.gameOptions.draft != nil {
+		f.cycleDraftOption(o)
+		if f.menuList != nil {
+			f.rebuildGameMenu(f.menuPage, f.menuList.Selection())
+		}
+		return true
+	}
 	if f.gameOptions.Read == nil || f.gameOptions.Write == nil {
 		return false
 	}

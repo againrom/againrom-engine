@@ -23,6 +23,7 @@ type EndingView struct {
 	Credits        []string
 	Hall           []EndingHallRow
 	HallAvailable  bool
+	HallProblem    string
 	HallBackground *image.RGBA
 	HallOK         [2]*image.RGBA // under the pointer, pressed
 	HallFont       *text.Font
@@ -331,14 +332,20 @@ func (a *App) endingPaint() *savePaint {
 		note := w.MissingCredits
 		if f.endingPage == 2 {
 			note = w.MissingHall
-			if f.ending.HallAvailable {
+			if f.ending.HallProblem != "" {
+				note = f.ending.HallProblem
+			} else if f.ending.HallAvailable {
 				note = w.EmptyHall
 			}
 		}
 		label(note, x, y, width)
 	}
 	if f.endingPage == 2 && !f.hallFromMenu && f.ending.pendingResult() {
-		label(w.PendingHall, 145, 380, 342)
+		note := w.PendingHall
+		if len(rows) > 0 && f.ending.HallProblem != "" {
+			note = f.ending.HallProblem
+		}
+		label(note, 145, 380, 342)
 	}
 	focus := f.endingPress.focused(f.endingWindow())
 	for i, name := range f.endingButtons() {

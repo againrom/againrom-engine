@@ -76,6 +76,17 @@ func TestGameOptions1186QueueAndFailureKeepStoppedWorld(t *testing.T) {
 	if !reflect.DeepEqual(mw.pending, want) {
 		t.Fatal("menu bypassed canonical command queue", mw.pending)
 	}
+	sent := mw.drainLocalPending()
+	mw.lockstep = &turnSchedule{localSlot: mw.localSlot, nextTurn: 1,
+		packets: map[uint64]map[uint32]TurnPacket{2: {mw.localSlot: {Commands: sent}}}}
+	if got := f.gameOptionValues(true); got[ui.GameOptionFormation] != 2 || got[ui.GameOptionAutoHealing] != 0 {
+		t.Fatal("options forgot orders sent for the next turn", got)
+	}
+	mw.lockstep.unsent.Commands = []sim.Command{sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterAutoHealing, 2)}
+	if got := f.gameOptionValues(true)[ui.GameOptionAutoHealing]; got != 2 {
+		t.Fatal("newer unsent autohealing choice lost", got)
+	}
+	mw.pending, mw.lockstep = sent, nil
 	application, err := f.captureApplicationState(mw)
 	if err != nil || application == nil || application.LocalOnly || application.View.ShowHealth || application.View.TimeFlow || application.View.FlyingHP || application.Original.Wimpy != 2 {
 		t.Fatal("current application lost its settings", application, err)
