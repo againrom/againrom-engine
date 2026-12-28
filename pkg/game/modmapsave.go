@@ -28,6 +28,7 @@ type modWarned struct {
 
 type editorMod struct {
 	source, manifest []byte
+	scriptEntry      string
 	digest           string
 	snapshot         map[string][32]byte
 	ownershipRecord  []byte
@@ -171,6 +172,18 @@ func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang
 	}
 	listed, _ := x.modMissions(d, d.Missions)
 	m := &editorMod{dir: dir, id: e.Manifest.ID, described: d, missions: listed, packed: tree.Packed(), title: e.Manifest.Title, source: bytes.Clone(src)}
+	if entry := e.Manifest.Entry; entry != "" && !mod.ScriptPath(entry) {
+		description, err := tree.Draft().Describe()
+		if err != nil {
+			return nil, err
+		}
+		for _, file := range description.Files {
+			if (file.Kind == "entry script" || file.Kind == "read-me") && namefold.ModTree(file.Path) == namefold.ModTree(entry) {
+				m.scriptEntry = file.Path
+				break
+			}
+		}
+	}
 	if err := m.readInventory(tree, nil); err != nil {
 		return nil, fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
 	}
@@ -183,6 +196,9 @@ func (m *editorMod) readInventory(tree mod.Tree, drafts map[string][]byte) error
 	files, err := tree.Draft().Files()
 	if err != nil {
 		return err
+	}
+	if m.scriptEntry != "" && !slices.Contains(files, m.scriptEntry) {
+		files = append(files, m.scriptEntry)
 	}
 	files = projectView(files, drafts).names
 	slices.Sort(files)

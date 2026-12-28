@@ -356,13 +356,17 @@ func (x *MapInspector) requiredEntries(project mod.Entry) ([]mod.Entry, error) {
 
 // loadProject runs project over base: with all, as the player runs it, else
 // with its requirements and the declared defaults.
-func (x *MapInspector) loadProject(project mod.Entry, base string, all bool) (modrt.Result, error) {
+func (x *MapInspector) loadProject(project mod.Entry, base string, all bool, draft ...*mod.FolderDraft) (modrt.Result, error) {
 	if !all {
 		entries, err := x.requiredEntries(project)
 		if err != nil {
 			return modrt.Result{}, err
 		}
-		return modrt.Load(entries, base, nil, modrt.Options{})
+		var opt modrt.Options
+		if len(draft) > 0 {
+			opt.Draft = draft[0]
+		}
+		return modrt.Load(entries, base, nil, opt)
 	}
 	entries, settings, err := x.enabledEntries(project)
 	if err != nil {

@@ -101,6 +101,9 @@ func (k DataKind) DraftFolderName(name string) string {
 func (k DataKind) draftFolderName(name string) (string, bool) {
 	for _, p := range k.Paths {
 		f := draftFolder(p)
+		if f == "/" && treeMatch(p, name) {
+			return name, true
+		}
 		if f != "" && len(name) >= len(f) && namefold.ModTree(name[:len(f)]) == namefold.ModTree(f) {
 			return f + name[len(f):], true
 		}
@@ -108,9 +111,7 @@ func (k DataKind) draftFolderName(name string) (string, bool) {
 	return name, false
 }
 
-// DraftFolderFile reports whether rel, a file of the mod's listing, is one
-// the kind keeps under a folder: a file under a folder its Paths name that
-// one of its paths takes.
+// DraftFolderFile matches a listed path against the kind's nonfixed paths.
 func (k DataKind) DraftFolderFile(rel string) bool {
 	return !slices.Contains(k.DraftNames(), rel) && k.DraftFile(rel) && k.takes(rel)
 }

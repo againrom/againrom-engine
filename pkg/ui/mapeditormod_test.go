@@ -27,6 +27,7 @@ type modesWorkspace struct {
 	// graph is the campaign graph; empty, W has no graph page.
 	graph         CampaignGraphPage
 	graphFields   []InspectionField
+	scriptFields  []InspectionField
 	handoutFields []InspectionField
 	addFields     []InspectionField
 	graphRefusal  error
@@ -75,6 +76,9 @@ func newModesWorkspace() *modesWorkspace {
 func (p *modesWorkspace) ModMaps() InspectionField { return p.maps }
 
 func (p *modesWorkspace) WorkspaceFields(scope string) []InspectionField {
+	if scope == ModScriptsScope {
+		return p.scriptFields
+	}
 	if strings.HasPrefix(scope, "campaign.") && scope != "campaign.0" {
 		return p.graphFields
 	}
@@ -271,6 +275,49 @@ func TestModWindowClickOnAnotherFieldAppliesTheTypedField(t *testing.T) {
 	p := e.doc.Edits.(*modesWorkspace)
 	if p.fields[1].TextValue != "Kept by click" {
 		t.Fatal("a click on another field dropped the typed text", p.fields[1].TextValue)
+	}
+
+	_ = e.Key("escape")
+	p.status.ID = "river"
+	p.scriptFields = []InspectionField{
+		{Key: "check", Label: "Check", Action: true},
+		{Key: "help.star.source", Group: "help.star", Text: true, TextLines: 16},
+		{Key: "main.star.source", Group: "main.star", Text: true, TextLines: 16, TextValue: "# a\n# b\ndef (\n"},
+	}
+	turnTo(t, e, modPageScripts)
+	clickError := func(id string) {
+		e.obj.scripts = &scriptReport{Error: fmt.Sprintf("mod %q: main.star:3: syntax error", id)}
+		spec, layout := modLayout(t, e)
+		for i, r := range layout.Notes {
+			if i < len(spec.Notes) && strings.Contains(spec.Notes[i], "main.star:3") {
+				modesClick(e, center(r))
+				return
+			}
+		}
+		t.Fatalf("missing error in %q", spec.Notes)
+	}
+	clickError("other")
+	if e.obj.focus == 2 || e.modChosen[modPageScripts] == 1 {
+		t.Fatal("a required mod opened the local script")
+	}
+	clickError("river")
+	if i, lo, hi := e.FieldFocus(); i != 2 || lo != 8 || hi != lo || e.modChosen[modPageScripts] != 1 {
+		t.Fatalf("local error focused field %d at %d..%d", i, lo, hi)
+	}
+	clip := fakeTextClipboard(t)
+	const code = "def f():\n\tpass\n"
+	clip.Value = code + "\x01"
+	_ = e.Key("selectall")
+	_ = e.Key("paste")
+	_ = e.Key("selectall")
+	_ = e.Key("copy")
+	if clip.Value != code {
+		t.Fatalf("copied %q", clip.Value)
+	}
+	clip.Value = ""
+	_ = e.Key("cut")
+	if clip.Value != code || e.obj.buf[2] != "" {
+		t.Fatalf("cut %q left %q", clip.Value, e.obj.buf[2])
 	}
 }
 

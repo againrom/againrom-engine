@@ -50,6 +50,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Edit and save mod scripts without a map, jump to an error in the open mod and preview a window with a sample hero. The editor flags differences on disk and protects outside edits.
 - [BASE] Undo after switching tabs restores the mission you edited. Maps with scenery can shrink safely. A file that cannot be read stays in the recovery copy as it was, and global renumbering stops when a map cannot be checked.
 - [BASE] Save mod keeps the mod’s API version, so API 2 scripts and settings still work after an edit.
 - [BASE] A person's card in the map editor offers each added place for clothing, and a row or unit template that names such a thing puts it on. Before, the person went without it.

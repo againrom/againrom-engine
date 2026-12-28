@@ -10,6 +10,7 @@ import (
 
 type editorInputPolicy struct {
 	multiline bool
+	tabs      bool
 	limit     int
 	bytes     func(rune) int
 }
@@ -143,6 +144,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 		}
 		target, field = &e.obj.buf[e.obj.focus], &e.obj.fields[e.obj.focus]
 		p.multiline = e.multilineField(e.obj.focus)
+		p.tabs = p.multiline && e.modWindowSelected() && e.modPage == modPageScripts
 		key = fmt.Sprintf("object/%d/%d/%d/%d/%d/%s", e.obj.record, e.messagePage, e.modPage, e.modChosen[e.modPage], e.obj.focus, field.Key)
 		kind, _ = e.selectedRecord()
 		if e.messagePage != 0 {
@@ -251,6 +253,9 @@ func (e *MapEditor) inputChanged() {
 
 func (e *MapEditor) inputPropagate() {
 	*e.input.target = e.input.model.Text
+	if e.obj.scripts != nil && e.objectTyping() {
+		e.obj.scripts = nil
+	}
 	if e.input.key == searchKey {
 		e.searchFollow()
 	}
@@ -284,11 +289,12 @@ func editorPaste(m *TextInputState, p editorInputPolicy, s string) string {
 	}
 	var out strings.Builder
 	for _, c := range editorSingleLine(s, p.multiline) {
-		if unicode.IsControl(c) && !(c == '\n' && p.multiline) {
+		special := c == '\n' && p.multiline || c == '\t' && p.tabs
+		if unicode.IsControl(c) && !special {
 			continue
 		}
 		n := p.bytes(c)
-		if c == '\n' && p.multiline {
+		if special {
 			n = 1
 		}
 		if n <= 0 {

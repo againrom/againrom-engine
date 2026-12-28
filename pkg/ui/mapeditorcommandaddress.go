@@ -370,6 +370,9 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 		}
 		if at.view == nil {
 			form = e.formAt(at.path)
+			if at.scope == ModScriptsScope {
+				form["check"] = ""
+			}
 		}
 		delete(form, "set")
 		if len(keys) > 0 {

@@ -525,7 +525,7 @@ func (s *mapInspectionEdits) editKindReplacing(edit func(k kindFiles) error, rep
 
 // put makes out the draft of the file rel names.
 func (k kindFiles) put(rel string, out []byte) error {
-	if !mod.HeldDraft(rel) {
+	if !mod.HeldDraft(rel) && (rel == "" || rel != k.w.Project.ScriptEntry) {
 		return wordErr("editor.err.nokind.held", rel)
 	}
 	k.w.Project.Files[rel] = out

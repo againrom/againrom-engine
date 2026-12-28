@@ -152,6 +152,9 @@ func (e *MapEditor) noteSaved(host any, source string, err error) {
 // noteWritten records a save that wrote: source is the path it answered, host
 // the edits that saved. A part it left out makes it a failed one.
 func (e *MapEditor) noteWritten(host any, source string) {
+	if e.modWindowSelected() && e.modPage == modPageScripts && !e.windowDraft() {
+		e.refreshModFields()
+	}
 	var parts []SavedPart
 	if h, ok := Seam[InspectionSavedParts](host); ok {
 		parts = h.SavedParts()

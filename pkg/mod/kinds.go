@@ -36,6 +36,7 @@ const (
 	WeaponBodiesLongFile = "data/weapon-bodies.toml"
 	BodiesFile           = "data/bodies.toml"
 	EntryName            = "main.star"
+	scriptPattern        = "**/*.star"
 	ReadmeName           = "README.md"
 	stringsPattern       = "text/{lang}/strings.toml"
 	mapTextSuffix        = ".text"
@@ -45,6 +46,8 @@ const (
 )
 
 var WeaponBodiesFiles = []string{WeaponBodiesFile, WeaponBodiesLongFile}
+
+func ScriptPath(name string) bool { return treeMatch(scriptPattern, name) }
 
 func StringsFile(lang string) string { return strings.ReplaceAll(stringsPattern, "{lang}", lang) }
 
@@ -493,7 +496,7 @@ var dataKinds = []DataKind{
 	},
 	{Name: "manifest", Files: []string{ManifestName}, Format: "TOML subset", Language: "shared", Found: "required fixed path"},
 	{Name: "entry script", Files: []string{EntryName}, Format: "Starlark", Language: "shared", Found: "optional fixed path; existing manifest entry"},
-	{Name: "script modules", Paths: []string{"**/*.star"}, Format: "Starlark", Language: "shared", Found: "script load"},
+	{Name: "script modules", Paths: []string{scriptPattern}, Format: "Starlark", Language: "shared", Found: "script load", Draft: Drafting{Held: true}},
 	{Name: "strings", Paths: []string{stringsPattern}, Format: "TOML subset", Language: treeLanguages(" or "), Found: "fixed path per language", write: writeStrings, readHeld: readHeldStrings, Draft: Drafting{Context: DraftCited, Held: true}, lookup: DraftText},
 	{Name: missionMapsKind, Paths: missionMapPaths, Format: "ALM or ALMX", Language: "shared or " + treeLanguages("/"), Found: "mission row"},
 	{Name: missionPagesKind, Paths: append(slices.Clone(missionPagePaths), "<N>.text/*.txt", "<N>.text/{lang}/*.txt"), Format: "UTF-8 TXT", Language: "shared or " + treeLanguages("/"), Found: "beside map; row texts as lower layer"},

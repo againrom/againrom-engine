@@ -125,6 +125,7 @@ type objectEdit struct {
 	// textFirst is the first line a scrolled text field shows, by field; it
 	// holds while the field's text is the one it was scrolled at.
 	textFirst map[int]textScroll
+	scripts   *scriptReport
 	// fieldsTop is the first line the Dialog window's right column shows.
 	fieldsTop int
 }

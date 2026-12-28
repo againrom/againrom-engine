@@ -15,6 +15,7 @@ import (
 
 type editorModDocument struct {
 	Source, Manifest   []byte
+	ScriptEntry        string `json:",omitempty"`
 	Original, Missions []mod.Mission
 	Files              map[string][]byte
 	Selected           int
@@ -81,17 +82,15 @@ func (m *editorMod) document() (*editorModDocument, error) {
 		d.TownsSource, d.TownsOriginal, d.Towns = src, offers, cloneOffers(offers)
 		d.TownRecordsOriginal, d.TownRecords = records, cloneTownRecords(records)
 	}
-	// The project holds the files of each held kind whole: the folder files
-	// among them, the item sprites and the install files with the terrain
-	// strips, stay with their bytes, so an undo past a save restores them.
-	// Each named file is held through its kind's open hook once every file
-	// is read: the speakers file is checked and holds its pictures.
+	// Keep whole files for undo across saves. Run open hooks after reading
+	// the named files so references such as speaker pictures resolve.
 	type heldName struct {
 		kind mod.DataKind
 		rel  string
 		src  []byte
 	}
 	var names []heldName
+	d.ScriptEntry = m.scriptEntry
 	for _, k := range mod.DraftKinds() {
 		if !k.Draft.Held {
 			continue
@@ -104,7 +103,7 @@ func (m *editorMod) document() (*editorModDocument, error) {
 			names = append(names, heldName{kind: k, rel: rel, src: src})
 		}
 		for _, rel := range m.files {
-			if k.DraftFolderFile(rel) {
+			if k.DraftFolderFile(rel) || rel == d.ScriptEntry && k.DraftFile(mod.EntryName) {
 				data, err := modDataFile(m.dir, rel)
 				if err != nil {
 					return nil, err
@@ -478,16 +477,12 @@ func moveSpeakerDraft(files map[string][]byte, src []byte, moves []mod.FileMove)
 	return err
 }
 
-// rebaseHistory applies the move c that a save of the mod at from into to
-// made to the project states undo and redo hold, so each names the files the
-// save left: rows declaring a moved map take its new place (Rebase), the
-// table source and its rows are the saved ones, drafts and the speakers draft
-// follow the moves, and an opened map that moved opens at its new path. A
-// save that moved nothing leaves the history as it is. A speakers draft that
-// does not read stays as it is; the next save's admission names it.
-func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string) {
+// rebaseHistory follows moved maps, rows and drafts across a save. Scripts
+// refreshed from disk replace only the old text in undo and redo steps.
+// A speakers draft that does not read stays for the next save's admission.
+func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string, refreshed map[string][]byte) {
 	saved := s.workspace.Project
-	if len(c.Moves) == 0 || saved == nil {
+	if len(c.Moves) == 0 && len(refreshed) == 0 || saved == nil {
 		return
 	}
 	for _, history := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
@@ -498,6 +493,19 @@ func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string) 
 			}
 			w := cloneWorkspace(h.workspace)
 			d := w.Project
+			for name, old := range refreshed {
+				if sameScriptText(d.Files[name], old) {
+					if b := saved.Files[name]; b != nil {
+						d.Files[name] = b
+					} else {
+						delete(d.Files, name)
+					}
+				}
+			}
+			h.workspace = w
+			if len(c.Moves) == 0 {
+				continue
+			}
 			d.Missions, d.Source, d.Original = c.Rebase(d.Missions), bytes.Clone(saved.Source), saved.clone().Original
 			for _, mv := range c.Moves {
 				if b, ok := d.Files[mv.From]; ok {
@@ -506,7 +514,6 @@ func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string) 
 				}
 			}
 			_ = moveSpeakerDraft(d.Files, d.Files[mod.SpeakersFile], c.Moves)
-			h.workspace = w
 			if rel, err := filepath.Rel(from, h.source); err == nil {
 				for _, mv := range c.Moves {
 					if namefold.ModTree(filepath.ToSlash(rel)) == namefold.ModTree(mv.From) {

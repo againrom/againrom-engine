@@ -298,6 +298,19 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		e.obj.detail = name
 		return nil
 	}
+	if scope == ModScriptsScope {
+		if e.modPage != modPageScripts {
+			e.showModPage(modPageScripts)
+		}
+		if key == "check" || key == "preview" {
+			report, err := e.checkScripts(key == "preview")
+			if err != nil {
+				return err
+			}
+			e.obj.scripts, e.modNotesTop, e.modRefusal = report, 0, ""
+			return nil
+		}
+	}
 	if scope == ModDialoguesScope {
 		switch name, open := strings.CutPrefix(key, DialogueOpenKey); {
 		case key == DialogueNewKey:
@@ -720,6 +733,8 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		return true, e.keyClose(key)
 	case "package", modeKey:
 		return true, e.keyMode(key)
+	case "savemod":
+		return true, e.keySaveMod(key)
 	case "saveas":
 		if n := e.modButtonIndex("save"); n >= 0 {
 			return true, e.modButton(n)
@@ -985,6 +1000,17 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			}
 		}
 	}
+	if report := o.scripts; report != nil && report.picture != nil {
+		pic := *report.picture
+		size := pic.Bounds().Size()
+		pic.Rect = pic.Rect.Add(image.Pt(max(1, (s.Width-2*popupPad-size.X)/2), 1).Sub(pic.Rect.Min))
+		s.Canvas = &popupCanvas{Above: true, Picture: &pic, Sheet: image.Pt(s.Width-2*popupPad, size.Y+2), Height: size.Y + 2}
+		for i := range s.Rows {
+			if s.Rows[i].Kind == popupMultiline {
+				s.Rows[i].Lines = 5
+			}
+		}
+	}
 	if s.Canvas != nil && s.Canvas.Beside {
 		// The map stands at full size in the first column, the page's rows in
 		// the second.
@@ -1040,6 +1066,9 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	var foot popupSpec
 	foot.Width = s.Width
 	width := s.Width - 2*popupPad
+	if o.scripts != nil {
+		e.scriptNotes(&foot, width, status.ID)
+	}
 	if e.modRefusal != "" {
 		e.addNote(&foot, NoteWarning, "", e.modRefusal, width)
 	}
@@ -1475,6 +1504,10 @@ func (e *MapEditor) modActs() popupActs {
 		Parts: popupParts{
 			popupNote: func(c popupPress) {
 				if page, ok := e.modStatusLinks[c.n]; ok {
+					if page == modPageScripts && e.obj.scripts != nil {
+						e.scriptLocation()
+						return
+					}
 					if k := slices.Index(e.modPages(), page); k >= 0 {
 						e.turnModPage(k)
 					}

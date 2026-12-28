@@ -383,7 +383,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionVariableLabels](),
 			// The Mod window's missions, texts, pages, handouts, import and diff.
 			reflect.TypeFor[ui.ModMissionPlacer](), reflect.TypeFor[ui.ModTexts](), reflect.TypeFor[ui.ModPageRows](),
-			reflect.TypeFor[ui.ModHandoutWriter](), reflect.TypeFor[ui.ModFolders](), reflect.TypeFor[ui.ModGlobalRenumber](),
+			reflect.TypeFor[ui.ModHandoutWriter](), reflect.TypeFor[ui.ModFolders](), reflect.TypeFor[ui.ModGlobalRenumber](), reflect.TypeFor[ui.ModScripts](),
 			// A text field takes its file width: player name 32, node name and
 			// texts 64, map name 64 with its zero (R2-ENGINE-2288). The trigger
 			// name keeps 64 of the 128-byte prefix and every field

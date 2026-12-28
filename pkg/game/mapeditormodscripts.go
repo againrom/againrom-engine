@@ -1,0 +1,164 @@
+package game
+
+import (
+	"bytes"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/modui"
+	"againrom/pkg/namefold"
+	"againrom/pkg/ui"
+)
+
+const scriptExample = `def hunt(v):
+    return ui.window("Hunt", ui.value("Monsters", v.kills))
+
+ui.entry("panel", "Hunt", hunt)
+`
+
+func scriptNames(d *editorModDocument) []string {
+	var names []string
+	for name, data := range d.Files {
+		if data != nil && (mod.ScriptPath(name) || name == d.ScriptEntry) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func sameScriptText(a, b []byte) bool {
+	return (a == nil) == (b == nil) && bytes.Equal(a, b)
+}
+
+func (w *editorWorkspaceState) exampleName() string {
+	name := w.Package.Manifest.Entry
+	if name == "" {
+		name = mod.EntryName
+	}
+	view := projectView(nil, w.Project.Files)
+	if _, held := view.Draft(name); !held && namefold.ModTree(name) == mod.EntryName {
+		return mod.EntryName
+	}
+	for n := 1; ; n++ {
+		module := "hunt.star"
+		if n > 1 {
+			module = "hunt" + strconv.Itoa(n) + ".star"
+		}
+		if _, held := view.Draft(module); !held && namefold.ModTree(name) != module {
+			return module
+		}
+	}
+}
+
+func (s *mapInspectionEdits) scriptFields() []ui.InspectionField {
+	if !s.modPageHolds() || s.workspace.Project == nil {
+		return nil
+	}
+	x, w := s.inspector, s.workspace
+	var out []ui.InspectionField
+	add := "editor.mod.scripts.new"
+	if w.exampleName() != mod.EntryName {
+		add = "editor.mod.scripts.module"
+	}
+	out = append(out,
+		ui.InspectionField{Key: "new", Label: x.word(add), Action: true},
+		ui.InspectionField{Key: "check", Label: x.word("editor.mod.scripts.check"), Action: true},
+		ui.InspectionField{Key: "preview", Label: x.word("editor.mod.scripts.preview"), Action: true})
+	for _, name := range scriptNames(w.Project) {
+		b := w.Project.Files[name]
+		f := workspaceText(name+".source", x.word("editor.mod.scripts.source"), string(b))
+		f.Group, f.TextLines = name, 16
+		if !utf8.Valid(b) {
+			f.TextValue, f.ReadOnly = x.word("editor.mod.scripts.encoding"), true
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func (s *mapInspectionEdits) setScriptField(key, value string) (*ui.InspectionDocument, error) {
+	if !s.modPageHolds() || s.workspace.Project == nil {
+		return nil, wordErr("editor.mod.err.nofolder")
+	}
+	return s.editKind(func(k kindFiles) error {
+		if key == "new" {
+			name := k.w.exampleName()
+			if name == mod.EntryName {
+				k.w.Package.Manifest.API = 2
+			}
+			return k.put(name, []byte(scriptExample))
+		}
+		name, ok := strings.CutSuffix(key, ".source")
+		data := k.w.Project.Files[name]
+		if !ok || !mod.ScriptPath(name) && name != k.w.Project.ScriptEntry || data == nil || !utf8.Valid(data) || !utf8.ValidString(value) {
+			return wordErr("editor.mod.scripts.invalid", key)
+		}
+		if len(value) > mod.MaxFileBytes {
+			return wordErr("editor.mod.why.tree.big", name, mod.MaxFileBytes)
+		}
+		return k.put(name, []byte(value))
+	})
+}
+
+func (s *mapInspectionEdits) CheckScripts(preview bool) ([]string, []modui.Entry, error) {
+	if !s.modPageHolds() || s.workspace.Project == nil {
+		return nil, nil, errors.New(s.inspector.word("editor.mod.err.nofolder"))
+	}
+	x, w := s.inspector, s.workspace
+	m, d := x.mod, w.Project
+	files := map[string][]byte{}
+	for _, name := range scriptNames(d) {
+		files[name] = d.Files[name]
+	}
+	saved := s.savedProject(s.UnsavedParts())
+	for _, name := range scriptNames(saved) {
+		if _, present := files[name]; !present {
+			files[name] = nil
+		}
+	}
+	var lines []string
+	for name, data := range files {
+		if !sameScriptText(s.modDiskBytes(name), data) {
+			lines = append(lines, x.word("editor.mod.scripts.disk"))
+			break
+		}
+	}
+	source, err := w.Package.manifestBytes(d.Manifest)
+	if err != nil {
+		return lines, nil, err
+	}
+	project := mod.Load(m.dir)
+	if project.Err != nil {
+		return lines, nil, project.Err
+	}
+	project.Manifest, err = mod.ParseManifest(source)
+	if err != nil {
+		return lines, nil, err
+	}
+	files[mod.ManifestName] = source
+	if b, held := d.Files[mod.SettingsName]; held {
+		files[mod.SettingsName] = b
+	} else if _, held := saved.Files[mod.SettingsName]; held {
+		files[mod.SettingsName] = nil
+	}
+	result, err := x.loadProject(project, m.base, false, &mod.FolderDraft{Dir: m.dir, Files: files})
+	if err != nil {
+		return lines, nil, err
+	}
+	if !preview {
+		lines = append(lines, ModCheckLines(result)...)
+	}
+	var windows []modui.Entry
+	for _, entry := range result.Views {
+		if entry.Mod == m.id && entry.Place != "hud" && entry.Fill != nil {
+			entry.Press = nil
+			windows = append(windows, entry)
+		}
+	}
+	return lines, windows, nil
+}

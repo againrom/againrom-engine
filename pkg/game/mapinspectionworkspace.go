@@ -689,6 +689,7 @@ func workspaceScopeRows() []workspaceScope {
 		modPage(ui.ModDocumentsScope, &documentsRows),
 		modPage(ui.ModDollsScope, &dollsRows),
 		modPage(ui.ModFilesScope, filesRows()),
+		page(ui.ModScriptsScope, (*edits).scriptFields, (*edits).setScriptField),
 		dialoguesPage(page(ui.ModDialoguesScope, (*edits).dialoguesFields, (*edits).setDialoguesField)),
 	}
 }

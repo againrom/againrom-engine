@@ -17,8 +17,8 @@ import (
 
 func editorReaders() []editorReader {
 	return []editorReader{
-		{name: "check", help: "The map report: every error and warning the map's check finds, with its record and cell. At Trigger/N run that trigger in memory, started as test play starts it, nothing written: its conditions' values, whether it fires and what each action changed or why nothing",
-			args: []commandArg{opt("at", textArg("Trigger/N")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
+		{name: "check", help: "At mod/scripts check the script drafts of the open mod. The map report: every error and warning the map's check finds, with its record and cell. At Trigger/N run that trigger in memory, started as test play starts it, nothing written: its conditions' values, whether it fires and what each action changed or why nothing",
+			args: []commandArg{opt("at", textArg("Trigger/N or mod/scripts")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
 				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readCheckAt},
 		{name: "find", help: "Find records by kind or rule, list records in an area, search map text, or list goals, zones, dialogues, tabs, recent entries and catalogue maps.", args: []commandArg{req("at", textArg("Kind, records, map, goals, zones, dialogues, mod/talk, tabs, recent or catalog")), opt("rule", recordRuleArg()), opt("area", areaArg("Record footprints")), opt("text", textArg("Search text"))}, read: (*MapEditor).findAt},
 		{name: "read", help: "Read an address: a record, a kind, map and what stands under it, mod and its pages, mod/missions, mod/diff with values a and b, tabs, recent, catalog or popup; state lists the roots. Verbose adds choices and each verb's arguments. Escape ~ and / as ~0 and ~1; prefix tabs/N/ to read another map.",
@@ -39,6 +39,15 @@ func (e *MapEditor) readCheckAt(raw json.RawMessage) (any, error) {
 	var at string
 	if err := json.Unmarshal(m["at"], &at); err != nil {
 		return nil, err
+	}
+	if at == "mod/"+ModScriptsScope {
+		if len(m) != 1 {
+			return nil, e.notTaken(at, "check", nil)
+		}
+		if err := e.checkModInput(); err != nil {
+			return nil, err
+		}
+		return e.checkScripts(false)
 	}
 	ref, err := recordKey(strings.TrimPrefix(at, tabPrefix(e.shownMap)))
 	if err != nil || ref.Kind != KindTrigger {

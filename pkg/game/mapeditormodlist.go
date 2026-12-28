@@ -158,6 +158,9 @@ func (s *mapInspectionEdits) modThings(d *editorModDocument, parts []ui.UnsavedP
 		}
 		out[page] = things
 	}
+	for _, name := range scriptNames(d) {
+		out[ui.ModScriptsScope] = append(out[ui.ModScriptsScope], ui.ModThing{Key: name, Label: name, Changed: unsaved(ui.ModScriptsScope) && !bytes.Equal(was.Files[name], d.Files[name])})
+	}
 	dialogues := ui.ModPageName(ui.ModDialoguesScope)
 	for _, name := range s.DialogueNames() {
 		changed := false

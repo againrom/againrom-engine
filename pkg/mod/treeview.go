@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -28,29 +30,23 @@ var (
 	}{byPath: map[string]Tree{}}
 )
 
-// Hold takes one view of every path's files for one load. A path that cannot
-// be opened is not held, so its readers report the error as before. release
-// unregisters the views and ends the hold.
+// Hold shares a view for one load. Readers report paths that cannot be opened.
 func Hold(paths []string) (release func()) {
+	release, _ = HoldDraft(paths, nil)
+	return release
+}
+
+type FolderDraft struct {
+	Dir   string
+	Files map[string][]byte
+}
+
+func HoldDraft(paths []string, draft *FolderDraft) (func(), error) {
 	viewHoldMu.Lock()
 	registered := make([]string, 0, len(paths))
 	seen := map[string]bool{}
-	for _, p := range paths {
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		t, ok := heldTreeOf(p)
-		if !ok {
-			continue
-		}
-		viewHeld.Lock()
-		viewHeld.byPath[p] = t
-		viewHeld.Unlock()
-		registered = append(registered, p)
-	}
 	var once sync.Once
-	return func() {
+	release := func() {
 		once.Do(func() {
 			viewHeld.Lock()
 			for _, p := range registered {
@@ -60,6 +56,81 @@ func Hold(paths []string) (release func()) {
 			viewHoldMu.Unlock()
 		})
 	}
+	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		t, ok := heldTreeOf(p)
+		if draft != nil && p == draft.Dir {
+			if !ok || t.view == nil {
+				release()
+				return nil, &fs.PathError{Op: "draft", Path: p, Err: fs.ErrInvalid}
+			}
+			for _, rel := range slices.Sorted(maps.Keys(draft.Files)) {
+				if err := t.holdFile(rel, draft.Files[rel]); err != nil {
+					release()
+					return nil, err
+				}
+			}
+		}
+		if !ok {
+			continue
+		}
+		viewHeld.Lock()
+		viewHeld.byPath[p] = t
+		viewHeld.Unlock()
+		registered = append(registered, p)
+	}
+	return release, nil
+}
+
+// Overlay the held listing before any reader sees it. ReadInside, the digest
+// and the script loader then see the same bytes, including a new entry.
+func (t Tree) holdFile(rel string, data []byte) error {
+	name, err := modFilePath(rel)
+	if err != nil {
+		return err
+	}
+	dir, err := t.host(path.Dir(name))
+	if err != nil {
+		return err
+	}
+	v := t.view
+	key := v.key(dir)
+	list, ok := v.dirs[key]
+	if !ok || list.err != nil {
+		return &fs.PathError{Op: "draft", Path: dir, Err: fs.ErrInvalid}
+	}
+	base := path.Base(name)
+	if full, err := t.host(name); err == nil {
+		base = filepath.Base(full)
+	}
+	info := packedInfo{&packedNode{name: base, Size: int64(len(data))}}
+	entry := &viewEntry{name: base, info: info}
+	i, exists := slices.BinarySearchFunc(list.entries, base, func(e fs.DirEntry, s string) int { return strings.Compare(e.Name(), s) })
+	if exists && !hostfile.IsFileEntry(list.entries[i]) {
+		return &fs.PathError{Op: "draft", Path: name, Err: fs.ErrInvalid}
+	}
+	if data == nil {
+		if exists {
+			list.entries = slices.Delete(list.entries, i, i+1)
+			v.dirs[key] = list
+			delete(v.files, filepath.Join(key, base))
+		}
+		return nil
+	}
+	if exists {
+		list.entries[i] = entry
+	} else {
+		list.entries = slices.Insert(list.entries, i, fs.DirEntry(entry))
+	}
+	v.dirs[key] = list
+	full, real := filepath.Join(dir, base), filepath.Join(key, base)
+	v.inside(dir, full, entry)
+	v.lstats[full], v.stats[real] = infoResult{info, nil}, infoResult{info, nil}
+	v.files[real] = fileResult{data: data}
+	return nil
 }
 
 // heldView is the tree registered for path while a hold is active.
@@ -132,10 +203,8 @@ type treeView struct {
 	resolved map[string]pathResult
 }
 
-// newFolderView walks the folder at root without following links and skips
-// dot-names. It keeps every listing and entry info, and the bytes of every
-// file heldAtStart names; the rest is kept on first use. Readers share the
-// kept bytes and do not write into them.
+// Capture listings and heldAtStart bytes without following links.
+// Readers share immutable bytes, fetching other files on first use.
 func newFolderView(root string) *treeView {
 	v := &treeView{
 		root:     root,

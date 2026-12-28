@@ -43,6 +43,7 @@ const MaxSteps = 20_000_000
 
 // Options configures a run.
 type Options struct {
+	Draft *mod.FolderDraft
 	// Authoring reads one project's data in the editor's base context without
 	// requiring its target base or companion mods to be active in that editor.
 	Authoring bool
@@ -87,7 +88,10 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	for _, m := range mods {
 		dirs = append(dirs, m.Dir)
 	}
-	release := mod.Hold(dirs)
+	release, err := mod.HoldDraft(dirs, opt.Draft)
+	if err != nil {
+		return Result{}, err
+	}
 	defer release()
 	ordering := mods
 	if opt.Authoring {

@@ -913,6 +913,26 @@ againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-se
 
 ## Buttons and windows
 
+Open an unpacked mod in the editor and choose **Mod scripts**. Select a file to edit
+its text. **New example (API 2)** creates the following Hunt example as `main.star`
+and sets the manifest to API 2 in the same undo step. With an entry already in place,
+**New example file** adds a separate `hunt.star` with a free name. It leaves the
+entry and API alone. Copy the desired lines into the entry to use them.
+Copy, cut and paste keep tab indentation.
+
+**Check** runs the script loader of `-check` with the draft manifest, settings and
+scripts, required mods and default settings. Only modules reached from the entry
+run. Click an error in this mod to edit its line. Errors in required mods
+stay in the report. **Preview** shows the next declared
+window each time. It uses seven kills and a sample hero for windows that request
+one. The picture accepts no input and writes nothing. Both reports say when
+they use script text that differs from disk.
+
+**Save mod** (Ctrl+Alt+S) works without a map and accepts script errors.
+If another program changed a script left untouched here, saving and undoing
+a title edit keep that change. If both editors changed the script, the save
+names the copy of the outside version kept beside the file.
+
 ```python
 def hunt(v):
     return ui.window("Hunt", ui.value("Monsters", v.kills))

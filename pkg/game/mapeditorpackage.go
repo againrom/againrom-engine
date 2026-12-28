@@ -669,8 +669,18 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		plan.Source = s.retainedSource(folder)
 	}
 	from, prior := folder, x.mod
+	before := s.project0()
 	if x.mod != nil {
 		from = x.mod.dir
+	}
+	inPlace := before != nil && prior != nil && sameSaveName(from, folder)
+	if inPlace {
+		for _, name := range scriptNames(before) {
+			sum, known := prior.snapshot[namefold.ModTree(name)]
+			if sameProjectFile(sum, known, files[name]) {
+				delete(files, name)
+			}
+		}
 	}
 	if err := x.writeEditorProject(folder, p.ID, old, files, plan, plan.Source == folder || len(old) > 0); err != nil {
 		return "", err
@@ -688,7 +698,28 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		return "", err
 	}
 	whole = nil
-	project.shareWith(s.workspace.Project)
+	project.shareWith(before)
+	refreshed := map[string][]byte{}
+	if inPlace {
+		for _, name := range slices.Concat(scriptNames(before), scriptNames(project)) {
+			if sameScriptText(before.Files[name], project.Files[name]) {
+				continue
+			}
+			if opts.alone {
+				// A map save leaves the mod drafts and their disk baseline together.
+				key := namefold.ModTree(name)
+				if b := before.Files[name]; b != nil {
+					project.Files[name] = b
+					x.mod.snapshot[key] = prior.snapshot[key]
+				} else {
+					delete(project.Files, name)
+					delete(x.mod.snapshot, key)
+				}
+			} else {
+				refreshed[name] = before.Files[name]
+			}
+		}
+	}
 	current := *s.workspace
 	s.workspace = &current
 	s.workspace.Project = project
@@ -716,7 +747,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	} else if loose != "" {
 		s.followFile(filepath.Join(folder, filepath.FromSlash(loose)))
 	}
-	s.rebaseHistory(layout, from, folder)
+	s.rebaseHistory(layout, from, folder, refreshed)
 	s.workspaceImage = workspaceBytes(s.workspace)
 	if len(b) > 0 && !mapLeft {
 		s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()

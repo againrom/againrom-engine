@@ -371,5 +371,8 @@ func (e *MapEditor) commandSetModField(f mapField) (editorChange, error) {
 	if _, ok := e.modPending(); ok {
 		ch.detail["asks"] = e.modAsks(f.Scope)
 	}
+	if f.Scope == ModScriptsScope && e.obj.scripts != nil {
+		ch.detail["scripts"] = e.obj.scripts
+	}
 	return ch, nil
 }

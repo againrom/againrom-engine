@@ -147,6 +147,9 @@ func (s *mapInspectionEdits) UnsavedParts() []ui.UnsavedPart {
 // rows it is, else the map it belongs to, else the page of the mod's files.
 func (s *mapInspectionEdits) partOf(d *editorModDocument, name string) ui.UnsavedPart {
 	key := namefold.ModTree(name)
+	if mod.ScriptPath(name) || name == d.ScriptEntry {
+		return ui.UnsavedPart{Page: ui.ModScriptsScope}
+	}
 	switch key {
 	case mod.ManifestName:
 		return ui.UnsavedPart{Page: ui.ModAboutPage}

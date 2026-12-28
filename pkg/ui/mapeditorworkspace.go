@@ -149,6 +149,7 @@ const (
 	modPageCreatures   // the mod's creatures
 	modPageAbout       // the whole mod's own fields
 	modPagePositions
+	modPageScripts
 )
 
 type modPageRule struct {
@@ -203,6 +204,7 @@ var modPageWords = []modPageRule{
 	{name: "creatures", tabWord: "editor.mod.creatures", helpWord: "editor.creatures.help", emptyWord: "editor.creatures.empty"},
 	{name: ModAboutPage, tabWord: "editor.mod.about", helpWord: "editor.mod.about.help", about: true},
 	{name: "positions", tabWord: "editor.mod.positions", helpWord: "editor.positions.help", emptyWord: "editor.positions.empty"},
+	{name: ModScriptsScope, tabWord: "editor.mod.scripts", helpWord: "editor.mod.scripts.help", emptyWord: "editor.mod.scripts.empty", firstColumn: 24},
 }
 
 // The workspace scopes of W's pages of a scope of their own.
@@ -212,6 +214,7 @@ const (
 	// ModItemsScope is the fields of the open mod's item rows.
 	ModItemsScope     = "items"
 	ModPositionsScope = "positions"
+	ModScriptsScope   = "scripts"
 	// ModFilesScope is the fields of the install files the open mod replaces.
 	ModFilesScope = "installfiles"
 	// ModCharactersScope holds the mod's character names and faces.
@@ -275,7 +278,7 @@ const (
 var modScopePages = []struct {
 	page  int
 	scope string
-}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageAdjustments, ModAdjustmentsScope}, {modPageItems, ModItemsScope}, {modPagePositions, ModPositionsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageCreatures, ModCreaturesScope}, {modPageStructures, ModStructuresScope}, {modPageObjects, ModObjectsScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}}
+}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageAdjustments, ModAdjustmentsScope}, {modPageItems, ModItemsScope}, {modPagePositions, ModPositionsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageCreatures, ModCreaturesScope}, {modPageStructures, ModStructuresScope}, {modPageObjects, ModObjectsScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}, {modPageScripts, ModScriptsScope}}
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.

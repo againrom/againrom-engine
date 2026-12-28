@@ -69,6 +69,9 @@ func (p editorPackageSpec) manifestBytes(source []byte) ([]byte, error) {
 				delete(values, key)
 			}
 		}
+		if api := p.Manifest.API; api > 0 && api != m.API {
+			values["api"] = api
+		}
 	} else {
 		for _, k := range mod.ManifestKeys {
 			if list, ok := values[k.Name].([]string); ok && !k.Bases && len(list) == 0 {

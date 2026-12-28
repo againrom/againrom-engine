@@ -292,6 +292,7 @@ list may hold `/` or `~`: encode `~` as `~0` and `/` as `~1`.
 | `catalog`, `catalog/NAME` | `find` at `catalog`; `open` at a row | The Map window's catalogue list, opened first when it is not shown. `find` gives each choosable row as `at` and `name`; `open` chooses the row as Enter on it does (optional `discard`). A row that opens a map answers `changed`, `width`, `height` and `playable`. |
 | `groups/1` .. `groups/9` | `open` | The number keys 1..9: recalls the group and frames it. The report's `selected` names the group's units after the call, with `note` and `refusals`; a number no group carries changes nothing and says so in `note`. |
 | `popup` | `set` with `fields` | Sets fields of the shown popup, an object of field key to value, as a person does: a choice by its number or label through the field's drop-down and its groups, a text or number typed over the field. W applies a field as its Enter does; another popup keeps the draft until `key` with `button` `apply`. `state`'s `fields` list `key`, `label`, `kind`, `value`, `choice`, `enabled` and `focus`; a repeated key reads `key#2`. |
+| `mod/scripts` | `read`, `set`, `check`, `open` | The unpacked mod's script drafts. See [Mod scripts](#mod-scripts). |
 | `mod/PAGE` | `open` | W's tab of that page: `about` (the whole mod's fields), `missions` (the Maps tab), `graph`, `worldmap`, `terrain`, `items`, `characters`, `adjustments`, `spells`, `dialogues`, `towns`, `bodies`, `screens`, `settings`, `speakers`, `globals`, `creatures`, `structures`, `objects`, `documents`, `dolls`, those the mod shows. `companions` shows the Characters page. `state` answers `mod_page`, `mod_pages` and `mod` (`open`, `id`, `packed`, `asks`). |
 | `mod` | `add` with `id`, `title` | The mod window's (W) start page: its id and title fields, then Create. W opens when it is not shown; an open mod is refused. A map open in the window goes into the mod as a draft no mission row names, and W shows its Maps page, where the answer to When this map is played (`playwhen`), `add` or `set` at `mod/missions` make it a mission keyed by the map's name. |
 | `mod` | `add` with `open_map` true | File > Make a mod from this map: a new mod folder named for the map, with a copy of it, its texts and one mission that plays it. |
@@ -536,6 +537,24 @@ from and `placed`, the address of its copy.
 Every record an answer names is an address that `at` and `records` take: `selected` of a `copy` goes to
 `move` as it stands. An answer about an address under `tabs/N/` gives each address with that prefix.
 `records` also takes the prefix of the shown map or, in a copy, of the map `from`.
+
+### Mod scripts
+
+No map is needed. Use `read {"at":"mod/scripts"}` to list files and actions.
+Each key is the file's relative path plus `.source`, including any slashes.
+Use one field per call. For example, `set {"at":"mod/scripts","fields":{"new":""}}`
+adds the [Hunt example](MODS.md#buttons-and-windows). Read again for its name.
+The first entry sets API 2. An existing entry stays intact and gets a separate example file.
+
+- `set {"at":"mod/scripts","fields":{"main.star.source":"# draft\n"}}` replaces the draft text.
+- `check {"at":"mod/scripts"}` returns `lines` or the game's `error` for the entry and its loads.
+- `set {"at":"mod/scripts","fields":{"preview":""}}` shows the next window with sample data
+  and no writes. Read `scripts.window`, `scripts.lines` or `scripts.error` in the reply.
+  Use `frame {}` to see the picture. Setting `check` to `""` shows the report in the window.
+- Check and preview use the editor text. When it differs from disk, the report includes
+  one line in `lines` even if it also has an `error`.
+- `save {"at":"mod"}` also saves unfinished scripts without a map. It skips unchanged scripts.
+  When a draft conflicts with an outside edit, the save names the copy of the outside version.
 
 ### Triggers
 

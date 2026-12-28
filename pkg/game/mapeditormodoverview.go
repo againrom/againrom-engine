@@ -162,12 +162,16 @@ var modPageTab = map[string]string{
 	ui.ModGlobalsScope:     "editor.mod.globals",
 	ui.ModDocumentsScope:   "editor.mod.documents",
 	ui.ModDollsScope:       "editor.mod.dolls",
+	ui.ModScriptsScope:     "editor.mod.scripts",
 }
 
 // warningPage is the page that edits the file a check warning names, and
 // whether it names one; a warning that names none of the pages' files opens
 // the Maps page and is shown as its own text.
 func warningPage(warning string) (string, bool) {
+	if mod.ScriptPath(warning) {
+		return ui.ModScriptsScope, true
+	}
 	for _, p := range []struct {
 		page  string
 		files []string
