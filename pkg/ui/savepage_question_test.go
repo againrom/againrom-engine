@@ -15,8 +15,8 @@ import (
 func questionConfirm() PageConfirm {
 	return PageConfirm{
 		Before: "Are you sure you want to delete game '", After: "' ?", Yes: "Yes", No: "No",
-		Window: Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
-			AnswerSize: image.Pt(82, 24), AnswerGap: 46, AnswerBottom: 28},
+		Window: Dialog{ShapeSize: image.Pt(288, 160), FitHeight: true, TextTop: 56, TextBoxLeft: 40, TextWidth: 216, LinePitch: 17,
+			AnswerSize: image.Pt(84, 24), AnswerLeft: 42, AnswerGap: 43, AnswerBottom: 28},
 	}
 }
 
@@ -30,6 +30,7 @@ func questionSaveApp(t *testing.T) (*App, *pageSeamsFake) {
 	font := solidFont15()
 	a.SetWords(AuthoredWords(), font, func(r rune) (byte, bool) { return textinput.EncodeRune(r, font.Selector) })
 	page := lookPage(fake)
+	page.Panel = image.Rect(80, 44, 560, 396)
 	page.Confirm = questionConfirm()
 	a.SetSavePages(SavePages{Load: firstLoadPage(LoadWindowWords{}), Save: &page})
 	openTestSavePage(t, a)
@@ -62,23 +63,22 @@ func questionAnswers(t *testing.T, a *App, v pageView) map[string]image.Rectangl
 }
 
 // TestSecondGameDeleteAsksInASmallWindowWithYesAndNo: Delete opens a window
-// 288x224 centred on the page, the question wrapped into centred lines 17
-// pixels apart from 57 below its top, and Yes and No 82x24, 46 apart, 28
-// above its bottom. The page's own body still shows the name and the list.
-// The old page drew the question in its body and kept Ok, Delete and Cancel
-// as the answers: no Yes or No was drawn.
+// 296 wide and H high (288 by H-8 body) with two wrapped lines, centred on
+// the page, centred lines 17 pixels apart from 56 below its top and Yes and
+// No 84x24, 43 apart, 28 above its bottom. The page's own body still shows
+// the name and the list.
 func TestSecondGameDeleteAsksInASmallWindowWithYesAndNo(t *testing.T) {
 	a, _ := questionSaveApp(t)
 	v := a.flow.saveScreen.view()
 	font := a.flow.menuFont
 	w := &v.ui.question
 	l := w.layout(font, v.page.Panel)
-	box := image.Rect(206, 128, 494, 352)
+	box := image.Rect(176, 108, 464, 332)
 	if l.Body != box {
 		t.Fatalf("window %v, want %v centred on the page %v", l.Body, box, v.page.Panel)
 	}
 	answers := questionAnswers(t, a, v)
-	if answers["Yes"] != image.Rect(245, 300, 327, 324) || answers["No"] != image.Rect(373, 300, 455, 324) {
+	if answers["Yes"] != image.Rect(218, 280, 302, 304) || answers["No"] != image.Rect(345, 280, 429, 304) {
 		t.Fatalf("answers %v", answers)
 	}
 	lines := w.noticeLines(font, l, func(s string) string { return s })
@@ -99,7 +99,7 @@ func TestSecondGameDeleteAsksInASmallWindowWithYesAndNo(t *testing.T) {
 		}
 	})
 	for i, s := range joined {
-		y := box.Min.Y + 57 + 17*i
+		y := box.Min.Y + 56 + 17*i
 		var xs []int
 		for _, c := range calls {
 			if c.Y == y && c.Color == townShellText && c.X >= box.Min.X && c.X < box.Max.X {
@@ -107,12 +107,31 @@ func TestSecondGameDeleteAsksInASmallWindowWithYesAndNo(t *testing.T) {
 			}
 		}
 		width := font.Advance(s)
-		if len(xs) == 0 || slices.Min(xs) != (box.Min.X+box.Max.X)/2-width/2 {
-			t.Fatalf("line %d %q at y %d: glyph x %v, want centred in %v", i, s, y, xs, box)
+		if len(xs) == 0 || slices.Min(xs) != (l.Text.Min.X+l.Text.Max.X)/2-width/2 {
+			t.Fatalf("line %d %q at y %d: glyph x %v, want centred in %v", i, s, y, xs, l.Text)
 		}
 	}
 	if !slices.ContainsFunc(calls, func(c text.DrawCall) bool { return c.Y < box.Min.Y }) {
 		t.Fatal("the page under the window drew nothing")
+	}
+	base := questionConfirm().Window
+	base.Panel = image.Rect(80, 44, 560, 396)
+	base.Answers = dialogAnswers("Yes", "No")
+	for _, n := range []int{1, 2, 5, 6, 10, 22} {
+		d := base
+		d.Runs = make([]noticeRow, n)
+		for i := range d.Runs {
+			d.Runs[i] = noticeRow{{Text: "x"}}
+		}
+		l := layoutDialog(d, font)
+		wantH := 104 + 64*((96+17*n)/64)
+		if l.Body.Dy() != wantH-8 {
+			t.Errorf("%d lines: body height %d, want %d (window %d)", n, l.Body.Dy(), wantH-8, wantH)
+		}
+		if len(l.Answers) != 2 || l.Answers[0].Min.Y-l.Body.Min.Y != wantH-60 ||
+			l.Answers[0].Min.X-l.Body.Min.X != 42 || l.Answers[1].Max.X-l.Body.Min.X != 253 {
+			t.Errorf("%d lines: answers %v in window %v", n, l.Answers, l.Body)
+		}
 	}
 }
 
@@ -124,7 +143,7 @@ func TestSecondGameDeleteNoAndEscapeKeepTheRowChosen(t *testing.T) {
 			a, fake := questionSaveApp(t)
 			if way == "no" {
 				v := a.flow.saveScreen.view()
-				no := questionAnswers(t, a, v)["No"].Min.Add(image.Pt(4, 4))
+				no := midOf(questionAnswers(t, a, v)["No"])
 				for _, action := range []string{"press", "release"} {
 					if err := a.HeadlessPointer(action, no.X, no.Y); err != nil {
 						t.Fatal(err)
@@ -160,7 +179,7 @@ func TestSecondGameDeleteYesDeletes(t *testing.T) {
 				t.Fatalf("the page's Ok under the window deleted: %d saves, asking %v", len(fake.entries), a.flow.saveScreen.ui.confirm)
 			}
 			if answer == "click" {
-				yes := questionAnswers(t, a, v)["Yes"].Min.Add(image.Pt(4, 4))
+				yes := midOf(questionAnswers(t, a, v)["Yes"])
 				for _, action := range []string{"press", "release"} {
 					if err := a.HeadlessPointer(action, yes.X, yes.Y); err != nil {
 						t.Fatal(err)
@@ -194,7 +213,7 @@ func TestSecondGameLoadPageAsksInTheSameWindow(t *testing.T) {
 		t.Fatalf("Delete key: asking %v prepared %v", v.asking(), calls.prepared)
 	}
 	answers := questionAnswers(t, a, v)
-	no := answers["No"].Min.Add(image.Pt(4, 4))
+	no := midOf(answers["No"])
 	for _, action := range []string{"press", "release"} {
 		loadScrollPointer(t, a, action, no.X, no.Y)
 	}
@@ -202,7 +221,7 @@ func TestSecondGameLoadPageAsksInTheSameWindow(t *testing.T) {
 		t.Fatalf("No: asking %v removed %d row %d", a.flow.loadUI.confirm, calls.removed, a.flow.loadList.Selection())
 	}
 	loadScrollKey(t, a, "delete")
-	yes := answers["Yes"].Min.Add(image.Pt(4, 4))
+	yes := midOf(answers["Yes"])
 	for _, action := range []string{"press", "release"} {
 		loadScrollPointer(t, a, action, yes.X, yes.Y)
 	}

@@ -361,10 +361,15 @@ func (v *Viewer) goldModalBox() image.Rectangle {
 // goldModalLayout is the dialog's controls in the frame, placed from its box.
 func (v *Viewer) goldModalLayout() controlLayout {
 	box := v.goldModalBox()
+	action := image.Rect(box.Min.X+16, box.Max.Y-48, box.Min.X+16+120, box.Max.Y-16)
+	cancel := image.Rect(box.Max.X-16-120, box.Max.Y-48, box.Max.X-16, box.Max.Y-16)
+	if b := v.missionScreen.GoldButtons; !b[0].Empty() && !b[1].Empty() {
+		action, cancel = b[0].Add(box.Min), b[1].Add(box.Min)
+	}
 	return controlLayout{
 		{id: int(goldFocusEdit), rect: image.Rect(30, 65, 266, 85).Add(box.Min)}, // MENU-504
-		{id: int(goldFocusAction), rect: image.Rect(box.Min.X+16, box.Max.Y-48, box.Min.X+16+120, box.Max.Y-16)},
-		{id: int(goldFocusCancel), rect: image.Rect(box.Max.X-16-120, box.Max.Y-48, box.Max.X-16, box.Max.Y-16)},
+		{id: int(goldFocusAction), rect: action},
+		{id: int(goldFocusCancel), rect: cancel},
 	}
 }
 

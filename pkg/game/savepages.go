@@ -21,25 +21,26 @@ import (
 
 // The second game's page geometry, in the 640x480 frame: the 488 by 360 window
 // less its shadow, and the texts, name box and lists at their own places in
-// it (R2-ENGINE-2804); the buttons as the EN original draws them (DIV-3078).
+// it (R2-ENGINE-2804).
 var (
 	secondPagePanel = image.Rect(80, 44, 560, 396)
 	secondPageTitle = image.Rect(102, 70, 538, 98)
-	secondPageName  = image.Rect(120, 112, 527, 136)
+	secondPageName  = image.Rect(120, 112, 528, 136)
 	// The message lines stand between the list and the buttons.
 	secondLoadMessage = image.Rect(120, 331, 527, 349)
 	secondSaveMessage = image.Rect(120, 309, 527, 329)
-	// savePageQuestion is the delete question's window as the second game's
-	// EN original draws it at 1024x768 (DIV-4176).
-	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
-		AnswerSize: image.Pt(82, 24), AnswerGap: 46, AnswerBottom: 28}
+	// savePageQuestion is the delete question's window; its body height
+	// follows the wrapped lines, the 296-wide window including the 8-pixel
+	// shadow (R2-ENGINE-2804).
+	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 160), FitHeight: true, TextTop: 56, TextBoxLeft: 40, TextWidth: 216, LinePitch: 17,
+		AnswerSize: image.Pt(84, 24), AnswerLeft: 42, AnswerGap: 43, AnswerBottom: 28}
 	// firstPageQuestion is the first game's, for two to five rows (MENU-566).
 	firstPageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 56, TextBoxLeft: 40, TextWidth: 236, LinePitch: 17,
 		AnswerSize: image.Pt(84, 24), AnswerLeft: 42, AnswerGap: 43, AnswerBottom: 28}
-	// secondSaveList and secondLoadList are the list arguments: 383 wide,
+	// secondSaveList and secondLoadList are the list arguments: 384 wide,
 	// the 24-pixel bar after them reaches the name box's right edge.
-	secondSaveList = image.Rect(120, 172, 503, 172)
-	secondLoadList = image.Rect(120, 136, 503, 136)
+	secondSaveList = image.Rect(120, 172, 504, 172)
+	secondLoadList = image.Rect(120, 136, 504, 136)
 )
 
 const (
@@ -102,6 +103,10 @@ func (f *FrontEnd) savePageWords() savePageWords {
 	w.asks = ui.PageConfirm{Window: savePageQuestion,
 		Yes: encodeEngineWord(f.Words.Engine.Text("load.delete.yes"), w.selector),
 		No:  encodeEngineWord(f.Words.Engine.Text("load.delete.no"), w.selector)}
+	if f.Archives != nil {
+		main := LoadTextTable(f.Archives.Containers, MainTextPath, f.textCode())
+		w.asks.Yes, w.asks.No = w.row(main, 75, w.asks.Yes), w.row(main, 76, w.asks.No)
+	}
 	return w
 }
 
@@ -172,10 +177,6 @@ func (w savePageWords) savePage(profile ui.SavePageProfile, page ui.SavePage, ti
 func firstSavePages(f *FrontEnd) *ui.SavePages {
 	w := f.savePageWords()
 	w.asks.Window = firstPageQuestion
-	if f.Archives != nil {
-		main := LoadTextTable(f.Archives.Containers, MainTextPath, f.textCode())
-		w.asks.Yes, w.asks.No = w.row(main, 75, w.asks.Yes), w.row(main, 76, w.asks.No)
-	}
 	buttons := pageButtonRow(149, firstSaveButtonTop, 97)
 	for i, row := range []int{32, 158, 33} {
 		buttons[i].Hint = w.row(w.dialogs, row, "")
@@ -207,7 +208,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		Panel: secondPagePanel,
 		List:  secondSaveList, Rows: secondSaveRows, Ruled: true, HeldPick: true,
 		Message: secondSaveMessage, Buttons: secondPageButtons(331),
-		// The name box limit is the install language's record (DIV-3078).
+		// The name box limit is the install language's record (R2-ENGINE-443).
 		NameBox: secondPageName, NameLimit: locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit,
 		EmptyInk:    secondEmptyInk,
 		Hidden:      secondSaveHidden(),

@@ -39,6 +39,10 @@ type MissionScreen struct {
 	// ClampedGold holds the amount of Drop Gold in 0 to the purse
 	// (R2-ENGINE-5550); off, it follows the first game's scan (MENU-391).
 	ClampedGold bool
+	// GoldButtons, when set, are the Drop Gold window's Ok and Cancel
+	// rectangles local to its box (R2-ENGINE-7903); zero keeps the first
+	// game's 120x32 buttons.
+	GoldButtons [2]image.Rectangle
 	// UnitInManyGroups lets Ctrl+Shift+digit add a group to a unit
 	// (R2-ENGINE-6021); off, a unit holds one group (SAV-1487).
 	UnitInManyGroups bool

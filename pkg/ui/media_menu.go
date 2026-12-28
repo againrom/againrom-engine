@@ -107,8 +107,8 @@ func (a *App) encounterCutscene(name string) {
 
 // CutsceneLibraryLayout is a game's View Cutscenes page: the panel and the
 // rectangle its title is centred in, how many row slots the list holds, where
-// the list stands, how wide and how high it is (zero height: whole rows), and
-// the Ok and Cancel rectangles.
+// the list stands, how wide and how high it is (zero height: whole rows), its
+// scroll bar and chosen-row shade, and the Ok and Cancel rectangles.
 type CutsceneLibraryLayout struct {
 	Panel     GeneratorRect  `json:"panel"`
 	Title     GeneratorRect  `json:"title"`
@@ -117,6 +117,11 @@ type CutsceneLibraryLayout struct {
 	ListWidth int            `json:"list-width"`
 	// ListHeight, when set, cuts the list's last row slot short.
 	ListHeight int `json:"list-height"`
+	// Bar, when set, is the scroll bar's rectangle.
+	Bar GeneratorRect `json:"bar"`
+	// Shade, when nonzero, darkens the chosen row's ground at this level
+	// instead of drawing rules (R2-ENGINE-6408).
+	Shade uint8 `json:"shade"`
 	// Framed gives each row the menu list class's bevel, else a rule.
 	Framed bool          `json:"framed"`
 	OK     GeneratorRect `json:"ok"`
@@ -180,7 +185,11 @@ func (a *App) movieListBox() listBox {
 	if l.ListHeight > 0 {
 		box.Rect.Max.Y = at.Y + l.ListHeight
 	}
-	if box.Ruled = !l.Framed; l.Framed {
+	if bar := l.Bar.Rectangle(); !bar.Empty() {
+		box.BarRect = bar
+	}
+	box.Shade = l.Shade
+	if box.Ruled = !l.Framed && l.Shade == 0; l.Framed {
 		return box.framed()
 	}
 	return box
@@ -352,7 +361,9 @@ func (a *App) composeCutsceneLibrary() *image.RGBA {
 		return dst
 	}
 	entries := a.seenCutscenes()
+	window := a.movieWindow()
 	box := a.movieListBox()
+	box.Unlit = a.media.press.focused(window) != movieListControl
 	spec.Picker = &dialogPicker{Box: box, List: a.movieList(), Text: func(row, _ int) string { return entries[row].Title }}
 	spec.Lines = []dialogLine{inkedLine(townShellTitleLine(font, a.media.words.Title, layout.Title.Rectangle()), townShellText)}
 	// The message line stands a button's height and a gap above the buttons.
@@ -364,7 +375,6 @@ func (a *App) composeCutsceneLibrary() *image.RGBA {
 		message(a.mediaMessages().Empty, box.Rect.Min.X+4)
 	}
 	pointer, pointerOK := a.pointerFrame()
-	window := a.movieWindow()
 	for i, r := range []image.Rectangle{layout.OK.Rectangle(), layout.Cancel.Rectangle()} {
 		inside := pointerOK && pointer.In(r)
 		spec.Pushes = append(spec.Pushes, pushButton{Rect: r, Label: []string{a.media.words.OK, a.media.words.Cancel}[i],

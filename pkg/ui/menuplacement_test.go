@@ -13,7 +13,7 @@ var gameMenuProfiles = []struct {
 	profile GameMenuProfile
 }{
 	{"first", GameMenuProfile{}},
-	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, Conduct: GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}},
+	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 440, 340), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, Conduct: GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}},
 }
 
 // decodedRootRows is each place's decoded list, written apart from the data.
@@ -76,7 +76,7 @@ func TestMenuRowsReadTheProfileRows(t *testing.T) {
 
 // Both games' menu windows stand on the dialog base: 296x296 at (172,92) in a
 // mission, 296x232 at (172,124) in a town (MENU-516), each body 8 less right
-// and down; the second game's town root asks for 440x340 and gets 392x296.
+// and down; the second game's town root is 296x262 after its added row.
 func TestPlacementIsTodaysForBothGamesAndPlaces(t *testing.T) {
 	decoded := map[gameMenuSurface]image.Rectangle{
 		gameMenuMission: image.Rect(172, 92, 460, 380),
@@ -102,11 +102,12 @@ func TestPlacementIsTodaysForBothGamesAndPlaces(t *testing.T) {
 		}
 		town := openTownMenu(t)
 		town.pages.menu = g.profile
-		root := decoded[gameMenuTown]
+		root := image.Rect(172, 116, 460, 356)
 		if second {
-			root = image.Rect(124, 92, 508, 380)
+			root = image.Rect(172, 109, 460, 363)
 		}
-		if got := town.menuPlacement(); got.menuWindowHost != wideFrameHost || gameMenuPanelRect(gameMenuTown, got) != root || got.wash != g.profile.MissionBackdrop {
+		if got := town.menuPlacement(); got.menuWindowHost != wideFrameHost || gameMenuPanelRect(gameMenuTown, got) != decoded[gameMenuTown] ||
+			gameMenuPanelRectFor(gameMenuTown, town.menuRows(), got) != root || got.wash != g.profile.MissionBackdrop {
 			t.Fatalf("%s game town root placement %+v", g.game, got)
 		}
 		town.applyGameMenuAction(gameMenuAbortGame)

@@ -383,23 +383,64 @@ func TestPurseEditorCancelPathsRequestNothing(t *testing.T) {
 }
 
 // The action button submits on a release over it, and Shift+Tab walks the
-// focus ring backwards.
+// focus ring backwards. The second game's buttons are narrower, at the card's
+// local rectangles (R2-ENGINE-7903); each middle still acts.
 func TestPurseEditorActionClickAndFocusRing(t *testing.T) {
-	a, v, g := openPurseEditor(t)
-	g.key(appInput{Delete: true})
-	typeGold(g, "5")
-	g.key(appInput{PaneMode: true, ShiftHeld: true})
-	if got, _ := a.HeadlessGold(); got.Focus != "cancel" {
-		t.Fatalf("Shift+Tab from edit = %q, want cancel", got.Focus)
-	}
-	x, y, err := a.HeadlessGoldControlPoint("action")
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.press(x, y, false)
-	g.release(x, y)
-	if req, ok := v.TakeGoldDrop(); !ok || req.Amount != 5 {
-		t.Fatalf("action click request %+v, %v", req, ok)
+	for name, screen := range map[string]MissionScreen{
+		"first":  {},
+		"second": {GoldButtons: [2]image.Rectangle{image.Rect(68, 118, 138, 138), image.Rect(158, 118, 228, 138)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, v, g := openPurseEditor(t)
+			v.missionScreen = screen
+			box := v.goldModalBox()
+			_, action, cancel := v.goldModalControls()
+			wantAction, wantCancel := image.Rect(16, 120, 136, 152).Add(box.Min), image.Rect(160, 120, 280, 152).Add(box.Min)
+			if len(screen.GoldButtons) == 2 && !screen.GoldButtons[0].Empty() {
+				wantAction, wantCancel = screen.GoldButtons[0].Add(box.Min), screen.GoldButtons[1].Add(box.Min)
+			}
+			if action != wantAction || cancel != wantCancel {
+				t.Fatalf("buttons %v and %v, want %v and %v", action, cancel, wantAction, wantCancel)
+			}
+			g.key(appInput{Delete: true})
+			typeGold(g, "5")
+			g.key(appInput{PaneMode: true, ShiftHeld: true})
+			if got, _ := a.HeadlessGold(); got.Focus != "cancel" {
+				t.Fatalf("Shift+Tab from edit = %q, want cancel", got.Focus)
+			}
+			x, y, err := a.HeadlessGoldControlPoint("action")
+			if err != nil {
+				t.Fatal(err)
+			}
+			fx, fy := v.windowToFrame(x, y)
+			if !image.Pt(fx, fy).In(action) {
+				t.Fatalf("action point %v is not in %v", image.Pt(fx, fy), action)
+			}
+			g.press(x, y, false)
+			g.release(x, y)
+			if req, ok := v.TakeGoldDrop(); !ok || req.Amount != 5 {
+				t.Fatalf("action click request %+v, %v", req, ok)
+			}
+			a2, v2, g2 := openPurseEditor(t)
+			v2.missionScreen = screen
+			_, _, cancel2 := v2.goldModalControls()
+			x, y, err = a2.HeadlessGoldControlPoint("cancel")
+			if err != nil {
+				t.Fatal(err)
+			}
+			fx, fy = v2.windowToFrame(x, y)
+			if !image.Pt(fx, fy).In(cancel2) {
+				t.Fatalf("cancel point %v is not in %v", image.Pt(fx, fy), cancel2)
+			}
+			g2.press(x, y, false)
+			g2.release(x, y)
+			if _, open := a2.HeadlessGold(); open {
+				t.Fatal("cancel click left the editor open")
+			}
+			if req, ok := v2.TakeGoldDrop(); ok {
+				t.Fatalf("cancel click requested %+v", req)
+			}
+		})
 	}
 }
 

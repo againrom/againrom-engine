@@ -113,7 +113,7 @@ func TestControlLayoutKeepsEveryDrawAndHitAnswer(t *testing.T) {
 		"dialog form":      "9 drawn 976e0cd87ebb4476",
 		"dialog overwrite": "2 drawn 192c3c41e996af83",
 		"load page":        "14 drawn bcdd79a631ba8f24",
-		"save page":        "6 drawn 77adfa20fda497b2",
+		"save page":        "6 drawn 959fa66b37b5479b",
 		"save page name":   "truefalsefalsetruetruetrue",
 	}
 	keys := make([]string, 0, len(got))

@@ -48,7 +48,11 @@ type Dialog struct {
 	Answers                       []dialogAnswer
 	ShapeSize, AnswerSize         image.Point
 	TextTop, TextWidth, LinePitch int
-	AnswerGap, AnswerBottom       int
+	// FitHeight makes a ShapeSize text window's body as tall as its wrapped
+	// lines need: 104 + 64 * floor((96 + LinePitch*n) / 64) less the shadow
+	// band (R2-ENGINE-2804).
+	FitHeight               bool
+	AnswerGap, AnswerBottom int
 	// TextBoxLeft and AnswerLeft, when set, start a text window's text box
 	// and its first answer that far from its left edge, not centred.
 	TextBoxLeft, AnswerLeft int
@@ -403,7 +407,7 @@ func paintDialog(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dialog, 
 // title, the buttons and reply rows, the list's rows, heads, hint and bar,
 // the text lines and the body text with its bar.
 func layoutDialog(s Dialog, f *text.Font) dialogLayout {
-	b := s.window()
+	b := s.window(f)
 	l := dialogLayout{Rect: b, Body: b, Frames: s.Frames, Lines: s.Lines, Bar: s.Bar, Picker: s.Picker, Portrait: s.Portrait,
 		LinePitch: s.LinePitch, Answers: s.answerRects(b), HeadLift: s.HeadLift}
 	if l.Frames == nil {
@@ -457,9 +461,22 @@ func layoutDialog(s Dialog, f *text.Font) dialogLayout {
 // window is the dialog's window: a box is a window whose panel is the box at
 // the design origin, as large as the box; a window of ShapeSize, or Window,
 // stands centred on Panel; a list window of neither is Panel less
-// noticeWindowInset.
-func (s Dialog) window() image.Rectangle {
+// noticeWindowInset. FitHeight gives a ShapeSize text window the body height
+// its wrapped lines need under font f.
+func (s Dialog) window(f *text.Font) image.Rectangle {
 	panel, size := s.Panel, cmp.Or(s.ShapeSize, s.Window)
+	if s.FitHeight && size.X > 0 {
+		n := 1
+		if f != nil {
+			n = 0
+			display := dialogDisplayOf(s)
+			for _, row := range s.Runs {
+				n += len(noticeRowLines(f, row, s.TextWidth, 0, display))
+			}
+			n = max(n, 1)
+		}
+		size.Y = dialogSnapBaseH + (96+s.LinePitch*n)/dialogSnapTileH*dialogSnapTileH - dialogShadowBand
+	}
 	if panel.Empty() {
 		panel, size = image.Rectangle{Max: s.Box.Size()}, s.Box.Size()
 	}

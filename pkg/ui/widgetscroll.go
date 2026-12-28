@@ -409,6 +409,12 @@ type listBox struct {
 	// Unlit is a list without the focus: the bar marks its selected row, whose
 	// text is not gold (SESS-296, R2-ENGINE-6408).
 	Unlit bool
+	// Shade, when nonzero, darkens the selected row's ground at this level
+	// with no fill or outline; an unlit list then draws its text as the other
+	// rows (R2-ENGINE-6408).
+	Shade uint8
+	// BarRect, when set, is the scroll bar's rectangle, else the list's edge.
+	BarRect image.Rectangle
 	// ColumnsFromRow places columns after the first from the full row and
 	// fits the last one to the row's edge; otherwise they follow the text.
 	ColumnsFromRow bool
@@ -509,6 +515,9 @@ func listRowLead(row PickerRow, pitch, inset int) int {
 func (l listBox) Bar() image.Rectangle {
 	if l.Look != nil {
 		return image.Rectangle{}
+	}
+	if !l.BarRect.Empty() {
+		return l.BarRect
 	}
 	x := l.Rect.Max.X + l.BarGap
 	return image.Rect(x, l.Rect.Min.Y, x+widgetSpriteSize, l.Rect.Max.Y)
@@ -662,6 +671,9 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 				ink = listSelectedInk
 				if l.Unlit {
 					ink = listUnlitInk
+					if l.Shade > 0 {
+						ink = listRowInk
+					}
 				}
 				if l.Look != nil {
 					darkenLevel(dst, r, l.Look.Level)
@@ -669,6 +681,8 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 				} else if l.Framed {
 					// The frame's top line and right edge stay lit.
 					darkenLevel(dst, image.Rect(r.Min.X, r.Min.Y+1, r.Max.X-1, r.Max.Y-1), listSelectionLevel)
+				} else if l.Shade > 0 {
+					darkenLevel(dst, r, l.Shade)
 				} else if l.Dark {
 					draw.Draw(dst, r, &image.Uniform{C: listSelectDark}, image.Point{}, draw.Src)
 				} else {

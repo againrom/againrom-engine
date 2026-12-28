@@ -36,7 +36,7 @@ func TestSecondGameMenuWordsAreTheDialogsRows(t *testing.T) {
 
 func TestSecondGameMenuProfileCarriesThePopup(t *testing.T) {
 	second := filesOf(base.GameROM2).gameMenu
-	if !reflect.DeepEqual(second.Rows, ui.SecondGameMenuRows) || second.TownRootPanel != image.Rect(100, 100, 540, 440) {
+	if !reflect.DeepEqual(second.Rows, ui.SecondGameMenuRows) || second.TownRootPanel != image.Rect(100, 100, 440, 340) {
 		t.Fatalf("second game menu rows %v panel %v", second.Rows, second.TownRootPanel)
 	}
 	if first := filesOf(base.GameROM1).gameMenu; !reflect.DeepEqual(first, ui.GameMenuProfile{}) {

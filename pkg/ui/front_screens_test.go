@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/draw"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"againrom/pkg/render/text"
 )
 
 // detailedTooltipApp is an application showing d's detailed generator page
@@ -130,12 +133,12 @@ func screensCutsceneLayout(t *testing.T, game string) CutsceneLibraryLayout {
 	return CutsceneLibraryLayout{}
 }
 
-// The View Cutscenes list draws a rule under every row whose rule lies inside
-// the list, empty rows included: the first game's eight row slots, the last cut
-// short by the list's bottom, and the second game's eight rows; its buttons
-// stand where the game's layout puts them (MENU-ROUTE-163, R2-ENGINE-565).
+// The View Cutscenes list: the first game draws a bevel on each of its eight
+// row slots, the last cut short by the list's bottom; the second game draws
+// nine rows with no rule, its chosen row shaded, and its own scroll bar and
+// buttons (MENU-ROUTE-163, R2-ENGINE-6408).
 func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
-	for game, rows := range map[string]int{"rom1": 8, "rom2": 8} {
+	for game, rows := range map[string]int{"rom1": 8, "rom2": 9} {
 		layout := screensCutsceneLayout(t, game)
 		if layout.Rows != rows {
 			t.Fatalf("%s: %d rows, want %d", game, layout.Rows, rows)
@@ -147,7 +150,7 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 		a.SetCutsceneLibrary([]CutsceneEntry{{"a", "A"}}, []string{"a"}, nil, CutsceneLibraryWords{})
 		a.openCutsceneLibrary()
 		box := a.movieListBox()
-		if box.Rows != rows || box.Framed != (game == "rom1") || box.Ruled == box.Framed || box.Pitch != 19 {
+		if box.Rows != rows || box.Framed != (game == "rom1") || box.Ruled || box.Pitch != 19 {
 			t.Fatalf("%s: list box %d rows ruled %v framed %v", game, box.Rows, box.Ruled, box.Framed)
 		}
 		var pic *image.RGBA
@@ -158,17 +161,18 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 		x := box.Rect.Min.X + 3*box.Rect.Dx()/4
 		for i := 0; i < rows; i++ {
 			r := box.Row(i)
-			light := pic.RGBAAt(x, r.Max.Y-3) == listRuleLight
-			dark := pic.RGBAAt(x, r.Max.Y-1) == listRuleDark
-			want := true
 			if game == "rom1" {
 				// Each row's own bevel: the selected first row darkens its light
 				// line, and the list ends above the last one (SESS-296).
-				light, dark = pic.RGBAAt(x, r.Max.Y-2) == editLight, pic.RGBAAt(x, r.Min.Y) == editShade
-				want = i > 0 && i < rows-1
+				light, dark := pic.RGBAAt(x, r.Max.Y-2) == editLight, pic.RGBAAt(x, r.Min.Y) == editShade
+				want := i > 0 && i < rows-1
+				if light != want || !dark {
+					t.Errorf("%s: row %d light=%v dark=%v, want %v", game, i, light, dark, want)
+				}
+				continue
 			}
-			if light != want || !dark {
-				t.Errorf("%s: row %d light=%v dark=%v, want %v", game, i, light, dark, want)
+			if pic.RGBAAt(x, r.Max.Y-3) == listRuleLight || pic.RGBAAt(x, r.Max.Y-1) == listRuleDark {
+				t.Errorf("%s: row %d draws a rule", game, i)
 			}
 		}
 		for button, r := range map[int]image.Rectangle{movieOKButton: layout.OK.Rectangle(), movieCancelButton: layout.Cancel.Rectangle()} {
@@ -181,5 +185,55 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 	if first.Panel.Rectangle() != image.Rect(120, 62, 520, 424) || first.OK.Rectangle() != image.Rect(180, 360, 292, 384) || first.Cancel.Rectangle() != image.Rect(348, 360, 460, 384) ||
 		first.ListAt.Pt() != image.Pt(164, 147) || first.ListHeight != 150 || first.ListWidth != 288 {
 		t.Errorf("first game layout %+v does not match the original's page", first)
+	}
+	second := screensCutsceneLayout(t, "rom2")
+	if second.Title.Rectangle() != image.Rect(148, 88, 492, 116) || second.ListAt.Pt() != image.Pt(164, 128) ||
+		second.ListWidth != 288 || second.ListHeight != 173 || second.Bar.Rectangle() != image.Rect(452, 128, 476, 308) ||
+		second.Shade != 10 || second.OK.Rectangle() != image.Rect(180, 360, 292, 384) ||
+		second.Cancel.Rectangle() != image.Rect(348, 360, 460, 384) {
+		t.Errorf("second game layout %+v does not match the original's page", second)
+	}
+	a := NewApp("cutscenes", nil, nil, nil)
+	a.Layout(640, 480)
+	font := shippedShapeFont()
+	a.flow.menuFont = font
+	a.SetCutsceneLibraryLayout(second)
+	a.SetCutsceneLibrary([]CutsceneEntry{{"a", "A"}, {"b", "B"}}, []string{"a", "b"}, nil, CutsceneLibraryWords{})
+	a.openCutsceneLibrary()
+	box, rows := a.movieListBox(), a.movieList()
+	ground := color.RGBA{132, 121, 99, 255}
+	pic := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(pic, pic.Bounds(), &image.Uniform{C: ground}, image.Point{}, draw.Src)
+	drawListBox(pic, font, nil, box, rows, nil, image.Point{}, false)
+	chosen, other := box.Row(0), box.Row(1)
+	at := image.Pt(chosen.Min.X+chosen.Dx()-4, chosen.Min.Y+chosen.Dy()/2)
+	if got, want := pic.RGBAAt(at.X, at.Y), mustLevel(t, uint8(second.Shade)).Color(ground); got != want {
+		t.Errorf("chosen row pixel %v, want %v", got, want)
+	}
+	if got := pic.RGBAAt(at.X, at.Y+other.Min.Y-chosen.Min.Y); got != ground {
+		t.Errorf("other row pixel %v, want the ground %v", got, ground)
+	}
+	rowInk := func(row int, unlit bool) (col color.RGBA) {
+		b := box
+		b.Unlit = unlit
+		p := image.NewRGBA(image.Rect(0, 0, 640, 480))
+		r := box.Row(row)
+		for _, c := range text.Record(func() {
+			drawListBox(p, font, nil, b, rows, nil, image.Point{}, false)
+		}) {
+			if image.Pt(c.X, c.Y).In(r) {
+				col = c.Color
+			}
+		}
+		return col
+	}
+	if got := rowInk(0, false); got != listSelectedInk {
+		t.Errorf("chosen row ink with the list focused = %v, want %v", got, listSelectedInk)
+	}
+	if got := rowInk(0, true); got != listRowInk {
+		t.Errorf("chosen row ink without the focus = %v, want the other rows' %v", got, listRowInk)
+	}
+	if got := rowInk(1, false); got != listRowInk {
+		t.Errorf("other row ink = %v, want %v", got, listRowInk)
 	}
 }

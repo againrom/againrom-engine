@@ -17,8 +17,8 @@ func lookPage(p *pageSeamsFake) SavePage {
 	page := testSavePage(p)
 	page.Ruled, page.RowHint = true, true
 	page.NameHint = "ENTER A NAME"
-	page.NameBox = image.Rect(120, 98, 527, 122)
-	page.List = image.Rect(120, 160, 503, 160)
+	page.NameBox = image.Rect(120, 98, 528, 122)
+	page.List = image.Rect(120, 160, 504, 160)
 	page.Rows = 7
 	page.EmptyInk = loadDisabledText
 	page.Texts = []PageText{{Text: "Saved Games", At: image.Pt(120, 134), Focus: true, Listing: true}}

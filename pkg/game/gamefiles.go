@@ -366,8 +366,9 @@ var firstGameFiles = gameFiles{
 	heldMarks:              nil,
 }
 
-// secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
-var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
+// secondGameMenu's town popup asks for (100,100)-(440,340), 340 by 240
+// (R2-ENGINE-441); the dialog base snaps it to 296 by 232.
+var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 440, 340),
 	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48},
 	Conduct: ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}
 
@@ -440,7 +441,7 @@ var secondGameFiles = gameFiles{
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true, ShiftStructures: true, DirectionalRelief: true, ClearMessagesOnEntry: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, GoldButtons: [2]image.Rectangle{image.Rect(68, 118, 138, 138), image.Rect(158, 118, 228, 138)}, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true, ShiftStructures: true, DirectionalRelief: true, ClearMessagesOnEntry: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

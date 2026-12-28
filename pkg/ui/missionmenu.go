@@ -16,6 +16,7 @@ import (
 type menuWindowPlacement struct {
 	menuWindowHost
 	mission, town image.Point
+	townMargin    int
 	wash          color.RGBA
 }
 
@@ -85,6 +86,7 @@ func (p GameMenuProfile) placement() menuWindowPlacement {
 	if p.NativeMissionWindows {
 		pl.menuWindowHost = missionViewHost
 	}
+	pl.townMargin = p.Rows.TownBottomMargin
 	pl.wash = p.MissionBackdrop
 	return pl
 }

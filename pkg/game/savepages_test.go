@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"againrom/internal/synth"
 	"againrom/pkg/base"
 	"againrom/pkg/locale"
 	"againrom/pkg/savename"
@@ -185,8 +186,8 @@ func TestAnyGameSaveMatchesTheNamePatternWhateverTheContent(t *testing.T) {
 }
 
 // TestSecondGamePagesAskDeleteInTheQuestionWindow: the second game's Load and
-// Save pages ask their delete question in the measured window with the
-// engine's Yes and No. A page with no window shape asks in its body.
+// Save pages draw the card's rectangles and ask their delete and overwrite
+// questions in the card's window, with main.txt rows 75 and 76 for answers.
 func TestSecondGamePagesAskDeleteInTheQuestionWindow(t *testing.T) {
 	p := secondSavePages(&FrontEnd{})
 	if p.Save == nil {
@@ -196,10 +197,59 @@ func TestSecondGamePagesAskDeleteInTheQuestionWindow(t *testing.T) {
 	if want := image.Rect(80, 44, 560, 396); p.Load.Panel != want || p.Save.Panel != want {
 		t.Fatalf("the pages' windows are %v and %v, want %v", p.Load.Panel, p.Save.Panel, want)
 	}
-	for name, c := range map[string]ui.PageConfirm{"load": p.Load.Confirm, "save": p.Save.Confirm} {
-		if !reflect.DeepEqual(c.Window, savePageQuestion) || c.Window.ShapeSize != image.Pt(288, 224) || c.Yes != "Yes" || c.No != "No" {
-			t.Fatalf("%s page: window %+v, answers %q %q", name, c.Window, c.Yes, c.No)
+	if p.Save.NameBox != image.Rect(120, 112, 528, 136) || p.Save.List != image.Rect(120, 172, 504, 172) ||
+		p.Load.List != image.Rect(120, 136, 504, 136) {
+		t.Fatalf("name box %v, lists %v and %v", p.Save.NameBox, p.Save.List, p.Load.List)
+	}
+	for _, b := range []struct {
+		page *ui.SavePage
+		top  int
+	}{{p.Save, 331}, {&p.Load, 352}} {
+		for i, want := range []image.Rectangle{
+			image.Rect(153, b.top, 250, b.top+24), image.Rect(275, b.top, 372, b.top+24), image.Rect(397, b.top, 494, b.top+24),
+		} {
+			if b.page.Buttons[i].Rect != want {
+				t.Fatalf("page %v button %d at %v, want %v", b.page.Panel, i, b.page.Buttons[i].Rect, want)
+			}
 		}
+	}
+	for name, c := range map[string]ui.PageConfirm{"load": p.Load.Confirm, "save": p.Save.Confirm, "overwrite": p.Save.Overwrite} {
+		w := c.Window
+		if !reflect.DeepEqual(w, savePageQuestion) || w.ShapeSize != image.Pt(288, 160) || !w.FitHeight || w.TextTop != 56 ||
+			w.TextBoxLeft != 40 || w.TextWidth != 216 || w.LinePitch != 17 || w.AnswerSize != image.Pt(84, 24) ||
+			w.AnswerLeft != 42 || w.AnswerGap != 43 || w.AnswerBottom != 28 || c.Yes != "Yes" || c.No != "No" {
+			t.Fatalf("%s page: window %+v, answers %q %q", name, w, c.Yes, c.No)
+		}
+	}
+	for _, tc := range []struct {
+		name, id, lang, yes, no string
+	}{
+		{"english", "0", "english", "Proceed", "Back out"},
+		{"russian", "1", "russian", string([]byte{0xc4, 0xe0}), string([]byte{0xcd, 0xe5, 0xf2})},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := townTextFS(t, []synth.File{
+				{Path: "id", Data: []byte(tc.id)},
+				{Path: "text/main.txt", Data: textFile(274, map[int]string{75: tc.yes, 76: tc.no})},
+			})
+			f := &FrontEnd{}
+			f.Archives = &Archives{Containers: src, Base: base.Match{Profile: base.Profile{Game: base.GameROM2, Language: tc.lang}}}
+			table := LoadTextTable(src, MainTextPath, f.textCode())
+			wantYes, okYes := table.At(75)
+			wantNo, okNo := table.At(76)
+			if !okYes || !okNo || wantYes == "" || wantNo == "" {
+				t.Fatalf("main.txt rows 75 and 76 absent: %q %q", wantYes, wantNo)
+			}
+			if tc.id == "1" && (wantYes == tc.yes || wantNo == tc.no) {
+				t.Fatalf("Russian rows were not converted by the text reader: %q %q", wantYes, wantNo)
+			}
+			pages := secondSavePages(f)
+			for name, c := range map[string]ui.PageConfirm{"load": pages.Load.Confirm, "save": pages.Save.Confirm, "overwrite": pages.Save.Overwrite} {
+				if c.Yes != wantYes || c.No != wantNo {
+					t.Fatalf("%s page answers %q %q, want %q %q", name, c.Yes, c.No, wantYes, wantNo)
+				}
+			}
+		})
 	}
 }
 

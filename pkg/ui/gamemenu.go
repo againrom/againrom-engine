@@ -230,7 +230,11 @@ func gameMenuPanelRectFor(s gameMenuSurface, rows []gameMenuRow, at ...menuPlace
 	}
 	mods := gameMenuModRows(rows)
 	if mods > 0 || s == gameMenuTown && gameMenuHasRow(rows, gameMenuGameOptions) {
-		need := gameMenuRowTop + gameMenuRowPitch*len(rows) + gameMenuBottomMargin
+		margin := gameMenuBottomMargin
+		if s == gameMenuTown && pl.townMargin > 0 {
+			margin = pl.townMargin
+		}
+		need := gameMenuRowTop + gameMenuRowPitch*len(rows) + margin
 		if need > p.Dy() {
 			p = pl.grow(p, need)
 		}

@@ -174,12 +174,49 @@ func TestSecondGameTownMenuRowsPostTheirActions(t *testing.T) {
 			t.Errorf("row %d: %v", i, err)
 		}
 	}
+	for i := range 6 {
+		a := newTestApp(t, appRows(0), okLoader(t))
+		a.SetWords(installedWords(), gameMenuTestFont(), nil)
+		saved := 0
+		a.SetSaveSeams(
+			func(bool) (string, error) { saved++; return "s.ags", nil },
+			func() []SaveEntry { return []SaveEntry{{Name: "s.ags", Label: "a save"}} },
+			func(string) (MapOpener, bool, error) { return nil, true, nil },
+		)
+		a.SetGameMenuProfile(gameMenuProfiles[1].profile)
+		a.flow.openGameMenu(ScreenTown)
+		panel := gameMenuPanelRectFor(gameMenuTown, a.flow.menuRows(), a.flow.menuGeometryProfile())
+		p := midOf(gameMenuRowRect(panel, i))
+		for _, action := range []string{"press", "release"} {
+			if err := a.HeadlessPointer(action, p.X, p.Y); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var ok bool
+		switch i {
+		case 0:
+			ok = saved == 1
+		case 1:
+			ok = a.Screen() == ScreenLoad
+		case 2:
+			ok = a.flow.menuPage == gameMenuGameOptionsPage
+		case 3:
+			ok = a.flow.menuPage == gameMenuSoundOptionsPage
+		case 4:
+			ok = a.flow.menuPage == gameMenuAbortGameConfirmation
+		case 5:
+			ok = a.Screen() == ScreenTown
+		}
+		if !ok {
+			t.Errorf("click in the middle of row %d did not act: saved %d screen %v page %v", i, saved, a.Screen(), a.flow.menuPage)
+		}
+	}
 }
 
 func TestSecondGameTownPopupPanelAndRows(t *testing.T) {
 	f := secondGameTownMenu(t, installedWords())
 	panel := gameMenuPanelRectFor(gameMenuTown, f.menuRows(), f.menuGeometryProfile())
-	if panel != image.Rect(124, 92, 508, 380) {
+	if panel != image.Rect(172, 109, 460, 363) {
 		t.Fatalf("popup panel %v", panel)
 	}
 	for n := range f.menuRows() {

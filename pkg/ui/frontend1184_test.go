@@ -59,6 +59,8 @@ func TestCutsceneLibraryWaitsForFirstFrame1184(t *testing.T) {
 func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	a := newTestApp(t, appRows(1), okLoader(t))
 	a.SetWords(AuthoredWords(), chargenTestFont(), nil)
+	layout := screensCutsceneLayout(t, "rom2")
+	a.SetCutsceneLibraryLayout(layout)
 	catalog := []CutsceneEntry{{"intro", "Introduction"}, {"start", "First mission"}, {"m20", "Victory"}}
 	var recorded []string
 	a.SetCutsceneLibrary(catalog, nil, func(key string) error { recorded = append(recorded, key); return nil }, CutsceneLibraryWords{})
@@ -84,8 +86,11 @@ func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	if err := a.HeadlessActivate("cutscenes"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.HeadlessActivate("Introduction"); err != nil {
-		t.Fatal(err)
+	ok := midOf(layout.OK.Rectangle())
+	for _, action := range []string{"press", "release"} {
+		if err := a.HeadlessPointer(action, ok.X, ok.Y); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if a.Screen() != ScreenCutscene || a.CutsceneName() != "intro/04.smk" {
 		t.Fatal("replay failed")
@@ -108,6 +113,8 @@ func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 func TestCutsceneLibraryScrollAndPressCapture1184(t *testing.T) {
 	a := newTestApp(t, nil, nil)
 	a.SetWords(AuthoredWords(), chargenTestFont(), nil)
+	layout := screensCutsceneLayout(t, "rom2")
+	a.SetCutsceneLibraryLayout(layout)
 	var entries []CutsceneEntry
 	var seen []string
 	for i := 0; i < 14; i++ {
@@ -118,14 +125,14 @@ func TestCutsceneLibraryScrollAndPressCapture1184(t *testing.T) {
 	a.SetCutsceneLibrary(entries, seen, nil, CutsceneLibraryWords{})
 	a.openCutsceneLibrary()
 	a.stepMedia(appInput{End: true}, time.Time{})
-	if top, _ := a.movieList().Visible(); a.movieList().Selection() != 13 || top != 4 {
+	if top, _ := a.movieList().Visible(); a.movieList().Selection() != 13 || top != 5 {
 		t.Fatal("last movie not visible")
 	}
 	a.stepMedia(appInput{Home: true}, time.Time{})
 	if top, _ := a.movieList().Visible(); a.movieList().Selection() != 0 || top != 0 {
 		t.Fatal("first movie not visible")
 	}
-	p := a.cutsceneLayout().Cancel.Rectangle().Min.Add(image.Pt(3, 3))
+	p := layout.Cancel.Rectangle().Min.Add(image.Pt(3, 3))
 	a.stepMedia(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, time.Time{})
 	a.stepMedia(appInput{PrimaryReleased: true, CursorX: 1, CursorY: 1}, time.Time{})
 	if a.Screen() != ScreenCutsceneLibrary {
@@ -134,6 +141,16 @@ func TestCutsceneLibraryScrollAndPressCapture1184(t *testing.T) {
 	a.stepMedia(appInput{Escape: true}, time.Time{})
 	if a.Screen() != ScreenMenu {
 		t.Fatal("cancel lost menu")
+	}
+	a.openCutsceneLibrary()
+	mid := midOf(layout.Cancel.Rectangle())
+	for _, action := range []string{"press", "release"} {
+		if err := a.HeadlessPointer(action, mid.X, mid.Y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a.Screen() != ScreenMenu {
+		t.Fatal("a click in the middle of cancel lost menu")
 	}
 }
 

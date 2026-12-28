@@ -3,6 +3,9 @@ package ui
 // GameMenuRows are a game's menu root rows per place; nil is the first game's.
 type GameMenuRows struct {
 	Mission, Town []GameMenuRowSpec
+	// TownBottomMargin is the room under the town root's last row when the
+	// engine's rows lengthen the panel; zero keeps the common margin.
+	TownBottomMargin int
 }
 
 // GameMenuRowSpec is one root row: label word, key, action, and when it is
@@ -154,6 +157,7 @@ var firstGameMenuRows = GameMenuRows{
 // (DIV-2126) with the mission row's key; the mission keeps the first game's
 // rows.
 var SecondGameMenuRows = GameMenuRows{
+	TownBottomMargin: 34,
 	Town: []GameMenuRowSpec{
 		{menuWordSave, menuKeyFixed | 'S', gameMenuSave, menuRowSaves, menuRowTownSave},
 		{menuWordLoad, menuKeyFixed | 'L', gameMenuLoad, menuRowSaves, menuRowAlways},
