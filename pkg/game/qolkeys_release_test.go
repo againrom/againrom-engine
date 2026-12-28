@@ -444,7 +444,7 @@ func TestReleaseWeaponSwapAfterAQueuedDropEquipsNothingElse(t *testing.T) {
 			f.live.enqueueDrop(false, prev, e.X, e.Y)
 		}
 		if press {
-			q.key(t, "w")
+			q.key(t, "weapon-swap")
 		}
 		q.pause(t, false)
 		q.steps(t, 3)

@@ -290,7 +290,9 @@ func TestModTownsPageAddsATownWithNamesDescriptionAndPicture(t *testing.T) {
 	dir := t.TempDir()
 	writeTownMod(t, dir, "port", string(src))
 	for rel, data := range d.Files {
-		writeFileAll(t, filepath.Join(dir, "port", filepath.FromSlash(rel)), data)
+		if !mod.ScriptPath(rel) { // the port's own script loads the towns alone
+			writeFileAll(t, filepath.Join(dir, "port", filepath.FromSlash(rel)), data)
+		}
 	}
 	for _, c := range []struct{ base, name, brief string }{{"rom1-en", "Harbor", "A quiet port."}, {"rom1-ru", "Гавань", "Тихий порт."}} {
 		res := runTownModsFor(t, c.base, dir, "port")

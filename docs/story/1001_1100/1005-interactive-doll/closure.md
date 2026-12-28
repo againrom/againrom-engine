@@ -904,6 +904,7 @@ the shipped tree.
 | `resolveWeaponMaterialized` | `pkg/game/world.go:2289` (`2259` at the ninth pass; shifted by intervening edits) | write, through the writer | The seed's write-back: the first time slot 1 is seen occupied for real, the latch is raised so a later unequip cannot bring the drawn weapon back. |
 | `seedItemSpeed` | `pkg/game/rearm.go:309` | read | The LOAD seed of the saved speed modifier reads the latch as `rearm` does, so a sold starting weapon is not folded back in. |
 | `settleWorn` | `pkg/game/weaponswap.go:463` | read | The derivation of each unit whose worn things changed reads the latch of the unit's own record, so an empty slot 1 after a take-off is a bare hand. |
+| `gearSubject` | `pkg/game/modgear.go:67` | read | The doll of a mod's window reads the leading unit's own record, so an empty slot 1 after a take-off shows no starting weapon. |
 | `materializeFallbackWeapon` | `pkg/game/world.go:2114` (`2102` at an earlier pass) | write, through the writer | The mission-side take-off: appends the code to the container and raises the latch. |
 | `shopWearInto` | `pkg/game/shoproom.go:325` (`323` at an earlier pass) | write, through the writer | Slot 1 written by the shop; whatever it displaced is real from that write on. |
 | `shopUnequipDoll` | `pkg/game/shoproom.go:498` (`509` at an earlier pass) | write, through the writer | Any slot-1 take-off to the pack, real or fallback (R2). |

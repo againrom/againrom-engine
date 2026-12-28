@@ -2040,6 +2040,7 @@
 "editor.err.variantfield" = "Вариант предмета не умещается в свое поле."
 "editor.err.variantcatalog" = "Варианта предмета нет в установленном каталоге."
 "editor.err.slotfit" = "Предмет %#04x не подходит в слот %d."
+"editor.err.wearslot" = "У этого персонажа нет места экипировки %d."
 "editor.err.groupnumber" = "Номер группы %d должен быть от 0 до %d."
 "editor.err.groupunit" = "Позиция %d не отряд, который можно включить в группу."
 "editor.err.groupplayers" = "Отряды игроков %d и %d не могут быть в одной группе."

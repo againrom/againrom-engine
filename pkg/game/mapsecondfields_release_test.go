@@ -199,8 +199,8 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 	if f, _ := fieldOf(rHost.Fields(ui.KindStructure, 0), "field0c"); f.Value != new0C {
 		t.Fatalf("reloaded structure field0c = %d, want %d", f.Value, new0C)
 	}
-	if f, _ := fieldOf(rHost.Fields(sackKind, 0), "field10"); f.Value != new10 {
-		t.Fatalf("reloaded sack field10 = %d, want %d", f.Value, new10)
+	if f, _ := fieldOf(rHost.Fields(sackKind, 0), headKey); f.Value != new10 {
+		t.Fatalf("reloaded sack %s = %d, want %d", headKey, f.Value, new10)
 	}
 	for range 4 {
 		if _, err := host.Undo(); err != nil {

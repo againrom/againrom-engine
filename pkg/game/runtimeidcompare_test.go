@@ -3,7 +3,9 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
+	"reflect"
 	"testing"
+	"unsafe"
 
 	"againrom/pkg/sim"
 )
@@ -16,8 +18,16 @@ import (
 // field of w stays, so a comparison against loaded still covers every carried
 // id, and play continued from w allocates as play continued from loaded. A
 // first-game LOAD also leaves no building caster (UNIT-615), so w drops its own.
+// The marks of adoptPlainMarks come along.
 func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	t.Helper()
+	adoptAllocator(w, loaded)
+	adoptPlainMarks(t, w, loaded)
+	return w
+}
+
+// adoptAllocator is adoptLoadedAllocator without the marks.
+func adoptAllocator(w, loaded *sim.World) {
 	marks := loaded.RuntimeIDMarks()
 	records := make([]sim.RuntimeIDLoad, len(marks))
 	for i, id := range marks {
@@ -27,7 +37,45 @@ func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	if !w.SavesBuildingCasters() {
 		w.DeclareBuildingCasters(nil)
 	}
-	return w
+}
+
+// adoptPlainMarks gives w's pieces the Codeless mark their copies in loaded
+// hold, where the item code itself states class 0 and material 0. A LOAD marks
+// every record holding those zeros, and a piece that lay in no file yet has no
+// mark; a SAVE writes the same record for both. The mark of a piece whose code
+// states another class or material is left to the comparison.
+func adoptPlainMarks(t testing.TB, w, loaded *sim.World) {
+	t.Helper()
+	mine, theirs := worldPieces(w), worldPieces(loaded)
+	if len(mine) != len(theirs) {
+		return // the comparison names the lost piece
+	}
+	for i, p := range mine {
+		q := theirs[i]
+		if p.Code == q.Code && p.Code>>5&7 == 0 && p.Code>>12 == 0 && q.LoadedWord.Codeless() {
+			p.LoadedWord = p.LoadedWord.WithCodeless()
+		}
+	}
+}
+
+// worldPieces is every worn place and every carried cell of w, to be written.
+func worldPieces(w *sim.World) (out []*sim.ItemInstance) {
+	field := func(name string) unsafe.Pointer {
+		return reflect.ValueOf(w).Elem().FieldByName(name).Addr().UnsafePointer()
+	}
+	worn := *(*[][sim.EquipSlots]sim.ItemInstance)(field("equipment"))
+	for i := range worn {
+		for slot := range worn[i] {
+			out = append(out, &worn[i][slot])
+		}
+	}
+	packs := *(*[][]sim.ItemStack)(field("carried"))
+	for i := range packs {
+		for k := range packs[i] {
+			out = append(out, &packs[i][k].ItemInstance)
+		}
+	}
+	return out
 }
 
 // insertFixtureRuntimeIDs gives every on-map actor of a test-built World a

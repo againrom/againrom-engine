@@ -98,6 +98,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A published or packed mod no longer carries the path to the other game's folder on its author's computer. The author's own mod keeps that setting. A save made inside a mission before this change does not load with a copy packed after it; the author's folder and an earlier packed file load it.
 - [ROM1] The mod check now warns when a tavern, shop or school gives a mission only with a certain companion or global value, and names the condition. Before, it took such a mission as always offered.
 - [ROM1] The campaign graph no longer draws a direct arrow from a mission to a linked one that has no point on the world map once the town is open: it shows the linked mission with the town that offers it, as the game plays it. The mission's fields still name the link.
+- [ROM2] Editor: typing a new folder into the mod window while a map is open now makes the mod there and puts the map into it. Before, it was refused with "number is 0".
+- [ROM2] Editor: the list of creatures to place no longer offers "Human", a row nobody can be placed from.
+- [BASE] Editor: three refusals now read in the editor's language: an equipment place the person does not have, a mod script that cannot be checked, and a mod text that cannot be read again.
+- [BASE] Editor: in a small window, a unit's list of the triggers that use it no longer runs under the scroll bar.
 - [BASE] In the map editor, a new map and a new mod first ask which game they are for. Maps of the game lists the maps of both games, each under the name of its game.
 - [BASE] In the map editor, Create new map and Open in the File menu, and the N key, work right after you make or open a mod. Before, nothing happened until a map was open.
 - [BASE] A second game's map opened from a mod no longer shows as unsaved at once, and each game keeps its own party for a test play.

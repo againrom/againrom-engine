@@ -103,7 +103,7 @@ func viewTable(t *mapload.Table) *mapload.Table {
 		return nil
 	}
 	v := *t
-	v.SpellArms, v.FreshPlayers, v.DeathItems = nil, nil, nil
+	v.SpellArms, v.FreshPlayers, v.DeathItems, v.KeepsOnZeroWord = nil, nil, nil, nil
 	if t.FlightInputs != nil {
 		inputs := *t.FlightInputs
 		inputs.ClassRule = nil
@@ -125,7 +125,7 @@ func tableFuncCodes(t *mapload.Table) []uintptr {
 			return v.Pointer()
 		}
 	}
-	out := []uintptr{code(t.SpellArms), code(t.FreshPlayers), code(t.DeathItems)}
+	out := []uintptr{code(t.SpellArms), code(t.FreshPlayers), code(t.DeathItems), code(t.KeepsOnZeroWord)}
 	if t.FlightInputs != nil {
 		out = append(out, code(t.FlightInputs.ClassRule))
 	}

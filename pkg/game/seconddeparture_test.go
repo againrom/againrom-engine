@@ -155,6 +155,7 @@ func TestSecondCampaignTwentyDepartureBankAndSelections(t *testing.T) {
 		}
 		restored := cold.restore()
 		restored.shop.location = c.shop.location
+		restored.campaign = c.campaign // the screen binds the session, no save holds it
 		if !reflect.DeepEqual(c, restored) {
 			t.Fatal("quiet town2 restoration")
 		}

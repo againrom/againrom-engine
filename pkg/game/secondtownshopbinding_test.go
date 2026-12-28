@@ -2,7 +2,6 @@ package game
 
 import (
 	"encoding/json"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -205,7 +204,7 @@ func TestSecondTownShopQuestionLeavesTheNewCampaign(t *testing.T) {
 			t.Fatal("the square shows the shop room")
 		}
 	}
-	if !reflect.DeepEqual(c, newSecondCampaign()) {
+	if !holdsNewSecondCampaign(f) {
 		t.Fatalf("asking for the shop room changed the new campaign: shop location %d", c.shop.location)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -86,6 +87,7 @@ func TestEditorPersonCardOffersTheOpenModsDolls(t *testing.T) {
 // and SAVE and a cold LOAD keep it.
 func playedCardDoll(t *testing.T) {
 	t.Helper()
+	firstgame.SkipOnSecondGame(t)
 	root := releaseRoot(t)
 	x, err := NewMapInspector(root)
 	if err != nil {

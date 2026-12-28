@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/internal/witness"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/ui"
@@ -81,6 +82,7 @@ func TestInstalledUnitRemarksFrames(t *testing.T) {
 	if dir == "" {
 		t.Skip("needs AGAINROM_UNIT_REMARK_FRAMES and AGAINROM_ASSETS")
 	}
+	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -129,6 +131,7 @@ func TestInstalledUnitRemarksFrames(t *testing.T) {
 }
 
 func TestInstalledMissionTenOwnNameInUnitCard(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	e := x.Editor()
 	if err := e.Open("scenario/10.alm"); err != nil {

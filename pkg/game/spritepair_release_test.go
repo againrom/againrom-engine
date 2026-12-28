@@ -5,12 +5,14 @@ import (
 	"math"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/ui"
 )
 
 // With Smoothing on, an installed body's sibling of another size is centred on
 // it at every window size; with Smoothing off no sibling is drawn.
 func TestReleaseMissionSiblingIsCentredOnItsBodyAtEveryWindowSize(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	app := cardCaptionMission(t, f, f.DirectNewGame(120))
 	live := f.live

@@ -412,7 +412,7 @@ func TestReleaseSecondGameFirstMovieControls(t *testing.T) {
 			if err := a.HeadlessActivate("new game"); err != nil {
 				t.Fatal(err)
 			}
-			if a.Screen() != ui.ScreenTown || !reflect.DeepEqual(f.Town.second, newSecondCampaign()) {
+			if a.Screen() != ui.ScreenTown || !holdsNewSecondCampaign(f) {
 				t.Fatal("new game retained completion")
 			}
 			t.Logf("control=%s decodedPCM=%d stop=%d campaignOnce=yes duplicateAck=no menu/newgame=yes", action, sound.pcm.Len(), sound.stops)

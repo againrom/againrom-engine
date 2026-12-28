@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -59,10 +60,11 @@ func TestEditorPersonWindowFitsAndPaintsBothLanguages(t *testing.T) {
 					e.obj.section = section
 					s, _, ok := e.objectSpec()
 					l := layoutPopup(s, e.font, e.bodyFont())
-					if !ok || !l.Rect.In(image.Rectangle{Max: size}) || len(l.Tabs) != 0 || len(l.Buttons) != 4 || s.Card == nil {
+					if !ok || !l.Rect.In(image.Rectangle{Max: size}) || len(l.Tabs) != 0 || len(l.Buttons) != 3 || l.SwitchButton.Empty() || s.Card == nil {
 						t.Fatal("person layout", size, section, l.Rect)
 					}
-					for _, r := range l.Buttons {
+					// Apply, Cancel and Reset, and the switch to the small view.
+					for _, r := range append(slices.Clone(l.Buttons), l.SwitchButton) {
 						if !r.In(l.Rect) {
 							t.Fatal("pinned control outside popup", r)
 						}

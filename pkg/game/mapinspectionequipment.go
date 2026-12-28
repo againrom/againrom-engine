@@ -180,7 +180,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 
 func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, part string, value int64) (bool, error) {
 	if !slices.ContainsFunc(s.inspector.wearSlots(), func(v wearSlot) bool { return v.Number == slot }) {
-		return false, fmt.Errorf("unknown equipment field")
+		return false, wordErr("editor.err.wearslot", slot)
 	}
 	templateView := s.unitTemplate(mapedit.KindUnit, index, m)
 	stock, err := templateView.stock()

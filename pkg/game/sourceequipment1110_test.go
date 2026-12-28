@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/sim"
 )
 
@@ -16,7 +17,9 @@ func TestSourceEquipment1110LiteralBothAppDoorsFreshNativeAndShop(t *testing.T) 
 	item := &holdingFixtureItem{class: "Weapon", code: 0x0101, row: 37, ownKind: 3, count: 2, kind: 2, weight: 7, attack: attack, defence: defence}
 	a := &poolFixtureActor{mapID: 91, cell: 0x0605, hp: 10, maxHP: 100, loadWords: &[4]int16{37, 7, 53, 301}, holdings: &holdingFixture{items: []*holdingFixtureItem{item}}}
 	b := &poolFixtureActor{mapID: 92, cell: 0x0606, hp: 10, maxHP: 100, loadWords: &[4]int16{19, 2, 0, 301}, holdings: &holdingFixture{}}
-	want := sim.ItemInstance{Code: 0x0101, Kind: 2, Weight: 7, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 37, OwnKind: 3, Attack: attack, Defence: defence}}
+	// The record states class 0, material 0 and capacity 0, so the LOAD marks
+	// the piece; every other field is wanted as the record holds it.
+	want := sim.ItemInstance{LoadedWord: itemvalue.Bytes(0).WithCodeless(), Code: 0x0101, Kind: 2, Weight: 7, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 37, OwnKind: 3, Attack: attack, Defence: defence}}
 	payload := poolFixtureSave(a, b)
 	sf, err := sav.Open(payload)
 	if err != nil {

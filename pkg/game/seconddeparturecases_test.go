@@ -439,8 +439,13 @@ func TestSecondCampaignThirdTown(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cold currentSecondCampaign
-	if err := json.Unmarshal(raw, &cold); err != nil || !reflect.DeepEqual(c, cold.restore()) {
-		t.Fatal("town 3 restoration", err)
+	if err := json.Unmarshal(raw, &cold); err != nil {
+		t.Fatal(err)
+	}
+	restored := cold.restore()
+	restored.campaign = c.campaign // the screen binds the session, no save holds it
+	if !reflect.DeepEqual(c, restored) {
+		t.Fatal("town 3 restoration")
 	}
 	choose("GATES")
 	if c.current != (partyPlace{}) || !reflect.DeepEqual(c.available, want) {

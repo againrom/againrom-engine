@@ -142,7 +142,8 @@ type linkedTextMap struct {
 	texts     *editorWorkspaceState
 }
 
-func (s *mapInspectionEdits) TextRefresh() (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) TextRefresh() (_ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	if !s.textRefresh {
 		return nil, nil
 	}

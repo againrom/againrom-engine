@@ -152,11 +152,12 @@ func TestReleaseSecondOriginalMissionWithAnExtraTokenIsNotRefused(t *testing.T) 
 var secondCompanionMissionFiles = []struct {
 	dir, name string
 	mission   int
+	hires     []int // the inn's soldiers on the map, in hire order
 }{
-	{"rom2-gog-original-2", "game0012.sav", 30},
-	{"rom2-gog-original-2", "game9999.sav", 30},
-	{"rom2-owner-kaarg-0051", "game0017.sav", 31},
-	{"rom2-owner-kaarg-0051", "game9999.sav", 31},
+	{"rom2-gog-original-2", "game0012.sav", 30, []int{1}},
+	{"rom2-gog-original-2", "game9999.sav", 30, []int{1}},
+	{"rom2-owner-kaarg-0051", "game0017.sav", 31, []int{1, 2}},
+	{"rom2-owner-kaarg-0051", "game9999.sav", 31, []int{1, 2}},
 }
 
 const secondCompanionCorpus = "../../../gameversions/saves/2026-10-30"
@@ -186,7 +187,8 @@ func secondActorBytes(t *testing.T, raw []byte) (out []string) {
 
 // A LOAD of each original mission file holding identity 22 opens his
 // mission with him as the party member npc:22, whose fall gives reason 3
-// (R2-ENGINE-625), and the campaign's party carries the hero and him.
+// (R2-ENGINE-625), and the campaign's party carries the hero, him and then
+// the soldiers hired at the inn, each once (R2-ENGINE-525).
 func TestReleaseSecondOriginalMissionFileKeepsTheCompanion(t *testing.T) {
 	if _, err := os.Stat(secondCompanionCorpus); err != nil {
 		t.Skipf("no save corpus: %v", err)
@@ -220,8 +222,13 @@ func TestReleaseSecondOriginalMissionFileKeepsTheCompanion(t *testing.T) {
 			if r := partyFailureReason(mw.mission.party[k], mw.mission.table); r != 3 {
 				t.Fatalf("his fall gives reason %d, want 3", r)
 			}
-			if got := carriedIdentities(f.NextParty(), f.Table); !slices.Equal(got, []int{21, 22}) {
-				t.Fatalf("the campaign's party carries identities %v, want 21 and 22", got)
+			if got, want := carriedIdentities(f.NextParty(), f.Table), append([]int{21, 22}, file.hires...); !slices.Equal(got, want) {
+				t.Fatalf("the campaign's party carries identities %v, want %v", got, want)
+			}
+			for _, p := range f.NextParty()[2:] {
+				if !p.Membership().Is(mapload.CampaignMember) {
+					t.Fatalf("party member %s after the companion is no hired soldier", p.ID)
+				}
 			}
 			s, label, err := f.Snapshot(true)
 			if err != nil {

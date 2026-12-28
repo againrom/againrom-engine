@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -26,9 +27,12 @@ func profileHoldings1107() *holdingFixture {
 // without claiming that the original post-pool callback performs that move.
 func assertProfileHoldings1107(t *testing.T, w *sim.World, id sim.EntityID) {
 	t.Helper()
+	// The equipment records state class 0, material 0 and capacity 0, so the
+	// LOAD marks them; every other field is wanted as the record holds it.
+	zeros := itemvalue.Bytes(0).WithCodeless()
 	want := []sim.ItemStack{
-		sim.StackItem(sim.ItemInstance{Code: 0x0101, Kind: 2, Price: -201, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1}}, 1),
-		sim.StackItem(sim.ItemInstance{Code: 0x0701, Kind: 1, Price: -202, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 7}}, 1),
+		sim.StackItem(sim.ItemInstance{LoadedWord: zeros, Code: 0x0101, Kind: 2, Price: -201, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1}}, 1),
+		sim.StackItem(sim.ItemInstance{LoadedWord: zeros, Code: 0x0701, Kind: 1, Price: -202, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 7}}, 1),
 		sim.StackItem(sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: -203, WeightPresent: true,
 			Effects: []sim.ItemEffect{{Kind: 12, Operand: 3}, {Kind: 12, Operand: 2}, {Kind: 12, Operand: 3}}}, 3),
 	}

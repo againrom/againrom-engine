@@ -119,10 +119,11 @@ func TestUnitOrderEditorAndMCPRoundTrip(t *testing.T) {
 				}
 				trigChoose(t, e, wizField(t, e, "a0.item"), label)
 				units := open("a0.p0")
-				if len(units) < 1000 {
+				const heroes = 235 // 10001 to 10235, the roles a hero can have
+				if len(units) < heroes {
 					t.Fatalf("missing hero choices: %d rows", len(units))
 				}
-				trigChoose(t, e, wizField(t, e, "a0.p0"), units[len(units)-997]) // the hero numbers end the list; this is 10004
+				trigChoose(t, e, wizField(t, e, "a0.p0"), units[len(units)-heroes+3]) // the hero numbers end the list; this is 10004
 				commands := open("a0.p1")
 				if len(commands) != 12 {
 					t.Fatalf("commands %q", commands)

@@ -98,7 +98,14 @@ func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDo
 	if err := s.inspector.ensureProposedParent(abs); err != nil {
 		return nil, err
 	}
-	if _, err := s.changeHome(func(*madeFolders) (string, error) {
+	if _, err := s.changeHome(func(made *madeFolders) (string, error) {
+		// A game with no guest mission has no route for a map no row names.
+		if err := s.prepareWorkspace(); err != nil {
+			return "", err
+		}
+		if p := s.workspace.Package; p.Kind == mod.MissionGuest && p.Number == 0 && !guestKind(s.row().testMission) {
+			return s.newModAt(abs, made)
+		}
 		return s.saveWorkspacePackage(abs, packageSaveOptions{save: true})
 	}); err != nil {
 		return nil, err
@@ -225,6 +232,12 @@ func (s *mapInspectionEdits) newModFolder(made *madeFolders) (string, error) {
 	}
 	s.workspace.Package.ID, s.workspace.Package.Title = id, title
 	s.workspace.Package.Manifest.ID, s.workspace.Package.Manifest.Title = id, title
+	return s.newModAt(dir, made)
+}
+
+// newModAt makes the mod folder dir with mod.toml and saves the open map, if
+// any, into it as a map no row names. made takes the folder.
+func (s *mapInspectionEdits) newModAt(dir string, made *madeFolders) (string, error) {
 	if _, err := s.saveWorkspacePackage(dir, packageSaveOptions{manifestOnly: true}); err != nil {
 		return "", err
 	}

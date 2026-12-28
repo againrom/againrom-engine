@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -105,9 +104,10 @@ func (s *mapInspectionEdits) setScriptField(key, value string) (*ui.InspectionDo
 	})
 }
 
-func (s *mapInspectionEdits) CheckScripts(preview bool) ([]string, []modui.Entry, error) {
+func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []modui.Entry, said error) {
+	defer s.worded(&said)
 	if !s.modPageHolds() || s.workspace.Project == nil {
-		return nil, nil, errors.New(s.inspector.word("editor.mod.err.nofolder"))
+		return nil, nil, wordErr("editor.mod.err.nofolder")
 	}
 	x, w := s.inspector, s.workspace
 	m, d := x.mod, w.Project

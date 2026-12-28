@@ -208,6 +208,15 @@ func dismissSecondMissionDialogue(t *testing.T, app *ui.App, live *mapWorld) {
 	}
 }
 
+// holdsNewSecondCampaign reports that f's town holds nothing of an earlier
+// campaign: every field is a new campaign's, and the session the town screen
+// binds for the inn's readers is f's own.
+func holdsNewSecondCampaign(f *FrontEnd) bool {
+	want := newSecondCampaign()
+	want.campaign = &f.CampaignSession
+	return f.Town.second.campaign == want.campaign && reflect.DeepEqual(f.Town.second, want)
+}
+
 func TestReleaseSecondCampaignFailureDoesNotLeave(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("second")
@@ -241,7 +250,7 @@ func TestReleaseSecondCampaignFailureDoesNotLeave(t *testing.T) {
 	if err := app.HeadlessActivate("new game"); err != nil {
 		t.Fatal(err)
 	}
-	if app.Screen() != ui.ScreenTown || f.live != nil || !reflect.DeepEqual(f.Town.second, newSecondCampaign()) {
+	if app.Screen() != ui.ScreenTown || f.live != nil || !holdsNewSecondCampaign(f) {
 		t.Fatal("new game retained a failed campaign")
 	}
 }

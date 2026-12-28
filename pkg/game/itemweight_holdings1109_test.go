@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/sim"
 )
 
@@ -32,10 +33,13 @@ func TestInstanceWeightNonpartyBothLoadDoorsAndNewTransfer(t *testing.T) {
 	if err != nil || len(holdings) != 2 || holdings[0].HeldWeapon.Weight != 0 || holdings[0].HeldShield.Weight != 7 || holdings[0].Worn[11].Weight != -3 || holdings[0].Items[0].Weight != -5 || holdings[0].Items[1].Weight != 0 || holdings[0].Items[2].Weight != 8 {
 		t.Fatalf("literal all-Player weight projection: %+v %v", holdings, err)
 	}
+	// The equipment records state class 0, material 0 and capacity 0, so the
+	// LOAD marks them; every other field is wanted as the record holds it.
+	zeros := itemvalue.Bytes(0).WithCodeless()
 	worn := [sim.EquipSlots]sim.ItemInstance{
-		0:  {Code: 0x0101, Kind: 2, Price: -200, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1}},
-		1:  {Code: 0x0201, Kind: 1, Price: 20, Weight: 7, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceShield, DefinitionRow: 1}},
-		11: {Code: 0x0c01, Kind: 1, Price: 70, Weight: -3, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 12}},
+		0:  {LoadedWord: zeros, Code: 0x0101, Kind: 2, Price: -200, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1}},
+		1:  {LoadedWord: zeros, Code: 0x0201, Kind: 1, Price: 20, Weight: 7, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceShield, DefinitionRow: 1}},
+		11: {LoadedWord: zeros, Code: 0x0c01, Kind: 1, Price: 70, Weight: -3, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 12}},
 	}
 	pack := []sim.ItemStack{
 		{ItemInstance: sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50, Weight: -5, WeightPresent: true}, Count: 5},

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"againrom/pkg/data"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -93,7 +94,9 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !host.world.CheatAddItem(hero.ID, sim.ItemStack{ItemInstance: sim.ItemInstance{Code: eqSwordCode}, Count: 1}) {
+			// The host's sword bears the mark a LOAD leaves on a plain piece.
+			loaded := sim.ItemInstance{Code: eqSwordCode, LoadedWord: itemvalue.Bytes(0).WithCodeless()}
+			if !host.world.CheatAddItem(hero.ID, sim.ItemStack{ItemInstance: loaded, Count: 1}) {
 				t.Fatal("the sword was refused")
 			}
 			carried, _ := host.world.CarriedItems(hero.ID)

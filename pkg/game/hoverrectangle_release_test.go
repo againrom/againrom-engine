@@ -38,7 +38,7 @@ func TestReleaseMissionHoverRectangleReaders(t *testing.T) {
 		x, y := cam.WorldToScreen(float64(r.Min.X), float64(r.Min.Y))
 		return image.Rect(int(math.Round(x)), int(math.Round(y)), int(math.Round(x))+r.Dx(), int(math.Round(y))+r.Dy())
 	}
-	checkEdge := func(ref ui.InspectionSubject, bounds image.Rectangle) bool {
+	checkEdge := func(ref ui.InspectionSubject, bounds image.Rectangle, cursor string) bool {
 		t.Helper()
 		for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 			point := image.Pt(bounds.Max.X, y)
@@ -57,7 +57,7 @@ func TestReleaseMissionHoverRectangleReaders(t *testing.T) {
 				t.Fatalf("edge %v: panel=%v:%d/%v", point, panel.Kind, panel.ID, ok)
 			}
 			name, ok := a.HeadlessMapCursor()
-			if !ok || name != "attack" {
+			if !ok || name != cursor {
 				t.Fatalf("edge %v: cursor=%q/%v", point, name, ok)
 			}
 			_, at, err := a.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartMissionCursor})
@@ -83,7 +83,7 @@ func TestReleaseMissionHoverRectangleReaders(t *testing.T) {
 			lift, origin = proj.PointHeight(centre.X*8, centre.Y*8), proj.MinV
 		}
 		offset := centre.Sub(image.Pt(e.Art.CenterX, e.Art.CenterY+lift+origin)).Add(e.DamageJolt)
-		if !checkEdge(ui.InspectionSubject{Kind: ui.InspectionUnit, ID: e.ID}, frameRect(e.Art.Selection.Canon().Add(offset))) {
+		if !checkEdge(ui.InspectionSubject{Kind: ui.InspectionUnit, ID: e.ID}, frameRect(e.Art.Selection.Canon().Add(offset)), "attack") {
 			continue
 		}
 		draws, err := live.view.HeadlessArtDraws()
@@ -124,7 +124,12 @@ func TestReleaseMissionHoverRectangleReaders(t *testing.T) {
 			lift, origin = proj.AnchorHeight(col, row), proj.MinV
 		}
 		offset := image.Pt(col*32, (row+c.TileHeight-c.FullHeight)*32-lift-origin)
-		if checkEdge(ui.InspectionSubject{Kind: ui.InspectionStructure, ID: uint32(s.ID)}, frameRect(c.Selection.Canon().Add(offset))) {
+		// Ctrl over a hostile structure shows select (AI-CURSOR-052).
+		cursor := "attack"
+		if p, _ := live.structurePlacement(s.ID); p.Field0E&0xffff != 0 && live.world.Relations().Hostile(live.localSlot, p.Field0E&0xffff) {
+			cursor = "select"
+		}
+		if checkEdge(ui.InspectionSubject{Kind: ui.InspectionStructure, ID: uint32(s.ID)}, frameRect(c.Selection.Canon().Add(offset)), cursor) {
 			structureOK = true
 			break
 		}

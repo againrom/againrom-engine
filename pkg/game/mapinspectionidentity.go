@@ -292,7 +292,7 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 	if !ok || x.identities == nil || x.identityMission != mission {
 		choices, x.identities, x.identityMission = nil, map[int64]mapload.Identity{}, mission
 		x.mercenaryLevels, x.identityDraws = map[int]map[int]int{}, nil
-		ids := mapload.ListedIdentities(x.table, mission, x.editorCatalog().keyedOnly)
+		ids := mapload.Identities(x.table, mission)
 		for _, id := range ids {
 			if typ, level, ok := x.mercenaryOf(id); ok {
 				if x.mercenaryLevels[typ] == nil {

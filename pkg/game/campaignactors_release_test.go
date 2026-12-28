@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
@@ -50,6 +51,7 @@ func actorWitnessPatron(t *testing.T, s *townScreen, npc int) *secondInnPatron {
 }
 
 func TestReleaseCampaignActorLossControls(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	if os.Getenv("AGAINROM_ASSETS") == "" {
 		t.Skip("set AGAINROM_ASSETS to a lawful install")
 	}

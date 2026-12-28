@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -34,6 +33,7 @@ func modBodyFront(t *testing.T, id string, launcher bool) *FrontEnd {
 	t.Helper()
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
+	opensSecondMission(f, 10)
 	if id == "" {
 		return f
 	}
@@ -42,6 +42,20 @@ func modBodyFront(t *testing.T, id string, launcher bool) *FrontEnd {
 		t.Fatal(err)
 	}
 	return modBodyFrontIn(t, f, dir, id, launcher)
+}
+
+// opensSecondMission gives a second-game f the campaign a mission SAVE is
+// made of, its party on the world map with mission n open to it.
+func opensSecondMission(f *FrontEnd, n int) {
+	if f.Archives.Base.Profile.HasFirstData() {
+		return
+	}
+	c := newSecondCampaign()
+	c.current, c.available = partyPlace{}, append(c.available, partyPlace{kind: placeMission, id: n})
+	if f.Town == nil {
+		f.Town = NewTown(Campaign{})
+	}
+	f.Town.second = c
 }
 
 // modBodyFrontIn is modBodyFront for a mod folder id already under dir.
@@ -299,26 +313,31 @@ func modBodySession(t *testing.T, id string, worn bool) modBodyRun {
 	for tick := 0; tick < 40; tick++ {
 		mw.tick()
 	}
+	run := modBodyRun{hash: mw.world.Hash(), world: marshalWorld(t, mw.world), art: mw.art[hero]}
+	run.sav = modBodySave(t, f)
+	return run
+}
+
+// modBodySave is f's mission SAVE at a fixed clock, a message closed before it.
+func modBodySave(t *testing.T, f *FrontEnd) []byte {
+	t.Helper()
+	f.live.mission.open = false
 	store := SaveStore{Dir: t.TempDir()}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, func() time.Time { return time.Unix(100, 0) })
-	run := modBodyRun{hash: mw.world.Hash(), world: marshalWorld(t, mw.world), art: mw.art[hero]}
 	name, err := save(true)
-	if errors.Is(err, errSavingUnavailable) {
-		// The second game writes no SAV yet; the world bytes stand alone.
-		return run
-	}
 	if err != nil || !IsOriginal(name) {
 		t.Fatalf("mission SAVE wrote %q: %v", name, err)
 	}
-	if run.sav, err = store.Read(name); err != nil {
+	b, err := store.Read(name)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return run
+	return b
 }
 
 // TestReleaseModBodyLeavesWorldAndSaveUnchanged plays the same War Hammer
 // session with no mod and under each example mod's body data: the World hash,
-// the world bytes and, where the game writes one, the mission SAV bytes agree,
+// the world bytes and the mission SAV bytes agree,
 // while the drawn body differs.
 func TestReleaseModBodyLeavesWorldAndSaveUnchanged(t *testing.T) {
 	for _, worn := range []bool{true, false} {
@@ -376,9 +395,6 @@ func TestReleaseModBodyRedrawsAfterALoad(t *testing.T) {
 	for _, c := range modBodyCases[1:] {
 		t.Run(caseName(c.mod), func(t *testing.T) {
 			run := modBodySession(t, c.mod, true)
-			if run.sav == nil {
-				t.Skip("this game writes no SAV yet")
-			}
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, "hammer.sav"), run.sav, 0o644); err != nil {
 				t.Fatal(err)
@@ -435,6 +451,7 @@ func shieldHeroSession(t *testing.T, modded bool) (modBodyRun, data.HeroBody, si
 	t.Helper()
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
+	opensSecondMission(f, 10)
 	if modded {
 		dir, id := shieldMod(t)
 		entries, err := mod.Resolve(dir, []string{id})
@@ -472,18 +489,7 @@ func shieldHeroSession(t *testing.T, modded bool) (modBodyRun, data.HeroBody, si
 		mw.tick()
 	}
 	run := modBodyRun{hash: mw.world.Hash(), world: marshalWorld(t, mw.world), art: mw.art[id]}
-	store := SaveStore{Dir: t.TempDir()}
-	save, _, _ := f.SaveSeams(store, OriginalStore{}, func() time.Time { return time.Unix(100, 0) })
-	saved, err := save(true)
-	if errors.Is(err, errSavingUnavailable) {
-		return run, name, id, class
-	}
-	if err != nil || !IsOriginal(saved) {
-		t.Fatalf("mission SAVE wrote %q: %v", saved, err)
-	}
-	if run.sav, err = store.Read(saved); err != nil {
-		t.Fatal(err)
-	}
+	run.sav = modBodySave(t, f)
 	return run, name, id, class
 }
 

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -146,6 +147,7 @@ func TestDeadActorsCrossSAVEWhole(t *testing.T) {
 // decayingFields differ. A second SAVE after LOAD writes the same dead again,
 // those that died in play too, and LOAD gives the World the same dead.
 func TestReleaseOriginalDeadRecordsStayWhole(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	root := os.Getenv("AGAINROM_SAVE_CORPUS")
 	if root == "" {
 		t.Skip("no AGAINROM_SAVE_CORPUS")

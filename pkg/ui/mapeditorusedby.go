@@ -30,8 +30,8 @@ func (e *MapEditor) scriptPopupLink(s *popupSpec, links *[]int, row scriptPopupL
 	// A window of columns or a column width gives each row a place narrower
 	// than the window; the layout takes the same place for the row.
 	room := s.Width - 2*popupPad
-	if s.Columns > 1 {
-		room -= widgetSpriteSize + 2 // the bar the columns share
+	if s.Columns > 1 || e.unitWindowShown() {
+		room -= widgetSpriteSize + 2 // the bar the columns share, or a unit window's one column
 	}
 	place := popupColumnWidth(uiWindow{Body: uiBody{Columns: s.Columns, ColumnWidth: s.ColumnWidth}}, room)
 	width := place - 8

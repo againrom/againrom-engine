@@ -2140,6 +2140,7 @@
 "editor.err.variantfield" = "The item variant is outside its field."
 "editor.err.variantcatalog" = "The item variant is not in the installed catalog."
 "editor.err.slotfit" = "Item %#04x does not fit slot %d."
+"editor.err.wearslot" = "This person has no equipment place %d."
 "editor.err.groupnumber" = "Group number %d must be from 0 to %d."
 "editor.err.groupunit" = "Position %d is not a unit that can be put in a group."
 "editor.err.groupplayers" = "Units of players %d and %d cannot share a group."

@@ -230,8 +230,9 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 				// game's also the random sacks a map starts with and script
 				// register 92 at 1 (SAV-650, SESS-090, ALM-MODE-070), the second
 				// game's the two Diaries (SAV-667) and the Groups' activity
-				// counted at the entry (R2-ENGINE-5851).
-				want, hash := tc.mode, uint64(0x5f34845d8f34acf4)
+				// counted at the entry (R2-ENGINE-5851) and 95 percent of mana
+				// in reserve (R2-ENGINE-5227).
+				want, hash := tc.mode, uint64(0x74c2461f836f3871)
 				if c.name == base.ROM1EN {
 					want, hash = sim.GameCooperative, 0x7b16bd4530c3cfa6
 				}

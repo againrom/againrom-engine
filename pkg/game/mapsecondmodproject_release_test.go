@@ -94,7 +94,7 @@ func TestSecondInstallSectionEditIsSavedOnlyWithItsOwnMap(t *testing.T) {
 
 	openMapsTab(t, e, 1)
 	b := e.Document().Edits.(*mapInspectionEdits)
-	if _, err := b.SaveIntoMod(); err != nil {
+	if _, err := b.SaveMapInMod(); err != nil {
 		t.Fatalf("save on the second map: %v", err)
 	}
 	if got, err := os.ReadFile(file); err == nil && strings.Contains(string(got), edited) {
@@ -102,7 +102,7 @@ func TestSecondInstallSectionEditIsSavedOnlyWithItsOwnMap(t *testing.T) {
 	}
 
 	openMapsTab(t, e, 0)
-	if _, err := a.SaveIntoMod(); err != nil {
+	if _, err := a.SaveMapInMod(); err != nil {
 		t.Fatalf("save on the first map: %v", err)
 	}
 	got, err := os.ReadFile(file)

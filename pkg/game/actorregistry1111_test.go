@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -361,7 +362,9 @@ func TestActorRegistry1111SourceOnlyHumanEquipmentNativeNextCommand(t *testing.T
 		holdings: &holdingFixture{items: []*holdingFixtureItem{armor}, accumulator: &acc}}
 	body := poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{a}}}}, nil)
 	binary.LittleEndian.PutUint16(body[a.off+17:], 33)
-	wantItem := sim.ItemInstance{Code: 0x0701, Kind: 1, WeightPresent: true, Weight: 2,
+	// The record states class 0, material 0 and capacity 0, so the LOAD marks
+	// the piece; every other field is wanted as the record holds it.
+	wantItem := sim.ItemInstance{Code: 0x0701, Kind: 1, WeightPresent: true, Weight: 2, LoadedWord: itemvalue.Bytes(0).WithCodeless(),
 		SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 7, Defence: [22]byte{7}}}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "game1111.sav"), savedContainer(body), 0600); err != nil {

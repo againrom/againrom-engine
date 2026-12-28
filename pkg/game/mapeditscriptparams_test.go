@@ -73,7 +73,7 @@ func TestScriptParameterChoicesAndTypedBytes(t *testing.T) {
 		value       int64
 		name        string
 	}{
-		{"unit", 4, 0, 1002, 11, "Nobody (class key 40), unit 11 at 15,14"},
+		{"unit", 4, 0, 2 + 235, 11, "Nobody (class key 40), unit 11 at 15,14"},
 		{"group", 2, 1, 5, 21, "Group 21 (units: 1)"},
 		{"player", 3, 2, 2, 2, "Player 2: New Player 2"},
 		{"structure", 9, 3, 2, 2, "Structure 2: kind 1"},

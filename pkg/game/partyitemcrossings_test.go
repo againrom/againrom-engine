@@ -19,6 +19,10 @@ import (
 // partyCrossingRecordFile holds, as numbers, what every crossing of the
 // party's items produces from the fixtures below: each list's units with
 // every form field, the town graph's roots and records, the SAV's hash.
+// The hashes run over every field, so the two an item gained for a hero's hand
+// sets moved them: sim.ItemInstance.kit and shopitem.Item.HandMark, by which a
+// move keeps a recorded weapon or shield from joining a twin's cell. Without
+// the two the hashes are the former ones.
 const partyCrossingRecordFile = "testdata/partyitemcrossings.golden"
 
 // partyCrossingTrace numbers each recorded line by crossing and step.

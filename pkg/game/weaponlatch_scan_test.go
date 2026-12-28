@@ -49,6 +49,7 @@ var weaponLatchSites = map[string]string{
 	"game.seedItemSpeed":                  "reads it at LOAD as rearm does, to seed the saved speed modifier",
 	"game.settleWorn":                     "reads the record of each unit whose worn things changed, as rearm's own everEquipped",
 	"game.shopWeaponFallbackCode":         "reads it: a raised latch means the shop offers no fallback code",
+	"game.gearSubject":                    "reads the leading unit's own record: a mod window's doll shows no starting weapon after a take-off",
 	"game.missionDollEquipment": "reads it: a raised latch means the opening doll composes slot 1 from the array alone " +
 		"(split out of buildInventorySubject, round-2 twelfth pass, 2026-08-17, C1b, so world.go's own tracker seed " +
 		"can call the same composition instead of a second one)",

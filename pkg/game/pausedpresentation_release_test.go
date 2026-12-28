@@ -75,6 +75,7 @@ func runPausedPresentationProbe(dir string) error {
 		return err
 	}
 	f.SetDeterministicFrames(true)
+	opensSecondMission(f, 20)
 	f.Options = OptionsStore{Path: filepath.Join(dir, "options.txt")}
 	app := f.App("paused presentation witness")
 	defer app.StopAudio()
@@ -220,7 +221,8 @@ func runPausedPresentationProbe(dir string) error {
 			return fmt.Errorf("paused animation/numeral count changed: %d/%d numerals%d", v.AnimationCounter(), count, n)
 		}
 		// The figure's second is real time and runs out under a pause
-		// (SESSION-370). The mission's tip covers the figure, so no pixel moves.
+		// (SESSION-370). The first game's tip covers the figure, so no pixel
+		// moves; the second game's mission shows the place of its one digit bare.
 		if err := pausedSteps(110); err != nil {
 			return err
 		}
@@ -228,7 +230,12 @@ func runPausedPresentationProbe(dir string) error {
 		if err != nil {
 			return err
 		}
-		if err := stands(late); err != nil {
+		if f.Archives.Base.Profile.HasFirstData() {
+			err = stands(late)
+		} else if gone := movedBounds(late, paused, worldRect); gone.Dx() > 8 || gone.Dy() > 10 {
+			err = fmt.Errorf("the figure's end moved the pixels of %v", gone)
+		}
+		if err != nil {
 			return err
 		}
 		if _, n := v.DamageNumerals(); n != 0 || v.AnimationCounter() != count {
@@ -297,13 +304,25 @@ func runPausedPresentationProbe(dir string) error {
 	})
 }
 
+// movedBounds is the smallest rectangle of r with every pixel a and b differ in.
+func movedBounds(a, b *image.RGBA, r image.Rectangle) (out image.Rectangle) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				out = out.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return out
+}
+
 func probeInstalledScenery(f *FrontEnd, dir string, rep *probeReporter) error {
 	addr, _ := MissionMap(20)
 	raw, err := f.Archives.Containers.ReadFile(addr)
 	if err != nil {
 		return err
 	}
-	mv, err := LoadMapViewer(f.Tiles, raw, addr, Markers{}, StaticLayer{Set: f.Statics, Art: true, AnimGate: terrain.AnimGateAll}, StructureLayer{Set: f.Structures, Art: true})
+	mv, err := LoadMapViewerFor(f.Archives.Game(), f.Table, f.Tiles, raw, addr, Markers{}, StaticLayer{Set: f.Statics, Art: true, AnimGate: terrain.AnimGateAll}, StructureLayer{Set: f.Structures, Art: true})
 	if err != nil {
 		return err
 	}

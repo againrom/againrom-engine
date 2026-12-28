@@ -6,6 +6,7 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
@@ -39,6 +40,12 @@ func TestReleaseSecondMapPalettesListTheCatalogAndNameEveryPlacement(t *testing.
 		return n
 	}
 	units, humans, buildings := named(x.table.Units), named(x.table.Humans), named(x.table.Buildings)
+	// A Units row with no server id is nobody a placement can name.
+	for i := 1; i < x.table.Units.Len(); i++ {
+		if id, ok := data.UnitServerID(x.table.Units.EntryParams(i)); x.table.Units.EntryName(i) != "" && (!ok || id <= 0) {
+			units--
+		}
+	}
 	archive, loose := ArchiveMaps(x.archives.Containers), x.archives.Loose
 	var first string
 	unitOK, unitBad, structOK, structBad, maps := 0, 0, 0, 0, 0

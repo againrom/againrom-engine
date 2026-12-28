@@ -33,8 +33,13 @@ func TestEditorCardInputsKeepClearOfLabelsAndEdges(t *testing.T) {
 						}
 					}
 					if !plain {
-						r, ok := e.FindControl(ControlQuery{Role: ControlViewSwitch})
-						viewsClick(t, e, r, ok, "detailed view")
+						// Through the small view, as the author switches.
+						for _, want := range []string{"summary", "detailed"} {
+							clickSwitch(t, e)
+							if got := e.UnitWindowMode(); got != want {
+								t.Fatalf("the switch shows the %q view, want %q", got, want)
+							}
+						}
 					}
 					s, _, ok := e.objectSpec()
 					if !ok || s.Card == nil {

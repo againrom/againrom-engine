@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -43,7 +44,7 @@ func TestReleaseMapEditorSpeakerPickNamesWhyEveryRefusedUnit(t *testing.T) {
 			switch why.Cause {
 			case ui.SpeakerShown:
 				shown++
-				if !slices.Contains(ids, id) {
+				if !slices.Contains(ids, id) && !creatureWord(s, i, id) {
 					t.Fatalf("%s unit %d is shown by speaker %d, not in the speaker list", key, i, id)
 				}
 			case ui.SpeakerNoMission:
@@ -62,4 +63,15 @@ func TestReleaseMapEditorSpeakerPickNamesWhyEveryRefusedUnit(t *testing.T) {
 		t.Fatalf("the install's units: %d shown, %d refused, causes %v", shown, refused, causes)
 	}
 	t.Logf("%d shown, %d refused, by cause %v", shown, refused, causes)
+}
+
+// creatureWord reports that id is the own number of the creature placement unit
+// became, by which a second-game dialogue shows its picture.
+func creatureWord(s *mapInspectionEdits, unit int, id int64) bool {
+	sp := s.missionStart()
+	if sp.placed[unit] < 0 {
+		return false
+	}
+	a, ok := sp.cast.actor(sim.EntityID(sp.placed[unit]))
+	return ok && a.creature && int64(a.word) == id
 }

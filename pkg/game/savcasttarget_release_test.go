@@ -19,12 +19,13 @@ import (
 var castTargetFields = []string{"U136", "U6C", "U58", "U5C", "U138", "U134", "UA2", "U40", "U48"}
 
 // castTargetActor is one Unit or Human record: its archive index, runtime ID,
-// cell and named fields. A reference holds the archive index of the object
+// map unit ID, cell and named fields. A reference holds the archive index of the object
 // whose Identity it names, or castTargetUnresolved.
 type castTargetActor struct {
 	Class    string
 	Archive  archiveIndex
 	Runtime  uint32
+	Unit     uint32
 	Col, Row int
 	Fields   map[string]uint32
 }
@@ -59,12 +60,13 @@ func castTargetActors(raw []byte) (map[uint32]castTargetActor, error) {
 			return nil, err
 		}
 		runtime, _ := savedStructureValue(r, "RuntimeID")
+		unit, _ := savedStructureValue(r, "T08")
 		position, err := savedMotionRaw(r, "Block12", 12)
 		if err != nil {
 			return nil, err
 		}
 		cell := binary.LittleEndian.Uint16(position)
-		row := castTargetActor{Class: r.Class, Archive: archive[archiveIndex(i+1)], Runtime: runtime, Col: int(cell & 0xff), Row: int(cell >> 8), Fields: map[string]uint32{}}
+		row := castTargetActor{Class: r.Class, Archive: archive[archiveIndex(i+1)], Runtime: runtime, Unit: unit, Col: int(cell & 0xff), Row: int(cell >> 8), Fields: map[string]uint32{}}
 		for _, name := range castTargetFields {
 			var v uint32
 			if name == "U58" {
@@ -150,6 +152,23 @@ func castTargetAt(actors map[uint32]castTargetActor, col, row int) (castTargetAc
 	return castTargetActor{}, false
 }
 
+// castTargetOf is the record of entity e by its map unit id. A cell names no
+// actor: two bodies can lie on one.
+func castTargetOf(t *testing.T, actors map[uint32]castTargetActor, w *sim.World, id sim.EntityID) castTargetActor {
+	t.Helper()
+	e, ok := w.Entity(id)
+	var out []castTargetActor
+	for _, a := range actors {
+		if a.Unit != 0 && a.Unit == uint32(e.MapUnitID) {
+			out = append(out, a)
+		}
+	}
+	if !ok || len(out) != 1 {
+		t.Fatalf("the SAVE holds %d records of entity %d, map unit %d", len(out), id, e.MapUnitID)
+	}
+	return out[0]
+}
+
 // castTargetEntity is the living actor at the cell.
 func castTargetEntity(t *testing.T, f *FrontEnd, col, row int) sim.EntityID {
 	t.Helper()
@@ -227,17 +246,14 @@ func TestReleaseSAVKeepsCastingActorFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	moved, ok := castTargetAt(now, c.casterCol, c.casterRow)
-	target, _ := g.live.world.Entity(cast.Target)
-	named, _ := castTargetAt(now, int(target.X), int(target.Y))
+	named := castTargetOf(t, now, g.live.world, cast.Target)
 	// After the cast the World writes the caster's own state: the target of a
 	// cast it holds, else that of the cast it made, which stays the active
 	// victim (MAGIC-377). The loaded order it held is gone.
 	e, _ := g.live.world.Entity(id)
 	want := uint32(named.Archive)
 	if book, casting := castOrderBook(g.live.world, id); casting && !book.AtCell {
-		held, _ := g.live.world.Entity(book.Target)
-		current, _ := castTargetAt(now, int(held.X), int(held.Y))
-		want = uint32(current.Archive)
+		want = uint32(castTargetOf(t, now, g.live.world, book.Target).Archive)
 	}
 	if !ok || e.HeldOrder.Kind != sim.HeldOrderNone || moved.Fields["U5C"] != want {
 		t.Fatalf("the SAVE after the cast: caster %+v, held order %+v; want target word %d", moved, e.HeldOrder, want)

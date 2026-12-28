@@ -762,11 +762,8 @@ func magicCatalog(cache string, head bool) choiceCatalog {
 }
 
 // editorCatalogRow is how the editor's palettes list an install's data.bin
-// rows: the identities alone a placement can be keyed to, or every named
-// row; and the label of a unit whose keys reach no row.
+// rows, and the label of a unit whose keys reach no row.
 type editorCatalogRow struct {
-	// keyedOnly lists only the identities a placement can be keyed to.
-	keyedOnly bool
 	// unlisted is the palette of a structure row no palette lists.
 	unlisted ui.Palette
 	// unkeyedKey is the placement key the label of a unit whose keys reach
@@ -791,12 +788,11 @@ func (k placementKey) of(u alm.Unit) int64 {
 	return [...]int64{classKey: int64(u.ClassID), serverKey: int64(u.ServerID)}[k]
 }
 
-// firstEditorCatalog lists the identities a placement can be keyed to and
-// names an unkeyed unit by its class key; secondEditorCatalog lists every
-// row and names it by its server id.
+// firstEditorCatalog names an unkeyed unit by its class key,
+// secondEditorCatalog by its server id.
 var (
-	firstEditorCatalog  = editorCatalogRow{keyedOnly: true, unlisted: ui.PaletteNone, unkeyedKey: classKey}
-	secondEditorCatalog = editorCatalogRow{keyedOnly: false, unlisted: ui.PaletteOwn, unkeyedKey: serverKey}
+	firstEditorCatalog  = editorCatalogRow{unlisted: ui.PaletteNone, unkeyedKey: classKey}
+	secondEditorCatalog = editorCatalogRow{unlisted: ui.PaletteOwn, unkeyedKey: serverKey}
 )
 
 // editorCatalog is the install's row of the editor's catalog lists.
