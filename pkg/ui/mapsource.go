@@ -30,9 +30,11 @@ var mapSourcePrefixes = [...]struct {
 
 // MapSource is an editor map source parsed once: its kind, the source as
 // written, the path after the kind's prefix (the whole source for a host
-// file), and for a scenario map the mission number its file name gives.
+// file), and for a scenario map the mission number its file name gives. Game is
+// the game a map of an install is named with, "" for the one shown.
 type MapSource struct {
 	Kind      MapSourceKind
+	Game      string
 	Text      string
 	Path      string
 	Number    int
@@ -41,6 +43,12 @@ type MapSource struct {
 
 // ParseMapSource is the one reading of an editor map source.
 func ParseMapSource(source string) MapSource {
+	if game, rest, ok := strings.Cut(source, gameMark); ok && len(game) > 1 {
+		if s := ParseMapSource(rest); s.Game == "" && (s.Kind == SourceScenario || s.Kind == SourceLoose) {
+			s.Game, s.Text = game, source
+			return s
+		}
+	}
 	for _, p := range mapSourcePrefixes {
 		if rest, ok := strings.CutPrefix(source, p.prefix); ok {
 			s := MapSource{Kind: p.kind, Text: source, Path: rest}
@@ -62,4 +70,25 @@ func MapSourceKey(kind MapSourceKind, path string) string {
 		}
 	}
 	return path
+}
+
+// gameMark parts the game from the source of a map of its install.
+const gameMark = ":"
+
+// GameMapSource is source with the game it is of, "rom2:scenario/10.alm": the
+// installs of the games hold maps of the same names. A host file, a new map and
+// a source that names its game stay as they are.
+func GameMapSource(game, source string) string {
+	if s := ParseMapSource(source); s.Game == "" && (s.Kind == SourceScenario || s.Kind == SourceLoose) {
+		return game + gameMark + source
+	}
+	return source
+}
+
+// PlainMapSource is source without the game GameMapSource gave it.
+func PlainMapSource(source string) string {
+	if s := ParseMapSource(source); s.Game != "" {
+		return MapSourceKey(s.Kind, s.Path)
+	}
+	return source
 }

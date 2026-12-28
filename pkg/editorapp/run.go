@@ -182,8 +182,21 @@ func runAs(self string, args []string, out io.Writer) error {
 		return err
 	}
 	userConfigDir, _ := os.UserConfigDir()
-	x.SetTestPlay(testPlayHost(self, userConfigDir, root, *modsDir))
-	if *modDir != "" {
+	testPlay := func(root string) game.TestPlayHost { return testPlayHost(self, userConfigDir, root, *modsDir) }
+	x.SetTestPlay(testPlay(root))
+	// The window opens maps and mods of both games. A run that ends without it
+	// keeps the one install it was given.
+	mapsFolder := x.MapsFolder
+	otherMod := false
+	if !*check && !*list && *snapshot == "" && *out2 == "" {
+		games := game.NewEditorGames(x, gamesHost(self, *assets, testPlay))
+		mapsFolder = games.MapsFolder
+		if *modDir != "" {
+			need, err := games.GameNeed(*modDir, true)
+			otherMod = err == nil && (need.Game != "" || len(need.Choices) > 0)
+		}
+	}
+	if *modDir != "" && !otherMod {
 		if err := x.SetMod(*modDir); err != nil {
 			return err
 		}
@@ -207,6 +220,9 @@ func runAs(self string, args []string, out io.Writer) error {
 		return nil
 	}
 	e := x.Editor()
+	if otherMod {
+		e.OpenPath(*modDir)
+	}
 	switch {
 	case ui.NamesMod(*path):
 		e.OpenPath(*path)
@@ -285,7 +301,7 @@ func runAs(self string, args []string, out io.Writer) error {
 		return reportFindings(out, d)
 	}
 	e.SetPathDialog(pathdialog.Show, root)
-	e.SetMapsFolder(x.MapsFolder)
+	e.SetMapsFolder(mapsFolder)
 	host := &mcpHost{editor: e, address: *mcpAddress, pace: *mcpPace, self: self, config: userConfigDir, root: root, diagnostic: os.Stderr}
 	defer host.close()
 	e.SetMCPSwitch(host.switchTo, *mcp == "stdio")
@@ -307,6 +323,22 @@ func runAs(self string, args []string, out io.Writer) error {
 		return fmt.Errorf("-debug-cpu requires -debug-log or %s", ui.FrameLogEnv)
 	}
 	return openWindow(e)
+}
+
+// gamesHost is how the editor at self finds and reads the install of a game: the
+// folders the start names, then the folders of the starter beside it, which also
+// keeps one chosen in the editor.
+func gamesHost(self, assets string, testPlay func(root string) game.TestPlayHost) game.EditorGamesHost {
+	dir := filepath.Dir(self)
+	return game.EditorGamesHost{
+		Open:     newInspector,
+		TestPlay: testPlay,
+		Folders:  append([]string{assets, os.Getenv(launch.AssetsEnv)}, launch.ProcessDirs(self)...),
+		Listed: func(name string, holds func(string) bool) (string, bool) {
+			return launch.StarterBaseOf(dir, name, holds)
+		},
+		Keep: func(name, path string) error { return launch.KeepStarterBase(dir, name, path) },
+	}
 }
 
 // reportFindings prints the map report the window shows, one line per finding

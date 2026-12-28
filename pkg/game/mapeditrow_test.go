@@ -66,7 +66,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 		reflect.TypeFor[ui.InspectionSelection](), reflect.TypeFor[ui.InspectionGroups](),
 		reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers](),
 		reflect.TypeFor[ui.InspectionScript](), reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel](),
-		reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](), reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](), reflect.TypeFor[ui.InspectionDropZones]()} {
+		reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](), reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](), reflect.TypeFor[ui.InspectionDropZones](), reflect.TypeFor[ui.InspectionRecent]()} {
 		if !offered(second, seam) || !offered(first, seam) {
 			t.Fatalf("seam %v is not offered", seam)
 		}

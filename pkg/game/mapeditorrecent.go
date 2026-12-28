@@ -28,12 +28,14 @@ func absolutePath(path string) string {
 	return path
 }
 
-// OpenNow names the map these edits hold and the open mod, "" for none.
+// OpenNow names the map these edits hold, one of the install with its game, and
+// the open mod, "" for none.
 func (s *mapInspectionEdits) OpenNow() (file, modDir string) {
 	if s.model != nil {
 		if file = s.source; ui.ParseMapSource(file).Kind == ui.SourceHost {
 			file = absolutePath(file)
 		}
+		file = s.inspector.listedSource(file)
 	}
 	return file, absolutePath(s.inspector.modFolder())
 }
@@ -73,11 +75,11 @@ func (s *mapInspectionEdits) RecentOpen() []ui.RecentEntry {
 		r.Name = strings.TrimSpace(s.model.TextField(alm.MapNameText).Decode([]byte(m.Name)))
 	}
 	if r.Name == "" {
-		base := path.Base(filepath.ToSlash(src.Path))
+		name := path.Base(filepath.ToSlash(src.Path))
 		if src.Kind == ui.SourceHost {
-			base = filepath.Base(file)
+			name = filepath.Base(file)
 		}
-		r.Name = strings.TrimSuffix(base, filepath.Ext(base))
+		r.Name = strings.TrimSuffix(name, filepath.Ext(name))
 	}
 	return append(out, r)
 }
@@ -101,7 +103,7 @@ func (s *mapInspectionEdits) RecentState(r ui.RecentEntry) ui.RecentState {
 	x := s.inspector
 	out := ui.RecentState{Name: r.Name}
 	gone := func(why string) ui.RecentState {
-		out.Home, out.Gone = r.Path, why
+		out.Home, out.Gone = ui.PlainMapSource(r.Path), why
 		return out
 	}
 	if r.Mod {
@@ -116,6 +118,11 @@ func (s *mapInspectionEdits) RecentState(r ui.RecentEntry) ui.RecentState {
 		return out
 	}
 	src := ui.ParseMapSource(r.Path)
+	if name := x.otherGameName(src); name != "" {
+		// The install of the other game is read when the map opens.
+		out.Home = name
+		return out
+	}
 	if src.Kind != ui.SourceHost {
 		if !slices.ContainsFunc(x.Maps, func(e MapEntry) bool {
 			return e.Source == src.Path && e.FromArchive == (src.Kind == ui.SourceScenario)

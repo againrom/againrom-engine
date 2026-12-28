@@ -443,6 +443,8 @@ type MapEditor struct {
 	maps                          []EditorMap
 	open                          InspectionOpener
 	modHost                       func() ModWindowHost
+	gameHost                      GameHost // opens the maps and mods of every game; nil: the window has one
+	textLang                      string   // the language of the texts of the game shown; "": the menu's
 	hostText                      func(string) string
 	hostDecode                    func(string) string
 	heroRoles                     map[int64]string // hero N's role in host text; empty: the label is a number
@@ -579,10 +581,15 @@ func (e *MapEditor) Open(source string) error {
 
 // request opens the map of step, asking about unsaved changes first.
 func (e *MapEditor) request(step leaveStep) error {
-	source := step.source
+	source := e.ownSource(step.source)
+	step.source = source
 	if i := e.openMapOf(source); i >= 0 {
 		e.ShowOpenMap(i)
 		return nil
+	}
+	changes, asked, err := e.askGame(step)
+	if asked || err != nil {
+		return err
 	}
 	if err := e.applyWindowDraft(); err != nil {
 		return err
@@ -597,7 +604,7 @@ func (e *MapEditor) request(step leaveStep) error {
 		e.showClosedMod(mod, last)
 		return nil
 	}
-	if set, ok := e.mapSet(); ok && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew && !set.OtherMod(source) {
+	if set, ok := e.mapSet(); ok && !changes && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew && !set.OtherMod(source) {
 		return e.openMap(source)
 	}
 	if e.unsaved() {
@@ -650,6 +657,7 @@ func (e *MapEditor) openMap(source string) error {
 	// only in the mod they belong to.
 	set, inMod := e.mapSet()
 	leaves := inMod && set.OtherMod(source)
+	game := e.gameNow()
 	next, err := e.open(source)
 	if err == nil {
 		err = checkOpened(next)
@@ -658,7 +666,7 @@ func (e *MapEditor) openMap(source string) error {
 		e.keptError(err)
 		return err
 	}
-	if inMod && !leaves && ParseMapSource(source).Kind != SourceNew {
+	if inMod && !leaves && e.gameNow() == game && ParseMapSource(source).Kind != SourceNew {
 		if set, ok := Seam[InspectionMapSet](next.Edits); ok && set.InMod() {
 			return e.addOpenMap(next)
 		}

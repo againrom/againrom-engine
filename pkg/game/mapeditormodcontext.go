@@ -138,7 +138,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 func (x *MapInspector) contextError(err error) string {
 	var r *words.Refusal
 	if errors.As(err, &r) {
-		return r.WordedBy(words.For(x.pageLanguage()), modReader{x: x})
+		return r.WordedBy(words.For(x.menuLanguage()), modReader{x: x})
 	}
 	return err.Error()
 }

@@ -471,7 +471,7 @@ func (e *MapEditor) SetPanelProfile(data []byte, readErr error, save func([]byte
 	e.kept = p.windows
 	e.testPartyHero, e.testPartyKept, e.testPartyCustom = p.partyHero, p.party, p.partyCustom
 	e.copySkip, e.copyQuiet = p.copySkip, p.copyQuiet
-	e.recent = p.recent
+	e.recent = e.gameRecent(p.recent)
 	e.relayout()
 }
 

@@ -48,6 +48,10 @@ type editorMCP struct {
 	brief []string
 	// saved is the file a save of the running call wrote; empty: none.
 	saved string
+	// game is the game the running call names for a mod of both, and refused
+	// why the call opened nothing: an answer about a game is missing.
+	game    string
+	refused error
 	// closed is the mod the running call closed without saving it whole: its
 	// name, the parts left out and their recovery copy.
 	closed map[string]any
@@ -143,10 +147,10 @@ type editorTool struct {
 // The window state a window tool answers without verbose: what a key, text,
 // pointer or open call concerns, and what a save concerns.
 var (
-	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "home", "closed_mod", "saved", "prompt", "prompt_open", "prompt_text", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "report_open", "report_note", "selected"}
+	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "game", "home", "closed_mod", "saved", "prompt", "prompt_open", "prompt_text", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "report_open", "report_note", "selected"}
 	saveResult   = []string{"last_call", "saved", "path", "home", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note"}
 	// commandWindowResult is the state a window command answers.
-	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "closed_mod", "prompt", "prompt_open", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
+	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "game", "closed_mod", "prompt", "prompt_open", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
 )
 
 // windowReport is a window command's result: the window state it concerns,
@@ -646,7 +650,7 @@ func (e *MapEditor) updateMCP() bool {
 		return false
 	}
 	m.call, m.err, m.read, m.drawn = c, nil, nil, false
-	m.args, m.brief, m.saved, m.closed = editorToolArgs{}, nil, "", nil
+	m.args, m.brief, m.saved, m.closed, m.game, m.refused = editorToolArgs{}, nil, "", nil, "", nil
 	m.last = "MCP: " + c.Name
 	if l := activeFrameLog; l != nil {
 		l.mcpStart("mcp " + c.Name)
@@ -785,7 +789,7 @@ func (e *MapEditor) mcpState() map[string]any {
 		"report": report, "report_open": reportOpen, "groups": e.mcpLines(e.GroupsText()), "tree": e.mcpLines(e.TreeLines()),
 		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog && !e.recentShown, "recent_maps_open": e.RecentListOpen() && !e.recentList.mods, "recent_mods_open": e.RecentListOpen() && e.recentList.mods, "unit_view": e.UnitWindowMode(), "mode": e.helpScreen(),
 		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
-		"dirty": e.unsaved(), "path": path, "help": e.mcpLines(e.allHelpLines()),
+		"dirty": e.unsaved(), "path": path, "game": e.gameNow(), "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
 		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note), "home": e.homeReport(),
 	}

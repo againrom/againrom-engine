@@ -185,7 +185,7 @@ func (q *recentReads) ask(host InspectionRecent, r RecentEntry) (RecentState, bo
 		done := q.done
 		go func() { done <- recentRead{k, host.RecentState(r)} }()
 	}
-	return RecentState{Name: r.Name, Path: r.Path}, false
+	return RecentState{Name: r.Name, Path: PlainMapSource(r.Path)}, false
 }
 
 // ShowRecentList shows the recent list. What is open stays open under it, with
@@ -220,7 +220,7 @@ func (e *MapEditor) recentRows() []recentRow {
 	host, ok := Seam[InspectionRecent](e.modEdits())
 	rows := []recentRow{}
 	for _, r := range slices.Concat(e.recent.Maps, e.recent.Mods) {
-		row := recentRow{RecentEntry: r, state: RecentState{Name: r.Name, Path: r.Path}}
+		row := recentRow{RecentEntry: r, state: RecentState{Name: r.Name, Path: PlainMapSource(r.Path)}}
 		if ok {
 			row.state, row.known = e.recentReads.ask(host, r)
 		}
@@ -233,7 +233,7 @@ func (e *MapEditor) recentRows() []recentRow {
 	read := slices.Clone(rows)
 	for i, r := range read {
 		if r.state.Gone == "" && slices.ContainsFunc(read, func(b recentRow) bool { return b.Path != r.Path && alike(r, b) }) {
-			rows[i].state.Path = r.Path
+			rows[i].state.Path = PlainMapSource(r.Path)
 		}
 	}
 	return rows
@@ -370,7 +370,7 @@ func (e *MapEditor) openRecent(r RecentEntry) (note string, err error) {
 		e.leave(leaveCatalog)
 		return "", nil
 	}
-	if tab := e.openMapOf(r.Path); !r.Mod && e.doc != nil && (tab >= 0 || sameMapSource(file, r.Path)) {
+	if tab := e.openMapOf(e.ownSource(r.Path)); !r.Mod && e.doc != nil && (tab >= 0 || sameMapSource(file, r.Path)) {
 		e.leave(leaveCatalog)
 		if tab >= 0 {
 			e.ShowOpenMap(tab)
@@ -387,13 +387,15 @@ func (e *MapEditor) openRecent(r RecentEntry) (note string, err error) {
 		if err := e.openMod(r.Path); err != nil {
 			return "", e.recentFailed(state.Name, err)
 		}
-		e.leave(leaveCatalog)
+		if !e.gameAsked() {
+			e.leave(leaveCatalog)
+		}
 		return "", nil
 	}
 	if err := e.Open(r.Path); err != nil {
 		return "", e.recentFailed(state.Name, err)
 	}
-	if e.prompt.open() || !sameMapSource(e.mapSource(), r.Path) {
+	if e.prompt.open() || !sameMapSource(e.mapSource(), e.ownSource(r.Path)) {
 		return "", nil
 	}
 	e.leave(leaveCatalog)
@@ -445,7 +447,8 @@ func (e *MapEditor) decodeRecent(raw json.RawMessage) (recentPick, error) {
 		Kind    string
 		N       int
 		Discard bool
-	}](raw, mapKeys("kind n ?discard"))
+		Game    string
+	}](raw, mapKeys("kind n ?discard ?game"))
 	if err != nil {
 		return recentPick{}, err
 	}
@@ -453,6 +456,7 @@ func (e *MapEditor) decodeRecent(raw json.RawMessage) (recentPick, error) {
 	if a.Kind != "map" && a.Kind != "mod" || a.N < 1 || a.N > len(list) {
 		return recentPick{}, words.Refuse("editor.refusal.no_recent", a.Kind, a.N)
 	}
+	e.mcp.game = a.Game
 	return recentPick{entry: list[a.N-1], n: a.N, discard: a.Discard}, nil
 }
 
@@ -480,6 +484,9 @@ func (e *MapEditor) recentReport() editorChange {
 func (e *MapEditor) commandOpenRecent(p recentPick) (editorChange, error) {
 	before := e.doc
 	note, err := e.openRecent(p.entry)
+	if e.mcp.refused != nil {
+		err = e.mcp.refused // what the call lacks, which openRecent leaves out
+	}
 	if err != nil {
 		return editorChange{}, err
 	}

@@ -378,7 +378,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
 			reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](), reflect.TypeFor[ui.InspectionModSaveWithout](),
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
-			reflect.TypeFor[ui.InspectionModList](), reflect.TypeFor[ui.InspectionModContents](),
+			reflect.TypeFor[ui.InspectionModList](), reflect.TypeFor[ui.InspectionModContents](), reflect.TypeFor[ui.InspectionRecent](),
 			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModStatusProvider](), reflect.TypeFor[ui.ModCampaignGraph](),
 			reflect.TypeFor[ui.InspectionVariableLabels](),
 			// The Mod window's missions, texts, pages, handouts, import and diff.

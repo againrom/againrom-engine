@@ -39,7 +39,6 @@ var notCaption = map[string]string{
 	"starter: no view of launch setting ": "programming error",
 	"graphics.res":                        "archive name",
 	"unknown":                             "game version sentinel compared against, shown through a caption",
-	".starter-ini-*":                      "temporary file pattern",
 	".starter-write-test-*":               "temporary file pattern",
 	" \t\"":                               "characters that need quoting",
 	"\r\n":                                "line break set",

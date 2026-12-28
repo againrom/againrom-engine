@@ -185,7 +185,7 @@ func TestBaseKeysAreUniqueAndSafe(t *testing.T) {
 	if k := s.addBase(filepath.Join("Игры", "ROM1 demo")); k != "rom1-demo" {
 		t.Fatal(k)
 	}
-	if k := baseKey(`\\`); k == "" {
+	if k := launch.BaseKey(`\\`); k == "" {
 		t.Fatal("empty key")
 	}
 }

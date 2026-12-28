@@ -1154,7 +1154,7 @@ func (s *mapInspectionEdits) SaveProblems() []ui.InspectionFinding { return s.sa
 // loaderRefusal is the refusal of an action the game's mod loader would not
 // start for a map whose rules report an error.
 func (s *mapInspectionEdits) loaderRefusal(rows []ui.InspectionFinding) *ui.ReportRefusal {
-	return &ui.ReportRefusal{Findings: rows, Why: words.For(s.inspector.pageLanguage()).Text("editor.package.refused")}
+	return &ui.ReportRefusal{Findings: rows, Why: words.For(s.inspector.menuLanguage()).Text("editor.package.refused")}
 }
 
 // SaveNote is what the last save did not write, in the language of the pages.
@@ -1254,9 +1254,9 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 				continue
 			}
 		}
-		format := words.For(c.x.pageLanguage()).Text("editor.pages.missing")
+		format := words.For(c.x.menuLanguage()).Text("editor.pages.missing")
 		if p.Entry.Mod != "" {
-			format = words.For(c.x.pageLanguage()).Text("editor.pages.missing-mod")
+			format = words.For(c.x.menuLanguage()).Text("editor.pages.missing-mod")
 		}
 		out = append(out, mapHit{Text: fmt.Sprintf(format, r.Event, p.ID, name) + c.tail("mod-message-text", "")})
 	}

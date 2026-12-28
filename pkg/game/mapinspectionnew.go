@@ -16,6 +16,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // A new map is opened through the same route as an installed one: the source
@@ -144,7 +145,7 @@ func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
 		return nil, err
 	}
 	// The map stands under a name in the page's language.
-	if name, err := model.TextField(alm.MapNameText).Encode(x.word("editor.newmap.name")); err == nil {
+	if name, err := model.TextField(alm.MapNameText).Encode(words.For(x.pageLanguage()).Text("editor.newmap.name")); err == nil {
 		if err := model.SetEncodedName(name); err != nil {
 			return nil, err
 		}

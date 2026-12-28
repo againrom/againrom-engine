@@ -1674,7 +1674,7 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 func (s *mapInspectionEdits) encodeForSave() ([]byte, error) {
 	b, err := s.mapBytes(mapSave)
 	if err != nil {
-		return nil, fmt.Errorf(words.For(s.inspector.pageLanguage()).Text("editor.save.noencode"), err)
+		return nil, fmt.Errorf(words.For(s.inspector.menuLanguage()).Text("editor.save.noencode"), err)
 	}
 	return b, nil
 }
@@ -1772,7 +1772,7 @@ func isDirectory(path string) bool {
 // noteUnwritten records that the pages were not written, and why.
 func (s *mapInspectionEdits) noteUnwritten(err error) {
 	s.unwritten = err
-	t := words.For(s.inspector.pageLanguage())
+	t := words.For(s.inspector.menuLanguage())
 	format, part := t.Text("editor.save.pages"), t.Text("editor.saveresult.pages")
 	if errors.As(err, new(labelsUnwritten)) {
 		format, part = t.Text("editor.save.labels"), t.Text("editor.saveresult.labels")
@@ -1876,7 +1876,7 @@ func (x *MapInspector) fenceRefusal(err error, maps string) error {
 	if !errors.As(err, &fence) || !errors.Is(fence.cause, errWriteUnderInstall) {
 		return err
 	}
-	t := words.For(x.pageLanguage())
+	t := words.For(x.menuLanguage())
 	if maps == "" {
 		return fmt.Errorf(t.Text("editor.save.fenced.plain"), fence.folder)
 	}

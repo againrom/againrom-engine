@@ -50,7 +50,7 @@ type windowStamp struct {
 // stateOutside are the editor's fields outside a window's state digest.
 var stateOutside = map[string]bool{
 	// Named by the stamp's source and faces.
-	"doc": true, "docSeen": true, "mapShown": true, "docGen": true, "font": true, "body": true, "cardFont": true,
+	"doc": true, "docSeen": true, "mapShown": true, "docGen": true, "font": true, "body": true, "cardFont": true, "gameHost": true,
 	// The keeps and the pictures drawn from the windows.
 	"hitKeep": true, "listKeep": true, "windows": true, "strips": true, "framePictures": true, "fills": true,
 	"worldMapScaled": true, "worldMapStepAt": true, "pointsFrame": true, "windowText": true, "keptMarks": true,

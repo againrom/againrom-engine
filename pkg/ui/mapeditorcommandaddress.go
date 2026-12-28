@@ -707,6 +707,7 @@ func (e *MapEditor) decodeSetAt(raw json.RawMessage) (edit addressEdit, err erro
 			return edit, words.Refuse("editor.refusal.fields_must_name_least")
 		}
 		if at.row == "" {
+			fields = e.takeGameField(fields)
 			if len(fields) != 1 || q.Confirmed {
 				return edit, words.Refuse("editor.refusal.window_field_one_value")
 			}

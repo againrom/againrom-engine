@@ -56,7 +56,7 @@ func (x *MapInspector) itemGroupWord(axis, name, key string) string {
 func (x *MapInspector) itemGroupText(axis, name, key string) string {
 	if key != "" {
 		id := "editor.item." + axis + "." + key
-		if caption := x.word(id); caption != id {
+		if caption := x.nameWord(id); caption != id {
 			return caption
 		}
 	}

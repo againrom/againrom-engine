@@ -26,6 +26,8 @@ import (
 // steps one; it opens no scheduler, save store or audio device. All installed
 // resources are read-only.
 type MapInspector struct {
+	games          *EditorGames    // the editor of every game this one is part of; nil: it is alone
+	menu           string          // the language of the editor's own words when games is set
 	cropped        *croppedPicture // the crop the modder saved, read in place of its host file once
 	modOutput      string
 	recovery       string // the folder of this editor's recovery copy, empty while there is none
@@ -183,6 +185,37 @@ func (x *MapInspector) modHost() ui.ModWindowHost {
 }
 
 func (x *MapInspector) Editor() *ui.MapEditor {
+	open, host := x.openHome, x.modHost
+	if g := x.games; g != nil {
+		open, host = g.openMap, func() ui.ModWindowHost { return g.now.modHost() }
+	}
+	e := ui.NewMapEditor(x.font, nil, open)
+	if x.games != nil {
+		x.games.window = e
+		e.SetGameHost(x.games)
+	}
+	e.SetModHost(host)
+	e.SetBodyFont(x.body)
+	e.SetCardFont(x.cardFont)
+	if x.archives != nil {
+		e.SetWords(words.For(x.menuLanguage()))
+	}
+	if x.panelWords != nil {
+		command := x.panelWords.Command
+		for i, w := range command {
+			command[i] = x.fontUTF8(w)
+		}
+		e.SetCommandWords(command)
+	}
+	x.dress(e)
+	if left := x.leftWork(); left != nil {
+		e.ShowLeftWork(*left)
+	}
+	return e
+}
+
+// editorMaps are the new-map sizes and the install's maps the editor lists.
+func (x *MapInspector) editorMaps() []ui.EditorMap {
 	rows := newMapRows(alm.FormatNamed(x.installGame().Edition().MapFormat))
 	// Archive maps by mission number, loose maps by title.
 	maps := slices.Clone(x.Maps)
@@ -201,25 +234,7 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		}
 		rows = append(rows, ui.EditorMap{Key: key, Label: e.Text(), Multiplayer: !e.FromArchive})
 	}
-	e := ui.NewMapEditor(x.font, rows, x.openHome)
-	e.SetModHost(x.modHost)
-	e.SetBodyFont(x.body)
-	e.SetCardFont(x.cardFont)
-	if x.archives != nil {
-		e.SetWords(words.For(x.pageLanguage()))
-	}
-	if x.panelWords != nil {
-		command := x.panelWords.Command
-		for i, w := range command {
-			command[i] = x.fontUTF8(w)
-		}
-		e.SetCommandWords(command)
-	}
-	e.SetHostTextEncoder(x.faceEncode, func(value string) string { return x.messageUTF8([]byte(value)) })
-	if left := x.leftWork(); left != nil {
-		e.ShowLeftWork(*left)
-	}
-	return e
+	return rows
 }
 
 // mapTitle is the title the editor lists map row e under: its recorded name,

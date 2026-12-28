@@ -70,6 +70,7 @@ var ProfileAllowed = map[string]string{
 	"pkg/game/campaignservice.go#selectedMarkers":       "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#beforeAdvance":         "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#captureMission":        "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/mapeditorgames.go#placeOf":                "the editor of both games finds the one that a map, a mod or an install names",
 	"pkg/game/saverefusal.go#exportable":                "the one save point rule guards the second campaign state both games answer through",
 	"pkg/game/saverefusal.go#refuseCompleted":           "the one save point rule guards the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#holds":                 "the one save-fact reader answers whether a save holds the bank its campaign row requires or refuses",

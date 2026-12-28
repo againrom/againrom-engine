@@ -115,8 +115,8 @@ func (e *MapEditor) modScopeButtons(scope string) []modButtonState {
 			out = append(out, modButtonState{Key: f.Key, Caption: e.mcpDisplay(f.Label), Help: "value: the number of a map of the mod; its map opens beside the open maps",
 				Choices: e.fieldState(f, f.Key, "", true).Choices})
 		}
-		out = append(out, modButtonState{Key: "folder", Help: "value: a mod folder, mod.toml or packed mod to open, or a new folder to make a mod in, as W's Open does; an existing folder asks the leave question over unsaved changes"},
-			modButtonState{Key: "folder-open", Help: "value: a mod folder, mod.toml or packed mod to open; empty closes the mod; unsaved changes ask the leave question, which confirmed answers by dropping them"})
+		out = append(out, modButtonState{Key: "folder", Help: "value: a mod folder, mod.toml or packed mod to open, or a new folder to make a mod in, as W's Open does; an existing folder asks the leave question over unsaved changes; a second field game (rom1, rom2) names the game a mod for both opens in"},
+			modButtonState{Key: "folder-open", Help: "value: a mod folder, mod.toml or packed mod to open; empty closes the mod; unsaved changes ask the leave question, which confirmed answers by dropping them; a second field game (rom1, rom2) names the game a mod for both opens in"})
 	case graphPickScope:
 		if page, ok := e.modGraph(); ok {
 			for _, n := range page.Nodes {

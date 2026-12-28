@@ -1,12 +1,17 @@
 package launch
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/ini"
+	"againrom/pkg/namefold"
 )
 
 // Section and key names of the starter's settings file that name the game
@@ -16,7 +21,12 @@ const (
 	StarterSection = "starter"
 	BasesSection   = "bases"
 	LastBaseKey    = "last-base"
+	// BaseGamesSection names the game of each key of BasesSection.
+	BaseGamesSection = "base-games"
 )
+
+// LastBaseKeyOf is the key of the root game was started from last.
+func LastBaseKeyOf(game string) string { return "last-" + game }
 
 // Section and keys of the starter's settings file that name the mods folder,
 // the mods enabled in it and each mod's settings section.
@@ -227,11 +237,15 @@ func ReadBases(f *ini.File) (bases []NamedBase, last string) {
 	return bases, last
 }
 
+// SameBaseKey reports whether two keys of BasesSection name the same root, as
+// the settings file reads them.
+func SameBaseKey(a, b string) bool { return a != "" && strings.EqualFold(a, b) }
+
 // SelectedKey is the key of the selected base: last when a base carries that
 // key, else the first base's key, else last unchanged when there is no base.
 func SelectedKey(bases []NamedBase, last string) string {
 	for _, b := range bases {
-		if strings.EqualFold(b.Key, last) {
+		if SameBaseKey(b.Key, last) {
 			return last
 		}
 	}
@@ -245,7 +259,7 @@ func SelectedKey(bases []NamedBase, last string) string {
 func SelectedBase(bases []NamedBase, last string) (string, bool) {
 	key := SelectedKey(bases, last)
 	for _, b := range bases {
-		if strings.EqualFold(b.Key, key) {
+		if SameBaseKey(b.Key, key) {
 			return b.Path, true
 		}
 	}
@@ -268,4 +282,125 @@ func StarterBases(dir string) (bases []NamedBase, last string) {
 	}
 	f, _ := ini.Parse(data)
 	return ReadBases(f)
+}
+
+// BaseOfGame is the root a game starts from among the bases of accepts: the
+// selected one, else lastOf, the one that game used last, else the first.
+func BaseOfGame(bases []NamedBase, last, lastOf string, of func(NamedBase) bool) (NamedBase, bool) {
+	for _, key := range []string{last, lastOf, ""} {
+		for _, b := range bases {
+			if (key == "" || SameBaseKey(b.Key, key)) && of(b) {
+				return b, true
+			}
+		}
+	}
+	return NamedBase{}, false
+}
+
+// starterFolder is the folder of the starter.ini the starter beside the
+// programs in programDir writes: the profile's when that holds one.
+func starterFolder(programDir string) string {
+	if dir := os.Getenv(ProfileEnv); dir != "" {
+		if _, err := os.Stat(StarterINI(dir)); err == nil {
+			return dir
+		}
+	}
+	return programDir
+}
+
+// StarterBaseOf is the root the starter beside the programs in programDir
+// starts game from, among the folders holds accepts.
+func StarterBaseOf(programDir, game string, holds func(path string) bool) (string, bool) {
+	data, err := os.ReadFile(StarterINI(starterFolder(programDir)))
+	if err != nil {
+		return "", false
+	}
+	f, _ := ini.Parse(data)
+	bases, last := ReadBases(f)
+	lastOf, _ := f.Get(StarterSection, LastBaseKeyOf(game))
+	b, ok := BaseOfGame(bases, last, lastOf, func(b NamedBase) bool { return holds(b.Path) })
+	return b.Path, ok
+}
+
+// KeepStarterBase adds the root path of game to the folders of the starter
+// beside the programs in programDir, as the starter itself records an added
+// folder. A folder listed already changes nothing, and no other key does.
+func KeepStarterBase(programDir, game, path string) error {
+	file := StarterINI(starterFolder(programDir))
+	data, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, _ := ini.Parse(data)
+	bases, _ := ReadBases(f)
+	added, key := AddBase(bases, path)
+	if len(added) == len(bases) {
+		return nil
+	}
+	f.Set(BasesSection, key, path)
+	f.Set(BaseGamesSection, key, game)
+	return WriteStarterINI(file, f)
+}
+
+// WriteStarterINI is the one writer of the starter's settings file: a new file
+// takes its place whole, where a link at path points and with its access.
+func WriteStarterINI(path string, f *ini.File) error {
+	perm := os.FileMode(0o644)
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	_, err := hostfile.Commit(hostfile.Set{
+		Files: []hostfile.File{{Path: path, Data: f.Bytes(), Perm: perm, Overwrite: hostfile.Replace}},
+		Temp:  ".starter-ini-*", Sync: true,
+	})
+	return err
+}
+
+// SameFolder reports whether two spellings name the same folder, whatever
+// slashes and "." parts they carry and the letter case of the host.
+func SameFolder(a, b string) bool {
+	if a == "" || b == "" {
+		return a == b
+	}
+	return namefold.HostEqual(filepath.Clean(a), filepath.Clean(b))
+}
+
+// AddBase records path under a key made from its last folder name, adding a
+// numeric suffix when the key is taken. An existing entry with the same path is
+// reused. It returns the key.
+func AddBase(bases []NamedBase, path string) ([]NamedBase, string) {
+	for _, b := range bases {
+		if SameFolder(b.Path, path) {
+			return bases, b.Key
+		}
+	}
+	key := BaseKey(path)
+	unique := key
+	for n := 2; slices.ContainsFunc(bases, func(b NamedBase) bool { return SameBaseKey(b.Key, unique) }); n++ {
+		unique = key + "-" + strconv.Itoa(n)
+	}
+	return append(slices.Clone(bases), NamedBase{Key: unique, Path: path}), unique
+}
+
+// BaseKey turns the last folder of path into an ini key.
+func BaseKey(path string) string {
+	name := namefold.Host(filepath.Base(filepath.Clean(path)))
+	var b strings.Builder
+	for _, r := range name {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_') {
+			b.WriteRune(r)
+		} else if r == '.' || r == ' ' {
+			b.WriteByte('-')
+		}
+	}
+	if b.Len() == 0 {
+		return "base"
+	}
+	return b.String()
 }

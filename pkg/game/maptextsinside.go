@@ -31,7 +31,7 @@ func (s *mapInspectionEdits) TextsInside() bool {
 func (s *mapInspectionEdits) SetTextsInside(on bool) (said error) {
 	defer s.worded(&said)
 	if on && s.model != nil && !formOf(s.model).textsInside {
-		return &ui.ScriptFormNeeded{Why: words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.almx")}
+		return &ui.ScriptFormNeeded{Why: words.For(s.inspector.menuLanguage()).Text("editor.save.textsinside.almx")}
 	}
 	s.textsInside = on
 	return nil
@@ -54,7 +54,7 @@ func (s *mapInspectionEdits) withTexts(b []byte, record ...map[string][]byte) ([
 	}
 	out, err := alm.AppendTextsRecord(b, pages)
 	if err == nil && len(out) > mod.MaxFileBytes {
-		return nil, fmt.Errorf(words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.size"), len(out), mod.MaxFileBytes)
+		return nil, fmt.Errorf(words.For(s.inspector.menuLanguage()).Text("editor.save.textsinside.size"), len(out), mod.MaxFileBytes)
 	}
 	return out, err
 }
@@ -138,5 +138,5 @@ func (s *mapInspectionEdits) sourceTexts() (pages map[string][]byte, held, fromD
 // own file holds inside in neither the map nor its folder: nothing is
 // written, and the answer names the cause.
 func (s *mapInspectionEdits) textsKept(cause error) error {
-	return fmt.Errorf(words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.kept"), cause)
+	return fmt.Errorf(words.For(s.inspector.menuLanguage()).Text("editor.save.textsinside.kept"), cause)
 }

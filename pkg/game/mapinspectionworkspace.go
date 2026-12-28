@@ -324,7 +324,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	var kept mapVariables
 	if labels, err := x.mapLabels(s.source); err != nil {
 		s.labelsUnread = true
-		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.labels.unread"), x.inLanguage(err))
+		s.openNote = fmt.Sprintf(words.For(x.menuLanguage()).Text("editor.labels.unread"), x.inLanguage(err))
 	} else {
 		kept = labels
 	}
@@ -921,8 +921,16 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 }
 
 // setPackageField writes a package field, or opens, unpacks or closes a mod
-// with no map open.
+// with no map open. A mod of the other game opens on the inspector of that game.
 func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionDocument, error) {
+	if s.inspector.games != nil && (key == "folder-open" || key == "folder" && opensMod("package", key, value)) {
+		if key == "folder" && s.Dirty() {
+			return nil, &ui.WorkspaceLeave{Folder: manifestFolder(absolutePath(strings.TrimSpace(value)))}
+		}
+		if taken, err := s.inspector.games.openMod(strings.TrimSpace(value)); taken {
+			return nil, err
+		}
+	}
 	if s.inspector.mod != nil {
 		if err := s.prepareWorkspace(); err != nil {
 			return nil, err

@@ -438,6 +438,9 @@ func (e *MapEditor) lineLabel(number int) string {
 
 // dialogueLanguage is the dialogue code of the editor's language.
 func (e *MapEditor) dialogueLanguage() string {
+	if e.textLang != "" {
+		return e.textLang
+	}
 	b := e.book
 	if !e.hasBook {
 		b = words.For("")

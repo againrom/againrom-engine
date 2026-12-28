@@ -108,12 +108,14 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 	a, err := decodeArgs[struct {
 		Name    *string
 		Discard bool
-	}](raw, mapKeys("?name ?discard"))
+		Game    string
+	}](raw, mapKeys("?name ?discard ?game"))
 	if err != nil {
 		return catalogOpen{}, err
 	}
 	// The mods on the disk now, not those of the last look.
 	e.catalogMods.held = false
+	e.mcp.game = a.Game
 	o := catalogOpen{discard: a.Discard}
 	if a.Name == nil {
 		return o, nil
@@ -152,6 +154,9 @@ func (e *MapEditor) commandOpenCatalogMap(o catalogOpen) (editorChange, error) {
 		return editorChange{}, words.Refuse("editor.refusal.no_catalog_map", o.name)
 	}
 	e.listChoose(row, true)
+	if err := e.mcp.refused; err != nil {
+		return editorChange{}, err
+	}
 	if o.discard {
 		if err := e.discardLeave(); err != nil {
 			return editorChange{}, err

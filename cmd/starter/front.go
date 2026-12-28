@@ -142,18 +142,11 @@ type frontState struct {
 	face    frontFace
 }
 
-// gameBase is the folder the game i of frontGames starts from: the selected
-// one, else the one used last, else the first usable install of that game.
+// gameBase is the folder the game i of frontGames starts from
+// (launch.BaseOfGame).
 // Settings still lists absent folders under the game they last held.
 func (a *app) gameBase(i int) (base, bool) {
-	for _, key := range []string{a.s.LastBase, a.s.LastOf[i], ""} {
-		for _, b := range a.s.Bases {
-			if (key == "" || sameKey(b.Key, key)) && gameOf(a.infos[b.Path]) == i {
-				return b, true
-			}
-		}
-	}
-	return base{}, false
+	return launch.BaseOfGame(a.s.Bases, a.s.LastBase, a.s.LastOf[i], func(b base) bool { return gameOf(a.infos[b.Path]) == i })
 }
 
 // games counts the games that have a folder.
@@ -171,7 +164,7 @@ func (a *app) games() int {
 func (a *app) selectBase(key string) {
 	a.s.LastBase = key
 	for i := range frontGames {
-		if b, ok := a.gameBase(i); ok && sameKey(b.Key, key) {
+		if b, ok := a.gameBase(i); ok && launch.SameBaseKey(b.Key, key) {
 			a.s.LastOf[i] = b.Key
 		}
 	}

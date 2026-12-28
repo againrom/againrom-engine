@@ -55,6 +55,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] The map editor opens maps and mods of both games in one window and turns into the editor of that game; the last maps hold both games. It asks for the folder of a game it does not know and remembers it for the starter too.
 - [BASE] Mods can react to attacks and kills, share experience and show gains over each hero. The killxp example gives experience only for kills.
 - [BASE] In the map editor, Ctrl+F previews replacements across both languages and closed maps. Scroll through the old and new texts on separate lines. Unreadable files are skipped. Saving keeps words typed back after a replacement. Undo and Redo on the starting tab restore both languages, keep unrelated pages and name any tab to close first.
 - [BASE] Map makers can preview a village copy between mods, reassign players and undo in one step. Triggers that stay behind appear in the preview without blocking the copy.

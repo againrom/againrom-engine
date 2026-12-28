@@ -134,6 +134,10 @@ func (e *MapEditor) modMapList() (InspectionField, bool) {
 // route of the list's Open button and of the Open window's group.
 func (e *MapEditor) OpenModMap(n int) error {
 	_, err := e.commandSetMapField(mapField{Scope: "package", Key: "map", Value: strconv.Itoa(n)})
+	var other *OtherGameMap
+	if errors.As(err, &other) {
+		return e.Open(other.File)
+	}
 	return err
 }
 
@@ -181,9 +185,16 @@ func (e *MapEditor) openModRow(n int) {
 // openMod opens the mod at path through the mod window's open command: the
 // mod window stands first, so the command runs with no map open, then the
 // folder-open route takes the path: unsaved changes of an open mod ask the
-// leave question. A refusal shows in the message.
+// leave question. A refusal shows in the message. A mod of the other game that
+// needs an answer first asks it before anything is applied.
 func (e *MapEditor) openMod(path string) error {
 	e.catalogMods.held = false
+	if _, asked, err := e.askGame(leaveStep{open: true, source: path, workspace: true}); asked || err != nil {
+		if err != nil {
+			e.message = e.refusalText(err)
+		}
+		return err
+	}
 	if !e.ModWindowOpen() {
 		// The window that stands now closes: what it holds is applied first.
 		if err := e.applyWindowDraft(); err != nil {
@@ -284,6 +295,11 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		}, mission)
 		return err
 	}
+	if scope == "package" && (key == "folder-open" || key == "folder") {
+		if _, asked, err := e.askGame(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true}); asked || err != nil {
+			return err
+		}
+	}
 	if scope == "package" && key == "folder-open" && !e.modDiscarding {
 		if err := e.applyWindowDraft(); err != nil {
 			return err
@@ -371,6 +387,10 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		if errors.As(err, &leave) {
 			e.askLeave(leaveStep{open: true, source: leave.Folder, workspace: true})
 			return nil
+		}
+		var other *OtherGameMap
+		if errors.As(err, &other) {
+			return e.Open(other.File)
 		}
 		var crop *PictureCrop
 		if errors.As(err, &crop) {

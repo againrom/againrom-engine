@@ -271,7 +271,7 @@ const windowVerboseHelp = "Full window state (default false)"
 // names, whose path, text and key forms the window takes itself.
 func openArgs() []commandArg {
 	return []commandArg{opt("path", textArg("Map path")), opt("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
-		opt("discard", boolArg("Drop unsaved changes")), opt("verbose", boolArg(windowVerboseHelp))}
+		opt("discard", boolArg("Drop unsaved changes")), opt("game", textArg("Game a mod for both games opens in: rom1 or rom2")), opt("verbose", boolArg(windowVerboseHelp))}
 }
 
 func saveArgs() []commandArg {
@@ -697,7 +697,13 @@ func (e *MapEditor) setMapField(f mapField) (editorChange, error) {
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
+	game := e.gameNow()
 	next, err := host.SetWorkspaceField(f.Scope, f.Key, f.Value)
+	if e.gameNow() != game {
+		// A mod of the other game opened: no map open is one of it.
+		e.closeMaps()
+		return editorChange{}, err
+	}
 	var open *MapOpen
 	if errors.As(err, &open) && e.showOpenEdits(open.Edits) {
 		// The map is open: its tab is shown, and the field is set there.

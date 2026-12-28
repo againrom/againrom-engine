@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -84,5 +85,39 @@ func TestModsFolderHasOneResolver(t *testing.T) {
 		if a == "-"+EditorModsDir.Flag {
 			t.Errorf("a blank mods folder built %q", args)
 		}
+	}
+}
+
+// A folder chosen outside the starter joins its list as one the starter adds:
+// nothing else in the file changes, and a second choice writes nothing.
+func TestKeepStarterBaseAddsOneFolderToTheStartersList(t *testing.T) {
+	t.Setenv(ProfileEnv, "")
+	dir := t.TempDir()
+	first, second := filepath.Join(dir, "first"), filepath.Join(dir, "second")
+	rows := []string{"; the player's note", "[starter]", "last-base = en", "last-rom1 = en", "[bases]", "en = " + first,
+		"[base-games]", "en = rom1", "[mods]", "enabled = a", ""}
+	if err := os.WriteFile(StarterINI(dir), []byte(strings.Join(rows, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := KeepStarterBase(dir, "rom2", second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := slices.Concat(rows[:6], []string{"second = " + second}, rows[6:8], []string{"second = rom2"}, rows[8:])
+	if got, err := os.ReadFile(StarterINI(dir)); err != nil || string(got) != strings.Join(want, "\n") {
+		t.Errorf("starter.ini holds %q: %v", got, err)
+	}
+	for _, path := range []string{first, second} {
+		if got, ok := StarterBaseOf(dir, "rom2", func(p string) bool { return p == path }); !ok || got != path {
+			t.Errorf("StarterBaseOf = %q, %v, want %q", got, ok, path)
+		}
+	}
+	blocked := t.TempDir()
+	if err := os.Mkdir(StarterINI(blocked), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := KeepStarterBase(blocked, "rom2", second); err == nil {
+		t.Error("a settings file that cannot be written was no error")
 	}
 }

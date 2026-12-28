@@ -302,7 +302,7 @@ func pageCopies(_ *MapEditor, page string) bool {
 // "mod".
 func recentTargets(at, kind string) addressTarget {
 	return addressTarget{at: at, verbs: map[string]addressVerb{
-		"open": {mode: openVerb, takes: "?discard", help: "Open the entry as the recent list does; discard drops unsaved changes",
+		"open": {mode: openVerb, takes: "?discard ?game", help: "Open the entry as the recent list does; discard drops unsaved changes, game names the game a mod for both opens in",
 			run: given("kind", kind, keyed("n", indexKey, body((*MapEditor).decodeRecent, (*MapEditor).commandOpenRecent)))},
 		"remove": {mode: openVerb, help: "Take the entry off the list; its file stays. Answers both lists",
 			run: given("kind", kind, keyed("n", indexKey, body((*MapEditor).decodeRecent, (*MapEditor).commandForgetRecent)))},
@@ -418,7 +418,7 @@ func windowTargets() []addressTarget {
 		recentTargets("recent/maps/", "map"),
 		recentTargets("recent/mods/", "mod"),
 		{at: "catalog", verbs: map[string]addressVerb{"find": found()}},
-		{at: "catalog/", verbs: map[string]addressVerb{"open": {mode: openVerb, takes: "?discard", help: "Open the catalogue row as Enter on it does; discard drops unsaved changes",
+		{at: "catalog/", verbs: map[string]addressVerb{"open": {mode: openVerb, takes: "?discard ?game", help: "Open the catalogue row as Enter on it does; discard drops unsaved changes, game names the game a mod for both opens in",
 			run: keyed("name", nameKey, body((*MapEditor).decodeOpenCatalogMap, (*MapEditor).commandOpenCatalogMap))}}},
 		{at: "popup", verbs: map[string]addressVerb{"set": when(showsPopup, window("fields",
 			"Set one field of the shown popup as the person does: a choice by its number or label, a text or number typed over the field; W applies it as Enter does, other popups keep it until their apply button. key with button presses a button",

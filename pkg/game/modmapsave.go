@@ -150,17 +150,19 @@ func (x *MapInspector) SetMod(dir string) error {
 	return nil
 }
 
-// barredInInstall reports that the unpacked mod folder dir lies in the
-// install and in no folder the editor's mod grants admit.
+// barredInInstall reports that the unpacked mod folder dir lies in an
+// install the editor knows and in no folder its mod grants admit.
 func (x *MapInspector) barredInInstall(dir string) (bool, error) {
-	if x.archives == nil || x.archives.Root == "" {
-		return false, nil
+	for _, root := range x.installRoots() {
+		inside, err := pathWithin(root, dir)
+		if err != nil {
+			return false, err
+		}
+		if inside {
+			return !admittedByGrant(dir, x.modWriteGrants()), nil
+		}
 	}
-	inside, err := pathWithin(x.archives.Root, dir)
-	if err != nil {
-		return false, err
-	}
-	return inside && !admittedByGrant(dir, x.modWriteGrants()), nil
+	return false, nil
 }
 
 // describedMod is the mod of entry e at dir as the editor reads it: its
@@ -219,7 +221,11 @@ func (m *editorMod) readInventory(tree mod.Tree, drafts map[string][]byte) error
 // the mission whose number an installed scenario map has, or the mission
 // whose map path is the opened host file.
 func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
-	switch src := ui.ParseMapSource(source); src.Kind {
+	src := ui.ParseMapSource(source)
+	if src.Game != "" {
+		return mod.Mission{}, false // a map of the other game's install
+	}
+	switch src.Kind {
 	case ui.SourceNew:
 		return m.unwrittenEntry()
 	case ui.SourceScenario:

@@ -373,6 +373,21 @@ type Entry struct {
 	Err      error // non-nil when the manifest cannot be used
 }
 
+// NamesBases reports whether the manifest data writes applies-to itself. One
+// that does not is read as serving every base.
+func NamesBases(data []byte) bool {
+	tables, err := parseTOMLWith(data, tomlOptions{})
+	if err != nil {
+		return false
+	}
+	for _, p := range tables[0].pairs {
+		if p.key == "applies-to" {
+			return true
+		}
+	}
+	return false
+}
+
 // Load reads the mod at dir: a folder, whose name must equal the manifest
 // id, or a packed mod's RES file, whose name must be mod-<id>.res.
 func Load(dir string) Entry {

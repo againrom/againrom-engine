@@ -96,6 +96,11 @@ func selectedFormat(formats []Format) Format {
 	return FirstFormat
 }
 
+// IsMap reports whether data starts with the header of a map file.
+func IsMap(data []byte) bool {
+	return len(data) >= FileMagicAt+4 && binary.LittleEndian.Uint32(data[FileMagicAt:]) == fileMagic
+}
+
 // FormatOf is the grammar the map's own header declares.
 func FormatOf(data []byte) Format {
 	if len(data) < FileFormatVersion+4 {

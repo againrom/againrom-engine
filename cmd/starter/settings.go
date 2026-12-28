@@ -4,9 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"againrom/pkg/ini"
 	"againrom/pkg/launch"
@@ -18,7 +16,7 @@ import (
 const (
 	secStarter   = launch.StarterSection
 	secBases     = launch.BasesSection
-	secBaseGames = "base-games"
+	secBaseGames = launch.BaseGamesSection
 	secMods      = launch.ModsSection
 	secOptions   = "options"
 )
@@ -27,7 +25,7 @@ const (
 const languageKey = "language"
 
 // lastOfKeys name each game's base used last in the starter's section.
-var lastOfKeys = [frontGameCount]string{"last-rom1", "last-rom2"}
+var lastOfKeys = [frontGameCount]string{launch.LastBaseKeyOf(gameKeys[0]), launch.LastBaseKeyOf(gameKeys[1])}
 
 // gameKeys name each game in the folder games section and in [mods].
 var gameKeys = [frontGameCount]string{"rom1", "rom2"}
@@ -263,20 +261,11 @@ func (s settings) storeChanges(f, was *ini.File, disk settings) {
 // basePath returns the path of the base with key.
 func (s settings) basePath(key string) (string, bool) {
 	for _, b := range s.Bases {
-		if sameKey(b.Key, key) {
+		if launch.SameBaseKey(b.Key, key) {
 			return b.Path, true
 		}
 	}
 	return "", false
-}
-
-// sameFolder reports whether two spellings name the same folder, whatever
-// slashes and "." parts they carry and the letter case of the host.
-func sameFolder(a, b string) bool {
-	if a == "" || b == "" {
-		return a == b
-	}
-	return namefold.HostEqual(filepath.Clean(a), filepath.Clean(b))
 }
 
 // rememberBase notes the game of the base key; true when it is new or changed.
@@ -303,52 +292,20 @@ func (s settings) baseGame(key string) (int, bool) {
 
 // hasPath reports whether a base names the folder path.
 func (s settings) hasPath(path string) bool {
-	return slices.ContainsFunc(s.Bases, func(b base) bool { return sameFolder(b.Path, path) })
+	return slices.ContainsFunc(s.Bases, func(b base) bool { return launch.SameFolder(b.Path, path) })
 }
 
-// addBase records path under a key made from its last folder name, adding a
-// numeric suffix when the key is taken. An existing entry with the same path is
-// reused. It returns the key.
-func (s *settings) addBase(path string) string {
-	for _, b := range s.Bases {
-		if sameFolder(b.Path, path) {
-			return b.Key
-		}
-	}
-	key := baseKey(path)
-	unique := key
-	for n := 2; ; n++ {
-		if _, taken := s.basePath(unique); !taken {
-			break
-		}
-		unique = key + "-" + strconv.Itoa(n)
-	}
-	s.Bases = append(s.Bases, base{Key: unique, Path: path})
-	return unique
-}
-
-// baseKey turns the last folder of path into an ini key.
-func baseKey(path string) string {
-	name := namefold.Host(filepath.Base(filepath.Clean(path)))
-	var b strings.Builder
-	for _, r := range name {
-		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_') {
-			b.WriteRune(r)
-		} else if r == '.' || r == ' ' {
-			b.WriteByte('-')
-		}
-	}
-	if b.Len() == 0 {
-		return "base"
-	}
-	return b.String()
+// addBase is launch.AddBase on the settings' folders.
+func (s *settings) addBase(path string) (key string) {
+	s.Bases, key = launch.AddBase(s.Bases, path)
+	return key
 }
 
 // removeBase deletes the base with key.
 func (s *settings) removeBase(key string) {
 	var kept []base
 	for _, b := range s.Bases {
-		if !sameKey(b.Key, key) {
+		if !launch.SameBaseKey(b.Key, key) {
 			kept = append(kept, b)
 		}
 	}
@@ -366,10 +323,6 @@ func (s *settings) moveBase(from, to string) {
 		s.rememberBase(to, game)
 	}
 }
-
-// sameKey reports whether two keys name the same folder, as the settings file
-// reads them.
-func sameKey(a, b string) bool { return a != "" && strings.EqualFold(a, b) }
 
 // toggleMod ticks the mod id for a game, or takes the tick away.
 func (s *settings) toggleMod(game int, id string) {

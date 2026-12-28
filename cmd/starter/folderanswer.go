@@ -8,6 +8,7 @@ import (
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/installpath"
+	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 )
 
@@ -17,7 +18,7 @@ func (a *app) reinspect(path string) {
 	delete(a.infos, path)
 	a.inspectBase(path)
 	for _, b := range a.s.Bases {
-		if sameFolder(b.Path, path) {
+		if launch.SameFolder(b.Path, path) {
 			a.seenBase(b)
 		}
 	}

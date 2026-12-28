@@ -130,6 +130,12 @@ func init() {
 	promptTable = map[promptKind]promptActs{
 		promptLeave: {spec: (*MapEditor).leaveSpec, accept: (*MapEditor).leaveSaveAs,
 			buttons: map[int]func(*MapEditor){leaveGo: func(e *MapEditor) { _ = e.runLeave(e.prompt.then) }}},
+		promptGame: {spec: (*MapEditor).gameSpec, accept: func(e *MapEditor) error { return e.gameChosen(0) },
+			buttons: map[int]func(*MapEditor){1: func(e *MapEditor) { _ = e.gameChosen(1) }}},
+		promptGameFolder: {spec: (*MapEditor).gameFolderSpec, accept: (*MapEditor).gameFolderAsk},
+		promptGamePath: {title: "editor.game.folder.title", accept: func(e *MapEditor) error {
+			return e.gameFolderChosen(e.prompt, strings.TrimSpace(e.prompt.path))
+		}},
 		promptDraft: {spec: (*MapEditor).draftSpec, accept: (*MapEditor).draftApply, leave: (*MapEditor).draftStay,
 			buttons: map[int]func(*MapEditor){1: (*MapEditor).draftDrop}},
 		promptNotice: {spec: (*MapEditor).noticeSpec, accept: (*MapEditor).noticeContinue},

@@ -21,11 +21,15 @@ func (x *MapInspector) otherWord(id string) string {
 	if x.pageLanguage() == words.English {
 		return ""
 	}
-	if w := x.word(id); w != id {
+	if w := x.nameWord(id); w != id {
 		return w
 	}
 	return ""
 }
+
+// nameWord is the word id that names a thing of the game: in the language of
+// the install x reads, while word speaks the menu's.
+func (x *MapInspector) nameWord(id string) string { return words.For(x.pageLanguage()).Text(id) }
 
 // tableWord is otherWord of name under prefix, whose ids are in small letters.
 func (x *MapInspector) tableWord(prefix, name string) string {

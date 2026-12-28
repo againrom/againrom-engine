@@ -14,7 +14,6 @@ import (
 
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/campaignset"
-	"againrom/pkg/hostfile"
 	"againrom/pkg/ini"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
@@ -722,7 +721,7 @@ func (a *app) selectedRoot() (string, bool) { return a.s.basePath(a.s.LastBase) 
 // selected is the selected folder, blank when there is none.
 func (a *app) selected() base {
 	for _, b := range a.s.Bases {
-		if sameKey(b.Key, a.s.LastBase) {
+		if launch.SameBaseKey(b.Key, a.s.LastBase) {
 			return b
 		}
 	}
@@ -1084,10 +1083,10 @@ func (a *app) removeBase(b base) {
 	game := a.gameIndex(b)
 	a.look[game] = ""
 	a.s.removeBase(b.Key)
-	if sameKey(a.s.LastOf[game], b.Key) {
+	if launch.SameBaseKey(a.s.LastOf[game], b.Key) {
 		a.s.LastOf[game] = ""
 	}
-	if !sameKey(a.s.LastBase, b.Key) {
+	if !launch.SameBaseKey(a.s.LastBase, b.Key) {
 		return
 	}
 	a.s.LastBase = ""
@@ -1251,11 +1250,11 @@ func (a *app) wheel(lines int) {
 // page scrolls the list by as many rows as it shows but one.
 func (a *app) page(by int) { a.wheel(by * max(a.list.shown-1, 1)) }
 
-// writeSettings stores the settings in starter.ini, the one writer of that
-// file: keep calls it, and so does a start of the game, so the game and the next
-// starter read the list of mods the player just played with. It
-// reads the file again and stores only what this window changed. A file that
-// cannot be read is left as it is, and a new one takes its place whole.
+// writeSettings stores the settings in starter.ini through its one writer,
+// launch.WriteStarterINI: keep calls it, and so does a start of the game, so
+// the game and the next starter read the list of mods the player just played
+// with. It reads the file again and stores only what this window changed. A
+// file that cannot be read is left as it is, and a new one takes its place whole.
 func (a *app) writeSettings() error {
 	a.s.Game = a.gameIndex(a.selected())
 
@@ -1269,7 +1268,7 @@ func (a *app) writeSettings() error {
 	was := loadSettings(a.file)
 	now.Bases = slices.DeleteFunc(now.Bases, func(b base) bool { return was.hasPath(b.Path) && !a.s.hasPath(b.Path) })
 	for i, b := range a.s.Bases {
-		if path, old := a.file.Get(secBases, b.Key); old && sameFolder(path, b.Path) {
+		if path, old := a.file.Get(secBases, b.Key); old && launch.SameFolder(path, b.Path) {
 			continue
 		}
 		a.s.Bases[i].Key = now.addBase(b.Path)
@@ -1289,20 +1288,7 @@ func (a *app) writeSettings() error {
 	}
 	a.splitSharedMods(&now)
 	a.s.storeChanges(f, before, now)
-	path, perm := a.iniPath, os.FileMode(0o644)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	if info, err := os.Stat(path); err == nil {
-		perm = info.Mode().Perm()
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	if _, err := hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: path, Data: f.Bytes(), Perm: perm, Overwrite: hostfile.Replace}},
-		Temp:  ".starter-ini-*", Sync: true,
-	}); err != nil {
+	if err := launch.WriteStarterINI(a.iniPath, f); err != nil {
 		return err
 	}
 	if a.saveErr != nil {

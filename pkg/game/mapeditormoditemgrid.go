@@ -215,7 +215,7 @@ func (x *MapInspector) installKindName(it installItem) string {
 	name := vfs.DecodeText([]byte(it.name))
 	key := data.RowKey(name)
 	if id := "editor.item.kind.one." + key; key != "" {
-		if caption := x.word(id); caption != id {
+		if caption := x.nameWord(id); caption != id {
 			return caption
 		}
 	}

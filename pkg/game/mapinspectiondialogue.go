@@ -98,7 +98,7 @@ func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState, source strin
 	}
 	files, err := mod.DialogueFolder(dir, folder, drafts, under, folder, 0)
 	if err != nil {
-		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.dialogues.unread"), x.inLanguage(err))
+		s.openNote = fmt.Sprintf(words.For(x.menuLanguage()).Text("editor.dialogues.unread"), x.inLanguage(err))
 	}
 	w.Dialogues = nil
 	for name, b := range files {

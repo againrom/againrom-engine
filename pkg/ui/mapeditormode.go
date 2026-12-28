@@ -109,6 +109,12 @@ const (
 	// promptDraft asks about typed values before their window closes.
 	promptDraft
 	promptTextReplace
+	// promptGame asks which game a mod for several opens in.
+	promptGame
+	// promptGameFolder names a game whose folder the editor does not know, and
+	// promptGamePath takes that folder typed.
+	promptGameFolder
+	promptGamePath
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -147,6 +153,8 @@ type editorPrompt struct {
 	party *testPartyPrompt
 	// del is the record a promptDelete deletes.
 	del RecordRef
+	// game is what a question about a game holds.
+	game *gameAsk
 	// left is the copy a promptRecovery names.
 	left *LeftWork
 	// draft is the window a promptDraft asks about.

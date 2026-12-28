@@ -217,6 +217,9 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		}
 		return s.activateWorkspaceMission(index, true)
 	}
+	if file, other := x.otherGameMap(rel); other {
+		return nil, &ui.OtherGameMap{File: file}
+	}
 	next := &mapInspectionEdits{inspector: x, model: s.model, source: s.source, saved: s.saved, clock: s.clock, modDir: s.modDir,
 		textsInside: s.textsInside, savedInside: s.savedInside,
 		workspace: s.workspace, savedWorkspace: s.savedWorkspace, workspaceImage: s.workspaceImage}

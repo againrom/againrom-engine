@@ -825,7 +825,7 @@ func (p *paper) languages(x, y int, w frontWord, grow int) {
 // shownFolder is the folder of the game i the settings show.
 func (a *app) shownFolder(i int) (base, bool) {
 	for _, b := range a.gameFolders(i) {
-		if sameFolder(b.Path, a.look[i]) {
+		if launch.SameFolder(b.Path, a.look[i]) {
 			return b, true
 		}
 	}
@@ -860,7 +860,7 @@ func (a *app) gameIndex(b base) int {
 		return i
 	}
 	for i, key := range a.s.LastOf {
-		if sameKey(b.Key, key) {
+		if launch.SameBaseKey(b.Key, key) {
 			return i
 		}
 	}

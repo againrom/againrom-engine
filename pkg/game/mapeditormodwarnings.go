@@ -43,7 +43,7 @@ func (x *MapInspector) modRefusal(line string, cause error) string {
 	var r *words.Refusal
 	var say string
 	if errors.As(cause, &r) {
-		say = r.WordedBy(words.For(x.pageLanguage()), modReader{x: x})
+		say = r.WordedBy(words.For(x.menuLanguage()), modReader{x: x})
 	} else {
 		say = fmt.Sprintf(x.word("editor.mod.why.other"), reason)
 	}
@@ -66,7 +66,7 @@ func (s *mapInspectionEdits) modWarningLine(warning error) ui.ModStatusLine {
 	line := ui.ModStatusLine{Page: opens}
 	var r *words.Refusal
 	if errors.As(warning, &r) {
-		line.Text = r.WordedBy(words.For(x.pageLanguage()), modReader{x: x, s: s})
+		line.Text = r.WordedBy(words.For(x.menuLanguage()), modReader{x: x, s: s})
 		return line
 	}
 	if page != "" {
