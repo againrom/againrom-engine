@@ -51,6 +51,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Map makers can preview a village copy between mods, reassign players and undo in one step. Triggers that stay behind appear in the preview without blocking the copy.
 - [BASE] The mod check follows each starting hero through wins and town gates. It explains broken links, missing roads, unreachable missions and when starting by number changes the route.
 - [BASE] Edit and save mod scripts without a map, jump to an error in the open mod and preview a window with a sample hero. The editor flags differences on disk and protects outside edits.
 - [BASE] Undo after switching tabs restores the mission you edited. Maps with scenery can shrink safely. A file that cannot be read stays in the recovery copy as it was, and global renumbering stops when a map cannot be checked.

@@ -2,10 +2,12 @@ package game
 
 import (
 	"image"
+	"maps"
 	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -77,6 +79,29 @@ func (s *mapInspectionEdits) ClipTriggers(c ui.InspectionClip) (_ []ui.ClipTrigg
 	return out, nil
 }
 
+const copySpeaker = ^uint32(0)
+
+type copyReference struct{ kind, value uint32 }
+
+func copyParameters(profile scriptprofile.Profile, condition bool, n alm.ScriptNode) [10]copyReference {
+	var refs [10]copyReference
+	sig, _ := mapload.ScriptSignatureIn(profile.Ops, condition, n.Opcode, n.Value[0])
+	variable := variableSlot(condition, n.Opcode, n.Type)
+	for slot, value := range n.Value {
+		kind := scriptKindIn(profile, condition, n.Opcode, n.Type, slot)
+		switch {
+		case sig[slot].Role == "player" || sig[slot].Role == "player2" || sig[slot].Type == mapload.ScriptPlayer:
+			kind = mapload.ScriptPlayer
+		case kind == mapload.ScriptInt && (sig[slot].Type == mapload.ScriptX || sig[slot].Type == mapload.ScriptY):
+			kind = sig[slot].Type
+		case slot == variable:
+			kind = ui.ScriptVariableParameter
+		}
+		refs[slot] = copyReference{kind, value}
+	}
+	return refs
+}
+
 // CopyClipTrigger copies trigger of the clip's map into this map through the
 // trigger copy, as one edit: each unit, structure and group number naming a
 // record of the clip names its pasted copy among placed, and each cell moves
@@ -105,47 +130,58 @@ func (s *mapInspectionEdits) CopyClipTrigger(c ui.InspectionClip, placed []ui.Re
 	// A value the table names a clip record by becomes the value the table of
 	// this map names the pasted record by; a group follows the pasted unit's.
 	named := scriptRecordValues(table)
-	renamed := map[uint32]map[uint32]uint32{mapload.ScriptUnit: {}, mapload.ScriptStructure: {}, mapload.ScriptGroup: {}}
+	renamed := map[copyReference]uint32{}
+	if clip.region != nil {
+		maps.Copy(renamed, clip.region.refs)
+	}
 	for k, r := range clip.records {
 		p := placed[k]
 		switch {
 		case r.ref.Kind == ui.KindUnit && p.Index < len(to.Units):
 			u := to.Units[p.Index]
 			if v, ok := named[mapload.ScriptUnit][r.ref]; ok {
-				renamed[mapload.ScriptUnit][v] = uint32(u.UnitID)
+				renamed[copyReference{mapload.ScriptUnit, v}] = uint32(u.UnitID)
 			}
 			if v, ok := named[mapload.ScriptGroup][r.ref]; ok {
-				renamed[mapload.ScriptGroup][v] = u.GroupID
+				renamed[copyReference{mapload.ScriptGroup, v}] = u.GroupID
 			}
 		case r.ref.Kind == ui.KindStructure && p.Index < len(to.Objects):
 			if v, ok := named[mapload.ScriptStructure][r.ref]; ok {
-				renamed[mapload.ScriptStructure][v] = mapload.StructureKey(to.Objects[p.Index])
+				renamed[copyReference{mapload.ScriptStructure, v}] = mapload.StructureKey(to.Objects[p.Index])
 			}
 		}
 	}
 	rename := func(condition bool, n *alm.ScriptNode) error {
-		for slot := range n.Type {
-			v, k := &n.Value[slot], scriptKindIn(m.Profile(), condition, n.Opcode, n.Type, slot)
-			switch k {
-			case mapload.ScriptUnit, mapload.ScriptStructure, mapload.ScriptGroup:
-				if w, ok := renamed[k][*v]; ok {
-					*v = w
+		for slot, ref := range copyParameters(m.Profile(), condition, *n) {
+			v, checked := renamed[ref]
+			if ref.kind == mapload.ScriptX || ref.kind == mapload.ScriptY {
+				if clip.region != nil && !checked {
+					return wordErr("editor.trigger.copyoffmap", offset.X, offset.Y)
 				}
-			case mapload.ScriptX, mapload.ScriptY:
-				d, size := offset.X, int(to.Width)
-				if k == mapload.ScriptY {
-					d, size = offset.Y, int(to.Height)
+				d, size := offset.X, to.Width
+				if ref.kind == mapload.ScriptY {
+					d, size = offset.Y, to.Height
 				}
-				moved := int(int32(*v)) + d
+				moved := int(int32(ref.value)) + d
 				if moved < 0 || moved >= size {
 					return wordErr("editor.trigger.copyoffmap", offset.X, offset.Y)
 				}
-				*v = uint32(moved)
+				n.Value[slot] = uint32(moved)
+			} else if checked {
+				n.Value[slot] = v
 			}
 		}
 		return nil
 	}
-	vars := numbersOf(clip.source, clip.host.workspace)
+	var vars *variableNumbers
+	if clip.region != nil {
+		vars = clip.region.vars
+	} else {
+		vars = numbersOf(clip.source, clip.host.workspace)
+	}
 	d, at, err := s.copyTrigger(trigger, &triggerSource{host: clip.host, model: numberedModel(clip.source, vars), vars: vars, rename: rename})
+	if err == nil && clip.region != nil && s.batch != nil {
+		clip.region.countStaged(s)
+	}
 	return at, d, err
 }

@@ -183,12 +183,15 @@ func (e *MapEditor) nameOpenMaps(left *InspectionDocument) {
 // addOpenMap opens next beside the open maps and shows it. At the limit it
 // refuses and says so.
 func (e *MapEditor) addOpenMap(next *InspectionDocument) error {
+	return e.appendMap(next, e.doc)
+}
+
+func (e *MapEditor) appendMap(next, left *InspectionDocument) error {
 	if len(e.openDocs()) >= maxOpenMaps {
 		e.nameOpenMaps(nil)
 		e.message = fmt.Sprintf(e.plainWord("editor.tabs.limit"), maxOpenMaps)
 		return fmt.Errorf("%s", fmt.Sprintf(e.plainWord("editor.tabs.limit"), maxOpenMaps))
 	}
-	left := e.doc
 	if len(e.openMaps) == 0 {
 		e.openMaps, e.shownMap = []*openMap{{}}, 0
 	}

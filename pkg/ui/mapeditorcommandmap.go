@@ -328,6 +328,9 @@ func (e *MapEditor) routeAt(verb, path string, m mapInput) (editorChange, error)
 	if path == "map" && verb == "copy" {
 		path = "records"
 	}
+	if path == "records" && verb == "copy" && (m["from_map"] != nil || m["to_map"] != nil) {
+		return runMap(m, e.decodeRegion, e.commandRegion)
+	}
 	tab := e.shownMap
 	if m["from"] != nil {
 		if err := json.Unmarshal(m["from"], &tab); err != nil {
@@ -479,7 +482,7 @@ const (
 	textsKeys      = "on ?extend"
 	groupKeys      = "units group"
 	selectorKeys   = "?rule ?records"
-	copyKeys       = selectorKeys + " ?area ?x ?y ?from ?to ?offset ?triggers ?dry"
+	copyKeys       = selectorKeys + " ?area ?x ?y ?from ?to ?offset ?triggers ?dry ?from_mod ?from_map ?to_mod ?to_map ?players"
 	moveRecordKeys = selectorKeys + " by ?dry"
 )
 

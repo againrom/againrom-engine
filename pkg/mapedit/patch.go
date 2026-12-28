@@ -2,6 +2,7 @@ package mapedit
 
 import (
 	"fmt"
+	"image"
 
 	"againrom/pkg/formats/alm"
 )
@@ -16,6 +17,10 @@ type Patch struct {
 	Tiles   []uint16
 	Heights []byte
 	Objects []byte
+}
+
+func (p Patch) Contains(origin, cell image.Point) bool {
+	return cell.In(image.Rectangle{Min: origin, Max: origin.Add(image.Pt(p.W, p.H))})
 }
 
 // CopyPatch copies the w x h rectangle of cells whose top-left cell is (x, y)

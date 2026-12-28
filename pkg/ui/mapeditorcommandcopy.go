@@ -23,6 +23,7 @@ type mapsCopy struct {
 	Area          []int
 	Offset        image.Point
 	Triggers, Dry bool
+	region        *mapRegion
 }
 
 func (e *MapEditor) decodeCopyBetweenMaps(raw json.RawMessage) (mapsCopy, error) {
@@ -105,13 +106,16 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 		e.ShowOpenMap(shown)
 		return editorChange{}, err
 	}
-	if !e.ShowOpenMap(c.From) {
+	source := e
+	if c.region != nil {
+		source = &MapEditor{doc: c.region.source}
+	} else if !e.ShowOpenMap(c.From) {
 		return refused(words.Refuse("editor.refusal.no_open_map", c.From))
 	}
-	if _, ok := e.selectionHost(); !ok {
+	if _, ok := source.selectionHost(); !ok {
 		return refused(errNoEditHost)
 	}
-	refs, box, err := e.copyRefs(c)
+	refs, box, err := source.copyRefs(c)
 	if err != nil {
 		return refused(err)
 	}
@@ -119,7 +123,7 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 	// top-left cell, else the top-left of the records' cells.
 	cells := make([]image.Point, len(refs))
 	for i, ref := range refs {
-		r, _ := e.recordOf(ref.Kind, ref.Index)
+		r, _ := source.recordOf(ref.Kind, ref.Index)
 		cells[i] = r.Cell
 	}
 	origin := box.Min
@@ -129,12 +133,12 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 			origin = image.Pt(min(origin.X, p.X), min(origin.Y, p.Y))
 		}
 	}
-	clip, _, err := e.copyOf(refs, box)
+	clip, _, err := source.copyOf(refs, box)
 	if err != nil {
 		return refused(err)
 	}
 	var plan []ClipTrigger
-	carry, _ := Seam[InspectionClipTriggers](e.doc.Edits)
+	carry, _ := Seam[InspectionClipTriggers](source.doc.Edits)
 	if c.Triggers {
 		if carry == nil {
 			return refused(errNoEditHost)
@@ -143,27 +147,53 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 			return refused(err)
 		}
 	}
-	if !e.ShowOpenMap(c.To) {
+	target := e
+	if c.region != nil {
+		target = &MapEditor{doc: c.region.target}
+	} else if !e.ShowOpenMap(c.To) {
 		return refused(words.Refuse("editor.refusal.no_open_map", c.To))
 	}
-	group, ok := Seam[InspectionEditGroup](e.doc.Edits)
-	if _, pastes := e.selectionHost(); !ok || !pastes {
+	group, ok := Seam[InspectionEditGroup](target.doc.Edits)
+	if _, pastes := target.selectionHost(); !ok || !pastes {
 		return refused(errNoEditHost)
 	}
 	if c.Triggers {
-		if carry, ok = Seam[InspectionClipTriggers](e.doc.Edits); !ok {
+		if carry, ok = Seam[InspectionClipTriggers](target.doc.Edits); !ok {
 			return refused(errNoEditHost)
 		}
 	}
-	if moved := box.Add(c.Offset); !box.Empty() && (moved.Min.X < 0 || moved.Min.Y < 0 || moved.Max.X > e.doc.Width || moved.Max.Y > e.doc.Height) {
+	if moved := box.Add(c.Offset); !box.Empty() && (moved.Min.X < 0 || moved.Min.Y < 0 || moved.Max.X > target.doc.Width || moved.Max.Y > target.doc.Height) {
 		return refused(words.Refuse("editor.refusal.area_moved_outside_open", c.Offset.X, c.Offset.Y, moved.Min.X, moved.Min.Y, moved.Max.X-1, moved.Max.Y-1, c.To))
 	}
-	before := e.doc
-	paste, copied, next, refusals, err := e.pasteWithTriggers(group, carry, clipPaste{clip: clip, cell: origin.Add(c.Offset), offset: c.Offset, records: len(refs), plan: plan, dry: c.Dry})
+	before := target.doc
+	var report RegionReport
+	if c.region != nil {
+		host, ok := Seam[InspectionRegions](before.Edits)
+		if !ok {
+			return refused(errNoEditHost)
+		}
+		report, err = host.PlanRegion(clip, plan, c.Triggers, c.region.Players)
+		if err != nil {
+			return refused(err)
+		}
+		if len(report.Refused) != 0 {
+			if c.Dry {
+				detail, _ := e.copyReport(c, refs, cells, SelectionEdit{}, plan, nil, nil)
+				c.region.describe(detail, report, nil)
+				detail["dry"] = true
+				return editorChange{detail: detail}, nil
+			}
+			return refused(words.Refuse("editor.refusal.copy_between_maps_changed", strings.Join(report.Refused, "; ")))
+		}
+	}
+	paste, copied, next, refusals, err := target.pasteWithTriggers(group, carry, clipPaste{clip: clip, cell: origin.Add(c.Offset), offset: c.Offset, records: len(refs), plan: plan, dry: c.Dry})
 	if err != nil {
 		return refused(err)
 	}
 	detail, problems := e.copyReport(c, refs, cells, paste, plan, copied, refusals)
+	if c.region != nil {
+		c.region.describe(detail, report, problems)
+	}
 	if c.Dry {
 		detail["dry"] = true
 		e.ShowOpenMap(shown)
@@ -171,6 +201,14 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 	}
 	if len(problems) > 0 {
 		return refused(words.Refuse("editor.refusal.copy_between_maps_changed", strings.Join(problems, "; ")))
+	}
+	if c.region != nil && c.region.closed && next != nil {
+		if e.doc == nil {
+			e.showOpened(next)
+		} else if err := e.appendMap(next, nil); err != nil {
+			return refused(err)
+		}
+		return editorChange{doc: next, from: before, detail: detail}, nil
 	}
 	ch, err := e.adopted(next, nil)
 	ch.from, ch.detail = before, detail
@@ -183,6 +221,9 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 // records it names outside the copy; and the refusals, one line each.
 func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point, paste SelectionEdit, plan []ClipTrigger, copied map[int]int, refusals []error) (map[string]any, []string) {
 	from, to := tabPrefix(c.From), tabPrefix(c.To)
+	if c.region != nil && c.From < 0 {
+		from = ""
+	}
 	var problems []string
 	why := map[RecordRef]string{}
 	for k, r := range paste.Refused {

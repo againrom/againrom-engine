@@ -236,9 +236,11 @@ func editorCommandRows() []editorCommand {
 			opt("number", intArg("Mission number")), opt("step", textArg("Mission row order", "up", "down")), opt("place", textArg("Graph place")), linkClassArg, linkSexArg}),
 		mapCommand("remove", "Delete at an address: a record, zone, dialogue, batch, mission or recent entry. At selection keep individual refusals.", []commandArg{
 			req("at", textArg("Address")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch")), opt("confirmed", boolArg("Answer the question asked"))}),
-		mapCommand("copy", "Copy at an address: clone a record at x,y, duplicate a trigger, paste records or an area by corner, copy between tabs by offset, rows of another mod's page, maps of another mod at mod/missions, or the open map into a mod at mod.", []commandArg{
+		mapCommand("copy", "Clone a record or trigger, paste at x,y, copy across tabs, import rows or maps, or export the open map. At records, copy an area between mods.", []commandArg{
 			req("at", textArg("Address")), opt("x", intArg("Paste x")), opt("y", intArg("Paste y")), opt("area", areaArg("Copy terrain and records")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")),
 			opt("from", intArg("Source tab")), opt("to", intArg("Destination tab")), opt("offset", pairArg("Delta", 2)), opt("triggers", boolArg("Bring local triggers")), opt("dry", boolArg("Preview")),
+			opt("from_map", textArg("Key or path")), opt("to_map", textArg("Key or path")),
+			opt("players", map[string]any{"type": "object", "description": "Source to target", "additionalProperties": map[string]any{"type": "integer", "minimum": 1}}),
 			opt("from_mod", textArg("Other mod folder")), opt("to_mod", textArg("Mod that takes the copy")), opt("maps", stringsArg("Maps to copy")), opt("keys", stringsArg("Rows to copy")),
 			opt("rename", map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}), opt("replace", boolArg("Replace held pictures"))}),
 		typedCommand("test_play", "Play the open map (F5) including unsaved edits. Map, file and history stay intact. Report errors block play and open the report. Use hero, party and standard only for the party window. Omit party for its opening selection. Returns cards and rows",
@@ -1821,6 +1823,9 @@ func (c editorCommand) addressed(e *MapEditor, raw json.RawMessage) (editorComma
 	routed := named && v.run != nil
 	if routed {
 		c.opens, c.window = v.mode == openVerb, v.mode == windowVerb
+	}
+	if c.name == "copy" && (rest == "records" || rest == "map") && m["from_map"] != nil {
+		c.opens = true
 	}
 	c.page = !routed && c.name == "set" && isModAddress(rest)
 	c.window = c.window || c.page

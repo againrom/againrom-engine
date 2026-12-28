@@ -334,8 +334,9 @@ func TestSecondEditorOffersChangeReportAndGroupedEdits(t *testing.T) {
 	_, store := ui.Seam[ui.InspectionStore](host)
 	_, clip := ui.Seam[ui.InspectionClipTriggers](host)
 	_, group := ui.Seam[ui.InspectionEditGroup](host)
-	if !store || !clip || !group {
-		t.Fatalf("seams offered: store %v, clip triggers %v, edit group %v", store, clip, group)
+	_, region := ui.Seam[ui.InspectionRegions](host)
+	if !store || !clip || !group || !region {
+		t.Fatalf("seams offered: store %v, clip triggers %v, edit group %v, region %v", store, clip, group, region)
 	}
 	doc, err := host.project(host.model)
 	if err != nil {

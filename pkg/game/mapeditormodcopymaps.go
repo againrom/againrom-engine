@@ -26,6 +26,13 @@ type sourceModMap struct {
 	dir   string
 }
 
+func sourceMapIndex(list []mod.MapEntry, name string) int {
+	return slices.IndexFunc(list, func(e mod.MapEntry) bool {
+		return namefold.ModTree(e.Path) == namefold.ModTree(name) || namefold.ModTree(e.Path) == namefold.ModTree(mod.MapsFolder+"/"+name) ||
+			slices.ContainsFunc(e.Rows, func(r mod.Mission) bool { return r.Key != "" && r.Key == name })
+	})
+}
+
 // copyModMaps adds the maps value names of another mod to w's project
 // through Add maps, each with its pages, labels and dialogues, as one
 // draft step. A map that replaces mission N there, by a row or by its file
@@ -64,10 +71,7 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 	}
 	var picked []sourceModMap
 	for _, name := range names {
-		at := slices.IndexFunc(list, func(e mod.MapEntry) bool {
-			return namefold.ModTree(e.Path) == namefold.ModTree(name) || namefold.ModTree(e.Path) == namefold.ModTree(mod.MapsFolder+"/"+name) ||
-				slices.ContainsFunc(e.Rows, func(r mod.Mission) bool { return r.Key != "" && r.Key == name })
-		})
+		at := sourceMapIndex(list, name)
 		if at < 0 {
 			return wordErr("editor.mod.err.copynomap", name, entry.Folder)
 		}
@@ -142,7 +146,7 @@ func replacedNumber(e mod.MapEntry) int {
 // copyModSpeakers resolves bindings across all picked maps before comparing
 // records. A message on one map may name a speaker bound to another.
 func (step kindFiles) copyModSpeakers(tree mod.Tree, id string, picked []sourceModMap, paths map[string]string) error {
-	s, w := step.s, step.w
+	w := step.w
 	src, err := tree.ReadFile(mod.SpeakersFile)
 	if err != nil {
 		return err
@@ -173,6 +177,11 @@ func (step kindFiles) copyModSpeakers(tree mod.Tree, id string, picked []sourceM
 		}
 		come = append(come, n)
 	}
+	return step.importMapSpeakers(tree, come)
+}
+
+func (step kindFiles) importMapSpeakers(tree mod.Tree, come []mod.Speaker) error {
+	s, w := step.s, step.w
 	if len(come) == 0 {
 		return nil
 	}

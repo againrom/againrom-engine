@@ -6641,6 +6641,13 @@ with every note on the mod below. Under it stands one branch, Maps: every map of
 is switched off or names a file the mod does not hold stands there too and says so. The buttons under the
 list are New map, Add maps and From another mod.
 
+An assistant can also bring just a rectangle of another mod's map into this mod.
+The [region copy](MAPEDIT-MCP.md#copy-a-region-between-mods) lists local triggers,
+player numbers, missing definitions and portraits before the edit. Use `players` to assign
+new owners and update the same players in the script. Check `left` for traps and triggers
+that stay behind. Only triggers marked for copying can block the edit by naming
+a cell outside the rectangle. Undo on the receiving map takes the copy back.
+
 One press on a map shows its settings on the Maps page and leaves the open map as it is. A double press,
 Enter or the page's Open map button opens the map on the field. The page asks When this map is played:
 

@@ -4338,6 +4338,7 @@
 "editor.refusal.no_tab" = "no open map at tabs/%s; find tabs lists %d"
 "editor.refusal.area_moved_outside_open" = "the area moved by %d,%d is %d,%d..%d,%d, outside open map %d"
 "editor.refusal.copy_between_maps_changed" = "copy changed nothing: %s"
+"editor.err.regiongame" = "The map in %s belongs to a different game. Copy a region between maps of the same game."
 "editor.refusal.dialogue_name_z" = "a dialogue name is 1 to 32 of a-z, 0-9 and _"
 "editor.refusal.dialogue_has_least_one" = "a dialogue has at least one node"
 "editor.refusal.node_number" = "node %d: number %d is not 1..%d"

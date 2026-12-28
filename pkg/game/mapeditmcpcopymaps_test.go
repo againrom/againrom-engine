@@ -29,6 +29,10 @@ func copyMapsMap(t *testing.T) []byte { return copyMapsMapWith(t, 13) }
 // copyMapsMapWith is copyMapsMap with d's script number far: 10 gives a and d
 // one number.
 func copyMapsMapWith(t *testing.T, far uint16) []byte {
+	return villageMap(t, far, false)
+}
+
+func villageMap(t *testing.T, far uint16, variable bool) []byte {
 	t.Helper()
 	say := scriptNode{label: "say", opcode: 2, id: 1, values: []uint32{1}, tags: []uint32{mapload.ScriptInt}}
 	conditions := []scriptNode{
@@ -36,6 +40,9 @@ func copyMapsMapWith(t *testing.T, far uint16) []byte {
 		{label: "zero", opcode: mapload.ScriptConstant, id: 2, values: []uint32{0}, tags: []uint32{mapload.ScriptInt}},
 		{label: "group", opcode: 1, id: 3, values: []uint32{7}, tags: []uint32{mapload.ScriptGroup}},
 		{label: "dead d", opcode: 5, id: 4, values: []uint32{uint32(far)}, tags: []uint32{mapload.ScriptUnit}},
+	}
+	if variable {
+		conditions[1] = scriptNode{label: "score", opcode: 19, id: 2, values: []uint32{20}, tags: []uint32{mapload.ScriptInt}}
 	}
 	o := synth.ALMOptions{Width: 32, Height: 32, Type7Payload: goalScript([]scriptNode{say}, conditions, []goalTrigger{
 		{name: "Unit", left: 1, right: 2, actions: []uint32{1}},
@@ -76,8 +83,15 @@ func newCopyMaps(t *testing.T) copyMaps {
 
 // newCopyMapsOf is newCopyMaps with raw as both maps.
 func newCopyMapsOf(t *testing.T, raw []byte) copyMaps {
+	return copyMapsForBase(t, raw, "")
+}
+
+func copyMapsForBase(t *testing.T, raw []byte, id string) copyMaps {
 	t.Helper()
-	_, e := workspaceFixture(t)
+	f, e := workspaceFixture(t)
+	if id != "" {
+		f.x.archives.Base.Profile.ID = id
+	}
 	e.SetWords(words.For(""))
 	e.Layout(1920, 1080)
 	var missions strings.Builder

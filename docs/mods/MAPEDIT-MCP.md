@@ -148,7 +148,7 @@ and the same questions. `at` is an address: a slash path such as `map`,
 | `find` | `at` (a record kind, `records`, `map`, `goals`, `zones`, `dialogues`, `mod/talk`, `tabs`, `recent`, `catalog`); optional `rule`, `area`, `text` | List what a rule, an area or a text picks. See [Selectors](#selectors). |
 | `set` | `at` and the arguments of that address, optional `verbose` | Edit a window control, mod rows, a record, a batch of records, a mission or a property of the map. |
 | `add` | `at` and the arguments of that address, optional `verbose` | Make a map, a mod, a mission, a record, a drop zone, a trigger, stock, a box area, a global, a hand-out, an asset or an item recipe. |
-| `copy` | `at`; `x`, `y`, or a selector or `area` with `x`, `y`; `from`, `to`, `offset`, `triggers`, `dry` between tabs; `from_mod`, `to_mod`, `maps`, `keys`, `rename`, `replace` between mods | Clone a record, copy a trigger, paste a copy on this map or another open map, or copy maps and rows from another mod. |
+| `copy` | `at`; `x`, `y`, or a selector or `area` with `x`, `y`; `from`, `to`, `offset`, `triggers`, `dry` between tabs; `from_mod`, `to_mod`, `from_map`, `to_map`, `players`, `maps`, `keys`, `rename`, `replace` between mods | Clone a record, copy a trigger, paste a copy on this map or another open map, or copy a region, maps and rows from another mod. |
 | `move` | `at`; `x`, `y` for one, `by` for several, `number`, `step` or `place` for a mission; `dry`, `verbose` | Move a record, a drop zone, a batch, a selection, an area or a mission, free the cells of variables, or move old mod files. |
 | `remove` | `at`; a selector and `dry` for several; `confirmed` for a mission, optional `verbose` | Delete a record, a drop zone, a dialogue, a batch, a selection, a mission or a line of the start page's lists. |
 | `undo` | optional `redo` | The window's Undo, or Redo with `"redo":true`: it leaves a drag or pick and keeps an open message page on a page the map still holds. |
@@ -538,6 +538,46 @@ from and `placed`, the address of its copy.
 Every record an answer names is an address that `at` and `records` take: `selected` of a `copy` goes to
 `move` as it stands. An answer about an address under `tabs/N/` gives each address with that prefix.
 `records` also takes the prefix of the shown map or, in a copy, of the map `from`.
+
+#### Copy a region between mods
+
+```json
+{"name":"copy","arguments":{"at":"records","from_mod":"C:/mods/village","from_map":"ford","to_mod":"ambush","to_map":"maps/bank.alm","area":[9,9,13,11],"offset":[5,5],"dry":true}}
+```
+
+`to_mod` is the open mod's id. `from_mod` is a folder or the open mod's id.
+Each map is a mission key or a path within its mod. Either map may be closed.
+Open maps supply their current edits. Both mods must be for the same game.
+As with whole maps, a map kept per language is refused.
+The rectangle includes both corners. The offset defaults to zero.
+
+Read `record_counts` and `records` for the placements, `triggers` for local triggers
+and `left` for mixed triggers with the records outside. Source addresses without a tab
+are relative to `from_map`. Local triggers include their pages and dialogues by default.
+`triggers:false` leaves all triggers behind. `groups` gives the owner and old and new
+numbers for each group. `collision:1` marks a taken group. `variables` gives the
+old and new numbers for collisions in the copied script.
+
+The reply lists each referenced player in `players` with `from` and `to` numbers.
+An owner, a script player or a player's group keeps its number if the target has that
+player. To change it, pass a number for each source slot, for example `"players":{"5":1,"4":2}`.
+The target must have slots 1 and 2 in this example. Its player names and relations stay in place.
+
+Mixed triggers and triggers tied to the rectangle only by a cell appear once in `left`.
+They stay behind without blocking the copy, even if they name cells outside the rectangle.
+If a local trigger names an outside cell, the copy stops and reports the trigger and cell.
+A missing mission task or a speaker local to the source map also stops the copy.
+Traps and teleports outside the editor's selection appear in `left`. Selected traps
+and teleports stop the copy and name their endpoints. A shop with stock or an inn
+with offers stops the copy and names the goods record.
+
+`missing` lists dependencies absent or incompatible at the destination.
+`imports` includes speakers and their pictures that the map importer can bring.
+Resolve every entry in `refusals` before copying. A different definition at the same
+number, a missing picture or voice, or a refused placement stops the whole edit.
+Repeat without `dry` to show the target and apply one edit. No source map is added.
+Use `undo` there once to remove the placements, texts and imports together.
+Use `save` at `mod` to keep the whole project.
 
 ### Mod scripts
 

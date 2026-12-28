@@ -142,8 +142,12 @@ func movedNumber[T comparable](numbers map[T]T, key T, collect bool) (T, bool) {
 }
 
 func (d *Document) Numbers() (Moves, error) {
+	return d.NumbersIn(nil)
+}
+
+func (d *Document) NumbersIn(keep func(record uint32, index int) bool) (Moves, error) {
 	out := Moves{Units: map[int]int{}, Structures: map[int]int{}, Scenery: map[int]int{}, Items: map[ItemKey]ItemKey{}, Materials: map[uint16]uint16{}}
-	err := d.move(out, true)
+	err := d.move(out, true, keep)
 	return out, err
 }
 
@@ -153,10 +157,10 @@ func (d *Document) Move(moves Moves) error {
 	if moves.Empty() {
 		return nil
 	}
-	return d.move(moves, false)
+	return d.move(moves, false, nil)
 }
 
-func (d *Document) move(moves Moves, collect bool) error {
+func (d *Document) move(moves Moves, collect bool, keep func(uint32, int) bool) error {
 	m, err := d.Map()
 	if err != nil {
 		return err
@@ -171,7 +175,7 @@ func (d *Document) move(moves Moves, collect bool) error {
 				continue
 			}
 			for j, b := range payload[:min(len(payload), len(m.Overlay))] {
-				if b == 0 {
+				if b == 0 || keep != nil && !keep(id, j) {
 					continue
 				}
 				if to, ok := movedNumber(moves.Scenery, int(b), collect); ok {
@@ -187,8 +191,10 @@ func (d *Document) move(moves Moves, collect bool) error {
 				rec := payload[cur : cur+ObjectSize]
 				kind := le.Uint32(rec[ObjectKind:])
 				ext := kind == ObjectExtKind || (d.format == dialectROM2 && kind&rom2ObjectExt != 0)
-				if to, ok := movedNumber(moves.Structures, int(uint8(kind)), collect); ok {
-					le.PutUint32(rec[ObjectKind:], kind&^0xff|uint32(uint8(to)))
+				if keep == nil || keep(id, j) {
+					if to, ok := movedNumber(moves.Structures, int(uint8(kind)), collect); ok {
+						le.PutUint32(rec[ObjectKind:], kind&^0xff|uint32(uint8(to)))
+					}
 				}
 				cur += ObjectSize
 				if ext {
@@ -204,13 +210,16 @@ func (d *Document) move(moves Moves, collect bool) error {
 				continue
 			}
 			for at := 0; at < size; at += stride {
+				if keep != nil && !keep(id, at/stride) {
+					continue
+				}
 				class := payload[at+UnitClass:]
 				if to, ok := movedNumber(moves.Units, int(int16(le.Uint16(class))), collect); ok {
 					le.PutUint16(class, uint16(to))
 				}
 			}
 		case TypeScript:
-			if !collect && len(moves.Items) == 0 && len(moves.Materials) == 0 {
+			if keep != nil && !keep(id, 0) || !collect && len(moves.Items) == 0 && len(moves.Materials) == 0 {
 				continue
 			}
 			frame, err := FrameScript(payload)
@@ -244,7 +253,10 @@ func (d *Document) move(moves Moves, collect bool) error {
 			if m.FormatVersion >= LootWideHeadVersion {
 				head = LootHeadWide
 			}
-			for _, h := range heads {
+			for j, h := range heads {
+				if keep != nil && !keep(id, j) {
+					continue
+				}
 				elemN := int(le.Uint32(payload[h+LootCount:]))
 				for k := 0; k < elemN; k++ {
 					elem := payload[h+head+k*LootElementSize:]
@@ -267,6 +279,9 @@ func (d *Document) move(moves Moves, collect bool) error {
 			// An offer holds sixteen bits, so it names no own material.
 			offers := d.data[start : start+int(n11a)]
 			for at := 0; at < len(offers); at += rom2Type11A {
+				if keep != nil && !keep(id, at/rom2Type11A) {
+					continue
+				}
 				if le.Uint32(offers[at+4:])&2 == 0 {
 					continue
 				}

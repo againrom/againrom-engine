@@ -4335,6 +4335,7 @@
 "editor.refusal.no_tab" = "нет открытой карты tabs/%s; find tabs показывает их %d"
 "editor.refusal.area_moved_outside_open" = "область, сдвинутая на %d,%d, занимает %d,%d..%d,%d и выходит за открытую карту %d"
 "editor.refusal.copy_between_maps_changed" = "copy ничего не изменил: %s"
+"editor.err.regiongame" = "Карта мода %s относится к другой игре. Область можно копировать между картами одной игры."
 "editor.refusal.dialogue_name_z" = "имя диалога: от 1 до 32 знаков из a-z, 0-9 и _"
 "editor.refusal.dialogue_has_least_one" = "в диалоге должен быть хотя бы один узел"
 "editor.refusal.node_number" = "узел %d: номер %d вне 1..%d"

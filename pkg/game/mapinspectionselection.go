@@ -27,6 +27,7 @@ type selectionClip struct {
 	records []clipRecord
 	origin  image.Point
 	patch   *mapedit.Patch
+	region  *regionPlan
 	// table is the document of the source map, built when a trigger copy first
 	// asks for it.
 	table *ui.InspectionDocument
@@ -481,7 +482,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 		r := r
 		target := r.cell.Add(offset)
 		items = append(items, groupPlacement{ref: r.ref, kind: r.kind, cell: target, foot: groupFoot(feet, r.kind, r.ref.Index, r.cell, target), apply: func(m *mapedit.Editor) (int, error) {
-			owner, remap, err := s.pasteOwner(m, clip.source, r, same)
+			owner, remap, err := s.pasteOwner(m, clip, r, same)
 			if err != nil {
 				return -1, err
 			}
@@ -518,7 +519,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 			return m.PastePatch(*clip.patch, mapedit.Cell{X: cell.X, Y: cell.Y})
 		}
 	}
-	return s.groupEditOn(terrain, items, s.inspector.word("editor.selection.pasted"), func(m *mapedit.Editor) []string {
+	edit, err := s.groupEditOn(terrain, items, s.inspector.word("editor.selection.pasted"), func(m *mapedit.Editor) []string {
 		var out []string
 		if clip.patch != nil {
 			out = append(out, fmt.Sprintf(s.inspector.word("editor.selection.terrain"), clip.patch.W, clip.patch.H))
@@ -531,6 +532,10 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 		}
 		return out
 	}, nil, false)
+	if err == nil && clip.region != nil && len(edit.Refused) == 0 {
+		err = s.stageRegion(clip, edit.Selected)
+	}
+	return edit, err
 }
 
 // pasteGroups maps each non-zero group id the clip's units hold to a fresh
@@ -590,16 +595,23 @@ const neutralPlayerSlot = 1
 // was copied with when m has a player with that number, else the neutral
 // player. A same-map paste keeps the owner word its clone copies, and a record
 // kind without an owner field is left alone.
-func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, source *mapedit.Editor, r clipRecord, same bool) (int64, bool, error) {
+func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, clip *selectionClip, r clipRecord, same bool) (int64, bool, error) {
 	if same {
 		return 0, false, nil
 	}
 	if r.kind != mapedit.KindUnit && r.kind != mapedit.KindStructure {
 		return 0, false, nil
 	}
-	owner, err := source.FieldValue(r.kind, r.ref.Index, "owner")
+	owner, err := clip.source.FieldValue(r.kind, r.ref.Index, "owner")
 	if err != nil {
 		return 0, false, err
+	}
+	if clip.region != nil {
+		to, ok := clip.region.refs[copyReference{mapload.ScriptPlayer, uint32(owner)}]
+		if !ok {
+			return 0, false, wordErr("editor.err.pastenone")
+		}
+		return int64(to), int64(to) != owner, nil
 	}
 	view, err := m.Map()
 	if err != nil {

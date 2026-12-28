@@ -172,6 +172,12 @@ func (e *Editor) scriptTargets(param uint32, visit func(v uint32)) error {
 	return nil
 }
 
+func (e *Editor) ScriptGroups() (map[uint32]bool, error) {
+	used := map[uint32]bool{}
+	err := e.scriptTargets(paramGroup, func(group uint32) { used[group] = true })
+	return used, err
+}
+
 // HighestGroup is the highest group id a type-6 record holds or a
 // Target_Group parameter of the type-7 script names, 0 when there is none: a
 // group id above it is one no record and no script of the map uses.

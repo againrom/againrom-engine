@@ -88,7 +88,13 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 		read, model = c.from.host, c.from.model
 	}
 	for i := 0; i < len(c.order); i++ {
-		d, err := read.ReadDialogue(c.order[i])
+		var d ui.DialogueData
+		if c.from != nil {
+			d, err = readDialogue(c.held, c.order[i])
+			d = c.from.vars.marks(d)
+		} else {
+			d, err = read.ReadDialogue(c.order[i])
+		}
 		if err != nil {
 			return err
 		}
