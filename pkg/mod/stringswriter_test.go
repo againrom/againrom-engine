@@ -33,7 +33,7 @@ func TestStringsWriterKeepsTheSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := bom + "# mod texts\n\"m1.title\" = \"Первый \\\"q\\\"\" # shown in the list\nm1_brief = \"Go\\nsouth\"\n\n# the end\n\"renamed key\" = \"x\"\r\n\"last\" = \"y\"\n\"z.new\" = \"new\"\n"
+	want := bom + "# mod texts\n\"m1.title\" = \"Первый \\\"q\\\"\" # shown in the list\nm1_brief = \"Go\\nsouth\"\n\n# the end\n\"renamed key\" = \"x\"\r\n\"last\" = \"y\"\r\n\"z.new\" = \"new\"\r\n"
 	if string(out) != want {
 		t.Fatalf("written\n%q\nwant\n%q", out, want)
 	}

@@ -60,9 +60,7 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := strings.Replace(src, "price = 40\n", "price = 55\n", 1)
-	// A pair a kept record gains follows the blank lines after it, as the
-	// one row writer appends it.
-	want = strings.Replace(want, "price = 7\n\n", "price = 7\n\nfor = \"mage\"\noff = true\n", 1)
+	want = strings.Replace(want, "price = 7\n", "price = 7\nfor = \"mage\"\noff = true\n", 1)
 	want = strings.Replace(want, "[[material]]\nitem = \"Soft Mail\"\ntier = \"Common\"\nmaterial = \"Bone\"\nallow = true\n",
 		"[[weapon]]\nkey = \"star\"\nname = \"item.star\"\nbase = \"Dagger\"\nprice = 9\nkind = \"bludgeon\"\ntwo-handed = true\n"+
 			"[[treasure]]\nkey = \"cup\"\nname = \"item.cup\"\nprice = 300\nsprite = \"assets/items/cup.png\"\n", 1)

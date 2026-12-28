@@ -16,4 +16,13 @@ func TestRewriteValuesKeepsEveryOtherByte(t *testing.T) {
 	if _, err := RewriteValues([]byte(src), []ValueEdit{{Line: 99, Value: "x"}}); err == nil {
 		t.Error("a line outside the file is accepted")
 	}
+	raw := "mark = 12 # once\r\nwhen = [\r\n  { cmp = 1, global = 3, value = 2 }, # 3\r\n  { global = 3, value = 3, hero = \"global = 3\" },\r\n]\r\n"
+	got, err := RewriteValues([]byte(raw), []ValueEdit{
+		{Line: 1, Value: "45", Raw: true},
+		{Line: 2, Value: `[{ global = 9, cmp = 1, value = 2 }, { global = 9, cmp = 0, value = 3, hero = "global = 3" }]`, Raw: true},
+	})
+	wantRaw := "mark = 45 # once\r\nwhen = [\r\n  { cmp = 1, global = 9, value = 2 }, # 3\r\n  { global = 9, value = 3, hero = \"global = 3\" },\r\n]\r\n"
+	if err != nil || string(got) != wantRaw {
+		t.Errorf("raw/list: %v\n%q\nwant\n%q", err, got, wantRaw)
+	}
 }

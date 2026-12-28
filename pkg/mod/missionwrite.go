@@ -324,6 +324,7 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 	if bytes.HasPrefix(source, utf8BOM) {
 		bom, source = utf8BOM, bytes.TrimPrefix(source, utf8BOM)
 	}
+	nl := lineEnd(source)
 	lines := strings.SplitAfter(string(source), "\n")
 	prefix := string(source)
 	if len(records) != 0 {
@@ -338,15 +339,12 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 		if i+1 < len(records) {
 			end = records[i+1].line - 1
 		}
-		own[i] = end
-		for own[i] > t.line {
-			s := strings.TrimSpace(lines[own[i]-1])
-			if s != "" && !strings.HasPrefix(s, "#") {
-				break
-			}
-			own[i]--
-		}
+		own[i] = lastOwnLine(lines, t.line, end)
 		tails[i] = strings.Join(lines[own[i]:end], "")
+	}
+	var eofTail string
+	if n := len(tails); n > 0 && strings.Contains(tails[n-1], "#") {
+		eofTail, tails[n-1] = tails[n-1], ""
 	}
 	kept, lastKept := make([]bool, len(before)), -1
 	for j, m := range after {
@@ -358,12 +356,24 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 	out.Write(bom)
 	out.WriteString(prefix)
 	tailed := make([]bool, len(before))
+	var pendingTail string
+	flushPending := func() {
+		if pendingTail != "" {
+			out.WriteString(pendingTail)
+			pendingTail = ""
+		}
+	}
 	leftTails := func(upTo int) {
 		for i := 0; i < upTo; i++ {
 			if !kept[i] && !tailed[i] {
 				tailed[i] = true
 				out.WriteString(tails[i])
 			}
+		}
+	}
+	endLine := func() {
+		if out.Len() > len(bom) && !strings.HasSuffix(out.String(), "\n") {
+			out.WriteString(nl)
 		}
 	}
 	for j, m := range after {
@@ -376,22 +386,23 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 		}
 		if index < 0 {
 			if j > lastKept {
+				flushPending()
 				leftTails(len(before))
 			}
-			if out.Len() != 0 && !strings.HasSuffix(out.String(), "\n") {
-				out.WriteByte('\n')
-			}
-			header := "[[%s]]\n"
+			endLine()
+			header := "[[%s]]" + nl
 			if m.plain {
-				header = "[%s]\n"
+				header = "[%s]" + nl
 			}
 			fmt.Fprintf(&out, header, m.table)
 			for _, p := range m.pairs {
-				fmt.Fprintf(&out, "%s = %s\n", pad(p.key), p.value)
+				fmt.Fprintf(&out, "%s = %s%s", pad(p.key), p.value, nl)
 			}
 			continue
 		}
+		flushPending()
 		leftTails(index)
+		endLine()
 		t := records[index]
 		tailed[index] = true
 		block := append([]string(nil), lines[t.line-1:own[index]]...)
@@ -422,7 +433,10 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 			// a whole: they are replaced by one line or all removed.
 			line, last := p.line-t.line, p.last-t.line
 			if value, ok := newValues[p.key]; ok {
-				_, err = rewritePair(block, line, 0, value)
+				var done bool
+				if done, err = rewriteInts(block, line, value, false); err == nil && !done {
+					_, err = rewritePair(block, line, 0, value)
+				}
 			} else {
 				for k := line; k <= last; k++ {
 					block[k] = ""
@@ -432,38 +446,52 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", p.line, err), err, p.line)
 			}
 		}
-		text := strings.Join(block, "") + tails[index]
+		text := strings.Join(block, "")
 		for _, p := range newPairs {
 			if !seen[p.key] && oldValues[p.key] != p.value {
 				if !strings.HasSuffix(text, "\n") {
-					text += "\n"
+					text += nl
 				}
-				text += p.key + " = " + p.value + "\n"
+				text += p.key + " = " + p.value + nl
 			}
 		}
 		out.WriteString(text)
-		if len(after) > 1 && !strings.HasSuffix(text, "\n") {
-			out.WriteByte('\n')
-		}
+		pendingTail = tails[index]
 	}
+	flushPending()
 	leftTails(len(before))
+	if eofTail != "" {
+		endLine()
+		out.WriteString(eofTail)
+	}
 	return []byte(out.String()), nil
 }
 
-// ValueEdit is the string value that the pair at Line of a row file takes.
+// ValueEdit is the value the pair at Line of a row file takes: a string,
+// or a raw TOML value when Raw.
 type ValueEdit struct {
 	Line  int
 	Value string
+	Raw   bool
 }
 
-// RewriteValues is source with the string value of the pair at each edit's
-// line made the edit's value, by the row writer's own pair rewrite; every
-// other byte stays. The result is read back as a row file.
+// RewriteValues is source with each edit applied in place; every other byte
+// stays. The result is read back as a row file.
 func RewriteValues(source []byte, edits []ValueEdit) ([]byte, error) {
 	lines := strings.SplitAfter(string(source), "\n")
 	for _, e := range edits {
 		if e.Line < 1 || e.Line > len(lines) {
 			return nil, refuseWords("linegone", "line %d is not in the file", e.Line)
+		}
+		if e.Raw {
+			done, err := rewriteInts(lines, e.Line-1, e.Value, true)
+			if err == nil && !done {
+				_, err = rewritePair(lines, e.Line-1, 0, e.Value)
+			}
+			if err != nil {
+				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
+			}
+			continue
 		}
 		q, err := writeString(e.Value)
 		if err != nil {

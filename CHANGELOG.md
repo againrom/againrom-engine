@@ -60,6 +60,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] The map editor keeps your comments in a mod's files where you wrote them when you change or add a value, a mission or a setting. Before, an added line could land under the comment of the next entry, and a new number for a global or a mission rewrote dialogue files without their comments.
 - [BASE] F5 in the map editor now plays a mod together with the mods it needs and names one that is missing, off, broken or of another version. It checks with your own settings, also when the starter keeps them elsewhere, as on macOS, and says why a game ended at its start. Before, it refused every mod that needs another.
 - [BASE] A fighter can draw a bow for the flyer you order him to attack. The hands example uses the new target and reach fields of on_weapon.
 - [ROM2] A building added in the map editor now stands whole in play; before, it could stand in ruins.

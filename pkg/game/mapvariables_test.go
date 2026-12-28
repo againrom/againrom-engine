@@ -107,6 +107,17 @@ func TestVariableNumbersSurviveASaveAndAnOpen(t *testing.T) {
 	if d, err := host.MoveVariables(); err != nil || d.Script.Cells[93] != 89 || named() {
 		t.Fatalf("after the move: %v, cells %v", err, d.Script.Cells)
 	}
+	marked := "# dialogue head\n[[node]]\nid = 1\nen = \"Hi\" # note\n\n[[reply]]\nen = \"Once\"\nonce = true\nmark = 12 # keep\n"
+	untouched := "# keep\n[[node]]\nid = 1\nen = \"Hi\"\n\n[[reply]]\nen = \"Always\"\n"
+	moved, err := dialogueMarks(map[string][]byte{"a": []byte(marked), "b": []byte(untouched)}, func(cell uint32) uint32 {
+		if cell == 12 {
+			return 45
+		}
+		return cell
+	})
+	if err != nil || len(moved) != 1 || string(moved["a"]) != strings.Replace(marked, "mark = 12", "mark = 45", 1) {
+		t.Fatalf("dialogueMarks: %v %q", err, moved)
+	}
 	onceMarkApart(t)
 }
 

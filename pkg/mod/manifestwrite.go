@@ -157,10 +157,10 @@ func layManifest(source []byte, encoded map[string]string) ([]byte, error) {
 	if len(tables) > 1 {
 		split = tables[1].line - 1
 	}
-	newline := "\n"
-	if bytes.Contains(source, []byte("\r\n")) {
-		newline = "\r\n"
+	if len(tables[0].pairs) != 0 {
+		split = lastOwnLine(lines, 0, split)
 	}
+	newline := lineEnd(source)
 	var out strings.Builder
 	var bom []byte
 	if bytes.HasPrefix(source, utf8BOM) {

@@ -119,7 +119,7 @@ func TestTerrainWriterKeepsTheSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "# snow and ice\n\n[[group]]\ngroup   = 13 # first\nkind    = \"grass\"\nname    = \"Snow\"\nminimap = \"#E8F0F8\"\n\n# the cold one\n[[group]]\ngroup = 31\nkind = \"mountain\"\nname = \"Глетчер\"\n\nminimap = \"#102030\"\n[[group]]\ngroup = 14\nkind = \"water\"\nname = \"Lake \\\"blue\\\"\"\n"
+	want := "# snow and ice\n\n[[group]]\ngroup   = 13 # first\nkind    = \"grass\"\nname    = \"Snow\"\nminimap = \"#E8F0F8\"\n\n# the cold one\n[[group]]\ngroup = 31\nkind = \"mountain\"\nname = \"Глетчер\"\nminimap = \"#102030\"\n\n[[group]]\ngroup = 14\nkind = \"water\"\nname = \"Lake \\\"blue\\\"\"\n"
 	if string(out) != want {
 		t.Fatalf("written\n%s\nwant\n%s", out, want)
 	}

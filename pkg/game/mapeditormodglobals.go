@@ -278,7 +278,7 @@ func (s *mapInspectionEdits) changedTalks(w *editorWorkspaceState, change func(f
 		if !moved {
 			continue
 		}
-		if out[name], err = mod.WriteDialogue(d); err != nil {
+		if out[name], err = mod.WriteDialogue(d, b); err != nil {
 			return nil, err
 		}
 	}

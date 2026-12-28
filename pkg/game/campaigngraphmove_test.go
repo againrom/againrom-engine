@@ -270,8 +270,18 @@ func TestGraphMissionReferencesKeepMeanings(t *testing.T) {
 		d.Files[mod.FilesDir+"/"+lang+"/"+prior] = []byte(lang)
 	}
 	d.Files["files/common/main/text/battle/m32/title.txt"] = []byte("Title")
+	questTalk := "# quest talk\n[[node]]\nid = 1\nen = \"Win 32\" # mission 32\n\n[[reply]]\nen = \"Done\"\nwhen = [\n  # need win\n  { won = 32 },\n]\n"
+	otherTalk := "# other talk\n[[node]]\nid = 1\nen = \"Hi\"\n\n[[reply]]\nen = \"Bye\"\nwhen = [{ won = 20 }]\n"
+	d.Files[mod.ModDialogs+"/quest.toml"] = []byte(questTalk)
+	d.Files[mod.ModDialogs+"/other.toml"] = []byte(otherTalk)
 	if err := s.missionReferences(w, 32, 34); err != nil {
 		t.Fatal(err)
+	}
+	if got, want := string(d.Files[mod.ModDialogs+"/quest.toml"]), strings.Replace(questTalk, "won = 32", "won = 34", 1); got != want {
+		t.Fatalf("quest talk:\n%s\nwant:\n%s", got, want)
+	}
+	if got := string(d.Files[mod.ModDialogs+"/other.toml"]); got != otherTalk {
+		t.Fatalf("other talk changed:\n%s", got)
 	}
 	if d.Missions[0].After != 34 || *d.Missions[0].AutoGetMission != 34 || d.Missions[0].TitleKey != "key32" ||
 		d.Towns[0].Row.Topic != 34 || d.Towns[1].Row.When[0].Won != 34 || d.Towns[1].Row.Zero[0] != 32 ||

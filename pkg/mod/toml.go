@@ -359,3 +359,194 @@ func rewritePair(lines []string, n, from int, value string) (last int, err error
 	}
 	return last, nil
 }
+
+// rewriteInts replaces each integer token of the pair at lines[n] with the
+// matching integer of value when both share the same shape (inline tables by
+// key; zeroDefault allows an absent zero-valued key). On any other difference
+// done is false and lines stays unchanged.
+func rewriteInts(lines []string, n int, value string, zeroDefault bool) (done bool, err error) {
+	line := lines[n]
+	eq := strings.IndexByte(line, '=')
+	if eq < 0 {
+		return false, Refuse("editor.mod.why.tomlassign", errors.New("missing assignment"))
+	}
+	start := eq + 1
+	for start < len(line) && (line[start] == ' ' || line[start] == '\t') {
+		start++
+	}
+	key := strings.TrimSpace(strings.TrimPrefix(line[:eq], string(utf8BOM)))
+	code, last, _, closed := continueList(line[start:], lines, n)
+	if !closed {
+		return false, refuseWords("tomlarrclosed", "%s: the array is not closed", key)
+	}
+	old, rest, err := parseTOMLValue(code, true)
+	if err == nil {
+		err = onlyComment(rest)
+	}
+	if err != nil {
+		return false, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
+	}
+	next, _, err := parseTOMLValue(value, true)
+	if err != nil {
+		return false, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
+	}
+	type intChange struct{ old, next int64 }
+	var nums []intChange
+	changed := false
+	var match func(a, b tomlValue) bool
+	match = func(a, b tomlValue) bool {
+		if a.kind != b.kind {
+			return false
+		}
+		switch a.kind {
+		case tomlInt:
+			nums = append(nums, intChange{a.num, b.num})
+			changed = changed || a.num != b.num
+			return true
+		case tomlString:
+			return a.str == b.str
+		case tomlBool:
+			return a.flag == b.flag
+		case tomlDecimal:
+			return a.dec == b.dec
+		case tomlArray:
+			if len(a.list) != len(b.list) {
+				return false
+			}
+			for i := range a.list {
+				if !match(a.list[i], b.list[i]) {
+					return false
+				}
+			}
+			return true
+		case tomlInline:
+			byKey := make(map[string]tomlValue, len(b.tbl))
+			for _, p := range b.tbl {
+				byKey[p.key] = p.val
+			}
+			seen := make(map[string]bool, len(a.tbl))
+			for _, p := range a.tbl {
+				bv, ok := byKey[p.key]
+				if !ok || !match(p.val, bv) {
+					return false
+				}
+				seen[p.key] = true
+			}
+			for _, p := range b.tbl {
+				if !seen[p.key] && !(zeroDefault && p.val.kind == tomlInt && p.val.num == 0) {
+					return false
+				}
+			}
+			return true
+		}
+		return false
+	}
+	if !match(old, next) {
+		return false, nil
+	}
+	if !changed {
+		return true, nil
+	}
+	edited := append([]string(nil), lines[n:last+1]...)
+	depth, idx := 0, 0
+	for k := n; k <= last; k++ {
+		offset := 0
+		if k == n {
+			offset = start
+		}
+		seg, nextDepth, _ := scanLine(lines[k][offset:], depth)
+		depth = nextDepth
+		var b strings.Builder
+		copied := 0
+		for i := 0; i < len(seg); {
+			c := seg[i]
+			switch {
+			case c == '"' || c == '\'':
+				_, rest, err := readString(seg[i:])
+				if err != nil {
+					return false, err
+				}
+				i += len(seg[i:]) - len(rest)
+			case c == '+' || c == '-' || c >= '0' && c <= '9':
+				end := i + 1
+				for end < len(seg) && seg[end] >= '0' && seg[end] <= '9' {
+					end++
+				}
+				if (c == '+' || c == '-') && end == i+1 {
+					for end < len(seg) && !wordEnd(seg, end) {
+						end++
+					}
+					i = end
+					continue
+				}
+				if end+1 < len(seg) && seg[end] == '.' && seg[end+1] >= '0' && seg[end+1] <= '9' {
+					for end++; end < len(seg) && seg[end] >= '0' && seg[end] <= '9'; {
+						end++
+					}
+					i = end
+					continue
+				}
+				if !wordEnd(seg, end) {
+					for end < len(seg) && !wordEnd(seg, end) {
+						end++
+					}
+					i = end
+					continue
+				}
+				after := end
+				for after < len(seg) && (seg[after] == ' ' || seg[after] == '\t') {
+					after++
+				}
+				if after < len(seg) && seg[after] == '=' {
+					i = end
+					continue
+				}
+				if idx >= len(nums) {
+					return false, nil
+				}
+				if nums[idx].old != nums[idx].next {
+					b.WriteString(lines[k][copied : offset+i])
+					b.WriteString(strconv.FormatInt(nums[idx].next, 10))
+					copied = offset + end
+				}
+				idx++
+				i = end
+			case !wordEnd(seg, i):
+				for i < len(seg) && !wordEnd(seg, i) {
+					i++
+				}
+			default:
+				i++
+			}
+		}
+		if copied > 0 {
+			b.WriteString(lines[k][copied:])
+			edited[k-n] = b.String()
+		}
+	}
+	if idx != len(nums) {
+		return false, nil
+	}
+	copy(lines[n:last+1], edited)
+	return true, nil
+}
+
+// lastOwnLine is the index right after the last line in lines[from:end] that
+// is neither blank nor a comment.
+func lastOwnLine(lines []string, from, end int) int {
+	for end > from {
+		s := strings.TrimSpace(lines[end-1])
+		if s != "" && !strings.HasPrefix(s, "#") {
+			break
+		}
+		end--
+	}
+	return end
+}
+
+func lineEnd(source []byte) string {
+	if bytes.Contains(source, []byte("\r\n")) {
+		return "\r\n"
+	}
+	return "\n"
+}

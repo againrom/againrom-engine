@@ -102,7 +102,7 @@ func dialogueMarks(files map[string][]byte, visit func(cell uint32) uint32) (map
 		if !moved {
 			continue
 		}
-		b, err := mod.WriteDialogue(f)
+		b, err := mod.WriteDialogue(f, files[name])
 		if err != nil {
 			return nil, err
 		}

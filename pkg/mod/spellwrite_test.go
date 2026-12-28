@@ -43,7 +43,7 @@ func TestSpellsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(src, "mana_mul = [3, 4]\n\n", "mana_mul = [3, 4]\n\nbook_size = 24\n", 1)
+	want := strings.Replace(src, "mana_mul = [3, 4]\n", "mana_mul = [3, 4]\nbook_size = 24\n", 1)
 	want = strings.Replace(want, "book_position = 3\n", "book_position = 5\n", 1)
 	want = strings.Replace(want, "off = true\n", "book_position = 3\n", 1)
 	want += "[[spell]]\ntarget = \"Darkness\"\nbook_position = 23\n"

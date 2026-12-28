@@ -26,7 +26,7 @@ func WriteDialogue(d Dialogue, source ...[]byte) ([]byte, error) {
 			return nil, dialogueRows(d), nil
 		},
 		write: func(_ []byte, _, rows []sourceRow) ([]byte, error) {
-			if len(source) == 0 {
+			if len(source) == 0 || len(source[0]) == 0 {
 				return layDialogue(d)
 			}
 			tables, err := rowTables(d.File, source[0], "[[node]]", "[[reply]]")
@@ -36,13 +36,35 @@ func WriteDialogue(d Dialogue, source ...[]byte) ([]byte, error) {
 			if len(tables) != len(rows) {
 				return nil, fmt.Errorf("dialogue has %d tables, expected %d", len(tables), len(rows))
 			}
+			replies := make([]*DialogueReply, 0, len(rows))
+			for ni := range d.Nodes {
+				replies = append(replies, nil)
+				for ri := range d.Nodes[ni].Replies {
+					replies = append(replies, &d.Nodes[ni].Replies[ri])
+				}
+			}
 			var edits []ValueEdit
 			for i, t := range tables {
 				values := pairMap(rows[i])
+				r := replies[i]
 				for _, p := range t.pairs {
 					lang, _, _ := strings.Cut(p.key, "_")
 					if locale.Known(lang) && values[p.key] != p.val.str {
 						edits = append(edits, ValueEdit{Line: p.line, Value: values[p.key]})
+						continue
+					}
+					if r == nil || t.name != "reply" {
+						continue
+					}
+					switch p.key {
+					case "mark":
+						if r.Once {
+							edits = append(edits, ValueEdit{Line: p.line, Value: strconv.Itoa(r.Mark), Raw: true})
+						}
+					case "when":
+						edits = append(edits, ValueEdit{Line: p.line, Value: r.WhenText(), Raw: true})
+					case "set":
+						edits = append(edits, ValueEdit{Line: p.line, Value: r.SetText(), Raw: true})
 					}
 				}
 			}

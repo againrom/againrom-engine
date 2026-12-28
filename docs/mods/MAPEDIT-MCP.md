@@ -558,7 +558,8 @@ preview. A page inside a map uses the map path followed by `#` and the page.
 Preview checks the writers on copies. Omitting `dry` applies the edit.
 One Undo on the initiating tab restores the group. A linked tab names
 that tab when Undo reaches the replacement. Save the mod to write closed
-files from the project drafts. Replacing dialogue text preserves comments.
+files from the project drafts. Replacing dialogue text, as well as renumbering
+globals, missions or once marks in dialogues, preserves comments and layout.
 For texts inside a map, Undo and Redo also restore the language the editor
 is not showing. Search sees both versions immediately. Save again to write them.
 Opening a changed map before saving reads its draft. If that map was closed

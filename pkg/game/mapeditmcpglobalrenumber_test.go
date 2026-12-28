@@ -215,7 +215,12 @@ func TestRenumberGlobalRefusesAMapOpenInAnotherTab(t *testing.T) {
 func TestRenumberGlobalMovesTheHandoutCondition(t *testing.T) {
 	first := string(synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "first", Type7Payload: make([]byte, 12)}))
 	towns := "[[shop]]\ntown = 1\nchapter = 30\nmission = 32\nwhen = [{ global = 3, cmp = 4, value = 2 }]\n"
-	e, s, _ := handoutEditFixture(t, "english", towns, append(slices.Clone(fameFiles), [2]string{"maps/first.alm", first})...)
+	fameTalk := "# fame talk\n[[node]]\nid = 1\nen = \"Need 3\" # global 3\n\n[[reply]]\nen = \"Go\"\nwhen = [\n  # check fame\n  { global = 3, value = 3, cmp = 4 },\n]\nset = [{ value = 3, global = 3 }]\n"
+	plainTalk := "# plain talk\n[[node]]\nid = 1\nen = \"Hello\"\n\n[[reply]]\nen = \"Bye\"\n"
+	e, s, _ := handoutEditFixture(t, "english", towns, append(slices.Clone(fameFiles),
+		[2]string{"maps/first.alm", first},
+		[2]string{mod.ModDialogs + "/fame.toml", fameTalk},
+		[2]string{mod.ModDialogs + "/plain.toml", plainTalk})...)
 	if _, err := s.SetWorkspaceField("handout", "select", rowPick(town.OfferKey{Table: town.SchoolTable, Town: 1, Chapter: 30, Topic: 32})); err != nil {
 		t.Fatal(err)
 	}
@@ -224,8 +229,15 @@ func TestRenumberGlobalMovesTheHandoutCondition(t *testing.T) {
 	report := commandReport(t, must("renumber", map[string]any{"kind": "global", "from": 3, "to": 9}))
 	s = formHost(e)
 	i := slices.IndexFunc(s.workspace.Project.Towns, func(r mod.OfferRecord) bool { return r.Table == town.SchoolTable })
-	if offers, _ := report["offers"].([]any); len(offers) != 2 || i < 0 || s.workspace.Project.Towns[i].Row.Global().ID != 9 {
+	if offers, _ := report["offers"].([]any); len(offers) != 3 || i < 0 || s.workspace.Project.Towns[i].Row.Global().ID != 9 {
 		t.Fatalf("renumber answers %v and leaves the hand-out rows %+v", report, s.workspace.Project.Towns)
+	}
+	wantTalk := strings.ReplaceAll(fameTalk, "global = 3", "global = 9")
+	if got := string(s.workspace.Project.Files[mod.ModDialogs+"/fame.toml"]); got != wantTalk {
+		t.Fatalf("fame talk:\n%s\nwant:\n%s", got, wantTalk)
+	}
+	if _, drafted := s.workspace.Project.Files[mod.ModDialogs+"/plain.toml"]; drafted {
+		t.Fatalf("untouched talk was drafted")
 	}
 	// The row that states its global in when moves too, and no row is left
 	// at the old number for the check to refuse.

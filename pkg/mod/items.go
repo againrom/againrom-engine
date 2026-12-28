@@ -410,18 +410,25 @@ func layStrings(rel string, source []byte, want Strings) ([]byte, error) {
 			lines[p.line-1] = bom
 		}
 	}
-	out := strings.Join(lines, "")
+	nl := lineEnd(source)
+	split := len(lines)
+	if len(tables[0].pairs) != 0 {
+		split = lastOwnLine(lines, 0, len(lines))
+	}
+	var out strings.Builder
+	out.WriteString(strings.Join(lines[:split], ""))
 	for _, k := range added {
-		if out != "" && !strings.HasSuffix(out, "\n") {
-			out += "\n"
+		if s := out.String(); s != "" && s != string(utf8BOM) && !strings.HasSuffix(s, "\n") {
+			out.WriteString(nl)
 		}
-		row, err := pair(k, want[k], "\n")
+		row, err := pair(k, want[k], nl)
 		if err != nil {
 			return nil, atRow(rel, 0, err)
 		}
-		out += row
+		out.WriteString(row)
 	}
-	return []byte(out), nil
+	out.WriteString(strings.Join(lines[split:], ""))
+	return []byte(out.String()), nil
 }
 
 // fileError turns a parser error of the form "line N: message" into one that

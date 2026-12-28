@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"againrom/pkg/town"
 )
 
 func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
@@ -208,5 +210,344 @@ func TestRowWriterReordersTheFirstRecordOfAFileWithAByteOrderMark(t *testing.T) 
 	back, err := ParseMissions("m", MissionsFile, out, nil, "en")
 	if err != nil || back.Missions[0].Key != "second" {
 		t.Fatalf("reorder: %v", err)
+	}
+}
+
+func TestAuthorCommentsSurviveRowAndDialogueEdits(t *testing.T) {
+	for _, tc := range []struct {
+		name, nl string
+	}{{"LF", "\n"}, {"CRLF", "\r\n"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			nl := tc.nl
+			join := func(lines ...string) string {
+				return strings.Join(lines, nl) + nl
+			}
+			src := join(
+				"# first mission",
+				"[[mission]]",
+				`key     = "first"`,
+				"number  = 25",
+				`map     = "first.alm"`,
+				"after   = 20",
+				`party   = "npc22"`,
+				"gold    = 50 # purse",
+				"",
+				"# between missions",
+				"[[mission]]",
+				`key     = "second"`,
+				"number  = 27",
+				`map     = "second.alm"`,
+				"after   = 25",
+				`party   = "npc24"`,
+				"",
+				"# end of file",
+			)
+			d, err := ParseMissions("m", MissionsFile, []byte(src), nil, "en")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := WriteMissions([]byte(src), d.Missions, d.Missions); err != nil || string(got) != src {
+				t.Fatalf("no-op: %v\n%q\nwant\n%q", err, got, src)
+			}
+
+			edited := []Mission{CloneMission(d.Missions[0]), CloneMission(d.Missions[1])}
+			edited[0].Gold = 75
+			edited[0].Passage = PassageBrief
+			edited[1].Gold = 10
+			got, err := WriteMissions([]byte(src), d.Missions, edited)
+			wantEdited := join(
+				"# first mission",
+				"[[mission]]",
+				`key     = "first"`,
+				"number  = 25",
+				`map     = "first.alm"`,
+				"after   = 20",
+				`party   = "npc22"`,
+				"gold    = 75 # purse",
+				`passage = "brief"`,
+				"",
+				"# between missions",
+				"[[mission]]",
+				`key     = "second"`,
+				"number  = 27",
+				`map     = "second.alm"`,
+				"after   = 25",
+				`party   = "npc24"`,
+				"gold = 10",
+				"",
+				"# end of file",
+			)
+			if err != nil || string(got) != wantEdited {
+				t.Fatalf("edit+add keys: %v\n%q\nwant\n%q", err, got, wantEdited)
+			}
+			if back, err := WriteMissions(got, edited, d.Missions); err != nil || string(back) != src {
+				t.Fatalf("undo keys: %v\n%q\nwant\n%q", err, back, src)
+			}
+
+			mid := Mission{Kind: MissionGuest, Key: "mid", Number: 26, Map: "mid.alm", After: 21, Party: []GuestMember{{Character: "npc23"}}}
+			withMid := []Mission{d.Missions[0], mid, d.Missions[1]}
+			got, err = WriteMissions([]byte(src), d.Missions, withMid)
+			wantMid := join(
+				"# first mission",
+				"[[mission]]",
+				`key     = "first"`,
+				"number  = 25",
+				`map     = "first.alm"`,
+				"after   = 20",
+				`party   = "npc22"`,
+				"gold    = 50 # purse",
+				"[[mission]]",
+				`key     = "mid"`,
+				"number  = 26",
+				`map     = "mid.alm"`,
+				"after   = 21",
+				`party = "npc23"`,
+				"",
+				"# between missions",
+				"[[mission]]",
+				`key     = "second"`,
+				"number  = 27",
+				`map     = "second.alm"`,
+				"after   = 25",
+				`party   = "npc24"`,
+				"",
+				"# end of file",
+			)
+			if err != nil || string(got) != wantMid {
+				t.Fatalf("insert between: %v\n%q\nwant\n%q", err, got, wantMid)
+			}
+			if back, err := WriteMissions(got, withMid, d.Missions); err != nil || string(back) != src {
+				t.Fatalf("undo insert between: %v\n%q\nwant\n%q", err, back, src)
+			}
+
+			extra := Mission{Kind: MissionGuest, Key: "third", Number: 28, Map: "third.alm", After: 27, Party: []GuestMember{{Character: "npc25"}}}
+			withExtra := []Mission{d.Missions[0], d.Missions[1], extra}
+			got, err = WriteMissions([]byte(src), d.Missions, withExtra)
+			wantExtra := join(
+				"# first mission",
+				"[[mission]]",
+				`key     = "first"`,
+				"number  = 25",
+				`map     = "first.alm"`,
+				"after   = 20",
+				`party   = "npc22"`,
+				"gold    = 50 # purse",
+				"",
+				"# between missions",
+				"[[mission]]",
+				`key     = "second"`,
+				"number  = 27",
+				`map     = "second.alm"`,
+				"after   = 25",
+				`party   = "npc24"`,
+				"[[mission]]",
+				`key     = "third"`,
+				"number  = 28",
+				`map     = "third.alm"`,
+				"after   = 27",
+				`party = "npc25"`,
+				"",
+				"# end of file",
+			)
+			if err != nil || string(got) != wantExtra {
+				t.Fatalf("append: %v\n%q\nwant\n%q", err, got, wantExtra)
+			}
+			if back, err := WriteMissions(got, withExtra, d.Missions); err != nil || string(back) != src {
+				t.Fatalf("undo append: %v\n%q\nwant\n%q", err, back, src)
+			}
+
+			got, err = WriteMissions([]byte(src), d.Missions, []Mission{d.Missions[0], extra})
+			wantReplaceLast := join(
+				"# first mission",
+				"[[mission]]",
+				`key     = "first"`,
+				"number  = 25",
+				`map     = "first.alm"`,
+				"after   = 20",
+				`party   = "npc22"`,
+				"gold    = 50 # purse",
+				"",
+				"# between missions",
+				"[[mission]]",
+				`key     = "third"`,
+				"number  = 28",
+				`map     = "third.alm"`,
+				"after   = 27",
+				`party = "npc25"`,
+				"",
+				"# end of file",
+			)
+			if err != nil || string(got) != wantReplaceLast {
+				t.Fatalf("delete last + append: %v\n%q\nwant\n%q", err, got, wantReplaceLast)
+			}
+
+			talk := join(
+				"# intro node",
+				"[[node]]",
+				"id = 1 # start",
+				`en = "Bring 3 coins" # global 3`,
+				"",
+				"# offer reply",
+				"[[reply]]",
+				`en = "Here are 3"`,
+				"once = true",
+				"mark = 12 # once mark",
+				"when = [ # conditions",
+				"  # fame at least 3",
+				"  { global = 3, value = 3, cmp = 4 }, # keep value 3",
+				"  { global = 3, value = 2 }, # default cmp",
+				"  { hero = 'mage' }, # single-quoted",
+				"  { won = 32 }, # mission 32",
+				"]",
+				"set = [",
+				"  { value = 3, global = 3 }, # keep order and value",
+				"]",
+			)
+			dlg, err := ParseDialogue("talk.toml", []byte(talk))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if same, err := WriteDialogue(dlg, []byte(talk)); err != nil || string(same) != talk {
+				t.Fatalf("dialogue no-op: %v\n%q\nwant\n%q", err, same, talk)
+			}
+			dlg.Nodes[0].Replies[0].Mark = 45
+			dlg.Nodes[0].Replies[0].When[0].Offer.Global.ID = 9
+			dlg.Nodes[0].Replies[0].When[1].Offer.Global.ID = 9
+			dlg.Nodes[0].Replies[0].When[3].Offer.Won = 34
+			dlg.Nodes[0].Replies[0].Set[0].ID = 9
+			gotTalk, err := WriteDialogue(dlg, []byte(talk))
+			wantTalk := join(
+				"# intro node",
+				"[[node]]",
+				"id = 1 # start",
+				`en = "Bring 3 coins" # global 3`,
+				"",
+				"# offer reply",
+				"[[reply]]",
+				`en = "Here are 3"`,
+				"once = true",
+				"mark = 45 # once mark",
+				"when = [ # conditions",
+				"  # fame at least 3",
+				"  { global = 9, value = 3, cmp = 4 }, # keep value 3",
+				"  { global = 9, value = 2 }, # default cmp",
+				"  { hero = 'mage' }, # single-quoted",
+				"  { won = 34 }, # mission 32",
+				"]",
+				"set = [",
+				"  { value = 3, global = 9 }, # keep order and value",
+				"]",
+			)
+			if err != nil || string(gotTalk) != wantTalk {
+				t.Fatalf("dialogue: %v\n%q\nwant\n%q", err, gotTalk, wantTalk)
+			}
+
+			offerSrc := join(
+				"# offers",
+				"[[shop]]",
+				"town = 1",
+				"chapter = 30",
+				"mission = 32",
+				"when = [ # conditions",
+				"  # fame at least 3",
+				"  { global = 3, value = 3, cmp = 4 }, # keep value 3",
+				"  { won = 31 },",
+				"]",
+			)
+			_, offers, err := ParseTowns("m", TownsFile, []byte(offerSrc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			afterOffers := append([]OfferRecord(nil), offers...)
+			afterOffers[0].Row.When = append([]town.OfferCondition(nil), offers[0].Row.When...)
+			afterOffers[0].Row.When[0].Global.ID = 9
+			gotOffers, err := WriteOfferRows([]byte(offerSrc), offers, afterOffers)
+			wantOffers := strings.Replace(offerSrc, "global = 3", "global = 9", 1)
+			if err != nil || string(gotOffers) != wantOffers {
+				t.Fatalf("offer when: %v\n%q\nwant\n%q", err, gotOffers, wantOffers)
+			}
+
+			manTable := join(
+				"# head",
+				`id = "sample"`,
+				`title = "Sample" # name`,
+				"",
+				"# extra section",
+				"[extra]",
+				"x = 1",
+			)
+			gotMan, err := WriteManifest([]byte(manTable), map[string]any{"version": "1"})
+			wantManTable := join(
+				"# head",
+				`id = "sample"`,
+				`title = "Sample" # name`,
+				`version = "1"`,
+				"",
+				"# extra section",
+				"[extra]",
+				"x = 1",
+			)
+			if err != nil || string(gotMan) != wantManTable {
+				t.Fatalf("manifest table: %v\n%q\nwant\n%q", err, gotMan, wantManTable)
+			}
+
+			manEOF := join(
+				`id = "sample"`,
+				`title = "Sample"`,
+				"",
+				"# end of manifest",
+			)
+			gotManEOF, err := WriteManifest([]byte(manEOF), map[string]any{"version": "1"})
+			wantManEOF := join(
+				`id = "sample"`,
+				`title = "Sample"`,
+				`version = "1"`,
+				"",
+				"# end of manifest",
+			)
+			if err != nil || string(gotManEOF) != wantManEOF {
+				t.Fatalf("manifest eof: %v\n%q\nwant\n%q", err, gotManEOF, wantManEOF)
+			}
+
+			strSrc := join(
+				"# strings head",
+				`"a" = "First" # keep`,
+				"",
+				"# end of strings",
+			)
+			rel := StringsFile("en")
+			gotStr, err := writeStrings(rel, []byte(strSrc), Data{Strings: map[string]Strings{"en": {"a": "First", "b": "Second"}}})
+			wantStr := join(
+				"# strings head",
+				`"a" = "First" # keep`,
+				`"b" = "Second"`,
+				"",
+				"# end of strings",
+			)
+			if err != nil || string(gotStr) != wantStr {
+				t.Fatalf("strings add: %v\n%q\nwant\n%q", err, gotStr, wantStr)
+			}
+			if backStr, err := writeStrings(rel, gotStr, Data{Strings: map[string]Strings{"en": {"a": "First"}}}); err != nil || string(backStr) != strSrc {
+				t.Fatalf("strings undo: %v\n%q\nwant\n%q", err, backStr, strSrc)
+			}
+
+			creatureSrc := join(
+				"# creatures",
+				"[[creature]]",
+				`key = "orc"`,
+				`class = { Width = 2 } # size`,
+			)
+			creatures, err := ParseCreatures("m", CreaturesFile, []byte(creatureSrc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			creatures.Creatures[0].Class = append(creatures.Creatures[0].Class, CreatureClassKey{Name: "Height", Int: 0})
+			ck, _ := WrittenKind(CreaturesFile)
+			gotCreature, err := ck.Write(CreaturesFile, []byte(creatureSrc), Data{Creatures: creatures})
+			wantCreature := strings.Replace(creatureSrc, "{ Width = 2 }", "{ Width = 2, Height = 0 }", 1)
+			if err != nil || string(gotCreature) != wantCreature {
+				t.Fatalf("creature zero key: %v\n%q\nwant\n%q", err, gotCreature, wantCreature)
+			}
+		})
 	}
 }

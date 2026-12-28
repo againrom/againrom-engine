@@ -72,7 +72,7 @@ func TestOfferRowsKeepTheSourceAndChangeOnlyTheEditedValues(t *testing.T) {
 			r[0] = OfferRecordOf(town.TavernTable, r[0].Row, true)
 			r[0].Source = before[0].Source
 			return r
-		}, "npc = 22\n\noff = true\n"},
+		}, "npc = 22\noff = true\n\n"},
 		{"remove", func(r []OfferRecord) []OfferRecord { return r[:1] }, "# the first talk\n\n"},
 		{"add", func(r []OfferRecord) []OfferRecord {
 			row := town.ChapterOffer(1, 40, 0, 41)
