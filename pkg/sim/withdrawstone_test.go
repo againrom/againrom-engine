@@ -32,7 +32,9 @@ func TestStoneCurseDoesNotExemptTheSecondGamesFleeTest(t *testing.T) {
 				w.spells = []SpellRule{secondCurse()}
 				curse = 18
 			}
-			w.attached = []ActiveEffect{{Target: 1, Spell: curse, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 9000}}
+			// The curse outlives the hold assertion and then expires on its
+			// own timer.
+			w.attached = []ActiveEffect{{Target: 1, Spell: curse, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 24}}
 			regWithdrawalPass(w, nil)
 			if got := fled(w); got != tc.want {
 				t.Fatalf("petrified unit stored a flee walk = %t, want %t", got, tc.want)
@@ -42,6 +44,23 @@ func TestStoneCurseDoesNotExemptTheSecondGamesFleeTest(t *testing.T) {
 				engRun(w, 2)
 				if e := w.entities[0]; e.X != x || e.Y != y {
 					t.Fatalf("petrified unit walked to (%d,%d)", e.X, e.Y)
+				}
+			}
+			for w.stoneCursed(0) {
+				Step(w, nil)
+			}
+			if tc.second {
+				for i := 0; i < scriptCycle && w.entities[0].X > 17; i++ {
+					Step(w, nil)
+				}
+				e := w.entities[0]
+				if e.X != 17 || e.Y != 20 {
+					t.Fatalf("after the curse the unit stands at (%d,%d), want the far side (17,20)", e.X, e.Y)
+				}
+			} else {
+				regWithdrawalPass(w, nil)
+				if !fled(w) {
+					t.Fatalf("after the curse the next withdrawal pass stored no flee walk")
 				}
 			}
 		})
