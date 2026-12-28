@@ -68,6 +68,9 @@ func Pack(dir string) (Manifest, []byte, error) {
 		if err != nil {
 			return bad("packread", "%v", err)
 		}
+		if namefold.ModTree(rel) == namefold.ModTree(ManifestName) {
+			b = SharedManifest(b)
+		}
 		entries = append(entries, res.WriteEntry{Path: rel, Data: b})
 		return nil
 	})

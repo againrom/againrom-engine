@@ -69,6 +69,28 @@ func WriteManifest(source []byte, values map[string]any) ([]byte, error) {
 	})
 }
 
+// SharedManifest is source as a mod.toml is given to others: the whole line
+// of the top-level second-game key removed, every other byte kept. A source
+// without that key, or one that does not parse, comes back unchanged.
+func SharedManifest(source []byte) []byte {
+	tables, err := parseTOMLWith(source, tomlOptions{})
+	if err != nil {
+		return source
+	}
+	for _, p := range tables[0].pairs {
+		if p.key != SecondGameKey {
+			continue
+		}
+		lines := strings.SplitAfter(string(bytes.TrimPrefix(source, utf8BOM)), "\n")
+		out := []byte(strings.Join(slices.Concat(lines[:p.line-1], lines[p.last:]), ""))
+		if bytes.HasPrefix(source, utf8BOM) {
+			out = append(slices.Clone(utf8BOM), out...)
+		}
+		return out
+	}
+	return source
+}
+
 // manifestValues is the top-level pairs of a mod.toml, each key with its
 // value as the file writes it.
 func manifestValues(data []byte) (map[string]string, error) {

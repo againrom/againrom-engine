@@ -1,11 +1,16 @@
 package modrt
 
 import (
+	"bytes"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
+	"againrom/pkg/formats/res"
 	"againrom/pkg/mod"
 )
 
@@ -99,5 +104,146 @@ func TestPackedModRunsAsItsFolder(t *testing.T) {
 		if err != nil || plain.Rules.SkillCap() == got.Rules.SkillCap() || plain.Set.Digest() == got.Set.Digest() {
 			t.Fatalf("%s: the setting changes nothing: %v", base, err)
 		}
+	}
+}
+
+// keptLineRes is the mod folder dir packed with its mod.toml stored as it is:
+// the RES an older packing wrote.
+func keptLineRes(t *testing.T, dir string) []byte {
+	t.Helper()
+	tree, err := mod.OpenTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []res.WriteEntry
+	err = tree.WalkVisible(func(rel string, d fs.DirEntry) error {
+		if d.IsDir() {
+			return nil
+		}
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+		if err != nil {
+			return err
+		}
+		entries = append(entries, res.WriteEntry{Path: rel, Data: b})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := res.Write(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// A packed mod's mod.toml carries neither the second-game key nor the path of
+// the author's machine, while the folder's mod.toml keeps it, and the folder
+// and the packed file give one ContentDigest. A save whose entry holds the
+// digest that covered the line names no difference from the set Load answers
+// for the folder and for a packed mod that still holds the line: their entries
+// carry that digest in DigestWithPath. The newly packed mod holds no line, so
+// its entry carries the shared digest alone.
+func TestPackedModLeavesSecondGameOut(t *testing.T) {
+	const (
+		id      = "second-fix"
+		install = "C:/Users/author/rom2"
+		base    = "rom1-en"
+	)
+	files := maps.Clone(packedFixture)
+	files[mod.ManifestName] = "id = \"" + id + "\"\ntitle = \"Second\"\nversion = \"1.0\"\n" + mod.SecondGameKey + " = \"" + install + "\"\n"
+	entry := makeMods(t, map[string]map[string]string{id: files})
+	dir := entry[0].Dir
+	before, err := os.ReadFile(filepath.Join(dir, mod.ManifestName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, b, err := mod.Pack(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modsDir := t.TempDir()
+	packedFile := filepath.Join(modsDir, mod.PackedName(m.ID))
+	if err := os.WriteFile(packedFile, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	packedTree, err := mod.OpenTree(packedFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packedManifest, err := packedTree.ReadFile(mod.ManifestName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(packedManifest), mod.SecondGameKey) || strings.Contains(string(packedManifest), install) {
+		t.Fatalf("the packed mod.toml keeps the install path:\n%s", packedManifest)
+	}
+	after, err := os.ReadFile(filepath.Join(dir, mod.ManifestName))
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("the folder's mod.toml changed: %q %v", after, err)
+	}
+	want, err := mod.ContentDigest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if have, err := mod.ContentDigest(packedFile); err != nil || have != want {
+		t.Fatalf("packed digest %q (%v), folder %q", have, err, want)
+	}
+	folderTree, err := mod.OpenTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldDigest, err := folderTree.Draft().Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if oldDigest == want {
+		t.Fatal("the digest that covered second-game equals the shared digest")
+	}
+	oldDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(oldDir, mod.PackedName(id)), keptLineRes(t, dir), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldPacked, err := mod.Resolve(oldDir, []string{id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	packed, err := mod.Resolve(modsDir, []string{id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sets := map[string]mod.Set{}
+	for name, mods := range map[string][]mod.Entry{"folder": entry, "packed": packed, "old packed": oldPacked} {
+		r, err := Load(mods, base, nil, Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		// The mod changes state, so the set holds it in the comparison.
+		if len(r.Set.Marked().Mods) != 1 || r.Set.Mods[0].Digest != want {
+			t.Fatalf("%s: the set holds %+v", name, r.Set.Mods)
+		}
+		sets[name] = r.Set
+	}
+	// saved is active's set as an older save records it, with digest in place
+	// of the entry's Digest.
+	saved := func(active mod.Set, digest string) mod.Set {
+		e := active.Mods[0]
+		return mod.Set{Base: active.Base, Mods: []mod.SetEntry{{ID: e.ID, Version: e.Version, Digest: digest, Settings: e.Settings}}}
+	}
+	for _, name := range []string{"folder", "old packed"} {
+		if d := mod.Compare(saved(sets[name], oldDigest), sets[name]); len(d) != 0 {
+			t.Fatalf("%s: a save with the digest that covered second-game differs: %v", name, d)
+		}
+	}
+	// The newly packed mod's manifest holds no line, so its entry carries the
+	// shared digest alone and a save of it records that digest.
+	if sets["packed"].Mods[0].DigestWithPath != "" {
+		t.Fatalf("packed: the entry keeps a digest with the line: %q", sets["packed"].Mods[0].DigestWithPath)
+	}
+	if d := mod.Compare(saved(sets["packed"], want), sets["packed"]); len(d) != 0 {
+		t.Fatalf("packed: a save with the shared digest differs: %v", d)
+	}
+	if d := mod.Compare(saved(sets["packed"], oldDigest), sets["packed"]); len(d) != 1 || d[0].Kind != mod.DifferenceFiles {
+		t.Fatalf("packed: a save with the digest that covered second-game should differ in files alone: %v", d)
 	}
 }

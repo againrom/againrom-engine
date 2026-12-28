@@ -28,10 +28,14 @@ const SetFormat = 1
 
 // SetEntry is one mod of a mod set.
 type SetEntry struct {
-	ID       string
-	Version  string
-	Digest   string // ContentDigest and API 2 scripts
-	Settings []SettingValue
+	ID      string
+	Version string
+	Digest  string // ContentDigest and API 2 scripts
+	// DigestWithPath is the digest of the same files with the manifest's
+	// second-game line kept; empty when there is none or when it equals
+	// Digest. It is not part of the set's canonical form.
+	DigestWithPath string
+	Settings       []SettingValue
 	// StateFree reports that the mod holds no state kind, sets no rule
 	// and serves no install text file, so it
 	// carries pictures and sounds at most. It
@@ -69,6 +73,9 @@ func (m *SetEntry) IncludeScripts(files []ScriptFile) {
 		return hex.EncodeToString(h.Sum(nil))
 	}
 	m.Digest, m.Rest = include(m.Digest), include(m.Rest)
+	if m.DigestWithPath != "" {
+		m.DigestWithPath = include(m.DigestWithPath)
+	}
 }
 
 // NoRest is the Rest of a mod that does nothing but add materials.
@@ -292,7 +299,7 @@ func Compare(want, have Set) []Difference {
 		}
 		if h.Version != m.Version {
 			out = append(out, Difference{Kind: DifferenceVersion, Mod: m.ID, Saved: m.Version, Current: h.Version})
-		} else if h.Digest != m.Digest {
+		} else if h.Digest != m.Digest && h.DigestWithPath != m.Digest {
 			out = append(out, Difference{Kind: DifferenceFiles, Mod: m.ID, Saved: m.Version, Current: h.Version})
 		}
 		hs := map[string]string{}

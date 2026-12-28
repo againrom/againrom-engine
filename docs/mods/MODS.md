@@ -2590,8 +2590,9 @@ game's folder** with **Choose folder** or, when offered, **Take the
 starter's install**. The latter selects the first valid install of the
 other game in the starter's list. The button requires a valid folder.
 The editor records the folder in `mod.toml` as `second-game`. Packing
-includes that file, so clear the field before sharing to omit the local
-path. The copied pictures still work.
+leaves that line out of the packed `mod.toml`, and the field is no part of
+the mod's digest; the author's own `mod.toml` keeps it. The copied pictures
+still work.
 
 For a spell this game lacks the same button brings the spell itself; see
 Spells of the other game. **Take the spell out of the mod** removes it.

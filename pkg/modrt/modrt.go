@@ -208,7 +208,17 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, fmt.Errorf("mod %q: %w", id, err)
 		}
-		entry := mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps,
+		// A manifest naming the other game's folder keeps the digest that
+		// covered that line, so saves made under it still match.
+		withPath := ""
+		if m.Manifest.SecondGame != "" {
+			if v, err := tree.Draft().Digest(); err != nil {
+				return Result{}, fmt.Errorf("mod %q: %w", id, err)
+			} else if v != digest {
+				withPath = v
+			}
+		}
+		entry := mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, DigestWithPath: withPath, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps,
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)

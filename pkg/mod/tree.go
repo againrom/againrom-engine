@@ -645,7 +645,8 @@ func (d *packedDir) ReadDir(n int) ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// digest is ContentDigest of the tree, read from its files.
+// digest is ContentDigest of the tree, read from its files. The manifest is
+// read as it is given to others, except in a draft tree.
 func (t Tree) digest() (string, error) {
 	paths, err := t.Files()
 	if err != nil {
@@ -656,6 +657,9 @@ func (t Tree) digest() (string, error) {
 		data, err := t.ReadFile(p)
 		if err != nil {
 			return "", err
+		}
+		if !t.draft && namefold.ModTree(p) == namefold.ModTree(ManifestName) {
+			data = SharedManifest(data)
 		}
 		hashFile(h, p, data)
 	}
