@@ -261,6 +261,9 @@ func (t *townScreen) Choose(i int) ui.TownAction {
 	if t.campaignTown().talking() && t.hostRules().Talk == town.TalkBuilding {
 		return t.AdvanceTownDialogue()
 	}
+	if c := t.state(); c != nil && c.innShown != nil && c.staleInnSeats(c.pageOptions()) {
+		return ui.TownAction{}
+	}
 	d := t.townDescription()
 	if d == nil {
 		return t.chooseFallback(i)

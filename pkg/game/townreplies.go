@@ -27,7 +27,44 @@ func (t *townScreen) newTownWalk(book *townBook, modID string, pages []mod.Dialo
 		return t.campaignTown().stageState().holds(replyCondition(c, modID, book.member))
 	}
 	w.spent = func(mod.DialogueReply) bool { return false }
+	type counter struct {
+		gate town.OfferGlobal
+		best int64
+	}
+	var counters []counter
+	for _, page := range pages {
+		for _, reply := range page.Replies {
+			for _, c := range reply.When {
+				if g := replyCondition(c, modID, book.member).Global; g.Set() {
+					counters = append(counters, counter{g, 1 << 32})
+				}
+			}
+		}
+	}
+	// A repeated step must come closer to a locked reply than before.
+	// Resetting a counter cannot keep the loop alive.
+	closer := func(r mod.DialogueReply, record bool) bool {
+		values := book.globalsOver(t.sess.Town.globals)
+		for i, c := range counters {
+			g := c.gate
+			if !slices.ContainsFunc(r.Set, func(set mod.DialogueGlobal) bool { return set.ID == g.ID }) {
+				continue
+			}
+			v := values.value(modID, g.ID)
+			d := int64(max(v, g.Value)) - int64(min(v, g.Value))
+			if record {
+				counters[i].best = min(c.best, d)
+			} else if d < c.best && !values.holds(g) {
+				return true
+			}
+		}
+		return false
+	}
+	w.progress = func(r mod.DialogueReply) bool { return closer(r, false) }
 	w.chosen = func(r mod.DialogueReply) {
+		if len(r.Set) > 0 {
+			closer(r, true)
+		}
 		for _, g := range r.Set {
 			t.sess.Town.changeGlobal(book, modID, g)
 		}

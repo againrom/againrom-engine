@@ -28,7 +28,7 @@ func (c Campaign) chapter(n int) Chapter {
 		return ch
 	}
 	ch.InnNPC, ch.Inn, ch.Shop, ch.School = nil, nil, nil, nil
-	for _, o := range innOffers(rows, innState{every: true, stage: n}) {
+	for _, o := range innOffers(rows, stageCensus(n)) {
 		switch o.place {
 		case town.PlaceShop:
 			ch.Shop = append(ch.Shop, o.topic)
@@ -59,7 +59,7 @@ func (t *Town) chapterRow(n int, b TownBuilding, npc, mission int) (town.OfferRo
 // several tavern rows in the chapter answers the row of mission, else its
 // first.
 func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int, prefer func(next, held town.OfferRow) bool) (town.OfferRow, bool) {
-	at := innState{every: true, stage: n}
+	at := stageCensus(n)
 	var chosen town.OfferRow
 	found, exact := false, false
 	for _, r := range rows {
@@ -175,18 +175,8 @@ func (t *Town) campaign() Campaign {
 	return t.camp.forHero(t.audience().hero)
 }
 
-// offerAudience is the party's answer to a row's conditions: the starting
-// hero, and whether a character's registry key stands in the party, or in
-// the registry of met characters (the party and the waiting records).
 func (s *CampaignSession) offerAudience() *offerAudience {
-	return &offerAudience{hero: s.startingHero(), holds: func(key, in string) bool {
-		if in == town.CompanionMet {
-			_, ok := s.Town.metMember(key, s.Carried)
-			return ok
-		}
-		_, ok := partyMember(key, s.Carried)
-		return ok
-	}}
+	return &offerAudience{hero: s.startingHero(), campaign: s}
 }
 
 func (b *townBook) offerTable() town.OfferTable {
@@ -504,7 +494,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 // companion join j waits for, naming the last that names it.
 func checkJoinTalk(j mod.CompanionJoin, d mod.TownData, modID string, table town.OfferTable, rows []town.OfferRow) error {
 	talks := func(k town.OfferKey) bool { return k.Table == table && k.Chapter == j.Chapter && k.NPC == j.Talk }
-	at := innState{every: true, stage: j.Chapter}
+	at := stageCensus(j.Chapter)
 	if j.Building != mod.BuildingTavern || slices.ContainsFunc(rows, func(r town.OfferRow) bool {
 		return r.Place == "" && r.NPC == j.Talk && at.admits(r)
 	}) {

@@ -165,8 +165,7 @@ type Town struct {
 	available map[int]bool
 
 	// audience answers the companion and hero conditions of the rows the
-	// town offers, from the session's party (CampaignSession.bindAudience);
-	// nil admits them.
+	// town offers, from the session's party (CampaignSession.bindAudience).
 	audience func() *offerAudience
 
 	// mercPermanent is the campaign's permanent mercenary list of a town
@@ -886,7 +885,7 @@ func (t *Town) seatOnce(offers []TownOffer, heard []int) []TownOffer {
 	// states an order; the scenario's pairs state none.
 	ordered := map[int]bool{}
 	rows, _ := t.camp.Towns.tavernRows()
-	at := innState{every: true, stage: n}
+	at := stageCensus(n)
 	for _, r := range rows {
 		if r.Place == "" && r.Order != 0 && at.admits(r) {
 			ordered[r.NPC] = true

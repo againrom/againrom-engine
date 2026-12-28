@@ -15,6 +15,7 @@ import (
 // R2-ENGINE-221). Kinds 0 and 3 are talks, 1 and 2 hires. A squad hire
 // also carries its size, capacity and price and whether the purse affords it.
 type innOffer struct {
+	live                   *town.OfferRow
 	kind, topic, npc       int
 	place                  string
 	high                   bool
@@ -23,6 +24,8 @@ type innOffer struct {
 }
 
 func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == town.OfferMission }
+
+func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 
 // innState is the campaign state an offer list is admitted over: the town
 // the party stands in (every admits the rows of every town), the stage, the
@@ -38,7 +41,9 @@ type innState struct {
 	stage   int
 	won     func(mission int) bool
 	globals *globalReader
-	// audience answers companion and hero conditions; nil admits them.
+	// A census and the entry list defer companion and global checks.
+	deferLive bool
+
 	audience *offerAudience
 	bank     *[innBankSlots]int32
 	hire     *hireProfile
@@ -46,15 +51,31 @@ type innState struct {
 	table    *mapload.Table
 }
 
-// offerAudience answers a row's companion and hero conditions: holds
-// whether the character of key stands in the party or among the met
-// characters (in), nil admitting every companion, and hero is the starting
-// hero, the one hero every hero condition of either game is tested on: the
-// party's in the first game (CampaignSession.offerAudience), the bank's
-// hero slots in the second (secondCampaign.offerState).
+// offerAudience reads the starting hero from the party or the bank and
+// companions from the campaign in both games.
 type offerAudience struct {
-	holds func(key, in string) bool
-	hero  herokind.Kind
+	campaign *CampaignSession
+	hero     herokind.Kind
+}
+
+func stageCensus(stage int) innState {
+	return innState{every: true, stage: stage, deferLive: true}
+}
+
+func liveOfferCondition(c town.OfferCondition) bool {
+	return c.Companion != "" || c.Global.Set()
+}
+
+// A talk can change the party and mod globals within a visit.
+func (o innOffer) availableTo(s innState) bool {
+	if o.live != nil {
+		for _, c := range o.live.When {
+			if liveOfferCondition(c) && !s.holds(c) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // heroSets are the starting heroes each hero word of a condition admits.
@@ -63,11 +84,14 @@ var heroSets = map[string]herokind.Set{
 	town.HeroMale: herokind.Named("", herokind.Male), town.HeroFemale: herokind.Named("", herokind.Female),
 }
 
-// holds is the one test of a row's condition over s. A won mission, a
-// global, a companion and a hero hold whatever the campaign holds when s
-// does not read that part (a stage's census); a chapter compares s's stage.
+func heroHolds(word string, hero herokind.Kind) bool {
+	return heroSets[word].Holds(hero)
+}
+
 func (s innState) holds(c town.OfferCondition) bool {
 	switch {
+	case s.deferLive && liveOfferCondition(c):
+		return true
 	case c.Won != 0:
 		return s.won == nil || s.won(c.Won)
 	case c.Global.Set():
@@ -75,9 +99,9 @@ func (s innState) holds(c town.OfferCondition) bool {
 	case c.Chapter != 0:
 		return sim.ScriptCompare(c.Cmp, int32(s.stage), int32(c.Chapter))
 	case c.Companion != "":
-		return s.audience == nil || s.audience.holds == nil || s.audience.holds(c.Member, c.In)
+		return s.audience != nil && s.audience.campaign.holdsCompanion(c.Member, c.In)
 	case c.Hero != "":
-		return s.audience == nil || heroSets[c.Hero].Holds(s.audience.hero)
+		return s.audience == nil || heroHolds(c.Hero, s.audience.hero)
 	}
 	return true
 }
@@ -124,9 +148,13 @@ func (s innState) admits(r town.OfferRow) bool {
 // hire. It changes no state.
 func innOffers(rows []town.OfferRow, s innState) []innOffer {
 	var out []innOffer
-	for _, r := range rows {
+	for i, r := range rows {
 		if s.admits(r) {
-			out = append(out, innOffer{kind: r.Kind, topic: r.Topic, npc: r.NPC, place: r.Place})
+			o := innOffer{kind: r.Kind, topic: r.Topic, npc: r.NPC, place: r.Place}
+			if slices.ContainsFunc(r.When, liveOfferCondition) {
+				o.live = &rows[i]
+			}
+			out = append(out, o)
 		}
 	}
 	if s.hire != nil {

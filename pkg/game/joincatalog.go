@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 	"againrom/pkg/vfs"
 )
 
@@ -229,6 +230,18 @@ func (c joinCatalog) townRow(chapter, id int) (base.PartyIdentity, bool) {
 func (in townInstall) holdsCompanion(chapter, npc int) bool {
 	row, ok := in.joins().townRow(chapter, npc)
 	return ok && row.Trigger == base.JoinTalkOpen && row.Chapter == chapter
+}
+
+func (s *CampaignSession) holdsCompanion(key, in string) bool {
+	if s == nil {
+		return false
+	}
+	if in == town.CompanionMet {
+		_, ok := s.Town.metMember(key, s.Carried)
+		return ok
+	}
+	_, ok := partyMember(key, s.Carried)
+	return ok
 }
 
 func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) bool {

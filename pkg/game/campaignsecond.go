@@ -115,7 +115,14 @@ func (c destinationTownCampaign) innInput(innProfile) (options, hires []innOffer
 	if s == nil {
 		return nil, nil
 	}
-	return s.pageOptions(), s.hires()
+	options = s.pageOptions()
+	if s.offers != nil {
+		if c.t.composed != nil && s.staleInnSeats(options) {
+			c.t.composed.seat = -1
+		}
+		s.innShown = options
+	}
+	return options, s.hires()
 }
 
 func (c destinationTownCampaign) bank() *secondCampaign {
@@ -141,6 +148,7 @@ func (c destinationTownCampaign) bank() *secondCampaign {
 			s.offers = b.offerRows()
 		}
 		s.globals = *b.globalsOver(tw.globals)
+		s.campaign = c.t.sess
 	}
 	return s
 }
@@ -182,7 +190,7 @@ func (c destinationTownCampaign) setRoom(name string) {
 		if r, ok := secondTownRooms[name]; ok {
 			s.room = r
 			// The page copies its options at each entry (R2-ENGINE-5838).
-			s.innBits, s.innPage = nil, nil
+			s.innBits, s.innPage, s.innShown = nil, nil, nil
 			if c.t.sess != nil && (r == secondTownShop || r == secondTownInn) {
 				c.t.sess.Town.closeSpellBook()
 			}

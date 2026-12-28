@@ -48,6 +48,7 @@ type talkWalk struct {
 	holds    func(mod.DialogueCondition) bool
 	spent    func(mod.DialogueReply) bool
 	chosen   func(mod.DialogueReply)
+	progress func(mod.DialogueReply) bool
 
 	// at is the shown node, rows its replies as shown and choice whether
 	// they take the button's place; seen are the nodes shown since the last
@@ -148,11 +149,8 @@ func (w *talkWalk) met(r mod.DialogueReply) bool {
 	return !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
 }
 
-// trapped reports replies from which, as things stand, none leads to an end
-// of the talk. A reply that changes something and was not taken yet may
-// still open one, so the talk is not given up before it. The player leaves a
-// trapped talk as he leaves a page without a choice, and it ends with no
-// answer: nothing is done and no reply is marked as taken (DIV-4998).
+// A new effect or a counter approaching a reply condition can open
+// an exit. Otherwise an inescapable talk ends without an answer (DIV-4998).
 func (w *talkWalk) trapped() bool {
 	if w == nil || len(w.rows) == 0 || w.rows[0].index < 0 {
 		return false
@@ -164,6 +162,9 @@ func (w *talkWalk) trapped() bool {
 			return false
 		}
 		fresh = fresh || !w.done[[2]int{n.ID, i}] && (len(r.Do) > 0 || len(r.Set) > 0 || r.Take)
+		if !fresh && w.progress != nil && len(r.Set) > 0 {
+			fresh = w.progress(r)
+		}
 		return true
 	})
 	return !ends && !fresh
@@ -325,7 +326,7 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	w.holds = func(c mod.DialogueCondition) bool {
 		if c.Hero != "" {
 			hero := herokind.Of(m.dialogueAudience.HeroMage, m.dialogueAudience.HeroFemale)
-			return innState{audience: &offerAudience{hero: hero}}.holds(c.OfferCondition())
+			return heroHolds(c.Hero, hero)
 		}
 		p, ok := mw.dialoguePair(c)
 		return ok && mw.world.ConditionHolds(p)

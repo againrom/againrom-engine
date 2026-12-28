@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -19,12 +20,10 @@ func (c *secondCampaign) innOptions() []innOffer {
 	return innOffers(c.offerRows(), s)
 }
 
-// offerState is the state the inn's rows are admitted over: the current
-// town, the stage, the won missions, the mod globals, the bank and the
-// audience of the starting hero the catalog's hero slots hold.
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero}}
+	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
+		globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero, campaign: c.campaign}}
 }
 
 // offerRows are the inn rows the campaign admits: the rows of the book its
@@ -100,16 +99,27 @@ func (c *secondCampaign) hires() []innOffer {
 // enterInn starts a visit of the inn page: the page's options and its copy of
 // the high bits are the campaign's again.
 func (c *secondCampaign) enterInn() {
-	c.innBits, c.innPage = nil, append([]innOffer{}, c.innOptions()...)
+	s := c.offerState()
+	s.hire, s.deferLive = &bankHires, true
+	c.innBits, c.innPage = nil, append([]innOffer{}, innOffers(c.offerRows(), s)...)
+	c.innShown = nil
 }
 
-// pageOptions are the options of the inn page: those of its entry, or the
-// campaign's before a page was entered.
+// A changed list cannot take a click addressed to its old indices.
+func (c *secondCampaign) staleInnSeats(now []innOffer) bool {
+	return c.innShown != nil && !slices.Equal(c.innShown, now) &&
+		(slices.ContainsFunc(c.innShown, innOffer.checksLiveConditions) || slices.ContainsFunc(now, innOffer.checksLiveConditions))
+}
+
 func (c *secondCampaign) pageOptions() []innOffer {
-	if c.innPage != nil {
-		return c.innPage
+	if c.innPage == nil {
+		return c.innOptions()
 	}
-	return c.innOptions()
+	if slices.ContainsFunc(c.innPage, innOffer.checksLiveConditions) {
+		s := c.offerState()
+		return slices.DeleteFunc(slices.Clone(c.innPage), func(o innOffer) bool { return !o.availableTo(s) })
+	}
+	return c.innPage
 }
 
 // innWord is the copied option an inn action on low ID npc takes: the first

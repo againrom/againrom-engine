@@ -154,17 +154,15 @@ func talkCompanionWaits(t *testing.T) {
 	}
 }
 
-// innTalkWithReplies: an inn row plays its mod's dialogue in place of the
-// town text, by the same replies.
-func innTalkWithReplies(t *testing.T) {
-	f, app, screen := secondModFront(t, 2108)
+func secondInnWithReplies(t *testing.T, rows, dialogue string, npcs ...int32) (*townScreen, *secondCampaign) {
+	t.Helper()
+	f, app, screen := secondModFront(t, npcs...)
 	dir := t.TempDir()
-	writeInnMod(t, dir, "probe", "[[inn]]\ntopic = 31\nnpc = 2108\ntalk = \"mill\"\n")
+	writeInnMod(t, dir, "probe", rows)
 	for name, s := range map[string]string{
 		"data/globals.toml": "[[global]]\nid = 1\nname = \"bell\"\n",
 		"main.star":         "def init(game, settings):\n    game.data.add(\"data/globals.toml\")\n    game.data.add(\"data/towns.toml\")\n",
-		"dialogs/mill.toml": "[[node]]\nid = 1\nen = \"The mill is lost.\"\n\n[[reply]]\nen = \"Later.\"\nset = [{ global = 1, add = 2 }]\n\n" +
-			"[[reply]]\nen = \"I will go.\"\ntake = true\n",
+		"dialogs/mill.toml": dialogue,
 	} {
 		writeFileAll(t, filepath.Join(dir, "probe", filepath.FromSlash(name)), []byte(s))
 	}
@@ -179,6 +177,13 @@ func innTalkWithReplies(t *testing.T) {
 	c := innAt(2, 30, nil)
 	f.Town.second = c
 	app.SetTown(screen)
+	return screen, c
+}
+
+func innTalkWithReplies(t *testing.T) {
+	screen, c := secondInnWithReplies(t, "[[inn]]\ntopic = 31\nnpc = 2108\ntalk = \"mill\"\n",
+		"[[node]]\nid = 1\nen = \"The mill is lost.\"\n\n[[reply]]\nen = \"Later.\"\nset = [{ global = 1, add = 2 }]\n\n"+
+			"[[reply]]\nen = \"I will go.\"\ntake = true\n", 2108)
 	mission := partyPlace{kind: placeMission, id: 31}
 	talk := func(reply int) {
 		t.Helper()
@@ -196,12 +201,198 @@ func innTalkWithReplies(t *testing.T) {
 		screen.ChooseTownReply(reply)
 	}
 	talk(1)
-	if got := f.Campaign.Value().Towns.globalsOver(f.Town.globals).value("probe", 1); got != 2 || c.has(mission) {
+	if got := screen.campaignTown().book().globalsOver(screen.sess.Town.globals).value("probe", 1); got != 2 || c.has(mission) {
 		t.Fatalf("after Later: bell %d, mission given %v", got, c.has(mission))
 	}
 	talk(2)
 	if !c.has(mission) {
 		t.Fatal("the reply that takes the mission gave none")
+	}
+}
+
+func TestSecondInnKeepsTheChosenTopicAndRechecksGlobals(t *testing.T) {
+	s, c := secondInnWithReplies(t, `[[inn]]
+topic = 31
+npc = 2108
+when = [{ global = 1, value = 0 }]
+
+[[inn]]
+topic = 10
+npc = 2108
+kind = 3
+talk = "mill"
+
+[[inn]]
+topic = 99
+npc = 4321
+when = [{ global = 1, value = 1 }]
+`, "[[node]]\nid = 1\nen = \"Ring the bell.\"\n[[reply]]\nen = \"Ring.\"\nset = [{ global = 1, value = 1 }]\n", 2108, 4321)
+	s.Choose(0)
+	c.enterInn()
+	seats, _ := s.innPageSeats()
+	topics := func(seats []innSeat) []int {
+		var got []int
+		for _, seat := range seats {
+			got = append(got, seat.word.topic)
+		}
+		return got
+	}
+	if got := topics(seats); !slices.Equal(got, []int{30, 31, 39, 10}) {
+		t.Fatalf("entry topics %v", got)
+	}
+	old := &seats[1]
+	take := s.wordTaken(innTalkRequest{word: &old.word})
+	s.composed.seat = 3
+	s.ActivateTownSquare(4)
+	first := partyPlace{kind: placeMission, id: 31}
+	if body, ok := s.dialogueBody(); !ok || !strings.Contains(body, "Ring the bell.") || !c.has(partyPlace{kind: placeMission, id: 10}) || c.has(first) {
+		t.Fatalf("second topic opened %q and gave %v", body, c.available)
+	}
+	c.bank[768] = 40
+	s.AdvanceTownDialogue()
+	current, _ := s.innPageSeats()
+	if got := topics(current); !slices.Equal(got, []int{30, 39, 10, 99}) || s.composed.seat != 2 {
+		t.Fatalf("after the reply: topics %v, selection %d", got, s.composed.seat)
+	}
+	s.innAction(s.innProfile(), old, innTalk)
+	take()
+	if c.has(first) || s.campaignTown().talking() {
+		t.Fatal("a stale seat opened a talk or gave mission 31")
+	}
+}
+
+func TestTownReplyRepeatsUntilTheCounterUnlocksAnExit(t *testing.T) {
+	for _, step := range []string{"add = 1", "value = 1", "add = -1"} {
+		t.Run(step, func(t *testing.T) {
+			dir := t.TempDir()
+			files := maps.Clone(tavernQuestFiles)
+			files["data/globals.toml"] = "[[global]]\nid = 1\nname = \"bell\"\n"
+			files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = 0\ntalk = \"smugglers\"\nonce = true\n"
+			files["dialogs/smugglers.toml"] = `[[node]]
+id = 1
+en = "Ring twice."
+[[reply]]
+en = "Ring."
+next = 1
+set = [{ global = 1, ` + step + ` }]
+[[reply]]
+en = "Leave."
+when = [{ global = 1, value = 2 }]
+set = [{ global = 1, value = 9 }]
+`
+			for name, data := range files {
+				writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(data))
+			}
+			f := tavernQuestFront(t, dir)
+			f.Town.Won(30)
+			s, _ := openQuestTalk(t, f)
+			bell := func() int32 { return f.Campaign.Value().Towns.globalsOver(f.Town.globals).value("quest", 1) }
+			s.AdvanceTownDialogue()
+			s.AdvanceTownDialogue()
+			if step == "add = 1" {
+				if bell() != 2 || !slices.Equal(s.view().Page.Replies, []string{"Ring.", "Leave."}) {
+					t.Fatalf("second press: bell %d, exit missing", bell())
+				}
+				s.ChooseTownReply(2)
+				if bell() != 9 {
+					t.Fatal("the exit did not apply its effect")
+				}
+			} else if s.room == roomTalk {
+				s.AdvanceTownDialogue()
+			}
+			if s.room == roomTalk {
+				t.Fatalf("talk still open at %d", bell())
+			}
+		})
+	}
+}
+
+func TestSecondInnChecksCompanionsAtDisplayAndClick(t *testing.T) {
+	f, app, screen := secondModFront(t, 2108, 4321)
+	f.Table = identityTable()
+	f.Table.Mods.Catalog = mod.InstallCharacters([]int32{23})
+	dir := t.TempDir()
+	writeInnMod(t, dir, "probe", `[[inn]]
+topic = 31
+npc = 2108
+when = [{ companion = "npc23", in = "party" }]
+
+[[inn]]
+topic = 99
+npc = 4321
+kind = 0
+town = 2
+stages = [30]
+when = [{ companion = "npc23", in = "met" }]
+talk = "mill"
+`)
+	writeFileAll(t, filepath.Join(dir, "probe", "dialogs", "mill.toml"), []byte(`[[node]]
+id = 1
+en = "The mill is lost."
+[[reply]]
+en = "Together."
+when = [{ companion = "npc23", in = "party" }]
+[[reply]]
+en = "We met."
+when = [{ companion = "npc23", in = "met" }]
+[[reply]]
+en = "Later."
+`))
+	if _, err := f.SetModTowns(runTownModsFor(t, "rom2-en", dir, "probe").Towns); err != nil {
+		t.Fatal(err)
+	}
+	c := innAt(2, 30, nil)
+	f.Town.second = c
+	f.Carried = []mapload.PartyMember{identityHero()}
+	app.SetTown(screen)
+	screen.Choose(0)
+	check := func(party, met bool) (int, int) {
+		t.Helper()
+		rows := screen.Rows()
+		row := func(name string) int {
+			return slices.IndexFunc(rows, func(r ui.TownRow) bool { return r.Text == name })
+		}
+		i, j := row("TALK 2108"), row("TALK 4321")
+		if (i >= 0) != party || (j >= 0) != met {
+			t.Fatalf("party %v, met %v: %v", party, met, rows)
+		}
+		options := c.innOptions()
+		if slices.ContainsFunc(options, func(o innOffer) bool { return o.npc == 2108 }) != party ||
+			slices.ContainsFunc(options, func(o innOffer) bool { return o.npc == 4321 }) != met {
+			t.Fatalf("party %v, met %v: live options %v", party, met, options)
+		}
+		return i, j
+	}
+	check(false, false)
+	c.enterInn()
+	friend := mapload.PartyMember{CompanionNPC: 23, PlayerCharacter: true}
+	f.Town.guest = &guestMission{member: &friend}
+	check(false, true)
+	f.Town.guest = nil
+	f.Carried = append(f.Carried, friend)
+	i, _ := check(true, true)
+	f.Carried = f.Carried[:1]
+	screen.Choose(i)
+	if c.has(partyPlace{kind: placeMission, id: 31}) || screen.campaignTown().talking() {
+		t.Fatal("the old offer index took the mission or opened another talk")
+	}
+	f.Carried = append(f.Carried, friend)
+	_, j := check(true, true)
+	screen.Choose(j)
+	w := screen.route
+	if w == nil || !slices.Equal(screen.view().Page.Replies, []string{"Together.", "We met.", "Later."}) {
+		t.Fatal("missing party or met reply")
+	}
+	f.Carried = f.Carried[:1]
+	f.Town.guest = &guestMission{member: &friend}
+	screen.ChooseTownReply(1)
+	if w.done[[2]int{1, 0}] || !slices.Equal(screen.view().Page.Replies, []string{"We met.", "Later."}) {
+		t.Fatal("a waiting companion allowed the old party reply or lost the met reply")
+	}
+	f.Town.guest = nil
+	screen.ChooseTownReply(1)
+	if w.done[[2]int{1, 1}] || len(w.rows) != 1 || w.rows[0].index != 2 {
+		t.Fatal("the old met reply survived removal of the waiting record")
 	}
 }
 

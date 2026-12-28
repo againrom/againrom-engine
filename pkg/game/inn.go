@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -629,7 +630,7 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		}
 		return p.pressHire(t, seat.word.npc)
 	case innTalk:
-		if seat == nil || !innButtons(p, t.sess.Town, seat, false)[innTalk] {
+		if seat == nil || !t.canTalk(seat.word) || !innButtons(p, t.sess.Town, seat, false)[innTalk] {
 			return ui.TownAction{}
 		}
 		req := innTalkRequest{building: TownTavern, offer: seat.offer(), npc: seat.word.npc}
@@ -672,8 +673,16 @@ func (t *townScreen) askFileTalk(seat *innSeat, req *innTalkRequest) {
 	}
 }
 
-// askSectionTalk is the second game's Talk press on seat: a hire's own text
-// without a sound, else the first talk word of the seat's NPC.
+func (t *townScreen) canTalk(word innOffer) bool {
+	return !word.checksLiveConditions() || word.availableTo(t.campaignTown().stageState())
+}
+
+func (t *townScreen) originalTopic(word innOffer) bool {
+	r, ok := t.campaignTown().talkRow(word.npc, word.topic)
+	return ok && slices.ContainsFunc(secondBook().offerRows(), r.Equal)
+}
+
+// Only unchanged topics share the first word (R2-ENGINE-498).
 func (t *townScreen) askSectionTalk(seat *innSeat, req *innTalkRequest) {
 	if seat.hire() {
 		req.key = fmt.Sprintf("npc%dabout", seat.word.npc)
@@ -682,7 +691,7 @@ func (t *townScreen) askSectionTalk(seat *innSeat, req *innTalkRequest) {
 	t.raiseShownRoomEvent(roomEventTalk)
 	word := seat.word
 	if c := t.state(); c != nil {
-		if first, ok := c.innWord(seat.word.npc); ok {
+		if first, ok := c.innWord(word.npc); ok && first.topic != word.topic && t.originalTopic(first) && t.originalTopic(word) {
 			word = first
 		}
 	}
@@ -1003,6 +1012,9 @@ func (t *townScreen) wordTaken(req innTalkRequest) func() {
 	}
 	word := *req.word
 	return func() {
+		if !t.canTalk(word) {
+			return
+		}
 		t.state().talkTo(word)
 		t.endInnTalk(word)
 	}

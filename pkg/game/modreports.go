@@ -412,10 +412,9 @@ func heroReplies() (out []func(mod.DialogueReply) bool) {
 	for _, hero := range []herokind.Kind{
 		herokind.Of(false, false), herokind.Of(false, true), herokind.Of(true, false), herokind.Of(true, true),
 	} {
-		s := innState{audience: &offerAudience{hero: hero}}
 		out = append(out, func(r mod.DialogueReply) bool {
 			return !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool {
-				return c.Hero != "" && !s.holds(c.OfferCondition())
+				return c.Hero != "" && !heroHolds(c.Hero, hero)
 			})
 		})
 	}

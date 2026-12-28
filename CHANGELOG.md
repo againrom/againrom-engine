@@ -40,6 +40,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Moving through the save list with the keyboard or wheel while holding a double-click now cancels the click, so releasing the mouse cannot overwrite or load the next save.
 - [BASE] Mod windows keep the latest text for buttons and show the allowed range until you correct or cancel an invalid number. Lists can grow or shrink during a dialogue without crashing the window.
 - [BASE] Mod missions now give the right changes to the main hero and waiting companions, give each document folder once, and keep a two-handed weapon equipped when the same kit includes a shield.
+- [ROM2] Modded inns give the quest you select when one speaker offers several. Offers and replies follow companion and quest conditions throughout the visit.
+- [BASE] In town talks, repeating an answer can now unlock another reply on the same page.
 
 ### For map makers and modders
 

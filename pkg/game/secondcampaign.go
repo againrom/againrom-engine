@@ -51,18 +51,18 @@ type secondCampaign struct {
 	// innBits is the inn page's copy of each option's high bit where Hire
 	// or Fire changed it during the current visit (R2-SESSION-191).
 	innBits map[int]bool
-	// innPage is the page's own list of options, taken at its entry; a talk
-	// changes the campaign and not the list (R2-ENGINE-5838).
-	innPage []innOffer
+	// innPage freezes the bank options at entry (R2-ENGINE-5838).
+	// innShown holds the last visible options.
+	innPage, innShown []innOffer
 	// talking is the inn talk the open conversation shows, nil when none
 	// is open; its end runs endInnTalk.
 	talking *innOffer
 	// offers are the inn rows of the mods' layered book the town screen
 	// binds, nil for the shipped book's; they are not saved.
 	offers []town.OfferRow
-	// globals read the rows' global conditions over the town's store, bound
-	// with offers; they are not saved.
-	globals globalReader
+	// The screen binds the global and companion readers with the rows.
+	globals  globalReader
+	campaign *CampaignSession
 }
 
 func newSecondCampaign() *secondCampaign {

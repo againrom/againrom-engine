@@ -4943,9 +4943,13 @@ to four on a page) with these keys in place of a map's `do`, `once` and
   value = 9 }` sets the value, `{ global = 1, add = 1 }` adds to it. The
   missions, the offer rows and the replies read them (see "Global
   variables"). A global the mod does not declare refuses the launch.
+  A single repeatable reply can lead back to its page while its counter
+  moves closer to a locked reply's threshold. For example, two presses
+  of a reply that adds 1 can reveal an exit at 2. If no exit is open,
+  repeating the same counter values cannot keep the talk open forever.
 - `when = [ ... ]` holds the conditions of an offer row's `when`; all must
-  hold for the reply to be offered. In the second game a `companion`
-  condition always holds.
+  hold for the reply to be offered. Both games check `party` against the
+  current party and `met` against the party and its waiting records.
 - A reply without `next` ends the talk. A reply with neither `take` nor `set`
   leaves the quest for later: the talk stays in the tavern or the inn.
 
@@ -5115,6 +5119,13 @@ layer holds its key, changes the fields it names when one does, or switches
 the row off with `off = true`. A row a mod adds comes after the rows of
 layer 0.
 
+When a mod adds or changes one of two topics of the same NPC, the selected
+seat decides which talk opens and which mission it gives. Two unchanged
+original topics still use the first one (R2-ENGINE-498). The inn keeps its
+bank checks from entry. It checks mod globals and companions again when
+showing and taking an offer. A reply can hide or reveal a row during the
+same visit. A `take` reply grants the mission before its own `set` changes.
+
 | key | value |
 |---|---|
 | `topic` | part of the key; the talk's topic, and for kind 3 the mission it makes available |
@@ -5200,12 +5211,11 @@ condition on a global its mod declares (see "Global variables"):
 |---|---|
 | `global` | `{ id = N, cmp = C, value = V }`: the global's id, a trigger comparison code (0 equals, 1 does not equal, 2 is greater than, 3 is less than, 4 is at least, 5 is at most; 0 when absent) and an int32 value (0 when absent) |
 
-The row is offered only while the global compares true with the value. The
-value read is the campaign's: the one the last won mission left, else the
-declared initial. It is read each time the building or inn builds its list, so a row
-leaves the list when a won mission changes the global and comes back when the
-condition holds again. A row whose condition fails is not offered and cannot
-be taken. A row without `global` is offered as before. The launch refuses a
+The row is offered only while the global compares true with the value.
+The campaign reads the latest value left by a won mission or a town reply,
+or the declared initial if neither has set it. A row leaves the list when
+its condition fails and returns when it holds again. A row without
+`global` is offered as before. The launch refuses a
 row naming a global its mod does not declare, naming the mod, the file, the
 line and the row. A save holds no copy of the condition; the global's value
 is saved as every global's is (`DIV-5765`).

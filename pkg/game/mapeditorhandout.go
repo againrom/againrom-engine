@@ -784,7 +784,7 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 	if offerRowOf(table).Topics {
 		id, chapter = chapter, 0
 	} else {
-		at := innState{every: true, stage: chapter}
+		at := stageCensus(chapter)
 		if i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Town > 0 && at.admits(r) }); i >= 0 {
 			id = rows[i].Town
 		}
