@@ -257,7 +257,11 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		for slot, want := range map[uint32]struct{ heal, formation int }{hostSlot: {0, 0}, joinSlot: {2, 2}} {
 			percent, _ := mw.world.AutoHealing(slot)
 			mode, _ := mw.world.CommandFormationMode(slot)
-			if got := map[uint32]int{100: 0, 50: 1, 0: 2}[percent]; got != want.heal || int(sim.FormationSettingOfMode(mode)) != want.formation {
+			wantPercent := [...]uint32{100, 50, 0}[want.heal]
+			if hostF.Base().Profile.GameOf() == base.GameROM2 {
+				wantPercent = 95
+			}
+			if percent != wantPercent || int(sim.FormationSettingOfMode(mode)) != want.formation {
 				t.Fatalf("engine of slot %d: slot %d holds auto-healing %d%% and formation mode %d, want choices %+v",
 					mw.localSlot, slot, percent, mode, want)
 			}

@@ -70,6 +70,7 @@ func siteHealWorld(t *testing.T, second bool) *World {
 	}
 	if second {
 		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		w.entities[1].Mana = w.entities[1].MaxMana
 	}
 	w.ImportAutoHealing(2, 0)
 	w.cmdGroupOrder(ScriptInstant{Op: ScriptInstantGroupOrder, Group: 7, HasGroup: true,

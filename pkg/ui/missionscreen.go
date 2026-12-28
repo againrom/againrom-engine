@@ -8,6 +8,10 @@ import (
 // MissionScreen is one game's mission screen layout data, read by the one
 // mission screen builder; the zero value is the plain first-game layout.
 type MissionScreen struct {
+	// CastKeyNeedsClosedBook blocks C while the book is open (R2-ENGINE-1179, R2-ENGINE-7719).
+	CastKeyNeedsClosedBook bool
+	// WaterNeedsLighting stops water animation with lighting off (R2-ENGINE-6416).
+	WaterNeedsLighting bool
 	// NoticeOnScreen centres a mission notice on the whole frame, the 640x480
 	// place plus (192,144) at 1024x768 (R2-ENGINE-588), not on the map view.
 	NoticeOnScreen bool
@@ -58,6 +62,8 @@ type PointerKeys struct {
 	// BookCastTakesSack: an armed book spell shows pickup over a sack in reach
 	// where it shows move elsewhere (R2-ENGINE-5908).
 	BookCastTakesSack bool
+	// BookCastUsesTown lets the hero enter a building with a spell armed (R2-ENGINE-606).
+	BookCastUsesTown bool
 	// BookCastSelects: a hostile-only book spell leaves the ordinary pointer
 	// over another unit (R2-ENGINE-5941); off, it shows move (AI-1411).
 	BookCastSelects bool
@@ -79,6 +85,10 @@ func (v *Viewer) SetRefusedText(s string) { v.refusedText = s }
 // SetShadowTheta holds the shadows at one sun angle whatever the hour; their
 // depth and the light of the ground still follow the day.
 func (v *Viewer) SetShadowTheta(theta float64) { v.shadowTheta = &theta }
+
+func (v *Viewer) SetBookCastUsesTown(on bool) {
+	v.missionScreen.Pointer.BookCastUsesTown = on
+}
 
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {

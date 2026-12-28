@@ -4129,7 +4129,7 @@ func paletteRGBA(img *image.Paletted, x, y int) color.RGBA {
 // while animating, the static one otherwise. Split out of cellImage so the
 // choice is testable without an engine context.
 func (v *Viewer) resolveCell(word uint16, col, row int) terrain.TileRef {
-	if v.animate && v.graphics.StaticObjects {
+	if v.animate && v.graphics.StaticObjects || v.missionScreen.WaterNeedsLighting && v.graphics.DisableLighting {
 		return terrain.ResolveStillWith(word, v.grid.ModWater)
 	}
 	if v.animate && v.fogAt(col, row) == FogVisible {

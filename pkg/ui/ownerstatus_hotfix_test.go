@@ -62,4 +62,12 @@ func TestWaterStopsOutsideCurrentSightAndResumesWhenVisible(t *testing.T) {
 	if terrain.Resolve(word) == terrain.ResolveAnimated(word, col, row, v.AnimationCounter()) {
 		t.Fatal("fixture cannot distinguish moving water")
 	}
+	v.SetGraphicsOptions(GraphicsOptions{DisableLighting: true})
+	if got := v.resolveCell(word, col, row); got != terrain.ResolveAnimated(word, col, row, v.AnimationCounter()) {
+		t.Fatal("lighting stopped first-game water")
+	}
+	v.missionScreen.WaterNeedsLighting = true
+	if got := v.resolveCell(word, col, row); got != terrain.ResolveStillWith(word, nil) {
+		t.Fatal("unlit water is moving")
+	}
 }

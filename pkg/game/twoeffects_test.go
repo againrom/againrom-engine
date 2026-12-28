@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -17,7 +18,7 @@ func TestTwoSavedEffectsOfOneSpellBothRunAndSave(t *testing.T) {
 		_, doc, _ := saveCurrentEffect(t, source)
 		long := source.live.world.ActiveEffects()[0]
 		short := sim.ActiveEffect{Target: long.Target, Spell: long.Spell, Kind: long.Kind, Mode: long.Mode, Magnitude: 7, Remaining: 30}
-		record, err := newEffectAttachment(short)
+		record, err := newEffectAttachment(rules.SpellGameFirst, short)
 		if err != nil {
 			t.Fatal(err)
 		}

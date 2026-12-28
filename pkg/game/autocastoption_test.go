@@ -85,6 +85,9 @@ func TestAutoCastOptionIsTheOneSetting(t *testing.T) {
 // column is its edition's.
 func TestAutoCastOptionOffersPerGame(t *testing.T) {
 	o := ui.GameOptionAutoCast
+	if len(ui.GameOptionAutoHealing.Offers("rom2")) != 0 || len(ui.GameOptionAutoHealing.Offers("rom1")) != 3 {
+		t.Fatal("auto healing belongs to the first game")
+	}
 	first, second := base.GameROM1.Edition().Options, base.GameROM2.Edition().Options
 	if got := o.Offers(first); !slices.Equal(got, []int{0, 1, 2, 3}) || o.Default(first) != 0 {
 		t.Fatalf("first game offers %v from %d", got, o.Default(first))

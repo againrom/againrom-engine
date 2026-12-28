@@ -1972,8 +1972,8 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 				a.postOptionNotice(v, GameOptionDayNight, noticeSlotDayNight)
 			}
 		}
-		if in.AutoHealing && a.flow.cycleGameOption(GameOptionAutoHealing) {
-			a.postOptionNotice(v, GameOptionAutoHealing, noticeSlotAutoHealing)
+		if in.AutoHealing {
+			a.cycleSupport(v)
 		}
 		if in.LightStep {
 			v.StepLightClock()
@@ -2187,7 +2187,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		}
 		// C arms Cast mode over a nonempty selection that can cast and is
 		// consumed silently over one that cannot (MENU-054, MENU-055).
-		if in.Cast {
+		if in.Cast && !(v.missionScreen.CastKeyNeedsClosedBook && v.hudShown(hudPanelBook)) {
 			v.castKey()
 		}
 

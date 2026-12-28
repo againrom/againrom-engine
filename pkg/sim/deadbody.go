@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 	"againrom/pkg/shopstock"
 )
 
@@ -251,7 +252,7 @@ func (w *World) keepDeadBody(i int, held DeadBody) {
 	}
 	for _, effect := range w.attached {
 		if effect.Target == e.ID && !w.game.decay.ends(effect) {
-			if row, ok := AttachmentEffect(effect); ok {
+			if row, ok := AttachmentEffect(w.SpellGame(), effect); ok {
 				held.Effects = append(held.Effects, BodyEffect{Token: row.Token, Value: row.Value, Spell: row.E0C})
 			}
 		}
@@ -266,12 +267,19 @@ func (w *World) keepDeadBody(i int, held DeadBody) {
 // which leaves the others as they stand (R2-ENGINE-786, R2-ENGINE-1790).
 func (l decayLadder) ends(e ActiveEffect) bool { return l.endsEvery || effectIsTimed(e.Mode) }
 
-// BlankEffectKinds are the spells whose saved Effect holds kind 0 (MAGIC-899).
-var BlankEffectKinds = map[uint16]EffectKind{15: EffectInvisible, 23: EffectBless, 27: EffectCurse}
+// BlankAttachmentKind resolves a zero kind by spell (MAGIC-899, R2-ENGINE-024).
+func BlankAttachmentKind(game rules.SpellGame, spell uint16) EffectKind {
+	for _, a := range spellRowOf(game).blankAttachments {
+		if a.spell == spell {
+			return a.kind
+		}
+	}
+	return EffectNone
+}
 
 // AttachmentEffect is the Effect object of an attachment, without identity;
 // false is one no Effect record can hold.
-func AttachmentEffect(e ActiveEffect) (SavedEffectObject, bool) {
+func AttachmentEffect(game rules.SpellGame, e ActiveEffect) (SavedEffectObject, bool) {
 	kind := OriginalEffectKind(e.Kind)
 	if kind == 0 && e.Kind != EffectNone || e.Mode == 0 || e.Mode&^(EffectDuration|EffectContinuous|EffectCharges) != 0 {
 		return SavedEffectObject{}, false
@@ -286,7 +294,7 @@ func AttachmentEffect(e ActiveEffect) (SavedEffectObject, bool) {
 	if attaches {
 		row.Token.T0E = 2*e.Spell + 8
 	}
-	if kind, blank := BlankEffectKinds[e.Spell]; blank && kind == e.Kind {
+	if BlankAttachmentKind(game, e.Spell) == e.Kind {
 		row.Value.Kind = 0
 	}
 	return row, true

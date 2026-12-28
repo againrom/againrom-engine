@@ -1080,11 +1080,13 @@ func (t *shopController) ShopScroll(region ui.ShopWheelRegion, rows int) {
 	}
 }
 
-// pickTableClear clears the table by button 0, button 3 or Esc: it picks
-// every element, one pick sound each (SHOP-SOUND-135).
+// Undo and Exit lift every entry audibly except in RU ROM2
+// (SHOP-SOUND-135, R2-ENGINE-6088).
 func (t *shopController) pickTableClear() ui.TownAction {
-	for range t.deal().Table() {
-		t.play("table-pick")
+	if !t.in.profile().QuietTableClear {
+		for range t.deal().Table() {
+			t.play("table-pick")
+		}
 	}
 	return t.shopClear()
 }

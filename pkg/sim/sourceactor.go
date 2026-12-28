@@ -248,6 +248,9 @@ func (w *World) sourceSkillAward(i int, slot int32, gain int32) bool {
 func (w *World) deriveSource(i int) bool {
 	e := &w.entities[i]
 	s := e.SourceNow()
+	if s.HasOwner {
+		s.ManaReservePercent, _ = manaReserveRows[w.game.manaReserve].percent(s.ManaReservePercent, true)
+	}
 	if s.Class == 0 {
 		return false
 	}

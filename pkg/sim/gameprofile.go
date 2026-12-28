@@ -172,6 +172,9 @@ type gameProfile struct {
 	// bareFloorIsMaximum: a unit that wears nothing, of a Player that carries
 	// no percentage, takes its whole maximum mana as the floor.
 	bareFloorIsMaximum bool
+	manaReserve        manaReserveRule
+	// deriveFallenOnReturn restores a fallen hero's full defence (R2-ENGINE-7618).
+	deriveFallenOnReturn bool
 	// computerHealOwnSide: a computer mage's automatic heal reaches its own
 	// owner and allied owners alone.
 	computerHealOwnSide bool
@@ -373,6 +376,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastDefault:            autoCastDefaultTargets,
 				computerShield:             shieldNone,
 				bareFloorIsMaximum:         true,
+				manaReserve:                playerReserve,
+				deriveFallenOnReturn:       false,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
 				decayWalk:                  sessionDecayWalk,
@@ -455,6 +460,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastDefault:            autoCastDefaultFull,
 				computerShield:             shieldAfterCandidateHeal,
 				bareFloorIsMaximum:         false,
+				manaReserve:                fixedReserve,
+				deriveFallenOnReturn:       true,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
 				decayWalk:                  nativeDecayWalk,

@@ -317,7 +317,7 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		if gameOptionRect(optionAction(o)).Sub(gameOptionsDialog.Min) != gameOptionTable[o].rect {
 			t.Errorf("option %d rectangle is not its row's", o)
 		}
-		if o != GameOptionAutoCast && o != GameOptionMessageColours && (o.stepping() || !reflect.DeepEqual(o.Offers("rom1"), o.Offers("rom2"))) {
+		if o != GameOptionAutoCast && o != GameOptionAutoHealing && o != GameOptionMessageColours && (o.stepping() || !reflect.DeepEqual(o.Offers("rom1"), o.Offers("rom2"))) {
 			t.Errorf("option %d offers differ per game", o)
 		}
 	}
@@ -341,8 +341,11 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 			}
 		}
 		want := []gameMenuAction{gameMenuDayNight, gameMenuSmoothing, gameMenuShadows, gameMenuLighting, gameMenuAnimation,
-			gameMenuHealth, gameMenuDamage, gameMenuAutoHealing, gameMenuPathfinding, gameMenuFormation, gameMenuRetreat,
-			gameMenuLootDots, gameMenuAutoCast}
+			gameMenuHealth, gameMenuDamage}
+		if tc.column != "rom2" {
+			want = append(want, gameMenuAutoHealing)
+		}
+		want = append(want, gameMenuPathfinding, gameMenuFormation, gameMenuRetreat, gameMenuLootDots, gameMenuAutoCast)
 		if tc.column == "rom2" {
 			want = append(want, gameMenuMessageColours)
 		}
@@ -378,6 +381,9 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 func gameOptionRect(action gameMenuAction) image.Rectangle {
 	f := flow{words: AuthoredWords()}
 	f.gameOptions.Column = "rom2"
+	if action == gameMenuAutoHealing {
+		f.gameOptions.Column = "rom1"
+	}
 	f.gameOptions.draft = &gameOptionsDraft{}
 	f.gameOptions.Autosave.Read = func() TimedAutosaveSettings { return TimedAutosaveSettings{} }
 	for _, r := range f.gameOptionsPageRows() {

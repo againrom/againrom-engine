@@ -319,6 +319,9 @@ func savedAreaPayload(w *World, e *SavedEffect) (EffectKind, EffectMode, bool) {
 	}
 	kind := effectKindOfNumber(e.E3C)
 	mode := EffectMode(e.E3D)
+	if w != nil && w.spellRow().blankPayloads && effectIsTimed(mode) && e.E3C == 0 {
+		kind = BlankAttachmentKind(w.SpellGame(), uint16(e.E0C))
+	}
 	if e.E3D == 2 {
 		mode = EffectContinuous
 	}
@@ -392,6 +395,9 @@ func (w *World) writeSavedPayload(s savedPayloadSource) SavedEffect {
 			magnitude = poisonMagnitudeUnder(w.spellRow(), w.rules, s.rule, s.power, 4)
 		}
 		out.E3C, out.E3D = OriginalEffectKind(kind), uint8(mode)
+		if w.spellRow().blankPayloads && effectIsTimed(mode) && BlankAttachmentKind(w.SpellGame(), uint16(s.spell)) == kind {
+			out.E3C = 0
+		}
 		out.E40 = uint32(magnitude)
 		if mode&s.timedMask != 0 {
 			out.E40 = uint32(uint16(magnitude)) | uint32(duration)<<16

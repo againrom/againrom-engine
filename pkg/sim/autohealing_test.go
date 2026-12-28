@@ -8,6 +8,22 @@ import (
 )
 
 func TestAutoHealing1191CommandPercentagesAndSourceFloor(t *testing.T) {
+	second := gameProfileFixture(t, true)
+	e := &second.entities[0]
+	e.MaxMana = 101
+	e.ActorLoad.Source = SourceActor{Class: 1, HasOwner: true, ManaReservePercent: 50, ManaFloor: 50}
+	if !second.ImportAutoHealing(e.Owner, 50) || second.manaFloor(*e) != 95 {
+		t.Fatal("old reserve changed the second game floor")
+	}
+	slot := e.Owner
+	for _, mode := range []int32{0, 1, 2} {
+		if !second.SetAutoHealing(slot, mode) {
+			t.Fatal("fixed reserve refused")
+		}
+		if p, ok := second.AutoHealing(slot); !ok || p != 95 || second.entities[0].ActorLoad.Source.ManaFloor != 95 {
+			t.Fatalf("mode %d: reserve %d floor %d", mode, p, second.entities[0].ActorLoad.Source.ManaFloor)
+		}
+	}
 	w := &World{entities: []Entity{
 		{Owner: SelfSlot, MaxMana: 101, ActorLoad: ActorLoad{Source: SourceActor{Class: 1, HasOwner: true}}},
 		{Owner: SelfSlot + 1, MaxMana: 71, ActorLoad: ActorLoad{Source: SourceActor{Class: 1, HasOwner: true, ManaFloor: 43, ManaReservePercent: 61}}},

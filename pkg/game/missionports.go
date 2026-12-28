@@ -46,6 +46,7 @@ func (s installMission) decodeMission(addr string, loose bool) (*MapView, error)
 	if err != nil {
 		return nil, fmt.Errorf("decode %s: %w", addr, err)
 	}
+	mv.Viewer.SetBookCastUsesTown(s.in.profile().BookCastUsesTown)
 	return mv, nil
 }
 

@@ -1143,6 +1143,9 @@ func (w *World) clearFelled(i int) {
 				cell := uint16(uint8(w.entities[i].X)) | uint16(uint8(w.entities[i].Y))<<8
 				m.Position.Cell, m.Position.PackedCell = cell, cell
 			}
+			if w.game.deriveFallenOnReturn && InPersistBand(w.entities[i].TypeID) {
+				w.entities[i].holdDerived()
+			}
 			w.entities[i].Decay = DecayFallen
 			w.entities[i].Dwell = dwellOf(w.entities[i])
 			// The signed word halves toward zero (halvedDefence).

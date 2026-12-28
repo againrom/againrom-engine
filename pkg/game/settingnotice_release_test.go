@@ -8,9 +8,9 @@ import (
 	"againrom/pkg/ui"
 )
 
-// Each settings key posts the installed main.txt line of the setting's new
-// state on the map message line, and the speed step posts line 108 plus the
-// speed index. The expected text is read from the install's own main.txt.
+// Each settings key posts the installed line for the new state on the map display.
+// The lines come from main.txt except for automatic casting in patch.txt.
+// The speed step posts line 108 plus the speed index from main.txt.
 func TestReleaseSettingKeysPostInstalledStateLines(t *testing.T) {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
@@ -21,14 +21,38 @@ func TestReleaseSettingKeysPostInstalledStateLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(string(f.textCode().Bytes(raw)), "\r\n")
-	if len(lines) < 221 {
-		t.Fatalf("main.txt holds %d lines, want the setting lines to 220", len(lines))
-	}
-	for _, slots := range [][2]int{{94, 116}, {218, 220}} {
-		for i := slots[0]; i <= slots[1]; i++ {
+	mainLines := func(first, last int) []string {
+		t.Helper()
+		if len(lines) <= last {
+			t.Fatalf("main.txt holds %d lines, want the setting lines to %d", len(lines), last)
+		}
+		for i := first; i <= last; i++ {
 			if lines[i] == "" || f.Words.SettingNotice[i] != lines[i] {
 				t.Fatalf("SettingNotice[%d] = %q, want installed main.txt[%d] %q", i, f.Words.SettingNotice[i], i, lines[i])
 			}
+		}
+		return lines[first : last+1]
+	}
+	speed := mainLines(108, 116)
+	support := ui.GameOptionAutoHealing
+	var notices []string
+	if len(support.Offers(f.optionColumn())) != 0 {
+		notices = mainLines(218, 220)
+	} else {
+		support = ui.GameOptionAutoCast
+		patch, err := openInstallContainers(f.Archives, patchArchive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		table := LoadTextTable(patch, patchTextPath, f.textCode())
+		notices = make([]string, 4)
+		for level := 1; level <= 3; level++ {
+			row := 115 + level - 1
+			line, ok := table.At(row)
+			if !ok || line == "" || f.Words.AutoCastNotices[level-1] != line {
+				t.Fatalf("AutoCastNotices[%d] = %q, want installed patch.txt[%d] %q", level-1, f.Words.AutoCastNotices[level-1], row, line)
+			}
+			notices[level] = line
 		}
 	}
 
@@ -71,15 +95,15 @@ func TestReleaseSettingKeysPostInstalledStateLines(t *testing.T) {
 	for _, tc := range []struct {
 		key    string
 		option ui.GameOption
-		base   int
+		lines  []string
 	}{
-		{"ctrl-w", ui.GameOptionRetreat, 94},
-		{"ctrl-f", ui.GameOptionFormation, 97},
-		{"ctrl-h", ui.GameOptionHealth, 100},
-		{"ctrl-l", ui.GameOptionDamage, 102},
-		{"ctrl-n", ui.GameOptionDayNight, 104},
-		{"ctrl-o", ui.GameOptionSmoothing, 106},
-		{"ctrl-u", ui.GameOptionAutoHealing, 218},
+		{"ctrl-w", ui.GameOptionRetreat, mainLines(94, 96)},
+		{"ctrl-f", ui.GameOptionFormation, mainLines(97, 99)},
+		{"ctrl-h", ui.GameOptionHealth, mainLines(100, 101)},
+		{"ctrl-l", ui.GameOptionDamage, mainLines(102, 103)},
+		{"ctrl-n", ui.GameOptionDayNight, mainLines(104, 105)},
+		{"ctrl-o", ui.GameOptionSmoothing, mainLines(106, 107)},
+		{"ctrl-u", support, notices},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			for press := 0; press < 3; press++ {
@@ -89,9 +113,12 @@ func TestReleaseSettingKeysPostInstalledStateLines(t *testing.T) {
 				if len(got) == 0 {
 					t.Fatalf("%s press %d: no line posted", tc.key, press)
 				}
-				if last := got[len(got)-1]; last.Text != lines[tc.base+state] {
-					t.Fatalf("%s press %d: posted %q for state %d, want main.txt[%d] %q",
-						tc.key, press, last.Text, state, tc.base+state, lines[tc.base+state])
+				if state < 0 || state >= len(tc.lines) || tc.lines[state] == "" {
+					t.Fatalf("%s press %d: unexpected state %d", tc.key, press, state)
+				}
+				if last := got[len(got)-1]; last.Text != tc.lines[state] {
+					t.Fatalf("%s press %d: posted %q for state %d, want %q",
+						tc.key, press, last.Text, state, tc.lines[state])
 				}
 			}
 		})
@@ -100,7 +127,7 @@ func TestReleaseSettingKeysPostInstalledStateLines(t *testing.T) {
 	// The speed step: index 4 is the default, so one press up posts index 5.
 	tapKey("numpad-plus")
 	got := view.MessageLines()
-	if last := got[len(got)-1]; last.Text != lines[108+5] {
-		t.Fatalf("speed up posted %q, want main.txt[113] %q", last.Text, lines[113])
+	if last := got[len(got)-1]; last.Text != speed[5] {
+		t.Fatalf("speed up posted %q, want main.txt[113] %q", last.Text, speed[5])
 	}
 }

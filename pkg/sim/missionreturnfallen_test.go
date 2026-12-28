@@ -37,6 +37,21 @@ func TestMissionReturnRaisesARestorableBandBody(t *testing.T) {
 	}
 	carried, _ := w.Carried(2)
 	worn, _ := w.Equipped(2)
+	hero := Entity{ID: 1, X: 2, Y: 2, HP: 50, MaxHP: 50, Owner: SelfSlot, TypeID: HumanTypeID, Humanoid: true, Defence: 53, DyingTime: 8}
+	second, err := NewStockedSpelledWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{hero}, secondGameScript(t, nil, nil, nil), Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	Step(second, []Command{Damage(1, 51)})
+	if e := cmdEntity(t, second, 1); e.Defence != 26 || !e.Restorable() {
+		t.Fatalf("second game fall: %+v", e)
+	}
+	if err := second.NormalizeMissionSurvivors(SelfSlot); err != nil {
+		t.Fatal(err)
+	}
+	if e := cmdEntity(t, second, 1); e.Defence != 53 || e.HP != 50 || e.Decay != DecayNone {
+		t.Fatalf("second game victory: %+v", e)
+	}
 	left := map[EntityID]Entity{}
 	for _, id := range []EntityID{4, 5, 6} {
 		left[id] = cmdEntity(t, w, id)

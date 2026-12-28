@@ -142,6 +142,22 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if len(ui.GameOptionAutoHealing.Offers(column)) == 0 {
+		for range 3 {
+			prior := f.live.autoCastSetting(f.live.localSlot)
+			if err := app.HeadlessKey("ctrl-u"); err != nil {
+				t.Fatal(err)
+			}
+			next := f.live.autoCastSetting(f.live.localSlot)
+			level := prior.LevelNumber()%3 + 1
+			got := f.live.view.MessageLines()
+			want := f.Words.AutoCastNotices[level-1]
+			if next.LevelNumber() != level || next.Targets() != prior.Targets() || want == "" || len(got) == 0 || got[len(got)-1].Text != want {
+				t.Fatalf("Ctrl+U %d to %d: %v, want level %d and %q", prior, next, got, level, want)
+			}
+			f.live.tick()
+		}
+	}
 	store := SaveStore{Dir: t.TempDir()}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
 	// Each offered level away from the start, then the start again: Off on

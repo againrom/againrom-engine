@@ -6,11 +6,18 @@ import (
 	"againrom/pkg/rules"
 )
 
+type blankAttachment struct {
+	spell uint16
+	kind  EffectKind
+}
+
 // spellRow is how a game's spell rows run: the one place the two games'
 // amount rolls and arm rows differ. It holds values only;
 // one roll body per amount reads them. spellRows is indexed by the World's
 // spell game; no code asks a spell row which game it is from.
 type spellRow struct {
+	blankAttachments [3]blankAttachment
+	blankPayloads    bool
 	// spanFloor holds the spread of a 1..spread draw of Heal and Drain Life
 	// at least this value: 0 lets a zero spread draw R(-1) and answer one
 	// (MAGIC-302), 1 draws R(0) (R2-ENGINE-026).
@@ -41,12 +48,14 @@ type spellRow struct {
 // spellRows holds each game's spell row; every row names every column.
 var spellRows = [rules.SpellGameSecond + 1]spellRow{
 	rules.SpellGameFirst: {
-		spanFloor:     0,
-		drainAstral:   false,
-		drainCredits:  false,
-		poisonDivisor: 30,
-		armRows:       false,
-		lightDerives:  false,
+		blankPayloads:    false,
+		blankAttachments: [3]blankAttachment{{15, EffectInvisible}, {23, EffectBless}, {27, EffectCurse}},
+		spanFloor:        0,
+		drainAstral:      false,
+		drainCredits:     false,
+		poisonDivisor:    30,
+		armRows:          false,
+		lightDerives:     false,
 
 		potionKeepsLarger: false,
 		playerHealsFliers: false,
@@ -54,12 +63,14 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		playerHealAsksPeriod: true,
 	},
 	rules.SpellGameSecond: {
-		spanFloor:     1,
-		drainAstral:   true,
-		drainCredits:  true,
-		poisonDivisor: 45,
-		armRows:       true,
-		lightDerives:  true,
+		blankPayloads:    true,
+		blankAttachments: [3]blankAttachment{{12, EffectInvisible}, {20, EffectBless}, {28, EffectCurse}},
+		spanFloor:        1,
+		drainAstral:      true,
+		drainCredits:     true,
+		poisonDivisor:    45,
+		armRows:          true,
+		lightDerives:     true,
 
 		potionKeepsLarger: true,
 		playerHealsFliers: true,

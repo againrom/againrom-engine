@@ -108,8 +108,8 @@ func TestStoneCurseBlankTagRecomputesUnitOnStartRenewalAndEnd(t *testing.T) {
 		} else if !w.attachEffect(2, 1, w.spells[0], EffectNone, 0, 3, EffectDuration) {
 			t.Fatalf("%s: no attachment", phase)
 		}
-		if got := w.entities[1].ActorLoad.Source.ManaFloor; got != 60 {
-			t.Errorf("%s: mana floor %d, want 60", phase, got)
+		if got := w.entities[1].ActorLoad.Source.ManaFloor; got != 76 {
+			t.Errorf("%s: mana floor %d, want 76", phase, got)
 		}
 	}
 }

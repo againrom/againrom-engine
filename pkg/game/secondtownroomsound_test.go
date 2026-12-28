@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/audio"
+	"againrom/pkg/base"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -260,6 +261,24 @@ func TestSecondShopRequestsItsRoomSounds(t *testing.T) {
 		}
 		if !requested(rec, from, step.key) {
 			t.Errorf("press %v %v %d requested %v, want %s", step.press, step.kind, step.index, rec.keys(from), step.key)
+		}
+	}
+	profile, ok := base.Find(base.ROM2RU)
+	if !ok {
+		t.Fatal("missing Russian profile")
+	}
+	f.Archives.Base.Profile = profile
+	for _, button := range []int{0, 3} {
+		screen.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0})
+		if len(screen.deal().Table()) == 0 {
+			t.Fatal("empty table before clear")
+		}
+		from := len(rec.requests)
+		screen.ShopPress(ui.ShopControl{Kind: ui.ShopControlButton, Index: button})
+		screen.pickTableClear()
+		key := map[int]string{0: "undo.wav", 3: "out.wav"}[button]
+		if !requested(rec, from, key) || requested(rec, from, "put_off.wav") {
+			t.Fatalf("button %d sounds %v", button, rec.keys(from))
 		}
 	}
 }

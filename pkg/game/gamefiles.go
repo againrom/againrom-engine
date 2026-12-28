@@ -414,7 +414,7 @@ var secondGameFiles = gameFiles{
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

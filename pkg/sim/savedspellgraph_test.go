@@ -112,6 +112,29 @@ func TestSavedTransportAliasesAndConcurrentDelivery(t *testing.T) {
 }
 
 func TestSavedTransportTargetLifetimeAndOrdinaryPayload(t *testing.T) {
+	second := gameProfileFixture(t, true)
+	for _, tc := range []struct {
+		spell  uint16
+		kind   EffectKind
+		legacy uint8
+	}{{12, EffectInvisible, 38}, {20, EffectBless, 39}, {28, EffectCurse, 40}} {
+		rule := SpellRule{ID: tc.spell, Arm: SecondGameSpellArm(tc.spell)}
+		p := second.writeSavedPayload(deliveryPayloadSource(rule, 16, 0))
+		if p.E3C != 0 {
+			t.Fatalf("spell %d: payload kind %d", tc.spell, p.E3C)
+		}
+		for _, tag := range []uint8{0, tc.legacy, 12} {
+			p.E3C = tag
+			back, ok := readSavedPayload(second, &p)
+			if tag == 12 {
+				if ok {
+					t.Fatalf("spell %d accepted kind 12", tc.spell)
+				}
+			} else if !ok || back.kind != tc.kind || back.mode != EffectDuration {
+				t.Fatalf("spell %d: payload %+v read %+v", tc.spell, p, back)
+			}
+		}
+	}
 	for _, removed := range []bool{false, true} {
 		w := transportGraphWorld(t, 1)
 		if removed {

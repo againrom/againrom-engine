@@ -90,3 +90,22 @@ func (v *Viewer) postSpeedNotice(rung int) {
 func (a *App) postOptionNotice(v *Viewer, o GameOption, base int) {
 	v.postSettingNotice(base, a.flow.readGameOptions()[o])
 }
+
+func (a *App) cycleSupport(v *Viewer) {
+	if len(GameOptionAutoHealing.Offers(a.flow.gameOptions.Column)) != 0 {
+		if a.flow.cycleGameOption(GameOptionAutoHealing) {
+			a.postOptionNotice(v, GameOptionAutoHealing, noticeSlotAutoHealing)
+		}
+		return
+	}
+	option := GameOptionAutoCast
+	if !a.flow.cycleGameOption(option) {
+		return
+	}
+	level := a.flow.readGameOptions()[option]
+	if level > 0 && level <= len(v.words.AutoCastNotices) {
+		if line := v.words.AutoCastNotices[level-1]; line != "" {
+			v.PostMessage(line, MessageGrey, settingNoticeLife)
+		}
+	}
+}

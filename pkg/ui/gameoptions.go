@@ -91,7 +91,7 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 	GameOptionAnimation: {key: "Animation", name: "animation", choices: 2, rect: image.Rect(24, 200, 234, 224), focus: 50, commit: 4,
 		word: "options.animation"},
 	GameOptionAutoHealing: {key: "AutoCasting", name: "autohealing", choices: 3, rect: image.Rect(240, 132, 432, 224), focus: 90, commit: 10,
-		unknown: true},
+		unknown: true, only: "rom1"},
 	GameOptionLootDots: {key: "LootDots", name: "loot-dots", choices: 2, rect: image.Rect(24, 388, 234, 412), focus: 130, commit: 11,
 		word: "options.loot_dots", wordWins: true},
 	// The automatic-casting level: Off, Minimum, Average, Maximum. The first
@@ -126,6 +126,9 @@ func (v GameOptionValues) Constrained() GameOptionValues {
 // Offers lists the values the option offers in the given Game Options column,
 // none where the column lacks the row.
 func (o GameOption) Offers(column string) []int {
+	if column == "" {
+		column = "rom1"
+	}
 	if o >= gameOptionCount || gameOptionTable[o].only != "" && gameOptionTable[o].only != column {
 		return nil
 	}

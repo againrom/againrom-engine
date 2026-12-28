@@ -109,6 +109,7 @@ const (
 	patchSlotQuestCancel       = 0x60
 	patchSlotMapLevel          = 0x62
 	patchSlotMessageColours    = 0x55
+	patchSlotAutoCast          = 115
 	patchSlotMapChangeMinutes  = 0xca
 	patchSlotMapChangeSeconds  = 0xcc
 	patchSlotRoundOver         = 0xd2
@@ -799,6 +800,11 @@ func (w *InstallWords) Words() ui.Words {
 		{patchSlotQuestFailed, &out.QuestFailed}, {patchSlotQuestLost, &out.QuestLost}, {patchSlotQuestCancel, &out.QuestCancel}} {
 		if s, ok := w.patchRow(row.slot); ok {
 			*row.word = s
+		}
+	}
+	for i := range out.AutoCastNotices {
+		if s, ok := w.patchRow(patchSlotAutoCast + i); ok {
+			out.AutoCastNotices[i] = s
 		}
 	}
 	for i := range out.MessageColours {

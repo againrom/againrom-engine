@@ -127,13 +127,45 @@ func TestSecondLoadKeepsAUnitsTimedEffect(t *testing.T) {
 	c := secondCommandMission()
 	keep := func(*sav.DocumentData) {}
 	f, app := secondCommandLoad(t, c, keep)
-	want := []sim.ActiveEffect{{Target: secondSpellCreature(t, f.live.world).ID, Spell: 27, Kind: sim.EffectAbsorption, Mode: 1, Magnitude: 5, Remaining: 506}}
+	id := secondSpellCreature(t, f.live.world).ID
+	want := []sim.ActiveEffect{
+		{Target: id, Spell: 12, Kind: sim.EffectInvisible, Mode: 1, Remaining: 128},
+		{Target: id, Spell: 20, Kind: sim.EffectBless, Mode: 1, Magnitude: 28, Remaining: 200},
+		{Target: id, Spell: 27, Kind: sim.EffectAbsorption, Mode: 1, Magnitude: 5, Remaining: 506},
+		{Target: id, Spell: 28, Kind: sim.EffectCurse, Mode: 1, Magnitude: 32, Remaining: 300},
+	}
 	if err := f.live.world.ImportOriginalAttachedEffects(want); err != nil {
 		t.Fatal(err)
 	}
-	loaded, _ := casterLoad(t, c, editSecondRecordsOnly(t, secondPageSave(t, f, app), keep))
-	if got := loaded.live.world.ActiveEffects(); !slices.Equal(got, want) {
-		t.Fatalf("the loaded world holds effects %+v, want %+v", got, want)
+	raw := secondPageSave(t, f, app)
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, _ := savedObjectRefs(secondCreatureRecord(t, &doc), "Effects")
+	if len(refs) != len(want) {
+		t.Fatalf("effect refs %v", refs)
+	}
+	for _, ref := range refs {
+		r := &doc.Objects[ref-1]
+		spell := quietValue(t, r, "E0C")
+		tag, ok := map[uint32]uint32{12: 0, 20: 0, 27: 16, 28: 0}[spell]
+		if !ok || quietValue(t, r, "E3C") != tag || quietValue(t, r, "T0E") != 2*spell+8 {
+			t.Fatalf("spell %d: kind/type %d/%d, want %d/%d", spell, quietValue(t, r, "E3C"), quietValue(t, r, "T0E"), tag, 2*spell+8)
+		}
+		if old, ok := map[uint32]uint32{12: 38, 20: 39, 28: 40}[spell]; ok {
+			quietSet(t, r, "E3C", old)
+		}
+	}
+	legacy, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range [][]byte{raw, legacy, withoutEngineDocument(t, raw), withoutEngineDocument(t, legacy)} {
+		loaded, _ := casterLoad(t, c, file)
+		if got := loaded.live.world.ActiveEffects(); !slices.Equal(got, want) {
+			t.Fatalf("the loaded world holds effects %+v, want %+v", got, want)
+		}
 	}
 }
 

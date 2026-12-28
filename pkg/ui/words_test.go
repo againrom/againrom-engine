@@ -68,7 +68,7 @@ func TestWordsHoldsExactlyTheNamedVocabularyFields(t *testing.T) {
 		"SkillRaised": false,
 		"PickedUp":    false, "PickedUpNow": false, "PickedUpPieces": false,
 		"PickedUpGold": false, "PickedUpGoldUnit": false, "Received": false,
-		"ZoomNotice":    false,
+		"ZoomNotice": false, "AutoCastNotices": false,
 		"SettingNotice": false, "NoHeroSelected": false, "MessageColours": false,
 		"GoldLabels": false, "GoldButtons": false, "GoldHints": false,
 	}

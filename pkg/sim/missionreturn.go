@@ -5,18 +5,13 @@ import (
 	"slices"
 )
 
-// NormalizeMissionSurvivors enacts PARTY-ENDCULL-026 before the live actor to
-// party join is discarded. The original keeps every band actor without a
-// health test. A fallen band actor Heal can still raise (health 0 through -9)
-// therefore has its death stage cleared and is reset like a living survivor; a
-// body at -10 or below is not (PARTY-CULL-004). The halved defence stays until
-// the next derive: only the revive doubles it (UNIT-709).
-// Effect removal uses the ordinary inverse/derive producer. Pools are restored
-// after removal, so temporary maxima cannot leak.
-// Inventory, progression, equipment timing and regeneration residues remain.
-// The completed World is not resumed after this boundary. placed are actors
-// of any owner that are kept under the same rule: the map's companions whose
-// records take what they ended with.
+// NormalizeMissionSurvivors resets the party and placed companions before
+// discarding the World (PARTY-ENDCULL-026). Only bodies at 0 through -9 HP
+// can still be raised by Heal and rejoin the party (PARTY-CULL-004).
+// ROM1 keeps half defence (UNIT-709). ROM2 derives the hero again
+// (R2-ENGINE-7618). The ordinary inverse removes each effect before the
+// pools refill so temporary maxima cannot carry over.
+// Inventory, progression, equipment timers and regeneration residues remain.
 func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) error {
 	ids := w.BoundarySurvivors(owner)
 	var fallen []EntityID
@@ -50,15 +45,20 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 	for i := range n.carried {
 		n.carried[i] = cloneStacks(w.carried[i])
 	}
-	raise := func(e *Entity) {
+	raise := func(i int) {
+		e := &n.entities[i]
+		before := e.HP
 		e.setCurrentHealth(e.MaxHP)
+		if n.game.deriveFallenOnReturn && (e.Humanoid || e.ActorLoad.Source.Class == 2 || InPersistBand(e.TypeID)) {
+			n.restoreAfterHealthGain(i, before)
+		}
 		e.clearDecay()
 		if e.HeldOrder.Kind == HeldOrderFrozen {
 			e.HeldOrder = HeldOrder{}
 		}
 	}
 	for _, id := range fallen {
-		raise(&n.entities[indexOfEntity(n.entities, id)])
+		raise(indexOfEntity(n.entities, id))
 		ids = insertAscending(ids, id)
 	}
 	// A living survivor still under the dying mark poison left loses it with
@@ -86,7 +86,7 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 		// The end of a timed health effect can take the last health. The cull
 		// tests no health and resets every kept actor.
 		if e := &n.entities[i]; !e.Alive() {
-			raise(e)
+			raise(i)
 		}
 		if !n.returnScroll(i) {
 			return fmt.Errorf("mission return cannot cancel actor %d scroll", id)

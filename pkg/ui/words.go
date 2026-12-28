@@ -269,7 +269,8 @@ type Words struct {
 	// MessageColours is patch.txt rows 85 and 86: the line Ctrl+C posts for the
 	// standard and the alternative message colours. The first game's table
 	// ends before them.
-	MessageColours [2]string
+	MessageColours  [2]string
+	AutoCastNotices [3]string
 }
 
 // authoredSkillRaised is the EN root's own main.txt[130..139], the authored

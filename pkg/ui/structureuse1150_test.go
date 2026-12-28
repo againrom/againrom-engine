@@ -29,6 +29,21 @@ func TestStructureUse1150RealPointerAndGates(t *testing.T) {
 	if len(calls) != 1 || calls[0] != [2]uint32{1, 7} || len(v.sel) != 1 || v.sel[0] != 1 {
 		t.Fatal("one click identity/selection", calls, v.sel)
 	}
+	v.missionScreen.Pointer.BookCastUsesTown = true
+	v.showSpellBar()
+	v.selectedSpell = 1
+	v.armBookSpell()
+	if name, ok := v.armedMissionCursorAt(x, y); !ok || name != "town" {
+		t.Fatal("book over usable structure", name, ok)
+	}
+	for _, edge := range []string{"press", "release"} {
+		if err = a.HeadlessPointer(edge, x, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(calls) != 2 || calls[1] != [2]uint32{1, 7} {
+		t.Fatal("book displaced use", calls)
+	}
 	for _, clear := range []func(){
 		func() { v.entities[0].PlayerCharacter = false },
 		func() {

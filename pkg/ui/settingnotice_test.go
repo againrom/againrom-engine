@@ -88,6 +88,17 @@ func TestSettingKeysPostTheNewStateLine(t *testing.T) {
 		})
 	}
 	a, v, values := noticeMapApp(t, true)
+	a.flow.gameOptions.Column = "rom2"
+	v.words.AutoCastNotices = [3]string{"low", "average", "high"}
+	values[GameOptionAutoCast] = 2
+	for i, level := range []int{3, 1, 2} {
+		a.step(appInput{AutoHealing: true}, now)
+		got := noticeTexts(v)
+		if len(got) != i+1 || got[i] != v.words.AutoCastNotices[level-1] || values[GameOptionAutoCast] != level || values[GameOptionAutoHealing] != 0 {
+			t.Fatalf("Ctrl+U level %d: %v, %v", level, got, values)
+		}
+	}
+	a, v, values = noticeMapApp(t, true)
 	a.step(appInput{UnitNames: true}, now)
 	if len(v.MessageLines()) != 0 || *values != (GameOptionValues{}) {
 		t.Error("the key of the names acted on a campaign map")

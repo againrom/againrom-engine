@@ -16,6 +16,43 @@ type autoHealingPolicy struct {
 	Percent uint32
 }
 
+type manaReserveRule uint8
+
+const (
+	playerReserve manaReserveRule = iota
+	fixedReserve
+)
+
+var manaReserveRows = [...]struct {
+	percent       func(uint32, bool) (uint32, bool)
+	floor         func(*World, Entity) int32
+	prepareDerive func(*Entity, uint32) bool
+}{
+	playerReserve: {
+		percent: func(p uint32, present bool) (uint32, bool) { return p, present },
+		floor:   (*World).playerManaFloor,
+		prepareDerive: func(e *Entity, p uint32) bool {
+			e.ActorLoad.Source.ManaReservePercent = p
+			return true
+		},
+	},
+	fixedReserve: {
+		percent: func(uint32, bool) (uint32, bool) { return builtFloorPercent, true },
+		floor: func(_ *World, e Entity) int32 {
+			if s := e.ActorLoad.Source; s.Class != 0 && (!s.HasOwner || s.ManaReservePercent == builtFloorPercent) {
+				return s.Number(NumberManaFloor)
+			}
+			return manaFloorOf(e.MaxMana, builtFloorPercent)
+		},
+		prepareDerive: func(e *Entity, p uint32) bool {
+			if e.ActorLoad.Source.ManaReservePercent != p {
+				e.setManaReserve(p)
+			}
+			return false
+		},
+	},
+}
+
 // AutoHealing returns the explicitly carried player policy. Absence is the
 // historical native quarter-pool rule, not No or an inferred default.
 func (w *World) AutoHealing(player uint32) (uint32, bool) {
@@ -36,10 +73,11 @@ func (w *World) ImportAutoHealing(player, percent uint32) bool {
 	return true
 }
 
-// SetAutoHealing is the mode command's producer. TOWN-AUTOHEAL-458/SAV-726:
-// 0/1/2 select100/50/0;3..100 are literal percentages; invalid values retain the
-// current percentage and still reach the actor derive walk. Publish atomically
-// if a supported source derive can run for every actor on this side.
+// SetAutoHealing applies the reserve atomically. ROM1 modes 0..2 mean
+// 100/50/0, 3..100 are percentages, and invalid modes rederive at the
+// old percentage (TOWN-AUTOHEAL-458, SAV-726). ROM2 keeps 95 (R2-ENGINE-5227).
+// Preserve a matching unit's initial full floor until its next ordinary
+// derive (R2-ENGINE-6146). Only a stale percentage needs a new floor here.
 func (w *World) SetAutoHealing(player uint32, value int32) bool {
 	if player >= w.players() {
 		return false
@@ -49,10 +87,13 @@ func (w *World) SetAutoHealing(player uint32, value int32) bool {
 	}
 	percent, present := w.AutoHealing(player)
 	if value >= 0 && value <= 2 {
-		percent = uint32(2-value) * 50
+		percent, present = uint32(2-value)*50, true
 	} else if value >= 3 && value <= 100 {
-		percent = uint32(value)
-	} else if !present {
+		percent, present = uint32(value), true
+	}
+	row := manaReserveRows[w.game.manaReserve]
+	percent, present = row.percent(percent, present)
+	if !present {
 		return false
 	}
 	next := *w
@@ -63,8 +104,7 @@ func (w *World) SetAutoHealing(player uint32, value int32) bool {
 		if e.Owner != player || e.ActorLoad.Source.Class == 0 || !e.ActorLoad.Source.HasOwner {
 			continue
 		}
-		e.ActorLoad.Source.ManaReservePercent = percent
-		if !next.deriveSource(i) {
+		if row.prepareDerive(e, percent) && !next.deriveSource(i) {
 			return false
 		}
 	}
@@ -105,6 +145,10 @@ const builtFloorPercent = 95
 
 // manaFloor is the unit's floor word, derived where it stores none.
 func (w *World) manaFloor(e Entity) int32 {
+	return manaReserveRows[w.game.manaReserve].floor(w, e)
+}
+
+func (w *World) playerManaFloor(e Entity) int32 {
 	if s := e.ActorLoad.Source; s.Class != 0 {
 		return s.Number(NumberManaFloor)
 	}
@@ -151,6 +195,11 @@ func (w *World) inheritAutoHealing(i int) {
 	if !present || e.ActorLoad.Source.Class == 0 || !e.ActorLoad.Source.HasOwner {
 		return
 	}
+	percent, _ = manaReserveRows[w.game.manaReserve].percent(percent, present)
+	e.setManaReserve(percent)
+}
+
+func (e *Entity) setManaReserve(percent uint32) {
 	e.ActorLoad.Source.ManaReservePercent = percent
 	e.ActorLoad.Source.SetNumber(NumberManaFloor, manaFloorOf(e.MaxMana, percent))
 	e.retireCurrentProfile()

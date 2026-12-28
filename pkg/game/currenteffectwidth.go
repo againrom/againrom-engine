@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
@@ -57,7 +59,7 @@ func matchingCurrentEffectWidths(doc *sav.DocumentData, rows []currentEffectWidt
 		if value.E0C != row.Spell || shopstock.OperandLow(value.Value.Operand) != row.Wire || currentEffectWidthAnchor(value) != row.Anchor || !slices.Contains(refs, row.Object) || incoming[row.Object] != 1 {
 			continue
 		}
-		if _, err := originalActorEffect(value, 0); err != nil {
+		if _, err := originalActorEffect(data.SpellPresentationNamed(base.Game(doc.Game).Edition().Spells).Game, value, 0); err != nil {
 			return nil, err
 		}
 		matched = append(matched, row)
@@ -95,7 +97,7 @@ func captureCurrentEffectWidths(doc *sav.DocumentData, state *SnapshotSAVDocumen
 		if err != nil {
 			return err
 		}
-		ordinary, err := originalActorEffect(value, effect.Target)
+		ordinary, err := originalActorEffect(world.SpellGame(), value, effect.Target)
 		if err != nil || ordinary.Spell != effect.Spell || ordinary.Kind != effect.Kind || ordinary.Mode != effect.Mode || ordinary.Remaining != effect.Remaining || ordinary.Magnitude != int32(int16(wire)) {
 			return fmt.Errorf("current effect width ordinary fields differ")
 		}

@@ -118,7 +118,11 @@ func (v *Viewer) castFromBook() bool {
 // first game Alt over a building the one hero can enter is town (AI-CURSOR-209).
 // A key-armed order and a cast from the pack read no key.
 func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
-	if !v.castFromBook() || !v.altLatch && !v.ctrlLatch && !v.shiftLatch {
+	if !v.castFromBook() {
+		return "", false
+	}
+	town := v.missionScreen.Pointer.BookCastUsesTown
+	if !town && !v.altLatch && !v.ctrlLatch && !v.shiftLatch {
 		return "", false
 	}
 	mask, _, _ := v.hoverMask(x, y)
@@ -128,11 +132,16 @@ func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 			return "town", true
 		}
 		return "move", true
+	case town && townGate(presentSelected(v.sel, v.entities), mask):
+		if v.ctrlLatch {
+			return "attack", true
+		}
+		return "town", true
 	case v.ctrlLatch && mask&(hoverMaskUnit|hoverMaskAirUnit) != 0:
 		return "attack", true
 	case v.ctrlLatch:
 		return "swarm", true
-	case mask&hoverMaskUnitAny == 0:
+	case v.shiftLatch && mask&hoverMaskUnitAny == 0:
 		return "select", true
 	}
 	return "", false

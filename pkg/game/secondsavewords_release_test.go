@@ -1,6 +1,7 @@
 package game
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,6 +60,94 @@ func TestReleaseSecondOriginalPatrolsGoOn(t *testing.T) {
 				t.Fatal(err)
 			}
 			secondOriginalLoad(t, withoutEngineDocument(t, ours))
+		})
+	}
+}
+
+func TestReleaseSecondOriginalAttachmentTags(t *testing.T) {
+	secondGameRoot(t)
+	legacy := map[uint16]uint8{12: 38, 20: 39}
+	for _, file := range []struct {
+		name, hash string
+		tags       map[uint16]uint8
+	}{
+		{"2026-11-09/rom2-urded-original/game0054.sav", "0236105ae0785e963ea582e8b8a0393eb095f4af826272ceda4c369c520c2f84", nil},
+		{"2026-11-09/rom2-urded-original/game0055.sav", "c975e0fcfde8923548b3a33f854bac97c190dfe63bd3c579720f426e9c1fff5b", nil},
+		{"2026-10-31/rom2-gog-original-3/game0025.sav", "81a5663065dfcc96639d4a4e192860b4d6e343a48350d3eda5881b77350fc272", nil},
+		{"2026-11-09/rom2-urded-original/game0115.sav", "a02c0817f565e21d58205d3cc4867a5afaf97dc05719ef57850be5402b01ebca", legacy},
+		{"2026-11-09/rom2-iglezwaits/iglezwaits.sav", "8be046fbaeba1147110a34adc1044d3f009155150f5def22fe3ef6a03243e378", legacy},
+	} {
+		t.Run(filepath.Base(file.name), func(t *testing.T) {
+			_, raw := groundCorpusFile(t, file.name, file.hash)
+			type effect struct {
+				spell  uint16
+				kind   sim.EffectKind
+				amount int32
+				time   uint16
+			}
+			kinds := map[uint16]sim.EffectKind{12: sim.EffectInvisible, 20: sim.EffectBless}
+			records := func(data []byte, tags map[uint16]uint8) map[effect]int {
+				t.Helper()
+				doc, err := sav.DecodeDocumentData(data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out := map[effect]int{}
+				for i := range doc.Objects {
+					actor := &doc.Objects[i]
+					if actor.Class != "Unit" && actor.Class != "Human" {
+						continue
+					}
+					refs, _ := savedObjectRefs(actor, "Effects")
+					for _, ref := range refs {
+						row, err := savedEffectRecord(&doc.Objects[ref-1])
+						if err != nil {
+							t.Fatal(err)
+						}
+						spell := uint16(row.E0C)
+						kind, ok := kinds[spell]
+						if !ok {
+							continue
+						}
+						tag := tags[spell]
+						if row.Value.Kind != tag || row.Value.Mode != 1 || tag == 0 && row.Token.T0E != 2*spell+8 {
+							t.Fatalf("spell %d: kind %d mode %d type %d", spell, row.Value.Kind, row.Value.Mode, row.Token.T0E)
+						}
+						out[effect{spell, kind, int32(int16(row.Value.Operand)), uint16(row.Value.Operand >> 16)}]++
+					}
+				}
+				return out
+			}
+			want := records(raw, file.tags)
+			if len(want) == 0 {
+				t.Fatal("no Bless or Invisibility on a unit")
+			}
+			check := func(w *sim.World) {
+				t.Helper()
+				got := map[effect]int{}
+				for _, e := range w.ActiveEffects() {
+					if _, ok := kinds[e.Spell]; ok && e.Mode == sim.EffectDuration {
+						got[effect{e.Spell, e.Kind, e.Magnitude, e.Remaining}]++
+					}
+				}
+				if !maps.Equal(got, want) {
+					t.Fatalf("LOAD effects %+v, want %+v", got, want)
+				}
+			}
+			f := secondOriginalLoad(t, raw)
+			check(f.live.world)
+			snap, label, err := f.Snapshot(true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ours, err := f.ExportCurrentSave(snap, label)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := records(ours, nil); !maps.Equal(got, want) {
+				t.Fatalf("SAVE effects %+v, want %+v", got, want)
+			}
+			check(secondOriginalLoad(t, withoutEngineDocument(t, ours)).live.world)
 		})
 	}
 }

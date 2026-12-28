@@ -147,6 +147,10 @@ type Profile struct {
 	// and keeps the copy only when the displaced piece carries the mark
 	// (R2-ENGINE-3891).
 	InnEnchantMark bool
+	// QuietTableClear suppresses per-item sounds on Undo and Exit (R2-ENGINE-6084, R2-ENGINE-6088).
+	QuietTableClear bool
+	// BookCastUsesTown keeps a usable building under the book cursor (R2-ENGINE-606).
+	BookCastUsesTown bool
 
 	// DeathSackCap: a death bag merges nothing into a cell's sack of this
 	// many entries or more; 0 is no bound (R2-ENGINE-1828).
@@ -253,6 +257,7 @@ var Profiles = []Profile{
 		StraightCone: [5][]int32{2: {-1, -1, 0, 1, 2}},
 		// R2-ENGINE-4234: the English Inn enchant step passes the maximum.
 		InnEnchantOvershoot: true,
+		BookCastUsesTown:    true,
 		// R2-ENGINE-4531: the arrival check hands the escort over on each step.
 		InnEscortStepHandover: true,
 		InnEscortLateDeath:    true,
@@ -283,7 +288,8 @@ var Profiles = []Profile{
 		InnSkillUnfloored: true,
 		// R2-ENGINE-3891: the Russian enchant take keeps the copy only for a
 		// displaced marked piece.
-		InnEnchantMark: true,
+		InnEnchantMark:  true,
+		QuietTableClear: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
 		DeathSackCap: 1024,
 		// R2-ENGINE-7142: the Russian reuse pool passes over Human and Humanoid bodies.

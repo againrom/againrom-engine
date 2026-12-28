@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -64,13 +65,13 @@ func activeActorEffects(world *sim.World) map[actorEffectKey]sim.ActiveEffect {
 	return out
 }
 
-func originalActorEffect(value sim.SavedEffectObject, target sim.EntityID) (sim.ActiveEffect, error) {
+func originalActorEffect(game rules.SpellGame, value sim.SavedEffectObject, target sim.EntityID) (sim.ActiveEffect, error) {
 	e := sim.ActiveEffect{Target: target, Spell: uint16(value.E0C), Magnitude: int32(int16(shopstock.OperandLow(value.Value.Operand))), Remaining: shopstock.OperandHigh(value.Value.Operand)}
 	e.Mode = sim.EffectMode(value.Value.Mode)
 	kinds := map[uint8]sim.EffectKind{6: sim.EffectHealth, 8: sim.EffectHealthRegeneration, 11: sim.EffectManaRegeneration, 16: sim.EffectAbsorption, 17: sim.EffectSpeed, 19: sim.EffectScanRange, 21: sim.EffectProtectionFire, 22: sim.EffectProtectionWater, 23: sim.EffectProtectionAir, 24: sim.EffectProtectionEarth, 38: sim.EffectInvisible, 39: sim.EffectBless, 40: sim.EffectCurse}
 	e.Kind = kinds[value.Value.Kind]
 	if value.Value.Kind == 0 {
-		e.Kind = sim.BlankEffectKinds[e.Spell]
+		e.Kind = sim.BlankAttachmentKind(game, e.Spell)
 	}
 	// Other tag-0 rows stay blank, admitted only by the World's blank row.
 	if value.Value.Mode == 0 || value.Value.Mode > 7 || e.Spell >= sim.SpellIDLimit || e.Kind == sim.EffectNone && (value.Value.Kind != 0 || e.Spell == 0) || e.Spell == 0 && (value.Value.Mode > 2 || e.Kind != sim.EffectHealthRegeneration && e.Kind != sim.EffectManaRegeneration && e.Kind != sim.EffectAbsorption) {
@@ -126,7 +127,7 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 				metadata.Unavailable = fmt.Sprintf("actor %d Effect%d: %v", actor.EntityID, index, err)
 				continue
 			}
-			effect, err := originalActorEffect(value, actor.EntityID)
+			effect, err := originalActorEffect(ms.World.SpellGame(), value, actor.EntityID)
 			if err == nil && effect.Kind == sim.EffectNone && !ms.World.BlankEffectRow(effect.Spell) {
 				err = fmt.Errorf("unsupported actor Effect id%d/kind%d/mode%d", value.E0C, value.Value.Kind, value.Value.Mode)
 			}
@@ -296,7 +297,7 @@ func validateSavedActorEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		if err != nil {
 			return err
 		}
-		want, err := originalActorEffect(value, row.Entity)
+		want, err := originalActorEffect(world.SpellGame(), value, row.Entity)
 		if err != nil || !found || e.Kind != want.Kind || e.Mode != want.Mode || int32(int16(intmath.Word(e.Magnitude))) != want.Magnitude && int32(int16(e.Magnitude)) != want.Magnitude || e.Remaining != want.Remaining {
 			if state.ActorEffects.Unavailable != "" {
 				continue
@@ -347,7 +348,7 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		if !actor || held && next.ActorEffects.Rows[at].ObjectIndex != 0 {
 			continue
 		}
-		record, err := newEffectAttachment(e)
+		record, err := newEffectAttachment(world.SpellGame(), e)
 		if err != nil {
 			next.ActorEffects.Unavailable = err.Error()
 			continue
@@ -392,7 +393,7 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			row.ObjectIndex = 0
 			continue
 		}
-		current, err := newEffectAttachment(e)
+		current, err := newEffectAttachment(world.SpellGame(), e)
 		if err != nil {
 			state.ActorEffects.Unavailable = err.Error()
 			return nil

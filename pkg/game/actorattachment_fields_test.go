@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -214,7 +215,7 @@ func TestOtherAttachedSpellRowsKeepTheirType(t *testing.T) {
 			want = 2*spell + 8
 		}
 		e := sim.ActiveEffect{Target: 7, Spell: spell, Kind: sim.EffectHealthRegeneration, Mode: sim.EffectDuration, Magnitude: 3, Remaining: 128}
-		record, err := newEffectAttachment(e)
+		record, err := newEffectAttachment(rules.SpellGameFirst, e)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,7 +233,7 @@ func TestSecondGameEffectTypeHolderStillWritesZero(t *testing.T) {
 	}}
 	for _, row := range actorAttachmentCases {
 		e := sim.ActiveEffect{Target: 7, Spell: row.spell, Kind: row.kind, Mode: sim.EffectDuration, Remaining: 128}
-		record, err := newEffectAttachment(e)
+		record, err := newEffectAttachment(rules.SpellGameSecond, e)
 		if err != nil {
 			t.Fatal(err)
 		}

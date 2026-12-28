@@ -253,11 +253,10 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	},
 }
 
-// Opening another mission is not starting another campaign. A carried source
-// party already has its Player percentage and stored mana floors; an absent
-// profile key must not replace them with the new-game default.
+// ROM1 inherits the party's mana reserve without a profile key.
+// ROM2 starts at 95 percent (R2-ENGINE-5227).
 func openAutoHealing(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, value int, present bool) error {
-	if !present {
+	if !present && len(ui.GameOptionAutoHealing.Offers(mw.mission.edition().Options)) != 0 {
 		if inherited, carried := carriedAutoHealing(incoming); carried {
 			mw.world.ImportAutoHealing(slot, inherited)
 			return nil
@@ -320,7 +319,7 @@ func (f *FrontEnd) gameOptionValues(onMap bool) ui.GameOptionValues {
 	if !onMap || f.live == nil {
 		stored, present, _ := f.Options.gameOptions()
 		for o, r := range gameOptionRows {
-			if present[o] && r.adopt != nil && r.adopt(column, stored[o]) {
+			if present[o] && r.adopt != nil && len(ui.GameOption(o).Offers(column)) != 0 && r.adopt(column, stored[o]) {
 				values[o] = stored[o]
 			}
 		}
