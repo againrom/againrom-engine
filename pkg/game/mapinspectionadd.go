@@ -241,6 +241,7 @@ func (s *mapInspectionEdits) addOn(m *mapedit.Editor, k newRecordKind, r ui.Insp
 			var fields []ui.InspectionFieldValue
 			for _, v := range r.Values {
 				if !k.takes(v.Key) {
+					v.Key = addFieldKey(m, k.edit, v.Key)
 					fields = append(fields, v)
 				}
 			}
@@ -550,18 +551,28 @@ func (s *mapInspectionEdits) readFieldDefault(r ui.InspectionNewRecord, key stri
 	if err != nil {
 		return 0, ""
 	}
+	fieldKey := addFieldKey(m, k.edit, key)
 	for _, f := range fields {
-		if f.Key != key {
+		if f.Key != fieldKey {
 			continue
 		}
 		if f.Text != nil {
-			text, _ := m.TextFieldValue(ek, index, key)
+			text, _ := m.TextFieldValue(ek, index, fieldKey)
 			return 0, text
 		}
-		v, _ := m.FieldValue(ek, index, key)
+		v, _ := m.FieldValue(ek, index, fieldKey)
 		return v, ""
 	}
 	return 0, ""
+}
+
+func addFieldKey(m *mapedit.Editor, kind ui.RecordKind, key string) string {
+	if kind == ui.KindStructure && key == "placement" {
+		if word := m.StructureWordKey(); word != "" {
+			return word
+		}
+	}
+	return key
 }
 
 // newUnitGroup is the group the record builder starts a new unit

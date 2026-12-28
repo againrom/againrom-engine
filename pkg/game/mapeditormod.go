@@ -347,7 +347,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	extended := map[string]bool{m.Key: s.model != nil && s.model.Profile().Extended}
 	if len(left) != 0 {
 		if _, err := writeHeld(mod.MissionsFile, d.Source, d.data()); err != nil {
-			m.MapBytes, m.TextFiles = bytes.Clone(b), s.workspace.ownPages()
+			m.MapBytes, m.TextFiles, m.DialogueFiles = bytes.Clone(b), s.workspace.ownPages(), s.workspace.dialogueFiles()
 			return finish(m, none) // the rows on the disk keep naming their files
 		}
 	}
@@ -358,6 +358,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	m = d.Missions[d.Selected]
 	m.MapBytes = bytes.Clone(b)
 	m.TextFiles = s.workspace.ownPages()
+	m.DialogueFiles = s.workspace.dialogueFiles()
 	d.Missions[d.Selected] = m
 	return finish(m, layout)
 }

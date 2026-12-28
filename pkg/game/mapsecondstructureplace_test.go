@@ -115,4 +115,36 @@ func TestSecondMapPaletteBuildsAPlainStructureFromTheRoster(t *testing.T) {
 	if err != nil || len(fv.Objects) != 4 || fv.Objects[0].Field0C != 0 || fv.Objects[3].Field0C != 0 {
 		t.Fatalf("field0c after CloneRecord of the source: %+v (%v)", fv, err)
 	}
+
+	step := host.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindStructure, Values: []ui.InspectionFieldValue{{Key: "kind", Value: 5}}}, "placement")
+	if step.Absent || step.Value != mapedit.FreshStructureWord {
+		t.Fatalf("second-game placement step = %+v, want value %d", step, mapedit.FreshStructureWord)
+	}
+	ruined := ui.InspectionNewRecord{
+		Kind:    ui.KindStructure,
+		Cell:    image.Pt(20, 10),
+		HasCell: true,
+		Values: []ui.InspectionFieldValue{
+			{Key: "kind", Value: 5},
+			{Key: "owner", Value: 2},
+			{Key: "placement", Value: 0},
+		},
+	}
+	if err := host.CheckNewRecord(ruined, "placement"); err != nil {
+		t.Fatalf("CheckNewRecord ruined structure: %v", err)
+	}
+	beforeRuined := host.model.Bytes()
+	if _, err := host.AddRecord(ruined); err != nil {
+		t.Fatalf("AddRecord ruined structure: %v", err)
+	}
+	v, err = host.model.Map()
+	if err != nil || len(v.Objects) != 2 || v.Objects[1].Field0C != 0 {
+		t.Fatalf("ruined structure field0c: %+v (%v)", v, err)
+	}
+	if _, err := host.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(beforeRuined, host.model.Bytes()) {
+		t.Fatal("one Undo did not restore the bytes after placing a ruined structure")
+	}
 }

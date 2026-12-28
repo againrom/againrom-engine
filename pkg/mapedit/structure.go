@@ -92,33 +92,54 @@ func (e *Editor) structureIdentityParts(index int, old, value int64) ([]part, er
 			return nil, fmt.Errorf("mapedit: structure identity %d is ambiguous or %d is already used", old, value)
 		}
 	}
-	if !e.locate().carries(alm.TypeScript) {
-		return nil, nil
-	}
 	oldKey, newKey := alm.ShopStockID(uint16(old)), alm.ShopStockID(uint16(value))
 	var out []part
-	for _, k := range []Kind{KindAction, KindCondition} {
-		nodes, err := e.walkSection(k, "retarget a structure identity")
+	if e.locate().carries(alm.TypeScript) {
+		for _, k := range []Kind{KindAction, KindCondition} {
+			nodes, err := e.walkSection(k, "retarget a structure identity")
+			if err != nil {
+				return nil, err
+			}
+			for n := 0; n < nodes.n(); n++ {
+				at, _ := nodes.at(n)
+				for j := 0; j < alm.ScriptParams; j++ {
+					p := at + alm.ScriptNodeValues + 4*j
+					if e.u32(at+alm.ScriptNodeTypes+4*j) != paramStructure {
+						continue
+					}
+					key := e.u32(p)
+					if key == newKey && newKey != oldKey {
+						return nil, fmt.Errorf("mapedit: structure identity %d is reserved by a script", value)
+					}
+					if key == oldKey {
+						var b [4]byte
+						binary.LittleEndian.PutUint32(b[:], newKey)
+						out = append(out, replace(p, e.data[p:p+4], b[:]))
+					}
+				}
+			}
+		}
+	}
+	if newKey != oldKey && e.locate().carries(alm.TypeTileMarkers) {
+		spells, err := e.walkSection(KindEnchantment, "retarget a structure identity")
 		if err != nil {
 			return nil, err
 		}
-		for n := 0; n < nodes.n(); n++ {
-			at, _ := nodes.at(n)
-			for j := 0; j < alm.ScriptParams; j++ {
-				p := at + alm.ScriptNodeValues + 4*j
-				if e.u32(at+alm.ScriptNodeTypes+4*j) != paramStructure {
-					continue
-				}
-				key := e.u32(p)
-				if key == newKey && newKey != oldKey {
-					return nil, fmt.Errorf("mapedit: structure identity %d is reserved by a script", value)
-				}
-				if key == oldKey {
-					var b [4]byte
-					binary.LittleEndian.PutUint32(b[:], newKey)
-					out = append(out, replace(p, e.data[p:p+4], b[:]))
-				}
+		view, err := e.View()
+		if err != nil {
+			return nil, err
+		}
+		linked := view.SackBound()
+		for n := 0; n < spells.n(); n++ {
+			rec := spells.record(e, n)
+			if binary.LittleEndian.Uint16(rec[12:]) != 4 || linked[uint32(n)] || binary.LittleEndian.Uint32(rec[14:]) != oldKey {
+				continue
 			}
+			at, _ := spells.at(n)
+			p := at + 14 - spells.omitted
+			var b [4]byte
+			binary.LittleEndian.PutUint32(b[:], newKey)
+			out = append(out, replace(p, e.data[p:p+4], b[:]))
 		}
 	}
 	return out, nil

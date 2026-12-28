@@ -7,6 +7,7 @@ package mapload
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"againrom/pkg/data"
@@ -320,6 +321,23 @@ type ScriptUnresolved struct {
 	PlayerParameter int
 }
 
+type ScriptSlotIssueKind uint8
+
+const (
+	ScriptSlotHalfLeft ScriptSlotIssueKind = iota
+	ScriptSlotHalfRight
+	ScriptSlotMissingCondition
+	ScriptSlotMissingAction
+)
+
+type ScriptSlotIssue struct {
+	Trigger int
+	Slot    int
+	Kind    ScriptSlotIssueKind
+}
+
+func scriptSlotEmpty(id uint32) bool { return id == 0 || id == math.MaxUint32 }
+
 // ScriptReport is everything the compile did that the compiled program cannot
 // say for itself.
 //
@@ -350,6 +368,8 @@ type ScriptReport struct {
 	DroppedTriggers     []int
 	LostOnce            []int
 	BuildActionTriggers []int
+	SlotIssues          []ScriptSlotIssue
+	DuplicateIDs        int
 	DiscardedActions    []uint32
 	Unresolved          []ScriptUnresolved
 	// Late lists the second game's late references: 8000..9999 under a group,
@@ -394,6 +414,7 @@ func InteractiveIndex(event int32) (int, bool) {
 func (r ScriptReport) Empty() bool {
 	return len(r.OmittedTriggers) == 0 && len(r.OmittedActions) == 0 && len(r.OmittedChecks) == 0 && len(r.PackedCoordinates) == 0 && len(r.DroppedTriggers) == 0 &&
 		len(r.DiscardedActions) == 0 && len(r.Unresolved) == 0 && len(r.LostOnce) == 0 && len(r.BuildActionTriggers) == 0 &&
+		len(r.SlotIssues) == 0 && r.DuplicateIDs == 0 &&
 		len(r.Raises) == 0
 }
 
@@ -520,12 +541,17 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 1: the actions.
 	instants := make([]sim.ScriptInstant, 0, len(src.Actions))
 	instantOf := make(map[uint32]int32, len(src.Actions))
+	actionIDs := make(map[uint32]bool, len(src.Actions))
 	buildTime := make(map[uint32]bool)
 	// emptied: the absent main hero's actions, whose trigger slot stays empty.
 	emptied := make(map[uint32]bool)
 	var leftOut []sim.ScriptNames
 	slot := int32(-1)
 	for _, n := range src.Actions {
+		if actionIDs[n.ID] {
+			rep.DuplicateIDs++
+		}
+		actionIDs[n.ID] = true
 		var args [10]int32
 		var refd bound
 		if BindsScriptParams(n, false, false) {
@@ -588,9 +614,14 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 2: the conditions.
 	checks := make([]sim.ScriptCheck, 0, len(src.Conditions))
 	registerOf := make(map[uint32]int32, len(src.Conditions))
+	condIDs := make(map[uint32]bool, len(src.Conditions))
 	absentChecks := make(map[uint32]bool)
 	original := refs.Records && !src.Extended
 	for _, n := range src.Conditions {
+		if condIDs[n.ID] {
+			rep.DuplicateIDs++
+		}
+		condIDs[n.ID] = true
 		var args [10]int32
 		var refd bound
 		switch {
@@ -661,7 +692,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			rep.BuildActionTriggers = append(rep.BuildActionTriggers, i)
 		}
 		if src.Extended {
-			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime))
+			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime, condIDs, actionIDs, &rep))
 			continue
 		}
 		if t.Pairs() > len(sim.ScriptTrigger{}.Pairs) || len(t.Acts) > len(sim.ScriptTrigger{}.Instants) {
@@ -669,6 +700,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 				i, t.Pairs(), len(t.Acts), len(sim.ScriptTrigger{}.Pairs), len(sim.ScriptTrigger{}.Instants))
 		}
 		if dropped {
+			if _, right, _ := t.Pair(0); !scriptSlotEmpty(right) {
+				rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: 0, Kind: ScriptSlotHalfLeft})
+			}
 			rep.DroppedTriggers = append(rep.DroppedTriggers, i)
 			continue
 		}
@@ -683,7 +717,15 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			// half-empty one, and an unset slot is no comparison rather than a
 			// comparison against register zero.
 			if left == 0 || right == 0 {
+				if left == 0 && !scriptSlotEmpty(right) {
+					rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotHalfLeft})
+				} else if right == 0 && !scriptSlotEmpty(left) {
+					rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotHalfRight})
+				}
 				continue
+			}
+			if !scriptSlotEmpty(left) && !condIDs[left] || !scriptSlotEmpty(right) && !condIDs[right] {
+				rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotMissingCondition})
 			}
 			_, lok := registerOf[left]
 			_, rok := registerOf[right]
@@ -702,6 +744,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			out.Instants[k] = sim.ScriptNone
 			if act == 0 {
 				continue
+			}
+			if !scriptSlotEmpty(act) && !actionIDs[act] {
+				rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotMissingAction})
 			}
 			if emptied[act] {
 				continue
@@ -767,7 +812,7 @@ func ScriptRaises(src alm.Script, instants []sim.ScriptInstant, triggers []sim.S
 // condition with its group, every action in order, the latch at the map
 // position. A condition id naming no built check reads ScriptNone, which
 // holds 0; an action id naming no built instant runs nothing.
-func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint32]int32, buildTime map[uint32]bool) sim.ScriptTrigger {
+func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint32]int32, buildTime, condIDs, actionIDs map[uint32]bool, rep *ScriptReport) sim.ScriptTrigger {
 	out := sim.ScriptTrigger{Once: t.Once != 0, Latch: int32(i)}
 	for k := range out.Instants {
 		out.Instants[k] = sim.ScriptNone
@@ -780,11 +825,17 @@ func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint3
 	}
 	for k := range t.Pairs() {
 		left, right, cmp := t.Pair(k)
+		if !scriptSlotEmpty(left) && !condIDs[left] || !scriptSlotEmpty(right) && !condIDs[right] {
+			rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotMissingCondition})
+		}
 		out.Conditions = append(out.Conditions, sim.ScriptPair{
 			Left: result(left), Right: result(right), Cmp: int32(cmp), Used: true, Group: int32(t.GroupOf(k)),
 		})
 	}
-	for _, act := range t.Acts {
+	for k, act := range t.Acts {
+		if !scriptSlotEmpty(act) && !actionIDs[act] {
+			rep.SlotIssues = append(rep.SlotIssues, ScriptSlotIssue{Trigger: i, Slot: k, Kind: ScriptSlotMissingAction})
+		}
 		idx, hit := instantOf[act]
 		if buildTime[act] || !hit {
 			continue

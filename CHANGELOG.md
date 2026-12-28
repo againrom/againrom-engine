@@ -110,6 +110,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A second game's map opened from a mod no longer shows as unsaved at once, and each game keeps its own party for a test play.
 - [BASE] In the map editor, Cancel on the question about unsaved work before a new or another mod leaves you on the map. The mod window could stay open over it.
 - [Starter] One click on Editor opens the map editor. The starter no longer asks for which game.
+- [BASE] Check Map now warns about triggers with a missing condition side, a missing condition or action, or repeated script numbers.
+- [BASE] Check Map now warns when a map starts a dialogue that has no file, for loose maps and mod missions alike.
+- [ROM1] Changing a building's script number now keeps its casting spells attached, and one Undo restores both.
+- [ROM2] Placing a ruined building from the Structures palette now works instead of refusing.
 
 ## 0.182.0
 

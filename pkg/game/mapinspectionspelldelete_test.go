@@ -106,15 +106,13 @@ func TestEditorObjectDeleteTakesItsCellSpells(t *testing.T) {
 	}
 }
 
-// A cell spell whose structure's id changed names no object: it offers no
+// A cell spell that names an id no object holds is unbound: it offers no
 // field and takes no edit, and Delete or spell 0 removes it.
 func TestEditorUnboundCellSpellDeletes(t *testing.T) {
-	e := spellMap(t, cellSpellBytes(50, 4, 5, 4, 7, 5, 100))
+	e := spellMap(t, cellSpellBytes(50, 4, 5, 4, 8, 5, 100))
 	s := e.Document().Edits.(*mapInspectionEdits)
-	e.Select(recordIndex(t, e, "Structure", 0), false)
-	recordFieldInput(t, e, "identity", 8)
 	if err := spellRecordBound(s.model, 0); err == nil {
-		t.Fatal("the record still binds after the identity change")
+		t.Fatal("the record binds to an id no object holds")
 	}
 	before := s.model.Bytes()
 	if f := s.Fields("Enchantment", 0); len(f) != 0 {

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -62,7 +63,6 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 // interactive action starts a dialogue that has no file.
 func (s *mapInspectionEdits) dialoguesGate() error {
 	x := s.inspector
-	held := s.dialogueHeld()
 	for _, name := range s.DialogueNames() {
 		d, err := s.ReadDialogue(name)
 		if err != nil {
@@ -75,11 +75,14 @@ func (s *mapInspectionEdits) dialoguesGate() error {
 	if s.model == nil {
 		return nil
 	}
-	if _, sc, err := wizardScript(s.model); err == nil {
-		for _, a := range sc.Actions {
-			if a.InteractiveMessage() && held[a.Label] == nil {
-				return wordErr("editor.dialogue.err.nofile", a.Label)
+	for _, f := range s.Report() {
+		if f.Rule == ruleDialogueFile {
+			if f.Kind == ui.KindAction {
+				if _, sc, err := wizardScript(s.model); err == nil && f.Index >= 0 && f.Index < len(sc.Actions) {
+					return wordErr("editor.dialogue.err.nofile", sc.Actions[f.Index].Label)
+				}
 			}
+			return errors.New(f.Text)
 		}
 	}
 	return nil

@@ -328,12 +328,14 @@ func (x *MapInspector) testPlayMission(source string, b []byte, pkg *editorPacka
 		}
 	}
 	place := missionPlace(source, err == nil && model.Profile().Extended)
+	dialogues, _ := hostDialogueFolder(source, x.archives)
 	if pkg != nil {
 		m = pkg.mission(b, pages, place)
 		m.Mod = TestPlayModID
+		m.DialogueFiles = dialogues
 		return m, nil
 	}
-	m.MapBytes, m.TextFiles = b, pages
+	m.MapBytes, m.TextFiles, m.DialogueFiles = b, pages, dialogues
 	m.Map = place.Map
 	return m, nil
 }

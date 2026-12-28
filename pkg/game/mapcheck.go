@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -137,7 +138,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).unitTerrain},
 	{ID: "left-out", Error: false,
 		Authority: "UNIT-LOAD-159, AI-1542, R2-ENGINE-1325, R2-ENGINE-2094, ITEM-LOAD-180, ALM-LINK-322, TRIG-263, R2-ENGINE-4292; mapload.PlacementFates, mapload.LeftOutLoot",
-		Meaning:   "the game leaves out what the map holds: a unit of an unknown class, on a cell an earlier unit took or above the first row of a multiplayer map, an item of class 0 or 15 or linked to a spell on a cell, or the once mark of a trigger with no complete condition",
+		Meaning:   "the game leaves out what the map holds: a unit of an unknown class, on a cell an earlier unit took or above the first row of a multiplayer map, an item of class 0 or 15 or linked to a spell on a cell, the once mark of a trigger with no complete condition, a trigger slot with one empty side or a missing node id, or duplicate script node ids",
 		run:       (*mapCheck).leftOut},
 	{ID: "unit-owner", Error: false,
 		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
@@ -179,6 +180,10 @@ var mapRules = []mapRule{
 		Authority: "MISSION-TEXT-005, TRIG-MSGLIMIT-050; the mod's texts folder",
 		Meaning:   "the script sends a message number that the mod's texts folder gives no event page for, and the install holds none either; or a text file of the folder holds a character this base cannot show, or a line of a names page names nothing",
 		run:       (*mapCheck).modMessageText},
+	{ID: ruleDialogueFile, Error: false,
+		Authority: "DIV-4998; mapload.ScriptReport.Dialogues, readInteractive",
+		Meaning:   "an interactive message action of an extended script starts a dialogue that has no file: in play it opens DIALOG NOT FOUND",
+		run:       (*mapCheck).dialogueFile},
 	{ID: "outside-campaign", Error: false,
 		Authority: "R2-ENGINE-5588; the map's text file",
 		Meaning:   "a map played outside the campaign sets the state of a sub-objective: the game gives it no briefing and no sub-objective text",
@@ -240,6 +245,7 @@ const (
 
 const (
 	ruleExtendedName = "extended-name"
+	ruleDialogueFile = "dialogue-file"
 	ruleSkipped      = "rules-skipped"
 )
 
@@ -305,8 +311,10 @@ type mapCheck struct {
 	// dolls are the open mod's dolls the doll rule checks a value against.
 	dolls []mod.Doll
 	// vars are the map's variables with the workspace beside it, nil for none.
-	vars      *variableNumbers
-	workspace *editorWorkspaceState
+	vars         *variableNumbers
+	workspace    *editorWorkspaceState
+	dialogues    map[string][]byte
+	hasDialogues bool
 }
 
 // sourceMission is the campaign mission an installed scenario map belongs to,
@@ -342,7 +350,7 @@ func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorksp
 	if x.mod != nil {
 		dolls = x.modDollList(w)
 	}
-	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls, nil)
+	return x.reportChecked(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls, nil, m.DialogueFiles, true)
 }
 
 // report answers the findings for the map the model holds, a failed check being
@@ -363,7 +371,11 @@ func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.M
 // reportNamed uses the mission's map name or the name of the file being
 // edited; w is the workspace open beside that map, nil for none.
 func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState) []ui.InspectionFinding {
-	rows, err := x.checkNamedMap(model, source, name, pages, globals, dolls, w)
+	return x.reportChecked(model, source, name, pages, globals, dolls, w, nil, false)
+}
+
+func (x *MapInspector) reportChecked(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState, dialogues map[string][]byte, hasDialogues bool) []ui.InspectionFinding {
+	rows, err := x.checkMapWith(model, source, name, pages, globals, dolls, w, dialogues, hasDialogues)
 	if err != nil {
 		rule := "mission-build"
 		if stop := (*mapStop)(nil); errors.As(err, &stop) {
@@ -382,10 +394,10 @@ func (x *MapInspector) checkMapPages(model *mapedit.Editor, source string, pages
 	if x.mod != nil {
 		dolls = x.modDollList(nil)
 	}
-	return x.checkNamedMap(model, source, "", pages, nil, dolls, nil)
+	return x.checkMapWith(model, source, "", pages, nil, dolls, nil, nil, false)
 }
 
-func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState) ([]ui.InspectionFinding, error) {
+func (x *MapInspector) checkMapWith(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState, dialogues map[string][]byte, hasDialogues bool) ([]ui.InspectionFinding, error) {
 	if pages != nil && pages.Err != nil {
 		return nil, &mapStop{Rule: ruleTextsFolder, Err: pages.Err}
 	}
@@ -393,7 +405,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	if err != nil {
 		return nil, &mapStop{Rule: ruleMapDecode, Err: err}
 	}
-	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, vars: numbersOf(model, w), workspace: w}
+	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, vars: numbersOf(model, w), workspace: w, dialogues: dialogues, hasDialogues: hasDialogues}
 	c.script, c.scriptErr = m.Script()
 	c.loot, c.lootErr = m.LinkedLoot()
 	var errs, warnings []ui.InspectionFinding
@@ -896,6 +908,107 @@ func (c *mapCheck) leftOut() []mapHit {
 		for _, i := range report.LostOnce {
 			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word("editor.check.leftout.once")})
 		}
+		for _, issue := range report.SlotIssues {
+			name := triggerIssueLabel(c.script.Triggers, issue.Trigger)
+			var word string
+			switch issue.Kind {
+			case mapload.ScriptSlotHalfLeft:
+				word = "editor.check.leftout.halfleft"
+				if issue.Slot == 0 {
+					word = "editor.check.leftout.halfleft.drop"
+				}
+			case mapload.ScriptSlotHalfRight:
+				word = "editor.check.leftout.halfright"
+			case mapload.ScriptSlotMissingCondition:
+				word = "editor.check.leftout.misscond"
+				if c.script.Extended {
+					word = "editor.check.leftout.misscond.extended"
+				}
+			case mapload.ScriptSlotMissingAction:
+				word = "editor.check.leftout.missact"
+				if c.script.Extended {
+					word = "editor.check.leftout.missact.extended"
+				}
+			}
+			out = append(out, mapHit{Kind: ui.KindTrigger, Index: issue.Trigger, Text: c.say(word, name, issue.Slot+1)})
+		}
+		if report.DuplicateIDs > 0 {
+			out = append(out, mapHit{Text: c.say("editor.check.leftout.dupid", report.DuplicateIDs)})
+		}
+	}
+	return out
+}
+
+func triggerIssueLabel(triggers []alm.ScriptTrigger, i int) string {
+	if i >= 0 && i < len(triggers) {
+		if name := strings.TrimSpace(triggers[i].Name); name != "" {
+			return name
+		}
+	}
+	return fmt.Sprintf("#%d", i+1)
+}
+
+func hostDialogueFolder(source string, a *Archives) (map[string][]byte, bool) {
+	if source == "" {
+		return nil, false
+	}
+	src := ui.ParseMapSource(source)
+	if src.Kind == ui.SourceLoose && (a == nil || a.Root == "") {
+		return nil, false
+	}
+	p, ok := mapHostPath(src, a)
+	if !ok || p == "" {
+		return nil, false
+	}
+	at := mod.MissionPlace{Map: p}.Dialogs()
+	dir, folder := filepath.Dir(at), filepath.Base(at)
+	if _, err := os.Stat(dir); err != nil {
+		return nil, false
+	}
+	if _, err := os.Stat(p); err != nil {
+		if _, derr := os.Stat(at); derr != nil && !filepath.IsAbs(p) {
+			return nil, false
+		}
+	}
+	files, err := mod.DialogueFolder(dir, folder, nil, "", folder, 0)
+	if err != nil {
+		return nil, false
+	}
+	return files, true
+}
+
+func (c *mapCheck) dialogueFiles() (map[string][]byte, bool) {
+	if c.workspace != nil {
+		return c.workspace.Dialogues, true
+	}
+	if c.hasDialogues {
+		return c.dialogues, true
+	}
+	var a *Archives
+	if c.x != nil {
+		a = c.x.archives
+	}
+	return hostDialogueFolder(c.source, a)
+}
+
+func (c *mapCheck) dialogueFile() []mapHit {
+	if c.scriptErr != nil || !c.script.Extended {
+		return nil
+	}
+	held, ok := c.dialogueFiles()
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []mapHit
+	for i, a := range c.script.Actions {
+		if !a.InteractiveMessage() || seen[a.Label] {
+			continue
+		}
+		seen[a.Label] = true
+		if held[a.Label] == nil {
+			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: c.say("editor.check.dialogue.nofile", a.Label)})
+		}
 	}
 	return out
 }
@@ -1116,7 +1229,11 @@ func (s *mapInspectionEdits) hashTexts() string {
 	if source, ok := mapHostPath(ui.ParseMapSource(s.source), s.inspector.archives); ok {
 		err = readPageTree(filepath.Dir(source), filepath.Base(mapTextFolder(source)), tree, true, s.inspector.pageLanguage())
 	}
-	b, _ := json.Marshal([]any{s.source, s.workspaceImage, p.Files(), tree, fmt.Sprint(p.Err), fmt.Sprint(err)})
+	var dialogues map[string][]byte
+	if s.workspace == nil {
+		dialogues, _ = hostDialogueFolder(s.source, s.inspector.archives)
+	}
+	b, _ := json.Marshal([]any{s.source, s.workspaceImage, p.Files(), tree, dialogues, fmt.Sprint(p.Err), fmt.Sprint(err)})
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 
