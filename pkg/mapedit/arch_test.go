@@ -73,7 +73,7 @@ var almReferences = nameTable{
 	"script.go/(*Editor).CopyTriggerOf":   {"alm.ScriptTrigger"},
 	"script.go/" + fileScope:              {"alm.ScriptNode"},
 	"script.go/(*Editor).copyNodes":       {"alm.ScriptLabelText", "alm.ScriptNode"},
-	"arm.go/(*Editor).AddArm":             {"alm.ScriptTrigger"},
+	"arm.go/(*Editor).AddArm":             {"alm.ScriptTrigger", "alm.ShopStockID"},
 	// The Againrom script record: the frame finds it by its typeId, its
 	// trigger row measures and writes through the record's one trigger
 	// decoder and encoder, and the two form moves frame and decode it.
@@ -140,6 +140,8 @@ var almReferences = nameTable{
 	"groupbrush.go/BrushGroup":                   {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"groupbrush.go/" + fileScope:                 {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"corner.go/wordGroup":                        {"alm.TileGroup"},
+
+	"structure.go/(*Editor).structureIdentityParts": {"alm.ShopStockID"},
 
 	// The bits of a coordinate the game reads are the format's to state.
 	"section.go/(*Editor).cellBits": {"alm.ObjectCellBits", "alm.SackCellBits"},

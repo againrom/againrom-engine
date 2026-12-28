@@ -120,9 +120,13 @@ func (e *Editor) AddArm(kind ArmKind, target uint32) error {
 		return fmt.Errorf("mapedit: no arm %d", kind)
 	}
 	switch arm.Target {
-	case paramUnit, paramStructure:
+	case paramUnit:
 		if target < 1 || target > 0xFFFF {
 			return fmt.Errorf("mapedit: a %s target is 1..65535, not %d", arm.Name, target)
+		}
+	case paramStructure:
+		if target == 0 || target != alm.ShopStockID(uint16(target)) {
+			return fmt.Errorf("mapedit: invalid structure target %d", target)
 		}
 	}
 	if err := e.scriptRoom(ArmConditions, 1); err != nil {

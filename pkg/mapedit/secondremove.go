@@ -109,18 +109,17 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 	case alm.TypeObjects:
 		b.cut(w.span, at, l)
 		b.words[w.countAt]--
-		id := uint32(binary.LittleEndian.Uint16(e.data[at+alm.ObjectIdentity:]))
+		id := alm.ShopStockID(binary.LittleEndian.Uint16(e.data[at+alm.ObjectIdentity:]))
 		for k, m := range ms {
 			if m.mode == 4 && m.key == id && !itemBound[k] {
 				goneMarker[k] = true
 			}
 		}
-		offer := int64(alm.ShopStockID(uint16(id)))
-		stock := int64(-1)
+		link, stock := int64(id), int64(-1)
 		if alm.IsShopKind(uint32(byte(e.u32(at + alm.ObjectKind)))) {
-			stock = offer
+			stock = link
 		}
-		if err := e.secondCutLists(f, b, [3]int64{offer, stock, int64(id)}); err != nil {
+		if err := e.secondCutLists(f, b, [3]int64{link, stock, link}); err != nil {
 			return nil, err
 		}
 	case alm.TypeLoot:

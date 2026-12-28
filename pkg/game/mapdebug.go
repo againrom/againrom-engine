@@ -117,8 +117,8 @@ func (s *mapDebugSource) StructureScript(id uint32) (uint32, bool) {
 	if s.scripts == nil {
 		s.scripts = map[uint32]uint32{}
 		if m := s.mw.mission; m != nil && m.state != nil {
-			for word, at := range mapload.ScriptStructures(m.state.Map) {
-				s.scripts[uint32(at)] = uint32(word)
+			for _, at := range mapload.ScriptStructures(m.state.Map) {
+				s.scripts[uint32(at)] = mapload.StructureKey(m.state.Map.Objects[at])
 			}
 		}
 	}

@@ -95,6 +95,7 @@ func (e *Editor) structureIdentityParts(index int, old, value int64) ([]part, er
 	if !e.locate().carries(alm.TypeScript) {
 		return nil, nil
 	}
+	oldKey, newKey := alm.ShopStockID(uint16(old)), alm.ShopStockID(uint16(value))
 	var out []part
 	for _, k := range []Kind{KindAction, KindCondition} {
 		nodes, err := e.walkSection(k, "retarget a structure identity")
@@ -108,12 +109,13 @@ func (e *Editor) structureIdentityParts(index int, old, value int64) ([]part, er
 				if e.u32(at+alm.ScriptNodeTypes+4*j) != paramStructure {
 					continue
 				}
-				if int64(e.u32(p)) == value && value != old {
+				key := e.u32(p)
+				if key == newKey && newKey != oldKey {
 					return nil, fmt.Errorf("mapedit: structure identity %d is reserved by a script", value)
 				}
-				if int64(e.u32(p)) == old {
+				if key == oldKey {
 					var b [4]byte
-					binary.LittleEndian.PutUint32(b[:], uint32(value))
+					binary.LittleEndian.PutUint32(b[:], newKey)
 					out = append(out, replace(p, e.data[p:p+4], b[:]))
 				}
 			}
