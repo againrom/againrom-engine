@@ -623,6 +623,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 			if err := records.rename(&doc, a); err != nil {
 				return modMarkLoad{}, modMarkRefusal("%v", err)
 			}
+			load.waitingLayers = records.layers
 			load.records = append(load.records, records.rows...)
 		}
 	}
@@ -697,8 +698,9 @@ type modMarkLoad struct {
 	// dead are the registry keys dead in the registry the mark holds.
 	dead []string
 	// locations are the party members' world-map places the mark holds.
-	locations characterLocations
-	lowered   []modLoweredSkill
+	locations     characterLocations
+	lowered       []modLoweredSkill
+	waitingLayers map[[2]string][]ui.ModMismatchRow
 	// gone are the stamped item objects whose mod and key no active mod
 	// declares now; each still holds its stand-in, and the town takes it away.
 	gone []modMarkItem

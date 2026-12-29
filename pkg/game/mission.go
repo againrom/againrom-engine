@@ -266,37 +266,35 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 	if slices.ContainsFunc(row.list, givesDocuments) {
 		row.held = append(row.held, startHoldings(m, t, placed, spill)...)
 	}
-	for i, member := range party {
-		a, ok := adjustFor(t, row.list, registryKey(member), row.hero)
+	table := t
+	give := func(key string, p *mapload.PartyMember) ([]sim.ItemInstance, bool, error) {
+		a, ok := adjustFor(table, row.list, key, row.hero)
 		if !ok {
-			continue
+			return nil, false, nil
 		}
-		member = mapload.CloneParty([]mapload.PartyMember{member})[0]
-		items, err := row.give(&member, a, t)
+		next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
+		items, err := row.give(&next, a, table)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("adjust %s: %v", a.Character, err)
+			return nil, false, fmt.Errorf("adjust %s: %v", a.Character, err)
+		}
+		*p = next
+		row.held = append(row.held, items...)
+		return items, true, nil
+	}
+	for h := range (campaignHeroes{party: placed}).walk() {
+		items, _, err := give(h.key, h.member())
+		if err != nil {
+			return nil, nil, nil, err
 		}
 		if len(items) != 0 {
-			spill[i] = items
-			row.held = append(row.held, items...)
+			spill[h.index] = items
 		}
-		placed[i] = member
 	}
 	if t != nil && len(row.list) != 0 {
-		table, started := t, *t
+		started := *t
 		started.Adjust = func(npc int, p *mapload.PartyMember) ([]sim.ItemInstance, bool) {
-			a, ok := adjustFor(table, row.list, companionKey(npc), row.hero)
-			if !ok {
-				return nil, false
-			}
-			next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
-			items, err := row.give(&next, a, table)
-			if err != nil {
-				return nil, false
-			}
-			*p = next
-			row.held = append(row.held, items...)
-			return items, true
+			items, ok, _ := give(companionKey(npc), p)
+			return items, ok
 		}
 		started.Spill = spill
 		t = &started
@@ -315,9 +313,9 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 // adjusts: the party, the map's ground and unit-bag items, the waiting
 // records and what already lies spilled.
 func startHoldings(m *alm.Map, t *mapload.Table, party []mapload.PartyMember, spill map[int][]sim.ItemInstance) []sim.ItemInstance {
-	out := append(membersItems(t, party), mapload.MapItems(m, t)...)
+	out := append(membersItems(t, campaignHeroes{party: party}), mapload.MapItems(m, t)...)
 	if t != nil {
-		out = append(out, membersItems(t, t.Waiting)...)
+		out = append(out, membersItems(t, campaignHeroes{waiting: t.Waiting})...)
 	}
 	for _, items := range spill {
 		out = append(out, items...)

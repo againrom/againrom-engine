@@ -176,8 +176,8 @@ func winRouteGuest(g *guestMission, numbers []int) string {
 		out += " stash"
 	}
 	// A won link's companion waits in the record before the link under way.
-	for _, m := range g.waiting() {
-		out += " member " + m.ID
+	for h := range (campaignHeroes{records: g}).walk() {
+		out += " member " + h.member().ID
 	}
 	for _, n := range numbers {
 		out += fmt.Sprintf(" %d:%t/%d", n, g.playing(n), g.returnMission(n))

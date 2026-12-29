@@ -509,6 +509,37 @@ func memberWithMore(member mapload.PartyMember, items []sim.ItemInstance, table 
 	return memberWithPack(member, sim.AddToPack(mapload.MemberCarriedItems(member, table), member.PackAt(), mapload.SpellGameOf(table), items...), table, true)
 }
 
+func memberWithoutUnits(p mapload.PartyMember, t *mapload.Table, remove func(sim.ItemInstance) bool) (mapload.PartyMember, error) {
+	if p.Carry != nil && p.Carry.OrderedStacks != nil {
+		stacks := p.Carry.OrderedStacks
+		kept := slices.DeleteFunc(slices.Clone(stacks), func(stack sim.ItemStack) bool {
+			return remove(stack.ItemInstance)
+		})
+		if len(kept) == len(stacks) {
+			return p, nil
+		}
+		if err := mapload.ValidatePartyLoad(p); err != nil {
+			return p, err
+		}
+		if err := mapload.UpdatePartyLoadOrdered(p, &p, t, true, false, kept); err != nil {
+			return p, err
+		}
+		mapload.SetCarriedFromCarry(&p)
+		p.RetireOriginalHuman()
+		return p, nil
+	}
+	items := mapload.MemberCarriedItems(p, t)
+	kept := slices.DeleteFunc(items, remove)
+	if len(kept) == len(items) {
+		return p, nil
+	}
+	next, ok := memberWithPack(p, kept, t, true)
+	if !ok {
+		return p, fmt.Errorf("could not update the pack")
+	}
+	return next, nil
+}
+
 // memberWithPack is member holding items as his pack: in the carried form
 // when a mission wrote one, whose load follows, else in the town form. It is
 // false when the carried load refuses the pack.

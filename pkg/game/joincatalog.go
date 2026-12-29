@@ -236,21 +236,18 @@ func (s *CampaignSession) holdsCompanion(key, in string) bool {
 	if s == nil {
 		return false
 	}
+	heroes := campaignHeroes{party: s.Carried}
 	if in == town.CompanionMet {
-		_, ok := s.Town.metMember(key, s.Carried)
-		return ok
+		heroes = s.Town.heroes(s.Carried)
 	}
-	_, ok := partyMember(key, s.Carried)
+	_, ok := heroes.lookup(key)
 	return ok
 }
 
 func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) bool {
-	for _, p := range s.Carried {
-		if p.Membership().Matches(mapload.CompanionMember, row.Identity) {
-			return false
-		}
-	}
-	if len(s.Carried) == 0 || s.Town.registryDead(companionKey(row.Identity)) {
+	key := companionKey(row.Identity)
+	m, held := (campaignHeroes{party: s.Carried}).lookup(key)
+	if len(s.Carried) == 0 || held && m.CompanionID() == row.Identity || s.Town.registryDead(key) {
 		return false
 	}
 	member, ok := s.companionRecord(in, row, s.Town.takeGuestJoining)
@@ -259,7 +256,7 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	}
 	s.Carried = mapload.OwnParty(append(s.Carried, member))
 	if s.Town != nil {
-		s.Town.locations.place([]string{companionKey(row.Identity)}, partyPlace{kind: placeTown, id: s.Town.townID()})
+		s.Town.locations.place([]string{key}, partyPlace{kind: placeTown, id: s.Town.townID()})
 	}
 	return true
 }
@@ -298,13 +295,13 @@ func (s *CampaignSession) talkJoinDolls(in townInstall) map[int]mapload.PartyMem
 		if row.Trigger != base.JoinTalkOpen || row.Building != mod.BuildingTavern || row.Chapter != s.Town.Chapter() {
 			continue
 		}
-		if slices.ContainsFunc(s.Carried, func(p mapload.PartyMember) bool {
-			return p.Membership().Matches(mapload.CompanionMember, row.Identity)
-		}) || s.Town.registryDead(companionKey(row.Identity)) {
+		key := companionKey(row.Identity)
+		m, held := (campaignHeroes{party: s.Carried}).lookup(key)
+		if held && m.Membership().Matches(mapload.CompanionMember, row.Identity) || s.Town.registryDead(key) {
 			continue
 		}
 		member, ok := s.companionRecord(in, row, func(n int) (mapload.PartyMember, bool) {
-			return s.Town.waitingRecord(companionKey(n))
+			return s.Town.heroes(nil).lookup(companionKey(n))
 		})
 		if !ok {
 			continue
@@ -317,41 +314,33 @@ func (s *CampaignSession) talkJoinDolls(in townInstall) map[int]mapload.PartyMem
 	return out
 }
 
-// rejoinWaiting is waitingParty on the live party, ending each record taken
-// and each of the fallen.
+// Rejoin in home slot order and consume each returned or fallen record.
 func (s *CampaignSession) rejoinWaiting(in townInstall, fallen ...string) {
 	if s == nil || s.Town == nil {
 		return
 	}
-	var back bool
-	s.Carried, back = waitingParty(s.Carried, fallen, s.Town.takeWaiting)
-	// The stash still held the records of those who fell.
-	for _, key := range fallen {
-		s.Town.takeWaiting(key)
-	}
-	s.settleCompanionArrival(in, back)
-}
-
-// waitingParty is party less the fallen (not the starting hero), each member
-// under his waiting record; the next link and the return home share it.
-func waitingParty(party []mapload.PartyMember, fallen []string, record func(key string) (mapload.PartyMember, bool)) (out []mapload.PartyMember, changed bool) {
-	n := len(party)
-	out = slices.DeleteFunc(party, func(p mapload.PartyMember) bool {
-		return !p.StartingHero && slices.Contains(fallen, registryKey(p))
-	})
-	changed = len(out) != n
-	for i, p := range out {
-		if r, ok := record(registryKey(p)); ok {
-			out[i], changed = rejoined(r, p), true
+	heroes := s.Town.heroes(nil)
+	heroes.waiting, heroes.fallen = s.Carried, fallen
+	party := s.Carried[:0]
+	back := false
+	for h := range heroes.walk() {
+		if h.where != inWaiting {
+			break
 		}
+		m := *h.member()
+		if h.link != nil {
+			m = mapload.CloneParty([]mapload.PartyMember{m})[0]
+			s.Town.endWaiting(h.key)
+			back = true
+		}
+		party = append(party, m)
 	}
-	return out, changed
-}
-
-// rejoined is record in party member p's place.
-func rejoined(record, p mapload.PartyMember) mapload.PartyMember {
-	record.ID, record.StartingHero, record.PlayerCharacter = p.ID, p.StartingHero, p.PlayerCharacter
-	return record
+	for _, key := range fallen {
+		s.Town.endWaiting(key)
+	}
+	back = back || len(party) != len(s.Carried)
+	s.Carried = party
+	s.settleCompanionArrival(in, back)
 }
 
 func (s *CampaignSession) addChapterCompanions(in townInstall, chapter int) {

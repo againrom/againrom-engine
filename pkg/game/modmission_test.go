@@ -172,15 +172,15 @@ func TestGuestJoinsInHerCarriedStateOnlyThroughHerGrant(t *testing.T) {
 	if party, purse, ok := g.guestEntry(25); !ok || len(party) != 1 || party[0].Name != "Guest" || purse != 0 {
 		t.Fatalf("guestEntry %v %d %v", party, purse, ok)
 	}
-	if _, ok := g.joining(22); ok {
+	if _, ok := (campaignHeroes{records: g}).lookup(companionKey(22)); ok {
 		t.Fatal("a guest still playing joined")
 	}
 	g.stash, g.member = nil, &member
-	got, ok := g.joining(22)
+	got, ok := (campaignHeroes{records: g}).lookup(companionKey(22))
 	if !ok || got.StartingHero || got.Name != "Guest" {
 		t.Fatalf("joining %+v %v", got, ok)
 	}
-	if _, ok := g.joining(23); ok {
+	if _, ok := (campaignHeroes{records: g}).lookup(companionKey(23)); ok {
 		t.Fatal("joined as companion 23")
 	}
 	s := CampaignSession{Carried: []mapload.PartyMember{{ID: "hero", StartingHero: true}}, Town: &Town{guest: g}}

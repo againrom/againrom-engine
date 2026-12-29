@@ -185,7 +185,7 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	}
 	// One person per key: the sellsword's record waits to be met, and no
 	// record of the companion who joined.
-	if w := f.Town.guest.waiting(); len(w) != 1 || w[0].ID != "char:sellsword" {
+	if _, w := f.Town.heroes(nil).parties(); len(w) != 1 || w[0].ID != "char:sellsword" {
 		t.Fatalf("after the chain %d records wait", len(w))
 	}
 	if slices.ContainsFunc(f.Carried, func(p mapload.PartyMember) bool { return p.ID == "char:sellsword" }) {
@@ -212,8 +212,9 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	if err := happ.OpenMission(open); err != nil {
 		t.Fatal(err)
 	}
+	_, loadedRecords := h.Town.heroes(nil).parties()
 	if !h.Town.guest.playing(chainSecondNo) || !bytes.Equal(h.Town.guest.stash, g.Town.guest.stash) ||
-		len(h.Town.guest.rest) != 1 || len(h.Town.guest.waiting()) != 1 || len(h.Town.guest.links()) != 2 {
+		len(h.Town.guest.rest) != 1 || len(loadedRecords) != 1 || len(h.Town.guest.links()) != 2 {
 		t.Fatal("the cold LOAD lost the chain")
 	}
 	if _, _, err := h.LiveCompleteCampaign(); err != nil {
@@ -225,7 +226,7 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	if reloaded, ok := guestMember(h); !ok || guestMemberJSON(t, playedGuest(t, reloaded, saved)) != guestMemberJSON(t, joined) {
 		t.Fatal("the guest joined differently after the LOAD")
 	}
-	if w := h.Town.guest.waiting(); len(w) != 1 || w[0].ID != "char:sellsword" {
+	if _, w := h.Town.heroes(nil).parties(); len(w) != 1 || w[0].ID != "char:sellsword" {
 		t.Fatalf("after the LOAD inside the chain %d records wait", len(w))
 	}
 	if _, _, err := guestFront(t, dir).RestoreOriginal(saved); err == nil || !strings.Contains(err.Error(), chainModID) {

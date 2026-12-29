@@ -27,7 +27,7 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 	f := front()
 	openMissionFlow(t, f, 10)
 	winMissionFlow(t, f, 20)
-	before, ok := f.Town.guest.waitingRecord(companionKey(22))
+	before, ok := f.Town.heroes(nil).lookup(companionKey(22))
 	if !ok {
 		t.Fatal("companion 22 has no waiting record after mission 10")
 	}
@@ -135,7 +135,7 @@ adjust = [{hero = true, documents = ["1"]}, {character = "npc22", body = "+3", d
 			}
 			winRegistry(t, f)
 			count := 0
-			for _, item := range membersItems(f.Table, f.Carried, f.Town.waitingCompanions()) {
+			for _, item := range membersItems(f.Table, campaignHeroes{party: f.Carried}, f.Town.heroes(nil)) {
 				if item.Code == folder {
 					count++
 				}
@@ -207,12 +207,12 @@ func TestAdjustChangesAWaitingRecordOffTheMapOnce(t *testing.T) {
 		t.Fatalf("the hero the stash's save brought back (source state %t): body %d, axe %d, want %d+4, 20, a worn staff and a dress in the pack",
 			mapload.HasSourceActor(back), back.Hero.Body, back.Hero.Skill[data.SkillAxe], hero.Hero.Body)
 	}
-	record, ok := f.Town.guest.waitingRecord(companionKey(22))
+	record, ok := f.Town.heroes(nil).lookup(companionKey(22))
 	if !ok {
 		t.Fatal("companion 22 has no waiting record after mission 10")
 	}
 	openMissionFlow(t, f, 20)
-	if r, _ := f.Town.guest.waitingRecord(companionKey(22)); r.Hero != record.Hero {
+	if r, _ := f.Town.heroes(nil).lookup(companionKey(22)); r.Hero != record.Hero {
 		t.Fatal("the fresh start changed the waiting record before the win")
 	}
 	g := campaignFlowFront(t, d)

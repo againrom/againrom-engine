@@ -767,19 +767,20 @@ func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMem
 			return nil, false, row, fmt.Errorf("the waiting party could not be read: %w", err)
 		}
 	} else {
-		records = t.waitingCompanions()
+		_, records = t.heroes(nil).parties()
 	}
 	row.list, row.hero = id.adjust(), heroKey(members)
 	if slices.ContainsFunc(row.list, givesDocuments) {
-		row.held = membersItems(table, records)
+		row.held = membersItems(table, campaignHeroes{party: records})
 		if stash {
-			row.held = append(row.held, membersItems(table, members)...)
+			row.held = append(row.held, membersItems(table, campaignHeroes{waiting: members})...)
 		}
 	}
 	if !stash {
 		return records, false, row, nil
 	}
-	for _, m := range members {
+	for h := range (campaignHeroes{waiting: members}).walk() {
+		m := *h.member()
 		if m.CompanionID() != 0 && !m.StartingHero {
 			records = append(records, m)
 		}
@@ -856,8 +857,8 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		started.StartSlots = true
 		// A met companion the map places enters from his record, and joins
 		// as that record on the map that hands him over.
-		for _, member := range met {
-			started.Waiting = append(started.Waiting, entryMember(member, table))
+		for h := range (campaignHeroes{waiting: met}).walk() {
+			started.Waiting = append(started.Waiting, entryMember(*h.member(), table))
 		}
 		return &started
 	}
@@ -871,11 +872,13 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		if id := r.town.missionIdentity(r.n, tableMissions(table)); id.guest {
 			g := id.record
 			g.placed = nil
-			for _, id := range rosterCompanions(ms.Start.Roster) {
-				key := registryKey(ms.Start.Roster[id])
-				if fromStash && !slices.Contains(g.placed, key) &&
-					slices.ContainsFunc(met, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
-					g.placed = append(g.placed, key)
+			if fromStash {
+				known := campaignHeroes{party: met}
+				for _, id := range rosterCompanions(ms.Start.Roster) {
+					key := registryKey(ms.Start.Roster[id])
+					if _, ok := known.lookup(key); ok && !slices.Contains(g.placed, key) {
+						g.placed = append(g.placed, key)
+					}
 				}
 			}
 		}

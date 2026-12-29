@@ -73,7 +73,7 @@ func TestGuestChainEntersItsPartyAndJoinsItsGuest(t *testing.T) {
 	if !ok || len(party) != 2 || party[0].ID != "npc:22" || party[1].ID != "char:sellsword" || purse != 0 {
 		t.Fatalf("guestEntry %v %d %v", party, purse, ok)
 	}
-	if _, ok := g.joining(22); !ok {
+	if _, ok := (campaignHeroes{records: g}).lookup(companionKey(22)); !ok {
 		t.Fatal("the joiner of the first link does not join through the town's grant")
 	}
 }
@@ -92,8 +92,9 @@ func TestGuestChainRecordCrossesTheSessionSupplement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !back.playing(27) || len(back.rest) != 1 || back.rest[0].ID != "char:sellsword" || len(back.waiting()) != 1 ||
-		back.waiting()[0].CompanionNPC != 22 || back.hero == nil || *back.hero != *g.hero || len(back.links()) != 2 {
+	_, loadedRecords := (campaignHeroes{records: back}).parties()
+	if !back.playing(27) || len(back.rest) != 1 || back.rest[0].ID != "char:sellsword" || len(loadedRecords) != 1 ||
+		loadedRecords[0].CompanionNPC != 22 || back.hero == nil || *back.hero != *g.hero || len(back.links()) != 2 {
 		t.Fatalf("restored %+v", back)
 	}
 	for name, edit := range map[string]func(*currentGuest){

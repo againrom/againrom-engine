@@ -149,10 +149,10 @@ func TestMissionStartedByNumberPlaysItsDeclaredParty(t *testing.T) {
 			t.Fatalf("after the win the town holds %v, %s with skill %d", grantedPartyIDs(g.Carried), p.ID, p.Hero.Skill[1])
 		}
 	}
-	if _, ok := g.Town.guest.waitingRecord("char:sword"); !ok {
+	if _, ok := g.Town.heroes(nil).lookup("char:sword"); !ok {
 		t.Fatal("the mod character's record does not wait")
 	}
-	if _, ok := g.Town.guest.joining(22); ok {
+	if _, ok := g.Town.heroes(nil).lookup(companionKey(22)); ok {
 		t.Fatal("the mod character's record does not wait alone")
 	}
 }

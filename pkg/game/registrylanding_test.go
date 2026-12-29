@@ -141,7 +141,7 @@ func TestAMissionLandsItsPlayersAlikeByEveryRoute(t *testing.T) {
 						t.Fatal("the town of chapter 30 granted no companion")
 					} else if route.waiting {
 						r := f.Town.guestMission()
-						for r != nil && !r.waits(22) {
+						for r != nil && !r.holds(companionKey(22)) {
 							r = r.previous
 						}
 						if r == nil {
@@ -201,10 +201,10 @@ func TestAMissionLandsItsPlayersAlikeByEveryRoute(t *testing.T) {
 				winRegistry(t, g)
 				for name, x := range map[string]*FrontEnd{"played": f, "loaded": g} {
 					member, inParty := registryCompanion(x.Carried)
-					record, waits := x.Town.guestMission().joining(22)
+					record, waits := x.Town.heroes(nil).lookup(companionKey(22))
 					records := 0
 					for r := x.Town.guestMission(); r != nil; r = r.previous {
-						if r.waits(22) {
+						if r.holds(companionKey(22)) {
 							records++
 						}
 					}
@@ -239,7 +239,7 @@ func TestARegisteredCharacterPlaysALaterMissionFromHisRecord(t *testing.T) {
 		t.Fatal("the loot was refused")
 	}
 	winRegistry(t, f)
-	if record, ok := f.Town.guestMission().joining(22); !ok || !carriesQuest(record) {
+	if record, ok := f.Town.heroes(nil).lookup(companionKey(22)); !ok || !carriesQuest(record) {
 		t.Fatal("the companion's record does not wait")
 	}
 	openMissionFlow(t, f, 30)
@@ -251,7 +251,7 @@ func TestARegisteredCharacterPlaysALaterMissionFromHisRecord(t *testing.T) {
 	winRegistry(t, f)
 	records := 0
 	for g := f.Town.guestMission(); g != nil; g = g.previous {
-		if g.waits(22) {
+		if g.holds(companionKey(22)) {
 			records++
 		}
 	}

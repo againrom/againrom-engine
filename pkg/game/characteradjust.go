@@ -68,11 +68,12 @@ func adjustFolders(p mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 	return out
 }
 
-// membersItems are the pack and worn items of members.
-func membersItems(table *mapload.Table, members ...[]mapload.PartyMember) []sim.ItemInstance {
+// Scan physical holdings separately, including earlier snapshots of a member.
+func membersItems(table *mapload.Table, sources ...campaignHeroes) []sim.ItemInstance {
 	var out []sim.ItemInstance
-	for _, list := range members {
-		for _, m := range list {
+	for _, source := range sources {
+		for h := range source.walk() {
+			m := *h.member()
 			out = append(out, mapload.MemberCarriedItems(m, table)...)
 			worn := mapload.MemberItemEquipment(m, table)
 			for _, item := range sim.Worn(&worn, m.Positions...) {
@@ -85,8 +86,10 @@ func membersItems(table *mapload.Table, members ...[]mapload.PartyMember) []sim.
 
 // heroKey is the registry key of the main hero of party.
 func heroKey(party []mapload.PartyMember) string {
-	if id := mapload.StartingHero(mapload.OwnParty(party)).ID; id != "" {
-		return id
+	for h := range (campaignHeroes{party: mapload.OwnParty(party)}).walk() {
+		if h.main && h.member().ID != "" {
+			return h.member().ID
+		}
 	}
 	return mod.PartyHero
 }
@@ -352,10 +355,11 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in w
 	}
 	row := rowAdjust{list: list, hero: heroKey(ref)}
 	if slices.ContainsFunc(list, givesDocuments) {
+		other := campaignHeroes{party: waiting}
 		if !stash {
-			waiting = g.waiting()
+			other = campaignHeroes{records: g}
 		}
-		row.held = membersItems(f.Table, in.party, ref, waiting)
+		row.held = membersItems(f.Table, campaignHeroes{party: in.party}, campaignHeroes{party: ref}, other)
 		if in.w != nil {
 			for _, actor := range rosterCompanions(in.roster) {
 				items, _ := in.w.CarriedItems(actor)
@@ -363,48 +367,32 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in w
 			}
 		}
 	}
-	seen := map[string]bool{}
-	for _, p := range in.party {
-		seen[registryKey(p)] = true
-	}
-	for _, key := range g.placedKeys() {
-		seen[key] = true
-	}
+	heroes := campaignHeroes{party: in.party, records: g}
+	var town campaignHeroes
 	if stash {
-		for _, key := range g.fallen {
-			seen[key] = true
-		}
+		heroes.fallen = g.fallen
+		town.waiting = slices.Concat(ref, waiting)
 	}
-	change := func(p *mapload.PartyMember) (bool, error) {
-		key := registryKey(*p)
-		if seen[key] {
-			return false, nil
+	var records []mapload.PartyMember
+	for h := range heroes.walk(town) {
+		if h.where == withPlayer || slices.Contains(g.placedKeys(), h.key) || slices.Contains(heroes.fallen, h.key) {
+			continue
 		}
-		seen[key] = true
-		a, ok := adjustFor(f.Table, row.list, key, row.hero)
+		a, ok := adjustFor(f.Table, row.list, h.key, row.hero)
 		if !ok {
-			return false, nil
+			continue
 		}
-		_, err := row.give(p, a, f.Table)
-		return true, err
-	}
-	// Change linked records in place, newest first. Link only changed stash copies.
-	for r := g; r != nil; r = r.previous {
-		if r.member != nil {
-			if _, err := change(r.member); err != nil {
-				return err
-			}
+		var p *mapload.PartyMember
+		if h.link != nil {
+			p = h.link.member
+		} else {
+			p = h.member()
 		}
-	}
-	if !stash {
-		return nil
-	}
-	var records []*mapload.PartyMember
-	for _, p := range slices.Concat(ref, waiting) {
-		if changed, err := change(&p); err != nil {
+		if _, err := row.give(p, a, f.Table); err != nil {
 			return err
-		} else if changed {
-			records = append(records, &p)
+		}
+		if h.link == nil {
+			records = append(records, *p)
 		}
 	}
 	if len(records) != 0 {

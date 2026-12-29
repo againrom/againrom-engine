@@ -40,7 +40,7 @@ var modSkillWords = [2][6]string{
 // restored party, which chars bind to the document's actors in order, and the
 // city object of each gone item in graph. A gone item outside the party's
 // packs and worn slots refuses the load: nothing could take it away.
-func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkPosition) (modTownLoss, error) {
+func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkPosition, table *mapload.Table) (modTownLoss, error) {
 	var loss modTownLoss
 	if !l.changed {
 		return loss, nil
@@ -56,12 +56,12 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 		if i < 0 {
 			continue
 		}
-		mage := 0
-		if party[i].Mage {
-			mage = 1
+		loss.skill(&party[i], s)
+	}
+	for h := range (campaignHeroes{party: party}).walk() {
+		if err := loss.capMember(h.member(), table); err != nil {
+			return loss, err
 		}
-		loss.rows = append(loss.rows, ui.ModMismatchRow{Kind: ui.ModMismatchSkill, Who: party[i].Name, What: modSkillWords[mage][s.Slot],
-			Saved: strconv.Itoa(int(s.Saved)), Current: strconv.Itoa(int(s.Now))})
 	}
 	if len(l.gone) != 0 {
 		doc, err := sav.DecodeDocumentData(saved)
@@ -84,11 +84,53 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 	}
 	for _, layer := range off {
 		if i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == layer.Member }); i >= 0 {
-			loss.rows = append(loss.rows, ui.ModMismatchRow{Kind: ui.ModMismatchLayer, Who: party[i].Name, Mod: layer.Mod, What: layer.Key})
+			loss.add(lostLayer(party[i].Name, layer.Mod, layer.Key))
 		}
 	}
 	loss.rows = append(append(loss.rows, l.records...), l.dropped...)
 	return loss, nil
+}
+
+func (loss *modTownLoss) add(row ui.ModMismatchRow) {
+	if !slices.Contains(loss.rows, row) {
+		loss.rows = append(loss.rows, row)
+	}
+}
+
+func lostLayer(who, modID, key string) ui.ModMismatchRow {
+	return ui.ModMismatchRow{Kind: ui.ModMismatchLayer, Who: who, Mod: modID, What: key}
+}
+
+func (loss *modTownLoss) skill(p *mapload.PartyMember, s modLoweredSkill) {
+	mage := 0
+	if p.Mage {
+		mage = 1
+	}
+	loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchSkill, Who: p.Name, What: modSkillWords[mage][s.Slot],
+		Saved: strconv.Itoa(int(s.Saved)), Current: strconv.Itoa(int(s.Now))})
+}
+
+// Cap training missing from the mark. Keep equipment bonuses.
+func (loss *modTownLoss) capMember(p *mapload.PartyMember, table *mapload.Table) error {
+	trained, source := mapload.SourceSkills(*p)
+	if !source {
+		if mapload.HasSourceActor(*p) {
+			return nil
+		}
+		trained = p.Hero.Skill
+	}
+	limit := mapload.TableRules(table).SkillCap()
+	for slot := 1; slot < len(trained); slot++ {
+		level := trained[slot]
+		if level <= limit {
+			continue
+		}
+		if err := setMemberSkill(p, slot, p.Hero.Skill[slot]-(level-limit), table); err != nil {
+			return fmt.Errorf("member %q, skill %d: %w", p.Name, slot, err)
+		}
+		loss.skill(p, modLoweredSkill{Slot: slot, Saved: level, Now: limit})
+	}
+	return nil
 }
 
 // pruneUndeclaredMissions drops from a town save's campaign projection each

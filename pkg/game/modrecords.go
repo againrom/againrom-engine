@@ -39,9 +39,10 @@ type recordCodes struct {
 	names map[uint16]modMarkName
 	byRow map[[2]int]modMarkName
 	// owns are the mods' own materials by the numbers they had.
-	owns  map[uint16]modMarkName
-	items []mapload.ModItem
-	rows  []ui.ModMismatchRow
+	owns   map[uint16]modMarkName
+	items  []mapload.ModItem
+	rows   []ui.ModMismatchRow
+	layers map[[2]string][]ui.ModMismatchRow
 }
 
 // A mark older than Coded names only its item objects and layers. Even an
@@ -192,7 +193,7 @@ func (r *recordCodes) weapon(w *data.Weapon, who string) *data.Weapon {
 
 // member renames every item code of one party record. The mod mark places the
 // worn positions of a marked one; of any other the record is the only holder.
-func (r *recordCodes) member(p *currentPartyMember, marked bool) {
+func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.ModMismatchRow) {
 	if p == nil {
 		return
 	}
@@ -225,6 +226,9 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) {
 			positions = sim.WithPosition(positions, p)
 		} else if !marked {
 			lost = append(lost, p.Item)
+			if ok {
+				layers = append(layers, lostLayer(who, item.Mod, item.Key))
+			}
 		}
 	}
 	m.Positions = positions
@@ -249,6 +253,7 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) {
 	for _, x := range lost {
 		packLostPosition(m, x)
 	}
+	return layers
 }
 
 // template renames the codes and materials of items held by a member off
@@ -352,10 +357,21 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 	}
 	if s := session; s != nil {
 		for g := s.Guest; g != nil; g = g.Previous {
-			r.member(g.Start, false)
-			r.member(g.Member, false)
+			listed := len(r.rows)
+			layers := r.member(g.Start, false)
 			for i := range g.Party {
-				r.member(&g.Party[i], false)
+				layers = append(layers, r.member(&g.Party[i], false)...)
+			}
+			if g.Member != nil {
+				r.rows = r.rows[:listed]
+				layers = r.member(g.Member, false)
+			}
+			if len(layers) != 0 {
+				if r.layers == nil {
+					r.layers = make(map[[2]string][]ui.ModMismatchRow)
+				}
+				k := [2]string{g.Mod, g.Key}
+				r.layers[k] = append(r.layers[k], layers...)
 			}
 		}
 		if s.statesCampaign() {

@@ -82,7 +82,7 @@ func TestTalkJoinDollsShowsTheWaitingRecord(t *testing.T) {
 	if got, ok := dolls[22]; !ok || got.CompanionNPC != 22 || len(dolls) != 1 {
 		t.Fatalf("the talk holds dolls %v, want companion 22", dolls)
 	}
-	if got, ok := s.Town.waitingRecord(companionKey(22)); !ok || got.CompanionNPC != 22 {
+	if got, ok := s.Town.heroes(nil).lookup(companionKey(22)); !ok || got.CompanionNPC != 22 {
 		t.Fatalf("the talk doll consumed the waiting record: %v, %v", got, ok)
 	}
 }

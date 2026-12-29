@@ -304,7 +304,7 @@ func TestCompanionMissionKeepsTheChosenMainHero(t *testing.T) {
 // mission with, through a SAVE and LOAD between; the town that grants each
 // takes his record and only his.
 func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
-	front := func() *FrontEnd {
+	front := func(handover bool) *FrontEnd {
 		f := campaignFlowFront(t, mod.MissionData{})
 		c := f.Campaign.Value()
 		ch := c.Chapters[40]
@@ -330,7 +330,12 @@ func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
 		humans[27].params[0x18] = 27
 		src := "[[mission]]\nkey = \"naira\"\nnumber = 25\nmap = \"a.alm\"\nafter = 20\nguest = 22\n" +
 			"[[mission]]\nkey = \"monk\"\nnumber = 26\nmap = \"b.alm\"\nafter = 25\nguest = 23\n"
-		if _, err := f.SetModMissions(campaignFlowRows(t, src)); err != nil {
+		d := campaignFlowRows(t, src)
+		if handover {
+			d.Missions = d.Missions[:1]
+			d.Missions[0].MapBytes = handingMap(23)
+		}
+		if _, err := f.SetModMissions(d); err != nil {
 			t.Fatalf("a chain landing 22 then 23 is refused: %v", err)
 		}
 		return f
@@ -343,13 +348,13 @@ func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
 	}
 	waits := func(f *FrontEnd) []int {
 		var out []int
-		for _, p := range f.Town.waitingCompanions() {
-			out = append(out, p.CompanionID())
+		for h := range f.Town.heroes(nil).walk() {
+			out = append(out, h.member().CompanionID())
 		}
 		slices.Sort(out)
 		return out
 	}
-	f := front()
+	f := front(false)
 	openMissionFlow(t, f, 20)
 	winMissionFlow(t, f, 25)
 	openMissionFlow(t, f, 25)
@@ -359,7 +364,7 @@ func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
 	if !slices.Equal(waits(f), []int{22}) {
 		t.Fatalf("waiting while link 26 runs: %v, want companion 22", waits(f))
 	}
-	g := front()
+	g := front(false)
 	if open, _, err := g.RestoreOriginal(guestMissionSave(t, f)); err != nil {
 		t.Fatal(err)
 	} else if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
@@ -381,7 +386,7 @@ func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := front()
+	h := front(false)
 	if _, town, err := h.RestoreOriginal(raw); err != nil || !town || !slices.Equal(waits(h), []int{22, 23}) {
 		t.Fatalf("the town LOAD: town %t, err %v, waiting %v, want both records", town, err, waits(h))
 	}
@@ -403,6 +408,34 @@ func TestCompanionChainKeepsOneRecordPerCompanion(t *testing.T) {
 			t.Fatalf("after companion %d joined, waiting %v", npc, got)
 		}
 	}
+
+	x := front(true)
+	openMissionFlow(t, x, 20)
+	winMissionFlow(t, x, 25)
+	openMissionFlow(t, x, 25)
+	var monk sim.EntityID
+	for id, p := range x.live.mission.state.Start.Roster {
+		if p.CompanionNPC == 23 {
+			monk = id
+		}
+	}
+	for range 32 {
+		x.live.tick()
+	}
+	if e, ok := x.live.world.Entity(monk); !ok || e.Owner != sim.SelfSlot || !x.live.world.CheatAddItem(monk, sim.StackItem(sim.PlainItem(uint16(data.QuestDocumentCode)), 1)) {
+		t.Fatal("the script did not give the guests a companion able to carry the loot")
+	}
+	winMissionFlow(t, x, 0)
+	if !slices.Equal(waits(x), []int{22, 23}) || x.Town.guest.member.CompanionID() != 22 {
+		t.Fatalf("waiting after the handover: %v, want the guest then the new companion", waits(x))
+	}
+	if !x.CampaignSession.joinChapterMember(x.townInstall(), 40, 23) {
+		t.Fatal("chapter 40 did not grant the new companion")
+	}
+	joined, ok := (campaignHeroes{party: x.Carried}).lookup(companionKey(23))
+	if !ok || !slices.Contains(joined.Carried, uint16(data.QuestDocumentCode)) {
+		t.Fatalf("the later grant lost the new companion or his loot: %+v", joined)
+	}
 }
 
 // Two links landing the same companion keep the later record; each of two
@@ -414,16 +447,16 @@ func TestCompanionChainReplacesARecordAndAMapTakesOnlyItsCompanion(t *testing.T)
 		return &mapload.PartyMember{CompanionNPC: npc, Name: name}
 	}
 	g = &guestMission{mission: link(26, 22), start: mapload.PartyMember{}}
-	g.previous = g.withWaiting(link(25, 22), mapload.PartyMember{}, rec(22, "early"))
-	g.previous = g.withWaiting(link(26, 23), mapload.PartyMember{}, rec(23, "monk"))
-	g.previous = g.withWaiting(link(27, 22), mapload.PartyMember{}, rec(22, "late"))
-	w := g.waiting()
+	g.previous = g.withWaiting(link(25, 22), mapload.PartyMember{}, *rec(22, "early"))
+	g.previous = g.withWaiting(link(26, 23), mapload.PartyMember{}, *rec(23, "monk"))
+	g.previous = g.withWaiting(link(27, 22), mapload.PartyMember{}, *rec(22, "late"))
+	_, w := (campaignHeroes{records: g}).parties()
 	if len(w) != 2 || w[0].CompanionID() != 22 || w[0].Name != "late" || w[1].CompanionID() != 23 {
 		t.Fatalf("waiting %v, want the later record of 22, then 23", w)
 	}
 	town := &Town{guest: g}
 	town.takeMapJoined(map[sim.EntityID]mapload.PartyMember{1: *rec(23, "monk")}, []mapload.PartyMember{*rec(23, "monk")})
-	if w := town.waitingCompanions(); len(w) != 1 || w[0].CompanionID() != 22 {
+	if _, w := town.heroes(nil).parties(); len(w) != 1 || w[0].CompanionID() != 22 {
 		t.Fatalf("after the map handed 23 over, waiting %v, want 22 only", w)
 	}
 }
@@ -445,7 +478,7 @@ func TestCompanionRunningLinkSaveOfOneRecordStillLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := g.waiting(); len(w) != 1 || w[0].CompanionID() != 22 || g.member != nil || g.previous.mission.Number != 25 {
+	if _, w := (campaignHeroes{records: g}).parties(); len(w) != 1 || w[0].CompanionID() != 22 || g.member != nil || g.previous.mission.Number != 25 {
 		t.Fatalf("restored waiting %v, want the record of 22 on link 25", w)
 	}
 }

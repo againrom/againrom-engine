@@ -253,7 +253,7 @@ func registerRound(t *testing.T, dialect sim.ScriptDialect) {
 	gift := mod.Adjustment{Mod: "mill-letters", Documents: []string{"1"}}
 	holder := mapload.PartyMember{CarriedItems: []sim.ItemInstance{sim.PlainItem(lettersCode)}}
 	var receiver mapload.PartyMember
-	if got := adjustFolders(receiver, gift, table, membersItems(table, []mapload.PartyMember{holder})); len(got) != 0 {
+	if got := adjustFolders(receiver, gift, table, membersItems(table, campaignHeroes{party: []mapload.PartyMember{holder}})); len(got) != 0 {
 		t.Fatalf("a folder another character holds was given again: %v", got)
 	}
 	if got := adjustFolders(receiver, gift, table, nil); len(got) != 1 || got[0].Code != lettersCode {

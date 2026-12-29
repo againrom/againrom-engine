@@ -1,7 +1,7 @@
 package game
 
 import (
-	"slices"
+	"fmt"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
@@ -21,56 +21,59 @@ func goneSpells(t *mapload.Table) (mask uint32) {
 	return mask &^ sim.BroughtSpells(game, mapload.SpellRules(t))
 }
 
-// forgetGoneSpells takes each spell no mod brings now from a town loaded under
-// changed mods: the books, the automatic spells and the quick cells here, and
-// the pack's books and scrolls through loss. restored is the party the town
-// takes; baseline, the second campaign's party and the waiting guests forget
-// too.
+type townSpells struct {
+	game rules.SpellGame
+	gone uint32
+}
+
+func (s townSpells) forget(p *mapload.PartyMember) (lost uint32) {
+	if lost = p.KnownSpells & s.gone; lost != 0 {
+		p.Book, p.KnownSpells = p.Book.Forget(p.KnownSpells, lost)
+	}
+	if p.AutoSpell < sim.SpellIDLimit && s.gone&(1<<p.AutoSpell) != 0 {
+		lost |= 1 << p.AutoSpell
+		p.AutoSpell = 0
+	}
+	return lost
+}
+
+func (s townSpells) list(loss *modTownLoss, who string, lost uint32) {
+	for n := 1; n < sim.SpellIDLimit; n++ {
+		if lost&(1<<n) != 0 {
+			spell, _ := rules.GameSpellOf(s.game, n)
+			loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchSpell, Who: who, What: spell.Name})
+		}
+	}
+}
+
+func (s townSpells) itemSpell(item sim.ItemInstance) uint16 {
+	id, ok := item.BookSpell(s.game)
+	if !ok {
+		id, _, ok = sim.ScrollSpell(item)
+	}
+	if !ok || id >= sim.SpellIDLimit || s.gone&(1<<id) == 0 {
+		return 0
+	}
+	return id
+}
+
 func (s *CampaignSession) forgetGoneSpells(src *originalSource, t *mapload.Table, objects *cityObjectTopology, loss *modTownLoss, restored, baseline []mapload.PartyMember) error {
 	if !src.mods.changed {
 		return nil
 	}
-	game, gone := mapload.SpellGameOf(t), goneSpells(t)
+	spells := townSpells{game: mapload.SpellGameOf(t), gone: goneSpells(t)}
 	for i, q := range src.quickSpells {
-		if q.Spell < sim.SpellIDLimit && gone&(1<<q.Spell) != 0 {
+		if q.Spell < sim.SpellIDLimit && spells.gone&(1<<q.Spell) != 0 {
 			src.quickSpells[i] = ui.Shortcut{}
 		}
 	}
 	s.quickSpells = src.quickSpells
-	forget := func(p *mapload.PartyMember) (lost uint32) {
-		if p == nil {
-			return 0
-		}
-		if lost = p.KnownSpells & gone; lost != 0 {
-			p.Book, p.KnownSpells = p.Book.Forget(p.KnownSpells, lost)
-		}
-		if p.AutoSpell < sim.SpellIDLimit && gone&(1<<p.AutoSpell) != 0 {
-			lost |= 1 << p.AutoSpell
-			p.AutoSpell = 0
-		}
-		return lost
-	}
-	list := func(who string, lost uint32) {
-		for n := 1; n < sim.SpellIDLimit; n++ {
-			if lost&(1<<n) == 0 {
-				continue
-			}
-			spell, _ := rules.GameSpellOf(game, n)
-			row := ui.ModMismatchRow{Kind: ui.ModMismatchSpell, Who: who, What: spell.Name}
-			if !slices.Contains(loss.rows, row) {
-				loss.rows = append(loss.rows, row)
-			}
-		}
-	}
-	for i := range restored {
-		p := &restored[i]
-		lost := forget(p)
+	for h := range (campaignHeroes{party: restored}).walk() {
+		p := h.member()
+		lost := spells.forget(p)
 		for k, stack := range cityMemberStacks(*p, t) {
-			id, ok := stack.BookSpell(game)
-			if !ok {
-				id, _, ok = sim.ScrollSpell(stack.ItemInstance)
-			}
-			if !ok || id >= sim.SpellIDLimit || gone&(1<<id) == 0 || objects == nil {
+			id := spells.itemSpell(stack.ItemInstance)
+			if id == 0 || objects == nil {
 				continue
 			}
 			root, err := cityMutationParty(objects, p.ID)
@@ -84,22 +87,56 @@ func (s *CampaignSession) forgetGoneSpells(src *originalSource, t *mapload.Table
 			lost |= 1 << id
 			loss.items = append(loss.items, modLostItem{member: p.ID, id: object})
 		}
-		list(p.Name, lost)
+		spells.list(loss, p.Name, lost)
 	}
 	others := [][]mapload.PartyMember{baseline}
 	if c := secondOf(s); c != nil {
 		others = append(others, c.party)
 	}
-	if g := src.guest; g != nil {
-		others = append(others, g.rest)
-		list(g.start.Name, forget(&g.start))
-		if g.member != nil {
-			list(g.member.Name, forget(g.member))
-		}
-	}
 	for _, party := range others {
 		for i := range party {
-			list(party[i].Name, forget(&party[i]))
+			spells.list(loss, party[i].Name, spells.forget(&party[i]))
+		}
+	}
+	return loss.takeWaitingLoss(src, t, spells)
+}
+
+// A won link reports its final member. Its starting party is history.
+func (loss *modTownLoss) takeWaitingLoss(src *originalSource, t *mapload.Table, spells townSpells) error {
+	links, _ := (campaignHeroes{records: src.guest}).links()
+	for _, g := range links {
+		for _, layer := range src.mods.waitingLayers[[2]string{g.mission.Mod, g.mission.Key}] {
+			loss.add(layer)
+		}
+		records := []*mapload.PartyMember{&g.start}
+		if g.member != nil {
+			records = append(records, g.member)
+		}
+		for i := range g.rest {
+			records = append(records, &g.rest[i])
+		}
+		for _, p := range records {
+			rows := loss
+			if g.member != nil && p != g.member {
+				rows = &modTownLoss{}
+			}
+			lost := spells.forget(p)
+			next, err := memberWithoutUnits(*p, t, func(item sim.ItemInstance) bool {
+				id := spells.itemSpell(item)
+				if id == 0 {
+					return false
+				}
+				lost |= 1 << id
+				return true
+			})
+			if err != nil {
+				return fmt.Errorf("waiting mission %d, member %q: %w", g.mission.Number, p.Name, err)
+			}
+			*p = next
+			if err := rows.capMember(p, t); err != nil {
+				return fmt.Errorf("waiting mission %d: %w", g.mission.Number, err)
+			}
+			spells.list(rows, p.Name, lost)
 		}
 	}
 	return nil

@@ -388,7 +388,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	if !hasCurrent {
 		cityObjects.renumberPositions(restored)
 	}
-	loss, err := src.mods.townLoss(saved, restored, cityCharacters, cityObjects, layersOff)
+	loss, err := src.mods.townLoss(saved, restored, cityCharacters, cityObjects, layersOff, in.table)
 	if err != nil {
 		return report, modTownLoss{}, err
 	}

@@ -169,7 +169,7 @@ func TestAMetCompanionPlacedOnAMapEntersFromHisRecord(t *testing.T) {
 			if joined == c.killed || f.Town.registryDead(key) != c.killed {
 				t.Fatalf("companion 22 (killed %t) joins at chapter 30 %t, dead in the registry %t", c.killed, joined, f.Town.registryDead(key))
 			}
-			if _, waits := f.Town.waitingRecord(key); waits {
+			if _, waits := f.Town.heroes(nil).lookup(key); waits {
 				t.Fatal("a record of companion 22 still waits")
 			}
 			documents := slices.DeleteFunc(slices.Clone(member.CarriedItems), func(i sim.ItemInstance) bool { return i.Code != uint16(data.QuestDocumentCode) })
@@ -449,7 +449,7 @@ func TestAPartyCompanionWhoFallsAwayFromThePartyIsGoneFromIt(t *testing.T) {
 			if !slices.ContainsFunc(f.Carried, func(p mapload.PartyMember) bool { return p.StartingHero }) {
 				t.Fatalf("the party %v lost its hero", partyIDs(f.Carried))
 			}
-			if _, waits := f.Town.guestMission().joining(22); waits {
+			if _, waits := f.Town.heroes(nil).lookup(companionKey(22)); waits {
 				t.Fatal("a record of the fallen companion waits")
 			}
 			if !away {
@@ -491,7 +491,7 @@ func TestARowGrantsOnlyACharacterBuiltForIt(t *testing.T) {
 				winMissionFlow(t, f, 25)
 				openMissionFlow(t, f, 25)
 				winRegistry(t, f)
-				record, ok := f.Town.guestMission().joining(22)
+				record, ok := f.Town.heroes(nil).lookup(companionKey(22))
 				if !ok {
 					t.Fatal("mission 25 left no record of companion 22")
 				}

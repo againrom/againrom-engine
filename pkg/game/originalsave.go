@@ -826,17 +826,7 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []str
 	if _, _, err := draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value()); err != nil {
 		return nil, nil, err
 	}
-	records := src.guest
-	if won != nil {
-		records = won.over(records)
-	}
-	ref, _ = waitingParty(draft.Carried, fallen, records.waitingRecord)
-	for _, r := range records.waiting() {
-		key := registryKey(r)
-		if !slices.Contains(fallen, key) && !slices.ContainsFunc(ref, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
-			waiting = append(waiting, r)
-		}
-	}
+	ref, waiting = (campaignHeroes{waiting: draft.Carried, records: src.guest, won: won, fallen: fallen}).parties()
 	return ref, waiting, nil
 }
 

@@ -86,7 +86,7 @@ func playJoinedCompanion(t *testing.T, f *FrontEnd) ([6]int32, []byte) {
 func joinedCompanionHome(t *testing.T, name string, x *FrontEnd, size int, gained [6]int32) {
 	t.Helper()
 	member, ok := guestMember(x)
-	_, waits := x.Town.guestMission().joining(guestCompanion)
+	_, waits := x.Town.heroes(nil).lookup(companionKey(guestCompanion))
 	switch {
 	case !ok || member.Name != registryReleaseMark || len(x.Carried) != size:
 		t.Fatalf("%s: the town holds %v", name, modJoinRoster(x))

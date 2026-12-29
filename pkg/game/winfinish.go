@@ -82,7 +82,7 @@ type winState struct {
 	id missionIdentity
 	// members are the link's members as they ended it, for the registry;
 	// fallen are the keys of those the win did not carry home.
-	members []*mapload.PartyMember
+	members []mapload.PartyMember
 	fallen  []string
 	next    mod.Mission
 	// install is the town install the carry read, before it carried.
@@ -372,24 +372,19 @@ func bankRoute(f *FrontEnd, n, successor int) winRoute {
 
 func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLive()) }
 
-// guestJoiner records each member this link began with as he ended the won
-// link, for the registry: the party member he came from or his waiting
-// record takes it; one the win did not carry home fell. A companion whom the
-// link's map placed from his record is recorded the same way, and one it
-// placed whom the registry holds dead fell. It refuses a win whose companion
-// did not come home, until the player goes on without him: his record then
-// stays as it was.
+// Record the declared party first, then companions placed from their records.
+// A missing named companion requires the player's waiver.
 func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	g := s.id.record
 	s.members, s.fallen = nil, nil
 	if g.main() {
 		return ""
 	}
-	for _, p := range g.party() {
-		key := registryKey(p)
-		if i := slices.IndexFunc(f.Carried, func(c mapload.PartyMember) bool { return registryKey(c) == key }); key != "" && i >= 0 {
-			c := mapload.CloneParty([]mapload.PartyMember{f.Carried[i]})[0]
-			s.members = append(s.members, &c)
+	carried := campaignHeroes{party: f.Carried}
+	for h := range (campaignHeroes{party: g.party()}).walk() {
+		key := h.key
+		if c, ok := carried.lookup(key); ok {
+			s.members = append(s.members, c)
 		} else if npc := g.mission.Companion(); npc != 0 && key == companionKey(npc) {
 			if refused := fmt.Sprintf("mission %d won - companion %d did not come home", in.n, npc); !in.leaves(lossCompanion, refused) {
 				return refused
@@ -408,7 +403,7 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	}
 	for _, id := range g.placedActors(in.roster) {
 		key := registryKey(in.roster[id])
-		if slices.Contains(s.fallen, key) || slices.ContainsFunc(s.members, func(p *mapload.PartyMember) bool { return registryKey(*p) == key }) {
+		if _, joined := (campaignHeroes{party: s.members}).lookup(key); joined || slices.Contains(s.fallen, key) {
 			continue
 		}
 		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
@@ -418,7 +413,19 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 			}
 			continue
 		}
-		s.members = append(s.members, &placed[0])
+		s.members = append(s.members, placed[0])
+	}
+	// A first handover survives in the party without a waiting placement.
+	recorded := campaignHeroes{party: s.members}
+	for h := range carried.walk() {
+		p := h.member()
+		if p.CompanionID() == 0 || slices.Contains(g.placedKeys(), h.key) || slices.Contains(s.fallen, h.key) ||
+			slices.Contains(g.fallen, h.key) || f.Town.registryDead(h.key) {
+			continue
+		}
+		if _, found := recorded.lookup(h.key); !found {
+			s.members = append(s.members, *p)
+		}
 	}
 	return ""
 }
@@ -478,7 +485,7 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 		s.waitErr = err
 		return -1, ""
 	}
-	start, err := f.guestParty(next, town.Mission, ref, append(mapload.CloneParty(f.Carried), waiting...), false)
+	start, err := f.guestParty(next, town.Mission, ref, slices.Concat(f.Carried, waiting), false)
 	if err != nil {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
@@ -487,11 +494,8 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 	return next.Number, fmt.Sprintf("mission %d won - the guest party goes on to mission %d", in.n, next.Number)
 }
 
-// guestHome brings the waiting party back through the one town LOAD of the
-// stash, which records the guest who joins beside it so the town's grant
-// takes her as she is now. Of the rest of the chain only the campaign's mod
-// globals carry back, as the chain's win left them. Only a campaign
-// mission's win is then the campaign's.
+// Restore the home town with the won records. Only a campaign mission
+// advances the chapter.
 func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	g := s.id.record
 	if g.main() {
@@ -545,18 +549,14 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return chapterPlace(f, in, s)
 	}
 	if npc := g.mission.Companion(); npc != 0 {
-		if i := slices.IndexFunc(s.members, func(p *mapload.PartyMember) bool { return registryKey(*p) == companionKey(npc) }); i >= 0 {
-			return 0, fmt.Sprintf("mission %d won - %s returns; the party goes on to the town", in.n, s.members[i].Name)
+		if m, ok := (campaignHeroes{party: s.members}).lookup(companionKey(npc)); ok {
+			return 0, fmt.Sprintf("mission %d won - %s returns; the party goes on to the town", in.n, m.Name)
 		}
 	}
 	return 0, fmt.Sprintf("mission %d won - the party goes on to the town", in.n)
 }
 
-// guestReturn brings g's waiting party back through the one town LOAD of its
-// stash, with the records of back waiting above the town's own; of the chain
-// only the campaign's mod globals carry back, as its win left them. A member
-// of that party who played the chain comes back as he ended it, unless he
-// fell.
+// Restore the stash with won links above its records, then rejoin in slot order.
 func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})

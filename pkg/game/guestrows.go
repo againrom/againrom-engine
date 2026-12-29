@@ -91,27 +91,27 @@ func grantSkills(p *mapload.PartyMember, table *mapload.Table) error {
 	return nil
 }
 
-// setMemberSkill brings skill slot of member p to level, the one skill write
-// of a grant and an adjustment. A member who keeps the state of an original
-// save takes it on his source Human as the school trains him: his trained
-// level moves by the difference, the items' bonus staying on top. Any other
-// member takes the level and its experience.
-func setMemberSkill(p *mapload.PartyMember, slot int, level int32, table *mapload.Table) {
+// A source Human moves his training by the requested difference and
+// keeps his equipment bonus. Other members take the level and its XP.
+func setMemberSkill(p *mapload.PartyMember, slot int, level int32, table *mapload.Table) error {
 	r := mapload.TableRules(table)
 	if mapload.HasSourceActor(*p) {
+		var err error
 		if trained, ok := mapload.SourceSkills(*p); ok && p.Hero.Skill[slot] != level {
 			var skills [data.SkillSlots]int32
 			skills[slot] = max(1, trained[slot]+level-p.Hero.Skill[slot])
-			if next, err := mapload.EarnSourceParty(*p, [4]int32{}, skills, r); err == nil {
+			var next mapload.PartyMember
+			if next, err = mapload.EarnSourceParty(*p, [4]int32{}, skills, r); err == nil {
 				*p = next
 			}
 		}
 		refreshDerivedPartyBook(p, table)
-		return
+		return err
 	}
 	if p.Hero.Skill[slot] != level {
 		setPartySkill(p, slot, level, r.SkillXP(level), table)
 	}
+	return nil
 }
 
 // grantSpells gives p every spell through the one read of a book, which

@@ -260,6 +260,58 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		t.Fatal("the next SAVE's LOAD", town, err)
 	}
 
+	keep := sim.PlainItem(uint16(data.QuestDocumentCode))
+	older := mapload.PartyMember{Name: "Earlier", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells, AutoSpell: 31, Carry: &mapload.Carry{}}
+	stacks := []sim.ItemStack{sim.StackItem(held[0], 1), sim.StackItem(keep, 2), sim.StackItem(held[1], 1)}
+	if err := mapload.UpdatePartyLoadOrdered(older, &older, next.Table, false, false, stacks); err != nil {
+		t.Fatal(err)
+	}
+	mapload.SetCarriedFromCarry(&older)
+	flat := mapload.PartyMember{Name: "Later", Carried: []uint16{held[0].Code, keep.Code, held[1].Code},
+		CarriedItems: []sim.ItemInstance{held[0], keep, held[1]}}
+	src := &originalSource{guest: &guestMission{member: &flat, previous: &guestMission{member: &older}}}
+	src.guest.start = mapload.PartyMember{Name: "At entry", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells,
+		AutoSpell: 31, Carried: []uint16{held[0].Code}, CarriedItems: held[:1]}
+	src.quickSpells[0] = ui.Shortcut{Spell: 29}
+	draft := CampaignSession{quickSpells: src.quickSpells}
+	var loss modTownLoss
+	loadWaiting := func() {
+		t.Helper()
+		if err := draft.forgetGoneSpells(src, next.Table, nil, &loss, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	loadWaiting()
+	if older.AutoSpell != 31 || draft.quickSpells[0].Spell != 29 || len(flat.Carried) != 3 || len(older.Carry.OrderedStacks) != 3 || len(loss.rows) != 0 {
+		t.Fatal("unchanged mods altered a waiting record")
+	}
+	src.mods.changed = true
+	loadWaiting()
+	if start := src.guest.start; start.KnownSpells != own || start.AutoSpell != 0 || start.Book.Validate(own) != nil || len(start.Carried) != 0 || len(start.CarriedItems) != 0 {
+		t.Fatalf("obsolete start still holds a lost spell: %+v", start)
+	}
+	if older.KnownSpells != own || older.AutoSpell != 0 || older.Book.Validate(own) != nil || draft.quickSpells[0] != (ui.Shortcut{}) || src.quickSpells[0] != (ui.Shortcut{}) {
+		t.Fatalf("earlier link knows %#x, auto %d, quick %+v", older.KnownSpells, older.AutoSpell, draft.quickSpells[0])
+	}
+	if !slices.Equal(flat.Carried, []uint16{keep.Code}) || !reflect.DeepEqual(flat.CarriedItems, []sim.ItemInstance{keep}) {
+		t.Fatalf("flat pack after the drop: %+v", flat)
+	}
+	if err := mapload.ValidatePartyLoad(older); err != nil || !reflect.DeepEqual(older.Carry.OrderedStacks, stacks[1:2]) ||
+		!slices.Equal(older.Carried, []uint16{keep.Code, keep.Code}) || !slices.Equal(older.Carried, older.Carry.Items) ||
+		len(older.CarriedItems) != 2 || !reflect.DeepEqual(older.CarriedItems, older.Carry.ItemInstances) {
+		t.Fatalf("ordered pack after the drop: %+v, %v", older.Carry, err)
+	}
+	var listed []ui.ModMismatchRow
+	for _, who := range []string{flat.Name, older.Name} {
+		for _, row := range want {
+			row.Who = who
+			listed = append(listed, row)
+		}
+	}
+	if !slices.Equal(loss.rows, listed) {
+		t.Fatalf("waiting losses %+v, want %+v", loss.rows, listed)
+	}
+
 	// A set voices a brought spell only for a table that brings it.
 	if s := data.FirstSpellPresentation(); s.CastSound(29) != 0 || s.Bringing(brought).CastSound(29) == 0 {
 		t.Fatal("the sound of a spell no mod brings")

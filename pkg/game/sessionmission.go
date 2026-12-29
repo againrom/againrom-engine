@@ -179,30 +179,26 @@ func (t *Town) takeGuestJoining(npc int) (mapload.PartyMember, bool) {
 	return t.takeWaiting(companionKey(npc))
 }
 
-// waitingRecord is key's waiting record, read and left waiting: a mission
-// that names him plays from it.
-func (t *Town) waitingRecord(key string) (mapload.PartyMember, bool) {
-	return t.guestMission().waitingRecord(key)
+func (t *Town) heroes(party []mapload.PartyMember) campaignHeroes {
+	return campaignHeroes{party: party, records: t.guestMission()}
 }
 
-// takeWaiting is key's waiting record, as he ended his mission, when one is
-// waiting; the town that grants him, the map that hands him over or the
-// party he left takes it, whatever its chapter, and taking it ends that
-// record.
+// A grant consumes only the first matching link.
 func (t *Town) takeWaiting(key string) (mapload.PartyMember, bool) {
-	member, ok := t.waitingRecord(key)
+	member, ok := t.heroes(nil).lookup(key)
 	if ok {
-		link := &t.guest
-		for *link != nil {
-			g := *link
-			if g.holds(key) {
-				*link = g.previous
-				break
-			}
-			link = &g.previous
-		}
+		t.endWaiting(key)
 	}
 	return member, ok
+}
+
+func (t *Town) endWaiting(key string) {
+	for link := &t.guest; *link != nil; link = &(*link).previous {
+		if key != "" && (*link).holds(key) {
+			*link = (*link).previous
+			return
+		}
+	}
 }
 
 // takeMapJoined ends the waiting record of every companion the won map's
@@ -210,14 +206,13 @@ func (t *Town) takeWaiting(key string) (mapload.PartyMember, bool) {
 // minted from that record (mapload.Table.Waiting), so it has joined. A
 // record waits until the win, so a mission played again mints it again.
 func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carried []mapload.PartyMember) {
+	heroes := campaignHeroes{party: carried}
 	for _, p := range roster {
-		npc := p.CompanionID()
-		if npc == 0 || !slices.ContainsFunc(carried, func(c mapload.PartyMember) bool {
-			return c.Membership().Matches(mapload.CompanionMember, npc)
-		}) {
-			continue
+		if npc := p.CompanionID(); npc != 0 {
+			if m, ok := heroes.lookup(companionKey(npc)); ok && m.CompanionID() == npc {
+				t.takeGuestJoining(npc)
+			}
 		}
-		t.takeGuestJoining(npc)
 	}
 }
 
@@ -280,10 +275,6 @@ func (t *Town) registryDead(key string) bool {
 	_, found := slices.BinarySearch(t.dead, key)
 	return found
 }
-
-// waitingCompanions are the companion records won and waiting to join, for
-// a mission start: a map that hands one of them over mints him from it.
-func (t *Town) waitingCompanions() []mapload.PartyMember { return t.guestMission().waiting() }
 
 // playing reports that mission n is the guest's mission, still under way: a
 // link whose party waits in the stash, or a link the main party plays.

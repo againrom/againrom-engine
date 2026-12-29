@@ -84,7 +84,7 @@ func TestAPartyCompanionWhoFallsInAChainLinkStaysGone(t *testing.T) {
 				switch {
 				case c.fall && !c.names && held:
 					t.Fatalf("%s: companion 22 fell in link 35 and the party %v holds him", name, partyIDs(x.Carried))
-				case c.fall && !c.names && x.Town.guest != nil && x.Town.guest.waits(22):
+				case c.fall && !c.names && x.Town.guest != nil && x.Town.guest.holds(companionKey(22)):
 					t.Fatalf("%s: a record of the fallen companion waits", name)
 				case c.fall && c.names && held && member.Name == chainFallenMark:
 					t.Fatalf("%s: the party holds companion 22 from the stash", name)

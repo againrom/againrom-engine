@@ -20,6 +20,13 @@ type hireRow struct {
 	selection, availability, town, stage int
 }
 
+func (r hireRow) key() string {
+	if r.tavern {
+		return ""
+	}
+	return mapload.Membership{Kind: mapload.CampaignMember, Identity: r.identity}.ID(0)
+}
+
 // holds reports whether m is a member hired by r.
 func (r hireRow) holds(m mapload.PartyMember) bool {
 	if r.tavern {
@@ -389,11 +396,15 @@ func (d hireDeal) run() (string, bool, []string) {
 	}
 	var returned []string
 	if d.party != nil && d.fire {
+		kept := (*d.party)[:0]
 		for _, m := range *d.party {
 			if d.row.holds(m) {
 				returned = append(returned, m.ID)
+			} else {
+				kept = append(kept, m)
 			}
 		}
+		*d.party = kept
 	}
 	if d.held != nil && d.fire && len(returned) == 0 {
 		return "", false, nil
@@ -413,18 +424,8 @@ func (d hireDeal) run() (string, bool, []string) {
 	case d.talk != nil:
 		d.talk.talkTo(d.word)
 	}
-	if d.party != nil {
-		if d.fire {
-			kept := (*d.party)[:0]
-			for _, m := range *d.party {
-				if !d.row.holds(m) {
-					kept = append(kept, m)
-				}
-			}
-			*d.party = kept
-		} else {
-			*d.party = mapload.OwnParty(append(*d.party, d.members...))
-		}
+	if d.party != nil && !d.fire {
+		*d.party = mapload.OwnParty(append(*d.party, d.members...))
 	}
 	if d.fire {
 		return "", true, returned

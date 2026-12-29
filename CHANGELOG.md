@@ -35,6 +35,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In town, drinking a potion of Body, Reaction, Mind or Spirit now raises that attribute permanently, up to its limit.
 - [BASE] A key that changes the game speed or another setting, and a volume slider, no longer stop the game for a moment. Before, each step waited until the settings file was on the disk.
 - [BASE] On a Russian install, the captions of the weapon sets show their words instead of question marks.
+- [BASE] When you load a town save after changing mods, waiting heroes forget removed spells and lose the matching books and scrolls. The game lists gear moved to their packs from missing wear positions and applies the new skill limit to both waiting heroes and your party.
+- [ROM1] A companion who first joins a guest party during a mission keeps the gear and skills earned there when you recruit them later.
 
 ### For map makers and modders
 

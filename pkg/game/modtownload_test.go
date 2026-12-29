@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -446,6 +447,113 @@ func TestATownSaveLoadsWithItsSkillsHeldToTheLoweredCap(t *testing.T) {
 			}
 		}
 	}
+
+	ordinary, err := sav.DecodeDocumentData(modTownSave(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range modTestActors(t, ordinary) {
+		raiseActor(t, &ordinary, i, 90)
+	}
+	if err := markDocumentForMods(&ordinary, set, nil, nil, nil, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	first, err := sav.EncodeDocumentData(ordinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSet := modTestSet(150)
+	secondSet.Base = "rom2-en"
+	second := coldSecondTown(t, secondTownSave(t))
+	if err := second.SetMods(high, secondSet, false); err != nil {
+		t.Fatal(err)
+	}
+	check := func(raw []byte, next *FrontEnd, slot int, saved, cap, bonus int32) {
+		t.Helper()
+		if len(modTownMark(t, raw).Domain) != 0 {
+			t.Fatal("ordinary skills should need no mark entry")
+		}
+		_, town, err := next.RestoreOriginal(raw)
+		rows := modLoadRows(t, err)
+		p := trainingPartyMember(t, next, "hero")
+		words := modSkillWords[0]
+		if p.Mage {
+			words = modSkillWords[1]
+		}
+		want := ui.ModMismatchRow{Kind: ui.ModMismatchSkill, Who: p.Name, What: words[slot], Saved: strconv.Itoa(int(saved)), Current: strconv.Itoa(int(cap))}
+		if !town || !slices.Contains(rows, want) {
+			t.Fatalf("ordinary skills %v, town %t, rows %+v, want %+v", p.Hero.Skill, town, rows, want)
+		}
+		xp := mapload.TableRules(next.Table).SkillXP(cap)
+		if _, source := mapload.SourceSkills(p); source {
+			xp, err = rules.SchoolTrainedXP(cap)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		checkHeld := func(m mapload.PartyMember) {
+			t.Helper()
+			trained, ok := mapload.SourceSkills(m)
+			if !ok {
+				trained = m.Hero.Skill
+			}
+			if trained[slot] != cap || m.Hero.Skill[slot] != cap+bonus || m.Carry == nil || m.Carry.SkillXP[slot] != xp {
+				t.Fatalf("trained %v, effective %v, carry %+v, want %d + %d and %d XP", trained, m.Hero.Skill, m.Carry, cap, bonus, xp)
+			}
+		}
+		checkHeld(p)
+		again := modTownSave(t, next)
+		cold := modTownFront(t, next, nil, next.ModSet(), mapload.TableRules(next.Table))
+		if _, town, err := cold.RestoreOriginal(again); err != nil || !town {
+			t.Fatal("capped town reloaded with a notice or error", town, err)
+		}
+		checkHeld(trainingPartyMember(t, cold, "hero"))
+	}
+	lower := func(cap int32) sim.Rules {
+		t.Helper()
+		r, err := rules.New(rules.Params{SkillCap: cap})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	check(first, modTownFront(t, f, nil, modFilesEdited(set), lower(80)), 1, 90, 80, 2)
+	check(modTownSave(t, second), modTownFront(t, second, nil, modFilesEdited(secondSet), lower(15)), 2, 20, 15, 0)
+
+	under := modTownFront(t, f, nil, modFilesEdited(set), lower(10))
+	if _, town, err := under.RestoreOriginal(modTownSave(t, f)); err != nil || !town {
+		t.Fatal("a source bonus alone caused a notice", town, err)
+	}
+	source := trainingPartyMember(t, under, "hero")
+	if trained, ok := mapload.SourceSkills(source); !ok || trained[1] != 9 || source.Hero.Skill[1] != 11 || source.Carry.SkillXP[1] != 1400 {
+		t.Fatalf("source training %v, effective %v, carry %+v", trained, source.Hero.Skill, source.Carry)
+	}
+
+	equipped, screen := shopRoom(t, nil)
+	equipped.Town.open = true
+	hero := &equipped.Carried[0]
+	hero.ID, hero.Name, hero.StartingHero, hero.PlayerCharacter, hero.Profile.Fighter = "hero", "Hero", true, true, true
+	hero.Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
+	hero.Hero.Skill[1], hero.Carry.SkillXP[1] = 79, high.SkillXP(79)
+	item := equipped.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, equipped, ShelfArmour)].Instance()
+	item.Effects = []sim.ItemEffect{{Kind: 27, Operand: 3}}
+	cityShopSetTestPack(t, equipped, 0, sim.StackItem(item, 1))
+	cityShopGraph(t, equipped)
+	if action := screen.shopEquipFromPack(screen.packCell(0)); action.Msg != "worn" {
+		t.Fatal(action)
+	}
+	if err := equipped.SetMods(high, set, false); err != nil {
+		t.Fatal(err)
+	}
+	worn := modTownFront(t, equipped, nil, modFilesEdited(set), lower(80))
+	if _, town, err := worn.RestoreOriginal(modTownSave(t, equipped)); err != nil || !town {
+		t.Fatal("a worn bonus alone caused a notice", town, err)
+	}
+	p := trainingPartyMember(t, worn, "hero")
+	d, _, _ := mapload.PartyDisplayWithTable(p, worn.Table)
+	if p.Hero.Skill[1] != 79 || p.Carry == nil || p.Carry.SkillXP[1] != high.SkillXP(79) || d.Skill[1] != 82 {
+		t.Fatalf("worn bonus: training %v, effective %v, carry %+v", p.Hero.Skill, d.Skill, p.Carry)
+	}
 }
 
 // A town save's campaign under changed mods drops each mission the active
@@ -519,11 +627,20 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	if err := markDocumentForMods(&doc, set, item(0x0e01), nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	guest := captureCurrentParty(0, mapload.PartyMember{Carried: []uint16{0x0e01}})
+	guest := captureCurrentParty(0, mapload.PartyMember{CompanionNPC: 23, Carried: []uint16{0x0e01}})
+	waiting := mapload.PartyMember{Name: "Waiting", CompanionNPC: 22, Mage: true, Carry: &mapload.Carry{},
+		Positions: []sim.Position{{Key: "cloak", Slot: sim.EquipSlots + 1, Item: sim.PlainItem(0x0e01)}}}
+	entry := captureCurrentParty(0, mapload.PartyMember{Name: "At entry", CompanionNPC: 23, Positions: waiting.Positions})
+	waiting.Hero.Skill[1] = 90
+	waiting.Carry.SkillXP[1] = rules.Default().SkillXP(90)
+	earlier := captureCurrentParty(0, waiting)
+	waiting.Hero.Skill[1], waiting.Carry.SkillXP[1] = 85, rules.Default().SkillXP(85)
+	start := captureCurrentParty(0, waiting)
 	hero := captureCurrentParty(0, mapload.PartyMember{Worn: [sim.EquipSlots]uint16{0x0e01}})
 	records, err := json.Marshal(currentActionData{Version: 1, Session: &currentSessionData{
-		Game:  base.GameROM2,
-		Guest: &currentGuest{Mod: "skill-cap", Key: "m", Start: &guest},
+		Game: base.GameROM2,
+		Guest: &currentGuest{Mod: "skill-cap", Key: "m", Number: 26, Start: &entry, Member: &guest,
+			Previous: &currentGuest{Mod: "skill-cap", Key: "prior", Number: 25, Member: &earlier, Start: &start}},
 		Second: &currentSecondCampaign{Current: currentSecondLocation{1, 10}, Available: []currentSecondLocation{{1, 10}},
 			Party: []currentPartyMember{hero}},
 	}})
@@ -544,7 +661,15 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	}
 	swapped := set
 	swapped.Mods = []mod.SetEntry{set.Mods[1], set.Mods[0]}
-	load, err := applyModMark(town, mapload.ModContext{Set: swapped, Items: item(0x0e03)}, rules.Rules{})
+	low, err := rules.New(rules.Params{SkillCap: 80})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := mapload.ModContext{Set: swapped, Items: item(0x0e03), Missions: mod.MissionData{Missions: []mod.Mission{
+		{Mod: "skill-cap", Key: "prior", Number: 25, After: 20, Guest: 22},
+		{Mod: "skill-cap", Key: "m", Number: 26, After: 25, Guest: 23},
+	}}}
+	load, err := applyModMark(town, ctx, low)
 	if err != nil || !load.changed {
 		t.Fatalf("a town save under another order: %v", err)
 	}
@@ -556,11 +681,40 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if carried := a.Session.Guest.Start.Member.Carried; !slices.Equal(carried, []uint16{0x0e03}) {
-		t.Fatalf("the waiting guest carries %#x", carried)
+	for _, snapshot := range []*currentPartyMember{a.Session.Guest.Start, a.Session.Guest.Member} {
+		if carried := snapshot.Member.Carried; !slices.Equal(carried, []uint16{0x0e03}) {
+			t.Fatalf("the waiting guest carries %#x", carried)
+		}
 	}
 	if worn := a.Session.Second.Party[0].Member.Worn[0]; worn != 0x0e03 {
 		t.Fatalf("the second campaign's hero wears %#x", worn)
+	}
+	chain, err := restoreGuest(a.Session, ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &originalSource{mods: load, guest: chain}
+	var draft CampaignSession
+	var loss modTownLoss
+	if err := draft.forgetGoneSpells(src, &mapload.Table{Rules: low}, nil, &loss, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	links, _ := (campaignHeroes{records: chain}).links()
+	if len(links) != 2 || links[1].member == nil {
+		t.Fatal("the earlier guest is missing")
+	}
+	for _, p := range []mapload.PartyMember{*links[1].member, links[1].start} {
+		if len(p.Positions) != 0 || !slices.Equal(p.Carried, []uint16{0x0e03}) || !slices.Equal(p.Carry.Items, p.Carried) ||
+			p.Hero.Skill[1] != 80 || p.Carry.SkillXP[1] != low.SkillXP(80) {
+			t.Fatalf("earlier guest after the change: %+v", p)
+		}
+	}
+	want := []ui.ModMismatchRow{
+		{Kind: ui.ModMismatchLayer, Who: waiting.Name, Mod: "skill-cap", What: "x"},
+		{Kind: ui.ModMismatchSkill, Who: waiting.Name, What: "fire", Saved: "90", Current: "80"},
+	}
+	if !slices.Equal(loss.rows, want) {
+		t.Fatalf("waiting losses %+v, want %+v", loss.rows, want)
 	}
 	if _, err := applyModMark(mission, mapload.ModContext{Set: swapped}, rules.Rules{}); !errors.Is(err, ErrModMark) {
 		t.Fatalf("a mission save under another order: %v", err)

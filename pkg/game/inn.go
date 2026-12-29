@@ -516,7 +516,8 @@ func innActor(p innProfile, npc int, in innActorInput) innPerson {
 func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput) (innPerson, bool) {
 	switch way {
 	case actorIdentity:
-		for _, m := range in.party {
+		for h := range (campaignHeroes{party: in.party}).walk() {
+			m := *h.member()
 			if m.Membership().Matches(mapload.CompanionMember, npc) || m.Membership().Matches(mapload.CampaignMember, npc) {
 				return innPerson{member: m, known: true}, true
 			}
@@ -525,14 +526,11 @@ func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput
 		if hire == nil {
 			return innPerson{}, false
 		}
-		if _, ok := hire.row(npc); ok {
+		if row, ok := hire.row(npc); ok {
 			s := in.campaign.hireState()
 			s.table = in.install.Table
-			members, ok := hireMembers(hire, s, npc, 1)
-			if !ok {
-				return innPerson{}, true
-			}
-			return innPerson{member: members[0], known: true}, true
+			member, known := (campaignHeroes{hire: hire, state: s}).lookup(row.key())
+			return innPerson{member: member, known: known}, true
 		}
 	case actorTokens:
 		return tokenActor(npc, in), true

@@ -75,7 +75,8 @@ func waitingPlacement(t *testing.T, inParty bool) (front func() *FrontEnd, f *Fr
 // f's stash or of its town, or in the registry.
 func waitingCompanion(t *testing.T, f *FrontEnd, inParty bool, when string) mapload.PartyMember {
 	t.Helper()
-	party, records := f.Carried, f.Town.guestMission().waiting()
+	party := f.Carried
+	_, records := f.Town.heroes(nil).parties()
 	if g := f.Town.guestMission(); g != nil && len(g.stash) != 0 {
 		var err error
 		if party, records, err = f.waitingRegistry(g.stash, g.previous, g.fallen); err != nil {
@@ -190,7 +191,7 @@ func TestAWaitingCompanionWhoDiesOnAMapIsDead(t *testing.T) {
 				if _, ok := registryCompanion(x.Carried); ok || !slices.ContainsFunc(x.Carried, func(p mapload.PartyMember) bool { return p.StartingHero }) {
 					t.Fatalf("%s: the party is %v, want the hero without companion 22", name, partyIDs(x.Carried))
 				}
-				if _, waits := x.Town.guestMission().joining(22); waits || !x.Town.registryDead(companionKey(22)) {
+				if _, waits := x.Town.heroes(nil).lookup(companionKey(22)); waits || !x.Town.registryDead(companionKey(22)) {
 					t.Fatalf("%s: a record of him waits %t, or he does not count dead", name, waits)
 				}
 			}
