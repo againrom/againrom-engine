@@ -41,6 +41,18 @@ type MapResizeRecord struct {
 	Cellless bool
 }
 
+// SplitResizeScenery counts scenery cells and leaves the remaining rows in order.
+func SplitResizeScenery(rows []MapResizeRecord) (records []MapResizeRecord, scenery int) {
+	for _, row := range rows {
+		if row.Kind == KindScenery {
+			scenery++
+		} else {
+			records = append(records, row)
+		}
+	}
+	return records, scenery
+}
+
 // MapResizeReport is where the old top-left cell lands and the records and
 // nodes a resize moves, removes and, refused, leaves outside. Stays are the
 // script nodes a crop cannot remove, which keep a cell off the map. Flagged,
@@ -49,6 +61,7 @@ type MapResizeRecord struct {
 type MapResizeReport struct {
 	Offset                         image.Point
 	Moved, Removed, Stays, Outside []MapResizeRecord
+	OutsideMessage                 string
 	Flagged                        int
 }
 

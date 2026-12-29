@@ -542,7 +542,8 @@ func TestMapEdgeCutAsksAndKeepsTheOtherSides(t *testing.T) {
 	h.outside = []MapResizeRecord{{Kind: KindUnit, Index: 7, Cellless: true}, {Kind: KindSack, From: image.Pt(12, 1)},
 		{Kind: KindTrigger, Cellless: true}, {Kind: KindStock, Index: 1, Cellless: true},
 		{Kind: KindStructure, From: image.Pt(3, 1)}, {Kind: KindShopStock, Cellless: true},
-		{Kind: KindEnchantment, From: image.Pt(4, 1)}, {Kind: KindEnchantment, Index: 1, Cellless: true}}
+		{Kind: KindEnchantment, From: image.Pt(4, 1)}, {Kind: KindEnchantment, Index: 1, Cellless: true},
+		{Kind: KindInnOffer, Cellless: true}, {Kind: KindScenery, Index: 52, From: image.Pt(2, 1)}, {Kind: KindScenery, Index: 53, From: image.Pt(3, 1)}}
 	pointer := func(p image.Point, down bool) {
 		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: down}, time.Unix(2, 0))
 		e.windowCursor()
@@ -559,7 +560,8 @@ func TestMapEdgeCutAsksAndKeepsTheOtherSides(t *testing.T) {
 		e.doc.Records = []InspectionRecord{{Kind: KindSack}, {Kind: KindTrigger}, {Kind: KindStock, Index: 1, HostID: 5},
 			{Kind: KindUnit, Index: 7, Name: "Orc", ScriptID: 5},
 			{Kind: KindStructure, ScriptID: 9, Label: "House"}, {Kind: KindShopStock, HostID: 9, Label: "shop 9"},
-			{Kind: KindEnchantment, Spatial: true, Label: "Trap"}, {Kind: KindEnchantment, Index: 1, Label: "item recipe 2 / tag 0"}}
+			{Kind: KindEnchantment, Spatial: true, Label: "Trap"}, {Kind: KindEnchantment, Index: 1, Label: "item recipe 2 / tag 0"},
+			{Kind: KindInnOffer, HostID: 9}}
 		e.doc.Script = &InspectionScriptModel{Triggers: []InspectionTrigger{{Record: 1, Name: "Deploy"}}}
 		pointer(top, true)
 		pointer(down, true)
@@ -574,8 +576,9 @@ func TestMapEdgeCutAsksAndKeepsTheOtherSides(t *testing.T) {
 	drag()
 	notes := e.prompt.resize.notes
 	for i, want := range []string{": 1 (Orc)", ": 1 (cell 12,1)", "Deploy)", ": 1 (Orc)",
-		": 1 (Structure 9: House)", ": 1 (Structure 9: House)", ": 2 (Trap, item recipe 2)"} {
-		if len(notes) != 9 || !strings.HasSuffix(notes[i+1], want) {
+		": 1 (Structure 9: House)", ": 1 (Structure 9: House)", ": 2 (Trap, item recipe 2)",
+		"Inn offers: 1 (Structure 9: House)", "Trees and other scenery: 2 (cell 2,1, cell 3,1)"} {
+		if len(notes) != 11 || !strings.HasSuffix(notes[i+1], want) {
 			t.Fatalf("the question says %q", notes)
 		}
 	}

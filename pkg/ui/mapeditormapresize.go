@@ -104,6 +104,7 @@ var cropKindWords = map[RecordKind]string{
 	KindTrigger: "editor.scripts.triggers", KindPlayer: "editor.bar.players",
 	KindEnchantment: "editor.cast.palette", KindShopStock: "editor.cropask.kind.shopstock",
 	KindInnOffer: "editor.cropask.kind.innoffer", "MusicArea": "editor.cropask.kind.musicarea",
+	KindScenery: "editor.cropask.kind.scenery",
 }
 
 // cropNamed is how many records of one kind a cut names.

@@ -86,10 +86,13 @@ func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, 
 		switch {
 		case errors.As(err, &side):
 			err = wordErr("editor.err.resize.side", alm.MinSide, alm.MaxSide, side.Width, side.Height)
-		case errors.As(err, &outside) && r.Dry:
-			err = nil
 		case errors.As(err, &outside):
 			err = wordErr("editor.err.resize.outside", outside.Width, outside.Height, s.resizeNames(rep.Outside))
+			if r.Dry {
+				s.worded(&err)
+				rep.OutsideMessage = err.Error()
+				err = nil
+			}
 		case errors.As(err, &crop):
 			err = wordErr("editor.err.resize.crop", s.resizeNames(resizeRows([]mapedit.ResizeItem{crop.Item})), crop.Err)
 		}
@@ -157,7 +160,8 @@ func dropZoneOf(m *mapedit.Editor, i int) int {
 // unit's stock.
 var resizeKinds = map[mapedit.Kind]ui.RecordKind{mapedit.KindUnit: ui.KindUnit, mapedit.KindStructure: ui.KindStructure, mapedit.KindLoot: ui.KindSack,
 	mapedit.KindAction: ui.KindAction, mapedit.KindCondition: ui.KindCondition, mapedit.KindTrigger: ui.KindTrigger, mapedit.KindPlayer: ui.KindPlayer,
-	mapedit.KindEnchantment: ui.KindEnchantment, mapedit.KindShopStock: ui.KindShopStock, mapedit.KindInnOffer: ui.KindInnOffer, mapedit.KindMusicArea: "MusicArea"}
+	mapedit.KindEnchantment: ui.KindEnchantment, mapedit.KindShopStock: ui.KindShopStock, mapedit.KindInnOffer: ui.KindInnOffer, mapedit.KindMusicArea: "MusicArea",
+	mapedit.KindScenery: ui.KindScenery}
 
 func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
 	out := make([]ui.MapResizeRecord, len(items))
@@ -171,15 +175,17 @@ func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
 	return out
 }
 
-// resizeNames lists rows as a refusal names a record, each with its first
-// cell.
 func (s *mapInspectionEdits) resizeNames(rows []ui.MapResizeRecord) string {
-	names := make([]string, len(rows))
-	for i, r := range rows {
+	records, scenery := ui.SplitResizeScenery(rows)
+	names := make([]string, len(records), len(records)+1)
+	for i, r := range records {
 		names[i] = s.recordName(ui.RecordRef{Kind: r.Kind, Index: r.Index})
 		if !r.Cellless {
 			names[i] += fmt.Sprintf(" (%d,%d)", r.From.X, r.From.Y)
 		}
+	}
+	if scenery > 0 {
+		names = append(names, fmt.Sprintf(s.inspector.word("editor.err.resize.scenery"), scenery))
 	}
 	return strings.Join(names, ", ")
 }

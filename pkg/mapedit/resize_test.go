@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"image"
 	"slices"
 	"testing"
 
@@ -212,14 +214,25 @@ func TestResizeShrinkDropsSceneryKeysWithThePlane(t *testing.T) {
 			t.Fatal("no scenery at the cropped cell")
 		}
 		m := e.Clone()
-		if _, err := m.Resize(mapedit.Resize{Width: 80, Height: 80}); err != nil {
-			t.Fatal(f, err)
+		cut := mapedit.Resize{Width: 80, Height: 80}
+		rep, err := m.Resize(cut)
+		var out *mapedit.ResizeOutsideError
+		if !errors.As(err, &out) || len(rep.Outside) != 1 || !slices.Equal(out.Items, rep.Outside) ||
+			rep.Outside[0].Kind != mapedit.KindScenery || rep.Outside[0].Index != 200*256+200 || !bytes.Equal(m.Bytes(), e.Bytes()) {
+			t.Fatalf("format %d: scenery cut reports %+v (%v)", f, rep, err)
+		}
+		cut.Crop = true
+		if got, err := m.Resize(cut); err != nil || !slices.Equal(got.Removed, rep.Outside) || len(got.Outside) != 0 {
+			t.Fatalf("format %d: accepted cut reports %+v (%v)", f, got, err)
 		}
 		if kept := m.SceneryKey(20*80 + 20); kept == 0 || kept == key {
 			t.Fatalf("format %d: retained cell has key %d, cropped key %d", f, kept, key)
 		}
 		if !m.Undo() || m.SceneryKey(200*256+200) != key || !bytes.Equal(m.Bytes(), e.Bytes()) {
 			t.Fatalf("format %d: undo lost the original scenery", f)
+		}
+		if _, err := m.Resize(mapedit.Resize{Width: 201, Height: 201}); err != nil {
+			t.Fatalf("format %d: cutting empty ground refused: %v", f, err)
 		}
 	}
 }
@@ -232,6 +245,7 @@ func TestResizeShrinkRefusesNamingWhatFallsOutsideAndCropRemovesIt(t *testing.T)
 		e := resizeFixture(t, f)
 		before, actions := e.Bytes(), e.Count(mapedit.KindAction)
 		want := []string{"structure 0 at 20,9", "action 0 at 24,20"}
+		want = append(want, sceneryOutside(t, e, image.Rect(0, 0, 16, 16))...)
 		_, err := e.Resize(mapedit.Resize{Width: 16, Height: 16})
 		var out *mapedit.ResizeOutsideError
 		if !errors.As(err, &out) || !slices.Equal(itemNames(out.Items), want) {
@@ -270,11 +284,12 @@ func TestResizeCropNamesEveryRecordItRemoves(t *testing.T) {
 			}
 			return e.Delete(k, i)
 		}
+		want := []string{"structure 0 at 20,9", "sack 0 at 14,15", "action 0 at 24,20"}
+		want = append(want, sceneryOutside(t, e, image.Rect(0, 0, 16, 16))...)
 		rep, err := e.Resize(mapedit.Resize{Width: 16, Height: 16, Crop: true, Remove: remove})
 		if err != nil {
 			t.Fatal(f, err)
 		}
-		want := []string{"structure 0 at 20,9", "sack 0 at 14,15", "action 0 at 24,20"}
 		if !slices.Equal(itemNames(rep.Removed), want) || e.Count(mapedit.KindLoot) != 0 {
 			t.Fatalf("format %d: crop names %v, want %v", f, itemNames(rep.Removed), want)
 		}
@@ -282,6 +297,39 @@ func TestResizeCropNamesEveryRecordItRemoves(t *testing.T) {
 			t.Fatalf("format %d: one undo does not restore the cropped map", f)
 		}
 	}
+
+	e, _ := secondOpen(t, secondPlacedMap())
+	if err := e.SetField(mapedit.KindStructure, 0, "kind", 0x43); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Move(mapedit.KindStructure, 0, 26<<8|128, 12<<8|128); err != nil {
+		t.Fatal(err)
+	}
+	before := e.Bytes()
+	rep, err := e.Resize(mapedit.Resize{Width: 24, Height: 32, Crop: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := mapedit.ResizeItem{Kind: mapedit.KindInnOffer, Name: "inn offer", Index: 0, Cellless: true}
+	if m := secondReload(t, e); len(m.Objects) != 0 || m.Meta.Count11[0] != 0 || !slices.Contains(rep.Removed, offer) {
+		t.Fatalf("crop leaves %d structures and %d offers, reports %v", len(m.Objects), m.Meta.Count11[0], rep.Removed)
+	}
+	if !e.Undo() || !bytes.Equal(before, e.Bytes()) {
+		t.Fatal("one undo did not restore the inn and its offer")
+	}
+}
+
+func sceneryOutside(t *testing.T, e *mapedit.Editor, kept image.Rectangle) []string {
+	t.Helper()
+	m := resizeReload(t, e)
+	var names []string
+	for i, b := range m.Overlay {
+		x, y := i%m.Width, i/m.Width
+		if b != 0 && !image.Pt(x, y).In(kept) {
+			names = append(names, fmt.Sprintf("scenery %d at %d,%d", i, x, y))
+		}
+	}
+	return names
 }
 
 func itemNames(items []mapedit.ResizeItem) []string {

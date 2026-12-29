@@ -141,6 +141,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Moving mod files keeps shared sounds, pictures and scripts where dialogues, towns and other scripts still need them.
 - [BASE] "Move old paths" no longer deletes a creature's sound when a spell uses an identical file.
 - [BASE] When two editors save the same map at once, one can no longer delete the other's backup of changed text pages.
+- [BASE] Before cutting off trees or other scenery, the map editor now asks and shows how many will go.
+- [ROM2] When a cut removes an inn, the map editor now lists its offers in the same question.
+- [BASE] When you reopen a mod, the editor now checks which games its current mod.toml allows before using your last choice.
+- [BASE] Opening a mod from the window no longer uses the game an assistant chose for a different mod.
 
 ## 0.182.0
 

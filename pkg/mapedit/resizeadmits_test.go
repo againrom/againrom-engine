@@ -3,6 +3,7 @@ package mapedit_test
 import (
 	"bytes"
 	"errors"
+	"image"
 	"slices"
 	"testing"
 
@@ -18,6 +19,7 @@ func TestResizeAdmitsRefusalFallsOutside(t *testing.T) {
 		_, err := e.Resize(mapedit.Resize{Width: 16, Height: 16, Admits: admits})
 		var out *mapedit.ResizeOutsideError
 		want := []string{"unit 0 at 12,13", "structure 0 at 20,9", "action 0 at 24,20"}
+		want = append(want, sceneryOutside(t, e, image.Rect(0, 0, 16, 16))...)
 		if !errors.As(err, &out) || !slices.Equal(itemNames(out.Items), want) {
 			t.Fatalf("format %d: a shrink answers %v", f, err)
 		}
@@ -64,8 +66,9 @@ func TestResizeKeepsWhatItCannotRemoveOrDidNotPutOutside(t *testing.T) {
 			return e.Delete(k, i)
 		}
 		left := mapedit.Resize{Width: 28, Height: 32, Anchor: mapedit.Anchor{X: 2}, Crop: true, Remove: remove}
+		gone := sceneryOutside(t, e, image.Rect(4, 0, 32, 32))
 		rep, err := e.Resize(left)
-		if err != nil || len(rep.Removed) != 0 || len(rep.Stays) != 1 || rep.Stays[0].Index != node || cell() != [2]int64{-1, 5} {
+		if err != nil || !slices.Equal(itemNames(rep.Removed), gone) || len(rep.Stays) != 1 || rep.Stays[0].Index != node || cell() != [2]int64{-1, 5} {
 			t.Fatalf("format %d: the cut at the left removes %v, keeps %v at %v (%v)", f, rep.Removed, rep.Stays, cell(), err)
 		}
 		off, err := e.OffGridNodes()

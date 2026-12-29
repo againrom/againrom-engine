@@ -810,12 +810,16 @@ func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 		return editorChange{}, err
 	}
 	rows := func(list []MapResizeRecord) []map[string]any {
-		out := make([]map[string]any, len(list))
-		for i, it := range list {
+		records, scenery := SplitResizeScenery(list)
+		out := make([]map[string]any, len(records), len(records)+1)
+		for i, it := range records {
 			out[i] = map[string]any{"kind": it.Kind, "index": it.Index}
 			if !it.Cellless {
 				out[i]["from"], out[i]["to"] = []int{it.From.X, it.From.Y}, []int{it.To.X, it.To.Y}
 			}
+		}
+		if scenery > 0 {
+			out = append(out, map[string]any{"kind": KindScenery, "count": scenery})
 		}
 		return out
 	}
@@ -823,6 +827,7 @@ func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 		"moved": rows(rep.Moved), "removed": rows(rep.Removed), "stays": rows(rep.Stays)}
 	if r.Dry {
 		detail["dry"], detail["outside"] = true, rows(rep.Outside)
+		detail["message"] = e.mcpDisplay(rep.OutsideMessage)
 		return editorChange{detail: detail}, nil
 	}
 	if next == nil {

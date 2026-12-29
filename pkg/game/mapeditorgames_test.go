@@ -245,6 +245,16 @@ func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
 	open(other)
 	e.OpenPath(both)
 	mod("the mod asked about before", both)
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"closemod": ""}})
+	if x.mod != nil {
+		t.Fatal("the shared mod stayed open")
+	}
+	manifest("shared", "applies-to = [\"rom2\"]\n")
+	e.OpenPath(filepath.Join(both, "mod.toml"))
+	if games.GameNow() != rom2 || second.mod == nil || !sameSaveName(second.mod.dir, both) {
+		t.Fatalf("the mod now serves only the second game, reopened for %s: %q", games.GameNow(), e.Message())
+	}
+	open(first)
 
 	// A mod that names no game is of the game its maps are of.
 	silent := manifest("silent", "")
@@ -277,6 +287,35 @@ func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(silent, "maps", "en", "map.alm")); err != nil || string(b) != string(raw) {
 		t.Fatalf("opening wrote the map of the mod: %v", err)
+	}
+}
+
+func TestEditorWindowAsksForAnotherModAfterACommandChoseItsGame(t *testing.T) {
+	mods := t.TempDir()
+	shared := func(id string) string {
+		dir := writeNamedEditorMod(t, mods, id, "")
+		body := strings.NewReplacer(`"ambush"`, `"`+id+`"`, `["rom1"]`, `["rom1", "rom2"]`).Replace(editorModManifest)
+		writeFileAll(t, filepath.Join(dir, "mod.toml"), []byte(body))
+		writeFileAll(t, filepath.Join(dir, "main.star"), []byte("def init(game, settings):\n    pass\n"))
+		return dir
+	}
+	f := newGamesFixture(t)
+	if _, err := f.games.TakeGameFolder("rom2", f.root); err != nil {
+		t.Fatal(err)
+	}
+	_, must := editorMCP(t, f.e)
+	north, south := shared("north"), shared("south")
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"folder-open": north, "game": "rom1"}})
+	if f.x.mod == nil || !sameSaveName(f.x.mod.dir, north) {
+		t.Fatalf("the command did not open north: %q", f.e.Message())
+	}
+	f.e.OpenPath(filepath.Join(south, "mod.toml"))
+	if f.x.mod == nil || !sameSaveName(f.x.mod.dir, north) {
+		t.Fatalf("opening south replaced north before asking its game: %q", f.e.Message())
+	}
+	f.answer(0, "south")
+	if f.x.mod == nil || !sameSaveName(f.x.mod.dir, south) {
+		t.Fatalf("south did not open for the chosen game: %q", f.e.Message())
 	}
 }
 

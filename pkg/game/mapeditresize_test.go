@@ -40,19 +40,41 @@ func TestResizeMapCommandIsOneUndoStep(t *testing.T) {
 		t.Fatal("one undo does not give back the map resize_map changed")
 	}
 
+	formHost(e).inspector.objectRows = []ui.BrushObject{{Code: 0}, {Code: 7, Name: "Stone"}}
+	must("paint", map[string]any{"plane": "objects", "value": 7, "cells": [][]int{{29, 12}, {30, 12}, {31, 12}}})
+	before = bytes.Clone(current())
+	checkScenery := func(report map[string]any, key string, others, count int) {
+		t.Helper()
+		rows, _ := report[key].([]any)
+		if len(rows) != others+1 {
+			t.Fatalf("%s lists %v", key, rows)
+		}
+		row, _ := rows[others].(map[string]any)
+		if len(row) != 2 || row["kind"] != "Scenery" || row["count"] != float64(count) {
+			t.Fatalf("%s scenery row is %v", key, row)
+		}
+	}
+	only := tool("set", map[string]any{"at": "map", "width": 30, "height": 32})
+	if text := only.Content[0].Text; !only.IsError || !strings.Contains(text, "trees and other scenery (2); crop removes them") || strings.Contains(text, "scenery cell") {
+		t.Fatalf("cutting only scenery answers %q", text)
+	}
 	r = commandReport(t, must("set", map[string]any{"at": "map", "width": 16, "height": 16, "dry": true}))
-	if out, _ := r["outside"].([]any); r["dry"] != true || len(out) != 3 || !bytes.Equal(before, current()) {
+	checkScenery(r, "outside", 3, 3)
+	message, _ := r["message"].(string)
+	if r["dry"] != true || !strings.Contains(message, "action ") || !strings.Contains(message, "trees and other scenery (3)") ||
+		strings.Contains(message, "scenery cell") || !bytes.Equal(before, current()) {
 		t.Fatalf("a dry shrink reports %v", r)
 	}
 	refused := tool("set", map[string]any{"at": "map", "width": 16, "height": 16})
-	if !refused.IsError || !strings.Contains(refused.Content[0].Text, "action ") || !bytes.Equal(before, current()) {
+	if !refused.IsError || !strings.Contains(refused.Content[0].Text, message) || !bytes.Equal(before, current()) {
 		t.Fatalf("a shrink that leaves the drop zone outside answers error=%v %s", refused.IsError, refused.Content[0].Text)
 	}
 	if side := tool("set", map[string]any{"at": "map", "width": 300, "height": 16}); !side.IsError || !strings.Contains(side.Content[0].Text, "8 to 256") {
 		t.Fatalf("a 300-cell side answers %s", side.Content[0].Text)
 	}
 	r = commandReport(t, must("set", map[string]any{"at": "map", "width": 16, "height": 16, "crop": true}))
-	if gone, _ := r["removed"].([]any); len(gone) != 4 || gone[3].(map[string]any)["kind"] != "Trigger" {
+	checkScenery(r, "removed", 4, 3)
+	if gone := r["removed"].([]any); gone[3].(map[string]any)["kind"] != "Trigger" {
 		t.Fatalf("crop reports %v", r)
 	}
 	must("undo", map[string]any{})

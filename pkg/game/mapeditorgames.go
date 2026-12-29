@@ -192,9 +192,6 @@ func (g *EditorGames) gameOfMod(dir string) (*gamePlace, []*gamePlace) {
 	if g.now.mod != nil && sameSaveName(g.now.mod.dir, dir) {
 		return shown, nil
 	}
-	if p := g.answers[answerKey(dir)]; p != nil {
-		return p, nil
-	}
 	e := mod.Load(dir)
 	if e.Err != nil {
 		return shown, nil
@@ -217,6 +214,9 @@ func (g *EditorGames) gameOfMod(dir string) (*gamePlace, []*gamePlace) {
 		return shown, nil
 	case 1:
 		return serves[0], nil
+	}
+	if p := g.answers[answerKey(dir)]; slices.Contains(serves, p) {
+		return p, nil
 	}
 	return shown, serves
 }

@@ -3,6 +3,7 @@ package mapedit
 import (
 	"encoding/binary"
 	"fmt"
+	"image"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -27,10 +28,9 @@ type Resize struct {
 	Admits        func(it ResizeItem, w, h int) bool
 }
 
-// ResizeItem is a record or script node: its kind, row name and index
-// before the resize, its first cell before and after, and whether a cell of
-// it falls outside. Cellless is a record with no cell, which a crop names
-// when a removal takes it with another.
+// ResizeItem names a record or scenery cell by its old index and first
+// cell before and after the resize. Cellless marks a record that goes
+// with another, such as an inn offer.
 type ResizeItem struct {
 	Kind     Kind
 	Name     string
@@ -114,6 +114,20 @@ func (e *Editor) Resize(r Resize) (ResizeReport, error) {
 			rep.Moved = append(rep.Moved, rc.item)
 		}
 	}
+	keep := image.Rect(0, 0, r.Width, r.Height).Sub(image.Point(rep.Offset)).Intersect(image.Rect(0, 0, w, h))
+	firstScenery := len(rep.Outside)
+	if overlay, ok := e.locate().at(alm.TypeOverlay); ok && (r.Width < w || r.Height < h) {
+		for i, b := range e.data[overlay.abs(0):overlay.abs(w*h)] {
+			if b == 0 {
+				continue
+			}
+			from := image.Pt(i%w, i/w)
+			if !from.In(keep) {
+				rep.Outside = append(rep.Outside, ResizeItem{Kind: KindScenery, Name: "scenery", Index: i,
+					From: Cell(from), To: Cell(from.Add(image.Point(rep.Offset))), Outside: true})
+			}
+		}
+	}
 	if len(rep.Outside) > 0 && !r.Crop {
 		return rep, &ResizeOutsideError{Width: r.Width, Height: r.Height, Items: rep.Outside}
 	}
@@ -121,18 +135,19 @@ func (e *Editor) Resize(r Resize) (ResizeReport, error) {
 		return rep, nil
 	}
 	mark := e.Mark()
-	if err := e.resizeApply(r, &rep, w, h); err != nil {
+	if err := e.resizeApply(r, &rep, w, h, keep); err != nil {
 		e.rollback(mark)
 		return ResizeReport{Offset: rep.Offset, Outside: rep.Outside}, err
 	}
 	e.Squash(mark)
+	rep.Removed = append(rep.Removed, rep.Outside[firstScenery:]...)
 	rep.Outside = nil
 	return rep, nil
 }
 
 // resizeApply makes the edits of a resize of a w x h map that Resize
 // admitted, and reports what a crop removed and left.
-func (e *Editor) resizeApply(r Resize, rep *ResizeReport, w, h int) error {
+func (e *Editor) resizeApply(r Resize, rep *ResizeReport, w, h int, keep image.Rectangle) error {
 	if r.Crop {
 		if err := e.cropOutside(r, rep); err != nil {
 			return err
@@ -158,8 +173,8 @@ func (e *Editor) resizeApply(r Resize, rep *ResizeReport, w, h int) error {
 			}
 		}
 	}
-	ox, oy := max(0, -rep.Offset.X), max(0, -rep.Offset.Y)
-	patch, err := e.CopyPatch(ox, oy, min(w, r.Width-rep.Offset.X)-ox, min(h, r.Height-rep.Offset.Y)-oy)
+	ox, oy := keep.Min.X, keep.Min.Y
+	patch, err := e.CopyPatch(ox, oy, keep.Dx(), keep.Dy())
 	if err != nil {
 		return err
 	}
@@ -348,7 +363,7 @@ func (e *Editor) keyedItems(off Cell, w, h int) ([]keyedItem, error) {
 	}
 	f := e.locate()
 	var out []keyedItem
-	for k := KindUnit; k <= KindMusicArea; k++ {
+	for k := KindUnit; k <= KindInnOffer; k++ {
 		sec, err := sectionFor(k, f)
 		if err != nil || !f.carries(sec.typeID) {
 			continue
@@ -397,7 +412,7 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 	ow, oh := e.GridSize()
 	inside := func(c Cell, w, h int) bool { return c.X >= 0 && c.Y >= 0 && c.X < w && c.Y < h }
 	var out []resizeRecord
-	for k := KindUnit; k <= KindMusicArea; k++ {
+	for k := KindUnit; k <= KindInnOffer; k++ {
 		sec, err := sectionFor(k, f)
 		if err != nil || !f.carries(sec.typeID) {
 			continue

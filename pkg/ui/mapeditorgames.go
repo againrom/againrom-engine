@@ -179,7 +179,7 @@ func (e *MapEditor) askGame(step leaveStep) (changes, asked bool, err error) {
 		return false, false, nil
 	}
 	need, err := e.gameHost.GameNeed(step.source, step.workspace)
-	if err == nil && e.mcp.game != "" && slices.Contains(need.Choices, e.mcp.game) {
+	if err == nil && e.mcp.call != nil && e.mcp.game != "" && slices.Contains(need.Choices, e.mcp.game) {
 		e.gameHost.TakeGame(step.source, e.mcp.game)
 		need, err = e.gameHost.GameNeed(step.source, step.workspace)
 	}
