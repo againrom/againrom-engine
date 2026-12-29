@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -97,7 +98,7 @@ func namedSaveDirectory(path string, fences []string, profiles ...*runtimeProfil
 
 // listSaveDirectory is the save page's list: game g's saves in path by bare
 // file name, and the folders in it.
-func listSaveDirectory(path string, fences []string, selector int, g base.Game, profiles ...*runtimeProfileAccess) (ui.SaveDirectory, error) {
+func listSaveDirectory(path string, fences []string, selector int, g base.Game, listed map[string]saveFacts, profiles ...*runtimeProfileAccess) (ui.SaveDirectory, error) {
 	dir, err := namedSaveDirectory(path, fences, profiles...)
 	if err != nil {
 		return ui.SaveDirectory{}, err
@@ -115,8 +116,25 @@ func listSaveDirectory(path string, fences []string, selector int, g base.Game, 
 			out.Directories = append(out.Directories, entry.Name())
 		}
 	}
-	out.Entries = ownSaveRows(g, ownGameSaves(dir, selector, g), func(name string) string { return name })
+	scan := gameScan(dir, g)
+	scan.listed = listed
+	out.Entries = ownSaveRows(g, gameSaves(scan, selector), func(name string) string { return name })
 	return out, nil
+}
+
+func (t namedSaveTarget) checkRow(g base.Game, listed map[string]saveFacts) error {
+	if errors.Is(listedSave(t.old, g), errOtherGame) {
+		forgetSaveFacts(t.path)
+		return words.Refuse("load.failure.other_game")
+	}
+	// For an unread save, only the file identity, size and write time are known.
+	if row, ok := listed[t.path]; ok {
+		if row.state.Present && row.state != *t.was() || !row.state.Present && !row.matches(t.before) {
+			forgetSaveFacts(t.path)
+			return words.Refuse("save.refused.changed")
+		}
+	}
+	return nil
 }
 
 // prepareNamedSave captures exact targets and bytes without writing. A
@@ -187,16 +205,21 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 		target.before, err = os.Lstat(target.path)
 		if err == nil {
 			if !hostfile.IsFile(target.before) {
-				return out, fmt.Errorf("save target is not a regular file: %s", target.path)
+				return out, words.Refuse("save.unread", filepath.Base(target.path))
 			}
 			target.old, err = ReadSaveFile(target.path)
 			if err != nil {
-				return out, saveDiskError(err, filepath.Base(target.path))
+				name := filepath.Base(target.path)
+				var refusal *words.Refusal
+				if err = saveDiskError(err, name); !errors.As(err, &refusal) {
+					err = fmt.Errorf("%w: %w", words.Refuse("save.unread", name), err)
+				}
+				return out, err
 			}
 			target.oldHash = sha256.Sum256(target.old)
 			out.Existing = append(out.Existing, target.path)
 		} else if !os.IsNotExist(err) {
-			return out, err
+			return out, saveDiskError(err, filepath.Base(target.path))
 		} else if target.remove {
 			targets = targets[:i]
 		}
@@ -280,6 +303,7 @@ func (t namedSaveTarget) was() *hostfile.State {
 
 // changedNamedSave refuses a target that is no longer what preparation read.
 func changedNamedSave(target namedSaveTarget) error {
+	forgetSaveFacts(target.path)
 	if target.before == nil {
 		return changedSave("target appeared after preparation: " + target.path)
 	}
@@ -301,7 +325,7 @@ func checkNamedSaveTarget(target namedSaveTarget) error {
 		return changedNamedSave(target)
 	}
 	if err != nil || !hostfile.IsFile(now) || !os.SameFile(target.before, now) {
-		return fmt.Errorf("target changed after confirmation: %s", target.path)
+		return changedNamedSave(target)
 	}
 	raw, err := ReadSaveFile(target.path)
 	if err != nil || sha256.Sum256(raw) != target.oldHash {

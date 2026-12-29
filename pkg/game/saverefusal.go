@@ -216,6 +216,11 @@ func (f *FrontEnd) playerSaveError(err error) error {
 	if errors.As(err, &r) && r.playerWord() != "" {
 		return errors.New(f.Words.Engine.Text(r.playerWord()))
 	}
+	var changed changedSave
+	var restore *hostfile.RestoreReport
+	if errors.As(err, &changed) && !errors.As(err, &restore) {
+		return errors.New(f.Words.Engine.Text("save.refused.changed"))
+	}
 	var wr *words.Refusal
 	if !errors.As(err, &wr) {
 		name := f.Words.Engine.Text("save.refused.saves_folder")

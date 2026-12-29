@@ -61,10 +61,10 @@ func TestQuickAndTimedSlotsAreEachGamesOwn(t *testing.T) {
 	}
 
 	legacyRaw := quickFixtureRaw(t)
-	if err := quickSlots.write(store, nil, 0, 50, legacyRaw, nil); err != nil {
+	if err := quickSlots.write(store, nil, 0, 50, legacyRaw, nil, ownedSlot{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := timedSlots.write(store, nil, 1, 60, legacyRaw, nil); err != nil {
+	if err := timedSlots.write(store, nil, 1, 60, legacyRaw, nil, ownedSlot{}); err != nil {
 		t.Fatal(err)
 	}
 	legacy := map[string][]byte{}

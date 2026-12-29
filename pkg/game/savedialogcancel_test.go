@@ -1,12 +1,15 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func loadedGroupFrontForDialog(t *testing.T, words ...uint32) *FrontEnd {
@@ -30,6 +33,130 @@ func groupListsForDialog(f *FrontEnd) string {
 		s += fmt.Sprintf("[id%d sel%d n%d]", g.ID, g.Selector, len(g.Members))
 	}
 	return s
+}
+
+func TestSaveDialogRechecksTheChosenFile(t *testing.T) {
+	first, _ := cityRosterFixture(t, 3)
+	one, two := labelledSave(3, "Foreign"), secondTownSave(t)
+	second := coldSecondTown(t, two)
+	defer recordOnSquare(second)()
+	for _, game := range []struct {
+		f                   *FrontEnd
+		own, other, damaged []byte
+	}{{first, one, two, []byte(sav.FirstGame.Magic)}, {second, two, one, []byte(sav.SecondGame.Magic)}} {
+		f := game.f
+		for _, tc := range []struct {
+			name          string
+			before, after []byte
+			hold          bool
+			refusal       string
+		}{
+			{"held", game.own, nil, true, "held"},
+			{"released foreign", game.other, nil, true, "load.failure.other_game"},
+			{"released own", game.own, nil, true, ""},
+			{"released garbage", []byte("garbage"), nil, true, ""},
+			{"empty", nil, nil, false, ""},
+			{"garbage", []byte("garbage"), nil, false, ""},
+			{"changed to garbage", game.own, []byte("garbage"), false, "save.refused.changed"},
+			{"replaced by foreign", game.own, game.other, false, "load.failure.other_game"},
+			{"changed", append(bytes.Clone(game.damaged), 1), append(bytes.Clone(game.damaged), 2), false, "save.refused.changed"},
+			{"changed while unread", game.own, game.damaged, true, "save.refused.changed"},
+			{"removed", game.own, nil, false, ""},
+			{"damaged", game.damaged, nil, false, ""},
+			{"ordinary", game.own, nil, false, ""},
+		} {
+			t.Run(string(f.savedGame().Normal())+"/"+tc.name, func(t *testing.T) {
+				dir := t.TempDir()
+				const name = "game0001.sav"
+				path := filepath.Join(dir, name)
+				writeScanSave(t, dir, name, tc.before, 0)
+				dialog := f.SaveDialogSeams(SaveStore{Dir: dir}, OriginalStore{})
+				release := func() {}
+				if tc.hold {
+					release = closeToReaders(t, path)
+				}
+				rows, err := dialog.List(dir)
+				if tc.name == "empty" || tc.name == "garbage" {
+					if err != nil || len(rows.Entries) != 0 {
+						t.Fatalf("unrecognised file in SAVE list %+v, %v", rows, err)
+					}
+				} else if err != nil || len(rows.Entries) != 1 || rows.Entries[0].Name != name || rows.Entries[0].Unread != tc.hold {
+					t.Fatalf("SAVE list %+v, %v", rows, err)
+				}
+				if tc.name != "held" {
+					release()
+				}
+				want := tc.before
+				if tc.after != nil {
+					info, err := os.Stat(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					writeScanSave(t, dir, name, tc.after, 0)
+					if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+						t.Fatal(err)
+					}
+					want = tc.after
+				}
+				if tc.name == "removed" {
+					if err := os.Remove(path); err != nil {
+						t.Fatal(err)
+					}
+				}
+				req := ui.SaveRequest{Directory: dir, Name: name, Label: "Camp", Format: ui.SaveSAV}
+				p, err := dialog.Prepare(req)
+				if tc.name == "held" {
+					release()
+				}
+				if tc.refusal != "" {
+					if err == nil {
+						_, err = p.Commit(len(p.Existing) != 0)
+					}
+					if got, readErr := os.ReadFile(path); readErr != nil || !bytes.Equal(got, want) {
+						t.Fatalf("file lost, SAVE %v, read %v", err, readErr)
+					}
+					if tc.refusal == "held" {
+						held := words.Said(f.Words.Engine, words.Refuse("save.refused.file_held", name))
+						denied := words.Said(f.Words.Engine, words.Refuse("save.refused.read_only", name))
+						if err == nil || err.Error() != held && err.Error() != denied {
+							t.Fatalf("no reason for held file: %v", err)
+						}
+					} else if err == nil || err.Error() != f.Words.Engine.Text(tc.refusal) {
+						t.Fatalf("SAVE gave %v, want %s", err, tc.refusal)
+					}
+					if tc.name != "changed" {
+						return
+					}
+					rows, err = dialog.List(dir)
+					if err != nil || len(rows.Entries) != 1 || rows.Entries[0].Name != name || rows.Entries[0].Unread {
+						t.Fatalf("reopened SAVE list %+v, %v", rows, err)
+					}
+					p, err = dialog.Prepare(req)
+				}
+				exists := tc.name != "removed"
+				if err != nil || (len(p.Existing) != 0) != exists {
+					t.Fatal("prepare", p.Existing, err)
+				}
+				if exists {
+					if _, err := p.Commit(false); err == nil {
+						t.Fatal("unconfirmed overwrite")
+					}
+				}
+				paths, err := p.Commit(exists)
+				if err != nil || len(paths) != 1 || paths[0] != path {
+					t.Fatal("commit", paths, err)
+				}
+				if got, err := os.ReadFile(path); err != nil || bytes.Equal(got, want) || listedSave(got, f.savedGame()) != nil {
+					t.Fatal("no new save of this game", err)
+				}
+				if tc.hold {
+					if got, err := os.ReadFile(filepath.Join(dir, "game0001 2.sav")); err != nil || !bytes.Equal(got, want) {
+						t.Fatal("no copy of the previously unread file", err)
+					}
+				}
+			})
+		}
+	}
 }
 
 func TestNewSlotKeepsFileArrivingDuringCapture(t *testing.T) {

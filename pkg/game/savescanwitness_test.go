@@ -147,7 +147,7 @@ func scanCallers(dir string, selector int) map[string]any {
 	out["OriginalStore.List"] = (OriginalStore{Dir: dir, Selector: selector}).List()
 	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
 		out["ownGameSaves "+string(g)] = ownGameSaves(dir, selector, g)
-		listed, err := listSaveDirectory(dir, nil, selector, g)
+		listed, err := listSaveDirectory(dir, nil, selector, g, nil)
 		out["listSaveDirectory "+string(g)] = fmt.Sprint(listed, err)
 	}
 	return out

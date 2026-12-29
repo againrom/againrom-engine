@@ -135,6 +135,25 @@ func TestSaveThatOutgrewSAVReplacesItsOwnRow(t *testing.T) {
 	if raw, err := os.ReadFile(filepath.Join(dir, "game0005.savx")); err != nil || !bytes.Equal(raw, other) {
 		t.Fatal("the other save changed", err)
 	}
+	foreign := secondTownSave(t)
+	writeScanSave(t, dir, "game0005.sav", foreign, 0)
+	dialog := f.SaveDialogSeams(SaveStore{Dir: dir}, OriginalStore{})
+	req := ui.SaveRequest{Directory: dir, Name: "game0005.sav", Label: "chosen", Format: ui.SaveSAV}
+	if _, err := dialog.Prepare(req); err == nil || err.Error() != f.Words.Engine.Text("load.failure.other_game") {
+		t.Fatal("a foreign save could be retired on the switch to SAVX", err)
+	}
+	writeScanSave(t, dir, req.Name, []byte("broken"), 0)
+	prepared, err = dialog.Prepare(req)
+	old := filepath.Join(dir, req.Name)
+	if err != nil || !slices.Equal(prepared.Existing, []string{old}) {
+		t.Fatal("missing confirmation for the broken SAV", prepared.Existing, err)
+	}
+	if _, err := prepared.Commit(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("the broken SAV was not retired", err)
+	}
 }
 
 func TestSaveSlotsFollowTheStateAcrossBothExtensions(t *testing.T) {
@@ -160,14 +179,14 @@ func TestSaveSlotsFollowTheStateAcrossBothExtensions(t *testing.T) {
 		}
 		for _, k := range kinds {
 			if i == 1 {
-				if err := k.write(store, nil, 0, 2, raw, &failTimedPublish{failAt: 2}); err == nil {
+				if err := k.write(store, nil, 0, 2, raw, &failTimedPublish{failAt: 2}, k.scan(store.Dir)[0]); err == nil {
 					t.Fatal("owner replacement succeeded despite injected failure")
 				}
 				if got := k.scan(store.Dir)[0]; got.sequence != 1 || got.ext != ".sav" {
 					t.Fatal("failed switch lost the old pair")
 				}
 			}
-			if err := k.write(store, nil, 0, uint64(i+1), raw, nil); err != nil {
+			if err := k.write(store, nil, 0, uint64(i+1), raw, nil, k.scan(store.Dir)[0]); err != nil {
 				t.Fatal(err)
 			}
 			check(string(k.slotBase(0)))

@@ -120,13 +120,15 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 }
 
 func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, observers ...func(string, Snapshot)) ui.SaveDialogSeams {
+	var listed map[string]saveFacts
 	fences := []string{original.Dir}
 	if f.Archives != nil {
 		fences = append(fences, f.Archives.Root)
 	}
 	return ui.SaveDialogSeams{Directory: store.Dir,
 		List: func(dir string) (ui.SaveDirectory, error) {
-			out, err := listSaveDirectory(dir, fences, store.Selector, f.savedGame(), store.profile)
+			listed = make(map[string]saveFacts)
+			out, err := listSaveDirectory(dir, fences, store.Selector, f.savedGame(), listed, store.profile)
 			out.Entries = nameUnread(out.Entries, f.Words.Engine)
 			return out, err
 		},
@@ -193,7 +195,24 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 				}
 			}
 			payloads := []namedSavePayload{{ext, raw}}
-			prepared, err := prepareOwnedNamedSave(request.Directory, name, payloads, retire, fences, nil, nil, store.profile)
+			prepared, err := prepareOwnedNamedSave(request.Directory, name, payloads, retire, fences, nil,
+				func(targets []namedSaveTarget) ([]namedSavePayload, error) {
+					for _, target := range targets {
+						if target.before == nil {
+							continue
+						}
+						if request.NewSlot || retire != "" && !target.remove {
+							return nil, words.Refuse("save.refused.changed")
+						}
+						if err := target.checkRow(f.savedGame(), listed); err != nil {
+							return nil, err
+						}
+						if row, ok := listed[target.path]; ok && !row.state.Present {
+							return []namedSavePayload{{filepath.Ext(target.path), target.old}}, nil
+						}
+					}
+					return nil, nil
+				}, store.profile)
 			if err != nil {
 				return prepared, f.playerSaveError(err)
 			}

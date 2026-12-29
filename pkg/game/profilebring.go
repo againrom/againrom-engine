@@ -186,7 +186,11 @@ func (p RuntimeProfile) bringFile(originalDir string, part profilePart, from str
 	if err != nil || heldInfo != nil && bytes.Equal(held, data) {
 		return false, err
 	}
-	rows := []bringRow{{name: name, data: data, mod: info.ModTime()}}
+	was := hostfile.NoFile()
+	if heldInfo != nil {
+		was = hostfile.StateOf(held)
+	}
+	rows := []bringRow{{name: name, data: data, mod: info.ModTime(), was: was}}
 	fits := heldInfo == nil || info.ModTime().After(heldInfo.ModTime())
 	if !part.listed && heldInfo != nil {
 		fits = fits && p.WriteFault != nil && slices.Contains(known, broughtLine(heldInfo, filepath.Join(from, name)))
@@ -260,6 +264,7 @@ type bringRow struct {
 	name string
 	data []byte
 	mod  time.Time
+	was  *hostfile.State
 }
 
 // bringTarget is one folder of the profile with its write fence.
@@ -306,7 +311,7 @@ func (t bringTarget) aside(name string, data []byte, mod time.Time) (bringRow, b
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext) + "-" + mod.UTC().Format("20060102-150405")
 	for base := range (namefold.Suffix{Join: "-", First: 2, Last: 99}).Names(stem) {
-		row := bringRow{name: base + ext, data: data, mod: mod}
+		row := bringRow{name: base + ext, data: data, mod: mod, was: hostfile.NoFile()}
 		held, info, err := t.read(row.name)
 		if err != nil {
 			return bringRow{}, false, err
@@ -333,6 +338,9 @@ func (t bringTarget) put(rows ...bringRow) error {
 		if info != nil {
 			files[i].Overwrite, files[i].Seen, files[i].Prior = hostfile.Backup, hostfile.SeenPresent, held
 			files[i].Was = hostfile.StateOf(held)
+		}
+		if r.was != nil && *files[i].Was != *r.was {
+			return &hostfile.ChangedError{Path: files[i].Path}
 		}
 	}
 	if _, err := commitSaveRow(t.dir, saveWriteRow{files: files, temp: ".againrom-brought-*",

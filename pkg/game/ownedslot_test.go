@@ -15,6 +15,28 @@ import (
 // Each kind's files, error text and kept copies, pinned as literals.
 func TestOwnedSlotWriterBytesPerKind(t *testing.T) {
 	raw := quickFixtureRaw(t)
+	second := secondTownSave(t)
+	for _, k := range []ownedSlotKind{testQuickKind, timedSlots.forGame(base.GameROM2)} {
+		store := SaveStore{Dir: t.TempDir()}
+		own, foreign := raw, second
+		if k.game == base.GameROM2 {
+			own, foreign = second, raw
+		}
+		if err := k.write(store, nil, 0, 1, foreign, nil, ownedSlot{}); err != nil {
+			t.Fatal(err)
+		}
+		picked := k.scan(store.Dir)[0]
+		if picked.sequence != 1 {
+			t.Fatal("foreign pair did not match its record")
+		}
+		if err := k.write(store, nil, 0, 2, own, nil, picked); err != nil {
+			t.Fatal(err)
+		}
+		copyName := string(k.slotBase(0)) + " 2" + picked.ext
+		if got, err := store.Read(copyName); err != nil || !bytes.Equal(got, foreign) {
+			t.Fatalf("lost foreign save %s: %v", copyName, err)
+		}
+	}
 	sum := fmt.Sprintf("%x", sha256.Sum256(raw))
 	for _, kind := range []struct {
 		name, base, ext, tag string
@@ -110,9 +132,9 @@ func validateTimedSavePair(slot int, raw, owner []byte) (uint64, error) {
 }
 
 func writeQuickSave(store SaveStore, fences []string, slot int, sequence uint64, raw []byte, files namedSaveFileOps) error {
-	return testQuickKind.write(store, fences, slot, sequence, raw, files)
+	return testQuickKind.write(store, fences, slot, sequence, raw, files, testQuickKind.scan(store.Dir)[slot])
 }
 
 func writeTimedSave(store SaveStore, fences []string, slot int, sequence uint64, raw []byte, files namedSaveFileOps) error {
-	return testTimedKind.write(store, fences, slot, sequence, raw, files)
+	return testTimedKind.write(store, fences, slot, sequence, raw, files, testTimedKind.scan(store.Dir)[slot])
 }

@@ -11,7 +11,7 @@ func TestOwnedSlotScanSeesOnlyItsOwnPair(t *testing.T) {
 	kinds := allOwnedSlotKinds()
 	for i, kind := range kinds {
 		dir := t.TempDir()
-		if err := kind.write(SaveStore{Dir: dir}, nil, 1, 7, raw, nil); err != nil {
+		if err := kind.write(SaveStore{Dir: dir}, nil, 1, 7, raw, nil, ownedSlot{}); err != nil {
 			t.Fatalf("%s %q: %v", kind.word, kind.game, err)
 		}
 		for j, other := range kinds {

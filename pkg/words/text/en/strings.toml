@@ -254,6 +254,7 @@
 "save.moved.line" = "The game now keeps your saves in the folder %s"
 "save.recovery" = "[Recovery]"
 "save.unread" = "%s: cannot be read now"
+"save.refused.changed" = "The save changed. Reopen the save list."
 "save.other.title" = "Saves in another folder"
 "save.other.line" = "These files in %s may belong to another installation. They were left there.\n%s"
 "save.refused.disk_full" = "Not saved to %s: the disk is full. Free some space and save again. Earlier saves are unharmed."

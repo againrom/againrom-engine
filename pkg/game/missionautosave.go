@@ -12,11 +12,13 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // missionStartAutosaveLabel is the label a mission-start autosave writes:
@@ -44,12 +46,15 @@ const townLeaveSlot = "game9998"
 func writeRestartSlot(slot string, g base.Game, mods mod.Set, store SaveStore, original OriginalStore, raw []byte) error {
 	files, _ := store.files.(namedSaveFileOps)
 	label, ext := sav.LabelAt(raw), saveExtOf(raw)
-	name := restartSlotName(store.Dir, slot, g, mods, label)
+	seen := make(map[string]hostfile.State)
+	name := restartSlotName(store.Dir, slot, g, mods, label, seen)
 	retire := string(name) + savename.For(ext == savename.Original)
 	prepared, err := prepareOwnedNamedSave(store.Dir, name, []namedSavePayload{{ext, raw}}, retire, []string{original.Dir}, files,
-		func([]namedSaveTarget) ([]namedSavePayload, error) {
-			if restartSlotName(store.Dir, slot, g, mods, label) != name {
-				return nil, fmt.Errorf("restart slot changed after selection")
+		func(targets []namedSaveTarget) ([]namedSavePayload, error) {
+			for _, target := range targets {
+				if seen[filepath.Base(target.path)] != *target.was() {
+					return nil, words.Refuse("save.refused.changed")
+				}
 			}
 			return nil, nil
 		}, store.profile)
@@ -70,7 +75,7 @@ const restartSpares = 9
 // are held. Mods are told apart by their names, not by their versions. A
 // file under an own name is a restart save only with label, the new one's:
 // earlier versions left those names to the player.
-func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) validatedSaveName {
+func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte, seen map[string]hostfile.State) validatedSaveName {
 	var ids []string
 	for _, m := range mods.Marked().Mods {
 		ids = append(ids, m.ID)
@@ -82,7 +87,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 	}
 	free := ""
 	for name := range (namefold.Suffix{Join: "-", First: 2, Last: restartSpares}).Names(own) {
-		there, ours := restartSaveAt(dir, name, g, ids, label)
+		there, ours := restartSaveAt(dir, name, g, ids, label, seen)
 		if ours {
 			return validatedSaveName(name)
 		}
@@ -90,7 +95,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 			free = name
 		}
 	}
-	if there, ours := restartSaveAt(dir, slot, g, ids, label); there && !ours {
+	if there, ours := restartSaveAt(dir, slot, g, ids, label, seen); there && !ours {
 		return validatedSaveName(free)
 	}
 	return validatedSaveName(slot)
@@ -99,7 +104,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 // restartSaveAt reports whether dir holds a save named name, and whether each
 // file of that name is a restart save the next one replaces, one whose label
 // marks it as such.
-func restartSaveAt(dir, name string, g base.Game, ids []string, label []byte) (there, ours bool) {
+func restartSaveAt(dir, name string, g base.Game, ids []string, label []byte, seen map[string]hostfile.State) (there, ours bool) {
 	ours = true
 	for _, ext := range savename.Extensions() {
 		if !saveFileAt(dir, name, ext) {
@@ -107,6 +112,9 @@ func restartSaveAt(dir, name string, g base.Game, ids []string, label []byte) (t
 		}
 		there = true
 		raw, err := ReadSaveFile(filepath.Join(dir, name+ext))
+		if seen != nil && err == nil {
+			seen[name+ext] = *hostfile.StateOf(raw)
+		}
 		ours = ours && err == nil && sameRestartLabel(sav.LabelAt(raw), label) && restorePointOf(raw, name, g, ids) == nil
 	}
 	return there, there && ours
@@ -132,13 +140,15 @@ var (
 
 // restorePointOf refuses raw, the file named name, unless it is a save of game
 // g under the mods named ids. A save whose own label gives its file name is
-// the player's: a restart save has another label. Any other file that opens as
-// no save is nobody's and is written over.
+// the player's. A damaged file can still name the other game.
 func restorePointOf(raw []byte, name string, g base.Game, ids []string) error {
 	if namefold.HostEqual(saveFileBase(asciiLabel(sav.LabelAt(raw), 0)), name) {
 		return errNamedSave
 	}
 	if _, err := sav.Open(raw); err != nil {
+		if errors.Is(listedSave(raw, g), errOtherGame) {
+			return errOtherGame
+		}
 		return nil
 	}
 	if err := validateOriginalGame(raw, g); err != nil {

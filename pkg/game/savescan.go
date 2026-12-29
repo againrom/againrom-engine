@@ -22,6 +22,7 @@ import (
 // corrupt. The facts are computed once per file version and kept for the
 // process.
 type saveFacts struct {
+	state    hostfile.State
 	identity os.FileInfo
 	size     int64
 	mod      time.Time
@@ -38,6 +39,15 @@ var saveFactsCache = struct {
 	reads int // files read in full; a test proves a repeat scan reads none
 }{byKey: map[string]*saveFacts{}}
 
+func forgetSaveFacts(path string) {
+	saveFactsCache.Lock()
+	defer saveFactsCache.Unlock()
+	delete(saveFactsCache.byKey, path)
+	for _, game := range append(base.Games(), "") {
+		delete(saveFactsCache.byKey, path+"|"+fmt.Sprint(game))
+	}
+}
+
 func saveFactsReads() int {
 	saveFactsCache.Lock()
 	defer saveFactsCache.Unlock()
@@ -45,7 +55,7 @@ func saveFactsReads() int {
 }
 
 func factsOfBytes(b []byte, size int64, mod time.Time) *saveFacts {
-	f := &saveFacts{size: size, mod: mod}
+	f := &saveFacts{size: size, mod: mod, state: *hostfile.StateOf(b)}
 	if sf, err := sav.Open(b); err == nil {
 		f.opens = true
 		f.label = append([]byte{}, sf.Label...)
@@ -71,6 +81,10 @@ func listedSave(b []byte, game base.Game) error {
 	return campaignOf(game).ownsGame(base.Game(p.Game))
 }
 
+func (f saveFacts) matches(fi os.FileInfo) bool {
+	return f.size == fi.Size() && f.mod.Equal(fi.ModTime()) && os.SameFile(f.identity, fi)
+}
+
 // readSaveFacts answers the facts of dir/name from the cache while the file's
 // identity, size and modification time are unchanged. With withGame the
 // result also includes the game check and is cached separately per game.
@@ -82,7 +96,7 @@ func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bo
 	saveFactsCache.Lock()
 	e := saveFactsCache.byKey[key]
 	saveFactsCache.Unlock()
-	if e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) && os.SameFile(e.identity, fi) {
+	if e != nil && e.matches(fi) {
 		return *e, nil
 	}
 
@@ -117,6 +131,7 @@ func originalSaveLabelOf(raw []byte, selector int) string {
 // First stops at the first save that passes. A file whose envelope names a
 // game other than Game, the zero Game being the first game's, never passes.
 type saveScan struct {
+	listed   map[string]saveFacts
 	Dir      string
 	OfGame   bool
 	Game     base.Game
@@ -193,6 +208,9 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	writing := namedSaveStageFile(e.Name()) && stagedNow(dir, e.Name())
 	f, err := readSaveFacts(dir, e.Name(), fi, s.Game, s.OfGame)
 	if err != nil && !errors.Is(err, os.ErrNotExist) && !writing {
+		if s.listed != nil {
+			s.listed[filepath.Join(dir, e.Name())] = saveFacts{identity: fi, size: fi.Size(), mod: fi.ModTime()}
+		}
 		return scannedSave{Name: e.Name(), Mod: fi.ModTime(), Unread: true}, true, nil
 	}
 	if err != nil || !f.opens && (!f.ofGame || namedSaveStageFile(e.Name())) {
@@ -200,6 +218,9 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	}
 	if (s.OfGame && !f.ofGame) || !s.ownsEnvelope(&f) {
 		return scannedSave{}, false, nil
+	}
+	if s.listed != nil {
+		s.listed[filepath.Join(dir, e.Name())] = f
 	}
 	return scannedSave{Name: e.Name(), Label: f.label, Mod: f.mod}, true, nil
 }

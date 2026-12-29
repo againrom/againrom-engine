@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,12 +21,12 @@ import (
 // ownedSlotKind is a family of three owned save slots: a SAV and a sidecar
 // naming kind, slot, sequence and SHA-256.
 type ownedSlotKind struct {
-	word     string // the kind's name in error texts
-	tag      string // the sidecar's Kind value
-	base     string // the file base; slot n is "<base>-<n+1>"
-	ownerExt string // the sidecar's extension
-	label    string // leads the slot's number in the save's label
-	game     string // leads the base; empty is the older pair
+	word     string    // the kind's name in error texts
+	tag      string    // the sidecar's Kind value
+	base     string    // the file base; slot n is "<base>-<n+1>"
+	ownerExt string    // the sidecar's extension
+	label    string    // leads the slot's number in the save's label
+	game     base.Game // empty for legacy slots
 
 	exhaustedWord, protectedWord string // the slot pick's refusals
 }
@@ -129,7 +130,8 @@ func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
 
 // save exports s through f into the slot the rotation picks.
 func (k ownedSlotKind) save(f *FrontEnd, s Snapshot, store SaveStore, fences []string) error {
-	slot, sequence, err := k.position(k.scan(store.Dir))
+	slots := k.scan(store.Dir)
+	slot, sequence, err := k.position(slots)
 	if err != nil {
 		return err
 	}
@@ -137,22 +139,22 @@ func (k ownedSlotKind) save(f *FrontEnd, s Snapshot, store SaveStore, fences []s
 	if err != nil {
 		return err
 	}
-	return k.write(store, fences, slot, sequence, raw, nil)
+	return k.write(store, fences, slot, sequence, raw, nil, slots[slot])
 }
 
 // forGame is the kind's slots of game g.
 func (k ownedSlotKind) forGame(g base.Game) ownedSlotKind {
-	k.game = g.Edition().SlotWord
+	k.base = g.Edition().SlotWord + "-" + k.base
+	k.game = g.Normal()
 	return k
 }
 
 // allOwnedSlotKinds is every kind a save folder may hold.
 func allOwnedSlotKinds() []ownedSlotKind {
 	out := []ownedSlotKind{timedSlots, quickSlots}
-	for _, word := range base.SlotWords() {
+	for _, game := range base.Games() {
 		for _, k := range []ownedSlotKind{timedSlots, quickSlots} {
-			k.game = word
-			out = append(out, k)
+			out = append(out, k.forGame(game))
 		}
 	}
 	return out
@@ -167,11 +169,7 @@ type ownedSlotRecord struct {
 }
 
 func (k ownedSlotKind) slotBase(slot int) validatedSaveName {
-	name := k.base
-	if k.game != "" {
-		name = k.game + "-" + name
-	}
-	return validatedSaveName(fmt.Sprintf("%s-%d", name, slot+1))
+	return validatedSaveName(fmt.Sprintf("%s-%d", k.base, slot+1))
 }
 
 func (k ownedSlotKind) ownerRecord(slot int, owner []byte) (ownedSlotRecord, bool) {
@@ -223,7 +221,7 @@ func (k ownedSlotKind) deleteCompanion(path string, raw []byte) (namedSaveTarget
 
 // write replaces a free slot, this kind's older pair or the rest of a pair. The
 // rest is kept first as a copy under a free name (DIV-2173).
-func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequence uint64, raw []byte, files namedSaveFileOps) error {
+func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequence uint64, raw []byte, files namedSaveFileOps, picked ownedSlot) error {
 	owner, err := json.Marshal(ownedSlotRecord{k.tag, slot, sequence, fmt.Sprintf("%x", sha256.Sum256(raw))})
 	if err != nil {
 		return err
@@ -243,8 +241,13 @@ func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequenc
 					if previous >= sequence {
 						return nil, fmt.Errorf("%s slot changed after rotation selection", k.word)
 					}
-					paired = true
-				} else if len(target.old) != 0 {
+					if previous == picked.sequence && filepath.Ext(target.path) == picked.ext && bytes.Equal(target.old, picked.raw) &&
+						listedSave(target.old, k.game) == nil {
+						paired = true
+						continue
+					}
+				}
+				if len(target.old) != 0 {
 					rest = append(rest, namedSavePayload{filepath.Ext(target.path), target.old})
 				}
 			}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"againrom/pkg/formats/fame"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/ui"
 )
 
@@ -200,6 +202,23 @@ func TestRuntimeProfileFallsBackWhenPrivateDirectoryCannotBeCreated(t *testing.T
 // back once: the list stays whole, the folder they come from keeps its files,
 // and what another install writes into the shared folder later stays there.
 func TestRuntimeProfileKeepsTheFolderWithTheNewestSaves(t *testing.T) {
+	t.Run("replacement before transfer", func(t *testing.T) {
+		dir, err := resolveSaveDirectory(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := bringRow{name: "game0000.sav", data: []byte("incoming"), was: hostfile.StateOf([]byte("original"))}
+		path := filepath.Join(dir.path, row.name)
+		if err := os.WriteFile(path, []byte("replacement"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := (bringTarget{dir: dir}).put(row); !errors.Is(err, hostfile.ErrChanged) {
+			t.Fatal("missing change refusal", err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != "replacement" {
+			t.Fatal("replacement lost", err)
+		}
+	})
 	install, config := profileInstall(t), t.TempDir()
 	t.Setenv("AGAINROM_PROFILE", "")
 	resolve := func(root string) RuntimeProfile {
