@@ -504,7 +504,7 @@ func (x *MapInspector) keepLooseFile(path string, b []byte, baseline ...[]byte) 
 	if known {
 		m.snapshot[namefold.ModTree(name)] = prior
 	}
-	copies, drop, err = m.keepDiskFiles(map[string][]byte{name: b}, false)
+	copies, drop, err = m.keepDiskFiles(map[string][]byte{name: b}, false, "")
 	sum, held := m.snapshot[namefold.ModTree(name)]
 	return copies, &hostfile.State{Present: held, Sum: sum}, drop, err
 }

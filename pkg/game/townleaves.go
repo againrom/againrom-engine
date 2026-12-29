@@ -322,7 +322,10 @@ func townRows(kept currentSessionData, s, records Snapshot, difficulty mapload.D
 	if kept.Fame != nil && kept.Fame.Result == nil {
 		kept.Fame = nil
 	}
-	if sameSaved(kept.OfferLabels, records.OfferLabels) {
+	// These rows start the LOAD from a town without chapters
+	// (decodeOriginalCampaign), where the records alone start it from the
+	// install's campaign.
+	if sameSaved(kept.OfferLabels, snapshotOfferLabels(NewTown(Campaign{}))) {
 		kept.OfferLabels = nil
 	}
 	if kept.DocumentMission != nil && *kept.DocumentMission == 0 {

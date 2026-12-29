@@ -287,7 +287,7 @@ func TestManifestUnknownChoiceLeavesTheWholeDraftUnchanged(t *testing.T) {
 func TestUnchangedProjectFilesAreNeverOpened(t *testing.T) {
 	baseline := map[string][32]byte{mod.ManifestName: sha256.Sum256([]byte("manifest")), mod.MissionsFile: sha256.Sum256([]byte("missions"))}
 	files := map[string][]byte{mod.ManifestName: []byte("manifest"), mod.MissionsFile: []byte("missions"), mod.SpeakersFile: nil}
-	changed, err := changedProjectFiles("an absent folder", files, baseline)
+	changed, err := changedProjectFiles("an absent folder", files, baseline, "")
 	if err != nil || len(changed) != 0 {
 		t.Fatalf("unchanged files reached the filesystem: %v %v", changed, err)
 	}

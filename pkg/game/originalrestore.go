@@ -328,6 +328,9 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		}
 		// The current party replaces the reconstructed one and what it packed.
 		report.Packed = nil
+		if currentActions.Town != nil {
+			secondPartyItems.takeLoadedBag(current, in.table, loadedBagWeight(cityCharacters, currentChars, in.table))
+		}
 		restored, cityCharacters = current, currentChars
 		keepLoadedTownActors(restored, currentChars, in.table)
 		clearRestoredMissionPosition(restored)
@@ -374,15 +377,6 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		}
 	}
 	if currentActions != nil && currentActions.Town != nil {
-		if hero := secondHeroIndex(restored); hasCurrent && hero >= 0 && len(loadedBag) != 0 {
-			// His record's load counts the bag, which his row left out.
-			whole := mapload.CloneParty(restored[hero : hero+1])[0]
-			whole.CarriedItems = append(whole.CarriedItems, loadedBag...)
-			if whole.Carry != nil {
-				whole.Carry.ItemInstances = append(whole.Carry.ItemInstances, loadedBag...)
-			}
-			takeBagLoad(whole, &restored[hero], in.table)
-		}
 		currentActions.Town.keepActors(restored)
 	}
 	cityObjects.publishSessionEntry()

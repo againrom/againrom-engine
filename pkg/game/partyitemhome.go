@@ -2,9 +2,11 @@ package game
 
 import (
 	"fmt"
+	"os"
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
@@ -241,11 +243,10 @@ func (h partyItemHome) arriveTown() error {
 		}
 		return nil
 	}
-	hero, ok := memberWithPack(s.Carried[i], kept, h.table, true)
+	hero, ok := townHero(s.Carried[i], kept, h.table)
 	if !ok {
 		return nil
 	}
-	hero.StorePackAt(0)
 	if err := h.commitPack(i, hero); err != nil {
 		return fmt.Errorf("the bag cannot come home: %w", err)
 	}
@@ -253,15 +254,32 @@ func (h partyItemHome) arriveTown() error {
 	return nil
 }
 
+// townHero is hero with kept as his pack, as a town holds him: the units that
+// went to the bag leave his load with their weight, and the insert index goes
+// to the bag, so his own pack has a new one's. An arrival and a LOAD both take
+// the bag from him here. It is false when his carried load refuses the pack.
+func townHero(hero mapload.PartyMember, kept []sim.ItemInstance, table *mapload.Table) (mapload.PartyMember, bool) {
+	next, ok := memberWithPack(hero, kept, table, true)
+	if ok {
+		next.StorePackAt(0)
+	}
+	return next, ok
+}
+
 // takeLoadedPack removes the units secondHeroBag took from the hero's pack.
 // Excess units, pieces without a bag form and spare worn items stay in the
 // pack (DIV-4191). A companion keeps his own pack.
 func (p partyItemProfile) takeLoadedPack(party []mapload.PartyMember, table *mapload.Table, moved int) error {
 	hero := secondHeroIndex(party)
-	if moved == 0 || p.bagUnits == 0 || hero < 0 {
+	if p.bagUnits == 0 || hero < 0 {
 		return nil
 	}
 	m := &party[hero]
+	if moved == 0 {
+		// The index of an empty bag stands in his record too.
+		m.StorePackAt(0)
+		return nil
+	}
 	var kept []sim.ItemInstance
 	for _, it := range mapload.MemberCarriedItems(*m, table) {
 		if moved > 0 && p.bagForm(it) {
@@ -270,35 +288,90 @@ func (p partyItemProfile) takeLoadedPack(party []mapload.PartyMember, table *map
 		}
 		kept = append(kept, it)
 	}
+	next, ok := townHero(*m, kept, table)
 	if len(kept) != 0 {
-		next, ok := memberWithPack(*m, kept, table, true)
 		if !ok {
 			return fmt.Errorf("second-game save: the hero's pack cannot keep %d remaining units", len(kept))
 		}
 		*m = next
 		return nil
 	}
-	before := mapload.CloneParty([]mapload.PartyMember{*m})[0]
-	m.Carried, m.CarriedItems = nil, nil
-	if m.Carry != nil {
-		m.Carry.Items, m.Carry.ItemInstances, m.Carry.OrderedStacks = nil, nil, nil
+	if !ok {
+		next = bagLeftInLoad(*m)
+		if next.Carry != nil {
+			next.Carry.OrderedStacks = nil
+		}
 	}
-	takeBagLoad(before, m, table)
+	// No operation of the town changed him: his Human state is as it was read.
+	next.OriginalHuman = m.OriginalHuman
+	next.Carried, next.CarriedItems = nil, nil
+	if next.Carry != nil {
+		next.Carry.Items, next.Carry.ItemInstances = nil, nil
+	}
+	*m = next
 	return nil
 }
 
-// takeBagLoad takes the weight of the units that went from before's pack to
-// the bag off m's load, which counts them again when they come back to the
-// pack (leaveLocation). A load that cannot be worked out stays as it was read.
-func takeBagLoad(before mapload.PartyMember, m *mapload.PartyMember, table *mapload.Table) {
-	next := mapload.CloneParty([]mapload.PartyMember{*m})[0]
-	if err := mapload.UpdatePartyLoad(before, &next, table, true, false); err != nil {
+// takeLoadedBag takes the bag's weight off the hero of a town file whose rows
+// state his own pack: his record's load counts the bag beside it. The rows'
+// pack and its stacks stay as they were read.
+func (p partyItemProfile) takeLoadedBag(party []mapload.PartyMember, table *mapload.Table, weight int32) {
+	hero := secondHeroIndex(party)
+	if p.bagUnits == 0 || hero < 0 {
 		return
 	}
-	if next.Carry != nil && len(next.Carry.ItemInstances) == 0 {
-		next.Carry.OrderedStacks = nil
+	m := &party[hero]
+	if weight == 0 || m.Carry == nil || m.Carry.LiveLoad == nil {
+		m.StorePackAt(0)
+		return
 	}
+	// One unit of the bag's whole weight stands for the bag.
+	own := mapload.MemberCarriedItems(*m, table)
+	whole := mapload.CloneParty([]mapload.PartyMember{*m})[0]
+	whole.Carry.ItemInstances = append(slices.Clone(own), sim.ItemInstance{Weight: weight, WeightPresent: true})
+	next, ok := townHero(whole, own, table)
+	if !ok {
+		*m = bagLeftInLoad(*m)
+		return
+	}
+	carry := *m.Carry
+	carry.LiveLoad = next.Carry.LiveLoad
+	next.Carry, next.OriginalHuman = &carry, m.OriginalHuman
+	next.Carried, next.CarriedItems = m.Carried, m.CarriedItems
 	*m = next
+}
+
+// bagLeftInLoad is a loaded hero whose load cannot be worked out without the
+// bag, as when his record states no capacity: it stays as it was read.
+func bagLeftInLoad(m mapload.PartyMember) mapload.PartyMember {
+	fmt.Fprintln(os.Stderr, "town save: the hero's load cannot be worked out, so it still counts his bag")
+	out := mapload.CloneParty([]mapload.PartyMember{m})[0]
+	out.StorePackAt(0)
+	return out
+}
+
+// loadedBagWeight is the weight a town file's record of the hero counts for the
+// bag: the pieces file lists for him over those own, his own pack, does. A
+// record holds a weight of its own for each piece, which the bag's form drops.
+func loadedBagWeight(file, own []sav.Character, table *mapload.Table) int32 {
+	sum := func(chars []sav.Character) (weight int64, found bool) {
+		for _, c := range chars {
+			if !c.Hero {
+				continue
+			}
+			found = true
+			for _, p := range c.Items {
+				weight += int64(originalItemInstance(p, nil, table).Weight) * int64(p.Stack)
+			}
+		}
+		return weight, found
+	}
+	whole, listed := sum(file)
+	kept, held := sum(own)
+	if !listed || !held {
+		return 0
+	}
+	return intmath.Clamp32(whole - kept)
 }
 
 // shopView is the units of member i's own pack the shop shows, each in its

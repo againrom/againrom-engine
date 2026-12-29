@@ -366,7 +366,7 @@ func checkWritten(path string, b []byte) error {
 // is each copy by its file; drop takes them back when the save then fails. A
 // map file with sacks that do not read is kept too: the save writes it
 // without them.
-func (m *editorMod) keepDiskFiles(files map[string][]byte, changedOnly bool) (copies map[string]string, drop func(), err error) {
+func (m *editorMod) keepDiskFiles(files map[string][]byte, changedOnly bool, savedMap string) (copies map[string]string, drop func(), err error) {
 	copies = map[string]string{}
 	was, record := maps.Clone(m.snapshot), m.ownershipRecord
 	drop = func() {
@@ -378,7 +378,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte, changedOnly bool) (co
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		data, key := files[rel], namefold.ModTree(rel)
 		prior, known := m.snapshot[key]
-		if changedOnly && sameProjectFile(prior, known, data) {
+		if changedOnly && leftAlone(m.snapshot, rel, data, savedMap) {
 			continue // the save leaves this file alone
 		}
 		name := filepath.Join(m.dir, filepath.FromSlash(rel))

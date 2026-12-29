@@ -27,6 +27,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Using a scroll without a spell in the town shop now consumes it and applies its effect.
 - [ROM2] Matching potions from different shelves now share a space on the deal table, even when it is full. Undo returns each potion to its shelf.
 - [ROM2] A game saved in a town now opens and goes on the same even when a part of the file is damaged. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
+- [ROM2] After you load a game saved in a town, the hero's items stand in the same order in the next mission as without loading.
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
 - [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
 - [BASE] In the Drop Gold window, the first digit you type replaces the starting zero. Typing 12 gives 12.
@@ -43,7 +44,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Editor copies beside a map or another mod file no longer prevent the mod from opening or starting. The mod report lists them and packing names the copies it leaves out.
 - [BASE] After reopening a map, undo and redo in another tab no longer bring back old saved files as unsaved edits.
 - [BASE] If Save As fails, the editor leaves files another program wrote in place and names the backup when there is one.
-- [BASE] Saving a mod without a game installed leaves files unchanged when only another program edited them.
+- [BASE] Saving a mod without a game installed leaves every file but the open map unchanged when only another program edited it.
+- [BASE] Save in the map editor always writes the open map; a version another program put in its place is kept beside it as a copy, and the note of the save names it.
 - [BASE] The second game editor now keeps unsaved maps and messages every five minutes and after a crash.
 - [BASE] The editor sees a new file or folder in a mod as soon as it is saved.
 - [ROM1] A shop or school hand-out added by a mod now loads on a real install and its mission is given and reported. If the added line names no speaker, it shows the keeper's face. The mod check warns if the talk file is missing. Before, the whole mod was refused for a missing NPC record 0.

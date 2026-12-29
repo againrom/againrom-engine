@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -724,6 +725,7 @@ func TestSecondTownLoadKeepsAPieceTheBagHasNoFormFor(t *testing.T) {
 	hero := secondFixtureHero()
 	hero.bag = append(hero.bag, secondPiece{class: "Item", code: 0x0e4d, stack: 1, row: 77, price: 0xffffffff})
 	raw := secondFixtureTown("town", hero, 44)
+	var set string
 	for round := range 2 {
 		cold := coldSecondTown(t, raw)
 		var bag []uint16
@@ -771,6 +773,20 @@ func TestSecondTownLoadKeepsAPieceTheBagHasNoFormFor(t *testing.T) {
 					t.Fatalf("SAVE %d: the magic item's row %d, want 77", round, row)
 				}
 			}
+		}
+		// The town and the town loaded from its SAVE set off alike: the bag
+		// goes behind the piece he kept, under one weight.
+		cold.CampaignSession.partyItems(cold.Table).leaveLocation()
+		left := cold.Carried[secondHeroIndex(cold.Carried)]
+		if codes := shopMemberCodes(mapload.MemberCarriedItems(left, cold.Table)); !slices.Equal(codes, []uint16{0x0e4d, 0x812d}) || left.Carry.LiveLoad == nil {
+			t.Fatalf("LOAD %d: the hero sets off with %#04x, want the magic item before the bag", round, codes)
+		}
+		load := left.Carry.LiveLoad
+		now := fmt.Sprintf("pack weight %d, load %d, speed %d, insert place %d", load.Inventory.Accumulator, load.Load, load.Speed, left.PackAt())
+		if round == 0 {
+			set = now
+		} else if now != set {
+			t.Fatalf("the loaded town sets off with %s, want %s", now, set)
 		}
 	}
 }

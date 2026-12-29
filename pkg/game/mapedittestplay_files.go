@@ -32,6 +32,7 @@ type testPlayFileRecord struct {
 
 type missionPackagePlan struct {
 	ID, Record, Source         string
+	SavedMap                   string // the file that is the map a Save writes; "" when it saves none
 	KeepFolder                 string
 	FolderWas                  *hostfile.State
 	Files                      map[string][]byte
@@ -508,7 +509,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
 			plan.Original = x.mod.snapshot
 			if plan.Kept != nil {
-				copies, drop, err := x.mod.keepDiskFiles(files, plan.Original != nil)
+				copies, drop, err := x.mod.keepDiskFiles(files, plan.Original != nil, plan.SavedMap)
 				defer func() {
 					if said != nil {
 						drop()
@@ -527,7 +528,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 				plan.Owned = true
 			}
 		}
-		plan.Changed, err = changedProjectFiles(folder, files, plan.Original)
+		plan.Changed, err = changedProjectFiles(folder, files, plan.Original, plan.SavedMap)
 		if err != nil {
 			return err
 		}
@@ -593,12 +594,12 @@ type mapCompanions struct {
 	earlier           func(folder string)
 }
 
-func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte) (map[string][]byte, error) {
+func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte, savedMap string) (map[string][]byte, error) {
 	changed := map[string][]byte{}
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		data := files[rel]
 		prior, known := baseline[namefold.ModTree(rel)]
-		if baseline != nil && sameProjectFile(prior, known, data) {
+		if baseline != nil && leftAlone(baseline, rel, data, savedMap) {
 			continue
 		}
 		path := filepath.Join(folder, filepath.FromSlash(rel))
@@ -622,6 +623,17 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 
 func sameProjectFile(prior [sha256.Size]byte, known bool, data []byte) bool {
 	return known && data != nil && sha256.Sum256(data) == prior || !known && data == nil
+}
+
+// leftAlone reports that a save does not look at rel on the disk: its bytes
+// are those the editor last read or wrote. The saved map is never left alone,
+// for another program may have written its place since.
+func leftAlone(baseline map[string][32]byte, rel string, data []byte, savedMap string) bool {
+	if savedMap != "" && namefold.ModTree(rel) == namefold.ModTree(savedMap) {
+		return false
+	}
+	prior, known := baseline[namefold.ModTree(rel)]
+	return sameProjectFile(prior, known, data)
 }
 
 // writeProjectCopy writes files into folder through the project writer's set:
@@ -661,7 +673,9 @@ func commitProjectFiles(folder string, files map[string][]byte, snapshot map[str
 
 func editorProjectSet(folder string, files map[string][]byte, snapshot map[string][32]byte, grants ...*runtimeProfileAccess) (hostfile.Set, func(), error) {
 	set := hostfile.Set{Temp: mod.ModSaveTemp, Sync: true, Words: hostfile.Words{Restore: "restore %s from %s: %v"}}
-	files, err := changedProjectFiles(folder, files, snapshot)
+	// keepDiskFiles has stamped a saved map with what the disk holds, so the
+	// comparison with snapshot keeps it wherever the two differ.
+	files, err := changedProjectFiles(folder, files, snapshot, "")
 	if err != nil {
 		return set, func() {}, err
 	}

@@ -425,7 +425,7 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 			return "", err
 		}
 	}
-	copies, drop, err := m.keepDiskFiles(files, false)
+	copies, drop, err := m.keepDiskFiles(files, false, "")
 	if err == nil {
 		err = writeProjectOver(m.dir, files, m.snapshot, grants...)
 	}
@@ -580,7 +580,7 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 			return "", err
 		}
 	}
-	plan := missionPackagePlan{Source: m.dir, Owned: true, Unchecked: true}
+	plan := missionPackagePlan{Source: m.dir, SavedMap: e.Map, Owned: true, Unchecked: true}
 	plan.Wrote = s.over.recordWrite
 	plan.Kept = func(rel, copy string) {
 		problems = append(problems, s.noteDiskCopy(rel, copy))

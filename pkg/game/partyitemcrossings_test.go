@@ -22,7 +22,10 @@ import (
 // The hashes run over every field, so the two an item gained for a hero's hand
 // sets moved them: sim.ItemInstance.kit and shopitem.Item.HandMark, by which a
 // move keeps a recorded weapon or shield from joining a twin's cell. Without
-// the two the hashes are the former ones.
+// the two the hashes are the former ones. The list a deal table's place gained
+// for its shelves, shopPlace.sources (R2-ENGINE-6419), moved the hash of the
+// offered table, 7 0: empty, it adds one number, without which that hash too is
+// the former one.
 const partyCrossingRecordFile = "testdata/partyitemcrossings.golden"
 
 // partyCrossingTrace numbers each recorded line by crossing and step.

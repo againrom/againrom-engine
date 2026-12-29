@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -673,6 +674,10 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Expected: missions, Word: x.word, Owned: true, Wrote: func(files map[string][]byte) { wrote = files }}
 	plan.Unchecked = opts.save
 	if opts.save {
+		if len(b) > 0 && !mapLeft {
+			// A map no row names is in loose: m is empty for it.
+			plan.SavedMap = cmp.Or(m.Map, loose)
+		}
 		plan.Kept = func(rel, copy string) {
 			problems = append(problems, s.noteDiskCopy(rel, copy))
 		}

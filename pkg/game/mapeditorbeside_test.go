@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -192,11 +193,11 @@ func TestSaveOfALooseMapKeepsWhatAnotherProgramWrote(t *testing.T) {
 // saves twice with no further copy.
 func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 	const labels = `{"variables":[{"register":40,"label":"North"}]}`
-	for _, arm := range []string{"labels put back", "page put back", "page put back in a mod"} {
+	for _, arm := range []string{"labels put back", "page put back", "page put back in a mod", "map written over in a mod"} {
 		t.Run(arm, func(t *testing.T) {
 			f, e := workspaceFixture(t)
 			root := t.TempDir()
-			dir, inMod := root, arm == "page put back in a mod"
+			dir, inMod := root, strings.HasSuffix(arm, "in a mod")
 			if inMod {
 				dir = writeEditorMod(t, root, "[[mission]]\nkey = 'first'\nnumber = 25\nmap = \"maps/a.alm\"\nafter = 20\nparty = [{character = 'npc22'}]\n")
 				dir = filepath.Join(dir, "maps")
@@ -266,6 +267,56 @@ func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 				}
 			}
 			away()
+			if arm == "map written over in a mod" {
+				script := filepath.Join(filepath.Dir(dir), "main.star")
+				writes := []func(*mapInspectionEdits) (string, error){(*mapInspectionEdits).SaveIntoMod, (*mapInspectionEdits).SaveMapInMod}
+				n := 0
+				// A row of the mod names a, no row names b.
+				for _, file := range []string{a, b} {
+					open(file)
+					if d := formHost(e).workspace.Project; (d.Selected < 0) != (file == b) {
+						t.Fatalf("%s: selected %d, loose %q", file, d.Selected, d.Loose)
+					}
+					for _, write := range writes {
+						save := func() []byte {
+							t.Helper()
+							if _, err := write(formHost(e)); err != nil {
+								t.Fatal(err)
+							}
+							got, err := os.ReadFile(file)
+							if err != nil {
+								t.Fatalf("no map after the save: %v, note %q", err, formHost(e).SaveNote())
+							}
+							return got
+						}
+						mine := string(save())
+						theirs, edited := fmt.Sprintf("outside %d", n), fmt.Sprintf("# outside %d\n", n)
+						writeFileAll(t, file, []byte(theirs))
+						writeFileAll(t, script, []byte(edited))
+						save()
+						n++
+						holds(file, mine)
+						holds(script, edited)
+						kept := copies()
+						if len(kept) != n {
+							t.Fatalf("copies %q after %d outside versions", kept, n)
+						}
+						i := slices.IndexFunc(kept, func(at string) bool { b, _ := os.ReadFile(at); return string(b) == theirs })
+						if i < 0 || !strings.Contains(formHost(e).SaveNote(), kept[i]) {
+							t.Fatalf("copies %q, note %q", kept, formHost(e).SaveNote())
+						}
+						if err := os.Remove(file); err != nil {
+							t.Fatal(err)
+						}
+						save()
+						holds(file, mine)
+						if len(copies()) != n || strings.Contains(formHost(e).SaveNote(), ".disk-") {
+							t.Fatalf("a removed map: copies %q, note %q", copies(), formHost(e).SaveNote())
+						}
+					}
+				}
+				return
+			}
 			if arm == "labels put back" {
 				writeFileAll(t, names, []byte(labels))
 				open(a)
@@ -375,7 +426,7 @@ func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 				t.Fatal("the saved copy is still held as a draft")
 			}
 			writeFileAll(t, text, north)
-			kept, _, err := x.mod.keepDiskFiles(map[string][]byte{rel: []byte("#event5\r\nWest\r\n")}, true)
+			kept, _, err := x.mod.keepDiskFiles(map[string][]byte{rel: []byte("#event5\r\nWest\r\n")}, true, "")
 			if err != nil || kept[rel] == "" {
 				t.Fatalf("a version put back is written over with no copy: %q, %v", kept, err)
 			}
