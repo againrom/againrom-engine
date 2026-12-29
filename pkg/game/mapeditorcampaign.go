@@ -182,12 +182,18 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	if err != nil {
 		return err
 	}
-	for i, row := range w.Project.Missions {
-		for _, admitted := range flow.missions.Missions {
-			if row.Mod == admitted.Mod && row.Number == admitted.Number && row.RowID() == admitted.RowID() {
-				w.Project.Missions[i] = mod.CloneMission(admitted)
-				break
-			}
+	// Only the edited row takes the admitted form, and only its content: the
+	// files the reader read and the lines it found them on stay the row's
+	// own, or the row reads as changed when its content is the saved one.
+	row := w.Project.Missions[i]
+	for _, admitted := range flow.missions.Missions {
+		if row.Mod == admitted.Mod && row.Number == admitted.Number && row.RowID() == admitted.RowID() {
+			took := mod.CloneMission(admitted)
+			took.MapBytes, took.TextFiles, took.OtherLanguageTexts, took.DialogueFiles = row.MapBytes, row.TextFiles, row.OtherLanguageTexts, row.DialogueFiles
+			took.Line, took.PartyLine, took.OffLine, took.AdjustLine = row.Line, row.PartyLine, row.OffLine, row.AdjustLine
+			took.AutoLine, took.AfterLine, took.ReportLine = row.AutoLine, row.AfterLine, row.ReportLine
+			w.Project.Missions[i] = took
+			break
 		}
 	}
 	if selected >= 0 {

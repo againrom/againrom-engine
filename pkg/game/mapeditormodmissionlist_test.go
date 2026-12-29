@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,4 +70,85 @@ func TestModListHoldsEveryMapWithItsMission(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A change of one mission's setting stars that mission's map alone, a change
+// of a second mission and of a map's cells add their own, and a save leaves
+// no star. So does a value set back or undone, though a change above has
+// moved the mission's lines.
+func TestModListStarsOnlyTheChangedMaps(t *testing.T) {
+	f, e := graphFixtureIn(t, "english", nil, nil)
+	f.x.table = speakerTable(t)
+	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
+	maps := map[string][]byte{}
+	for _, name := range []string{"10.alm", "20.alm", "30.alm", "31.almx"} {
+		maps[name] = synth.ALM(synth.ALMOptions{Width: 8, Height: 8, Name: name})
+		n, _ := strconv.Atoi(name[:2])
+		address, _ := MissionMap(n)
+		f.x.archives.Containers.Overlay(address, func() ([]byte, error) { return maps[name], nil })
+	}
+	if err := workspaceField(e, "package", 0, fileFormMod(t, maps)); err != nil {
+		t.Fatal(err)
+	}
+	openFirstModMap(t, e)
+	edits := func() *mapInspectionEdits { return e.Document().Edits.(*mapInspectionEdits) }
+	starred := func(want string) {
+		t.Helper()
+		var got []string
+		for _, thing := range edits().ModContents()[ui.ModMissionsPage] {
+			if thing.Changed {
+				got = append(got, thing.Label[:2])
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Fatalf("the starred maps are %q, want %q", got, want)
+		}
+	}
+	set := func(place int, key, value string) {
+		t.Helper()
+		s := edits()
+		s.ShowModThing(ui.ModMissionsPage, s.ModContents()[ui.ModMissionsPage][place].Key)
+		if _, err := s.SetWorkspaceField("package", key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	undo := func() {
+		t.Helper()
+		if err := e.Key("undo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	starred("")
+	set(1, "landing", "0")
+	starred("20")
+	set(2, "landing", "0")
+	starred("20 30")
+	if _, err := edits().Paint(ui.BrushStroke{Plane: ui.BrushPlaneHeight, Value: 9, Cells: []image.Point{{X: 2, Y: 2}}}); err != nil {
+		t.Fatal(err)
+	}
+	starred("10 20 30")
+	if _, err := edits().SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	starred("")
+	// The colour of mission 20 adds a line above mission 30's.
+	set(1, "route_color", "2")
+	set(2, "route_color", "3")
+	starred("20 30")
+	set(2, "route_color", "0")
+	starred("20")
+	set(1, "route_color", "0")
+	starred("")
+	if parts := edits().UnsavedParts(); len(parts) != 0 {
+		t.Fatalf("unsaved without a change: %+v", parts)
+	}
+	set(2, "route_color", "3")
+	undo()
+	starred("")
+	if _, err := edits().SetWorkspaceField("campaign.20", "AutoGetMission", "-1"); err != nil {
+		t.Fatal(err)
+	}
+	starred("20")
+	undo()
+	starred("")
 }
