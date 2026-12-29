@@ -20,6 +20,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For map makers and modders
+
+- [BASE] If a file is added, changed or removed while you unpack a mod over an existing folder, the editor names the file and asks again before replacing the folder.
+
 ## 0.183.0
 
 ### For players

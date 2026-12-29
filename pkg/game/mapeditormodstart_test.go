@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/pathdialog"
@@ -193,6 +194,47 @@ func TestPackedModUnpacksAndAsksBeforeReplacingExistingFolder(t *testing.T) {
 	if _, err := os.Stat(sentinel); err != nil {
 		t.Fatal("unpack replaced existing folder before confirmation")
 	}
+	file := filepath.Join(target, ".drafts", "notes.txt")
+	confirmChange := func(want string) {
+		t.Helper()
+		doc, err := n3.SetWorkspaceField("package", "unpack-replace", "confirmed")
+		if doc != nil || !errors.As(err, &ask) || ask.Action != "unpack-replace" || !strings.Contains(ask.Message, filepath.Base(file)) || !x.mod.packed {
+			t.Fatalf("changed file %q: doc=%v err=%v", want, doc != nil, err)
+		}
+		if b, err := os.ReadFile(sentinel); err != nil || string(b) != "keep" {
+			t.Fatalf("other file: %q, %v", b, err)
+		}
+		b, err := os.ReadFile(file)
+		if want == "" && !os.IsNotExist(err) || want != "" && (err != nil || string(b) != want) {
+			t.Fatalf("disk file: %q, %v, want %q", b, err, want)
+		}
+	}
+	writeTestPlayInput(t, file, []byte("east"))
+	confirmChange("east")
+	writeTestPlayInput(t, file, []byte("west"))
+	confirmChange("west")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	confirmChange("")
+	held, err := hostfile.Hold(sentinel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := n3.SetWorkspaceField("package", "unpack-replace", "confirmed")
+	if closeErr := held.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if doc != nil || !errors.Is(err, hostfile.ErrHeld) || !strings.Contains(err.Error(), filepath.Base(sentinel)) || !x.mod.packed {
+		t.Fatalf("held file: doc=%v err=%v", doc != nil, err)
+	}
+	if b, err := os.ReadFile(sentinel); err != nil || string(b) != "keep" {
+		t.Fatalf("held file on disk: %q, %v", b, err)
+	}
+	_, err = n3.SetWorkspaceField("package", "unpack-replace", "confirmed")
+	if !errors.As(err, &ask) || ask.Action != "unpack-replace" {
+		t.Fatalf("confirmation without a pending question: %v", err)
+	}
 	d4, err := n3.SetWorkspaceField("package", "unpack-replace", "confirmed")
 	if err != nil || d4 == nil {
 		t.Fatalf("unpack-replace: doc=%v err=%v", d4 != nil, err)
@@ -202,6 +244,119 @@ func TestPackedModUnpacksAndAsksBeforeReplacingExistingFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(sentinel); !os.IsNotExist(err) {
 		t.Fatalf("unpack-replace did not replace old folder contents: %v", err)
+	}
+	for _, root := range []bool{false, true} {
+		name := "link inside folder"
+		if root {
+			name = "folder is a link"
+		}
+		t.Run(name, func(t *testing.T) {
+			_, start := contextEditor(t)
+			parent := t.TempDir()
+			packed := filepath.Join(parent, mod.PackedName("snow-field"))
+			writeTestPlayInput(t, packed, raw)
+			target := filepath.Join(parent, "snow-field")
+			link := target
+			first, second := t.TempDir(), t.TempDir()
+			point := func(dir string) {
+				t.Helper()
+				if err := os.Symlink(dir, link); err != nil {
+					t.Skipf("cannot create a directory link: %v", err)
+				}
+			}
+			if root {
+				point(first)
+			} else {
+				if err := os.Mkdir(target, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				link = filepath.Join(target, "outside")
+			}
+			d, err := start.SetWorkspaceField("package", "folder-open", packed)
+			var ask *ui.WorkspaceConfirmation
+			if d == nil || !errors.As(err, &ask) || ask.Action != "unpack" {
+				t.Fatalf("open packed: %v", err)
+			}
+			edit := d.Edits.(*mapInspectionEdits)
+			question := func(action string) {
+				t.Helper()
+				doc, err := edit.SetWorkspaceField("package", action, "confirmed")
+				if doc != nil || !errors.As(err, &ask) || ask.Action != "unpack-replace" {
+					t.Fatalf("%s: expected a replacement question, got %v", action, err)
+				}
+				if action == "unpack-replace" && !strings.Contains(ask.Message, filepath.Base(link)) {
+					t.Fatalf("question omits the changed link: %s", ask.Message)
+				}
+			}
+			question("unpack")
+			if !root {
+				point(first)
+				question("unpack-replace")
+				if err := os.Remove(link); err != nil {
+					t.Fatal(err)
+				}
+				question("unpack-replace")
+				point(first)
+				question("unpack-replace")
+			}
+			if err := os.Remove(link); err != nil {
+				t.Fatal(err)
+			}
+			point(second)
+			question("unpack-replace")
+			if _, err := os.Readlink(link); err != nil {
+				t.Fatalf("changed link was not kept: %v", err)
+			}
+			keep := filepath.Join(second, "keep.txt")
+			writeTestPlayInput(t, keep, []byte("outside"))
+			if doc, err := edit.SetWorkspaceField("package", "unpack-replace", "confirmed"); err != nil || doc == nil {
+				t.Fatalf("unchanged link: %v", err)
+			}
+			if st, err := os.Lstat(target); err != nil || !st.IsDir() {
+				t.Fatalf("missing unpacked directory: %v", err)
+			}
+			if !root {
+				if _, err := os.Lstat(link); !os.IsNotExist(err) {
+					t.Fatalf("old link remains: %v", err)
+				}
+			}
+			if b, err := os.ReadFile(keep); err != nil || string(b) != "outside" {
+				t.Fatalf("link target: %q, %v", b, err)
+			}
+			if entries, err := os.ReadDir(second); err != nil || len(entries) != 1 {
+				t.Fatalf("unpacked through the link: %v, %v", entries, err)
+			}
+		})
+	}
+}
+
+func TestUnpackRestoresWholeFolderWhenStagedRenameFails(t *testing.T) {
+	parent := t.TempDir()
+	target := filepath.Join(parent, "snow-field")
+	for _, name := range []string{"first", "sub/second"} {
+		writeTestPlayInput(t, filepath.Join(target, name), []byte(name))
+	}
+	was, err := hostfile.LookFolder(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := hostfile.NewStage(parent, "stage-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := filepath.Base(target)
+	err = installMissionPackage(stage, target, id, true, missionPackagePlan{FolderWas: was})
+	var failed *os.LinkError
+	if !errors.As(err, &failed) || failed.Old != filepath.Join(stage, id) || failed.New != target {
+		t.Fatalf("expected failure moving the staged folder into place, got %v", err)
+	}
+	for _, name := range []string{"first", "sub/second"} {
+		if b, err := os.ReadFile(filepath.Join(target, name)); err != nil || string(b) != name {
+			t.Fatalf("restored %s: %q, %v", name, b, err)
+		}
+	}
+	if _, err := os.Stat(stage); !os.IsNotExist(err) {
+		t.Fatalf("stage remains: %v", err)
 	}
 }
 

@@ -153,11 +153,7 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 	// A packed mod stays read-only until the author agrees to unpack it.
 	if x.mod.packed {
 		target := filepath.Join(filepath.Dir(x.mod.dir), x.mod.id)
-		return d, &ui.WorkspaceConfirmation{
-			Action:  "unpack",
-			Message: fmt.Sprintf(x.word("editor.mod.askunpack"), target),
-			Confirm: x.word("editor.mod.unpack"),
-		}
+		return d, x.unpackQuestion(target, nil, "")
 	}
 	return d, nil
 }
@@ -251,34 +247,69 @@ func (s *mapInspectionEdits) newModAt(dir string, made *madeFolders) (string, er
 	return s.saveIntoMod(false)
 }
 
-// unpackMod unpacks the open packed .res mod into <its folder>/<id> through
-// the mod folder writer (saveWorkspacePackage) and opens that folder writable.
-// If the target folder exists, it asks before anything is replaced. The .res
-// stays untouched.
+func (x *MapInspector) unpackQuestion(target string, was *hostfile.State, changed string) error {
+	ask := &ui.WorkspaceConfirmation{
+		Action:  "unpack",
+		Message: fmt.Sprintf(x.word("editor.mod.askunpack"), target),
+		Confirm: x.word("editor.mod.unpack"),
+	}
+	x.mod.unpackAsked = nil
+	if was != nil && was.Present {
+		x.mod.unpackAsked = &askedFile{target: target, was: *was}
+		ask.Action = "unpack-replace"
+		ask.Message = fmt.Sprintf(x.word("editor.mod.askunpackreplace"), target)
+		ask.Confirm = x.word("editor.mod.replacefolder")
+	}
+	if changed != "" {
+		ask.Message = fmt.Sprintf(x.word("editor.mod.unpackchanged"), changed) + " " + ask.Message
+	}
+	return ask
+}
+
+func unpackCheckError(target string, err error) error {
+	var file *os.PathError
+	if errors.As(err, &file) {
+		target = file.Path
+	}
+	return wordCause(err, "editor.mod.unpackcheck", target)
+}
+
 func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	if x.mod == nil || !x.mod.packed {
 		return nil, nil
 	}
 	target := filepath.Join(filepath.Dir(x.mod.dir), x.mod.id)
-	if action == "unpack" && value != "confirmed" {
-		return nil, &ui.WorkspaceConfirmation{
-			Action:  "unpack",
-			Message: fmt.Sprintf(x.word("editor.mod.askunpack"), target),
-			Confirm: x.word("editor.mod.unpack"),
-		}
+	asked := x.mod.unpackAsked
+	x.mod.unpackAsked = nil
+	if value != "confirmed" {
+		return nil, x.unpackQuestion(target, nil, "")
 	}
-	replace := action == "unpack-replace" && value == "confirmed"
-	if _, err := os.Lstat(target); err == nil && !replace {
-		return nil, &ui.WorkspaceConfirmation{
-			Action:  "unpack-replace",
-			Message: fmt.Sprintf(x.word("editor.mod.askunpackreplace"), target),
-			Confirm: x.word("editor.mod.replacefolder"),
-		}
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+	folder, _, err := x.admitModFolder(modFolderTarget{Dir: target, ID: x.mod.id, Replace: true})
+	if err != nil {
 		return nil, err
 	}
-	if err := s.copyPacked(target, replace, nil); err != nil {
+	var was *hostfile.State
+	if action == "unpack-replace" && asked != nil && asked.target == folder {
+		was = &asked.was
+	} else {
+		was, err = hostfile.LookFolder(folder)
+		if err != nil {
+			return nil, unpackCheckError(folder, err)
+		}
+		if was.Present || action == "unpack-replace" {
+			return nil, x.unpackQuestion(folder, was, "")
+		}
+	}
+	if err := s.copyPacked(folder, was.Present, nil, was); err != nil {
+		var changed *hostfile.ChangedError
+		if errors.As(err, &changed) {
+			now, err := hostfile.LookFolder(folder)
+			if err != nil {
+				return nil, unpackCheckError(folder, err)
+			}
+			return nil, x.unpackQuestion(folder, now, changed.Path)
+		}
 		return nil, err
 	}
 	d, err := s.openWorkspace(target)

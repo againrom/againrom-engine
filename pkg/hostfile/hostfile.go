@@ -201,7 +201,7 @@ func (t *txn) run() (Result, error) {
 		if err := t.check(StepStage, i); err != nil {
 			return t.end(err, false)
 		}
-		if err := t.still(i); err != nil {
+		if err := t.still(i, f.Path); err != nil {
 			return t.end(err, false)
 		}
 		if f.Staging == Sibling && !f.Remove && f.Folder == "" {
@@ -318,7 +318,7 @@ func (t *txn) publish(i int) error {
 	if err := t.check(StepPublish, i); err != nil {
 		return err
 	}
-	if err := t.still(i); err != nil {
+	if err := t.still(i, f.Path); err != nil {
 		return err
 	}
 	switch {
@@ -341,7 +341,7 @@ func (t *txn) publish(i int) error {
 			return t.restoreFailed(i, err)
 		})
 	case f.Folder != "":
-		return t.swapFolder(f)
+		return t.swapFolder(i)
 	case f.Staging == Direct:
 		return t.direct(f)
 	case f.Overwrite == Refuse || f.Seen == SeenAbsent:
@@ -482,7 +482,8 @@ func (t *txn) mkdir(path string) error {
 // swapFolder renames the staged folder to f.Path. With a Backup the folder
 // there waits at Backup and returns when the swap fails; a failed return
 // keeps the staging folder that may hold it.
-func (t *txn) swapFolder(f File) error {
+func (t *txn) swapFolder(i int) error {
+	f := t.s.Files[i]
 	if f.Backup == "" {
 		return os.Rename(f.Folder, f.Path)
 	}
@@ -492,8 +493,12 @@ func (t *txn) swapFolder(f File) error {
 	if err := os.Rename(f.Path, f.Backup); err != nil {
 		return err
 	}
-	if err := os.Rename(f.Folder, f.Path); err != nil {
-		if restore := os.Rename(f.Backup, f.Path); restore != nil && t.s.Words.RestoreFolder != "" {
+	err := t.still(i, f.Backup)
+	if err == nil {
+		err = os.Rename(f.Folder, f.Path)
+	}
+	if err != nil {
+		if restore := os.Rename(f.Backup, f.Path); restore != nil {
 			t.retained = true
 			return say(t.s.Words.RestoreFolder, err, f.Backup, restore)
 		}

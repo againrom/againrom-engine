@@ -110,8 +110,12 @@ func (s *mapInspectionEdits) unpackBeside() error {
 	if err == nil && hostfile.IsFile(st) {
 		return wordErr("editor.err.tp.notmodfolder", target)
 	}
+	folder, _, err := x.admitModFolder(modFolderTarget{Dir: target, ID: old.id, Replace: st != nil})
+	if err != nil {
+		return err
+	}
 	var kept string
-	if err := s.copyPacked(target, st != nil, &kept); err != nil {
+	if err := s.copyPacked(folder, st != nil, &kept, nil); err != nil {
 		return err
 	}
 	s.folderKept, s.folderNote = kept, ""
@@ -141,7 +145,7 @@ func (s *mapInspectionEdits) unpackBeside() error {
 	return nil
 }
 
-func (s *mapInspectionEdits) copyPacked(target string, replace bool, kept *string) error {
+func (s *mapInspectionEdits) copyPacked(folder string, replace bool, kept *string, was *hostfile.State) error {
 	x := s.inspector
 	tree, err := mod.OpenTree(x.mod.dir)
 	if err != nil {
@@ -162,11 +166,7 @@ func (s *mapInspectionEdits) copyPacked(target string, replace bool, kept *strin
 	if err != nil {
 		return err
 	}
-	folder, _, err := x.admitModFolder(modFolderTarget{Dir: target, ID: x.mod.id, Replace: replace})
-	if err != nil {
-		return err
-	}
-	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace}
+	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace || was != nil, FolderWas: was}
 	if kept != nil && replace {
 		plan.Unchecked = true
 		plan.KeepFolder, err = hostfile.NewStage(filepath.Dir(folder), ".replaced-*")

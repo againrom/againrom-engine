@@ -47,12 +47,13 @@ type editorMod struct {
 	id               string
 	// described is the mod's missions as read at open; missions is the list
 	// modMissions joins of it.
-	described mod.MissionData
-	missions  mod.MissionData
-	owned     bool
-	packed    bool
-	selected  string
-	title     string
+	described   mod.MissionData
+	missions    mod.MissionData
+	owned       bool
+	packed      bool
+	unpackAsked *askedFile
+	selected    string
+	title       string
 	// flow is the campaign and the missions of the mod's admitted fork, for
 	// W's graph; nil when no fork was built.
 	flow   *campaignFlow

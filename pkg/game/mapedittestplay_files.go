@@ -32,6 +32,7 @@ type testPlayFileRecord struct {
 type missionPackagePlan struct {
 	ID, Record, Source         string
 	KeepFolder                 string
+	FolderWas                  *hostfile.State
 	Files                      map[string][]byte
 	Check                      func(modrt.Result) error
 	Kept                       func(rel, copy string)  // told of a file changed on the disk that was kept as copy; nil refuses it
@@ -352,17 +353,27 @@ func installMissionPackage(stage, folder, id string, owned bool, plans ...missio
 		return err
 	}
 	row := hostfile.File{Path: folder, Folder: filepath.Join(stage, id)}
+	if len(plans) != 0 {
+		row.Was = plans[0].FolderWas
+	}
 	if owned {
 		row.Backup = filepath.Join(stage, "previous")
 		if len(plans) != 0 && plans[0].KeepFolder != "" {
 			row.Backup, row.Keep = filepath.Join(plans[0].KeepFolder, id), true
 		}
 	}
+	restore := "package replacement failed: %v; old package retained at %s: %v"
+	if row.Was != nil && plans[0].Word != nil {
+		restore = plans[0].Word("editor.mod.unpackrestore")
+	}
 	_, err := hostfile.Commit(hostfile.Set{
 		Files:   []hostfile.File{row},
 		Discard: stage,
-		Words:   hostfile.Words{RestoreFolder: "package replacement failed: %v; old package retained at %s: %v"},
+		Words:   hostfile.Words{RestoreFolder: restore},
 	})
+	if row.Was != nil && (errors.Is(err, hostfile.ErrHeld) || errors.Is(err, os.ErrPermission) || errors.Is(err, os.ErrInvalid)) {
+		return unpackCheckError(folder, err)
+	}
 	return err
 }
 
@@ -481,7 +492,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		return err
 	}
 	_, err = os.Lstat(folder)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) && plan.FolderWas == nil {
 		replace = false
 	}
 	inPlace := err == nil && (x.mod != nil && sameSaveName(x.mod.dir, folder) || plan.Source == folder)

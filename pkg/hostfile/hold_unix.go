@@ -12,6 +12,14 @@ import (
 // Hold keeps the existing file at path for one holder until the answer is
 // closed or the process ends, however it ends. Another Hold answers ErrHeld.
 func Hold(path string) (io.Closer, error) {
+	f, err := openHeld(path)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func openHeld(path string) (*os.File, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
