@@ -479,6 +479,17 @@ func Height(m *alm.Map) []byte {
 	return out
 }
 
+// scratchMap builds a map for one actor without changing the caller's table.
+func scratchMap(side int, t *Table) (*alm.Map, *Table) {
+	m := &alm.Map{Width: side, Height: side, Tiles: make([]uint16, side*side), Overlay: make([]uint8, side*side)}
+	if t == nil {
+		return m, nil
+	}
+	local := *t
+	local.TerrainCosts = nil
+	return m, &local
+}
+
 // Planes is the three per-cell planes a world over m stands on, with m's
 // placed structures applied to the block plane when t names them.
 //

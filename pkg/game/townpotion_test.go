@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 var townPotionShapes = []struct {
@@ -27,8 +28,9 @@ var townPotionShapes = []struct {
 }
 
 // townPotionMember is a wounded mage, as an original SAV can hold.
-func townPotionMember(f *FrontEnd) {
-	m := &f.Carried[0]
+func townPotionMember(m *mapload.PartyMember, table *mapload.Table) {
+	costs := table.TerrainCostTable()
+	table.TerrainCosts = &costs
 	m.ID, m.Name, m.StartingHero, m.PlayerCharacter = "hero", "Hero", true, true
 	m.Mage, m.Profile = true, data.Profile{HealthColumn: true, ManaColumn: true}
 	m.Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
@@ -61,12 +63,12 @@ func townPotionUnchanged(t *testing.T, before, after mapload.PartyMember, table 
 func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 	for _, shape := range townPotionShapes {
 		for _, topology := range []bool{false, true} {
-			for _, route := range []string{"pack", "table", "shelf"} {
+			for _, route := range []string{"pack", "table", "merchant table", "shelf"} {
 				name := shape.name + "/" + route + map[bool]string{false: "/values", true: "/city objects"}[topology]
 				t.Run(name, func(t *testing.T) {
 					f, s := shopRoom(t, nil)
 					f.Town.open = true
-					townPotionMember(f)
+					townPotionMember(&f.Carried[0], f.Table)
 					potion := sim.ItemInstance{Code: 0xe08, Kind: 3, Price: 10, Effects: []sim.ItemEffect{shape.effect}}
 					if route == "pack" {
 						cityShopSetTestPack(t, f, 0, sim.StackItem(potion, 1))
@@ -79,8 +81,8 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 					s.shopChosen = 2
 					f.Shop.shelves[ShelfMagic] = []ShopItem{shopItemFromInstance(potion, 1)}
 					f.Shop.table = nil
-					if route == "table" {
-						f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(potion, 1), Mine: true}}
+					if route == "table" || route == "merchant table" {
+						f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(potion, 1), Mine: route == "table"}}
 					}
 					before := mapload.CloneParty(f.Carried)[0]
 					// An attribute potion raises its attribute for good; the rest change nothing.
@@ -97,11 +99,13 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 						action = s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlDoll})
 					case "table":
 						action = s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0}, ui.ShopControl{Kind: ui.ShopControlDoll})
+					case "merchant table":
+						action = s.shopEquipFromTable(0)
 					case "shelf":
 						action = s.shopEquipFromShelf(0)
 					}
 					paid := 0
-					if route == "shelf" {
+					if route == "shelf" || route == "merchant table" {
 						paid = int(potion.Price)
 					}
 					if action.Msg == "" || len(s.shopPackStacks()) != 0 || len(f.Shop.Table()) != 0 || f.Town.Gold() != gold-paid ||
@@ -130,6 +134,53 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+func TestTownAttributePotionLimitsAndRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		classCaps bool
+		caps      [4]int32
+	}{
+		{false, [4]int32{50, 50, 50, 50}},
+		{true, [4]int32{46, 48, 50, 52}},
+	} {
+		for i, shape := range townPotionShapes[:4] {
+			for _, room := range []int32{1, 0} {
+				f, s := shopRoom(t, nil)
+				m := &f.Carried[0]
+				townPotionMember(m, f.Table)
+				costs := f.Table.TerrainCosts
+				f.Table.ClassStatCaps = tc.classCaps
+				m.Profile.Female = true
+				stats := [4]*int32{&m.Hero.Body, &m.Hero.Reaction, &m.Hero.Mind, &m.Hero.Spirit}
+				*stats[i] = tc.caps[i] - room
+				want := m.Hero
+				var gain [4]int32
+				gain[i] = room
+				potion := sim.ItemInstance{Code: 0xe08, Kind: 3, Price: 10, Effects: []sim.ItemEffect{shape.effect}}
+				cityShopSetTestPack(t, f, 0, sim.StackItem(potion, 1))
+				gold := f.Town.Gold()
+				a := s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)})
+				if !a.Info || len(s.shopPackStacks()) != 0 || f.Town.Gold() != gold || f.Table.TerrainCosts != costs || f.Carried[0].Hero != mapload.PotionHero(want, gain) {
+					t.Fatalf("%s caps %v room %d: %+v hero %+v", shape.name, tc.caps, room, a, f.Carried[0].Hero)
+				}
+			}
+		}
+	}
+	for _, language := range []string{"english", "russian"} {
+		f, s := shopRoom(t, nil)
+		s.in.Words.Engine = words.For(language)
+		townPotionMember(&f.Carried[0], f.Table)
+		f.Carried[0].Saved.HP = 0
+		potion := sim.ItemInstance{Code: 0xe08, Kind: 3, Price: 10, Effects: []sim.ItemEffect{townPotionShapes[0].effect}}
+		cityShopSetTestPack(t, f, 0, sim.StackItem(potion, 1))
+		cityShopGraph(t, f)
+		before, gold := mapload.CloneParty(f.Carried), f.Town.Gold()
+		a := s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)})
+		if a.Info || a.Msg == "" || a.Msg != words.For(language).Text("town.potion.failed") || f.Town.Gold() != gold || !reflect.DeepEqual(f.Carried, before) {
+			t.Fatalf("%s: failed drink %+v, gold %d, pack %+v", language, a, f.Town.Gold(), s.shopPackStacks())
 		}
 	}
 }

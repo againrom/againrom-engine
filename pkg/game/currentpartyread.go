@@ -228,9 +228,8 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		if out.Name == "" {
 			out.Name = companionLine(out.CompanionNPC, t)
 		}
-		out.Profile.Fighter = c.Basis.Human.Fighter
+		restoreHumanProfile(&out.Profile, &c, t)
 		out.Profile.Rider = data.RiderTypeID(int32(c.Basis.Human.TypeID))
-		out.Profile.Female = t != nil && t.ClassStatCaps && data.FemaleTypeID(int32(c.Basis.Human.TypeID))
 		if !nativeCitySiegeMember(out) {
 			typ, hired := originalMercenaryType(c, t)
 			out.MercenaryType = 0

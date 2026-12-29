@@ -38,6 +38,34 @@ func TestSecondGameRecordsStateTheirOwnValues(t *testing.T) {
 		t.Fatalf("written hero row %d, want 3", row)
 	}
 
+	partyRows := dbCollection{{}, companionHumansRow("Fighter_Hero", 10220, 7), companionHumansRow("NPC14_1", 1, 3)}
+	second := readUnder(base.GameROM2, &mapload.Table{Humans: partyRows})
+	first := readUnder(base.GameROM1, &mapload.Table{Humans: partyRows})
+	for _, tc := range []struct {
+		name       string
+		table      *mapload.Table
+		hero, hire bool
+		typ        uint16
+		female     bool
+	}{
+		{"companion", second, false, false, 0x22, true},
+		{"hero", second, true, false, 0x24, true},
+		{"hire", second, false, true, 0x22, true},
+		{"first game hero", first, true, false, 0x22, false},
+	} {
+		c := sav.Character{Class: "Human", Hero: tc.hero, DefRow: 1, TypeWord: tc.typ, Basis: &sav.ActorBasis{Class: "Human"}}
+		c.Basis.Human.TypeID, c.Basis.Human.Fighter = tc.typ, tc.typ == 0x22
+		if tc.hire {
+			c.DefRow, c.Name = 2, "NPC14_1"
+		} else if !tc.hero {
+			c.DisplayBacking = 22
+		}
+		m := restoredMember(c, data.BodyList{}, tc.table, &RestoredParty{})
+		if m.Profile.Female != tc.female || m.Hired() != tc.hire {
+			t.Errorf("%s: female=%v hired=%v, want %v %v", tc.name, m.Profile.Female, m.Hired(), tc.female, tc.hire)
+		}
+	}
+
 	code := data.ComposeItemCode(2, 3, 1, 1)
 	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{{Class: "Armor", Values: []sav.DocumentValueData{
 		{Name: "F40", Value: uint32(code)}, {Name: "T0C", Value: 1}, {Name: "F45"}, {Name: "F46"}, {Name: "F48"}}}}}

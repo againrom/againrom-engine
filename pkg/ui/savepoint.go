@@ -7,14 +7,14 @@ import "time"
 type saveKind uint8
 
 const (
-	saveMenuAction  saveKind = iota // the game menu's Save action
-	saveMenuWindow                  // the save dialog or save page opening
-	saveMenuRow                     // whether the town menu's Save row is enabled
-	saveKey                         // the Save function key
-	saveKeyWithLoad                 // the Save function key pressed with the Load key
-	saveLoadKey                     // the Load function key
-	saveQuickKey                    // the quick save and quick load keys
-	saveAutosave                    // the timed autosave poll
+	saveMenuAction   saveKind = iota // the game menu's Save action
+	saveMenuWindow                   // the save dialog or save page opening
+	saveMenuRow                      // whether the town menu's Save row is enabled
+	saveKey                          // the Save and quick save keys
+	saveKeyWithLoad                  // the Save function key pressed with the Load key
+	saveLoadKey                      // the Load function key
+	saveQuickLoadKey                 // the quick load key (silent)
+	saveAutosave                     // the timed autosave poll
 	saveKinds
 )
 
@@ -64,7 +64,7 @@ type saveGateRow struct {
 // noSavePlace is the screen of a menu save asked while no game menu is open.
 const noSavePlace Screen = -1
 
-var keyKindsSilent = [saveKinds]saveAnswer{saveKey: answerSilent, saveKeyWithLoad: answerSilent, saveLoadKey: answerSilent, saveQuickKey: answerSilent}
+var keyKindsSilent = [saveKinds]saveAnswer{saveKey: answerSilent, saveKeyWithLoad: answerSilent, saveLoadKey: answerSilent, saveQuickLoadKey: answerSilent}
 
 func everyKind(a saveAnswer) (answers [saveKinds]saveAnswer) {
 	for k := range answers {
@@ -78,11 +78,11 @@ func everyKind(a saveAnswer) (answers [saveKinds]saveAnswer) {
 var saveGateRows = []saveGateRow{
 	{pointNoScreen, func(f *flow, at Screen) bool { return at != ScreenMap && at != ScreenTown }, everyKind(answerSilent)},
 	{pointNoViewer, func(f *flow, at Screen) bool { return at == ScreenMap && f.viewer == nil },
-		[saveKinds]saveAnswer{saveKey: answerSilent, saveKeyWithLoad: answerSilent, saveLoadKey: answerSilent, saveQuickKey: answerSilent, saveAutosave: answerSilent}},
+		[saveKinds]saveAnswer{saveKey: answerSilent, saveKeyWithLoad: answerSilent, saveLoadKey: answerSilent, saveQuickLoadKey: answerSilent, saveAutosave: answerSilent}},
 	{pointNoTown, func(f *flow, at Screen) bool { return at == ScreenTown && f.town == nil },
 		[saveKinds]saveAnswer{saveAutosave: answerSilent}},
 	{pointMapPopup, func(f *flow, at Screen) bool { return at == ScreenMap && f.viewer.popupOpen() },
-		[saveKinds]saveAnswer{saveKey: answerAsk, saveKeyWithLoad: answerAsk, saveLoadKey: answerSilent, saveQuickKey: answerSilent}},
+		[saveKinds]saveAnswer{saveKey: answerAsk, saveKeyWithLoad: answerAsk, saveLoadKey: answerSilent, saveQuickLoadKey: answerSilent}},
 	{pointMapNotice, func(f *flow, at Screen) bool { return at == ScreenMap && f.viewer.NoticeOpen() },
 		[saveKinds]saveAnswer{saveAutosave: answerSilent}},
 	{pointTownDialogue, func(f *flow, at Screen) bool {
@@ -91,11 +91,11 @@ var saveGateRows = []saveGateRow{
 		}
 		_, open := townDialogue(f.town)
 		return open
-	}, [saveKinds]saveAnswer{saveKey: answerAsk, saveKeyWithLoad: answerAsk, saveLoadKey: answerSilent, saveQuickKey: answerSilent, saveAutosave: answerSilent}},
+	}, [saveKinds]saveAnswer{saveKey: answerAsk, saveKeyWithLoad: answerAsk, saveLoadKey: answerSilent, saveQuickLoadKey: answerSilent, saveAutosave: answerSilent}},
 	{pointMissionShop, func(f *flow, at Screen) bool { return at == ScreenTown && missionShopOpen(f.town) }, keyKindsSilent},
 	{pointTownCannotSave, func(f *flow, at Screen) bool { return at == ScreenTown && !townCanSave(f.town) },
 		[saveKinds]saveAnswer{saveMenuAction: answerAsk, saveMenuWindow: answerSilent, saveMenuRow: answerSilent, saveKey: answerAsk,
-			saveKeyWithLoad: answerSilent, saveQuickKey: answerSilent, saveAutosave: answerSilent}},
+			saveKeyWithLoad: answerSilent, saveQuickLoadKey: answerSilent, saveAutosave: answerSilent}},
 	{pointSession, func(f *flow, at Screen) bool {
 		return (at == ScreenMap || at == ScreenTown && missionShopOpen(f.town)) && f.viewer.readGameMenuContext().Session()
 	}, everyKind(answerSilent)},
@@ -163,7 +163,7 @@ func (f *flow) showSaveRefusal(onMap bool) bool {
 	}
 	message := f.menuText(err.Error())
 	if f.screen == ScreenMap && f.viewer != nil {
-		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
+		f.viewer.PostMessageUnlessNewest(message, MessageWhite, 15*time.Second)
 	} else {
 		f.sayInstall(message)
 		f.saveRefused = message

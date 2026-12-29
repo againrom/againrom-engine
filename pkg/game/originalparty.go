@@ -568,6 +568,15 @@ func moveToFront(chars []sav.Character, at int) []sav.Character {
 	return append(out, chars[at+1:]...)
 }
 
+func restoreHumanProfile(p *data.Profile, c *sav.Character, t *mapload.Table) {
+	typ := c.TypeWord
+	if c.Basis != nil {
+		p.Fighter = c.Basis.Human.Fighter
+		typ = c.Basis.Human.TypeID
+	}
+	p.Female = t != nil && t.ClassStatCaps && data.FemaleTypeID(int32(typ))
+}
+
 // restoredMember is one character, as a party member.
 func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	r *RestoredParty) mapload.PartyMember {
@@ -607,8 +616,8 @@ func (records partyRecords) member(c sav.Character, bodies data.BodyList, t *map
 			face = int(c.Face)
 		}
 	}
-	if c.Basis != nil && c.Class != "Unit" {
-		profile.Fighter = c.Basis.Human.Fighter
+	if c.Class != "Unit" {
+		restoreHumanProfile(&profile, &c, t)
 	}
 	hero := template
 	hero.Body = int32(c.Stat(sav.StatBody))

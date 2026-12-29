@@ -12,7 +12,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func townPotionActor(t *testing.T, raw []byte, memberID string, ticks int) (sim.Entity, []sim.ActiveEffect) {
+func townPotionActor(t *testing.T, raw []byte, memberID string, ticks int) (sim.Entity, []sim.ActiveEffect, int32) {
 	t.Helper()
 	f, app, _ := cityLoadApp(t, raw)
 	if err := app.OpenMission(f.MissionOpener(f.Town.Chapter())); err != nil {
@@ -24,11 +24,11 @@ func townPotionActor(t *testing.T, raw []byte, memberID string, ticks int) (sim.
 	for i, p := range f.live.mission.party {
 		if p.ID == memberID {
 			e, _ := f.live.entity(f.live.mission.ids[i])
-			return e, f.live.world.ActiveEffects()
+			return e, f.live.world.ActiveEffects(), p.Hero.Body
 		}
 	}
 	t.Fatal("next mission omitted the member")
-	return sim.Entity{}, nil
+	return sim.Entity{}, nil, 0
 }
 
 // townPotionOldRecord adds the timer and applied modifier an earlier build wrote.
@@ -82,42 +82,51 @@ func TestReleaseTownRegenerationPotionLeavesNoEffect(t *testing.T) {
 	lineage.Carried = lineage.NextParty()
 	lineage.arriveInTown()
 	control := currentTownSave(t, lineage)
-	f, app, store := cityGroupsColdApp(t, control)
-	t.Cleanup(app.StopAudio)
-	shop := kitOwnerShop(t, f, app)
-	shop.shopMember = 0
-	member := shop.shopPartyMember(shop.shopMemberIndex())
-	before := mapload.CloneParty([]mapload.PartyMember{*member})[0]
 	var item ShopItem
 	found := false
-	for _, s := range shopPotionStock(f.Table, rand.New(rand.NewSource(1))) {
-		if f.Table.MagicItems.EntryName(int(s.Code&0xff)) == "Potion Health Regeneration" {
+	for _, s := range shopPotionStock(lineage.Table, rand.New(rand.NewSource(1))) {
+		if lineage.Table.MagicItems.EntryName(int(s.Code&0xff)) == "Potion Health Regeneration" {
 			item, found = s, true
 		}
 	}
 	if !found {
 		t.Fatal("installed shop does not sell the regeneration potion")
 	}
-	f.Shop.shelves[ShelfBooks] = []ShopItem{item}
-	f.Town.gold = 100000
-	cityShopPointer(t, app, "shelf_pick", 3, "press", "release")
-	gold := f.Town.Gold()
-	packAt := releaseShopBuyToPack(t, app, f, uint16(item.Code))
-	if err := app.HeadlessPointer("press", packAt.X, packAt.Y); err != nil {
-		t.Fatal(err)
-	}
-	cityShopPointer(t, app, "doll_box", 0, "move", "release")
-	member = shop.shopPartyMember(shop.shopMemberIndex())
-	for _, st := range shop.shopPackStacks() {
-		if st.Code == uint16(item.Code) {
-			t.Fatal("the potion is still in the pack")
+	drink := func(item ShopItem, bodyGain int32) ([]byte, string) {
+		t.Helper()
+		f, app, store := cityGroupsColdApp(t, control)
+		t.Cleanup(app.StopAudio)
+		shop := kitOwnerShop(t, f, app)
+		shop.shopMember = 0
+		member := shop.shopPartyMember(shop.shopMemberIndex())
+		expected := mapload.CloneParty([]mapload.PartyMember{*member})[0]
+		expected.Hero.Body += bodyGain
+		f.Shop.shelves[ShelfBooks] = []ShopItem{item}
+		f.Town.gold = 100000
+		cityShopPointer(t, app, "shelf_pick", 3, "press", "release")
+		gold := f.Town.Gold()
+		packAt := releaseShopBuyToPack(t, app, f, uint16(item.Code))
+		if err := app.HeadlessPointer("press", packAt.X, packAt.Y); err != nil {
+			t.Fatal(err)
 		}
+		cityShopPointer(t, app, "doll_box", 0, "move", "release")
+		member = shop.shopPartyMember(shop.shopMemberIndex())
+		for _, st := range shop.shopPackStacks() {
+			if st.Code == uint16(item.Code) {
+				t.Fatal("the potion is still in the pack")
+			}
+		}
+		if f.Town.Gold() != gold-int(item.Price) {
+			t.Fatalf("gold %d -> %d, want one price %d", gold, f.Town.Gold(), item.Price)
+		}
+		if bodyGain == 0 {
+			townPotionUnchanged(t, expected, *member, f.Table)
+		} else if member.Hero.Body != expected.Hero.Body || member.PotionEffect != nil {
+			t.Fatalf("Body %d, want %d without a timer, effect %+v", member.Hero.Body, expected.Hero.Body, member.PotionEffect)
+		}
+		return cityRosterF2Save(t, app, store, "drunk"), expected.ID
 	}
-	if f.Town.Gold() != gold-int(item.Price) {
-		t.Fatalf("gold %d -> %d, want one price %d", gold, f.Town.Gold(), item.Price)
-	}
-	townPotionUnchanged(t, before, *member, f.Table)
-	raw := cityRosterF2Save(t, app, store, "drunk")
+	raw, id := drink(item, 0)
 	doc, err := sav.DecodeDocumentData(raw)
 	if err != nil {
 		t.Fatal(err)
@@ -131,10 +140,15 @@ func TestReleaseTownRegenerationPotionLeavesNoEffect(t *testing.T) {
 			}
 		}
 	}
-	want, _ := townPotionActor(t, control, before.ID, 1)
-	for name, saved := range map[string][]byte{"drunk": raw, "earlier build record": townPotionOldRecord(t, raw, before.ID)} {
+	want, _, body := townPotionActor(t, control, id, 1)
+	potion := mapload.ItemInstanceFromCode(0xe02, lineage.Table)
+	stronger, user := drink(shopItemFromInstance(potion, 1), 1)
+	if _, _, got := townPotionActor(t, stronger, user, 1); user != id || got != body+1 {
+		t.Fatalf("Body in next mission: %s has %d, want %s with %d", user, got, id, body+1)
+	}
+	for name, saved := range map[string][]byte{"drunk": raw, "earlier build record": townPotionOldRecord(t, raw, id)} {
 		for _, ticks := range []int{0, 1} {
-			got, effects := townPotionActor(t, saved, before.ID, ticks)
+			got, effects, _ := townPotionActor(t, saved, id, ticks)
 			for _, e := range effects {
 				if e.Spell == 0 {
 					t.Fatalf("%s tick %d: the next mission holds a potion effect %+v", name, ticks, e)

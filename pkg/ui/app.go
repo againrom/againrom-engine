@@ -1646,7 +1646,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		return false
 	}
 
-	if a.stepGameFunctionKeys(in) {
+	if a.stepGameFunctionKeys(&in) {
 		return false
 	}
 	if h, ok := screenHandlers[a.flow.screen]; ok && h.Step != nil {
@@ -2889,7 +2889,11 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			world.WorldMapHover(image.Pt(-1, -1), moved)
 		}
 		if cadence(worldMapTickInterval).step(&a.worldMapTickAt, now) {
-			a.flow.applyTownAction(world.WorldMapTick())
+			tick := world.WorldMapTick()
+			refusal := a.flow.msg != "" && a.flow.msg == a.flow.saveRefused
+			if !refusal || tick.Open != nil || tick.Msg != "" || !world.AtWorldMap() {
+				a.flow.applyTownAction(tick)
+			}
 			if !world.AtWorldMap() || a.flow.screen != ScreenTown {
 				a.syncViewerLayout()
 				a.worldMapTickAt = time.Time{}

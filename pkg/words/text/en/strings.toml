@@ -489,6 +489,8 @@
 "item.spell_of" = "of"
 "item.chance" = "Works on %d blows in 100"
 "tavern.sleep" = "Sleep"
+# A failed drink leaves the potion in place.
+"town.potion.failed" = "Could not drink the potion."
 # The shop's message line when the hero's book takes more than one page.
 "town.book.page" = "Page %d of %d: press the book"
 # The lead of the line an Item or gold given by a mission script or the cheat

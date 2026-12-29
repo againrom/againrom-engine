@@ -1,7 +1,9 @@
 package game
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -23,6 +25,21 @@ type shopAct func(*shopController) (ui.TownAction, error)
 type shopRefusal string
 
 func (r shopRefusal) Error() string { return string(r) }
+
+var errShopDrink = errors.New("town potion")
+
+func (t *shopController) shopFailure(err error, prefix string) ui.TownAction {
+	var refused shopRefusal
+	switch {
+	case errors.As(err, &refused):
+		return ui.TownAction{}
+	case errors.Is(err, errShopDrink):
+		fmt.Fprintln(os.Stderr, "againrom:", err)
+		return ui.TownAction{Msg: t.in.Words.Engine.Text("town.potion.failed")}
+	default:
+		return ui.TownAction{Msg: prefix + err.Error()}
+	}
+}
 
 func (t *shopController) goods() dealGoods { return t.row.goods(t) }
 
@@ -467,11 +484,12 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 		if user == nil {
 			return "", shopRefusal("he cannot drink that")
 		}
-		if _, err := take(); err != nil {
-			return "", err
+		_, err := take()
+		if err == nil {
+			err = t.shopDrinkPotion(item)
 		}
-		if err := t.shopDrinkPotion(item); err != nil {
-			return "", err
+		if err != nil {
+			return "", fmt.Errorf("%w: %w", errShopDrink, err)
 		}
 		return "used", nil
 	}

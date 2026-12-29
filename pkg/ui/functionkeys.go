@@ -1,7 +1,7 @@
 package ui
 
 // Function keys consume their action frame after children and cutscenes.
-func (a *App) stepGameFunctionKeys(in appInput) bool {
+func (a *App) stepGameFunctionKeys(in *appInput) bool {
 	if in.Unfocused || !in.SaveGame && !in.LoadGame && !in.QuickSave && !in.QuickLoad {
 		return false
 	}
@@ -9,7 +9,18 @@ func (a *App) stepGameFunctionKeys(in appInput) bool {
 		v.RequestRoundResult(v.score.List) // the arena's F2 (R2-ENGINE-6144)
 		return true
 	}
-	if (in.QuickSave || in.QuickLoad) && a.flow.savePoint(saveQuickKey).open() {
+	quick := saveGate{row: pointNoScreen}
+	if in.QuickSave || in.QuickLoad {
+		kind := saveQuickLoadKey
+		if in.QuickSave {
+			kind = saveKey
+		}
+		quick = a.flow.savePoint(kind)
+		if quick.shown {
+			in.AnyKey = false
+		}
+	}
+	if quick.open() {
 		a.clearShopDrag()
 		a.townSurfacePress.Clear()
 		if v := a.flow.viewer; v != nil {

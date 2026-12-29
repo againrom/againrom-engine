@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -120,11 +119,7 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 		err = n.validateCityShopRoots()
 	}
 	if err != nil {
-		var refused shopRefusal
-		if errors.As(err, &refused) {
-			return ui.TownAction{}
-		}
-		return ui.TownAction{Msg: "cannot change city items: " + err.Error()}
+		return t.shopFailure(err, "cannot change city items: ")
 	}
 	t.sess.commitCityBookCandidate(n.sess)
 	n.sess = t.sess

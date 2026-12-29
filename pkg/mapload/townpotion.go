@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 )
 
@@ -26,9 +25,8 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 		return p, err
 	}
 	// The fallback drop cell lies in 30..99, so the blank map covers it.
-	const side = 128
-	m := &alm.Map{Width: side, Height: side, Tiles: make([]uint16, side*side), Overlay: make([]uint8, side*side)}
-	w, st, err := StartMission(m, t, DifficultyNormal, []PartyMember{next})
+	m, local := scratchMap(128, t)
+	w, st, err := StartMission(m, local, DifficultyNormal, []PartyMember{next})
 	if err != nil || len(st.IDs) != 1 {
 		return p, fmt.Errorf("party: town potion world: %v", err)
 	}

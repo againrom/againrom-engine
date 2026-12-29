@@ -1,11 +1,13 @@
 package game
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -103,9 +105,30 @@ func TestSecondShopBagPotionIsUsedUp(t *testing.T) {
 	s, c := secondDollShop(t, potion, scroll)
 	s.in.Table.MagicItems = dbCollection{{}, {name: "Potion of Healing", params: []int32{20}, strings: []string{"health=30"}}, {name: "Scroll of Fire Arrow", params: []int32{20}, strings: []string{"castspell=Fire Arrow:10"}}}
 	gold := s.sess.Town.gold
-	s.ShopClick(secondDollPack(s, 1))
+	if a := s.ShopClick(secondDollPack(s, 1)); a.Msg != "" {
+		t.Fatalf("scroll refusal spoke: %+v", a)
+	}
 	s.ShopClick(secondDollPack(s, 0))
 	if bag := *c.heroBag(); len(bag) != 1 || bag[0].Code != scroll.Code || s.sess.Town.gold != gold {
 		t.Fatalf("bag %+v, gold %d of %d", bag, s.sess.Town.gold, gold)
+	}
+
+	s, c = secondDollShop(t, potion)
+	s.in.Table.MagicItems = dbCollection{{}, {name: "Potion of Body", params: []int32{20}, strings: []string{"body=3"}}}
+	s.in.Table.ClassStatCaps = true
+	m := &s.sess.Carried[0]
+	*m = mapload.PartyMember{}
+	townPotionMember(m, s.in.Table)
+	m.Profile.Female, m.Hero.Body = true, 45
+	m.Saved.HP = 0
+	before := secondDollNow(s, c)
+	a := s.ShopClick(secondDollPack(s, 0))
+	if a.Info || a.Msg != s.in.Words.Engine.Text("town.potion.failed") || !reflect.DeepEqual(secondDollNow(s, c), before) {
+		t.Fatalf("failed bag drink %+v, bag %+v", a, *c.heroBag())
+	}
+	s.sess.Carried[0].Saved.HP = 17
+	gold = s.sess.Town.gold
+	if a := s.ShopClick(secondDollPack(s, 0)); !a.Info || len(*c.heroBag()) != 0 || s.sess.Town.gold != gold || s.sess.Carried[0].Hero.Body != 46 {
+		t.Fatalf("bag drink %+v, body %d, gold %d, bag %+v", a, s.sess.Carried[0].Hero.Body, s.sess.Town.gold, *c.heroBag())
 	}
 }

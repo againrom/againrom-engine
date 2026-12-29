@@ -26,6 +26,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
 - [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
 - [BASE] In the Drop Gold window, the first digit you type replaces the starting zero. Typing 12 gives 12.
+- [ROM2] F2 now explains why you cannot save during a conversation, behind a mission result, in a shop or inn, or on the world map.
+- [BASE] In town, drinking a potion of Body, Reaction, Mind or Spirit now raises that attribute permanently, up to its limit.
 
 ### For map makers and modders
 

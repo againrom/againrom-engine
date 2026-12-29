@@ -296,7 +296,7 @@ func TestPageWithoutRepliesKeepsItsLayout(t *testing.T) {
 // save point under an open notice.
 func TestSaveGateClosesWhileRepliesShow(t *testing.T) {
 	a, _ := replyApp(t, replyTexts(3))
-	for _, k := range []saveKind{saveKey, saveKeyWithLoad, saveQuickKey, saveAutosave} {
+	for _, k := range []saveKind{saveKey, saveKeyWithLoad, saveQuickLoadKey, saveAutosave} {
 		if got := a.flow.savePoint(k); got.open() {
 			t.Errorf("save kind %d is open with replies showing", k)
 		}

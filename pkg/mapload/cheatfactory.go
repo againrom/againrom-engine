@@ -76,21 +76,19 @@ func CheatCreature(name string, hero bool, t *Table, diff Difficulty) (sim.Spell
 	if t == nil || name == "" || len(name) > 4096 {
 		return none, fmt.Errorf("actor name is unavailable")
 	}
-	local := *t
-	// The scratch map has no terrain: its World builds no installed cell planes.
-	local.TerrainCosts = nil
+	m, local := scratchMap(40, t)
 	local.heroMode = hero
-	row, placement, err := t.unitKeys().cheatPlacement(name, t, &local, alm.Unit{X: 12<<8 | 128, Y: 12<<8 | 128})
+	row, placement, err := t.unitKeys().cheatPlacement(name, t, local, alm.Unit{X: 12<<8 | 128, Y: 12<<8 | 128})
 	if err != nil {
 		return none, err
 	}
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{placement}}
-	w, roster, err := FromALMRoster(m, &local, diff)
+	m.Units = []alm.Unit{placement}
+	w, roster, err := FromALMRoster(m, local, diff)
 	if err != nil {
 		return none, err
 	}
 	e, found := w.Entity(0)
-	r := Resolve(placement, &local)
+	r := Resolve(placement, local)
 	if !found || r.Index != local.heroTemplate(Resolution{Arm: r.Arm, Index: row}).Index {
 		return none, fmt.Errorf("actor definition did not construct its exact row")
 	}
@@ -108,7 +106,7 @@ func CheatCreature(name string, hero bool, t *Table, diff Difficulty) (sim.Spell
 		}}
 	}
 	initial := e.NativeBasis
-	e, _, err = ConstructActorBasis(e, roster[e.ID], &placement, &local, 1, 1, nil, 0, derive...)
+	e, _, err = ConstructActorBasis(e, roster[e.ID], &placement, local, 1, 1, nil, 0, derive...)
 	if err != nil {
 		return none, err
 	}

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -67,13 +66,9 @@ func (g unitGoods) act(action shopAct) ui.TownAction {
 		}
 		return done
 	})
-	var refused shopRefusal
-	switch {
-	case errors.As(err, &refused):
-		result = ui.TownAction{}
-	case err != nil:
-		result = ui.TownAction{Msg: "cannot change shop items: " + err.Error()}
-	case result.Msg == "" || result.Info:
+	if err != nil {
+		result = t.shopFailure(err, "cannot change shop items: ")
+	} else if result.Msg == "" || result.Info {
 		return result
 	}
 	undo()
