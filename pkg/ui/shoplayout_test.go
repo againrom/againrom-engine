@@ -76,7 +76,7 @@ func TestShopLayoutPanelsAndTextCells(t *testing.T) {
 	l := FirstShopLayout()
 	l.Character, l.Book = false, false
 	font := shopLayoutTestFont()
-	v := ShopScreenView{Layout: &l, Font: font, Chosen: -1, Book: true,
+	v := ShopScreenView{Layout: &l, Font: font, Chosen: -1, TownBook: TownBook{Book: true},
 		Figure: image.NewRGBA(image.Rect(0, 0, 160, 240)), MemberCount: 1}
 	v.Shelf[0] = ShopCell{Back: ShopBackItem, Count: 1, Price: 7, PlaquePrice: 7}
 	for _, p := range []image.Point{shopPickerPrevRect.Min, shopPickerNextRect.Min, shopCharacterModeRect.Min} {

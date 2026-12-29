@@ -124,9 +124,6 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v.ShelfGems = t.pageRules().ShelfGems
 	v.ShelfBack, v.ShelfForward = t.shelfBase > 0, t.shelfCanTurnForward()
 	stacks := t.shopPackStacks()
-	t.packBase = min(t.packBase, packScrollOf(len(stacks)))
-	v.PackOffset = t.packBase
-	v.PackBack, v.PackForward = t.packBase > 0, t.packBase < packScrollOf(len(stacks))
 	var items []ShopItem
 	v.ShelfName, items = t.shelfGrid()
 	for i := range v.Shelf {
@@ -146,24 +143,9 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 		}
 	}
 
-	// THE BOTTOM STRIP IS THE SHOWN MEMBER'S OWN CONTAINER, not a party-wide
-	// one (SHOP-PICKER-043), and one of its elements is the money element: an
-	// element whose own +0x6 is 0xffff, whose quantity is re-read from the
-	// campaign's gold and which draws the coin over backinv.bmp
-	// (SHOP-SCREEN-036 arm a, SHOP-MONEY-048). It scrolls with the list, so it
-	// leaves the strip when the strip is turned past it. It is the list's
-	// first element, or its last where the room's rules say so (packStack).
-	moneyCell := -1
-	for i := 0; i < len(v.Pack); i++ {
-		k := t.packStackOf(i, len(stacks))
-		switch {
-		case k == -1:
-			moneyCell = i
-			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: sim.PurseWord(purse), Balance: purse}
-		case k >= 0 && k < len(stacks):
-			v.Pack[i] = t.labelled(t.shopPackCell(stacks[k]), stacks[k].Instance())
-		}
-	}
+	rules := t.pageRules()
+	v.TownPack = t.packView(stacks, purse, rules.MoneyLast, rules.MoneySigned, t.shopPackCell)
+	t.packBase = v.PackOffset
 
 	party := t.shopParty()
 	v.Member, v.MemberCount = townPickerPosition(party, t.shopMemberIndex())
@@ -197,8 +179,12 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	if t.shop.dress != nil {
 		t.shop.dress(&v)
 	}
-	if t.row.dragGold && moneyCell >= 0 && v.Art != nil {
-		v.Pack[moneyCell].Icon = v.Art.Coin
+	if t.row.dragGold && v.Art != nil {
+		for i := range v.Pack {
+			if v.Pack[i].Money {
+				v.Pack[i].Icon = v.Art.Coin
+			}
+		}
 	}
 	if i := t.shopMemberIndex(); i < len(party) && i == t.shopSuppressMember && t.shopSuppressSlot != 0 && t.shopSuppressFigure != nil {
 		v.Figure = t.shopSuppressFigure
@@ -209,49 +195,12 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	// into that view makes the doll look unequipped while its numbers remain
 	// unchanged until ShopDrag actually commits the move.
 	v.Character.Figure = v.Figure
-	t.fillTownBook(&v)
+	v.TownBook = t.bookView(t.shownBook)
 	return v
 }
 
-func (t *shopController) fillTownBook(v *ui.ShopScreenView) {
-	party := t.shopParty()
-	v.Book = t.shopBook
-	if v.Book {
-		v.Spells, v.SpellCatalog = t.townBookEntries(party)
-		v.BookPage = t.shopBookPage
-	}
-}
-
-// townBookEntries is the shown member's book, every position of it.
-func (t *shopController) townBookEntries(party []mapload.PartyMember) ([]ui.SpellEntry, bool) {
-	if len(party) == 0 {
-		return nil, false
-	}
-	member := party[t.shopMemberIndex()]
-	d, _, _ := mapload.PartySpawnWithTable(member, t.in.Table)
-	e := sim.Entity{KnownSpells: member.KnownSpells, Book: member.Book, Mind: d.Mind, Spirit: d.Spirit,
-		Skill: d.Skill, SkillXP: d.SkillXP}
-	names := spellNamesFrom(t.in.Table, t.in.Words.SpellBookNames)
-	ground := spellBookRows(t.in.Table)
-	rows := spellBookOrder(t.in.Table, ground)
-	spells, catalog := selectedSpellbook(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), []sim.Entity{e}, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, rows)
-	if catalog {
-		markMovedSpells(spells, rows, ground, modSpellIcons(t.in.Table))
-		return spells, true
-	}
-	return spellbookOf(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), e, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, spellBookRows(t.in.Table)), false
-}
-
-// turnTownBook shows page of the open book and names it on the message line;
-// a book of one page says nothing, as before.
-func (t *shopController) turnTownBook(page int) ui.TownAction {
-	spells, _ := t.townBookEntries(t.shopParty())
-	pages := ui.TownBookPages(len(spells))
-	t.shopBookPage = page % pages
-	if pages < 2 {
-		return ui.TownAction{}
-	}
-	return ui.TownAction{Msg: fmt.Sprintf(t.in.Words.Engine.Text("town.book.page"), t.shopBookPage+1, pages)}
+func (t *shopController) shownBook() townBookSource {
+	return townBookSource{in: t.in, member: t.shopPartyMember(t.shopMemberIndex()), icon: t.shopSpellIcon}
 }
 
 // shopEquippedCode is member i's own code in equipment slot n (1..12),
@@ -621,7 +570,7 @@ func (t *shopController) stepMemberOver(party []mapload.PartyMember, step int) u
 	to := (at + step%n + n) % n
 	i := roster[to]
 	t.shopMember = i
-	t.packBase = t.packPlace()
+	t.packBase = t.packPlace(t.shopPartyMember(t.shopMemberIndex()))
 	if t.shop.stepped != nil {
 		t.shop.stepped(party[previous], party[i])
 	}
@@ -899,7 +848,7 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 	}
 }
 
-// shopPackCell is one stack of the player's own pack, always on his side.
+// The shop adds the player's price to a pack cell.
 func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 	instance := st.Instance()
 	code := mapload.CodeOf(instance)
@@ -909,16 +858,9 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 		shown = stored
 	}
 	price, plaque := t.cellPrices(code, shown, true)
-	return ui.ShopCell{
-		Icon:        t.shopItemIcon(instance),
-		Count:       st.Count,
-		Price:       price,
-		PlaquePrice: plaque,
-		Back:        shopCellBack(t.shopUsable(code), false),
-		Mine:        true,
-		Star:        tableFiles(t.in.Table).itemShowsStarTrail(instance, int64(st.Count)),
-		Info:        t.itemInfo(instance),
-	}
+	cell := t.in.townPackCell(st, t.shopItemIcon(instance), t.shopUsable(code), t.itemInfo(instance))
+	cell.Price, cell.PlaquePrice, cell.Unpriced = price, plaque, false
+	return t.labelled(cell, instance)
 }
 
 // shopItemIcon returns only the code-keyed base icon. The measured shelf,
@@ -996,9 +938,9 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 	case ui.ShopControlArrowDown:
 		t.scrollShelf(+1)
 	case ui.ShopControlPackLeft:
-		t.scrollPack(-1)
+		t.ShopScroll(ui.ShopWheelPack, -1)
 	case ui.ShopControlPackRight:
-		t.scrollPack(+1)
+		t.ShopScroll(ui.ShopWheelPack, +1)
 	case ui.ShopControlShelfCell:
 		return t.shopClickShelfCell(c.Index, c.Shift)
 	case ui.ShopControlTableCell:
@@ -1017,22 +959,12 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 		return t.shopStepMember(+1)
 	case ui.ShopControlCharacterMode:
 		t.toggleStats()
-	case ui.ShopControlBook:
-		if !t.paneBook() {
+	case ui.ShopControlBook, ui.ShopControlSpell:
+		toggle := c.Kind == ui.ShopControlBook
+		if toggle && !t.paneBook() {
 			return ui.TownAction{}
 		}
-		t.shopBook = !t.shopBook
-		if t.shopBook {
-			return t.turnTownBook(0)
-		}
-	case ui.ShopControlSpell:
-		// The shop's borrowed book is inspection-only: a press turns its
-		// page and casts nothing. Its cells swallow the click so the trade
-		// table hidden under them cannot receive it.
-		if t.shopBook {
-			return t.turnTownBook(t.shopBookPage + 1)
-		}
-		return ui.TownAction{}
+		return t.pressBook(t.shownBook, toggle)
 	case ui.ShopControlDoll:
 		// A PRESS THAT NEVER LIFTED THE ITEM is round 1's own tap-to-unequip
 		// (1005 round 2, spec bullet 2), reached through the one mutation
@@ -1074,7 +1006,7 @@ func (t *shopController) ShopScroll(region ui.ShopWheelRegion, rows int) {
 	case ui.ShopWheelShelf:
 		t.scrollShelf(rows)
 	case ui.ShopWheelPack:
-		t.scrollPack(rows)
+		t.scrollPack(rows, len(t.shopPackStacks()), t.shopPartyMember(t.shopMemberIndex()))
 	case ui.ShopWheelTable:
 		t.tableBase = min(max(t.tableBase+rows, 0), t.tableScrollMax())
 	}
@@ -1204,42 +1136,11 @@ func (t *shopController) scrollShelf(rows int) {
 	t.shelfBase = clampGridBase(t.shelfBase+rows*shopShelfCols, n)
 }
 
-// scrollPack moves the backpack grid by one place (spec D-9). The original's own
-// control for this is not decoded; the wheel is this build's.
-//
-// THE LIST IS ONE LONGER THAN THE STACK COUNT because its first element is the
-// money element (SHOP-SCREEN-036 arm a), which scrolls with everything else.
-func (t *shopController) scrollPack(places int) {
-	t.packBase = min(max(t.packBase+places, 0), t.packScrollMax())
-	if m := t.shopPartyMember(t.shopMemberIndex()); m != nil && m.ID != "" {
-		if t.packPlaces == nil {
-			t.packPlaces = map[string]int{}
-		}
-		t.packPlaces[m.ID] = t.packBase
-	}
-}
-
-// packPlace is the shown member's own place in the strip.
-func (t *shopController) packPlace() int {
-	if m := t.shopPartyMember(t.shopMemberIndex()); m != nil {
-		return t.packPlaces[m.ID]
-	}
-	return 0
-}
-
 // tableScrollMax is the furthest the table strip turns: the last place in
 // the last cell. A table of five places or fewer never turns.
 func (t *shopController) tableScrollMax() int {
 	return max(0, t.shopTablePlaces()-len(ui.ShopScreenView{}.Table))
 }
-
-// packScrollMax is the furthest the strip turns: the last element is in the
-// last slot and nothing scrolls into empty slots. The list is the money element
-// and the stacks, so five or fewer never scroll.
-func (t *shopController) packScrollMax() int { return packScrollOf(len(t.shopPackStacks())) }
-
-// packScrollOf is packScrollMax for a pack of n stacks.
-func packScrollOf(n int) int { return max(0, n+1-len(ui.ShopScreenView{}.Pack)) }
 
 // clampGridBase keeps the shelf grid's first index inside a list of n items:
 // from 0 to the last full view.

@@ -58,10 +58,15 @@ type townKey struct {
 	write func(e town.Entry) (string, bool, error)
 }
 
+func ValidTownKey(s string) bool {
+	return len(s) >= 1 && len(s) <= 32 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789_") == ""
+}
+
 // townKeys are the catalog entry's fields a [[town]] table sets, in the
 // order a dump writes them. The decoder, Apply and WriteTowns read only this
 // list.
 var townKeys = []townKey{
+	townStringKey("key", func(e *town.Entry) *string { return &e.Key }),
 	townStringKey("description", func(e *town.Entry) *string { return &e.Description }),
 	townStringKey("hooks", func(e *town.Entry) *string { return &e.Hooks }),
 	townStringKey("offers", func(e *town.Entry) *string { return &e.Offers }),
@@ -186,6 +191,9 @@ func townStringKey(name string, field func(*town.Entry) *string) townKey {
 		name: name,
 		read: func(file string, p tomlPair, e *town.Entry) (err error) {
 			*field(e), err = townString(file, p)
+			if err == nil && name == "key" && !ValidTownKey(*field(e)) {
+				return badAt(file, p.line, "townkey", "expected a town key of 1 to 32 lower-case letters, digits or underscores")
+			}
 			return err
 		},
 		copy:  func(dst *town.Entry, src town.Entry) { *field(dst) = *field(&src) },

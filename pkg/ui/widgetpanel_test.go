@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"againrom/pkg/render/text"
 )
 
 func panelTestPicture(r image.Rectangle, c color.RGBA) *image.RGBA {
@@ -102,5 +104,39 @@ func TestGeneratorCommandsRefuseMissingArtAndOverlap(t *testing.T) {
 	overlap := bytes.Replace(b, []byte(`"rect": [494, 160, 614, 212]`), []byte(`"rect": [494, 150, 614, 202]`), 1)
 	if _, err := DecodeGenerator(overlap); err == nil || !strings.Contains(err.Error(), "overlaps") {
 		t.Errorf("overlapping commands decoded: %v", err)
+	}
+}
+
+// One caption, or two together, stand in the middle of each command's plate,
+// whatever the font leaves above and below its figures.
+func TestRoomCommandCaptionsStandInTheMiddle(t *testing.T) {
+	for _, cell := range []struct{ height, first, last int }{{9, 2, 7}, {14, 1, 9}} {
+		font := &text.Font{Glyphs: make([]text.Glyph, 224)}
+		for i := range font.Glyphs {
+			g := text.Glyph{Width: 2, Height: cell.height, Advance: 3, Pixels: make([]text.Pixel, 2*cell.height)}
+			for n := 2 * cell.first; n < 2*cell.last; n++ {
+				g.Pixels[n] = text.Pixel{Level: text.MaxLevel, Painted: true}
+			}
+			font.Glyphs[i] = g
+		}
+		for i, r := range shopButtonRects {
+			for _, captions := range [][]string{{"Exit"}, {"Exit", ""}, {"Fire", "Tarna"}} {
+				c := TownRoomShopPanel
+				c.Plaques, c.Middle, c.Bare = []image.Rectangle{r}, true, false
+				dst := image.NewRGBA(image.Rect(0, 0, 640, 480))
+				buildButtonPanel(c, panelArt{}, []panelButton{{Captions: captions}}).drawButtons(dst, font)
+				top, bottom := r.Max.Y, r.Min.Y
+				for y := r.Min.Y; y < r.Max.Y; y++ {
+					for x := r.Min.X; x < r.Max.X; x++ {
+						if dst.RGBAAt(x, y).A != 0 {
+							top, bottom = min(top, y), max(bottom, y+1)
+						}
+					}
+				}
+				if above, below := top-r.Min.Y, r.Max.Y-bottom; above < 1 || below-above < 0 || below-above > 1 {
+					t.Errorf("plate %d, %q: %d rows above the text and %d below", i, captions, above, below)
+				}
+			}
+		}
 	}
 }

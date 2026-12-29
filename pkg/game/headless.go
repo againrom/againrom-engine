@@ -174,8 +174,7 @@ type HeadlessStep struct {
 	// screen for.
 	Character *HeadlessCharacter `json:"character,omitempty"`
 
-	// Action and At are the pointer step's own pair (1005 round 2): which edge
-	// of a gesture this is, and the surface it lands on.
+	// Action selects a room control or the pointer gesture at At.
 	Action string         `json:"action,omitempty"`
 	At     *HeadlessPoint `json:"at,omitempty"`
 
@@ -247,6 +246,7 @@ type HeadlessMemberAssertion struct {
 }
 
 type HeadlessStateAssertion struct {
+	Message      *string           `json:"message,omitempty"`
 	QuickSpells  *ui.ShortcutSlots `json:"quick_spells,omitempty"`
 	CurrentSpell *uint32           `json:"current_spell,omitempty"`
 	SpellArmed   *bool             `json:"spell_armed,omitempty"`
@@ -292,6 +292,7 @@ type HeadlessDocumentAssertion struct {
 // per-slot residues are included separately so an array can never obscure who
 // owns the total.
 type HeadlessState struct {
+	Message string `json:"message,omitempty"`
 	// town is the town a capture names; it is printed through the capture event.
 	town           *HeadlessTown
 	Tooltip        ui.HeadlessTooltipState  `json:"tooltip"`
@@ -476,8 +477,8 @@ func missionAt(v int) map[string]int  { return map[string]int{StageMission: v} }
 
 var headlessCommands = map[string]headlessCommandSpec{
 	"key":            {stages: frontEndAt(1), params: []string{"key", "ticks"}, required: []string{"key"}},
-	"activate":       {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
-	"select_control": {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
+	"activate":       {stages: frontEndAt(1), params: []string{"target", "action"}, required: []string{"target"}},
+	"select_control": {stages: frontEndAt(1), params: []string{"target", "action"}, required: []string{"target"}},
 	"open_menu":      {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
 	"capture":        {stages: frontEndAt(1), params: []string{"name"}, required: []string{"name"}},
 	"frame":          {stages: frontEndAt(10), params: []string{"path", "scaled"}, required: []string{"path"}},
@@ -727,6 +728,10 @@ func (s HeadlessStep) validate(version int, stage string) error {
 		return errors.New("ticks must be positive")
 	}
 	switch command {
+	case "activate", "select_control":
+		if s.Action != "" && s.Action != "room" {
+			return errors.New("activate takes only action room")
+		}
 	case "key":
 		if version < 11 && s.Ticks != 0 {
 			return errors.New("key ticks requires scenario version 11")
@@ -947,6 +952,7 @@ func headlessAppSnapshot(front *FrontEnd, app *ui.App) HeadlessState {
 		_, state.CurrentSpell, state.SpellArmed = front.live.view.QuickSpellState()
 	}
 	state.Screen = app.Screen().String()
+	state.Message = app.HeadlessModMessage()
 	// The generation screen's own state, present only while it is showing. It
 	// is attached here rather than inside HeadlessSnapshot because it is a
 	// property of the controller and not of the front end: the front end holds
@@ -1210,6 +1216,9 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 		}
 		fmt.Fprintf(human, "[%d] %-14s screen=%s members=%d purse=%d docs=%d\n",
 			i+1, command, state.Screen, len(state.Members), state.Purse, state.Documents)
+		if state.Message != "" {
+			fmt.Fprintf(human, "    message: %s\n", state.Message)
+		}
 		for _, member := range state.Members {
 			fmt.Fprintf(human, "    %s %-12s entity=%d xp=%d defense=%d absorption=%d load=%d capacity=%d skills=%s\n",
 				member.ID, member.Name, member.Entity, member.XP, member.Defense,
@@ -1227,6 +1236,9 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 		}
 		return app.HeadlessHold(step.Key, step.Ticks)
 	case "activate", "select_control":
+		if step.Action == "room" {
+			return app.HeadlessActivateRoom(step.Target)
+		}
 		return app.HeadlessActivate(step.Target)
 	case "open_menu":
 		switch strings.ToLower(strings.TrimSpace(step.Target)) {
@@ -1424,6 +1436,7 @@ func headlessHolds[T any, C interface{ holds(T, string) error }](clauses []C, go
 
 func assertHeadlessState(got HeadlessState, want HeadlessStateAssertion, captures map[string]HeadlessState) error {
 	if err := cmp.Or(
+		headlessWant("message", got.Message, want.Message),
 		headlessWant("quick spells", got.QuickSpells, want.QuickSpells),
 		headlessWant("current spell", got.CurrentSpell, want.CurrentSpell),
 		headlessWant("spell armed", got.SpellArmed, want.SpellArmed),

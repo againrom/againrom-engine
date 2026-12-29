@@ -3,6 +3,7 @@ package town
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"time"
 
@@ -662,7 +663,7 @@ func (s *Scene) HotspotAt(p image.Point) *HotspotSpec {
 	if art == nil {
 		return nil
 	}
-	m, ok := maskhit.At(art.Mask, p, s.spec.Mask.Bytes, func(m MaskByte) int { return m.Byte })
+	m, ok := s.spec.Mask.at(art, p)
 	if !ok {
 		return nil
 	}
@@ -966,4 +967,25 @@ func (s *Scene) Complete(name string, n int) bool {
 		}
 	}
 	return true
+}
+
+func (m MaskSpec) at(art *Art, p image.Point) (MaskByte, bool) {
+	return maskhit.At(art.Mask, p, m.Bytes, func(b MaskByte) int { return b.Byte })
+}
+
+// Occupied reports a hotspot under rect. One that no click answers leaves its
+// place free.
+func (m MaskSpec) Occupied(art *Art, rect image.Rectangle, spots []HotspotSpec) bool {
+	if art == nil {
+		return false
+	}
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			b, ok := m.at(art, image.Pt(x, y))
+			if ok && slices.ContainsFunc(spots, func(h HotspotSpec) bool { return h.Name == b.Hotspot && len(h.Click) > 0 }) {
+				return true
+			}
+		}
+	}
+	return false
 }

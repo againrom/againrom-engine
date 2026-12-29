@@ -24,7 +24,16 @@ func IsTownPlace(place string) bool {
 	return false
 }
 
+type Rating struct {
+	ID, Name            string
+	Value, Limit, Price int32
+}
+
 type Snapshot struct {
+	Gold    int64
+	MaxMana int32
+	Stats   [4]Rating
+	Skills  [5]Rating
 	// HasHero, not a nonzero number, says Hero is there.
 	Hero          rules.Unit
 	HasHero, Mage bool
@@ -56,7 +65,7 @@ type Cell struct {
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
+	return s.Gold == t.Gold && s.MaxMana == t.MaxMana && s.Stats == t.Stats && s.Skills == t.Skills && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {
@@ -66,8 +75,14 @@ type View struct {
 }
 
 type Row struct {
+	OnPress               any
+	Line                  string
+	Rect                  image.Rectangle
+	Pack, Book            bool
+	Messages              []string
 	Kind, ID, Label, Hint string
-	Labels                []string
+	Labels, Values        []string
+	Style                 string
 	Children              []Row
 	Value, Min, Max       int
 	Picture               *image.RGBA
@@ -76,9 +91,12 @@ type Row struct {
 }
 
 type Entry struct {
+	Town, Hint, Source, Style       string
+	At                              *image.Point
 	Mod, Name, Place, Caption, Hero string
 	Key, Live                       bool
 	Fill                            func(View) (Row, error)
-	// Press answers with a row of kind close, open, set or reset, or none.
-	Press func(View, string, int) (Row, error)
+	// Press returns the calls in Children and the messages in Messages, with
+	// an error those made before it.
+	Press func(View, Row, int) (Row, error)
 }

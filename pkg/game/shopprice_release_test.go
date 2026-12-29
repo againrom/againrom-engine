@@ -143,7 +143,7 @@ func priceSlots(v ui.ShopScreenView) []priceSlot {
 		out = append(out, priceSlot{"table", i, ui.ShopTableCellRect(i), c})
 	}
 	for i, c := range v.Pack {
-		out = append(out, priceSlot{"pack", i, ui.ShopPackCellRect(i), c})
+		out = append(out, priceSlot{"pack", i, ui.FirstShopLayout().PackCellRect(i), c})
 	}
 	return out
 }

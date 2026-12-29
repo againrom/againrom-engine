@@ -11,7 +11,7 @@ import (
 // the book corner, over shopTestMask's doll.
 func shopPaneTestView(rect image.Rectangle, noBook bool) ShopScreenView {
 	mask := shopTestMask()
-	return ShopScreenView{SlotMask: mask, OrdinaryDollMask: mask, Book: true,
+	return ShopScreenView{SlotMask: mask, OrdinaryDollMask: mask, TownBook: TownBook{Book: true},
 		Character: TownCharacterView{HasSubject: true, MemberCount: 2, PaneRect: rect, NoBook: noBook, Session: CharacterPaneShop}}
 }
 

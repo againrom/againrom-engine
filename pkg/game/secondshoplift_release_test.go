@@ -92,7 +92,7 @@ func TestReleaseSecondShopLiftedItemLeavesNoName(t *testing.T) {
 			t.Fatalf("%s: pack cell %d has icon %v and name %q; want a picture and a name behind it", name, cellIndex, cell.Icon != nil, cell.Text)
 		}
 		before := frame()
-		cell := ui.ShopPackCellRect(cellIndex)
+		cell := ui.FirstShopLayout().PackCellRect(cellIndex)
 		x, y, err := app.HeadlessShopPoint("pack", cellIndex)
 		if err != nil {
 			t.Fatal(err)
@@ -161,7 +161,7 @@ func TestReleaseFirstShopLiftedItemKeepsItsPriceFigure(t *testing.T) {
 		}
 	}
 	lifted := frame()
-	cell := ui.ShopPackCellRect(index)
+	cell := ui.FirstShopLayout().PackCellRect(index)
 	if shopLiftNameInk(before, cell) == 0 {
 		t.Error("the resting cell shows no light pixel of its picture, so the lift proves nothing")
 	}

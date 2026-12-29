@@ -77,7 +77,7 @@ func TestHeadlessShopSelectsVisibleFullCode(t *testing.T) {
 		dear := cheap
 		dear.Price = 200
 		*c.heroBag() = []sim.ItemInstance{cheap, dear, secondStackAxe, secondStackStaff, secondStackRing}
-		s.scrollPack(1)
+		s.scrollPack(1, len(s.shopPackStacks()), s.shopPartyMember(s.shopMemberIndex()))
 		if s.packBase != 1 {
 			t.Fatal("pack did not scroll")
 		}

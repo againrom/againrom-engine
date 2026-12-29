@@ -5,7 +5,7 @@ package ui
 // on both call sites that show this popup — the mission book
 // (tooltip_runtime.go's tooltipTarget) and the shop's Book toggle
 // (shopscreen.go's ShopHoverLines, DIV-118) — while the cell stays hoverable
-// and clickable in both, since spellbookEntryAt and shopSpellEntryAt are also
+// and clickable in both, since spellbookEntryAt and TownBookView.entryAt are also
 // how a player selects a cell at all.
 
 import (
@@ -49,11 +49,11 @@ func TestMissionSpellPopupGatesOnAvailability(t *testing.T) {
 func TestShopBookPopupGatesOnAvailability(t *testing.T) {
 	icon := image.NewRGBA(image.Rect(0, 0, 36, 36))
 	draw.Draw(icon, icon.Bounds(), &image.Uniform{C: color.RGBA{R: 0xa4, B: 0xd8, A: 0xff}}, image.Point{}, draw.Src)
-	view := ShopScreenView{Book: true, Spells: []SpellEntry{
+	view := ShopScreenView{TownBook: TownBook{Book: true, Spells: []SpellEntry{
 		{ID: 7, Name: "Fire Arrow", Icon: icon, Info: []string{"Fire Arrow", "Mana cost: 4"}},
 		{ID: 9, Name: "Heal", Icon: icon, Unavailable: true, Info: []string{"Heal", "Mana cost: 10"}},
-	}}
-	cells := bookCellRects(shopTableRegion, shopSpellColumns())
+	}}}
+	cells := bookCellRects(shopTableRegion, bookColumns)
 	available := cells[0].Min.Add(image.Pt(4, 4))
 	unavailable := cells[1].Min.Add(image.Pt(4, 4))
 

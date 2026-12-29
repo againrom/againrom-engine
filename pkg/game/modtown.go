@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -79,10 +80,15 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 		}
 		return v.live.modSnapshot(id, hero)
 	}
-	i, member := t.modMember()
+	i, _ := t.modMember()
 	if !hero || i < 0 {
-		return 0, modui.Snapshot{Live: t.campaignValues("")}
+		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues("")}
 	}
+	snap, _ := t.memberSnapshot(i)
+	return 0, snap
+}
+
+func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject) {
 	m := t.sess.Carried[i]
 	in := t.in
 	card := partyPanelSubject(m, in.Table, in.Words)
@@ -93,11 +99,7 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 	subject := in.composeMemberFace(&m, unit.ID, start, 0, 0)
 	subject.SlotInfo = in.wornItemLines(m, start)
 	subject.Extra = in.positionCells(m, shop.shopItemIcon)
-	home := t.sess.partyItems(in.Table)
-	stacks := cityMemberStacks(m, in.Table)
-	if c := home.departure(); c != nil && !home.departedTown() && len(c.party) != 0 {
-		stacks = shop.shopPackStacks()
-	}
+	stacks := t.modStacks(&shop, m)
 	var src entrySource
 	if in.Archives != nil {
 		src = in.Archives.Containers
@@ -106,10 +108,15 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 	subject.PackInfo = packInfoLines(stacks, in.Table, in.Words)
 	gold := int64(t.sess.Town.Gold())
 	appendInventoryGold(&subject, gold, loadInventoryGoldIcon(src), purseInfo(nil, in.Words, gold))
-	book, _ := shop.townBookEntries(t.sess.Carried)
+	book, _ := shop.shownBook().entries()
 	g := modGear{text: headlessText(in.textSelector())}
 	gear := &modui.Gear{Figure: subject.Figure, Items: g.gearItems(subject), Book: g.bookCells(book)}
-	return 0, modui.Snapshot{Hero: unit, HasHero: true, Mage: m.Mage, Gear: gear, Live: t.campaignValues(member)}
+	snap := modui.Snapshot{Gold: gold, Hero: unit, HasHero: true, Mage: m.Mage, Gear: gear, Live: t.campaignValues(m.ID)}
+	h := m.Hero
+	h.Body, h.Reaction, h.Mind, h.Spirit = int32(card.Char.Body), int32(card.Char.Reaction), int32(card.Char.Mind), int32(card.Char.Spirit)
+	source, stored := m.OriginalHumanState()
+	setRatings(&snap, mapload.TableRules(in.Table), in.Words.Engine, m, h, int32(card.MaxMana), source, stored)
+	return snap, subject
 }
 
 func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
@@ -122,11 +129,11 @@ func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
 	}
 	var member string
 	if hero {
-		i, id := t.modMember()
-		if i < 0 || id == "" || uint32(i+1) != actor {
+		i := int(actor) - 1
+		if i < 0 || i >= len(t.sess.Carried) || t.sess.Carried[i].Hired() || t.sess.Carried[i].ID == "" {
 			return nil
 		}
-		member = id
+		member = t.sess.Carried[i].ID
 	}
 	town := t.sess.Town
 	values := t.campaignValues(member)
@@ -141,7 +148,7 @@ func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
 				if n < int(s.Min) || n > int(s.Max) || t.ModPlace() != place || t.sess.Town != town || t.visit != nil {
 					return
 				}
-				if _, id := t.modMember(); hero && id != member {
+				if hero && (int(actor) > len(t.sess.Carried) || t.sess.Carried[actor-1].ID != member) {
 					return
 				}
 				town.setCampaignValue(member, s, int32(n))
@@ -175,4 +182,14 @@ func (t *Town) setCampaignValue(member string, s rules.LiveField, n int32) {
 			t.liveEntry = nil
 		}
 	}
+}
+
+func (t *townScreen) modStacks(shop *shopController, m mapload.PartyMember) []sim.ItemStack {
+	in := t.in
+	home := t.sess.partyItems(in.Table)
+	stacks := cityMemberStacks(m, in.Table)
+	if c := home.departure(); c != nil && !home.departedTown() && len(c.party) != 0 {
+		stacks = shop.shopPackStacks()
+	}
+	return stacks
 }

@@ -273,6 +273,7 @@ func TestModTownsPageAddsATownWithNamesDescriptionAndPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	setTowns(t, s, "addtown", "Гавань")
+	setTowns(t, s, "town.2.key", "harbor")
 	setTowns(t, s, "town.2.name.en", "Harbor")
 	setTowns(t, s, "town.2.brief.en", "A quiet port.")
 	setTowns(t, s, "town.2.brief.ru", "Тихий порт.")
@@ -283,7 +284,7 @@ func TestModTownsPageAddsATownWithNamesDescriptionAndPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, _, err := mod.ParseTowns("port", mod.TownsFile, src)
-	if err != nil || len(records) != 1 || records[0].Entry.ID != 2 || records[0].Entry.Picture != "assets/towns/port.png" ||
+	if err != nil || len(records) != 1 || records[0].Entry.ID != 2 || records[0].Entry.Key != "harbor" || records[0].Entry.Picture != "assets/towns/port.png" ||
 		records[0].Entry.NameKey == "" || records[0].Entry.BriefKey == "" {
 		t.Fatalf("the written town reads back %+v: %v\n%s", records, err, src)
 	}

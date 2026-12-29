@@ -91,7 +91,7 @@ func shopPointer(t *testing.T, app *ui.App) func(surface string, index int, edge
 		kind ui.ShopControlKind
 	}{
 		"shelf": {ui.ShopShelfCellRect, ui.ShopControlShelfCell},
-		"pack":  {ui.ShopPackCellRect, ui.ShopControlPackCell},
+		"pack":  {ui.FirstShopLayout().PackCellRect, ui.ShopControlPackCell},
 		"table": {ui.ShopTableCellRect, ui.ShopControlTableCell},
 	}
 	points := map[surfaceKey]image.Point{}

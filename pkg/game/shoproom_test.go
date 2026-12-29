@@ -1078,7 +1078,7 @@ func TestTheWheelTurnsOnlyTheRegionItIsGiven(t *testing.T) {
 	if n := len(f.Shop.Shelf(ShelfArmour)); n <= 6 {
 		t.Fatalf("the fixture stocked %d armour items, too few to scroll", n)
 	}
-	if s.packScrollMax() < 1 {
+	if ui.TownPackMax(len(s.shopPackStacks())) < 1 {
 		t.Fatalf("the fixture's pack holds %d stacks, too few to scroll", len(s.shopPackStacks()))
 	}
 	s.ShopScroll(ui.ShopWheelShelf, 1)

@@ -18,7 +18,7 @@ type RoomPage struct {
 	School                *RoomSchool
 	BeforePane, AfterPane []RoomHit
 	Pane                  *TownCharacterView
-	Book                  bool
+	Book                  *TownBookView
 	HitScene, PaneBlocks  bool
 	HidePerson            bool
 	ViewInputs            bool

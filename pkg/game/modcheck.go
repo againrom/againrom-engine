@@ -6,6 +6,8 @@ import (
 
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/modui"
+	"againrom/pkg/ui"
 )
 
 // ModCheckLines is the report of the mods a run loaded: one line for the
@@ -49,5 +51,45 @@ func ModCheckLines(res modrt.Result) []string {
 	for _, w := range res.Warnings {
 		lines = append(lines, "warning: "+w)
 	}
+	words := map[int]string{}
+	for _, r := range res.Towns.Records {
+		if r.Off {
+			delete(words, r.Entry.ID)
+		} else if r.Entry.Key != "" {
+			words[r.Entry.ID] = r.Entry.Key
+		}
+	}
+	keys := map[string]bool{}
+	for _, word := range words {
+		keys[word] = true
+	}
+	for _, e := range res.Views {
+		if e.Place == "town" && e.At == nil {
+			lines = append(lines, fmt.Sprintf("warning: %s/%s: at 640x480, 800x600 and 1024x768 only Alt+M opens this town entry. Use at= to place a button.", e.Mod, e.Source))
+		}
+		if e.Town != "" && !keys[e.Town] && !shippedTownKey(e.Town) {
+			lines = append(lines, fmt.Sprintf("warning: %s/%s: unknown town %q", e.Mod, e.Source, e.Town))
+		}
+	}
 	return lines
+}
+
+func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
+	a := ui.NewApp("", nil, nil, nil)
+	f.setAppWords(a, f.textSelector())
+	a.SetTown(f.TownScreen())
+	return a, a.SetModScreens(nil, views...)
+}
+
+func (f *FrontEnd) CheckModPages(views []modui.Entry) ([]string, error) {
+	for _, e := range views {
+		if e.At != nil {
+			a, err := f.checkPageApp(views)
+			if err != nil {
+				return nil, err
+			}
+			return a.ModEntryWarnings(), nil
+		}
+	}
+	return nil, nil
 }

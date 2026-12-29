@@ -29,16 +29,16 @@ func TestShopNoWearDollTakesNoDrag(t *testing.T) {
 // BookOffset moves the open book and its cells together.
 func TestShopBookOffsetMovesTheBook(t *testing.T) {
 	l := FirstShopLayout()
-	v := ShopScreenView{Layout: &l, Book: true, Spells: []SpellEntry{{ID: 1}}}
-	first := bookCellRects(shopTableRegion, shopSpellColumns())[0]
-	if _, i, ok := shopSpellEntryAt(v, first.Min); !ok || i != 0 {
+	v := ShopScreenView{Layout: &l, TownBook: TownBook{Book: true, Spells: []SpellEntry{{ID: 1}}}}
+	first := bookCellRects(shopTableRegion, bookColumns)[0]
+	if _, i, ok := v.bookView().entryAt(first.Min); !ok || i != 0 {
 		t.Fatalf("first cell at %v = %d %v", first.Min, i, ok)
 	}
 	l.BookOffset = image.Pt(0, 2)
-	if _, i, ok := shopSpellEntryAt(v, first.Min.Add(image.Pt(0, 2))); !ok || i != 0 {
+	if _, i, ok := v.bookView().entryAt(first.Min.Add(image.Pt(0, 2))); !ok || i != 0 {
 		t.Fatalf("moved first cell = %d %v", i, ok)
 	}
-	if _, _, ok := shopSpellEntryAt(v, first.Min); ok {
+	if _, _, ok := v.bookView().entryAt(first.Min); ok {
 		t.Fatal("the cell's old top row still answers")
 	}
 }

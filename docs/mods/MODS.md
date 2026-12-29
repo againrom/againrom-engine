@@ -871,11 +871,10 @@ def tactics(v):
             ui.page(tr("Risk limits", "Пределы риска"),
                 ui.text(tr("The first game never aims at your own; risk is for the second.", "В первой игре по своим не бьет; риск нужен во второй.")),
                 ui.slider("risk"), ui.slider("loss"))),
-        ui.button("reset", tr("Reset", "Сброс")))
+        ui.button("reset", tr("Reset", "Сброс"), on_press=reset))
 
-def on_press(p):
-    if p.id == "reset":
-        return ui.reset()
+def reset(p):
+    ui.reset()
 
 ui.entry("book", title, tactics, hero = "mage", key = True)
 ```
@@ -1060,6 +1059,7 @@ at the top level or import them with `load("lib.star", "share")` from the
 same mod. Nested functions and lambdas are unavailable.
 Globals freeze after loading. Use signed 64-bit integers, `//` for division,
 strings, comparisons of simple values, loops and plain assignments.
+Use `==` and `!=` on units to compare their identity in any function.
 Lists and dictionaries can use one loop per comprehension. Use scalar
 keys and index one element at a time. Dictionaries keep insertion order.
 
@@ -1137,8 +1137,8 @@ Copy, cut and paste keep tab indentation.
 **Check** runs the script loader of `-check` with the draft manifest, settings and
 scripts, required mods and default settings. Only modules reached from the entry
 run. Click an error in this mod to edit its line. Errors in required mods
-stay in the report. **Preview** shows the next declared
-window each time. It uses seven kills and a sample hero for windows that request
+stay in the report. **Preview** cycles through windows, town squares and rooms.
+It names rows cut off by a panel. It uses seven kills and a sample hero for windows that request
 one. The picture accepts no input and writes nothing. Both reports say when
 they use script text that differs from disk.
 
@@ -1158,11 +1158,13 @@ Put this in `main.star` with `api = 2` in the manifest. Both games show
 a button by the command panel. A shared button opens a scrolling list in
 mod order, then by function name. Reuse a mission window in town with
 `ui.entry("town", "Hunt", hunt)`. Give each window at one place its own
-named function. Use `tr("Hunt", "Охота")` wherever a label is expected.
+named function except for town variants below. Functions can appear in any order in a file, but a constant must precede the line
+that reads it while the file loads. A function with a computed default becomes
+available at its definition. Use `tr("Hunt", "Охота")` wherever a label is expected.
 
 | Call at the top level of the main file | Effect |
 |---|---|
-| `ui.entry(place, caption, fill, hero=None, key=False)` | Offer a window. The name of the fill function identifies the entry. |
+| `ui.entry(place, caption, fill, hero=None, key=False, tip=None)` | Offer a window. The name of the fill function identifies the entry. |
 | [`ui.float_text(unit, part, ...)`](#rising-text-with-uifloat_text) | Draw rising text above a unit during a mission event. |
 | `ui.hud(fill)` | Offer one line on the map. Return text, a value, a progress bar or `None` to leave it blank. |
 
@@ -1174,18 +1176,21 @@ named function. Use `tr("Hunt", "Охота")` wherever a label is expected.
 | `"panel"` | Beside the command panel |
 | `"hero"` | Beside the selected hero's card |
 | `"inventory"`, `"book"` | Above the open strips |
-| `"town"` | Town square in either game |
+| `"town"` | Square in either game. A free `at=` position puts a button on the square at every size. With `at=` omitted or the spot occupied, only Alt+M opens the entry at 640×480, 800×600 and 1024×768. |
 | `"shop"` | Shop in either game |
 | `"tavern"` | Tavern or inn, including an inn on a mission map |
 | `"school"` | School in the first game |
 | `"world"` | World map in either game |
 
-In the last five places, press Alt+M or use the button beside the lower
-right corner of the picture. A long caption becomes Mods with no tooltip.
-If the margin is too narrow, as at 640×480, 800×600 and 1024×768, there
-is no button. Alt+M opens the Mods list for that place. Only on the square
-can you also reach these entries through the town menu. In the other four
-places Escape takes you back. On the world map, pressing Alt before M
+Each entry appears only at the named place. Only `"game"` adds a script row
+to the in-game menu, in town or on a mission. For both the square and the menu,
+register the same window twice, with `"town"` and `"game"`. Over a town
+both windows read the same town data. `v.place` names the entry used.
+
+In the last five places, Alt+M opens the entries for that place.
+A button beside the lower right corner also opens them where the margin
+allows. On the square it offers only entries without a free `at=`.
+A long side caption becomes Mods on a plain button or frame. On the world map, pressing Alt before M
 will neither start a mission nor start or skip a journey.
 The [practice](examples/practice/) button shows both training percentages.
 
@@ -1194,7 +1199,7 @@ Keys. It starts unassigned. Taking a key moves it from its previous
 action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
 
-In town and on the world map, `hero="any"`, `"fighter"` or `"mage"`
+In ordinary windows in town and on the world map, `hero="any"`, `"fighter"` or `"mage"`
 binds the starting hero. The hero, items and book are read-only.
 Changes to live settings take effect immediately and travel with the
 campaign save into the next mission. A shop or inn on a mission map uses
@@ -1203,7 +1208,7 @@ can change shared settings there. A network wait hides the window and
 blocks entry. When play resumes in the same room, the window returns with
 the text you typed. Leaving closes it.
 
-The hero is fixed in these places. If the hero does not match the filter,
+The hero is fixed in these ordinary windows. If the hero does not match the filter,
 the game says which hero the window requires. Weapon set rows are hidden
 and `ui.swap()` and `ui.take()` do nothing, including in shops and inns
 on a mission map.
@@ -1221,7 +1226,7 @@ individual lines for this run. The lines take no clicks.
 | `v.place` | Entry place, or `"hud"` for a map line |
 | `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value in the mission or campaign. The main menu uses defaults for live values. A hero's setting is `None` while `v.hero` is |
 | `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
-| `v.hero` | Bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
+| `v.hero` | Hero in the pane of a room, otherwise the bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
 | `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero, or the committed text of a `ui.field` |
 | `v.items` | What the bound hero wears, in slot order, then his pack in its order. Read `name`, `count` (the sum for money) and `worn` (slot number, `0` in the pack). Empty without a hero |
 | `v.book` | The spells he knows, in the book's order. Read `id` and `name`. Empty without a hero |
@@ -1235,6 +1240,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
 | `ui.picture(ui.art("2.3"))` | The picture of entry 3 in document register 2 of this mod, fitted to the row |
 | `ui.list("choice", ["One", "Two"])` | Select locally. Enter or double-click sends a press. |
+| `ui.list("skill", [(s.name, s.level) for s in v.hero.skills])` | A pair puts text on the left and a value (text or integer) on the right. Only lists take pairs. `rows=5` shows five rows at once, 1 to 12, 4 without it. |
 | `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
 | `ui.check("show")` | Check box of a live `bool` setting |
 | `ui.slider("credit")` | Slider of a live `int` setting |
@@ -1245,25 +1251,44 @@ individual lines for this run. The lines take no clicks.
 | `ui.item(v.items[0])` | The cell of an item with its count and its game hint |
 | `ui.spell(v.book[0])` | The book icon of a spell with its hint |
 | `ui.hero(v.hero)` | The portrait of the bound hero, as his card shows it, no higher than the window body |
-| `ui.button("done", "Done")` | Send a press when released inside, or with Enter |
-| `ui.tip(ui.button("done", "Done"), "Return to play")` | Attach a hint to any child, on hover or keyboard focus |
+| `ui.button("done", "Done", style="frame", on_press=ui.close)` | Send a press when released inside, or with Enter. See the styles under [A room in a town](#a-room-in-a-town). |
+| `ui.button("done", "Done", tip="Return to play", on_press=ui.close)` | Any child or entry takes `tip=`, text or `tr` of 1–256 characters. Use one hint per element. A child can override its row. A cut caption comes before the hint. |
+| `ui.tip(ui.button("done", "Done", on_press=ui.close), "Return to play")` | Attach a hint to any child, on hover or keyboard focus |
 | `ui.kit(1)`, `ui.kit(2)` | The row of a [weapon set](#two-weapon-sets-with-on_weapone) of `v.hero` |
 
-Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
-`p.view` and `p.index` (list position starting at zero, otherwise
-`None`). Return one of these:
+A click or arrow key in a list updates `v.local.get("skill", 0)` for the
+list above and calls `fill` in the same step. A command can use that index
+for its price. The selection stays through a command or a change of hero.
+If the index is past the end, the last row becomes active.
 
-| Return | Result |
+Set the handler on the control, as in `ui.button("learn", "Learn", on_press=train)`
+or `ui.list("skill", names, on_press=train)`. Give the name of a function taking
+one required argument, without parentheses. Use `on_press=ui.close` to leave.
+An explicit `None` is invalid. The same rule applies to room commands.
+
+Define a common `on_press(p)` for the remaining controls if needed. Only one
+handler runs per press. Every button needs one. A list without a handler just
+changes the selection. Read `p.id`, `p.view`, `p.hero` (the same as `p.view.hero`)
+and `p.index` (list position starting at zero, otherwise `None`).
+
+Call any of these in a handler. An optional `return` before a call
+ends the function and runs the command once. With no `open` or `close` the page stays open.
+
+| Call | Result |
 |---|---|
-| `None` | Stay |
 | `ui.close()` | Leave |
 | `ui.open(other_fill)` | Replace the page with another entry at the same place in this mod |
 | `ui.set("mode", "on")` | Change one live setting of this mod |
 | `ui.reset()` | Return this mod's hero settings to their defaults on a page with a hero, else the shared ones |
 | `ui.swap()` | Take the [weapon set](#two-weapon-sets-with-on_weapone) the hero does not hold |
 | `ui.take(1)`, `ui.take(2)` | Take that set |
+| `ui.message(text)` | Show a message |
 
-`ui.window`, `ui.row` and `ui.page` also take a list of rows in the
+The game applies the changes in call order, then follows the last `ui.close`
+or `ui.open`, then shows messages. An error stops the function at its line and
+closes the page. Calls above that line still count. The limit is 64 calls per press, including messages.
+
+`ui.window`, `ui.panel`, `ui.row` and `ui.page` also take a list of rows in the
 place of a row and skip `None`, so a comprehension makes a grid:
 `ui.row([ui.item(i) for i in v.items])`. There is no `*list`.
 `item`, `spell` and `hero` accept only what `v.items`, `v.book` and
@@ -1287,7 +1312,7 @@ the latest text in `p.view.local`. An invalid number stays in focus with
 the allowed range shown until the player corrects or cancels the edit.
 
 A check box or slider takes its caption, bounds and `id` from the
-setting, so use each once per window. A hero's setting needs an entry
+setting, so use each once per window. In a window a hero's setting needs an entry
 with `hero`. In a mission these controls, `ui.set` and `ui.reset` send the same change
 as the page of settings: it waits with `...` for the next step of the
 game, only the host changes a shared value, and a setting with
@@ -1296,19 +1321,78 @@ An order the game cannot apply when
 its step comes leaves the old value and says so.
 A map button adds no pause. A window opened in a menu keeps its pause.
 A dialogue or an outcome hides a window on the map and gives it back
-afterwards, unless the mission or the hero is gone. A map button with no
-room on the screen is listed under Mods in the in-game menu. On the mission
+afterwards, unless the mission or the hero is gone. A map button appears only
+when it fits. On the mission
 map, hover over a shortened Mods button to read the full caption.
 
 The game calls the fill function on opening, after local changes and
-once per tick if the visible values change. Use at most 16 entries per
-mod, 64 controls per window including tab pages, 256 item and spell
+on mission ticks when visible values change. Use at most 16 entries per
+mod, 64 controls per window or room including tab pages, 256 item and spell
 cells, 256 labels per list,
 256 characters per label and unique control IDs of 1 to 64 bytes.
 Pictures come from the mod's document registers in file order, up to
 1024 pixels per side and 4,194,304 pixels in total. A fill or press
 gets 32,768 steps, a line 2,048. A bad page closes with a message.
 A broken line disappears.
+
+### A room in a town
+
+Return a room from a square entry to show the party beside your own panels.
+[Trainer](examples/trainer/) shows skills and prices. Its buttons only show messages.
+
+```python
+def room(v):
+    return ui.room(ui.panel((16, 10), (432, 120),
+                            ui.value("Gold", v.gold), ui.button("hello", "Hello", on_press=greet)))
+
+def greet(p):
+    ui.message("Welcome!")
+
+ui.entry("town", "Trainer", room, at=(290, 40), town="kaarg")
+```
+
+| Call | Effect |
+|---|---|
+| `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, style="button")` | All squares by default. `at=(x,y)` puts the button on the picture. Omit it for the side button. |
+| `ui.room(*panels, commands=[], background=None, pack=False, book=False)` | Up to 8 panels and 4 command buttons. Black field or a 464×480 `ui.art` picture. |
+| `ui.panel(at, size, *rows, tip=None)` | Two pairs of integers. At least 108×108 inside the field. Window rows start 20 pixels inside the frame and do not scroll. |
+| `ui.button(id, label, line=None, tip=None, style="frame", on_press=train)` | Text or integer. `line` goes below the label. Use unique IDs across panels and commands, up to 64 controls. |
+| `ui.message(text)` | Show a message. |
+
+Use the town word from the Towns page, for example `kaarg`, `plagat` or `druids`.
+For the same fill, the matching town wins over the general entry.
+An unknown word matches nothing. The button must fit inside 640×480.
+Over a door, person or earlier button it moves to the side. Alt+M still opens it.
+
+| `style=` on `ui.entry("town", ...)` and `ui.button` | Appearance |
+|---|---|
+| `"button"` | Filled button, the default on the square. There it is 36 pixels high and 80–160 wide by caption. |
+| `"frame"` | Outline and caption, with no shade underneath. The default in windows and panels. |
+| `"plate"` | Carved town plate with the command font. The caption turns yellow on hover and sinks one pixel on press. Without the picture the game uses `"button"`. |
+
+The plate keeps its height. On the square its width runs from 80 pixels
+to the full plate width (122–130, depending on the picture). Each line has 16 pixels less
+for text. The hint shows the full text of a cut line.
+Panel buttons keep their layout. Allow extra height for a plate.
+In `commands=` the original town plates remain unless a button specifies `style=`.
+
+Arrows change `v.hero`. As in the shop, the room skips hired soldiers.
+`hero=None` or `"any"` includes all other members,
+`"fighter"` or `"mage"` filters them. Read `v.gold` and the hero's `max_mana`,
+`mage`, `stats` (`id`, `name`, `value`, `limit`) and `skills` (`id`, `name`,
+`level`, `limit`, `school_price` for the next lesson at the school rate from the first game).
+
+I or the bag opens the pack, B or the pane corner the book. Both are for viewing.
+Escape or right click closes the top layer first. With fewer than four commands
+the game adds Exit. A button can also call `ui.close()`.
+
+Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press.
+The game can call `fill` twice on opening. It first tries a window.
+Use `-check` for calls through helpers,
+double hints, unknown towns and button placement. Use Preview to see clipping.
+In a [headless run](#headless-runs), use `frame` on the square, `activate`
+with target `mod:trainer/room`, then `frame`, then `activate` with target
+`heal`. Read `message` in the state.
 
 ### Count monsters
 
@@ -5031,6 +5115,7 @@ off with `off = true`. The second game's catalog takes no `[[town]]` or
 | key | value |
 |---|---|
 | `id` | required; the town ID, 1 or more; one table per ID in a file |
+| `key` | optional word for `town=`, 1–32 lowercase ASCII letters, digits or underscores. Use a fresh word for a new town. Shipped towns keep their words. |
 | `description` | an installed description (`rom1`), or a `.json` file inside the mod read by the game's one town description decoder |
 | `hooks` | `"chapters"`; any other value is refused |
 | `offers` | `"chapter-keys"`; any other value is refused |
@@ -6145,7 +6230,7 @@ The first game's dump contains these files.
 | file | what it holds |
 |---|---|
 | `mod.toml` | the manifest: `id` (the folder's name), a title, version `1.0.0`, `applies-to` naming the install it was taken from; no `entry` key is written |
-| `data/towns.toml` | every town of the install as a `[[town]]` table with every key of the Towns section: `id`, `description`, `hooks`, `offers`, `map-point`, `name`, `opens-after`, `missions`, `cite`, and `off = false`; on the first game, then every tavern row of the scenario as a `[[tavern]]` table: `town`, `chapter`, `npc`, `mission` and `off = false` |
+| `data/towns.toml` | every town of the install as a `[[town]]` table with every key of the Towns section: `id`, `key`, `description`, `hooks`, `offers`, `map-point`, `name`, `opens-after`, `missions`, `cite`, and `off = false`; on the first game, then every tavern row of the scenario as a `[[tavern]]` table: `town`, `chapter`, `npc`, `mission` and `off = false` |
 
 Values are the game's own. `description` names the installed description
 (`rom1`) and `map-point` the world-map object (`{ object = 1 }`); no picture
@@ -6276,7 +6361,7 @@ a command does not take is refused. Commands of the front-end stage:
 | command | keys | what it does |
 |---|---|---|
 | `load` | `target` | opens the LOAD list and loads the row `target` names; refused when the game does not open |
-| `activate` | `target` | presses the control `target` names on the screen shown; `select_control` is the same |
+| `activate` | `target`, optional `action` | Press the named control. Use `action` set to `"room"` for the built-in controls below. `select_control` works the same way. |
 | `open_menu` | `target` | `game` opens the game menu from the map or a town; `load` opens the LOAD list |
 | `key` | `key`, `ticks` | presses a key; from version 11 `ticks` holds an arrow key that many ticks |
 | `pointer` | `action`, `at` | one edge of a mouse gesture at a place the game's own hit test finds |
@@ -6306,6 +6391,14 @@ the rows on the screen. Every text a run prints is UTF-8 on every install, and
 `target` takes the text as a capture or a refusal lists it. Two controls with
 one text, also buttons, movies and a mod's menu entries, are refused as
 ambiguous.
+
+On a square use `activate` with `mod:mod_id/fill_name` to open a matching
+entry. On a mod page use the button ID as `target`. Capture or assert
+`message` for the resulting text.
+
+For the room's own controls use `{"command":"activate","action":"room","target":"next"}`.
+The targets are `next`, `previous`, `character`, `book` and `pack`.
+Omit `action` to press a mod button even if its ID is `next`.
 
 `target` of `activate` elsewhere:
 

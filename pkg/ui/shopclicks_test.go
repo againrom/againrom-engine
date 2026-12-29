@@ -23,7 +23,7 @@ func TestShopCellClicksActOnTheDoubleClickOrWithShift(t *testing.T) {
 	cells := []struct {
 		kind ShopControlKind
 		rect func(int) image.Rectangle
-	}{{ShopControlPackCell, ShopPackCellRect}, {ShopControlTableCell, ShopTableCellRect}}
+	}{{ShopControlPackCell, firstShopLayout.PackCellRect}, {ShopControlTableCell, ShopTableCellRect}}
 	const soon, late = 100 * time.Millisecond, time.Second
 	far := image.Pt(TapSlop, TapSlop)
 	for _, cell := range cells {

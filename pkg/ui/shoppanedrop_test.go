@@ -27,7 +27,7 @@ var shopPaneOrigins = []struct {
 	at     image.Point
 	origin ShopControl
 }{
-	{"pack", ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), ShopControl{Kind: ShopControlPackCell, Index: 1}},
+	{"pack", firstShopLayout.PackCellRect(1).Min.Add(image.Pt(4, 4)), ShopControl{Kind: ShopControlPackCell, Index: 1}},
 	{"shelf", ShopShelfCellRect(0).Min.Add(image.Pt(4, 4)), ShopControl{Kind: ShopControlShelfCell, Index: 0}},
 	{"table", ShopTableCellRect(0).Min.Add(image.Pt(4, 4)), ShopControl{Kind: ShopControlTableCell, Index: 0}},
 }

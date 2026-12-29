@@ -150,6 +150,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	firstOf := map[string]mod.Source{}
 	patches := make([]mod.Patch[int, town.Entry], 0, len(d.Records))
 	pictures := map[string]image.Image{}
+	keys := map[string]int{}
 	for _, r := range d.Records {
 		// A first-game town is a chapter town; the catalog's other hook
 		// set and offer source would add a town that never shows.
@@ -157,6 +158,16 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		for _, field := range r.Fields {
 			at := mod.Source{Mod: r.Mod, File: r.File, Line: field.Line}
 			switch {
+			case field.Name == "key":
+				key := r.Entry.Key
+				original, shipped := base.catalog.Town(r.Entry.ID)
+				if !mod.ValidTownKey(key) || shipped && original.Key != key || !shipped && shippedTownKey(key) {
+					return nil, nil, at.Errorf("town %d cannot take key %q", r.Entry.ID, key)
+				}
+				if id, taken := keys[key]; taken && id != r.Entry.ID {
+					return nil, nil, at.Errorf("town key %q already belongs to town %d", key, id)
+				}
+				keys[key] = r.Entry.ID
 			case field.Name == "hooks" && r.Entry.Hooks != townHooksChapters:
 				return nil, nil, at.Errorf("town %d takes hooks %q; a first-game town takes hooks = %q", r.Entry.ID, r.Entry.Hooks, townHooksChapters)
 			case field.Name == "offers" && r.Entry.Offers != townOffersChapterKeys:
@@ -481,4 +492,15 @@ func (in modTownInstall) check(d *town.Description) error {
 		}
 	}
 	return nil
+}
+
+func shippedTownKey(key string) bool {
+	for _, book := range townBooks {
+		for _, e := range book.catalog.Towns {
+			if e.Key == key {
+				return true
+			}
+		}
+	}
+	return false
 }

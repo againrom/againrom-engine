@@ -203,7 +203,7 @@ func TestPageKeyAtTheReleaseMovesTheThingPickedUp(t *testing.T) {
 func TestTheApplicationDragsFromPackToAnUnwornDollArea(t *testing.T) {
 	a, town := shopDragTestApp(t)
 	now := time.Unix(1_700_000_000, 0)
-	packPoint := ShopPackCellRect(1).Min.Add(image.Pt(4, 4))
+	packPoint := firstShopLayout.PackCellRect(1).Min.Add(image.Pt(4, 4))
 	bareDollPoint := shopFigureRect.Min.Add(image.Pt(50, 50)) // shopTestMask's own unmarked ground
 
 	a.step(appInput{CursorX: packPoint.X, CursorY: packPoint.Y, PrimaryPressed: true}, now)

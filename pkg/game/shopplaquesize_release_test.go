@@ -279,7 +279,7 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 			case "table":
 				cell, rects[i] = view.Table[c.index], ui.ShopTableCellRect(c.index)
 			case "pack":
-				cell, rects[i] = view.Pack[c.index], ui.ShopPackCellRect(c.index)
+				cell, rects[i] = view.Pack[c.index], ui.FirstShopLayout().PackCellRect(c.index)
 			}
 			if !cell.Occupied() || cell.Money || cell.Count != 1 || cell.Star || cell.Mine != c.mine || cell.Price != c.figure() || cell.PlaquePrice != c.stored {
 				t.Fatalf("%s: %s cell %d: occupied %v money %v count %d star %v mine %v prints %d chosen from %d; want an occupied cell of one, no star, mine %v, printing %d chosen from %d",

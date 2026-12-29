@@ -351,7 +351,7 @@ func TestShopWheelDuringDragKeepsSourceAliasAndOmitsOnlyItsAbsoluteRecord(t *tes
 		if !a.flow.showTown("") {
 			t.Fatal("showTown refused the scrolling pack fixture")
 		}
-		press := ShopPackCellRect(1).Min.Add(image.Pt(4, 4))
+		press := firstShopLayout.PackCellRect(1).Min.Add(image.Pt(4, 4))
 
 		a.step(appInput{CursorX: press.X, CursorY: press.Y, PrimaryPressed: true}, now)
 		a.step(appInput{CursorX: press.X, CursorY: press.Y, WheelY: -1}, now)

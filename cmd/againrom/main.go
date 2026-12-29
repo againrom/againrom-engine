@@ -1019,6 +1019,18 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 		broken := false
 		if len(mods) > 0 {
+			for _, issue := range modRun.PageErrors {
+				fmt.Fprintln(stderr, "againrom: error:", issue)
+				broken = true
+			}
+			warnings, err := front.CheckModPages(modRun.Views)
+			if err != nil {
+				fmt.Fprintln(stderr, "againrom: error:", err)
+				broken = true
+			}
+			for _, msg := range warnings {
+				fmt.Fprintln(stderr, "againrom: warning:", msg)
+			}
 			for _, l := range modLines(modRun) {
 				if strings.HasPrefix(l, "againrom: warning:") {
 					fmt.Fprintln(stderr, l)
@@ -1088,6 +1100,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			fmt.Fprintln(stderr, "againrom:", err)
 			return 2
 		}
+		for _, msg := range app.ModEntryWarnings() {
+			fmt.Fprintln(stderr, "againrom:", msg)
+		}
 		if err := game.RunHeadlessScenario(front, app, scenario, stdout, stderr); err != nil {
 			fmt.Fprintln(stderr, "againrom: headless:", err)
 			return 1
@@ -1117,6 +1132,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	app.SetCursorInWindow(o.cursorInWindow)
 	if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine), modRun.Views...); err != nil {
 		return fail(2, err)
+	}
+	for _, msg := range app.ModEntryWarnings() {
+		fmt.Fprintln(stderr, "againrom:", msg)
 	}
 	if profile.Saves.Dir != "" {
 		fmt.Fprintln(stderr, "againrom: saves in", profile.Saves.Dir)

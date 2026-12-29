@@ -181,6 +181,9 @@ func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.
 		l.script.files = append(l.script.files, mod.ScriptFile{Path: rel, Source: src})
 		env = eventEnv
 	}
+	if err := moveDefinitions(f); err != nil {
+		return nil, err
+	}
 	guardRepeats(reflect.ValueOf(f), l.script)
 	prog, err := starlark.FileProgram(f, env.Has)
 	if err != nil {
@@ -189,6 +192,66 @@ func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.
 	globals, err := prog.Init(t, env)
 	globals.Freeze()
 	return globals, err
+}
+
+func literalDefault(x syntax.Expr) bool {
+	switch v := x.(type) {
+	case *syntax.Literal:
+		return v.Token == syntax.INT || v.Token == syntax.FLOAT || v.Token == syntax.STRING
+	case *syntax.Ident:
+		return v.Name == "None" || v.Name == "True" || v.Name == "False"
+	case *syntax.UnaryExpr:
+		n, ok := v.X.(*syntax.Literal)
+		return v.Op == syntax.MINUS && ok && (n.Token == syntax.INT || n.Token == syntax.FLOAT)
+	}
+	return false
+}
+
+func movableDefinition(d *syntax.DefStmt) bool {
+	for _, p := range d.Params {
+		if arg, ok := p.(*syntax.BinaryExpr); ok && arg.Op == syntax.EQ && !literalDefault(arg.Y) {
+			return false
+		}
+	}
+	return true
+}
+
+// Keep the file docstring and leading loads ahead of the functions.
+func moveDefinitions(f *syntax.File) error {
+	start := 0
+	for i, stmt := range f.Stmts {
+		if i == 0 {
+			if expr, ok := stmt.(*syntax.ExprStmt); ok {
+				if text, ok := expr.X.(*syntax.Literal); ok && text.Token == syntax.STRING {
+					start++
+					continue
+				}
+			}
+		}
+		if _, ok := stmt.(*syntax.LoadStmt); !ok {
+			break
+		}
+		start++
+	}
+	first := map[string]syntax.Position{}
+	var defs, body []syntax.Stmt
+	for _, stmt := range f.Stmts[start:] {
+		if d, ok := stmt.(*syntax.DefStmt); ok {
+			name := d.Name.Name
+			if prev, seen := first[name]; seen {
+				return syntax.Error{Pos: d.Name.NamePos, Msg: fmt.Sprintf("function %s already defined at %s:%d", name, prev.Filename(), prev.Line)}
+			}
+			first[name] = d.Name.NamePos
+			if movableDefinition(d) {
+				defs = append(defs, d)
+				continue
+			}
+		}
+		body = append(body, stmt)
+	}
+	copy(f.Stmts[start:], defs)
+	copy(f.Stmts[start+len(defs):], body)
+	return nil
 }
 
 var exprType = reflect.TypeFor[syntax.Expr]()

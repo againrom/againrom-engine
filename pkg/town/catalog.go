@@ -38,6 +38,7 @@ const maxTavernValue = 1<<16 - 1
 // the offer source and the map point are names the campaign resolves, never
 // code.
 type Entry struct {
+	Key string `json:"key,omitempty"`
 	// ID is the town's identifier, unique within the catalog and positive;
 	// it is the key of the town's state and of the place "town ID".
 	ID int `json:"id"`

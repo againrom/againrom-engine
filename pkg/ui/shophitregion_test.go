@@ -28,7 +28,7 @@ func TestShopWantRegionHoldsEveryHit(t *testing.T) {
 	}
 	for _, book := range []bool{false} {
 		for _, stats := range []bool{!book} {
-			view := ShopScreenView{Book: book, SlotMask: mask, OrdinaryDollMask: mask}
+			view := ShopScreenView{TownBook: TownBook{Book: book}, SlotMask: mask, OrdinaryDollMask: mask}
 			view.Character.Statistics = stats
 			for _, pr := range probes {
 				full := shopHitPixels(view, pr.want, pr.grid, pr.dollSlot, frame)

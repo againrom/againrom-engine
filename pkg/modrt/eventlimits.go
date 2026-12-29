@@ -17,6 +17,7 @@ import (
 
 type scriptLimits struct {
 	pages        []registration
+	draw         drawChecks
 	depth, bytes int
 	decl         []mod.Setting
 	files        []mod.ScriptFile
@@ -32,7 +33,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range pageCalls {
 		fields[name] = true
 	}
-	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "name", "count", "worn"} {
+	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "gold", "max_mana", "mage", "stats", "skills", "limit", "level", "school_price", "name", "count", "worn"} {
 		fields[name] = true
 	}
 	for _, name := range FieldNames() {
@@ -211,6 +212,9 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		}
 		return err == nil
 	})
+	if err == nil {
+		err = l.draw.read(f)
+	}
 	return err
 }
 
@@ -220,6 +224,9 @@ func (l *scriptLimits) guard(x syntax.Expr) syntax.Expr {
 	at := syntax.Start(x)
 	call := func(name string, args ...syntax.Expr) syntax.Expr {
 		return &syntax.CallExpr{Fn: &syntax.Ident{Name: name, NamePos: at}, Lparen: at, Args: args, Rparen: at}
+	}
+	if l.draw.invalidPress[x] {
+		return call("fail", &syntax.Literal{Token: syntax.STRING, TokenPos: at, Raw: strconv.Quote(badPress), Value: badPress})
 	}
 	items := func(list []syntax.Expr) {
 		for i, a := range list {
@@ -309,6 +316,13 @@ var eventEnv = func() starlark.StringDict {
 				if (op == syntax.EQL || op == syntax.NEQ) && (a[0] == starlark.None || a[1] == starlark.None) {
 					return starlark.Bool((a[0] == starlark.None && a[1] == starlark.None) == (op == syntax.EQL)), nil
 				}
+				if op == syntax.EQL || op == syntax.NEQ {
+					left, lok := a[0].(*unitRecord)
+					right, rok := a[1].(*unitRecord)
+					if lok && rok {
+						return starlark.Bool((left.unit.ID == right.unit.ID) == (op == syntax.EQL)), nil
+					}
+				}
 				if !scalar(a[0]) || !scalar(a[1]) {
 					return nil, errors.New("compare scalar values")
 				}
@@ -353,7 +367,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 	case "@field":
 		switch obj := a[0].(type) {
 		case *starlark.Dict:
-			if t.Local("view") != nil && a[1] == starlark.String("get") {
+			if a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
 		case *starlarkstruct.Struct, *unitRecord, *castEvent, *gameValue, *dataValue, *rulesValue, *gearValue:

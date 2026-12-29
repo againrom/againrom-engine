@@ -76,13 +76,13 @@ func unpricedTestView(font *text.Font) (ShopScreenView, []unpricedTestCell) {
 	v.Table[4] = ShopCell{Back: ShopBackEmpty}
 	cells = append(cells, unpricedTestCell{"table", ShopTableCellRect(4), false, 0, ""})
 	v.Pack[0] = ShopCell{Money: true, Count: 1} // one coin prints no quantity (SHOP-106)
-	cells = append(cells, unpricedTestCell{"pack", ShopPackCellRect(0), true, 0, ""})
+	cells = append(cells, unpricedTestCell{"pack", firstShopLayout.PackCellRect(0), true, 0, ""})
 	for i, c := range []struct {
 		stored, price int32
 		text          string
 	}{{0, 0, "0"}, {-1, -1, "-1"}, {-1250, -624, "-624"}, {1250, 625, "625"}} {
 		v.Pack[i+1] = ShopCell{Back: ShopBackItem, Count: 1, Price: c.price, PlaquePrice: c.stored, Mine: true}
-		cells = append(cells, unpricedTestCell{"pack", ShopPackCellRect(i + 1), true, c.stored, c.text})
+		cells = append(cells, unpricedTestCell{"pack", firstShopLayout.PackCellRect(i + 1), true, c.stored, c.text})
 	}
 	return v, cells
 }

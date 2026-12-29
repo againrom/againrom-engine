@@ -42,7 +42,7 @@ func secondShopOpen(t *townScreen, _ string) {
 	c.shop.shelveGoods()
 	t.shopChosen, t.shopShelf = c.shop.category, ShopShelf(c.shop.category)
 	t.shelfBase, t.tableBase, t.shopMember = 0, 0, 0
-	t.packBase = t.packPlace()
+	t.packBase = t.packPlace(t.shopPartyMember(t.shopMemberIndex()))
 }
 
 // leaveSecondShop ends the deal on leaving the room: the units on the table

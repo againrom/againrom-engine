@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"image/draw"
 	"strings"
 
 	"againrom/pkg/modui"
@@ -12,6 +11,7 @@ import (
 )
 
 type settingsPage struct {
+	room       *roomForm
 	rows       func(*App) []settingsControl
 	focus      *Picker
 	backdrop   bool
@@ -129,6 +129,7 @@ const settingsBarInset = 10
 // are built with menuText or menuWord. literal is no part of this: it only
 // turns off the accelerator mark.
 type settingsControl struct {
+	surface                      TownSurfaceControl
 	progress                     *modui.Row
 	tabHints                     []string
 	commit                       func()
@@ -139,6 +140,7 @@ type settingsControl struct {
 	tabs                         tabStrip
 	drop                         *dropdown
 
+	push    *pushButton
 	kind    settingsKind
 	rect    image.Rectangle
 	label   string
@@ -236,16 +238,23 @@ func (f *flow) settingsPage() (settingsPage, bool) {
 func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	f := a.flow
 	g := p.dialog
-	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	fr := f.menuPlacement().frame(g.frame(f.menuArt))
-	if p.backdrop {
-		f.menuPlacement().backdrop.paint(a, dst)
-		fr.Body = false
-		if fr.Spec.rect() != g.Rectangle {
-			fr.Spec = windowFrame(g.Body(), f.menuArt)
+	var dst *image.RGBA
+	pointer, pointerOK := a.pointerFrame()
+	m := p.layout(a)
+	if p.room != nil {
+		dst = p.room.picture(a, m, pointer, pointerOK)
+	} else {
+		dst = image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
+		fr := f.menuPlacement().frame(g.frame(f.menuArt))
+		if p.backdrop {
+			f.menuPlacement().backdrop.paint(a, dst)
+			fr.Body = false
+			if fr.Spec.rect() != g.Rectangle {
+				fr.Spec = windowFrame(g.Body(), f.menuArt)
+			}
 		}
+		drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{fr}})
 	}
-	drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{fr}})
 	font := f.menuFont
 	if p.title != "" && font == nil {
 		debugtext.Draw(dst, p.title, g.Min.X+(p.titleSpan-len(p.title)*debugtext.CellWidth)/2, g.Min.Y+20)
@@ -254,14 +263,19 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 		title := gameMenuLabelText(p.title)
 		font.Draw(dst, title, g.Min.X+(p.titleSpan-font.Advance(title))/2, g.Min.Y+20, gameMenuText)
 	}
-	pointer, pointerOK := a.pointerFrame()
-	m := p.layout(a)
 	popup := -1
 	// Controls of a scrolling body are drawn on a copy, and only the body is
 	// taken back from it.
 	var cut *image.RGBA
 	var view image.Rectangle
 	for i, c := range m.controls {
+		if p.room != nil && cut != nil && c.view != view {
+			drawPicture(dst, cut, cut.Bounds().Min, view, pictureSrc)
+			cut = nil
+		}
+		if c.surface.Kind != TownSurfaceControlNone {
+			continue
+		}
 		if c.drop != nil && c.drop.Open {
 			popup = i
 			continue
@@ -273,7 +287,7 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 			}
 			if cut == nil {
 				cut, view = image.NewRGBA(dst.Bounds()), c.view
-				copy(cut.Pix, dst.Pix)
+				drawPicture(cut, dst, dst.Bounds().Min, view, pictureSrc)
 			}
 			_, on := (controlLayout{{rect: c.view}}).under(pointer)
 			into, over = cut, pointerOK && on
@@ -281,18 +295,41 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 		a.drawSettingsControl(into, c, i, m.focus != nil && i == m.focus.Selection() && !c.quiet, pointer, over)
 	}
 	if cut != nil {
-		draw.Draw(dst, view, cut, view.Min, draw.Src)
+		drawPicture(dst, cut, cut.Bounds().Min, view, pictureSrc)
 	}
 	if p.scroll != nil {
 		if owner, ok := p.scroll(a); ok {
 			drawVScrollBar(dst, a.media.scroll, owner.Bar.withPointer(pointer, pointerOK))
 		}
 	}
+	if p.room != nil {
+		p.room.overlays(a, dst, pointer, pointerOK)
+		if p.focusHint && m.focus != nil {
+			if i := m.focus.Selection(); i >= 0 && i < len(m.controls) && m.controls[i].surface.Kind != TownSurfaceControlNone {
+				drawFrame(dst, frameSpec{Kind: frameOutline, Rect: m.controls[i].rect, Border: loadSelectedText})
+			}
+		}
+		if font != nil {
+			p.notice = townSurfaceMessageRect()
+			if p.room.pack != nil {
+				p.notice = p.notice.Add(image.Pt(0, -p.room.pack.Layout.Pack.Dy()))
+			}
+			if b := p.room.view.BookView; b != nil {
+				p.notice = p.notice.Add(image.Pt(0, b.Hit.Min.Y-p.notice.Max.Y))
+			}
+		}
+	}
 	if !p.notice.Empty() {
 		note := f.msg
 		if at := m.focus; note == "" && p.focusHint && at != nil && at.Selection() >= 0 && at.Selection() < len(m.controls) {
 			c := m.controls[at.Selection()]
-			if note = c.hint; len(c.tip) > 0 {
+			note = c.hint
+			if c.kind == settingsList && c.list != nil && (c.openOnRelease || c.hint != "") {
+				if n, ok := c.list.Choose(); ok {
+					note = f.modListHint(c, n)
+				}
+			}
+			if len(c.tip) > 0 {
 				note = strings.Join(c.tip, "  ")
 			}
 			note = strings.ReplaceAll(note, "#", " ")
@@ -301,7 +338,15 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 			if i == 2 {
 				break
 			}
-			font.Draw(dst, string(line), p.notice.Min.X, p.notice.Min.Y+i*(font.Height()+1), gameMenuText)
+			at := p.notice.Min.Add(image.Pt(0, i*(font.Height()+1)))
+			if p.room != nil {
+				w, h := font.Measure(line)
+				rect := image.Rect(0, 0, w, h).Add(at)
+				if p.room.shadeNotice(rect, f.modUI.dynamic.page.Children) {
+					drawFrame(dst, frameSpec{Kind: frameFill, Rect: rect, Fill: editShade})
+				}
+			}
+			font.Draw(dst, line, at.X, at.Y, gameMenuText)
 		}
 	}
 	if p.notice.Empty() {
@@ -407,8 +452,13 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 		}
 	case settingsPush:
 		inside := pointerOK && pointer.In(r)
-		a.drawSettingsPush(dst, pushButton{Rect: r, Label: c.label, Literal: c.literal, Hover: inside, Inside: inside, Focus: focused,
-			Pressed: row >= 0 && f.menuPress.Pressed(row), Disabled: c.disabled})
+		b := pushButton{Rect: r, Label: c.label, Literal: c.literal}
+		if c.push != nil {
+			b = *c.push
+		}
+		b.Hover, b.Inside, b.Focus = inside, inside, focused
+		b.Pressed, b.Disabled = row >= 0 && f.menuPress.Pressed(row), c.disabled
+		a.drawSettingsPush(dst, b)
 	case settingsList:
 		if c.label != "" && font != nil {
 			font.Draw(dst, gameMenuLabelText(c.label), c.labelAt.X, c.labelAt.Y, loadSelectedText)
@@ -624,6 +674,11 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 	}
 	controls := m.controls
 	window := a.formWindow(m)
+	covered := false
+	if p.room != nil {
+		p.room.route(&window, controls, pt)
+		covered = p.room.covers(pt) || p.room.view.BookView != nil && p.room.view.BookView.covers(pt)
+	}
 	moved := h.place.moved(in, pt)
 	// A field keeps the focus until a press or Tab: a nudge of the pointer
 	// neither loses letters nor ends a half typed number.
@@ -635,7 +690,7 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 		}
 	}
 	for i, c := range controls {
-		if c.kind != settingsList || c.list == nil {
+		if c.kind != settingsList || c.list == nil || covered && !h.bar.active() {
 			continue
 		}
 		if inFrame && pt.In(c.area(c.rect)) && wheeled(in) {
@@ -648,6 +703,9 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 			continue
 		}
 		owner := listOwner(c.box, c.list)
+		if c.picked != nil && m.walkArrows {
+			owner.Landed = func(int) { c.picked() }
+		}
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {
 			m.focus.Select(i)
 			return
@@ -659,7 +717,7 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 	held := h.row - 1
 	if moved && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame && !f.menuPress.Holds() {
 		if held >= 0 && held < len(controls) && controls[held].kind != settingsRadio {
-			if c := controls[held]; c.kind == settingsList && !c.openOnRelease {
+			if c := controls[held]; c.kind == settingsList && !c.openOnRelease && !covered {
 				if n, ok := c.entryAt(pt); ok {
 					c.list.Select(n)
 					if c.picked != nil && m.walkArrows {

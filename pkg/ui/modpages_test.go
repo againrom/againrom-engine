@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"againrom/pkg/rules"
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"maps"
 	"os"
 	"path/filepath"
@@ -21,6 +21,7 @@ import (
 	"againrom/pkg/modui"
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
+	"againrom/pkg/rules"
 	"againrom/pkg/video"
 	"againrom/pkg/words"
 )
@@ -205,6 +206,44 @@ func (t *modTownFixture) TownModOptions(hero bool, _ uint32) []LiveOption {
 	return []LiveOption{{Mod: "practice", Key: "show", Boolean: true, Max: 1, Value: t.value, Set: func(n int) { t.value = n }}}
 }
 
+func TestTownEntryNeedsAnExplicitGameRow(t *testing.T) {
+	a := newTestApp(t, appRows(3), okLoader(t))
+	a.SetTown(&modTownFixture{place: "town", value: 1})
+	f := a.flow
+	if !f.showTown("") {
+		t.Fatal("town")
+	}
+	f.openGameMenu(ScreenTown)
+	base := f.menuRows()
+	entry := modui.Entry{Place: "town", Mod: "practice", Name: "page", Caption: "Page", Hero: "any", Fill: func(v modui.View) (modui.Row, error) {
+		if !v.HasHero || len(v.Live) != 1 || v.Live[0] != 1 {
+			t.Fatal("missing town snapshot", v)
+		}
+		return modui.Row{Kind: "window", Label: "Page"}, nil
+	}}
+	if err := a.SetModScreens(nil, entry); err != nil {
+		t.Fatal(err)
+	}
+	if rows := f.menuRows(); !slices.EqualFunc(base, rows, func(l, r gameMenuRow) bool { return l.Action == r.Action && l.Label == r.Label && l.Mod == r.Mod }) {
+		t.Fatal("town entry changed menu", rows)
+	}
+	game := entry
+	game.Place = "game"
+	if err := a.SetModScreens(nil, entry, game); err != nil {
+		t.Fatal(err)
+	}
+	rows := f.menuRows()
+	at := slices.IndexFunc(rows, func(row gameMenuRow) bool { return row.Action == gameMenuModScreen && row.Mod == 2 })
+	if len(rows) != len(base)+1 || at < 0 {
+		t.Fatal("game row", rows)
+	}
+	f.menuList.Select(at)
+	a.chooseGameMenu()
+	if a.Screen() != ScreenMod || f.modUI.dynamic.page.Label != "Page" {
+		t.Fatal("game window")
+	}
+}
+
 func TestTownModButtonAndList(t *testing.T) {
 	a := newTestApp(t, appRows(3), okLoader(t))
 	town := &modTownFixture{}
@@ -339,8 +378,8 @@ func TestTownModButtonAndList(t *testing.T) {
 		a.cutscene = nil
 	}
 	f.openGameMenu(ScreenTown)
-	if ids := f.modScreenIndexes(true); !slices.Equal(ids, []int{1}) {
-		t.Fatal("other rooms in menu", ids)
+	if ids := f.modScreenIndexes(true); len(ids) != 0 {
+		t.Fatal("shop in menu", ids)
 	}
 	f.closeGameMenu()
 	mage := entries[1]
@@ -452,13 +491,14 @@ api=2
 		"main.star": `def show(v):
     if v.kills == 3:
         fail("bad page")
-    return ui.window("Hunt", ui.button("done", "Done"),
+    done = ui.button("done", "Done")
+    if v.kills >= 5:
+        done = ui.button("done", "Done", on_press=ui.close)
+    return ui.window("Hunt", done,
         ui.tabs("page", ui.page("Stats", ui.progress("Score", v.kills, 10)),
             ui.page("List", ui.list("members", ["Alex", "Sam"]))))
 
 def on_press(p):
-    if p.id == "done":
-        return ui.close()
     return ui.open(show)
 
 ui.entry("panel", "Hunt", show)
@@ -514,6 +554,8 @@ ui.entry("panel", "Hunt", show)
 	if !ok {
 		t.Fatal("reopened button outside page")
 	}
+	tick++
+	a.step(appInput{}, atAt)
 	atTapPoint(a, x, y)
 	if a.Screen() != ScreenMap {
 		t.Fatal("next button failed")
@@ -531,11 +573,12 @@ ui.entry("panel", "Hunt", show)
 	labels := []string{"Alex 3", "Sam 5", "Max 7"}
 	pick := modui.Entry{Mod: "hunt", Name: "pick", Place: "panel", Caption: "Pick", Fill: func(modui.View) (modui.Row, error) {
 		return modui.Row{Kind: "window", Label: "Pick", Children: []modui.Row{{Kind: "list", ID: "who", Labels: labels}, {Kind: "button", ID: "take", Label: "Take"}}}, nil
-	}, Press: func(view modui.View, id string, _ int) (modui.Row, error) {
+	}, Press: func(view modui.View, row modui.Row, _ int) (modui.Row, error) {
+		id := row.ID
 		if view.Local["who"] != 2 {
 			t.Fatalf("%s got row %d of a list lit at 2", id, view.Local["who"])
 		}
-		return modui.Row{Kind: "reset"}, nil
+		return modui.Row{Children: []modui.Row{{Kind: "reset"}}}, nil
 	}}
 	bad := modui.Entry{Mod: "hunt", Name: "bad", Place: "main", Caption: "Bad", Fill: func(modui.View) (modui.Row, error) {
 		return modui.Row{}, errors.New("bad page")
@@ -583,5 +626,347 @@ ui.entry("panel", "Hunt", show)
 	f.openModScreen(1, ScreenGameMenu, 0)
 	if a.Screen() != ScreenGameMenu || !strings.Contains(a.gameMenuAcknowledgement(), "bad page") {
 		t.Fatalf("a page failed over the game menu without a line: %q", f.msg)
+	}
+}
+
+type roomParty struct {
+	plate ModPlateArt
+	modTownFixture
+	member uint32
+}
+
+func (*roomParty) ModTownKey() (int, string) { return 1, "kaarg" }
+func (r *roomParty) ModPlate() ModPlateArt   { return r.plate }
+func (r *roomParty) ModSquares(visit func(ModSquare)) {
+	visit(ModSquare{ID: 1, Key: "kaarg", Plate: r.ModPlate})
+}
+func (r *roomParty) NewModRoom(string) ModRoom { return r }
+func (r *roomParty) Pick(step int) bool {
+	if step != 0 {
+		r.member = 3 - r.member
+	}
+	return true
+}
+func (r *roomParty) Snapshot() modui.Snapshot {
+	return modui.Snapshot{HasHero: true, Hero: rules.Unit{ID: r.member}}
+}
+func (*roomParty) Mode()            {}
+func (*roomParty) Scroll(int)       {}
+func (*roomParty) Book(bool) string { return "" }
+func (*roomParty) Frame(_ modui.Row, buttons []TownSurfaceButton, pack bool) (TownRoomView, *TownPackView) {
+	var v TownRoomView
+	v.Hero.MemberCount = 2
+	for i := range buttons {
+		v.Page.Buttons = append(v.Page.Buttons, image.Rect(480, 260+i*50, 620, 300+i*50))
+	}
+	if pack {
+		return v, &TownPackView{TownPack: &TownPack{}, Layout: FirstShopLayout().TownPackLayout}
+	}
+	return v, nil
+}
+
+func TestTownRoomFromSquareToExit(t *testing.T) {
+	a := newTestApp(t, appRows(3), okLoader(t))
+	town := &roomParty{member: 1}
+	town.place = "town"
+	a.SetTown(town)
+	f := a.flow
+	if !f.showTown("") {
+		t.Fatal("town")
+	}
+	a.Layout(640, 480)
+	at := image.Pt(550, 40)
+	fills := 0
+	e := modui.Entry{Place: "town", Mod: "trainer", Name: "room", Town: "kaarg", Source: "main.star:4", Caption: strings.Repeat("W", 40), At: &at,
+		Fill: func(v modui.View) (modui.Row, error) {
+			fills++
+			if !v.HasHero {
+				return modui.Row{}, errors.New("no hero in the window")
+			}
+			return modui.Row{Kind: "room", Pack: true, Book: true, Children: []modui.Row{
+				{Kind: "panel", Rect: image.Rect(16, 10, 448, 90), Children: []modui.Row{
+					{Kind: "heading", Label: "Skills"},
+					{Kind: "row", Children: []modui.Row{{Kind: "value", Label: "Skill", Labels: []string{"1"}}, {Kind: "button", ID: "lesson", Label: "50"}}},
+				}},
+				{Kind: "button", ID: "next", Label: "Hello"},
+			}}, nil
+		},
+		Press: func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+			id := row.ID
+			if id != "next" || v.Hero.ID != 2 {
+				t.Fatalf("%s member %d", id, v.Hero.ID)
+			}
+			return modui.Row{Messages: []string{"Hello"}}, nil
+		}}
+	if err := a.SetModScreens(nil, e); err == nil || !strings.Contains(err.Error(), "trainer/main.star:4") {
+		t.Fatal("wide button", err)
+	}
+	at = image.Pt(100, 50)
+	e.Caption = "Trainer"
+	other := e
+	other.Name = "other"
+	if err := a.SetModScreens(nil, e, other); err != nil || len(a.ModEntryWarnings()) != 1 {
+		t.Fatal(err, a.ModEntryWarnings())
+	}
+	a.stepTownMods(appInput{CursorX: 110, CursorY: 60, PrimaryPressed: true})
+	a.stepTownMods(appInput{CursorX: 110, CursorY: 60, PrimaryReleased: true})
+	if !f.inModRoom() || fills != 2 {
+		t.Fatal(a.Screen(), fills, f.msg)
+	}
+	for range 100 {
+		a.step(appInput{}, atAt)
+	}
+	if !f.inModRoom() || fills != 2 {
+		t.Fatal("idle room", fills, f.msg)
+	}
+	page := f.modPage()
+	clipped := false
+	page.room.cut = func(n int, name string) {
+		if n == 1 && name == "lesson" {
+			clipped = true
+		}
+	}
+	page.layout(a)
+	if !clipped {
+		t.Fatal("preview missed the clipped lesson button")
+	}
+	activate := func(key string) {
+		t.Helper()
+		if err := a.HeadlessActivateRoom(key); err != nil {
+			t.Fatal(key, err)
+		}
+	}
+	activate("next")
+	activate("previous")
+	if f.modUI.dynamic.view.Hero.ID != 1 {
+		t.Fatal("previous member")
+	}
+	activate("next")
+	activate("character")
+	if f.modUI.dynamic.view.Hero.ID != 2 {
+		t.Fatal("next member")
+	}
+	activate("pack")
+	if !f.modUI.dynamic.pack {
+		t.Fatal("pack")
+	}
+	activate("book")
+	if !f.modUI.dynamic.book {
+		t.Fatal("book")
+	}
+	a.step(appInput{Escape: true}, atAt)
+	if !f.modUI.dynamic.pack || f.modUI.dynamic.book {
+		t.Fatal("book above pack")
+	}
+	a.step(appInput{Escape: true}, atAt)
+	if f.modUI.dynamic.pack || !f.inModRoom() {
+		t.Fatal("close pack")
+	}
+	if err := a.HeadlessActivate("next"); err != nil || a.HeadlessModMessage() != "Hello" {
+		t.Fatal(err, f.msg)
+	}
+	a.step(appInput{Escape: true}, atAt)
+	if a.Screen() != ScreenTown {
+		t.Fatal(a.Screen())
+	}
+	box := shopButtonRects[1].Sub(shopButtonRegion.Min)
+	menu := image.NewRGBA(image.Rectangle{Max: shopButtonRegion.Size()})
+	rim := box.Inset(5)
+	rim.Min.X += 1
+	rim.Max.X -= 1
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			c := color.RGBA{128, 100, 60, 255}
+			dx, dy := min(x-rim.Min.X, rim.Max.X-1-x), min(y-rim.Min.Y, rim.Max.Y-1-y)
+			if dx >= 0 && dy >= 0 && dx+dy >= 5 {
+				c = color.RGBA{byte(x), byte(y), 40, 255}
+				if dx == 0 || dy == 0 || dx+dy == 5 {
+					c = color.RGBA{A: 255}
+				}
+			}
+			menu.SetRGBA(x, y, c)
+		}
+	}
+	town.plate.Menu = menu
+	e.Style = "plate"
+	e.Caption = "Go"
+	if err := a.SetModScreens(nil, e); err != nil {
+		t.Fatal(err)
+	}
+	run, _ := a.townEntries(f.modUI.dynamic.town, "town")
+	if len(run.Controls) != 2 || run.Controls[1].Rect.Size() != image.Pt(80, rim.Dy()) {
+		t.Fatal(run.Controls)
+	}
+	btn := a.entryButton(0, run.Controls[1].Rect, true, true)
+	if btn.Face == nil || !btn.Face.Over || btn.Face.Sink != image.Pt(0, 1) || btn.ink() != plaqueCommandInk.Hover || !btn.sunk() {
+		t.Fatal(btn)
+	}
+	pic := btn.Face.Pictures[plaqueRest].(*image.RGBA)
+	if pic.RGBAAt(0, 0).A != 0 || pic.RGBAAt(5, 0).A != 255 || pic.RGBAAt(39, 12) != menu.RGBAAt(rim.Min.X+39, rim.Min.Y+12) || pic.RGBAAt(40, 12) != menu.RGBAAt(rim.Max.X-40, rim.Min.Y+12) {
+		t.Fatal("carved ends")
+	}
+	long := strings.Repeat("W", 100)
+	wide, tip := a.modPush("plate", long, "2", image.Rect(0, 0, 300, 60))
+	if wide.Rect.Size() != rim.Size() || tip != long || len(wide.Face.Captions) != 2 {
+		t.Fatal("plate caption", wide, tip)
+	}
+	outline, _ := a.modPush("frame", "Go", "", btn.Rect)
+	if outline.Plate.A != 0 || outline.Face != nil {
+		t.Fatal(outline)
+	}
+	town.plate.Menu = nil
+	plain, _ := a.modPush("plate", "Go", "", btn.Rect)
+	if plain.Plate != editShade || plain.Face != nil {
+		t.Fatal(plain)
+	}
+
+	town.member = 1
+	level := 3
+	e.Fill = func(v modui.View) (modui.Row, error) {
+		names := []string{"A", "B", "C"}
+		if v.Hero.ID == 2 {
+			names = names[:2]
+		}
+		values := []string{"1", "2", fmt.Sprint(level)}
+		at := v.Local["skill"]
+		if at >= len(names) {
+			return modui.Row{}, errors.New("skill outside list")
+		}
+		return modui.Row{Kind: "room", Children: []modui.Row{
+			{Kind: "panel", Rect: image.Rect(12, 12, 420, 290), Children: []modui.Row{{Kind: "list", ID: "skill", Labels: names, Values: values[:len(names)]}}},
+			{Kind: "button", Style: "frame", ID: "raise", Label: names[at] + values[at]},
+		}}, nil
+	}
+	e.Press = func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+		id := row.ID
+		if id != "raise" || v.Local["skill"] != 2 {
+			t.Fatal(id, v.Local)
+		}
+		level++
+		return modui.Row{}, nil
+	}
+	if err := a.SetModScreens(nil, e); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessActivate("mod:trainer/room"); err != nil {
+		t.Fatal(err)
+	}
+	selection := func(n int, command string) settingsControl {
+		t.Helper()
+		p := f.modPage()
+		m := p.layout(a)
+		if p.room == nil || len(m.controls) < 2 || m.controls[0].kind != settingsList || m.controls[0].list.Selection() != n || m.controls[1].label != command || p.room.view.Page.Panel.custom[0] == nil {
+			t.Fatal("selection", n, command, f.msg, f.modUI.dynamic.view.Local)
+		}
+		return m.controls[0]
+	}
+	list := selection(0, "A1")
+	if text := list.text(1, 180); !slices.Equal(list.box.Columns, []int{3, 1}) || text != "B\t2" {
+		t.Fatal(text)
+	}
+	x, y, ok := a.nativeFrameToWindow(midOf(list.box.Row(1)))
+	if !ok {
+		t.Fatal("row position")
+	}
+	a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, atAt)
+	selection(1, "B2")
+	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, atAt)
+	a.step(appInput{Down: true}, atAt)
+	selection(2, "C3")
+	if err := a.HeadlessActivate("raise"); err != nil {
+		t.Fatal(err)
+	}
+	selection(2, "C4")
+	activate("next")
+	selection(1, "B2")
+	activate("previous")
+	selection(1, "B2")
+	a.step(appInput{Escape: true}, atAt)
+	root := t.TempDir()
+	dir := filepath.Join(root, "practice")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{
+		mod.ManifestName: "id='practice'\ntitle='Practice'\nversion='1'\napi=2\n",
+		mod.SettingsName: "[show]\nscope='mod'\ntype='bool'\ndefault=false\n",
+		modrt.EntryName: `def skills(v):
+    if v.hero == None:
+        return ui.room()
+    if v.hero.id == 1:
+        return ui.room(ui.panel((10,10),(430,300),ui.button("sword","Sword",on_press=leave),ui.button("bow","Bow",on_press=back)))
+    return ui.room(ui.panel((10,10),(430,300),ui.heading("Magic"),ui.button("fire","Fire",on_press=again),ui.button("ice","Ice",on_press=show)))
+def back(p):
+    return ui.close()
+def leave(p):
+    ui.close()
+def show(p):
+    ui.set("show", True)
+    ui.close()
+def again(p):
+    ui.close()
+    ui.open(skills)
+ui.entry("town","Skills",skills)
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mods, err := mod.Resolve(root, []string{"practice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetModScreens(nil, result.Views...); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"sword", "bow", "ice"} {
+		if err := a.HeadlessActivate("mod:practice/skills"); err != nil || !f.inModRoom() {
+			t.Fatal(id, err, f.msg)
+		}
+		if id == "ice" {
+			m := f.modPage().layout(a)
+			m.focus.Select(1)
+			activate("next")
+			m = f.modPage().layout(a)
+			at := m.focus.Selection()
+			if at < 0 || at >= len(m.controls) || m.controls[at].row == nil || m.controls[at].row.ID != id {
+				t.Fatal("focus after changing member", at, f.modUI.dynamic.focused)
+			}
+			a.step(appInput{Enter: true}, atAt)
+			if town.value != 1 {
+				t.Fatal("setting before close", town.value, f.msg)
+			}
+		} else if err := a.HeadlessActivate(id); err != nil {
+			t.Fatal(id, err)
+		}
+		if a.Screen() != ScreenTown {
+			t.Fatal(id, a.Screen(), f.msg)
+		}
+	}
+	if err := a.HeadlessActivate("mod:practice/skills"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessActivate("fire"); err != nil || !f.inModRoom() {
+		t.Fatal("last open", err, f.msg)
+	}
+	a.step(appInput{Escape: true}, atAt)
+	for _, kind := range []string{"window", "room"} {
+		e.Fill = func(v modui.View) (modui.Row, error) {
+			if kind == "window" && v.HasHero {
+				return modui.Row{Kind: "window", Label: "OK"}, nil
+			}
+			return modui.Row{}, fmt.Errorf("broken %s", kind)
+		}
+		if err := a.SetModScreens(nil, e); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.HeadlessActivate("mod:trainer/room"); err != nil || !strings.Contains(a.HeadlessModMessage(), "broken "+kind) {
+			t.Fatal(err, f.msg)
+		}
 	}
 }

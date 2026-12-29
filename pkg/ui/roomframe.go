@@ -49,7 +49,7 @@ func roomHitAt(rows []RoomHit, p image.Point, panel RoomPanel) (RoomControl, boo
 
 // ControlAt resolves the page's ordered controls, shared pane and scene.
 func (v RoomPage) ControlAt(p image.Point) (RoomControl, bool) {
-	if v.Book && p.In(shopTableRegion) {
+	if v.Book != nil && v.Book.covers(p) {
 		return RoomControl{Surface: TownSurfaceControl{Kind: TownSurfaceControlBookPage}}, true
 	}
 	if c, hit, enabled := roomHitAt(v.BeforePane, p, v.Panel); hit {
@@ -91,7 +91,7 @@ func (v TownRoomView) page() RoomPage {
 		hero := v.Hero
 		page.Pane = &hero
 	}
-	page.Book = v.BookView != nil
+	page.Book = v.BookView
 	if page.Layers == nil {
 		page.Scene, page.HitScene = v.Scene, true
 	} else {
@@ -137,7 +137,7 @@ func ComposeTownRoom(v TownRoomView) *image.RGBA {
 	}
 	drawTownShellText(dst, v.Font, v.Message, townSurfaceMessageRect(), townShellText)
 	if v.BookView != nil {
-		drawTownBook(dst, *v.BookView)
+		v.BookView.draw(dst)
 	}
 	ComposeTipPanel(dst, v.Tip)
 	if v.HasHover && !v.SuppressHover {

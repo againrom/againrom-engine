@@ -33,8 +33,8 @@ func TestShopInventoryArrowActionsMoveOnlyTheViewport(t *testing.T) {
 	s.room = roomShop
 	f.Carried[0].Carried = []uint16{0x0e17, 0x0e18, 0x0e19, 0x0e1a, 0x0e1b, 0x0e1c, 0x0e1d}
 	n := len(s.shopPackStacks())
-	if want := n + 1 - 5; n < 5 || s.packScrollMax() != want {
-		t.Fatalf("%d stacks give scroll max %d, want %d", n, s.packScrollMax(), want)
+	if want := n + 1 - 5; n < 5 || ui.TownPackMax(len(s.shopPackStacks())) != want {
+		t.Fatalf("%d stacks give scroll max %d, want %d", n, ui.TownPackMax(len(s.shopPackStacks())), want)
 	}
 	before := f.Town.Gold()
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackRight})
@@ -49,8 +49,8 @@ func TestShopInventoryArrowActionsMoveOnlyTheViewport(t *testing.T) {
 	for i := 0; i < n+3; i++ {
 		s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackRight})
 	}
-	if s.packBase != s.packScrollMax() {
-		t.Fatalf("right arrow ran to %d, want the last full strip at %d", s.packBase, s.packScrollMax())
+	if s.packBase != ui.TownPackMax(len(s.shopPackStacks())) {
+		t.Fatalf("right arrow ran to %d, want the last full strip at %d", s.packBase, ui.TownPackMax(len(s.shopPackStacks())))
 	}
 	if v := s.ShopScreen(); !v.PackBack || v.PackForward {
 		t.Fatalf("arrows at the end: back %v forward %v", v.PackBack, v.PackForward)

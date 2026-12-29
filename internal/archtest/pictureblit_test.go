@@ -14,9 +14,10 @@ const pictureFile = "pkg/ui/picture.go"
 // drawPicture.
 var pictureCopyFiles = []string{
 	"pkg/ui/chargen_page.go", "pkg/ui/shopscreen.go", "pkg/ui/inventory.go",
+	"pkg/ui/townpack.go", "pkg/ui/townbook.go", "pkg/ui/modroom.go", "pkg/ui/settingspage.go",
 	"pkg/ui/notice.go", "pkg/ui/tippanel.go", "pkg/ui/widgetscroll.go",
 	"pkg/ui/dialogueframe.go", "pkg/ui/widgetframe.go", "pkg/ui/wideframe.go",
-	"pkg/ui/dialogueportrait.go",
+	"pkg/ui/dialogueportrait.go", "pkg/ui/widgetmodplate.go",
 }
 
 // retiredPictureCopies are the copies drawPicture replaced.

@@ -338,7 +338,7 @@ type TownRoomView struct {
 	// A nil CardFont falls back to Font for synthetic and degraded callers.
 	CardFont   *text.Font
 	HiredLabel string
-	BookView   *ShopScreenView
+	BookView   *TownBookView
 	// ButtonStyle is the game's room button captions; nil keeps the first
 	// game's own.
 	ButtonStyle *RoomButtonStyle

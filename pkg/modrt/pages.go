@@ -16,13 +16,14 @@ import (
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
+	"go.starlark.net/syntax"
 
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text"}
+var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text", "room", "panel", "message"}
 
 var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "kit": 1, "swap": 0, "take": 1}
 
@@ -32,9 +33,9 @@ const maxRadio, maxCells = 10, 256
 var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio", "kit"}
 
 type registration struct {
-	entry   modui.Entry
-	caption starlark.Value
-	fn      *starlark.Function
+	entry         modui.Entry
+	caption, hint starlark.Value
+	fn            *starlark.Function
 }
 
 type pageToken struct {
@@ -112,13 +113,14 @@ func pageLabel(v starlark.Value, lang string) (string, error) {
 	return s, nil
 }
 
-func (s *scriptLimits) addPage(name string, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	if s == nil || s.depth != 1 {
 		return nil, errors.New("register in the main file at load")
 	}
 	var fill starlark.Value
 	var r registration
 	e := &r.entry
+	e.Source = source
 	if name == "hud" {
 		if err := starlark.UnpackArgs(name, a, kw, "fill", &fill); err != nil {
 			return nil, err
@@ -126,8 +128,44 @@ func (s *scriptLimits) addPage(name string, a starlark.Tuple, kw []starlark.Tupl
 		e.Place = "hud"
 	} else {
 		var hero starlark.Value = starlark.None
-		if err := starlark.UnpackArgs(name, a, kw, "place", &e.Place, "caption", &r.caption, "fill", &fill, "hero?", &hero, "key?", &e.Key); err != nil {
+		var style starlark.Value
+		var at, town starlark.Value = starlark.None, starlark.None
+		r.hint = starlark.None
+		args := []any{"place", &e.Place, "caption", &r.caption, "fill", &fill, "hero?", &hero}
+		if len(a) > 0 && a[0] == starlark.String("town") && (len(a) < 5 || a[4].Type() != "bool") {
+			args = append(args, "at?", &at, "town?", &town, "tip?", &r.hint, "key?", &e.Key)
+		} else {
+			args = append(args, "key?", &e.Key, "tip?", &r.hint, "at?", &at, "town?", &town)
+		}
+		args = append(args, "style?", &style)
+		if err := starlark.UnpackArgs(name, a, kw, args...); err != nil {
 			return nil, err
+		}
+		if style != nil {
+			if e.Place != "town" {
+				return nil, errors.New("style needs a town entry")
+			}
+			word, err := buttonStyle(style)
+			if err != nil {
+				return nil, err
+			}
+			e.Style = word
+		}
+		if (town != starlark.None || at != starlark.None) && e.Place != "town" {
+			return nil, errors.New("at and town need a town entry")
+		}
+		if town != starlark.None {
+			e.Town, _ = starlark.AsString(town)
+			if !mod.ValidTownKey(e.Town) {
+				return nil, errors.New("expected a town word")
+			}
+		}
+		if at != starlark.None {
+			pt, err := pagePoint(at)
+			if err != nil || pt.X < 0 || pt.Y < 0 || pt.X > 640-80 || pt.Y > 480-36 {
+				return nil, errors.New("entry outside 640x480")
+			}
+			e.At = &pt
 		}
 		switch e.Place {
 		case "main", "settings":
@@ -160,7 +198,7 @@ func (s *scriptLimits) addPage(name string, a starlark.Tuple, kw []starlark.Tupl
 		if p.entry.Place != "hud" {
 			n++
 		}
-		reuse := p.fn == r.fn && p.entry.Place != e.Place && e.Place != "hud" && p.entry.Place != "hud" &&
+		reuse := p.fn == r.fn && (p.entry.Place != e.Place || p.entry.Town != e.Town) && e.Place != "hud" && p.entry.Place != "hud" &&
 			(modui.IsTownPlace(p.entry.Place) || modui.IsTownPlace(e.Place))
 		if p.entry.Name == e.Name && !reuse || e.Place == "hud" && p.entry.Place == "hud" {
 			return nil, errors.New("duplicate fill or HUD")
@@ -182,14 +220,55 @@ type pageContext struct {
 	gear     *modui.Gear
 }
 
+const badPress = "on_press needs a function name with one required argument or ui.close"
+const noPress = "button needs on_press= or a common on_press(p)"
+
+func attachPress(r *modui.Row, value starlark.Value) error {
+	switch fn := value.(type) {
+	case *starlark.Function:
+		if !requiredParams(fn, 1) {
+			return errors.New(badPress)
+		}
+	case *starlark.Builtin:
+		if fn.Name() != "close" {
+			return errors.New(badPress)
+		}
+	default:
+		return errors.New(badPress)
+	}
+	value.Freeze()
+	r.OnPress = value
+	return nil
+}
+
 func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	name := b.Name()
+	var act *action
+	var err error
+	if actingPageCall(name) {
+		act, err = acting(t)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if name == "message" {
+		var v starlark.Value
+		if err := starlark.UnpackArgs(name, a, kw, "text", &v); err != nil {
+			return nil, err
+		}
+		msg, err := pageLabel(v, act.lang)
+		if err != nil {
+			return nil, err
+		}
+		act.messages = append(act.messages, msg)
+		return starlark.None, nil
+	}
 	if name == "float_text" {
 		return floatText(t, a, kw)
 	}
 	if name == "entry" || name == "hud" {
 		s, _ := t.Local("pages").(*scriptLimits)
-		return s.addPage(name, a, kw)
+		return s.addPage(fmt.Sprint(t.CallFrame(1).Pos), name, a, kw)
 	}
 	ctx, _ := t.Local("view").(*pageContext)
 	if ctx == nil && name != "tr" && name != "art" {
@@ -202,11 +281,73 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	r := &tok.row
 	r.Kind = name
 	n, fixed := pageArity[name]
-	if len(kw) > 0 || fixed && len(a) != n || !fixed && (len(a) < 1 || len(a) > maxCells+1) {
+	var commands starlark.Tuple
+	var handler starlark.Value
+	switch name {
+	case "room":
+		if commands, err = ctx.roomArgs(r, kw); err != nil {
+			return nil, err
+		}
+	case "button":
+		if len(a) > 5 {
+			return nil, errors.New(badPress)
+		}
+		var id, label, style starlark.Value
+		var line, tip starlark.Value = starlark.None, starlark.None
+		if err = starlark.UnpackArgs(name, a, kw, "id", &id, "label", &label, "line?", &line, "tip?", &tip, "style?", &style, "on_press?", &handler); err != nil {
+			return nil, err
+		}
+		if style != nil {
+			if r.Style, err = buttonStyle(style); err != nil {
+				return nil, err
+			}
+		}
+		a = starlark.Tuple{id, label}
+		if line != starlark.None {
+			if r.Line, err = buttonLabel(line, ctx.lang); err != nil {
+				return nil, err
+			}
+		}
+		if tip != starlark.None {
+			if r.Hint, err = pageLabel(tip, ctx.lang); err != nil {
+				return nil, err
+			}
+		}
+	default:
+		if len(kw) > 0 {
+			var v starlark.Value = starlark.None
+			names := []any{"tip?", &v}
+			if name == "list" {
+				r.Max = 4
+				names = append(names, "rows?", &r.Max, "on_press?", &handler)
+			}
+			if !takesHint(name) || starlark.UnpackArgs(name, nil, kw, names...) != nil || name == "list" && (r.Max < 1 || r.Max > 12) {
+				return nil, fmt.Errorf("%s: wrong arguments", name)
+			}
+			if v != starlark.None {
+				if r.Hint, err = pageLabel(v, ctx.lang); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	if handler != nil {
+		if err := attachPress(r, handler); err != nil {
+			return nil, err
+		}
+	}
+	if fixed && len(a) != n || !fixed && (len(a) < 1 && name != "room" || len(a) > maxCells+2 || name == "panel" && len(a) < 2) {
 		return nil, fmt.Errorf("%s: wrong arguments", name)
 	}
-	var err error
 	switch name {
+	case "room":
+	case "panel":
+		pt, e1 := pagePoint(a[0])
+		size, e2 := pagePoint(a[1])
+		if e1 != nil || e2 != nil || size.X < 108 || size.Y < 108 || pt.X < 0 || pt.Y < 0 || pt.X > 464-size.X || pt.Y > 480-size.Y {
+			return nil, errors.New("panel needs at least 108x108 inside 464x480")
+		}
+		r.Rect = image.Rectangle{Min: pt, Max: pt.Add(size)}
 	case "tr":
 		if r.Label, err = pageLabel(a[0], locale.Fallback); err == nil {
 			r.Hint, err = pageLabel(a[1], locale.Other(locale.Fallback))
@@ -214,18 +355,14 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	case "art":
 		r.ID, err = pageLabel(a[0], "")
 	case "picture":
-		art, ok := a[0].(*pageToken)
-		if !ok || art.row.Kind != "art" {
-			return nil, errors.New("expected ui.art")
-		}
-		r.Picture = ctx.pictures[art.row.ID]
-		if r.Picture == nil {
-			return nil, errors.New("unknown picture")
-		}
+		r.Picture, err = ctx.picture(a[0])
 	case "tip":
 		child, ok := a[0].(*pageToken)
-		if !ok || child.row.Kind == "tr" {
+		if !ok || !takesHint(child.row.Kind) {
 			return nil, errors.New("expected a row")
+		}
+		if child.row.Hint != "" {
+			return nil, errors.New(duplicateTip)
 		}
 		*tok = *child
 		r.Hint, err = pageLabel(a[1], ctx.lang)
@@ -320,7 +457,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		r.ID = id
 		switch name {
 		case "button":
-			r.Label, err = pageLabel(a[1], ctx.lang)
+			r.Label, err = buttonLabel(a[1], ctx.lang)
 		case "list":
 			list, ok := a[1].(*starlark.List)
 			if !ok || list.Len() > 256 {
@@ -330,7 +467,20 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 				return nil, err
 			}
 			for i := 0; i < list.Len(); i++ {
-				label, err := pageLabel(list.Index(i), ctx.lang)
+				item := list.Index(i)
+				if pair, ok := item.(starlark.Tuple); ok && len(pair) == 2 {
+					if r.Values == nil {
+						if err := charge(t, 0, list.Len()*16); err != nil {
+							return nil, err
+						}
+						r.Values = make([]string, list.Len())
+					}
+					if r.Values[i], err = buttonLabel(pair[1], ctx.lang); err != nil {
+						return nil, err
+					}
+					item = pair[0]
+				}
+				label, err := pageLabel(item, ctx.lang)
 				if err != nil {
 					return nil, err
 				}
@@ -370,12 +520,18 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		return nil, err
 	}
 	if !fixed {
-		if name == "window" || name == "row" {
+		args := a
+		switch name {
+		case "panel":
 			tok.count = 0
-		}
-		args := a[1:]
-		if name == "row" {
-			args = a
+			args = a[2:]
+		case "window":
+			tok.count = 0
+			args = a[1:]
+		case "row", "room":
+			tok.count = 0
+		default:
+			args = a[1:]
 		}
 		children, err := pageChildren(t, args)
 		if err != nil {
@@ -384,9 +540,13 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		if name == "tabs" && len(children) == 0 {
 			return nil, errors.New("expected a tab page")
 		}
-		for _, v := range children {
+		panels := len(children)
+		if name == "room" && panels > 8 {
+			return nil, errors.New("at most 8 panels")
+		}
+		for i, v := range append(children, commands...) {
 			child, ok := v.(*pageToken)
-			if !ok || !pageChild(name, child.row.Kind) {
+			if !ok || i < panels && !pageChild(name, child.row.Kind) || i >= panels && child.row.Kind != "button" {
 				return nil, fmt.Errorf("%s: invalid child", name)
 			}
 			tok.count += child.count
@@ -399,6 +559,9 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 			}
 			r.Children = append(r.Children, child.row)
 		}
+	}
+	if act != nil {
+		act.answers = append(act.answers, tok)
 	}
 	return tok, nil
 }
@@ -427,12 +590,22 @@ func pageChildren(t *starlark.Thread, args starlark.Tuple) (starlark.Tuple, erro
 // pageChild reports whether a row of kind child stands in the call name.
 func pageChild(name, child string) bool {
 	switch name {
+	case "room":
+		return child == "panel"
 	case "tabs":
 		return child == "page"
 	case "row":
 		return child == "row" || slices.Contains(rowKinds, child)
 	}
 	return child == "row" || child == "tabs" || slices.Contains(rowKinds, child)
+}
+
+// pageFault names one line: the one that failed, else the function's own.
+func pageFault(mod string, at syntax.Position, name string, err error) error {
+	if place, _, ok := strings.Cut(err.Error(), ": "); ok && strings.Contains(place, ".star:") {
+		return fmt.Errorf("%s/%w", mod, err)
+	}
+	return fmt.Errorf("%s/%s %s: %w", mod, at, name, err)
 }
 
 func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *starlark.Function) error {
@@ -460,6 +633,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			ctx.pictures[fmt.Sprintf("%d.%d", reg.ID, item.ID)] = img
 		}
 	}
+	l.script.draw.common = press != nil
 	pages := l.script.pages
 	sort.SliceStable(pages, func(i, j int) bool { return pages[i].entry.Name < pages[j].entry.Name })
 	for _, p := range pages {
@@ -471,11 +645,16 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				return fmt.Errorf("%s/%s: %w", l.id, p.fn.Position(), err)
 			}
 			e.Caption = label
+			if p.hint != nil && p.hint != starlark.None {
+				if e.Hint, err = pageLabel(p.hint, ctx.lang); err != nil {
+					return fmt.Errorf("%s/%s: %w", l.id, p.fn.Position(), err)
+				}
+			}
 		}
-		call := func(view modui.View, fn *starlark.Function, id string, index int) (*pageToken, error) {
+		call := func(view modui.View, fn starlark.Callable, id string, index int, act *action) (*pageToken, error) {
 			var hero starlark.Value = starlark.None
 			if view.HasHero {
-				hero = unitFields(view.Hero)
+				hero = pageHero(view.Snapshot)
 			}
 			local := starlark.NewDict(len(view.Local) + len(view.Texts))
 			for _, key := range slices.Sorted(maps.Keys(view.Local)) {
@@ -500,13 +679,13 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				gear = *view.Gear
 			}
 			settings := withLive(settings, live.live, read, live.hero)
-			input := record(starlark.StringDict{"place": starlark.String(e.Place), "hero": hero, "kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "items": gearValues(gear.Items, false), "book": gearValues(gear.Book, true)})
-			if id != "" {
+			input := record(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(e.Place), "hero": hero, "kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "items": gearValues(gear.Items, false), "book": gearValues(gear.Book, true)})
+			if act != nil {
 				var pos starlark.Value = starlark.None
 				if index >= 0 {
 					pos = starlark.MakeInt(index)
 				}
-				input = record(starlark.StringDict{"view": input, "id": starlark.String(id), "index": pos})
+				input = record(starlark.StringDict{"hero": hero, "view": input, "id": starlark.String(id), "index": pos})
 			}
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}
@@ -516,7 +695,14 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			limitThread(t, steps)
 			t.SetLocal("view", &live)
-			v, err := starlark.Call(t, fn, starlark.Tuple{input}, nil)
+			if act != nil {
+				t.SetLocal("action", act)
+			}
+			args := starlark.Tuple{input}
+			if _, closeButton := fn.(*starlark.Builtin); closeButton {
+				args = nil
+			}
+			v, err := starlark.Call(t, fn, args, nil)
 			if err != nil {
 				return nil, errors.New(where(err))
 			}
@@ -530,14 +716,14 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			return tok, nil
 		}
 		e.Fill = func(v modui.View) (modui.Row, error) {
-			tok, err := call(v, p.fn, "", -1)
+			tok, err := call(v, p.fn, "", -1, nil)
 			if err == nil {
 				if e.Place == "hud" {
-					if slices.Contains([]string{"", "value", "text", "progress"}, tok.row.Kind) {
+					if tok.row.Hint == "" && slices.Contains([]string{"", "value", "text", "progress"}, tok.row.Kind) {
 						return tok.row, nil
 					}
 					err = errors.New("expected a map line")
-				} else if tok.row.Kind == "window" {
+				} else if tok.row.Kind == "window" || tok.row.Kind == "room" && e.Place == "town" {
 					err = checkPageIDs(tok.row, map[string]bool{})
 					if err == nil {
 						return tok.row, nil
@@ -546,33 +732,33 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 					err = errors.New("expected ui.window")
 				}
 			}
-			return modui.Row{}, fmt.Errorf("%s/%s %s: %w", e.Mod, p.fn.Position(), e.Name, err)
+			return modui.Row{}, pageFault(e.Mod, p.fn.Position(), e.Name, err)
 		}
-		if press == nil {
-			e.Press = func(_ modui.View, id string, i int) (modui.Row, error) {
+		e.Press = func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+			fn, _ := row.OnPress.(starlark.Callable)
+			if fn == nil && press != nil {
+				fn = press
+			}
+			if fn == nil {
 				if i >= 0 {
 					return modui.Row{}, nil
 				}
-				return modui.Row{}, fmt.Errorf("%s/%s button %q needs on_press(p)", e.Mod, p.fn.Position(), id)
+				return modui.Row{}, fmt.Errorf("%s/%s %q: %s", e.Mod, p.fn.Position(), row.ID, noPress)
 			}
-		} else {
-			e.Press = func(v modui.View, id string, i int) (modui.Row, error) {
-				tok, err := call(v, press, id, i)
-				if err == nil {
-					switch tok.row.Kind {
-					case "", "close", "set", "reset", "swap", "take":
-						return tok.row, nil
-					case "open":
-						for _, dest := range pages {
-							if dest.fn == tok.fn && dest.entry.Place == e.Place {
-								return modui.Row{Kind: "open", ID: dest.entry.Name}, nil
-							}
-						}
-					}
-					err = errors.New("expected None, close, set, reset, swap, take or open in this place")
+			act := &action{lang: ctx.lang}
+			tok, err := call(v, fn, row.ID, i, act)
+			result, fault := act.result(tok, pages, e.Place)
+			if err == nil {
+				err = fault
+			}
+			if err != nil {
+				pos := p.fn.Position()
+				if handler, ok := fn.(*starlark.Function); ok {
+					pos = handler.Position()
 				}
-				return modui.Row{}, fmt.Errorf("%s/%s on_press: %w", e.Mod, press.Position(), err)
+				return result, pageFault(e.Mod, pos, fn.Name(), err)
 			}
+			return result, nil
 		}
 		sh.views = append(sh.views, e)
 	}

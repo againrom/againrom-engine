@@ -1087,9 +1087,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	// same call chargen.go's EncodeName already makes for a typed character
 	// name; a nil font (FontErr) left selector 0, ASCII-only, which is what
 	// an install with no readable font already draws.
-	a.SetWords(f.Words, f.Font.Value(), func(r rune) (byte, bool) {
-		return textinput.EncodeRune(r, selector)
-	})
+	f.setAppWords(a, selector)
 	// THE TOWN IS INSTALLED AND NOT ENTERED. It stands behind every screen from
 	// here on, so a mission that ends into it has somewhere to end; what puts
 	// the player there is the campaign reaching its own town boundary, and
@@ -2006,4 +2004,10 @@ func startViewCell(st mapload.Start) image.Point {
 		c = st.Cells[0]
 	}
 	return image.Pt(int(c.X), int(c.Y))
+}
+
+func (f *InstallResources) setAppWords(a *ui.App, selector int) {
+	a.SetWords(f.Words, f.Font.Value(), func(r rune) (byte, bool) {
+		return textinput.EncodeRune(r, selector)
+	})
 }

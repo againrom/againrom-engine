@@ -2968,13 +2968,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	}
 	// Advertised panel shortcuts share the same action as the painted corner.
 	// Dialogue and focus gates above retain ownership of their input.
-	if !in.Unfocused && (in.PaneMode || in.Book) {
+	if corner, key := townPaneKey(in.PaneMode, in.Book); !in.Unfocused && key {
 		if in.Viewer.PrimaryDown {
 			a.suppressPrimaryRelease = true
 		}
-		if inShop && (in.PaneMode || shopView.bookControl()) {
+		if inShop && (corner == CharacterPaneMode || shopView.bookControl()) {
 			kind := ShopControlBook
-			if in.PaneMode {
+			if corner == CharacterPaneMode {
 				kind = ShopControlCharacterMode
 			}
 			a.clearShopDrag()
@@ -2982,9 +2982,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			a.syncViewerLayout()
 			return
 		}
-		if inSurface && surface.Hero.HasSubject && (in.PaneMode || !surface.Hero.NoBook) {
+		if inSurface && surface.Hero.HasSubject && (corner == CharacterPaneMode || !surface.Hero.NoBook) {
 			kind := TownSurfaceControlBook
-			if in.PaneMode {
+			if corner == CharacterPaneMode {
 				kind = TownSurfaceControlMode
 			}
 			a.townSurfacePress.Clear()
@@ -2992,13 +2992,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			a.syncViewerLayout()
 			return
 		}
-		if square, ready := townSquareView(a.flow.town); ready && square.Pane && square.Hero.HasSubject && (in.PaneMode || !square.Hero.NoBook) {
+		if square, ready := townSquareView(a.flow.town); ready && square.Pane && square.Hero.HasSubject && (corner == CharacterPaneMode || !square.Hero.NoBook) {
 			if s, ok := a.flow.town.(TownSquarePaneScreen); ok {
-				c := CharacterPaneBook
-				if in.PaneMode {
-					c = CharacterPaneMode
-				}
-				a.clickRoomPane(s, c)
+				a.clickRoomPane(s, corner)
 				a.syncViewerLayout()
 			}
 			return
@@ -4788,15 +4784,18 @@ func (a *App) composeTownRoom() (*image.RGBA, error) {
 		if v, ready := townSquareView(a.flow.town); ready {
 			v.Message = msg
 			v.Tip = tipPanelWithPointer(v.Tip, a.townCursor, a.hasTownCursor, a.townTipPress, a.townTipPressOwner)
-			return ComposeTownSquare(v), nil
+			pix := ComposeTownSquare(v)
+			a.drawTownEntries(pix)
+			return pix, nil
 		}
 	}
 	dragIcon, hasDrag := a.shopDragItemPresent()
 	pix, err := composeTownRoom(a.flow.town, msg, a.townCursor, a.hasTownCursor, a.townSurfacePressed(), dragIcon, hasDrag, townOwnSeatFrame, &a.shopStars, a.shopDragOrigin, a.shopDragOriginBase, true,
 		townRoomPointerState{shopPress: a.shopButtonPress, tipPress: a.townTipPress, tipOwner: a.townTipPressOwner})
 	if errors.Is(err, errTownRowList) {
-		return a.flow.composeTownList(msg), nil
+		pix, err = a.flow.composeTownList(msg), nil
 	}
+	a.drawTownEntries(pix)
 	return pix, err
 }
 

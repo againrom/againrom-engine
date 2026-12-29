@@ -45,7 +45,7 @@ func TestModScriptDraftChecksAndPreviewsWithoutAMap(t *testing.T) {
 		t.Fatal(p)
 	}
 	const hero = `def points(v):
-    return ui.window("Health", ui.value("HP", v.hero.hp))
+    return ui.window("Health", ui.value("HP", v.hero.hp),ui.button("ok","OK",on_press=ui.close))
 
 ui.entry("hero", "Health", points, hero="any")
 `
@@ -53,12 +53,32 @@ ui.entry("hero", "Health", points, hero="any")
 	if p := preview(); p["window"] != "points" || p["error"] != nil {
 		t.Fatal(p)
 	}
+	h.set(t, scope, key, strings.Replace(hero, "on_press=ui.close", "on_press=None", 1))
+	for _, report := range []map[string]any{check(), preview()} {
+		if msg, _ := report["error"].(string); !strings.Contains(msg, "main.star:2") || !strings.Contains(msg, "on_press") {
+			t.Fatal(report)
+		}
+	}
 	h.set(t, scope, key, strings.Replace(hero, "v.hero.hp", "v.hero.missing", 1))
 	if msg, _ := preview()["error"].(string); !strings.Contains(msg, "main.star:2") {
 		t.Fatalf("fill failure: %s", msg)
 	}
 	if _, err := os.Stat(filepath.Join(dir, mod.EntryName)); !os.IsNotExist(err) || e.Document() != nil {
 		t.Fatalf("preview wrote the draft or opened a map: %v", err)
+	}
+	h.set(t, scope, key, `def show():
+    ui.message("no")
+def room(v):
+    show()
+    return ui.room()
+ui.entry("town","W",room)
+`)
+	if msg, _ := check()["error"].(string); !strings.Contains(msg, "main.star:2") || !strings.Contains(msg, "Drawing and loading change nothing.") {
+		t.Fatal(msg)
+	}
+	h.set(t, scope, key, hero+"def points(v):\n    return ui.window('Second')\n")
+	if msg, _ := check()["error"].(string); !strings.Contains(msg, "main.star:5") || !strings.Contains(msg, "main.star:1") || !strings.Contains(msg, "points") {
+		t.Fatal(msg)
 	}
 	h.set(t, scope, key, "# draft\ndef (\n")
 	if msg, _ := check()["error"].(string); !strings.Contains(msg, "main.star:2:") {

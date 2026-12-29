@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"image"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -156,7 +155,7 @@ func (a *App) walkView(p settingsPage, by int) bool {
 // reveal scrolls the body until the row of control c is in view. A row higher
 // than the body shows the control, or choice n of its radio group.
 func (a *App) reveal(p settingsPage, c settingsControl, n int) {
-	if c.view.Empty() {
+	if p.room != nil || c.view.Empty() {
 		return
 	}
 	m := &a.flow.modUI
@@ -232,35 +231,72 @@ func (a *App) settleModEdits(all bool) bool {
 		}
 	}
 	if at >= 0 && at < len(m.controls) {
-		d.focused = m.controls[at].key
+		c := m.controls[at]
+		d.focused = c.key
+		if d.room != nil && roomField(c) && !c.disabled {
+			d.roomFocus = roomFocus{kind: c.row.Kind}
+			for _, prior := range m.controls[:at] {
+				if roomField(prior) && prior.row.Kind == c.row.Kind {
+					d.roomFocus.ordinal++
+				}
+			}
+		}
 	}
 	return true
 }
 
-// restoreModFocus puts the focus back on the control that held it after the
-// page was filled again. Without it the field of the same number takes the
-// focus, else Close, and a held press is dropped: Enter sends nothing new.
+type roomFocus struct {
+	kind    string
+	ordinal int
+}
+
+func roomField(c settingsControl) bool {
+	return c.row != nil && c.key != "close" && c.kind >= settingsCheck
+}
+
+func (r roomFocus) fallback(controls []settingsControl) string {
+	first := ""
+	for _, c := range controls {
+		if !roomField(c) {
+			continue
+		}
+		if first == "" && !c.disabled {
+			first = c.key
+		}
+		if c.row.Kind == r.kind {
+			if r.ordinal == 0 && !c.disabled {
+				return c.key
+			}
+			r.ordinal--
+		}
+	}
+	return cmp.Or(first, "close")
+}
+
+// Keep the same skill position when a new member has different skills.
 func (a *App) restoreModFocus() {
 	f := a.flow
 	d := f.modUI.dynamic
 	p, ok := f.settingsPage()
-	if !ok || d == nil || f.screen != ScreenMod || d.focused == "" {
+	if !ok || d == nil || f.screen != ScreenMod || d.focused == "" && d.room == nil {
 		return
 	}
 	m := p.layout(a)
 	if m.focus == nil {
 		return
 	}
-	if at := m.focus.Selection(); at >= 0 && at < len(m.controls) && m.controls[at].key == d.focused {
+	if at := m.focus.Selection(); at >= 0 && at < len(m.controls) && m.controls[at].key == d.focused && (d.room == nil || !m.controls[at].disabled) {
 		return
 	}
 	f.menuPress.Clear()
 	f.settingsHold = settingsHold{place: f.settingsHold.place}
-	number := ""
-	if i := strings.LastIndexByte(d.focused, '/'); i >= 0 && strings.HasPrefix(d.focused, "number/") {
+	number, fallback := "", "close"
+	if d.room != nil {
+		fallback = d.roomFocus.fallback(m.controls)
+	} else if i := strings.LastIndexByte(d.focused, '/'); i >= 0 && strings.HasPrefix(d.focused, "number/") {
 		number = d.focused[:i] + "/2"
 	}
-	for _, key := range []string{d.focused, number, "close"} {
+	for _, key := range []string{d.focused, number, fallback} {
 		for i, c := range m.controls {
 			if key != "" && c.key == key && c.kind >= settingsCheck && !c.disabled {
 				m.focus.Select(i)
@@ -337,7 +373,7 @@ func (a *App) cancelModEdit() bool {
 			return true
 		}
 	}
-	return false
+	return f.closeRoomOverlay()
 }
 
 // holdUnderModPage steps the map for a tick the page takes whole.
@@ -359,8 +395,8 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 	hint := f.menuText(r.Hint)
 	name := func(text string, area image.Rectangle) settingsControl {
 		full := hint
-		if a.modMeasure(text) > area.Dx() && full == "" {
-			full = f.menuText(text)
+		if a.modMeasure(text) > area.Dx() {
+			full = captionHint(f.menuText(text), hint)
 		}
 		return settingsControl{kind: settingsValue, rect: area, label: a.fitModText(text, area.Dx()), hint: full}
 	}
@@ -371,6 +407,9 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 	switch r.Kind {
 	case "kit":
 		out = a.kitControls(r.Value, rect)
+		if len(out) > 0 {
+			out[0].hint = hint
+		}
 	case "item", "spell":
 		size := itemCellSize
 		if r.Kind == "spell" {
@@ -456,8 +495,9 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 		}
 		c := settingsControl{kind: settingsDropdown, rect: box, hint: hint, literal: true}
 		c, d.drops[r.ID] = a.choiceDrop(o, r.Labels, c, d.drops[r.ID])
-		if c.hint == "" {
-			c.hint = name(text, title).hint
+		c.hint = name(text, title).hint
+		if n := c.drop.List.Selection(); n >= 0 && n < len(r.Labels) && a.modMeasure(r.Labels[n]) > box.Dx()-36 {
+			c.hint = captionHint(f.menuText(r.Labels[n]), c.hint)
 		}
 		out = append(out, name(text, title), c)
 	case "radio":
@@ -473,9 +513,12 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 			Selected: o.Value, Off: f.gameOptions.Radios[0], On: f.gameOptions.Radios[1]}
 		for _, s := range r.Labels {
 			g.Labels = append(g.Labels, f.menuText(a.fitModText(s, rect.Dx()-32)))
-			if c.hint == "" && a.modMeasure(s) > rect.Dx()-32 {
-				c.hint = f.menuText(strings.Join(r.Labels, " / "))
+			if a.modMeasure(s) > rect.Dx()-32 {
+				c.hint = captionHint(f.menuText(strings.Join(r.Labels, " / ")), hint)
 			}
+		}
+		if a.modMeasure(text) > rect.Dx()-4 {
+			c.hint = captionHint(f.menuText(text), c.hint)
 		}
 		c.group = g
 		c.set = func(n int) int {
@@ -607,6 +650,7 @@ func (f *flow) resumeModPage() bool {
 		return false
 	}
 	f.modUI = s.state
+	d.room, d.pack, d.book, d.bookLast = s.pages.room, s.pages.pack, s.pages.book, s.pages.bookLast
 	d.view, d.page, d.lists, d.fields, d.drops = s.pages.view, s.pages.page, s.pages.lists, s.pages.fields, s.pages.drops
 	for _, drop := range d.drops {
 		drop.Open = false
@@ -621,19 +665,6 @@ func (f *flow) resumeModPage() bool {
 	return f.screen == ScreenMod
 }
 
-// modRoomless reports an entry of a map button the map has no room for now:
-// the game menu lists it.
-func (f *flow) modRoomless(e *modui.Entry) bool {
-	if e != nil && f.menuBack == ScreenTown && modui.IsTownPlace(e.Place) {
-		return e.Place == f.currentTownPlace()
-	}
-	if e == nil || f.viewer == nil || f.menuBack != ScreenMap || !slices.Contains(mapPlaces, e.Place) || e.Live && !f.liveEntryOpens(e.Place) {
-		return false
-	}
-	_, here, room := f.viewer.modPlaceRect(e.Place)
-	return here && !room
-}
-
 // modTip is the whole caption of the map button under the cursor, when the
 // button shows less.
 func (a *App) modTip(v *Viewer, p image.Point) tooltipTarget {
@@ -645,17 +676,6 @@ func (a *App) modTip(v *Viewer, p image.Point) tooltipTarget {
 	}
 	button, _ := w.control(id)
 	place := mapPlaces[id-1]
-	if _, full, clipped := a.modButtonCaption(place, button.Rect); clipped {
-		return tooltipTarget{tooltipText, "mod/" + place, tooltipLines(a.flow.menuText(full)), v.font}
-	}
-	return tooltipTarget{}
-}
-
-func (a *App) modButtonCaption(place string, r image.Rectangle) (shown, full string, clipped bool) {
-	f := a.flow
-	full = f.modEntryLabel(f.groupIndex(f.placeEntries(place)))
-	if a.modMeasure(full) > r.Dx()-16 {
-		return f.word("menu.mods"), full, true
-	}
-	return full, full, false
+	i := a.flow.groupIndex(a.flow.placeEntries(place))
+	return a.entryTip(i, button.Rect)
 }

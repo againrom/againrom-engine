@@ -16,6 +16,7 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/internal/witness"
+	"againrom/pkg/modui"
 	"againrom/pkg/render/text"
 	"againrom/pkg/ui"
 )
@@ -423,7 +424,7 @@ func TestReleaseHeadlessPointerActionsReachTheTown(t *testing.T) {
 	if err := os.WriteFile(path, []byte(scenario), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, _, lines, human, err := headlessRun(t, mods, path, 0)
+	front, app, lines, human, err := headlessRun(t, mods, path, 0)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, human)
 	}
@@ -431,6 +432,37 @@ func TestReleaseHeadlessPointerActionsReachTheTown(t *testing.T) {
 		t.Fatalf("%d events, want 10", len(lines))
 	}
 	if err := checkTownCapture(lines[9], east); err != nil {
+		t.Fatal(err)
+	}
+	at := image.Pt(290, 40)
+	entry := modui.Entry{Mod: "trainer", Name: "room", Place: "town", Caption: "Trainer", At: &at,
+		Fill: func(v modui.View) (modui.Row, error) {
+			return modui.Row{Kind: "room", Children: []modui.Row{
+				{Kind: "panel", Rect: image.Rect(16, 10, 448, 260), Children: []modui.Row{{Kind: "button", ID: "hello", Label: "Hello"}}},
+			}}, nil
+		},
+		Press: func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+			return modui.Row{Messages: []string{row.ID}}, nil
+		}}
+	if err := app.SetModScreens(nil, entry); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct{ file, target string }{{"square.png", "mod:trainer/room"}, {"room.png", "hello"}} {
+		if _, _, err := front.writeHeadlessFrame(app, filepath.Join(dir, step.file), false); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.HeadlessActivate(step.target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := headlessAppSnapshot(front, app).Message; got != "hello" {
+		t.Fatal(got)
+	}
+	change := HeadlessStep{Command: "activate", Action: "room", Target: "character"}
+	if err := change.validate(10, StageFrontEnd); err != nil {
+		t.Fatal(err)
+	}
+	if err := runHeadlessStep(front, app, change, nil); err != nil {
 		t.Fatal(err)
 	}
 	bad := strings.Replace(scenario, `"wheel-up"`, `"wheel-left"`, 1)

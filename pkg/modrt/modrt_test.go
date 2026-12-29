@@ -223,7 +223,7 @@ func TestLoadReadsOnlyTheModsOwnFolder(t *testing.T) {
 	if !strings.Contains(err.Error(), `scripts/a.star:1`) {
 		t.Fatalf("error does not name the loading file and line: %v", err)
 	}
-	files["scripts/a.star"] = "load(\"scripts/b.star\", \"one\")\ndef double(n):\n    return n * 2 * one\n"
+	files["scripts/a.star"] = "load(\"scripts/b.star\", \"one\")\nscale = factor()\ndef factor():\n    return 2 * one\ndef double(n):\n    return n * scale\n"
 	res, err = Load(makeMods(t, map[string]map[string]string{"m": files}), "rom1-en", nil, Options{})
 	if err != nil || res.Rules.SkillCap() != 120 {
 		t.Fatalf("cap %d err %v", res.Rules.SkillCap(), err)

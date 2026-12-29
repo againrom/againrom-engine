@@ -482,16 +482,23 @@ func renderPackBarArt(s InventorySubject, scroll, cols int, bar image.Rectangle,
 		drawHudArrow(img, packScrollCueRect(fwd.Sub(layerAt)), true, scroll < packMaxScroll(len(s.Pack), cols))
 	} else {
 		if scroll > 0 {
-			drawPicture(img, art.PackArrow[0], image.Pt(back.Max.X-32, packArrowDY), img.Bounds(), pictureOver)
+			drawPackArrow(img, art.PackArrow, 0, image.Pt(back.Max.X-32, 0), false)
 		}
 		if scroll < packMaxScroll(len(s.Pack), cols) {
-			drawPicture(img, art.PackArrow[1], image.Pt(fwd.Min.X, packArrowDY), img.Bounds(), pictureOver)
+			drawPackArrow(img, art.PackArrow, 1, image.Pt(fwd.Min.X, 0), false)
 		}
 	}
 	return img
 }
 
 const packArrowDY = 2
+
+func drawPackArrow(dst *image.RGBA, arrows [4]*image.RGBA, side int, at image.Point, lit bool) {
+	if lit {
+		side += 2
+	}
+	drawPicture(dst, arrows[side], at.Add(image.Pt(0, packArrowDY)), dst.Bounds(), pictureOver)
+}
 
 // packMaxScroll is the furthest the bar may be scrolled: enough that the last
 // carried element is on screen, and no further. A pack that fits entirely
@@ -1140,9 +1147,9 @@ func (v *Viewer) packBarPresent() (*image.RGBA, image.Point, bool) {
 		back, fwd := packScrollRects(bar, cols)
 		p := image.Pt(v.cursorX, v.cursorY)
 		if p.In(back) && scroll > 0 {
-			drawPicture(pic, v.bottomHUDArt.PackArrow[2], image.Pt(back.Max.X-32, packArrowDY), pic.Bounds(), pictureOver)
+			drawPackArrow(pic, v.bottomHUDArt.PackArrow, 0, image.Pt(back.Max.X-32, 0), true)
 		} else if p.In(fwd) && scroll < packMaxScroll(len(subject.Pack), cols) {
-			drawPicture(pic, v.bottomHUDArt.PackArrow[3], image.Pt(fwd.Min.X, packArrowDY), pic.Bounds(), pictureOver)
+			drawPackArrow(pic, v.bottomHUDArt.PackArrow, 1, image.Pt(fwd.Min.X, 0), true)
 		}
 	}
 	return pic, image.Pt(0, bar.Min.Y), true

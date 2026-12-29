@@ -808,6 +808,20 @@ func townFieldRows() []fieldRow[townRow] {
 				return at.line(ui.NoteInfo, fmt.Sprintf(at.label(), at.x.townShown(at.r.base), at.s.opensLabel(at.project, at.r.base.OpensAfter)))
 			})
 		}},
+		{key: "key", show: func(at *townAt) shown {
+			if at.r.game {
+				return at.line(ui.NoteInfo, at.label()+" "+at.r.now.Key)
+			}
+			return at.typed(at.r.now.Key)
+		}, set: func(at *townAt) error {
+			if at.r.game || at.value != "" && (!mod.ValidTownKey(at.value) || shippedTownKey(at.value) ||
+				slices.ContainsFunc(at.project.TownRecords, func(r mod.TownRecord) bool { return r.Entry.ID != at.r.id && r.Entry.Key == at.value })) {
+				return wordErr("editor.towns.err.key")
+			}
+			at.r.rec.Entry.Key = at.value
+			at.r.states("key", at.value != "")
+			return at.r.put(at.project)
+		}},
 		townText("name", "name-key", 40, func(e *town.Entry) (key, plain *string) { return &e.NameKey, &e.Name }),
 		{key: "name", set: func(at *townAt) error {
 			if utf8.RuneCountInString(at.value) > 40 || !utf8.ValidString(at.value) {
@@ -843,7 +857,7 @@ func townFieldRows() []fieldRow[townRow] {
 		{key: "kept", show: func(at *townAt) shown {
 			var kept []string
 			for _, f := range at.r.rec.Fields {
-				if !slices.Contains([]string{"name", "name-key", "brief", "brief-key", "picture", "opens-after", "map-point", mod.OffField}, f.Name) {
+				if !slices.Contains([]string{"key", "name", "name-key", "brief", "brief-key", "picture", "opens-after", "map-point", mod.OffField}, f.Name) {
 					kept = append(kept, f.Name)
 				}
 			}
@@ -886,6 +900,9 @@ func townFieldRows() []fieldRow[townRow] {
 	}}})
 	for i := range part {
 		part[i].when = layer
+		if part[i].key == "key" {
+			part[i].when = func(r *townRow) bool { return r.game || r.layer }
+		}
 		if set := part[i].set; set != nil {
 			part[i].set = func(at *townAt) error {
 				// A town only an offer names has no field to set.

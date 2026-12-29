@@ -16,6 +16,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/modui"
 	"againrom/pkg/render/text"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -422,6 +423,9 @@ func TestTwoModsOnOneTown(t *testing.T) {
 // mod does not carry. The second game's catalog takes no layer.
 func TestTownLayerRefusals(t *testing.T) {
 	for _, c := range []struct{ towns, want string }{
+		{"[[town]]\nid = 2\nkey = \"plagat\"\n", "town 2 cannot take key"},
+		{"[[town]]\nid = 1\nkey = \"other\"\n", "town 1 cannot take key"},
+		{"[[town]]\nid = 2\nkey = \"harbor\"\n[[town]]\nid = 3\nkey = \"harbor\"\n", "already belongs to town 2"},
 		{"[[town]]\nid = 3\ndescription = \"rom1\"\nhooks = \"chapters\"\noffers = \"chapter-keys\"\nmap-point = { object = 3 }\nmissions = [31]\n",
 			`mod "bad": data/towns.toml:1: town catalog rom1: mission 31 is listed by towns 2 and 3`},
 		{"[[town]]\nid = 2\nopens-after = 25\n", `mod "bad": data/towns.toml:1: town catalog: town 2 opens after mission 25`},
@@ -450,6 +454,14 @@ func TestTownLayerRefusals(t *testing.T) {
 	res := runTownMods(t, eastTownMods(t), "east-town")
 	if _, _, err := layerTownBook(townBooks["rom2"], res.Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "first game's catalog") {
 		t.Fatalf("the second game's catalog took a layer: %v", err)
+	}
+	res.Towns.Records[1].Entry.Key = "east"
+	for _, word := range []string{"plagat", "kaarg", "druids", "east", "missing"} {
+		res.Views = []modui.Entry{{Mod: "m", Place: "town", Town: word, Source: "main.star:7"}}
+		lines := strings.Join(ModCheckLines(res), "\n")
+		if !strings.Contains(lines, "m/main.star:7: at 640x480, 800x600 and 1024x768 only Alt+M") || !strings.Contains(lines, "at=") || strings.Contains(lines, "m/main.star:7: unknown town") != (word == "missing") {
+			t.Fatal(word, lines)
+		}
 	}
 }
 

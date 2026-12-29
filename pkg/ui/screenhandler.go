@@ -144,6 +144,7 @@ func init() {
 			return pix, nil
 		},
 		Draw:  (*App).drawMenu,
+		Tip:   (*App).menuEntryTip,
 		Music: playsMusic(MusicMenu),
 
 		Activate: (*App).headlessMenuButton,

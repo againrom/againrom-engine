@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"slices"
 	"strconv"
 	"testing"
 
@@ -218,8 +217,8 @@ func TestTheControlsOfAModWindow(t *testing.T) {
 
 	v.frameH = hudMinimapReserve - modEntryH
 	f.menuBack = ScreenMap
-	if len(a.modButtons(v).Controls) != 0 || !slices.Equal(f.modScreenIndexes(true), []int{0}) {
-		t.Fatal("a button without room is not in the game's list", f.modScreenIndexes(true))
+	if len(a.modButtons(v).Controls) != 0 || len(f.modScreenIndexes(true)) != 0 {
+		t.Fatal("a button without room appeared in the game's list", f.modScreenIndexes(true))
 	}
 
 	v.frameH = 0
@@ -424,11 +423,12 @@ func TestModWindowResumesListAndSendsVisibleText(t *testing.T) {
 			{Kind: "button", ID: "send", Label: "Send"},
 			{Kind: "list", ID: "who", Labels: labels},
 		}}, nil
-	}, Press: func(view modui.View, id string, _ int) (modui.Row, error) {
+	}, Press: func(view modui.View, row modui.Row, _ int) (modui.Row, error) {
+		id := row.ID
 		if id == "send" {
 			sent = view.Texts["note"]
 		}
-		return modui.Row{Kind: "close"}, nil
+		return modui.Row{Children: []modui.Row{{Kind: "close"}}}, nil
 	}}
 	if err := a.SetModScreens(nil, entry); err != nil {
 		t.Fatal(err)

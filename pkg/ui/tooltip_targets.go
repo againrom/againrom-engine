@@ -241,14 +241,11 @@ func characterTooltip(v TownCharacterView, w Words, p image.Point) tooltipTarget
 
 func (v *Viewer) additionalTooltipAt(p image.Point) tooltipTarget {
 	if arrow, ok := v.packArrowAt(p.X, p.Y); ok {
-		slot := 54
-		if arrow > 0 {
-			slot = 55
-		}
+		slot := packTipSlot(arrow, false)
 		return mainTooltip(v.words, slot, fmt.Sprintf("pack-arrow/%d", arrow), v.font)
 	}
 	if bar, ok := v.packBarArea(); ok && p.In(bar) {
-		return mainTooltip(v.words, 58, "pack-background", v.font)
+		return mainTooltip(v.words, packTipSlot(0, false), "pack-background", v.font)
 	}
 	view := v.characterPaneScreenView()
 	if hint := characterTooltip(view, v.words, p); hint.key() != "" {
@@ -273,6 +270,20 @@ func (a *App) tooltipTarget() tooltipTarget {
 	}
 	if a.flow.screen == ScreenMap && a.flow.viewer != nil {
 		return a.flow.viewer.tooltipTarget()
+	}
+	if a.flow.screen == ScreenTown {
+		if b, place := a.townModGroup(); place != "" {
+			run, side := a.townEntries(b, place)
+			id, hit := a.townButtonAt(run, a.tooltipPoint.X, a.tooltipPoint.Y)
+			if hit {
+				button, _ := run.control(id)
+				i := id - 2
+				if id == 1 {
+					i = a.flow.groupIndex(side)
+				}
+				return a.entryTip(i, button.Rect)
+			}
+		}
 	}
 	tip := screenHandlers[a.flow.screen].Tip
 	p, ok := a.windowToNativeFrame(a.tooltipPoint.X, a.tooltipPoint.Y)
@@ -318,16 +329,8 @@ func (a *App) townTooltip(p image.Point) tooltipTarget {
 		if surface.Tip.Covers(p) {
 			return tooltipTarget{}
 		}
-		if surface.BookView != nil && p.In(shopTableRegion) {
-			return shopTooltip(*surface.BookView, w, p)
-		}
-		if hint := characterTooltip(surface.Hero, w, p); hint.key() != "" {
-			return hint
-		}
-		for _, doll := range [2]DollHover{surface.heroDollHover(), surface.candidateDollHover()} {
-			if lines, slot, ok := doll.TipAt(p); ok {
-				return doll.Tip.Target(lines, surface.Font, slot)
-			}
+		if target, hit := surface.paneTooltip(w, p); hit {
+			return target
 		}
 		if card := surface.Page.Person.Card; surface.Kind == TownSurfaceTavern && card != nil {
 			if hint := characterStatsTooltip(*card, w, p); hint.key() != "" {
@@ -395,9 +398,9 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 	case ShopControlArrowDown:
 		slot = 57
 	case ShopControlPackLeft:
-		slot = 54
+		slot = packTipSlot(-1, false)
 	case ShopControlPackRight:
-		slot = 55
+		slot = packTipSlot(1, false)
 	case ShopControlShelfPick:
 		if c.Index >= 0 && c.Index < 4 {
 			slot = v.layout().ShelfCaption[c.Index]
@@ -413,10 +416,7 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 			slot = 59
 		}
 	case ShopControlPackCell:
-		slot = 58
-		if c.Index >= 0 && c.Index < len(v.Pack) && v.Pack[c.Index].Money {
-			slot = 74
-		}
+		slot = packTipSlot(0, c.Index >= 0 && c.Index < len(v.Pack) && v.Pack[c.Index].Money)
 	}
 	return mainTooltip(w, slot, fmt.Sprintf("shop/%d/%d", c.Kind, c.Index), v.Font)
 }
@@ -518,6 +518,14 @@ func chargenStatTooltip(c *Chargen, stat int, raise bool, id chargenControl, fon
 // pointer, enabled or not (TEXT-219).
 func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	page, ok := a.flow.settingsPage()
+	if !ok && a.flow.screen == ScreenGameMenu && a.flow.modUI.dynamic != nil {
+		if at, hit := a.gameMenuButtonAt(appInput{CursorX: a.tooltipPoint.X, CursorY: a.tooltipPoint.Y}); hit {
+			row := a.flow.menuRows()[at]
+			if row.Mod > 0 {
+				return a.entryTip(row.Mod-1, row.bounds)
+			}
+		}
+	}
 	if !ok || a.tooltip.baseFont == nil {
 		return tooltipTarget{}
 	}
@@ -525,11 +533,16 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	if _, hit := title.hit(p); hit {
 		return tooltipTarget{tooltipText, "setting/title", tooltipLines(page.titleHint), a.tooltip.baseFont}
 	}
+	if page.room != nil {
+		if hint, hit := page.room.tooltip(a, p); hit {
+			return hint
+		}
+	}
 	var hints []string
 	var rows controlLayout
 	for i, c := range page.layout(a).controls {
 		if _, in := (controlLayout{{rect: c.area(c.rect)}}).under(p); in && len(c.tabHints) > 0 {
-			if part, n := c.tabs.layout(c.rect, menuFit(a.flow.menuFont)).hit(p); part == popupTab && c.tabHints[n] != c.tabs.Captions[n] {
+			if part, n := c.tabs.layout(c.rect, menuFit(a.flow.menuFont)).hit(p); part == popupTab && n >= 0 && n < len(c.tabHints) {
 				c.hint = c.tabHints[n]
 			}
 		}
@@ -542,7 +555,8 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 		}
 		if _, on := (controlLayout{{rect: c.area(c.rect)}}).under(p); on && (c.openOnRelease || c.kind == settingsList && a.flow.screen == ScreenMod) {
 			if n, hit := c.entryAt(p); hit {
-				return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d/%d", i, n), tooltipLines(c.list.Rows()[n].Text), a.tooltip.baseFont}
+				hint := a.flow.modListHint(c, n)
+				return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d/%d", i, n), tooltipLines(hint), a.tooltip.baseFont}
 			} else {
 				c.hint = ""
 			}
@@ -554,6 +568,18 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	}
 	r, ok := rows.under(p)
 	if !ok {
+		if page.room != nil {
+			var panels controlLayout
+			children := a.flow.modUI.dynamic.page.Children
+			for i, panel := range children {
+				if panel.Kind == "panel" && panel.Hint != "" {
+					panels = append(panels, controlRow{id: i, rect: panel.Rect})
+				}
+			}
+			if hit, ok := panels.hit(p); ok {
+				return tooltipTarget{tooltipText, fmt.Sprintf("panel/%d", hit.id), tooltipLines(a.flow.menuText(children[hit.id].Hint)), a.tooltip.baseFont}
+			}
+		}
 		return tooltipTarget{}
 	}
 	return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d", r.id), tooltipLines(hints[r.id]), a.tooltip.baseFont}
@@ -669,4 +695,105 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 		return tooltipTarget{}
 	}
 	return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", entry), []string{v.saves[i].Detail}, a.tooltip.baseFont}
+}
+
+func (v *TownRoomView) paneTooltip(w Words, p image.Point) (tooltipTarget, bool) {
+	if b := v.BookView; b != nil && b.covers(p) {
+		lines, _ := b.hintAt(p)
+		return b.Tip.Target(lines, b.Font, 0), true
+	}
+	if hint := characterTooltip(v.Hero, w, p); hint.key() != "" {
+		return hint, true
+	}
+	for _, doll := range [2]DollHover{v.heroDollHover(), v.candidateDollHover()} {
+		if lines, slot, ok := doll.TipAt(p); ok {
+			return doll.Tip.Target(lines, v.Font, slot), true
+		}
+	}
+	return tooltipTarget{}, false
+}
+
+func (r *roomForm) tooltip(a *App, p image.Point) (tooltipTarget, bool) {
+	v := &r.view
+	if r.covers(p) {
+		if r.pack == nil {
+			return tooltipTarget{tooltipText, "bag", tooltipLines(a.flow.menuWord("mods.room.pack")), v.Font}, true
+		}
+		if edge, ok := r.pack.Layout.packEdges().hit(p); ok {
+			return mainTooltip(a.flow.words, packTipSlot(2*edge.id-1, false), "pack", v.Font), true
+		}
+		money := false
+		if cell, ok := r.pack.Layout.packCells().hit(p); ok {
+			item := r.pack.Pack[cell.id]
+			if lines, has := item.hoverLines(); has {
+				return tooltipTarget{tooltipItem, fmt.Sprintf("pack/%d", cell.id), lines, v.Font}, true
+			}
+			money = item.Money
+		}
+		return mainTooltip(a.flow.words, packTipSlot(0, money), "pack", v.Font), true
+	}
+	return v.paneTooltip(a.flow.words, p)
+}
+
+func (a *App) entryTip(i int, rect image.Rectangle) tooltipTarget {
+	f := a.flow
+	if i < 0 || i >= len(f.modUI.screens) {
+		return tooltipTarget{}
+	}
+	s := f.modUI.screens[i]
+	if s.Entry == nil {
+		return tooltipTarget{}
+	}
+	hint := f.menuText(s.Entry.Hint)
+	full := f.menuText(s.MenuLabel)
+	_, cut := a.entryPush(i, rect)
+	clipped := cut != ""
+	switch f.screen {
+	case ScreenGameMenu:
+		shown, _ := f.fitMenuRowLabel(f.menuDisplayText(s.MenuLabel))
+		clipped = shown != f.menuDisplayText(s.MenuLabel)
+	case ScreenMenu:
+		clipped = a.fitModText(s.MenuLabel, rect.Dx()-12) != s.MenuLabel
+	}
+	if clipped {
+		hint = captionHint(full, hint)
+	}
+	return tooltipTarget{tooltipText, fmt.Sprintf("mod/%d", i), tooltipLines(hint), a.tooltip.baseFont}
+}
+
+func (a *App) menuEntryTip(p image.Point) tooltipTarget {
+	ids := a.flow.modEntries(false, nil)
+	var buttons controlLayout
+	for i, rect := range modMenuEntryRects(len(ids)) {
+		buttons = append(buttons, controlRow{id: ids[i], rect: rect})
+	}
+	if row, hit := buttons.hit(p); hit {
+		return a.entryTip(row.id, row.rect)
+	}
+	return tooltipTarget{}
+}
+
+func (a *App) focusedEntryTip() (tooltipTarget, image.Point) {
+	f := a.flow
+	switch f.screen {
+	case ScreenMenu:
+		press := f.modUI.press
+		ids := f.modEntries(false, nil)
+		if i := press.focus - 1; press.taken && i >= 0 && i < len(ids) && f.menuBox == nil {
+			r := modMenuEntryRects(len(ids))[i]
+			return a.entryTip(ids[i], r), r.Max
+		}
+	case ScreenGameMenu:
+		if f.menuList == nil {
+			break
+		}
+		rows := f.menuRows()
+		if i := f.menuList.Selection(); i >= 0 && i < len(rows) && rows[i].Mod > 0 {
+			top, _ := f.menuList.Visible()
+			panel := gameMenuPanelRectFor(f.menuPanelSurface(), rows, f.menuGeometryProfile())
+			r := gameMenuRowRect(panel, i-top)
+			return a.entryTip(rows[i].Mod-1, r), r.Max
+		}
+	}
+	return tooltipTarget{}, image.Point{}
 }

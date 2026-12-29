@@ -10,15 +10,10 @@ import "image"
 // their 80x80 cells; a layout moves their first cells, the arrows, the
 // buttons, the shelf hit rectangles and the merchant.
 type ShopLayout struct {
-	// The regions: the shelf grid, the table strip, the pack strip and the
-	// button panel.
-	Shelf, Table, Pack, Buttons image.Rectangle
-
-	// The top-left corner of each grid's first cell.
-	ShelfCell, TableCell, PackCell image.Point
-
-	// The shelf grid's two scroll arrows and the pack strip's two corners.
-	ArrowUp, ArrowDown, PackLeft, PackRight image.Rectangle
+	TownPackLayout
+	Shelf, Table, Buttons image.Rectangle
+	ShelfCell, TableCell  image.Point
+	ArrowUp, ArrowDown    image.Rectangle
 
 	// ShelfPick is where shelf i is clicked; Merchant is where the merchant
 	// answers his hover.
@@ -109,9 +104,11 @@ func (l *ShopLayout) buttonParts(i int, r image.Rectangle) []image.Rectangle {
 // firstShopLayout is the first game's page (SHOP-SCREEN-030 … 035,
 // SHOP-SHELF-047, SHOP-MERCHANT-046, SHOP-FIGURE-041).
 var firstShopLayout = ShopLayout{
-	Shelf: shopShelfRegion, Table: shopTableRegion, Pack: shopPackRegion, Buttons: shopButtonRegion,
-	ShelfCell: image.Pt(1, 31), TableCell: image.Pt(32, 303), PackCell: image.Pt(32, 395),
-	ArrowUp: shopArrowUpRect, ArrowDown: shopArrowDownRect, PackLeft: shopPackLeftRect, PackRight: shopPackRightRect,
+	Shelf: shopShelfRegion, Table: shopTableRegion, Buttons: shopButtonRegion,
+	ShelfCell: image.Pt(1, 31), TableCell: image.Pt(32, 303),
+	ArrowUp: shopArrowUpRect, ArrowDown: shopArrowDownRect,
+	TownPackLayout: TownPackLayout{Pack: shopPackRegion, PackCell: image.Pt(32, 395),
+		PackLeft: shopPackLeftRect, PackRight: shopPackRightRect, RightHitWidth: 48},
 	ShelfPick: shopShelfPickRects, Merchant: shopMerchantRect, Button: shopButtonRects,
 	Room: shopRoomOrigin, Frame: shopFrameOrigin, Message: shopMessageRect,
 	Character: true, Book: true, HeldItemRegions: true, ShelfAtPress: true,
@@ -140,11 +137,6 @@ func (l *ShopLayout) ShelfCellRect(i int) image.Rectangle {
 // TableCellRect is cell i of the table strip.
 func (l *ShopLayout) TableCellRect(i int) image.Rectangle {
 	return shopCellAt(l.TableCell.Add(image.Pt(shopCellSize*i, 0)))
-}
-
-// PackCellRect is cell i of the pack strip.
-func (l *ShopLayout) PackCellRect(i int) image.Rectangle {
-	return shopCellAt(l.PackCell.Add(image.Pt(shopCellSize*i, 0)))
 }
 
 func shopCellAt(p image.Point) image.Rectangle {

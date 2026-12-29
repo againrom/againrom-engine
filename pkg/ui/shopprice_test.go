@@ -91,7 +91,7 @@ func priceTestView(font *text.Font) (ShopScreenView, []priceTestCell) {
 		text  string
 	}{{625, "625"}, {50000, "50,000"}, {5000000, "5,000,000"}, {3, "3"}, {123456, "123,456"}} {
 		v.Pack[i] = ShopCell{Back: ShopBackItem, Count: 1, Price: c.price, Mine: true}
-		cells = append(cells, priceTestCell{"pack", ShopPackCellRect(i), c.text})
+		cells = append(cells, priceTestCell{"pack", firstShopLayout.PackCellRect(i), c.text})
 	}
 	return v, cells
 }

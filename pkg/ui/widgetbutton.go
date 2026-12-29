@@ -78,6 +78,7 @@ type pushButton struct {
 	// LabelLeft, when positive, starts the label that far in from the left
 	// edge instead of centring it.
 	LabelLeft int
+	Plate     color.RGBA
 	Policy    DialogueBackdrop
 	// Face, when set, makes the button a picture plaque.
 	Face *plaqueFace
@@ -122,11 +123,14 @@ const (
 // shows the rest picture; with none, Bare draws the town shell box. A
 // picture is copied at the button's corner, clipped to it, or over it.
 type plaqueFace struct {
+	Font     *text.Font
 	Pictures [plaqueStates]image.Image
 	Over     bool
 	Bare     bool
 	Captions []plaqueCaption
-	Ink      plaqueInk
+	// Middle draws the captions as one block in the middle of the plate.
+	Middle bool
+	Ink    plaqueInk
 	// Sink moves every caption while the button is sunk.
 	Sink image.Point
 }
@@ -192,13 +196,8 @@ func (b pushButton) sunk() bool { return b.Pressed && b.Inside }
 // advance without the letter spacing, and one pixel more (TEXT-079).
 func keyLineWidth(f *text.Font, s string) int { return f.Advance(s) - f.Spacing + 1 }
 
-// drawPushButton is the one push-button painter. It draws no art and no
-// fill: the caption with its shadow, then the two-colour bevel from lines
-// and points, raised at rest and swapped while pressed inside, where the
-// shadow offset grows from 2 to 4 and the caption stays put. A disabled
-// button is remapped at level 3 after painting. A lone `~` underlines the
-// next character in the ink (TEXT-079). A button with a Style is a flat box
-// instead: its fill, then its border on the four edges.
+// A bevel can have a plate under it. Pressing swaps the edges and deepens
+// the shadow. A lone ~ marks the next character (TEXT-079).
 func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 	if b.Press != nil {
 		b.Press.apply(&b, f)
@@ -231,6 +230,9 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 	r := b.Rect
 	if dst == nil || r.Dx() < 4 || r.Dy() < 4 {
 		return
+	}
+	if b.Plate.A != 0 {
+		drawFrame(dst, frameSpec{Kind: frameFill, Rect: r, Fill: b.Plate})
 	}
 	layout := b.Policy.Layout
 	quantize := func(c color.RGBA) color.RGBA {
@@ -356,6 +358,9 @@ func drawPlaque(dst *image.RGBA, f *text.Font, b pushButton) {
 		return
 	}
 	face, r := b.Face, b.Rect
+	if face.Font != nil {
+		f = face.Font
+	}
 	down := b.sunk() && !b.Disabled
 	state := plaqueRest
 	switch {
@@ -388,6 +393,10 @@ func drawPlaque(dst *image.RGBA, f *text.Font, b pushButton) {
 	if down {
 		offset = face.Sink
 	}
+	var middle func() int
+	if face.Middle {
+		middle = middleLines(f, r, face.Captions)
+	}
 	for _, c := range face.Captions {
 		s := c.Text
 		if s == "" {
@@ -406,7 +415,40 @@ func drawPlaque(dst *image.RGBA, f *text.Font, b pushButton) {
 		if c.Centre {
 			x, y = at.X+c.Rect.Dx()/2-w/2, at.Y+c.Rect.Dy()/2-h/2
 		}
+		if middle != nil {
+			y = middle() + offset.Y
+		}
 		f.Draw(dst, s, x, y, ink)
+	}
+}
+
+// middleLines answers the top of each line, centred on the figures.
+func middleLines(f *text.Font, r image.Rectangle, captions []plaqueCaption) func() int {
+	w, h := f.Measure("0")
+	first, last := h, 0
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if f.PaintedAt("0", 0, 0, image.Pt(x, y)) {
+				first, last = min(first, y), y+1
+				break
+			}
+		}
+	}
+	if first >= last {
+		first, last = 0, h
+	}
+	n := 0
+	for _, c := range captions {
+		if c.Text != "" {
+			n++
+		}
+	}
+	size := last - first
+	pitch := size + max(4, size/2)
+	next := r.Min.Y + (r.Dy()-size-(n-1)*pitch)/2 - first - pitch
+	return func() int {
+		next += pitch
+		return next
 	}
 }
 

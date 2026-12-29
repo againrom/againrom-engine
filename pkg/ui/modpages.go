@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/draw"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/modui"
@@ -21,13 +23,17 @@ func (a *App) holdModMap(in appInput, now time.Time) {
 }
 
 type modPages struct {
-	page    modui.Row
-	view    modui.View
-	tick    uint64
-	changed bool
-	lists   map[string]*Picker
-	drops   map[string]*dropdown
-	fields  map[string]*fieldDraft
+	plate                *modPlate
+	room                 ModRoom
+	form                 *roomForm
+	pack, book, bookLast bool
+	page                 modui.Row
+	view                 modui.View
+	tick                 uint64
+	changed              bool
+	lists                map[string]*Picker
+	drops                map[string]*dropdown
+	fields               map[string]*fieldDraft
 	// bands numbers the rows laid out; keyFocus says the keyboard moved the
 	// focus last, which shows its hint; suspended waits for a dialogue.
 	bands     int
@@ -35,11 +41,12 @@ type modPages struct {
 	cursor    image.Point
 	suspended *suspendedPage
 	// focused is the key of the control that holds the focus.
-	focused string
-	hud     []modHUDLine
-	hidden  bool
-	overlay mapOverlay
-	town    *townModButton
+	focused   string
+	roomFocus roomFocus
+	hud       []modHUDLine
+	hidden    bool
+	overlay   mapOverlay
+	town      *townModButton
 }
 
 func (v *Viewer) SetModSnapshot(read func(uint32, bool) (uint64, modui.Snapshot)) {
@@ -49,7 +56,7 @@ func (v *Viewer) SetModSnapshot(read func(uint32, bool) (uint64, modui.Snapshot)
 func (f *flow) placeEntries(place string) []int {
 	var out []int
 	for i, s := range f.modUI.screens {
-		if s.Entry != nil && s.Entry.Place == place && (!s.Entry.Live || f.liveEntryOpens(place)) {
+		if s.Entry != nil && s.Entry.Place == place && f.here(s.Entry) && (!s.Entry.Live || f.liveEntryOpens(place)) {
 			out = append(out, i)
 		}
 	}
@@ -102,9 +109,11 @@ func (f *flow) startView(i int) {
 	}
 	d := m.dynamic
 	d.lists, d.drops, d.fields = map[string]*Picker{}, map[string]*dropdown{}, map[string]*fieldDraft{}
+	d.room, d.form, d.pack, d.book, d.bookLast = nil, nil, false, false, false
 	d.page = modui.Row{}
 	d.view = modui.View{Local: map[string]int{}, Texts: map[string]string{}}
 	d.changed, d.keyFocus, d.focused = true, false, ""
+	d.roomFocus = roomFocus{}
 	if f.viewer != nil {
 		f.viewer.settingDropped = false
 	}
@@ -121,7 +130,7 @@ func (a *App) stepView() {
 	if !f.refreshView() || f.screen != ScreenMod || m.open != open {
 		return
 	}
-	if !slices.EqualFunc(prior, a.pageLines(), sameControl) {
+	if m.dynamic.room != nil || !slices.EqualFunc(prior, a.pageLines(), sameControl) {
 		m.dynamic.lists, m.dynamic.drops = map[string]*Picker{}, map[string]*dropdown{}
 		f.menuPress.Clear()
 		f.settingsHold = settingsHold{}
@@ -158,6 +167,61 @@ func (f *flow) sayView(msg string, ink MessageInk) {
 	}
 }
 
+func pageSelections(page modui.Row, local map[string]int, first bool) (map[string]int, bool) {
+	keep := map[string]int{}
+	changed := false
+	var visit func(modui.Row)
+	visit = func(r modui.Row) {
+		if n, ok := local[r.ID]; ok {
+			switch r.Kind {
+			case "list":
+				last := max(0, len(r.Labels)-1)
+				if first {
+					last = 0
+				}
+				keep[r.ID] = min(n, last)
+				changed = changed || keep[r.ID] != n
+			case "tabs":
+				keep[r.ID] = min(n, len(r.Children)-1)
+			}
+		}
+		for _, c := range r.Children {
+			visit(c)
+		}
+	}
+	visit(page)
+	return keep, changed
+}
+
+// A shorter list can invalidate an index before fill returns its rows.
+func (d *modPages) fill(e *modui.Entry, v modui.View) (modui.Row, error) {
+	page, err := e.Fill(v)
+	if len(v.Local) == 0 {
+		return page, err
+	}
+	if err != nil {
+		probe := v
+		var changed bool
+		probe.Local, changed = pageSelections(d.page, v.Local, true)
+		if !changed {
+			return page, err
+		}
+		p, fault := e.Fill(probe)
+		if fault != nil {
+			return page, err
+		}
+		page = p
+	}
+	if keep, changed := pageSelections(page, v.Local, false); changed {
+		v.Local = keep
+		return e.Fill(v)
+	}
+	if err != nil {
+		return modui.Row{}, err
+	}
+	return page, nil
+}
+
 func (f *flow) refreshView() bool {
 	m := &f.modUI
 	d := m.dynamic
@@ -175,7 +239,36 @@ func (f *flow) refreshView() bool {
 	}
 	var tick uint64
 	var snap modui.Snapshot
-	if f.overMission() {
+	var page modui.Row
+	if d.room != nil {
+		if !d.room.Pick(0) {
+			m.list = nil
+			f.closeModScreen()
+			return false
+		}
+		if !d.changed {
+			return false
+		}
+		snap = d.room.Snapshot()
+		view := d.view
+		view.Snapshot = snap
+		var err error
+		page, err = d.fill(e, view)
+		if err != nil {
+			f.viewError(err)
+			return false
+		}
+		if page.Kind == "window" {
+			host := f.townModHost()
+			if host == nil {
+				f.closeModScreen()
+				return false
+			}
+			d.room, d.form, d.pack, d.book = nil, nil, false, false
+			tick, snap = host.TownModSnapshot(e.Hero != "")
+			page = modui.Row{}
+		}
+	} else if f.overMission() {
 		tick, snap = f.viewer.pageSnapshot(d.view.Hero.ID, d.view.HasHero)
 	} else if host := f.townModHost(); host != nil {
 		if !d.changed && !missionShopOpen(f.town) {
@@ -190,16 +283,47 @@ func (f *flow) refreshView() bool {
 		return false
 	}
 	d.tick = tick
-	if e.Hero == "" {
+	if d.room == nil && e.Hero == "" {
 		snap.Hero = modui.Snapshot{}.Hero
 		snap.HasHero, snap.Mage, snap.Gear = false, false, nil
 	}
+	if host, ok := f.town.(modRoomHost); ok && d.room == nil && e.Place == "town" && e.Fill != nil {
+		ordinary := d.view
+		ordinary.Snapshot = snap
+		var err error
+		if e.Hero == "" || snap.HasHero && (e.Hero == "any" || (e.Hero == "mage") == snap.Mage) {
+			page, err = d.fill(e, ordinary)
+		}
+		if page.Kind != "window" {
+			room := host.NewModRoom(e.Hero)
+			if room.Pick(0) {
+				candidate := d.view
+				candidate.Snapshot = room.Snapshot()
+				result, roomErr := d.fill(e, candidate)
+				switch {
+				case roomErr != nil:
+					f.viewError(roomErr)
+					return false
+				case result.Kind == "room":
+					d.room, page, snap = room, result, candidate.Snapshot
+				case err != nil:
+					f.viewError(err)
+					return false
+				}
+			} else if e.Hero == "" {
+				f.closeModScreen()
+				f.sayView(f.word("mods.town.any"), MessageWhite)
+				return false
+			}
+		}
+	}
 	if e.Hero != "" && (!snap.HasHero || e.Hero == "mage" && !snap.Mage || e.Hero == "fighter" && snap.Mage) {
 		opening := d.page.Kind == ""
+		inTown := f.townModHost() != nil
 		f.closeModScreen()
 		if opening {
 			key := "mods.need." + e.Hero
-			if modui.IsTownPlace(e.Place) {
+			if inTown || modui.IsTownPlace(e.Place) {
 				key = "mods.town." + e.Hero
 			}
 			f.sayView(f.word(key), MessageWhite)
@@ -211,7 +335,6 @@ func (f *flow) refreshView() bool {
 	}
 	d.view.Snapshot = snap
 	d.changed = false
-	var page modui.Row
 	if e.Live {
 		page.Kind, page.Label = "window", s.MenuLabel
 	} else if e.Fill == nil {
@@ -220,40 +343,40 @@ func (f *flow) refreshView() bool {
 		for i, l := range d.hud {
 			page.Children = append(page.Children, modui.Row{Kind: "hud", Label: l.entry.Mod, Value: i + 1})
 		}
-	} else {
+	} else if page.Kind == "" {
 		var err error
-		page, err = e.Fill(d.view)
+		page, err = d.fill(e, d.view)
 		if err != nil {
 			f.viewError(err)
 			return false
 		}
 	}
 	if len(d.view.Local) > 0 {
-		keep := map[string]int{}
-		var retain func(modui.Row)
-		retain = func(r modui.Row) {
-			if n, ok := d.view.Local[r.ID]; ok {
-				if r.Kind == "list" && len(r.Labels) > 0 {
-					keep[r.ID] = min(n, len(r.Labels)-1)
-				}
-				if r.Kind == "tabs" {
-					keep[r.ID] = min(n, len(r.Children)-1)
-				}
-			}
-			for _, c := range r.Children {
-				retain(c)
-			}
-		}
-		retain(page)
-		d.view.Local = keep
+		d.view.Local, _ = pageSelections(page, d.view.Local, false)
 	}
+	if page.Kind == "room" && d.room == nil {
+		f.viewError(fmt.Errorf("%s/%s: room needs a town member", e.Mod, e.Source))
+		return false
+	}
+	if d.room != nil {
+		d.pack = d.pack && page.Pack
+		if d.book && !page.Book {
+			d.room.Book(true)
+			d.book = false
+		}
+	}
+	page.Children = inheritHints(page.Children, "")
 	d.page = page
+	d.form = nil
 	s.Title = page.Label
+	if d.room != nil {
+		s.Title = s.MenuLabel
+	}
 	m.lines = nil
 	return true
 }
 
-func (f *flow) pressView(id string, index int) {
+func (f *flow) pressView(row modui.Row, index int) {
 	m := &f.modUI
 	d := m.dynamic
 	e := m.screens[m.open].Entry
@@ -261,27 +384,49 @@ func (f *flow) pressView(id string, index int) {
 		return
 	}
 	f.clearMessage()
-	answer, err := e.Press(d.view, id, index)
+	answer, err := e.Press(d.view, row, index)
+	say := func() {
+		for _, msg := range answer.Messages {
+			f.sayView(msg, MessageWhite)
+		}
+	}
+	if d.room != nil {
+		d.changed = true
+	}
+	var leave modui.Row
+	for _, call := range answer.Children {
+		switch call.Kind {
+		case "set", "reset":
+			f.changeLive(e.Mod, call)
+		case "swap", "take":
+			f.orderKit(e.Mod, call)
+		case "open", "close":
+			leave = call
+		}
+	}
 	if err != nil {
+		say()
 		f.viewError(err)
 		return
 	}
-	switch answer.Kind {
+	switch leave.Kind {
 	case "close":
 		m.list = nil
 		f.closeModScreen()
-	case "set", "reset":
-		f.changeLive(e.Mod, answer)
-	case "swap", "take":
-		f.orderKit(e.Mod, answer)
 	case "open":
-		for i, s := range m.screens {
-			if s.Entry != nil && s.Mod == e.Mod && s.Entry.Place == e.Place && s.Key == answer.ID {
-				f.showModPage(i)
-				return
-			}
+		i := slices.IndexFunc(m.screens, func(s ModScreen) bool {
+			return s.Entry != nil && s.Mod == e.Mod && s.Entry.Place == e.Place && s.Key == leave.ID && f.here(s.Entry)
+		})
+		if i < 0 {
+			f.viewError(fmt.Errorf("%s/%s: no entry %q in this place", e.Mod, e.Source, leave.ID))
+			return
+		}
+		f.showModPage(i)
+		if f.screen != ScreenMod || m.open != i {
+			return
 		}
 	}
+	say()
 }
 
 func (a *App) viewLines(children []modui.Row, width int) []modLine {
@@ -301,15 +446,12 @@ func (a *App) viewLines(children []modui.Row, width int) []modLine {
 			lines = append(lines, hinted(a.modLinesIn(ModScreen{Kind: ModScreenTable, Rows: [][2]string{{r.Label, r.Labels[0]}}}, width), r.Hint)...)
 			continue
 		case "row":
-			if r.Hint != "" {
-				for j := range r.Children {
-					if r.Children[j].Hint == "" {
-						children[i].Children[j].Hint = r.Hint
-					}
-				}
-			}
 			lines = append(lines, a.rowLines(r, width)...)
 			continue
+		case "button":
+			if p := a.modPlate(r.Style); p != nil {
+				height = p.rim.Dy()
+			}
 		case "slider", "field", "number":
 			height = 52
 		case "select":
@@ -328,7 +470,7 @@ func (a *App) viewLines(children []modui.Row, width int) []modLine {
 		case "picture":
 			height = 96
 		case "list":
-			height = 4*max(24, listRowPitch(a.flow.menuFont)) + listBottomExtra
+			height = cmp.Or(r.Max, 4)*max(24, listRowPitch(a.flow.menuFont)) + listBottomExtra
 		case "kit":
 			height = pitch + itemCellSize + rowGap
 		case "progress":
@@ -361,7 +503,7 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 	label := func(text string, pad int) string {
 		short := a.fitModText(text, rect.Dx()-pad)
 		if short != text {
-			c.hint = f.menuText(text)
+			c.hint = captionHint(f.menuText(text), c.hint)
 		}
 		return short
 	}
@@ -383,8 +525,10 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		c.rect.Max.Y -= terrain.StatusBarHeight
 		c.progress = &r
 	case "button":
-		c.kind, c.label = settingsPush, f.menuText(label(r.Label, 16))
-		c.commit = func() { f.pressView(r.ID, -1) }
+		b, cut := a.modPush(r.Style, r.Label, r.Line, rect)
+		c.kind, c.label, c.rect, c.push = settingsPush, b.Label, b.Rect, &b
+		c.hint = captionHint(cut, c.hint)
+		c.commit = func() { f.pressView(r, -1) }
 	case "hud":
 		c.kind, c.label = settingsCheck, f.menuText(label(r.Label, 32))
 		hide := &d.hidden
@@ -397,15 +541,25 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		o := f.pageOption(r)
 		c = a.liveControl(o, o.Label, rect, at)
 		if r.Hint != "" {
+			full := c.hint
 			c.hint = f.menuText(r.Hint)
+			if r.Kind == "check" && c.label != full || r.Kind == "slider" && !strings.HasPrefix(c.label, full+"  ") {
+				c.hint = captionHint(full, c.hint)
+			}
 		}
 	case "tabs":
 		c.kind, c.set = settingsTabs, set
 		for _, p := range r.Children {
-			c.tabHints = append(c.tabHints, f.menuText(p.Label))
-			c.tabs.Captions = append(c.tabs.Captions, f.menuText(a.fitModText(p.Label, max(1, rect.Dx()/len(r.Children)-12))))
+			short := a.fitModText(p.Label, max(1, rect.Dx()/len(r.Children)-12))
+			hint := f.menuText(p.Hint)
+			if short != p.Label {
+				hint = captionHint(f.menuText(p.Label), hint)
+			}
+			c.tabHints = append(c.tabHints, hint)
+			c.tabs.Captions = append(c.tabs.Captions, f.menuText(short))
 		}
 		c.tabs.Active = min(d.view.Local[r.ID], len(r.Children)-1)
+		c.hint = c.tabHints[c.tabs.Active]
 	case "list":
 		pitch := max(24, listRowPitch(f.menuFont))
 		box := listAtPitch(rect, max(1, (rect.Dy()-listBottomExtra)/pitch), pitch)
@@ -419,15 +573,31 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 			list.Select(min(d.view.Local[r.ID], len(rows)-1))
 			d.lists[r.ID] = list
 		}
+		if len(r.Values) > 0 {
+			box.Columns = []int{3, 1}
+		}
 		for i, s := range r.Labels {
-			list.Rows()[i].Text = f.menuText(s)
+			line := f.menuText(s)
+			if i < len(r.Values) && r.Values[i] != "" {
+				line += "\t" + f.menuText(r.Values[i])
+			}
+			list.Rows()[i].Text = line
 		}
 		c.kind, c.box, c.rect, c.list = settingsList, box, box.Rect, list
-		c.text = func(i, width int) string { return f.menuText(a.fitModText(r.Labels[i], width)) }
+		c.text = func(i, width int) string {
+			if len(box.Columns) > 0 {
+				line := list.Rows()[i].Text
+				if f.menuFont != nil {
+					return box.fitCells(menuFit(f.menuFont), line, width)
+				}
+				return line
+			}
+			return f.menuText(a.fitModText(r.Labels[i], width))
+		}
 		c.commit = func() {
 			if i, ok := list.Choose(); ok {
 				set(i)
-				f.pressView(r.ID, i)
+				f.pressView(r, i)
 			}
 		}
 		c.picked = func() {
@@ -443,4 +613,31 @@ func drawModProgress(dst *image.RGBA, bar image.Rectangle, r modui.Row) {
 	for _, run := range terrain.AppendStatusBarRuns(nil, terrain.HealthBar, bar, r.Value, r.Max, false) {
 		draw.Draw(dst, run.Rect, image.NewUniform(run.Color), image.Point{}, draw.Src)
 	}
+}
+
+func captionHint(full, hint string) string {
+	if full == "" {
+		return hint
+	}
+	if hint == "" || full == hint {
+		return full
+	}
+	return full + "#" + hint
+}
+
+func inheritHints(rows []modui.Row, hint string) []modui.Row {
+	rows = slices.Clone(rows)
+	for i := range rows {
+		r := &rows[i]
+		if r.Hint == "" {
+			r.Hint = hint
+		}
+		switch r.Kind {
+		case "row", "panel", "tabs":
+			r.Children = inheritHints(r.Children, r.Hint)
+		case "page":
+			r.Children = inheritHints(r.Children, hint)
+		}
+	}
+	return rows
 }

@@ -38,7 +38,9 @@ type panelComposition struct {
 	ValueShift []image.Point
 	// CentreCaptions centres each caption line on its plaque's midpoint.
 	CentreCaptions bool
-	Ink            plaqueInk
+	// Middle centres the captions a plaque has, one or two, as one block.
+	Middle bool
+	Ink    plaqueInk
 	// Sink, when set, replaces plaqueSink: how far a held caption moves.
 	Sink *image.Point
 }
@@ -81,6 +83,12 @@ func (p RoomPanel) build() buttonPanel {
 	}
 	for i := 0; i < n; i++ {
 		r, b := c.Plaques[i], buttons[i]
+		if i < len(p.custom) && p.custom[i] != nil {
+			btn := *p.custom[i]
+			btn.Hover, btn.Pressed, btn.Inside, btn.Disabled = b.Hover, b.Pressed, b.Inside, b.Disabled
+			out[i] = btn
+			continue
+		}
 		var shift, valueShift image.Point
 		if i < len(c.LabelShift) {
 			shift = c.LabelShift[i]
@@ -88,7 +96,7 @@ func (p RoomPanel) build() buttonPanel {
 		if i < len(c.ValueShift) {
 			valueShift = c.ValueShift[i]
 		}
-		face := &plaqueFace{Ink: c.Ink, Sink: sink, Captions: panelCaptions(r, b.Captions, c.FitLine, shift, valueShift)}
+		face := &plaqueFace{Ink: c.Ink, Sink: sink, Middle: c.Middle, Captions: panelCaptions(r, b.Captions, c.FitLine, shift, valueShift)}
 		if c.CentreCaptions {
 			for i := range face.Captions {
 				face.Captions[i].Centre = true

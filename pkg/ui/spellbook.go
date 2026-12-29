@@ -248,17 +248,20 @@ func (v *Viewer) spellbookEntryAt(x, y int) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	p := image.Pt(x, y)
-	for i, r := range bookCellRects(bar, cols) {
-		if !p.In(r) {
-			continue
-		}
-		if i >= len(v.spellbook) || v.spellbook[i].ID == 0 {
-			return 0, false
-		}
-		return i, true
+	i, ok := spellCellAt(bar, cols, image.Pt(x, y))
+	if !ok || i >= len(v.spellbook) || v.spellbook[i].ID == 0 {
+		return 0, false
 	}
-	return 0, false
+	return i, true
+}
+
+func spellCellAt(bar image.Rectangle, cols int, p image.Point) (int, bool) {
+	var cells controlLayout
+	for i, r := range bookCellRects(bar, cols) {
+		cells = append(cells, controlRow{id: i, rect: r})
+	}
+	c, ok := cells.hit(p)
+	return c.id, ok
 }
 
 // spellbookCaptures reports that the bar of a held book stands under (x, y).

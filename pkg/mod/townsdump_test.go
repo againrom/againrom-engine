@@ -52,7 +52,7 @@ func missingTownKeys(t *testing.T, data []byte) []string {
 }
 
 // eastEntry sets every field a [[town]] table can set.
-var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapters", Offers: "chapter-keys",
+var eastEntry = town.Entry{ID: 2, Key: "east", Description: "towns/east.json", Hooks: "chapters", Offers: "chapter-keys",
 	MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: `Восток "East" \ 1`, NameKey: "town.east.name", Brief: "East port", BriefKey: "town.east.brief", Picture: "assets/towns/east.png",
 	OpensAfter: 20, Missions: []int{31, 32}, Cite: []string{"TOWN-489", "owner"}}
 
@@ -60,7 +60,7 @@ var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapte
 // reads back to the entries it was written from. Its loss control: the same
 // file without one key's line is reported as missing that key.
 func TestWriteTownsHoldsEveryKeyTheDecoderReads(t *testing.T) {
-	base := town.Entry{ID: 1, Description: "rom1", Hooks: "chapters", Offers: "chapter-keys",
+	base := town.Entry{ID: 1, Key: "plagat", Description: "rom1", Hooks: "chapters", Offers: "chapter-keys",
 		MapPoint: town.MapPoint{Object: 1}, Name: "TOWN", NameKey: "town.base.name", Brief: "BRIEF", BriefKey: "town.base.brief", Picture: "assets/towns/base.png", Cite: []string{"TOWN-489"}}
 	data, err := WriteTowns([]string{"head line", ""}, []town.Entry{base, eastEntry})
 	if err != nil {
@@ -110,8 +110,8 @@ func TestWriteTownsForms(t *testing.T) {
 	if string(data) != want {
 		t.Fatalf("got\n%s\nwant\n%s", data, want)
 	}
-	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"name", "name-key", "brief", "brief-key", "picture"}) {
-		t.Fatalf("missing %v, want only name, name-key, brief, brief-key and picture", missing)
+	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"key", "name", "name-key", "brief", "brief-key", "picture"}) {
+		t.Fatalf("missing %v, want only key, name, name-key, brief, brief-key and picture", missing)
 	}
 }
 
@@ -119,6 +119,13 @@ func TestWriteTownsForms(t *testing.T) {
 // bytes, and a comment line with a line break.
 func TestWriteTownsRefusesWhatDoesNotReadBack(t *testing.T) {
 	e := eastEntry
+	for _, key := range []string{"East", "a-b", strings.Repeat("x", 33)} {
+		e.Key = key
+		if _, err := WriteTowns(nil, []town.Entry{e}); err == nil {
+			t.Errorf("wrote invalid key %q", key)
+		}
+	}
+	e = eastEntry
 	e.Name = "   "
 	if _, err := WriteTowns(nil, []town.Entry{e}); err == nil || !strings.Contains(err.Error(), "does not read back") {
 		t.Errorf("blank name: %v", err)

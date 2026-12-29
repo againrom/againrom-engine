@@ -52,7 +52,7 @@ func TestPackArrowsSitBelowTheCapByTheFrameOffset(t *testing.T) {
 		shop.PackCap[i%2] = flat(32, 88, color.RGBA{R: 20, A: 0xff})
 	}
 	for _, hover := range []bool{false, true} {
-		v := ShopScreenView{Chosen: -1, Art: shop, PackBack: true, PackForward: true}
+		v := ShopScreenView{Chosen: -1, Art: shop, TownPack: TownPack{PackBack: true, PackForward: true}}
 		p := ComposeShopScreen(v, shopPackLeftRect.Min.Add(image.Pt(5, 5)), hover, nil, false)
 		for name, r := range map[string]image.Rectangle{"left": shopPackLeftRect, "right": shopPackRightRect} {
 			got := firstLitRow(p, r.Min.X+16, mark)

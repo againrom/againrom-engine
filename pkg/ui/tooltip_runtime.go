@@ -13,7 +13,15 @@ import (
 
 func (a *App) updateTooltip(in appInput, now time.Time, changed bool) {
 	defer func() { a.tooltipSurface = nil }()
-	a.tooltipPoint = image.Pt(in.CursorX, in.CursorY)
+	point := image.Pt(in.CursorX, in.CursorY)
+	if d := a.flow.modUI.dynamic; d != nil && (a.flow.screen == ScreenMenu || a.flow.screen == ScreenGameMenu) {
+		if changed || in.Unfocused || point != a.tooltipPoint || in.PrimaryPressed {
+			d.keyFocus = false
+		} else if windowWalk(in) != 0 || in.Up || in.Down {
+			d.keyFocus = true
+		}
+	}
+	a.tooltipPoint = point
 	if a.flow.viewer != nil {
 		a.flow.viewer.tooltip, a.flow.viewer.tooltipManaged = &a.tooltip, true
 	}
@@ -103,11 +111,23 @@ func (v *Viewer) tooltipPicture(target tooltipTarget) (*image.RGBA, image.Point,
 }
 
 func (a *App) tooltipPresent(bounds image.Rectangle) (*image.RGBA, image.Point, bool) {
+	if a.flow == nil || a.cutscene != nil || a.cutsceneDrain {
+		return nil, image.Point{}, false
+	}
+	if d := a.flow.modUI.dynamic; d != nil && d.keyFocus {
+		if target, at := a.focusedEntryTip(); target.key() != "" {
+			return a.tooltip.styled(target, at, bounds, a.hoverStyle())
+		}
+	}
 	target := a.tooltipTarget()
 	if !a.tooltip.visible(target.key()) {
 		return nil, image.Point{}, false
 	}
 	point, ok := a.flow.menuPlacement().transform.tip(a, a.tooltipPoint.X, a.tooltipPoint.Y)
+	if !ok && a.flow.screen == ScreenTown && a.flow.modUI.dynamic != nil {
+		point, ok = a.place.WindowToFrameExtended(a.tooltipPoint.X, a.tooltipPoint.Y)
+		point.X = min(point.X, bounds.Max.X-1)
+	}
 	if !ok {
 		return nil, image.Point{}, false
 	}

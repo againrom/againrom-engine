@@ -2,7 +2,9 @@ package game
 
 import (
 	"image"
+	"image/color"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/render/text"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -21,6 +23,13 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 	}
 	p.Person, p.Scene = content.person, content.scene
 	p.Font = content.font
+	if content.mod != nil {
+		for i := range content.surface.Buttons {
+			p.Buttons = append(p.Buttons, ui.ShopButtonRect(i))
+		}
+		finishRoomPage(&p, content)
+		return p
+	}
 	if r == nil {
 		return p
 	}
@@ -84,6 +93,7 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 }
 
 type roomPageContents struct {
+	mod        *modui.Row
 	surface    *ui.TownRoomView
 	buttons    []ui.RoomButton
 	targets    []ui.RoomControl
@@ -348,10 +358,15 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 		p.Scene = v.Scene
 		p.Font, p.Cells = v.Font, v.Cells
 		school := v.Kind == ui.TownSurfaceSchool && v.SchoolArt != nil
-		tavern := v.Kind == ui.TownSurfaceTavern && v.TavernArt != nil
-		command := tavern && len(v.Buttons) == 4 && v.TavernArt.CommandUpper != nil
+		tavern := c.mod == nil && v.Kind == ui.TownSurfaceTavern && v.TavernArt != nil
+		command := c.mod != nil || tavern && len(v.Buttons) == 4 && v.TavernArt.CommandUpper != nil
 		p.Layers = []ui.RoomLayer{{Kind: ui.RoomLayerFill, Ink: ui.TownRoomFill}}
 		switch {
+		case c.mod != nil:
+			p.Layers[0].Ink = color.RGBA{A: 255}
+			if pic := c.mod.Picture; pic != nil {
+				p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerPicture, Rect: pic.Bounds(), Picture: pic})
+			}
 		case school && v.SchoolArt.Background != nil:
 			p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerPicture, Rect: ui.TownContentRegion, Picture: v.SchoolArt.Background})
 		case tavern && v.TavernArt.Center != nil:
@@ -363,14 +378,15 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 			p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerScene, Scene: "movies"})
 		}
 		p.Panel = roomPagePanel(*p, *v, school, tavern, command)
+		p.Panel.Composition.Middle = c.mod != nil
 		p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerPanel})
-		if !school && !tavern {
+		if !school && !tavern && c.mod == nil {
 			p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerTitle, Rect: ui.TownRoomTitleRegion, Text: v.Title, Ink: ui.TownRoomText})
 		}
-		if v.Kind == ui.TownSurfaceTavern {
+		if c.mod == nil && v.Kind == ui.TownSurfaceTavern {
 			p.HidePerson = !tavern
 			p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerContent})
-		} else if !school {
+		} else if !school && c.mod == nil {
 			p.Layers = append(p.Layers, ui.RoomLayer{Kind: ui.RoomLayerCells})
 		}
 		if school {
@@ -385,7 +401,7 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 					Control: ui.RoomControl{Surface: ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: i}}})
 			}
 		}
-		if v.Kind == ui.TownSurfaceTavern {
+		if c.mod == nil && v.Kind == ui.TownSurfaceTavern {
 			for i, s := range p.Seats {
 				p.AfterPane = append(p.AfterPane, ui.RoomHit{Rect: s.Rect, Enabled: true,
 					Control: ui.RoomControl{Surface: ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: i}}})

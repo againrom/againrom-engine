@@ -453,10 +453,10 @@ func TestReleaseShopItemInformationHasNoPriceLine(t *testing.T) {
 	}
 	hover("pack", p, view.Pack[i].Info, stacks[k].Instance())
 	half := shopHalfUp(stacks[k].Price)
-	if view.Pack[i].Price != half || !shopNumberDrawn(view, view.Pack[i], ui.ShopPackCellRect(i), half) {
+	if view.Pack[i].Price != half || !shopNumberDrawn(view, view.Pack[i], ui.FirstShopLayout().PackCellRect(i), half) {
 		t.Fatalf("pack cell %d: grid number %d, want half of the stored price %d (%d) drawn", i, view.Pack[i].Price, stacks[k].Price, half)
 	}
-	if shopNumberDrawn(view, view.Pack[i], ui.ShopPackCellRect(i), half+1) {
+	if shopNumberDrawn(view, view.Pack[i], ui.FirstShopLayout().PackCellRect(i), half+1) {
 		t.Fatalf("pack cell %d: the figure check accepts %d, which the grid does not draw", i, half+1)
 	}
 	if stacks[k].Price != taken.Price {

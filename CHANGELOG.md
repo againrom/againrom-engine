@@ -51,6 +51,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Buttons and lists can each name their own handler. The common handler still answers the others.
+- [BASE] Functions can appear in any order in a script. Define constants before the lines that read them during loading.
+- [BASE] A button can run several commands in one press without `return`. Changes take effect before the page closes or another one opens.
+- [BASE] Town and map entries no longer appear in the game menu. Add `ui.entry("game", ...)` for a menu row.
+- [BASE] Mods can put a button on a town square and open a room with panels, commands, a hero pane, a pack and a spell book. Preview shows both the square and the room.
 - [BASE] Changing a setting of one campaign mission in a mod no longer marks every map of the list as changed: the star stands only at the maps you changed.
 - [BASE] A trigger can now put an item on a unit, and Check warns if neither a fighter nor a mage can wear it.
 - [ROM2] The message editor lists the main hero first, even without a character record. The editor and campaign graph use the installed companion names. Speaker 24 no longer appears as the Prisoner.

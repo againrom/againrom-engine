@@ -55,7 +55,8 @@ type Options struct {
 
 // Result is what running a mod set produced.
 type Result struct {
-	Views []modui.Entry
+	Views      []modui.Entry
+	PageErrors []string
 	// Rules are the parameters the mods set; the original game's when no mod
 	// sets one.
 	Rules rules.Rules
@@ -137,7 +138,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	sh := &shared{params: rules.Defaults(), lang: LanguageFor(base)}
 	set := mod.Set{Base: base}
 	var live []rules.LiveField
-	var warnings []string
+	var warnings, pageErrors []string
 	for _, m := range ordered {
 		id := m.Manifest.ID
 		decl, err := mod.LoadSettings(m.Dir, m.Manifest.API)
@@ -222,6 +223,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)
+			pageErrors = append(pageErrors, script.draw.errors(id, script.pages)...)
 		}
 		set.Mods = append(set.Mods, entry)
 	}
@@ -279,7 +281,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	if !sh.files.Empty() {
 		sh.files.Order = precedence
 	}
-	return Result{Views: sh.views, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
+	return Result{Views: sh.views, PageErrors: pageErrors, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
 }
 
 // LanguageFor is the language a mod's text is read in on a base: the locale
@@ -564,13 +566,19 @@ func where(err error) string {
 	}
 	var ev *starlark.EvalError
 	if errors.As(err, &ev) {
+		msg := ev.Msg
+		if rest, ok := strings.CutPrefix(msg, "global variable "); ok {
+			if name, ok := strings.CutSuffix(rest, " referenced before assignment"); ok {
+				msg += "; define " + name + " above this line, or load it from another file"
+			}
+		}
 		for i := len(ev.CallStack) - 1; i >= 0; i-- {
 			p := ev.CallStack[i].Pos
 			if p.Filename() != "<builtin>" {
-				return fmt.Sprintf("%s:%d: %s", p.Filename(), p.Line, ev.Msg)
+				return fmt.Sprintf("%s:%d: %s", p.Filename(), p.Line, msg)
 			}
 		}
-		return ev.Msg
+		return msg
 	}
 	var se syntax.Error
 	if errors.As(err, &se) {

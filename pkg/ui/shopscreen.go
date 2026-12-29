@@ -65,7 +65,7 @@ var (
 // The cell grid. Every cell is 80x80 and the three grids differ only in their
 // origins and their shapes (SHOP-SCREEN-031).
 const (
-	shopCellSize  = 80
+	shopCellSize  = packCellSize
 	shopShelfCols = 2
 	shopShelfRows = 3
 	shopShelfN    = shopShelfCols * shopShelfRows
@@ -163,8 +163,6 @@ var (
 func ShopShelfCellRect(i int) image.Rectangle { return firstShopLayout.ShelfCellRect(i) }
 
 func ShopTableCellRect(i int) image.Rectangle { return firstShopLayout.TableCellRect(i) }
-
-func ShopPackCellRect(i int) image.Rectangle { return firstShopLayout.PackCellRect(i) }
 
 // ShopCellBack is which cell background a cell takes (SHOP-SCREEN-036, whose
 // per-hero usability arm 0162 added).
@@ -308,7 +306,7 @@ type ShopScreenView struct {
 	SuppressHover bool // App paints the shared delayed overlay after widening.
 	Shelf         [shopShelfN]ShopCell
 	Table         [shopStripN]ShopCell
-	Pack          [shopStripN]ShopCell
+	TownPack
 	// Scene is the shop's composed interior; nil draws none.
 	Scene RoomScene
 
@@ -328,7 +326,6 @@ type ShopScreenView struct {
 	// ShelfOffset and PackOffset let the paint-owned star phase arrays apply
 	// the decoded asymmetric scroll without learning item identity.
 	ShelfOffset int
-	PackOffset  int
 	// ShelfBack and ShelfForward are whether the shelf can turn up or down.
 	// With ShelfGems a scroll gem that cannot is drawn dark; without it that
 	// arrow is not drawn, and the other lights under the pointer
@@ -337,24 +334,16 @@ type ShopScreenView struct {
 	ShelfBack, ShelfForward bool
 	// TableOffset is the first table place the strip shows.
 	TableOffset int
-	// PackBack and PackForward say whether the strip can turn that way; a
-	// corner that cannot shows its resting cap instead of the arrow.
-	PackBack, PackForward bool
-
 	// The character panel (SHOP-FIGURE-041 … SHOP-PICKER-043): the shown
 	// member composed in his own equipment as a 160x240 canvas, his index in
 	// the roster and the roster's size. The panel shows the same
 	// member whose container the bottom strip is bound to; one press of the
 	// picker moves both.
-	Figure       *image.RGBA
-	Member       int
-	MemberCount  int
-	Character    TownCharacterView
-	Book         bool
-	Spells       []SpellEntry
-	SpellCatalog bool
-	// BookPage is the open book's page; TownBookPages says how many it has.
-	BookPage int
+	Figure      *image.RGBA
+	Member      int
+	MemberCount int
+	Character   TownCharacterView
+	TownBook
 
 	// SlotMask and SlotInfo are the shown member's own doll, restated for the
 	// shop's own figure (1005 round 2, `SHOP-FIGURE-041`, `SHOP-FIGURE-042`):
@@ -496,25 +485,14 @@ func (l *ShopLayout) controlAt(p image.Point, pane TownCharacterView) (ShopContr
 	return l.controls(pane).hit(p)
 }
 
-// shopPackRightHitW is the right strip edge's click width: the 32 pixel arrow
-// and the 16 past it to the strip's end (SHOP-112).
-const shopPackRightHitW = 48
-
-// shopStripEdge is the click area of a strip arrow drawn at art: w wide and
-// one row past the picture above and below, the strip's full 90 (SHOP-112).
-func shopStripEdge(art image.Rectangle, w int) image.Rectangle {
-	if art.Empty() {
-		return art
-	}
-	return image.Rect(art.Min.X, art.Min.Y-1, art.Min.X+w, art.Max.Y+1)
-}
-
 // controls is the layout's controls in controlAt's order, the character
 // panel's corners on pane's own rectangle.
 func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
 	var s controlSet[ShopControl]
-	s.add(ShopControl{Kind: ShopControlPackLeft}, shopStripEdge(l.PackLeft, l.PackLeft.Dx()), false)
-	s.add(ShopControl{Kind: ShopControlPackRight}, shopStripEdge(l.PackRight, shopPackRightHitW), false)
+	for i, edge := range l.packEdges() {
+		kind := [2]ShopControlKind{ShopControlPackLeft, ShopControlPackRight}[i]
+		s.add(ShopControl{Kind: kind}, edge.rect, false)
+	}
 	for i, r := range l.Button {
 		for _, part := range l.buttonParts(i, r) {
 			s.add(ShopControl{Kind: ShopControlButton, Index: i}, part, false)
@@ -525,9 +503,9 @@ func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
 	for i := 0; i < shopShelfN; i++ {
 		s.add(ShopControl{Kind: ShopControlShelfCell, Index: i}, l.ShelfCellRect(i), false)
 	}
-	for i := 0; i < shopStripN; i++ {
+	for i, box := range l.packCells() {
 		s.add(ShopControl{Kind: ShopControlTableCell, Index: i}, l.TableCellRect(i), false)
-		s.add(ShopControl{Kind: ShopControlPackCell, Index: i}, l.PackCellRect(i), false)
+		s.add(ShopControl{Kind: ShopControlPackCell, Index: i}, box.rect, false)
 	}
 	if l.Character {
 		r := pane.paneRect()
@@ -653,7 +631,7 @@ func shopGridControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 			return ShopControl{Kind: ShopControlDoll, Index: slot}, true
 		}
 	}
-	if v.bookOpen() && overShopCounter(v, p) {
+	if v.bookView().covers(p) {
 		return ShopControl{}, false
 	}
 	if c, ok := v.layout().controlAt(p, shopCharacterView(v)); ok {
@@ -697,68 +675,20 @@ func overShopCounter(v ShopScreenView, p image.Point) bool { return p.In(v.layou
 // characterPaneCornerDrawn's Book gate is `s&3 != 0`, unconditional on
 // Statistics.
 func shopScreenControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
-	if v.bookOpen() && overShopCounter(v, p) {
-		i := -1
-		if _, n, ok := shopSpellEntryAt(v, p); ok {
-			i = n
-		}
+	if i, ok := v.bookView().pageAt(p); ok {
 		return ShopControl{Kind: ShopControlSpell, Index: i}, true
 	}
 	return v.layout().controlAt(p, shopCharacterView(v))
 }
 
-// The same inspection book serves all three city rooms.
-func drawTownBook(dst *image.RGBA, v ShopScreenView) {
-	if !v.bookOpen() {
-		return
+func (v *ShopScreenView) bookView() TownBookView {
+	l := v.layout()
+	book := TownBookView{TownBook: v.TownBook, Bar: shopTableRegion.Add(l.BookOffset), Hit: l.Table, Font: v.Font}
+	book.Book = v.bookOpen()
+	if v.Art != nil {
+		book.Art = v.Art.Book
 	}
-	art, bar := (*BottomHUDArt)(nil), shopTableRegion
-	if v.Art != nil && v.Art.Book != nil && v.SpellCatalog {
-		art, bar = v.Art.Book, image.Rect(0, 0, 480, 85)
-	}
-	book := composeSpellBar(art, v.Font, v.Spells[v.townBookFirst():], 0, bar, shopSpellColumns(), 0)
-	at := shopTableRegion.Min.Add(v.layout().BookOffset)
-	drawPicture(dst, book, at, dst.Bounds(), pictureOver)
-}
-
-// shopSpellColumns is the columns of one town book page, the installed
-// atlas's, for the installed ground and the font ground alike.
-func shopSpellColumns() int {
-	return bookColumns
-}
-
-// TownBookPages is how many pages the town book of n positions takes: the
-// book's columns, bookColumnsOf, in pages of the table strip's columns. A
-// page is the installed two rows of 12, so positions 25 to 28 are page 2.
-func TownBookPages(n int) int {
-	cols := shopSpellColumns()
-	return (bookColumnsOf(n) + cols - 1) / cols
-}
-
-// townBookFirst is the index of the first position the open page shows; a
-// page past the book's last shows the last.
-func (v ShopScreenView) townBookFirst() int {
-	page := min(max(v.BookPage, 0), TownBookPages(len(v.Spells))-1)
-	return min(page*shopSpellColumns()*bookRows, len(v.Spells))
-}
-
-// shopSpellEntryAt is the position under p on the open page and its index
-// in the whole book.
-func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
-	if !v.bookOpen() {
-		return SpellEntry{}, 0, false
-	}
-	first := v.townBookFirst()
-	var rows controlLayout
-	for i, r := range bookCellRects(shopTableRegion.Add(v.layout().BookOffset), shopSpellColumns()) {
-		if first+i < len(v.Spells) {
-			rows = append(rows, controlRow{id: first + i, rect: r})
-		}
-	}
-	if r, ok := rows.hit(p); ok {
-		return v.Spells[r.id], r.id, true
-	}
-	return SpellEntry{}, 0, false
+	return book
 }
 
 // shopClickActs reports whether a click on c, the second of a double click or
@@ -770,26 +700,6 @@ func shopClickActs(c ShopControl, double bool) bool {
 	return c.Kind != ShopControlPackCell && c.Kind != ShopControlTableCell || c.Shift || double
 }
 
-// shopReleaseIsOrigin answers whether release point p names the exact cell a
-// drag began on — app.go's own tremor guard, "the release is judged
-// against its own origin, not the picture currently on screen" (round-2
-// adversarial review, tenth pass, counterexample 1).
-//
-// A DOLL ORIGIN IS READ AGAINST OrdinaryDollMask, NEVER SlotMask. Once this
-// drag has crossed itemLift, `ShopSuppressDoll` (this member's own per-frame
-// push) has already recomposed SlotMask with the origin's own slot cleared,
-// so `shopGridControlAt`'s own `shopDollHover(v, v.SlotMask)` can never
-// answer the origin's own index again for as long as the drag stays armed —
-// a release back on the exact pixel the press began on found no slot there
-// at all, and the whole gesture (`ShopClick` AND `ShopDrag` alike) was
-// silently dropped: the shop's own restatement of the mission's counterexample
-// 1. The origin's identity does not change because the drawn picture did;
-// OrdinaryDollMask is the mask in force before the drag suppressed anything,
-// which is the question this asks.
-//
-// A NON-DOLL ORIGIN needs no such widening: shelf, pack and table cells carry
-// no suppression, so shopGridControlAt's ordinary (possibly doll-suppressed,
-// but that is irrelevant off the doll) read already answers correctly.
 // bookOpen reports whether the spell book covers the table strip: the view
 // asks for it and the layout and the pane have the book.
 func (v ShopScreenView) bookOpen() bool { return v.Book && v.bookControl() }
@@ -800,6 +710,7 @@ func (v ShopScreenView) bookControl() bool {
 	return v.layout().Character && v.layout().Book && !shopCharacterView(v).NoBook
 }
 
+// A release uses the ordinary mask even when the drag hides the worn item.
 func shopReleaseIsOrigin(v ShopScreenView, origin ShopControl, p image.Point) bool {
 	if origin.Kind == ShopControlDoll {
 		slot, ok := dollSlotAt(shopDollHover(v, v.OrdinaryDollMask), p)
@@ -835,25 +746,10 @@ const (
 // original gives it no scroll base at all (SHOP-SCREEN-033).
 func ShopWheelAt(p image.Point) ShopWheelRegion { return firstShopLayout.WheelAt(p) }
 
-// ShopHoverLines is the characteristics of the item under the point, and
-// whether there is one. It answers only the three grids; every other control
-// has no item to describe.
+// ShopHoverLines gives the details of a spell, worn item or grid cell.
 func ShopHoverLines(v ShopScreenView, p image.Point) ([]string, bool) {
-	if spell, _, ok := shopSpellEntryAt(v, p); ok {
-		// The same availability bit tooltipTarget's own spellbook branch
-		// requires (TEXT-HOVERTEXT-052): the Book toggle reuses this popup
-		// (DIV-118), so a cell the shown member cannot cast states nothing
-		// here either.
-		if spell.Unavailable {
-			return nil, false
-		}
-		if len(spell.Info) > 0 {
-			return spell.Info, true
-		}
-		if spell.Name != "" {
-			return []string{spell.Name}, true
-		}
-		return nil, false
+	if lines, hit := v.bookView().hintAt(p); hit {
+		return lines, len(lines) > 0
 	}
 	if doll := shopDollHover(v, v.SlotMask); !doll.NoTip {
 		if slot, ok := dollSlotAt(doll, p); ok {
@@ -878,6 +774,10 @@ func ShopHoverLines(v ShopScreenView, p image.Point) ([]string, bool) {
 	default:
 		return nil, false
 	}
+	return cell.hoverLines()
+}
+
+func (cell ShopCell) hoverLines() ([]string, bool) {
 	if !cell.Occupied() || len(cell.Info) == 0 {
 		return nil, false
 	}
@@ -1170,13 +1070,14 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 	dst := image.NewRGBA(image.Rect(0, 0, shopScreenW, shopScreenH))
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: shopScreenFill}, image.Point{}, draw.Src)
 	art, l := v.Art, v.layout()
+	pack := TownPackView{TownPack: &v.TownPack, Layout: l.TownPackLayout, Art: art, Font: v.Font, PriceFont: v.PriceFont}
 
 	if art != nil {
 		drawPicture(dst, art.Shelf, l.Shelf.Min, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.Room, l.Room, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.Frame, l.Frame, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.Table, l.Table.Min, dst.Bounds(), pictureOver)
-		drawPicture(dst, art.Pack, l.Pack.Min, dst.Bounds(), pictureOver)
+		pack.drawGround(dst)
 		// The buttons cover the last 16 columns of the room (R2-ENGINE-7032).
 		if v.Scene != nil {
 			v.Scene.Paint(dst, "interior")
@@ -1198,29 +1099,18 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 			}
 			drawPicture(dst, art.Arrow[n], r.Min, dst.Bounds(), pictureOver)
 		}
-		drawPicture(dst, art.PackCap[0], l.PackLeft.Min, dst.Bounds(), pictureOver)
-		drawPicture(dst, art.PackCap[1], l.PackRight.Min, dst.Bounds(), pictureOver)
-		for i, on := range [2]bool{v.PackBack, v.PackForward} {
-			r := [2]image.Rectangle{l.PackLeft, l.PackRight}[i]
-			if on {
-				n := i
-				if hasHover && hover.In(r) {
-					n += 2
-				}
-				drawPicture(dst, art.PackArrow[n], image.Pt(r.Min.X, r.Min.Y+packArrowDY), dst.Bounds(), pictureOver)
-			}
-		}
+		pack.drawCorners(dst, hover, hasHover)
 	}
 	for i := 0; i < shopShelfN; i++ {
 		drawShopCell(dst, art, v.Font, v.PriceFont, v.Shelf[i], l.ShelfCellRect(i), false, &itemStarFields[1])
 	}
-	for i := 0; i < shopStripN; i++ {
-		if !v.bookOpen() {
+	book := v.bookView()
+	pack.drawCells(dst, func(i int) {
+		if !book.Book {
 			drawShopCell(dst, art, v.Font, v.PriceFont, v.Table[i], l.TableCellRect(i), false, &itemStarFields[2])
 		}
-		drawShopCell(dst, art, v.Font, v.PriceFont, v.Pack[i], l.PackCellRect(i), true, &itemStarFields[3])
-	}
-	drawTownBook(dst, v)
+	})
+	book.draw(dst)
 
 	// THE DOLL/STATS TOGGLE CHANGES ONLY THE CHARACTER PANE (owner, hotfix: the
 	// toggle just toggles the doll and the stats). ComposeShopScreen called

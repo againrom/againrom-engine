@@ -95,31 +95,27 @@ func (v *Viewer) modFloor() int {
 	return floor
 }
 
-// modPlaceRect is where the button of a map place stands: here says the place
-// shows, room that the button fits above the bars.
-func (v *Viewer) modPlaceRect(place string) (rect image.Rectangle, here, room bool) {
-	floor := v.modFloor()
+func (v *Viewer) modPlaceRect(place string, floor int) image.Rectangle {
 	x, y := v.frameW-sidebarWidth-4, hudMinimapReserve-modEntryH-2
 	switch place {
 	case "hero":
 		pane, ok := v.dollBox()
 		if !ok {
-			return image.Rectangle{}, false, false
+			return image.Rectangle{}
 		}
 		x, y = pane.Min.X-characterPaneSeamW, pane.Min.Y+4
 	case "inventory":
 		if _, _, ok := v.packBarShown(); !ok {
-			return image.Rectangle{}, false, false
+			return image.Rectangle{}
 		}
 		x, y = modEntryW+4, floor-modEntryPitch
 	case "book":
 		if _, _, ok := v.spellbookBar(); !ok {
-			return image.Rectangle{}, false, false
+			return image.Rectangle{}
 		}
 		y = floor - modEntryPitch
 	}
-	rect = image.Rect(x-modEntryW, y, x, y+modEntryH)
-	return rect, true, clearIn(image.Rect(0, 0, v.frameW, floor), rect, image.Rectangle{})
+	return image.Rect(x-modEntryW, y, x, y+modEntryH)
 }
 
 func (a *App) modButtons(v *Viewer) windowSpec {
@@ -137,8 +133,8 @@ func (a *App) modButtons(v *Viewer) windowSpec {
 		if len(a.flow.placeEntries(place)) == 0 {
 			continue
 		}
-		rect, here, room := v.modPlaceRect(place)
-		if here && room && clearIn(view, rect, taken) {
+		rect := v.modPlaceRect(place, view.Max.Y)
+		if !rect.Empty() && clearIn(view, rect, taken) {
 			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
 		}
 	}
@@ -253,7 +249,8 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 	key := modHUDKey{lines: lines, bounds: bounds, width: width}
 	for _, c := range w.Controls {
 		rect := c.Rect.Sub(bounds.Min)
-		key.buttons = append(key.buttons, a.modPushButton(mapPlaces[c.ID-1], rect, o.hover == c.ID, o.press.Pressed(c.ID)))
+		id := a.flow.groupIndex(a.flow.placeEntries(mapPlaces[c.ID-1]))
+		key.buttons = append(key.buttons, a.entryButton(id, rect, o.hover == c.ID, o.press.Pressed(c.ID)))
 	}
 	if len(lines) > 0 {
 		key.at = image.Pt(4, y).Sub(bounds.Min)
@@ -261,16 +258,31 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 	return o.hud.present(key, recorded(func() *image.RGBA { return a.modHUDPicture(key) })), bounds.Min, true
 }
 
-func (a *App) modPushButton(place string, rect image.Rectangle, over, pressed bool) pushButton {
-	label, _, _ := a.modButtonCaption(place, rect)
-	return pushButton{Rect: rect, Label: a.flow.menuText(label), Literal: true, Hover: over, Inside: over, Pressed: pressed}
+func (a *App) entryButton(id int, rect image.Rectangle, over, pressed bool) pushButton {
+	b, _ := a.entryPush(id, rect)
+	b.Hover, b.Inside, b.Pressed = over, over, pressed
+	return b
+}
+
+func (a *App) entryPush(id int, rect image.Rectangle) (pushButton, string) {
+	f := a.flow
+	style := "button"
+	if id < len(f.modUI.screens) {
+		if e := f.modUI.screens[id].Entry; e != nil && e.Style != "" {
+			style = e.Style
+		}
+	}
+	b, cut := a.modPush(style, f.modEntryLabel(id), "", rect)
+	if b.Face == nil && cut != "" {
+		b.Label = f.menuWord("menu.mods")
+	}
+	return b, cut
 }
 
 func (a *App) modHUDPicture(key modHUDKey) *image.RGBA {
 	width, pitch := key.width, a.modLineHeight()+terrain.StatusBarHeight
 	pic := image.NewRGBA(image.Rectangle{Max: key.bounds.Size()})
 	for _, b := range key.buttons {
-		drawFrame(pic, frameSpec{Kind: frameFill, Rect: b.Rect, Fill: editShade})
 		a.drawSettingsPush(pic, b)
 	}
 	for i, r := range key.lines {

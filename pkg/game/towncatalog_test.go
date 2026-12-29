@@ -32,7 +32,7 @@ func findProfile(t *testing.T, id string) base.Profile {
 // from the chapter keys, standing at the world map's first registry object.
 // The town screen's description is that entry's.
 func TestFirstGameCatalogListsItsOneTown(t *testing.T) {
-	want := []town.Entry{{ID: 1, Description: "rom1", Hooks: townHooksChapters, Offers: townOffersChapterKeys,
+	want := []town.Entry{{ID: 1, Key: "plagat", Description: "rom1", Hooks: townHooksChapters, Offers: townOffersChapterKeys,
 		MapPoint: town.MapPoint{Object: 1}}}
 	for _, id := range []string{base.ROM1EN, base.ROM1RU} {
 		p := findProfile(t, id)
@@ -68,9 +68,9 @@ func TestFirstGameCatalogListsItsOneTown(t *testing.T) {
 // first game's town screen composes none of them.
 func TestSecondGameCatalogListsItsThreeTowns(t *testing.T) {
 	want := []town.Entry{
-		{ID: 1, Description: "rom2-town1", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
-		{ID: 2, Description: "rom2-town2", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
-		{ID: 3, Description: "rom2-town3", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
+		{ID: 1, Key: "plagat", Description: "rom2-town1", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
+		{ID: 2, Key: "kaarg", Description: "rom2-town2", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
+		{ID: 3, Key: "druids", Description: "rom2-town3", Hooks: townHooksDestinations, Offers: townOffersScenarioBank, MapPoint: town.MapPoint{Record: true}},
 	}
 	for _, id := range []string{base.ROM2EN, base.ROM2RU} {
 		p := findProfile(t, id)

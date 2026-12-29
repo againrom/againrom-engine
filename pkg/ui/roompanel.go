@@ -7,6 +7,7 @@ type PanelArt = panelArt
 type PanelButton = panelButton
 
 type RoomPanel struct {
+	custom                    [4]*pushButton
 	Composition               PanelComposition
 	Art                       PanelArt
 	Buttons                   []PanelButton
@@ -48,7 +49,8 @@ func (p RoomPanel) resolve(pointer RoomPointer) buttonPanel {
 			b.Disabled = p.Style.disabled(!b.Disabled)
 		}
 	}
-	return (RoomPanel{Composition: c, Art: p.Art, Buttons: buttons}).build()
+	p.Composition, p.Buttons = c, buttons
+	return p.build()
 }
 
 // WholeRoomPair keeps only complete off/on pairs.

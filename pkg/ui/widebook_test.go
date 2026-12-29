@@ -196,7 +196,7 @@ func townBookShop(n, page int, second bool) ShopScreenView {
 			spells[i].Moved, spells[i].Icon = true, solidPic(36, 36, color.RGBA{200, byte(i), 0, 255})
 		}
 	}
-	v := ShopScreenView{Book: true, Spells: spells, SpellCatalog: true, BookPage: page, Art: &ShopScreenArt{Book: wideBookArt()}}
+	v := ShopScreenView{TownBook: TownBook{Book: true, Spells: spells, SpellCatalog: true, BookPage: page}, Art: &ShopScreenArt{Book: wideBookArt()}}
 	if second {
 		l := FirstShopLayout()
 		l.BookOffset = image.Pt(0, 2)
@@ -218,8 +218,8 @@ func TestTheTownBookOf28PositionsShowsPositions25To28OnItsSecondPage(t *testing.
 		for page := range 2 {
 			v := townBookShop(28, page, second)
 			dst := image.NewRGBA(image.Rect(0, 0, shopScreenW, shopScreenH))
-			drawTownBook(dst, v)
-			cells := bookCellRects(shopTableRegion.Add(v.layout().BookOffset), shopSpellColumns())
+			v.bookView().draw(dst)
+			cells := bookCellRects(shopTableRegion.Add(v.layout().BookOffset), bookColumns)
 			if len(cells) != 24 || cells[23].Max.X > shopFigureRect.Min.X {
 				t.Fatalf("second %v: %d cells, the last %v reaches the figure", second, len(cells), cells[len(cells)-1])
 			}
@@ -262,11 +262,11 @@ func TestTheTownBookOf24PositionsIsUnchanged(t *testing.T) {
 		for _, page := range []int{0, 1} {
 			v.BookPage = page
 			got := image.NewRGBA(want.Rect)
-			drawTownBook(got, v)
+			v.bookView().draw(got)
 			if !bytes.Equal(got.Pix, want.Pix) {
 				t.Fatalf("second %v page %d: the 24-position town book changed", second, page)
 			}
-			cell := bookCellRects(shopTableRegion.Add(v.layout().BookOffset), shopSpellColumns())[23]
+			cell := bookCellRects(shopTableRegion.Add(v.layout().BookOffset), bookColumns)[23]
 			if c, _ := shopScreenControlAt(v, cell.Min); c.Index != 23 {
 				t.Fatalf("second %v page %d: position 24 answers index %d", second, page, c.Index)
 			}

@@ -61,10 +61,14 @@ type unitRecord struct {
 }
 
 func unitFields(u rules.Unit) *unitRecord {
-	return &unitRecord{unit: u, Struct: record(starlark.StringDict{
+	return &unitRecord{unit: u, Struct: record(unitAttributes(u))}
+}
+
+func unitAttributes(u rules.Unit) starlark.StringDict {
+	return starlark.StringDict{
 		"id": starlark.MakeUint64(uint64(u.ID)), "hp": starlark.MakeInt64(int64(u.HP)),
 		"max_hp": starlark.MakeInt64(int64(u.MaxHP)), "mana": starlark.MakeInt64(int64(u.Mana)),
-	})}
+	}
 }
 
 func unitFromValue(v starlark.Value) (rules.Unit, bool) {

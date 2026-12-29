@@ -42,10 +42,7 @@ type shopController struct {
 	shopChosen int
 	shopShelf  ShopShelf
 	shelfBase  int
-	packBase   int
-	// packPlaces is each member's own place in the strip by his ID; the other
-	// member's row shows where he left it (SHOP-PICKER-043, R2-ENGINE-6080).
-	packPlaces map[string]int
+	townPackState
 	// tableBase is the first table place the strip shows; it moves only on
 	// a deal whose table holds more places than the strip.
 	tableBase int
@@ -56,9 +53,7 @@ type shopController struct {
 	// detachedHolder: a controller no screen shows acts on shopMember as it
 	// is, a tavern hire included, as a load takes a removed item from him.
 	detachedHolder bool
-	shopBook       bool
-	// shopBookPage is the open book's page; opening the book shows page 0.
-	shopBookPage int
+	townBookState
 	// shopFigures is every party member composed in his own equipment, in
 	// roster order, filled by composeShopFaces when a room is entered. It is
 	// the composition cache SHOP-LIMIT-049 names as the borrowed panel's own
@@ -232,22 +227,12 @@ func (t *shopController) pageRules() town.ShopSpec {
 // money first, or after the stacks when the room's rules say so. An index
 // past the stacks names no stack; its caller refuses it.
 func (t *shopController) packStack(i int) int {
-	if !t.pageRules().MoneyLast {
-		return t.packBase + i - 1
+	last := t.pageRules().MoneyLast
+	n := 0
+	if last {
+		n = len(t.shopPackStacks())
 	}
-	return t.packStackOf(i, len(t.shopPackStacks()))
-}
-
-// packStackOf is packStack for a pack of n stacks.
-func (t *shopController) packStackOf(i, n int) int {
-	k := t.packBase + i
-	if !t.pageRules().MoneyLast {
-		return k - 1
-	}
-	if k == n {
-		return -1
-	}
-	return k
+	return t.packStackOf(i, n, last)
 }
 
 // A release off the cells, on gold or on an empty cell names the end.
@@ -255,7 +240,7 @@ func (t *shopController) packStackOf(i, n int) int {
 // (SHOP-522, TOWN-774, R2-ENGINE-5508).
 func (t *shopController) packDropStack(i int) int {
 	end := len(t.shopPackStacks())
-	if k := t.packStackOf(i, end); i >= 0 && k >= 0 && k < end {
+	if k := t.packStackOf(i, end, t.pageRules().MoneyLast); i >= 0 && k >= 0 && k < end {
 		return k
 	}
 	return end

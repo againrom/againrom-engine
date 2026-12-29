@@ -29,7 +29,7 @@ func TestShopPackCornersShowTheCapUntilTheStripCanTurn(t *testing.T) {
 		{"forward only", false, true, resting.R, arrow.R},
 		{"both ways", true, true, arrow.R, arrow.R},
 	} {
-		v := ShopScreenView{Chosen: -1, Art: art, PackBack: tc.back, PackForward: tc.forward}
+		v := ShopScreenView{Chosen: -1, Art: art, TownPack: TownPack{PackBack: tc.back, PackForward: tc.forward}}
 		pic := ComposeShopScreen(v, image.Point{}, false, nil, false)
 		if got := at(pic, shopPackLeftRect); got != tc.wantLeft {
 			t.Errorf("%s: left corner R=%d, want %d", tc.name, got, tc.wantLeft)
@@ -101,7 +101,7 @@ func TestShopPackCornerHoverShowsThePointerInsideArrow(t *testing.T) {
 		art.PackCap[i%2] = flat(32, 88, color.RGBA{R: 20, A: 0xff})
 	}
 	at := func(pic *image.RGBA, r image.Rectangle) uint8 { return pic.RGBAAt(r.Min.X+16, r.Min.Y+40).R }
-	v := ShopScreenView{Chosen: -1, Art: art, PackBack: true, PackForward: true}
+	v := ShopScreenView{Chosen: -1, Art: art, TownPack: TownPack{PackBack: true, PackForward: true}}
 	pic := ComposeShopScreen(v, shopPackLeftRect.Min.Add(image.Pt(5, 5)), true, nil, false)
 	if got := at(pic, shopPackLeftRect); got != 32 {
 		t.Errorf("hovered left arrow R=%d, want 32", got)

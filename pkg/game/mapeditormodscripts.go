@@ -2,13 +2,13 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"againrom/pkg/mod"
-	"againrom/pkg/modui"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
@@ -104,7 +104,7 @@ func (s *mapInspectionEdits) setScriptField(key, value string) (*ui.InspectionDo
 	})
 }
 
-func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []modui.Entry, said error) {
+func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.ScriptPreview, said error) {
 	defer s.worded(&said)
 	if !s.modPageHolds() || s.workspace.Project == nil {
 		return nil, nil, wordErr("editor.mod.err.nofolder")
@@ -150,15 +150,62 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []modui.E
 	if err != nil {
 		return lines, nil, err
 	}
-	if !preview {
-		lines = append(lines, ModCheckLines(result)...)
+	if !preview && len(result.PageErrors) > 0 {
+		return lines, nil, errors.New(strings.Join(result.PageErrors, "\n"))
 	}
-	var windows []modui.Entry
-	for _, entry := range result.Views {
-		if entry.Mod == m.id && entry.Place != "hud" && entry.Fill != nil {
-			entry.Press = nil
-			windows = append(windows, entry)
+	var windows []ui.ScriptPreview
+	var townPages bool
+	for i := range result.Views {
+		entry := &result.Views[i]
+		entry.Press = nil
+		if entry.Place == "town" {
+			townPages = true
+			continue
+		}
+		if preview && entry.Mod == m.id && entry.Place != "hud" && entry.Fill != nil {
+			windows = append(windows, ui.ScriptPreview{Entry: *entry})
 		}
 	}
+	if townPages {
+		if err := x.campaignDraftRows(&result, w, projectView(m.files, d.Files)); err != nil {
+			return lines, nil, err
+		}
+		f, _, err := x.admittedFork(result, m.checks)
+		if err != nil {
+			return lines, nil, err
+		}
+		if f != nil {
+			a, err := f.checkPageApp(result.Views)
+			if err != nil {
+				return lines, nil, err
+			}
+			lines = append(lines, a.ModEntryWarnings()...)
+			if preview {
+				a.SetGameMenuArt(f.gameMenuArt())
+				windows = append(windows, a.TownScriptPreviews(m.id, f.InstallResources.previewTown(&f.CampaignSession))...)
+			}
+		}
+	}
+	if !preview || townPages {
+		lines = append(lines, ModCheckLines(result)...)
+	}
 	return lines, windows, nil
+}
+
+func (in *InstallResources) previewTown(s *CampaignSession) func(int, bool) {
+	return func(id int, mage bool) {
+		c := in.Campaign.Value()
+		if c.Towns == nil {
+			c.Towns = townBookOf(in.profile())
+		}
+		t := NewTown(c)
+		t.resetTownStates(c.Towns.entries().Towns, nil)
+		t.selectTownState(id)
+		if t.holdsDestinations() {
+			t.second.current = partyPlace{kind: placeTown, id: id}
+		}
+		t.open = true
+		s.Town = t
+		s.Carried = MissionPartyAs(mage, in.StartWeapon.Value(), in.Bodies, in.Table)
+	}
 }

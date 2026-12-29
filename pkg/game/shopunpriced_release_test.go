@@ -237,7 +237,7 @@ func TestReleaseShopGridDrawsThePlaqueOfAnUnpricedItem(t *testing.T) {
 		case "table":
 			cell, r = view.Table[w.index], ui.ShopTableCellRect(w.index)
 		case "pack":
-			cell, r = view.Pack[w.index], ui.ShopPackCellRect(w.index)
+			cell, r = view.Pack[w.index], ui.FirstShopLayout().PackCellRect(w.index)
 		}
 		name := fmt.Sprintf("%s: %s cell %d", state, w.grid, w.index)
 		if !cell.Occupied() || cell.Money || cell.Count != 1 || cell.Star || cell.Mine != w.mine || cell.Price != w.figure {
@@ -285,7 +285,7 @@ func TestReleaseShopGridDrawsThePlaqueOfAnUnpricedItem(t *testing.T) {
 		case "table":
 			cell, r = view.Table[index], ui.ShopTableCellRect(index)
 		case "pack":
-			cell, r = view.Pack[index], ui.ShopPackCellRect(index)
+			cell, r = view.Pack[index], ui.FirstShopLayout().PackCellRect(index)
 		}
 		if cell.Occupied() && !cell.Money {
 			t.Fatalf("%s: %s cell %d holds an item, want the money element or an empty place", state, grid, index)

@@ -44,7 +44,7 @@ func TestReleaseShopPricesFitTheirPlaques(t *testing.T) {
 		t.Fatal("shop art or price font did not resolve")
 	}
 	cells := map[string]image.Rectangle{"shelf": ui.ShopShelfCellRect(1),
-		"table": ui.ShopTableCellRect(4), "pack": ui.ShopPackCellRect(4)}
+		"table": ui.ShopTableCellRect(4), "pack": ui.FirstShopLayout().PackCellRect(4)}
 	for _, stored := range []int32{0, 1, 9, 10, 18, 19, 20, 99, 100, 198, 199, 200, 999, 1000, 1998, 1999, 2000, 9999, 12000, 19998, 20000, 99999,
 		100000, 199998, 200000, 999999, 1000000, 1999998, 2000000, 9999999} {
 		for _, mine := range []bool{false, true} {

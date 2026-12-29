@@ -42,7 +42,7 @@ func TestShopStatisticsAcceptEquipDrops(t *testing.T) {
 		point image.Point
 	}{
 		{ShopControlShelfCell, shopDragShelfPoint},
-		{ShopControlPackCell, ShopPackCellRect(0).Min.Add(image.Pt(4, 4))},
+		{ShopControlPackCell, firstShopLayout.PackCellRect(0).Min.Add(image.Pt(4, 4))},
 		{ShopControlTableCell, ShopTableCellRect(0).Min.Add(image.Pt(4, 4))},
 	} {
 		a, town := shopDragTestApp(t)

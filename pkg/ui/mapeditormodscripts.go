@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -12,7 +13,37 @@ import (
 )
 
 type ModScripts interface {
-	CheckScripts(preview bool) ([]string, []modui.Entry, error)
+	CheckScripts(preview bool) ([]string, []ScriptPreview, error)
+}
+
+type ScriptPreview struct {
+	modui.Entry
+	app     *App
+	index   int
+	town    string
+	square  bool
+	prepare func()
+}
+
+func (a *App) TownScriptPreviews(mod string, selectTown func(int, bool)) []ScriptPreview {
+	var out []ScriptPreview
+	f := a.flow
+	host := f.town.(modRoomHost)
+	host.ModSquares(func(square ModSquare) {
+		id, key := square.ID, square.Key
+		for i, s := range f.modUI.screens {
+			v := s.Entry
+			if v == nil || v.Fill == nil || v.Mod != mod || v.Place != "town" || !f.entryInTown(v, key) {
+				continue
+			}
+			p := ScriptPreview{Entry: *v, app: a, index: i, town: fmt.Sprintf("%d %s", id, key), prepare: func() { selectTown(id, v.Hero == "mage") }}
+			p.square = true
+			out = append(out, p)
+			p.square = false
+			out = append(out, p)
+		}
+	})
+	return out
 }
 
 type scriptReport struct {
@@ -48,13 +79,65 @@ func (e *MapEditor) checkScripts(preview bool) (*scriptReport, error) {
 	entry := windows[n]
 	report.Window, report.next = entry.Name, n+1
 	report.Lines = append(report.Lines, e.word("editor.mod.scripts.sample")+" "+entry.Name)
-	pic, err := e.scriptPicture(entry)
+	var pic *image.RGBA
+	if entry.app != nil {
+		report.Lines = append(report.Lines, entry.town)
+		if entry.square {
+			report.Lines = append(report.Lines, e.word("editor.mod.scripts.square"))
+		}
+		pic, err = entry.picture(report)
+	} else {
+		pic, err = e.scriptPicture(entry.Entry)
+	}
 	if err != nil {
 		report.Error = err.Error()
 	} else {
 		report.picture = pic
 	}
 	return report, nil
+}
+
+func (p ScriptPreview) picture(report *scriptReport) (*image.RGBA, error) {
+	a := p.app
+	f := a.flow
+	p.prepare()
+	f.showTown("")
+	if p.square {
+		return a.composeTownScreen()
+	}
+	return a.previewPage(p.index, ScreenTown, report)
+}
+
+func (a *App) previewPage(index int, back Screen, report *scriptReport) (*image.RGBA, error) {
+	f := a.flow
+	entry := f.modUI.screens[index].Entry
+	fill := entry.Fill
+	var failure error
+	entry.Fill = func(v modui.View) (modui.Row, error) {
+		row, err := fill(v)
+		failure = err
+		return row, err
+	}
+	defer func() { entry.Fill = fill }()
+	f.openModScreen(index, back, 0)
+	if failure != nil {
+		return nil, failure
+	}
+	if f.screen != ScreenMod {
+		return nil, fmt.Errorf("%s", a.HeadlessMessageText())
+	}
+	page := f.modPage()
+	page.backdrop = false
+	if page.room != nil && report != nil {
+		page.room.cut = func(n int, name string) {
+			line := fmt.Sprintf(f.word("editor.mod.scripts.cut"), n, name)
+			if !slices.Contains(report.Lines, line) {
+				report.Lines = append(report.Lines, line)
+			}
+		}
+	}
+	pic := a.settingsPicture(page)
+	return pic.SubImage(page.dialog.Rectangle).(*image.RGBA), nil
 }
 
 // Only the picture reaches the editor. The preview has no mission, input
@@ -86,24 +169,10 @@ func (e *MapEditor) scriptPicture(entry modui.Entry) (*image.RGBA, error) {
 		sample.Hero.Mana = 40
 		return 1, sample
 	})
-	fill := entry.Fill
-	var failure error
-	entry.Fill = func(v modui.View) (modui.Row, error) {
-		page, err := fill(v)
-		failure = err
-		return page, err
-	}
 	if err := a.SetModScreens(nil, entry); err != nil {
 		return nil, err
 	}
-	f.openModScreen(0, ScreenMap, 0)
-	if failure != nil {
-		return nil, failure
-	}
-	page := f.modPage()
-	page.backdrop = false
-	pic := a.settingsPicture(page)
-	return pic.SubImage(page.dialog.Rectangle).(*image.RGBA), nil
+	return a.previewPage(0, ScreenMap, nil)
 }
 
 func (e *MapEditor) scriptNotes(foot *popupSpec, width int, id string) {

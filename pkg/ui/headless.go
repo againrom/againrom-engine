@@ -718,8 +718,7 @@ func (a *App) HeadlessActivate(target string) error {
 	return a.headlessListRow(target)
 }
 
-// headlessActivateTown activates target in the town's open room: its talk,
-// world map, shared shell or square, else a row of its list.
+// A dialogue owns the town until it closes.
 func (a *App) headlessActivateTown(target string) error {
 	if _, dialogue := townDialogue(a.flow.town); dialogue {
 		if !strings.EqualFold(target, "dialogue") && !strings.EqualFold(target, "notice") {
@@ -729,6 +728,18 @@ func (a *App) headlessActivateTown(target string) error {
 	}
 	if world, onMap := townWorldMapScreen(a.flow.town); onMap {
 		return a.headlessActivateWorldMap(world, target)
+	}
+	if name, ok := strings.CutPrefix(target, "mod:"); ok {
+		if _, place := a.townModGroup(); place == "town" {
+			for _, i := range a.flow.placeEntries(place) {
+				s := a.flow.modUI.screens[i]
+				if s.Mod+"/"+s.Key == name {
+					a.flow.openModGroup(i, ScreenTown, 0, place)
+					return nil
+				}
+			}
+		}
+		return fmt.Errorf("headless activate %q: no such town entry", target)
 	}
 	if controls := headlessTownControls(a.flow.town); controls != nil {
 		return a.headlessActivateTownSurface(controls, target)
@@ -1155,4 +1166,48 @@ func (a *App) headlessSelectEntityOnce(id uint32) error {
 		return fmt.Errorf("headless select entity %d: production controller selected %d (present=%v)", id, got, ok)
 	}
 	return nil
+}
+
+func (a *App) headlessActivateMod(target string) error {
+	f := a.flow
+	if f.modUI.open == len(f.modUI.screens) {
+		return a.headlessListRow(target)
+	}
+	return a.headlessPageControl(target, false)
+}
+
+func (a *App) HeadlessActivateRoom(target string) error {
+	if a == nil || a.flow == nil || !a.flow.inModRoom() {
+		return fmt.Errorf("headless activate %q: no mod room is open", target)
+	}
+	switch target {
+	case "next", "previous", "character", "book", "pack":
+		return a.headlessPageControl(target, true)
+	}
+	return fmt.Errorf("headless activate %q: unknown room control", target)
+}
+
+func (a *App) headlessPageControl(target string, room bool) error {
+	f := a.flow
+	if p, ok := f.settingsPage(); ok && f.modUI.dynamic != nil {
+		for _, c := range p.layout(a).controls {
+			match := c.row != nil && c.row.Kind == "button" && c.row.ID == target
+			if room {
+				match = c.row == nil && c.key == target
+			}
+			if match && !c.disabled && c.commit != nil && !c.area(c.rect).Empty() {
+				c.commit()
+				a.finishModStep()
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("headless activate %q: no enabled page control", target)
+}
+
+func (a *App) HeadlessModMessage() string {
+	if a.flow.modUI.said != "" && a.flow.modUI.said == a.flow.msg {
+		return a.HeadlessMessageText()
+	}
+	return ""
 }

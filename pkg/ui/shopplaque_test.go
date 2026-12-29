@@ -60,7 +60,7 @@ func plaqueTestView(font *text.Font) (ShopScreenView, []plaqueTestCell) {
 		plaque        int
 	}{{9, 5, "5", 0}, {14, 7, "7", 1}, {150, 75, "75", 2}, {1250, 625, "625", 3}} {
 		v.Pack[i+1] = ShopCell{Back: ShopBackItem, Count: 1, Price: c.price, PlaquePrice: c.stored, Mine: true}
-		cells = append(cells, plaqueTestCell{ShopPackCellRect(i + 1), true, c.stored, c.text, c.plaque})
+		cells = append(cells, plaqueTestCell{firstShopLayout.PackCellRect(i + 1), true, c.stored, c.text, c.plaque})
 	}
 	return v, cells
 }

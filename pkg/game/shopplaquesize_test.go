@@ -70,7 +70,7 @@ func TestShopGridPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 	bareArt := *art
 	bareArt.Plaque = [2][7]*image.RGBA{}
 	rects := map[string]func(int) image.Rectangle{
-		"shelf": ui.ShopShelfCellRect, "table": ui.ShopTableCellRect, "pack": ui.ShopPackCellRect,
+		"shelf": ui.ShopShelfCellRect, "table": ui.ShopTableCellRect, "pack": ui.FirstShopLayout().PackCellRect,
 	}
 
 	verify := func(state string, want []plaqueSizeWant) {

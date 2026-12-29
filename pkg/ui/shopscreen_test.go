@@ -44,7 +44,7 @@ func TestEveryShopControlIsInsideTheFrameAndDisjoint(t *testing.T) {
 	}
 	for i := 0; i < shopStripN; i++ {
 		add("table cell", ShopTableCellRect(i))
-		add("pack cell", ShopPackCellRect(i))
+		add("pack cell", firstShopLayout.PackCellRect(i))
 	}
 	for _, r := range shopShelfPickRects {
 		add("shelf pick", r)
@@ -100,7 +100,7 @@ func TestTheCellFormulasAreTheDecodedOnes(t *testing.T) {
 	if got := ShopTableCellRect(4); got != image.Rect(352, 303, 432, 383) {
 		t.Errorf("table cell 4 = %v, want (352,303)-(432,383)", got)
 	}
-	if got := ShopPackCellRect(0); got != image.Rect(32, 395, 112, 475) {
+	if got := firstShopLayout.PackCellRect(0); got != image.Rect(32, 395, 112, 475) {
 		t.Errorf("pack cell 0 = %v, want (32,395)-(112,475)", got)
 	}
 
@@ -272,7 +272,7 @@ func TestTheHoverAnswersTheCellUnderThePointer(t *testing.T) {
 	v.Pack[1] = ShopCell{Back: ShopBackItem, Info: []string{"a sword", "Damage 1-3"}}
 	v.Table[0] = ShopCell{Back: ShopBackItem}
 
-	inside := ShopPackCellRect(1).Min.Add(image.Pt(40, 40))
+	inside := firstShopLayout.PackCellRect(1).Min.Add(image.Pt(40, 40))
 	lines, ok := ShopHoverLines(v, inside)
 	if !ok || len(lines) != 2 || lines[0] != "a sword" {
 		t.Errorf("the hover over pack cell 1 answered %v, %v", lines, ok)
@@ -325,7 +325,7 @@ func TestAnEmptyPlacePaintsOnlyWhereTheStripHasNoPictureOfItsOwn(t *testing.T) {
 		// an unpainted place is the screen's own fill.
 		{"an empty shelf place", ShopShelfCellRect(0).Min.Add(image.Pt(40, 40)), shopScreenFill.R},
 		{"an empty table place", ShopTableCellRect(0).Min.Add(image.Pt(40, 40)), shopScreenFill.R},
-		{"an empty strip place", ShopPackCellRect(1).Min.Add(image.Pt(40, 40)), 1},
+		{"an empty strip place", firstShopLayout.PackCellRect(1).Min.Add(image.Pt(40, 40)), 1},
 	} {
 		if got := pic.RGBAAt(tc.at.X, tc.at.Y).R; got != tc.want {
 			t.Errorf("%s at %v painted R=%d, want %d", tc.name, tc.at, got, tc.want)
@@ -340,7 +340,7 @@ func TestTheMoneyElementDrawsTheCoinOverTheItemBackground(t *testing.T) {
 	v.Pack[0] = ShopCell{Money: true, Count: 600}
 	pic := ComposeShopScreen(v, image.Point{}, false, nil, false)
 
-	at := ShopPackCellRect(0).Min.Add(image.Pt(40, 40))
+	at := firstShopLayout.PackCellRect(0).Min.Add(image.Pt(40, 40))
 	if got := pic.RGBAAt(at.X, at.Y).R; got != 9 {
 		t.Errorf("the money cell painted R=%d, want the coin's 9", got)
 	}
@@ -606,7 +606,7 @@ func TestShopGridControlAtRecognisesTheDollAndTheThreeGrids(t *testing.T) {
 		t.Errorf("shopGridControlAt over shelf cell 0 = %+v,%v, want {ShopControlShelfCell 0},true", c, ok)
 	}
 
-	pack := ShopPackCellRect(1).Min.Add(image.Pt(4, 4))
+	pack := firstShopLayout.PackCellRect(1).Min.Add(image.Pt(4, 4))
 	if c, ok := shopGridControlAt(v, pack); !ok || c.Kind != ShopControlPackCell || c.Index != 1 {
 		t.Errorf("shopGridControlAt over pack cell 1 = %+v,%v, want {ShopControlPackCell 1},true", c, ok)
 	}
@@ -880,7 +880,7 @@ func TestTipPanelOccludesTheMessageStripWhileShowing(t *testing.T) {
 }
 
 func TestShopStatisticsChangesOnlyTheCharacterPane(t *testing.T) {
-	base := ShopScreenView{SlotMask: shopTestMask(), Book: true, Character: TownCharacterView{
+	base := ShopScreenView{SlotMask: shopTestMask(), TownBook: TownBook{Book: true}, Character: TownCharacterView{
 		HasSubject: true, MemberCount: 2,
 		Subject: panelWideSubjectFixture(), Font: panelWideFont()}, Font: panelWideFont()}
 	for i := range base.Shelf {
@@ -938,10 +938,10 @@ func TestShopStatisticsChangesOnlyTheCharacterPane(t *testing.T) {
 func TestTheShopBookIsTheSharedIconBookWithInspectionOnlyCells(t *testing.T) {
 	icon := image.NewRGBA(image.Rect(0, 0, 36, 36))
 	draw.Draw(icon, icon.Bounds(), &image.Uniform{C: color.RGBA{R: 0xa4, B: 0xd8, A: 0xff}}, image.Point{}, draw.Src)
-	v := ShopScreenView{Book: true, Spells: []SpellEntry{{
+	v := ShopScreenView{TownBook: TownBook{Book: true, Spells: []SpellEntry{{
 		ID: 7, Name: "Fire Arrow", Icon: icon, Info: []string{"Fire Arrow", "cost 4"},
-	}}}
-	cell := bookCellRects(shopTableRegion, shopSpellColumns())[0]
+	}}}}
+	cell := bookCellRects(shopTableRegion, bookColumns)[0]
 	point := cell.Min.Add(image.Pt(4, 4))
 
 	lines, ok := ShopHoverLines(v, point)
@@ -954,7 +954,7 @@ func TestTheShopBookIsTheSharedIconBookWithInspectionOnlyCells(t *testing.T) {
 	if c, ok := shopGridControlAt(v, point); ok {
 		t.Fatalf("opened book leaked a drag target through to the trade table: %#v", c)
 	}
-	emptyPoint := bookCellRects(shopTableRegion, shopSpellColumns())[1].Min.Add(image.Pt(4, 4))
+	emptyPoint := bookCellRects(shopTableRegion, bookColumns)[1].Min.Add(image.Pt(4, 4))
 	if c, ok := shopScreenControlAt(v, emptyPoint); !ok || c.Kind != ShopControlSpell || c.Index != -1 {
 		t.Fatalf("empty spell cell = %#v,%v, want captured inspection no-op", c, ok)
 	}

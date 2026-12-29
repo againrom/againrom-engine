@@ -4,11 +4,11 @@
            "R2-ENGINE-223", "R2-ENGINE-224", "R2-ENGINE-225", "R2-ENGINE-226", "R2-ENGINE-227", "R2-ENGINE-228",
            "R2-ENGINE-283", "R2-ENGINE-424"],
   "towns": [
-    {"id": 1, "description": "rom2-town1", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
+    {"id": 1, "key": "plagat", "description": "rom2-town1", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
      "cite": ["R2-ENGINE-231", "R2-ENGINE-239", "R2-ENGINE-144"]},
-    {"id": 2, "description": "rom2-town2", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
+    {"id": 2, "key": "kaarg", "description": "rom2-town2", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
      "cite": ["R2-ENGINE-231", "R2-ENGINE-237", "R2-ENGINE-374"]},
-    {"id": 3, "description": "rom2-town3", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
+    {"id": 3, "key": "druids", "description": "rom2-town3", "hooks": "destinations", "offers": "scenario-bank", "map-point": {"record": true},
      "cite": ["R2-ENGINE-251", "R2-ENGINE-257", "R2-ENGINE-374"]}
   ],
   "offer-table": "inn",

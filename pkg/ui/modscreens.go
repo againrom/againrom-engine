@@ -145,6 +145,11 @@ func (a *App) SetModScreens(screens []ModScreen, views ...modui.Entry) error {
 		f.viewer.modOverlay = nil
 	}
 	f.modUI = modScreenState{screens: registered, open: -1, dynamic: dynamic}
+	if dynamic != nil && dynamic.town != nil {
+		if err := a.placeTownButtons(dynamic.town); err != nil {
+			return err
+		}
+	}
 	a.player.list = nil
 	if f.screen == ScreenGameMenu && f.menuPageRow().modEntries {
 		f.menuPress.Clear()
@@ -155,11 +160,10 @@ func (a *App) SetModScreens(screens []ModScreen, views ...modui.Entry) error {
 }
 
 // modScreenIndexes lists the screens placed in a menu, in registration order.
-// The game menu also takes the entries of map buttons with no room.
 func (f *flow) modScreenIndexes(game bool) []int {
 	var out []int
 	for i, s := range f.modUI.screens {
-		if game && (s.Game || f.modRoomless(s.Entry)) || !game && s.Main {
+		if game && s.Game || !game && s.Main {
 			out = append(out, i)
 		}
 	}
@@ -229,7 +233,7 @@ func (f *flow) openModScreen(i int, back Screen, row int) {
 	f.openModGroup(i, back, row, "")
 }
 
-func (f *flow) openModGroup(i int, back Screen, row int, place string) {
+func (f *flow) openModGroup(i int, back Screen, row int, place string, selection ...[]int) {
 	m := &f.modUI
 	if m.dynamic != nil {
 		m.dynamic.suspended = nil
@@ -243,7 +247,9 @@ func (f *flow) openModGroup(i int, back Screen, row int, place string) {
 	if i == len(m.screens) {
 		var rows []PickerRow
 		var indices []int
-		if place != "" {
+		if len(selection) > 0 {
+			indices = selection[0]
+		} else if place != "" {
 			indices = f.placeEntries(place)
 		} else {
 			indices = f.modScreenIndexes(back == ScreenGameMenu)
@@ -263,6 +269,10 @@ func (f *flow) openModGroup(i int, back Screen, row int, place string) {
 
 func (f *flow) showModPage(i int) {
 	m := &f.modUI
+	if m.dynamic != nil && m.dynamic.room != nil {
+		m.dynamic.view, m.dynamic.page = modui.View{}, modui.Row{}
+		m.dynamic.room, m.dynamic.form = nil, nil
+	}
 	m.open, m.top, m.lines, m.live = i, 0, nil, nil
 	m.hover, m.press = 0, windowRun{}
 	m.focus = NewPicker(nil)
@@ -280,6 +290,10 @@ func (f *flow) closeModScreen() {
 	if m.list != nil && m.open < len(m.screens) {
 		f.showModPage(len(m.screens))
 		return
+	}
+	if m.dynamic != nil && m.dynamic.room != nil {
+		m.dynamic.view, m.dynamic.page = modui.View{}, modui.Row{}
+		m.dynamic.room, m.dynamic.form = nil, nil
 	}
 	m.live = nil
 	back := m.back
@@ -505,6 +519,10 @@ func (f *flow) modPage() settingsPage {
 			}
 			return rowEnds(f.menuFont, f.menuText(s.Mod), name, width)
 		}
+		p.focusHint = m.dynamic != nil && m.dynamic.keyFocus
+		if p.focusHint && f.menuFont != nil {
+			p.notice = g.Rect(32, g.Body().Dy()-50, g.Body().Dx()-32, g.Body().Dy()-18)
+		}
 		entry.commit = func() {
 			if n, ok := m.list.Choose(); ok {
 				f.showModPage(m.entries[n])
@@ -517,6 +535,9 @@ func (f *flow) modPage() settingsPage {
 		return p
 	}
 	s := m.screens[m.open]
+	if f.inModRoom() {
+		return f.roomForm()
+	}
 	if s.Entry != nil && f.menuFont != nil {
 		p.notice = g.Rect(32, g.Body().Dy()-50, g.Body().Dx()-32, g.Body().Dy()-18)
 	}
@@ -545,42 +566,13 @@ func (f *flow) modPage() settingsPage {
 		rows := []settingsControl{{kind: settingsHeading, rect: title, label: a.fitModText(s.Title, title.Dx()), hint: f.menuText(s.Title)}}
 		lines := a.pageLines()
 		top := min(m.top, a.modMaxTop())
-		pitch := a.modLineHeight()
 		// A script window keeps every row in the layout, so focus and edits
 		// hold while the body scrolls; its controls are cut at the body's edge.
 		first, last := top, min(top+a.modVisibleLines(), len(lines))
 		if s.Entry != nil {
 			first, last = 0, len(lines)
 		}
-		for i := first; i < last; i++ {
-			line, y := lines[i], body.Min.Y+(i-top)*pitch
-			for _, l := range line.columns() {
-				if l.span < 0 {
-					continue
-				}
-				left, right := body.Min.X, body.Max.X
-				if l.w > 0 {
-					left, right = body.Min.X+l.x, body.Min.X+l.x+l.w
-				}
-				if l.control != nil {
-					for _, c := range a.viewControls(l, image.Rect(left, y, right, y+l.span*pitch), len(rows)) {
-						c.view = body
-						rows = append(rows, c)
-					}
-					continue
-				}
-				if i < top || i >= top+a.modVisibleLines() {
-					rows = append(rows, settingsControl{kind: settingsHidden})
-					continue
-				}
-				x := left + modIndent
-				if l.indent {
-					x += (right - left) * modTableLabelFrac / 12
-				}
-				rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(left, y, right, y+pitch),
-					label: l.left, value: l.right, labelAt: image.Pt(x, y), hint: f.menuText(l.hint), band: l.band})
-			}
-		}
+		rows = a.appendViewLines(rows, lines, body, first, last, top, a.modVisibleLines())
 		return append(rows, close)
 	}
 	p.scroll = func(a *App) (scrollOwner, bool) {
@@ -618,7 +610,7 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 
 func (a *App) drawSettingsPush(pix *image.RGBA, b pushButton) {
 	font := a.flow.menuFont
-	if font == nil {
+	if font == nil && (b.Face == nil || b.Face.Font == nil) {
 		label := b.Label
 		b.Label = ""
 		drawPushButton(pix, nil, b)
@@ -737,6 +729,13 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 		return 0, 0, fmt.Errorf("headless mod back point: no mod screen is open")
 	}
 	r := a.flow.modDialog().closeButton()
+	if a.flow.inModRoom() {
+		p := a.flow.roomForm()
+		if p.room.commands[3].ID != "" {
+			return 0, 0, fmt.Errorf("room has four commands")
+		}
+		r = p.room.view.Page.Buttons[3]
+	}
 	x, y, ok := a.nativeFrameToWindow(r.Min.Add(r.Max).Div(2))
 	if !ok {
 		return 0, 0, fmt.Errorf("the back control has no window pixel at this placement")
@@ -746,7 +745,8 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 
 func init() {
 	screenHandlers[ScreenMod] = ScreenHandler{
-		Name: "mod",
+		Name:     "mod",
+		Activate: (*App).headlessActivateMod,
 		List: func(f *flow) *Picker {
 			if f.modUI.open == len(f.modUI.screens) {
 				return f.modUI.list
@@ -756,8 +756,13 @@ func init() {
 		Escape:   (*flow).closeModScreen,
 		Music:    keepsMusic,
 		OverMenu: func(f *flow) bool { return f.modUI.back == ScreenGameMenu || f.modUI.back == ScreenMap },
-		Panel:    func(f *flow) (image.Rectangle, bool) { return f.modDialog().Rectangle, true },
-		Tip:      (*App).settingsTooltip,
+		Panel: func(f *flow) (image.Rectangle, bool) {
+			if f.inModRoom() {
+				return image.Rect(0, 0, frame.W, frame.H), true
+			}
+			return f.modDialog().Rectangle, true
+		},
+		Tip: (*App).settingsTooltip,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			if a.flow.modUI.back == ScreenTown {
 				a.holdMapUnderCover(*in, now)
@@ -792,6 +797,11 @@ func init() {
 					return false
 				}
 			}
+			if a.flow.inModRoom() && !a.flow.modUI.dynamic.room.Pick(0) {
+				a.flow.modUI.list = nil
+				a.flow.closeModScreen()
+				return false
+			}
 			if d := a.flow.modUI.dynamic; d != nil {
 				if at := image.Pt(in.CursorX, in.CursorY); at != d.cursor || in.PrimaryPressed {
 					d.cursor, d.keyFocus = at, false
@@ -809,11 +819,7 @@ func init() {
 			}
 			if p, ok := a.flow.settingsPage(); ok {
 				a.stepSettingsPage(p, *in)
-				if a.flow.screen == ScreenMod && a.flow.modUI.dynamic != nil {
-					a.settleModEdits(false)
-					a.stepView()
-					a.restoreModFocus()
-				}
+				a.finishModStep()
 				if a.flow.screen == ScreenMap && (in.Viewer.PrimaryDown || in.PrimaryPressed) {
 					a.suppressPrimaryRelease = true
 				}
@@ -857,4 +863,70 @@ func (f *flow) runModAction(i int) {
 	f.menuContext = GameMenuContext{}
 	f.clearMessage()
 	f.goNoticeDest(dest, msg, open)
+}
+
+func (a *App) appendViewLines(rows []settingsControl, lines []modLine, body image.Rectangle, first, last, top, visible int) []settingsControl {
+	f, pitch := a.flow, a.modLineHeight()
+	for i := first; i < last; i++ {
+		line, y := lines[i], body.Min.Y+(i-top)*pitch
+		for _, l := range line.columns() {
+			if l.span < 0 {
+				continue
+			}
+			left, right := body.Min.X, body.Max.X
+			if l.w > 0 {
+				left, right = body.Min.X+l.x, body.Min.X+l.x+l.w
+			}
+			if l.control != nil {
+				for _, c := range a.viewControls(l, image.Rect(left, y, right, y+l.span*pitch), len(rows)) {
+					c.view = body
+					rows = append(rows, c)
+				}
+				continue
+			}
+			if i < top || i >= top+visible {
+				rows = append(rows, settingsControl{kind: settingsHidden})
+				continue
+			}
+			x := left + modIndent
+			if l.indent {
+				x += (right - left) * modTableLabelFrac / 12
+			}
+			rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(left, y, right, y+pitch),
+				label: l.left, value: l.right, labelAt: image.Pt(x, y), hint: f.menuText(l.hint), band: l.band})
+			if f.inModRoom() {
+				c := &rows[len(rows)-1]
+				c.view, c.frame = body, c.rect
+			}
+		}
+	}
+	return rows
+}
+
+func (f *flow) modListHint(c settingsControl, n int) string {
+	row := c.list.Rows()[n]
+	width := c.box.rowTextBox(c.box.Row(0), row).Dx()
+	full, hint := row.Text, c.hint
+	if c.openOnRelease {
+		s := f.modUI.screens[f.modUI.entries[n]]
+		hint = ""
+		if e := s.Entry; e != nil {
+			hint = f.menuText(e.Hint)
+		}
+		name := f.menuText(s.MenuLabel)
+		if hint != "" && (f.menuFont == nil || menuFit(f.menuFont).Fit(name, width*2/3) == name) {
+			return hint
+		}
+	} else if hint != "" && c.text != nil && c.text(n, width) == full {
+		return hint
+	}
+	return captionHint(strings.ReplaceAll(full, "\t", "  "), hint)
+}
+
+func (a *App) finishModStep() {
+	if a.flow.screen == ScreenMod && a.flow.modUI.dynamic != nil {
+		a.settleModEdits(false)
+		a.stepView()
+		a.restoreModFocus()
+	}
 }

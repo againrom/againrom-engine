@@ -132,16 +132,21 @@ func packBarRect(area image.Point) (image.Rectangle, int, bool) {
 // packCellRects applies ITEM-STARCOMP-100's exact origin formula. The returned
 // rectangles are shared by paint, hit-test, drag and double-click paths.
 func packCellRects(bar image.Rectangle, cols int) []image.Rectangle {
-	if cols < 0 {
-		cols = 0
-	}
-	out := make([]image.Rectangle, cols)
 	screenW := bar.Dx() + sidebarWidth
 	x := bar.Min.X + packGridXBase + ((screenW-packGridReserve)%packCellSize)/2
 	y := bar.Min.Y + packGridTop
+	return packRowRects(image.Pt(x, y), cols)
+}
+
+func packCellBox(first image.Point, i int) image.Rectangle {
+	p := first.Add(image.Pt(i*packCellSize, 0))
+	return image.Rectangle{Min: p, Max: p.Add(image.Pt(packCellSize, packCellSize))}
+}
+
+func packRowRects(first image.Point, cols int) []image.Rectangle {
+	out := make([]image.Rectangle, max(0, cols))
 	for i := range out {
-		out[i] = image.Rect(x, y, x+packCellSize, y+packCellSize)
-		x += packCellSize
+		out[i] = packCellBox(first, i)
 	}
 	return out
 }
