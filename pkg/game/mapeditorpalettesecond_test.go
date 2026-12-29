@@ -365,7 +365,9 @@ func TestImportedDollKeepsTheRequiredModsFace(t *testing.T) {
 	writeModText(t, faces, mod.DollsFile, "[[doll]]\nfigure = 'mfighter'\nface = 64\npicture = 'assets/dolls/man.png'\norigin = 'second-game:1002'\n")
 	writeFileAll(t, filepath.Join(faces, "assets", "dolls", "man.png"), dollFixturePNG(t, dollPictureSize(), 255))
 	x.testPlay.ModsFolder = parent
-	x.testPlay.StarterMods = func(string) launch.GameMods { return launch.GameMods{On: []string{"faces", "ambush"}} }
+	x.testPlay.StarterMods = func(string) launch.StarterMods {
+		return launch.StarterMods{GameMods: launch.GameMods{On: []string{"faces", "ambush"}}}
+	}
 	pageStep(t, s, "package", "requires", "faces")
 	value := strconv.Itoa(int(mod.DollValue("mfighter", otherFace)))
 	pageStep(t, s, ui.ModDollsScope, dollImportKey, value)

@@ -24,7 +24,11 @@ func (x *MapInspector) modsFolderChoice() (dir, gone string) {
 	if x.testPlay == nil {
 		return "", ""
 	}
-	dir = strings.TrimSpace(x.testPlay.ModsFolder)
+	return x.modsFolderFrom(x.testPlay.ModsFolder)
+}
+
+func (x *MapInspector) modsFolderFrom(folder string) (dir, gone string) {
+	dir = strings.TrimSpace(folder)
 	if x.testPlay.Profile == nil {
 		return dir, ""
 	}

@@ -77,6 +77,68 @@ func (f *gamesFixture) answer(button int, notes ...string) {
 // cancelled question and a folder of another game. Names of things follow the
 // install shown, a Russian one here, and the menu stays English.
 func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
+	for _, mode := range []string{"known", "choose", "cancel", "broken", "blocked", "blocked alone", "ordinary open"} {
+		t.Run("mod and map/"+mode, func(t *testing.T) {
+			f := newGamesFixture(t)
+			parent, source := t.TempDir(), "rom2:scenario/10.alm"
+			blocked := mode == "blocked" || mode == "blocked alone"
+			if blocked {
+				parent = f.root
+			}
+			if mode == "blocked alone" {
+				source = ""
+			}
+			dir := writeEditorMod(t, parent, "[[mission]]\nkind='replace'\nkey='ambush'\nnumber=10\nmap='maps/ten.alm'\n")
+			writeFileAll(t, filepath.Join(dir, "mod.toml"), []byte(strings.ReplaceAll(editorModManifest, "rom1", "rom2")))
+			writeFileAll(t, filepath.Join(dir, "maps", "ten.alm"), f.raw)
+			if mode == "ordinary open" {
+				f.e.OpenPath(dir)
+				if f.e.PromptTitle() == "" {
+					t.Fatal("no question about the mod")
+				}
+				path := recentListMap(t, t.TempDir(), "ordinary")
+				if err := f.e.Open(path); err != nil || f.e.Document() == nil || !sameSaveName(f.e.Document().Source, path) {
+					t.Fatalf("ordinary open while the mod is pending: %v, %s", err, f.e.Message())
+				}
+				return
+			}
+			known := mode == "known" || blocked
+			if known {
+				if _, err := f.games.TakeGameFolder("rom2", f.root); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := f.e.OpenStartupMod(dir, source); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "cancel" {
+				f.answer(1, f.games.GameName("rom2"))
+			} else if !known {
+				if mode == "broken" {
+					writeFileAll(t, filepath.Join(dir, "mod.toml"), []byte("id = ["))
+				}
+				called := installInspectionDialog(f.e, "", pathdialog.Result{Path: f.root})
+				f.answer(0, f.games.GameName("rom2"))
+				finishInspectionDialog(t, f.e, called, pathdialog.ChooseFolder)
+			}
+			d, m := f.e.Document(), f.second.mod
+			if blocked && !strings.Contains(f.e.Message(), dir) {
+				t.Fatalf("missing mod refusal for %s: %q", dir, f.e.Message())
+			}
+			if mode == "cancel" || mode == "broken" || blocked {
+				if d != nil || m != nil || f.x.mod != nil || f.games.GameNow() != "rom1" || f.e.ModWindowOpen() {
+					t.Fatalf("partial start after %s: %s", mode, f.e.Message())
+				}
+				return
+			}
+			if d == nil || d.Source != "scenario/10.alm" || f.games.GameNow() != "rom2" || m == nil || !sameSaveName(m.dir, dir) {
+				t.Fatalf("expected scenario/10.alm in %s: %s", dir, f.e.Message())
+			}
+			if _, ok := m.entryFor(d.Source); !ok {
+				t.Fatal("the opened map lacks its mod entry")
+			}
+		})
+	}
 	f := newGamesFixture(t)
 	x, second, games, e, root, raw, answer := f.x, f.second, f.games, f.e, f.root, f.raw, f.answer
 	dir := t.TempDir()

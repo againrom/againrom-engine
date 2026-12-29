@@ -298,7 +298,7 @@ func TestGameAndEditorReceiveTheFoldersTheStarterChecked(t *testing.T) {
 	a.poll()
 	want := [][]string{
 		{game, "-assets", r.root, "-mods", "alpha", "-mods-dir", mods},
-		{game, "-editor", "-assets", r.root, "-mods-dir", mods},
+		{game, "-editor", "-assets", r.root, "-starter-cwd", starterPath(".")},
 	}
 	if !reflect.DeepEqual(r.fakes.started, want) {
 		t.Fatalf("started %q, want %q (%s)", r.fakes.started, want, a.status)

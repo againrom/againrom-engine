@@ -392,11 +392,16 @@ for the other one alone.
 
 ### The mods folder, and starting a mod's mission from the starter
 
-The starter, the game and the map editor use one mods folder. It is the folder
-the starter's **Modules** page names (`dir` of `[mods]` in `starter.ini`), else
-the folder `mods` beside the programs. The starter passes it to the game and to
-the map editor as `-mods-dir`. A game or an editor started without the starter
-and without `-mods-dir` reads the `starter.ini` in the folder
+The default mods folder is the one on the starter's **Modules** page
+(`dir` of `[mods]` in `starter.ini`), else `mods` beside the programs.
+The starter passes the folder to the game as `-mods-dir`. It gives the editor
+its working directory (`-starter-cwd`) so relative paths in `dir` still work
+when the folder changes. An explicit `-mods-dir` on the editor command line
+overrides `dir`. A folder chosen in the editor takes precedence over both
+while it exists.
+
+A game or an editor started without the starter and without `-mods-dir`
+reads the `starter.ini` in the folder
 `AGAINROM_PROFILE` names when there is one there, else the `starter.ini` beside
 it, and resolves the same folder. A `starter.ini` kept elsewhere (`starter -ini <path>`, the macOS
 application, the Linux AppImage) is known to the starter and to the programs it
@@ -6467,8 +6472,8 @@ The record list's Add button on filter 5 opens the same cell-spell Add window.
 
 The map editor is the `--editor` mode of the game program, `againrom.exe
 --editor` (`./againrom --editor` on macOS). The starter's **Editor** (**Редактор**) opens it empty,
-for the maps and mods of both games, and passes it the starter's mods
-folder (`-mods-dir`), where the editor keeps the mods it makes. Publish writes
+for the maps and mods of both games. By default the editor creates mods in
+the mods folder it reads from the starter at launch. Publish writes
 the packed mod elsewhere, into `<profile>/published` unless the page names
 another folder (see Publish below). One click on Editor opens the window, and the starter
 asks for no game. It first runs the editor's map list over the game folder used last, or over
@@ -6479,7 +6484,12 @@ starter's message. From a terminal, `againrom --editor -assets <install>` opens 
 window. It opens empty. File offers Create new map, Open, Maps of the game,
 New mod, Open a mod, Last maps and Last mods. Create new map and New mod first ask
 which game the map or the mod is for. A game whose folder is not known is named, and
-its folder can be chosen there. Maps of the game lists the maps of both games, each group under
+its folder can be chosen there. With `-mod` and `-map` together, the editor
+waits for the game folder, opens the mod and then opens the map. Cancelling
+the question leaves both closed. If the editor cannot open a mod of the
+other game, it keeps the window open and shows the reason, with or without
+`-map`. It skips the requested map.
+Maps of the game lists the maps of both games, each group under
 the name of its game, and the open mod's own maps before them. Each list reports a missing file
 when opened. Opening a map leaves the Map panel as it was. Click Map on the top bar to open it.
 The editor's own help names its
@@ -7016,9 +7026,8 @@ in the refusal. Save files from an earlier mission number are not migrated.
 Each accepted change takes one Undo step. A refused change keeps the draft
 as it was. **Save mod** saves the draft.
 
-New mods are created directly in the resolved mods folder (`<mods folder>/<id>`),
-the folder the starter and game read. Save writes into that folder; a folder
-already there is refused and nothing is written. Another folder can be opened or
+New mods are created directly in the editor's mods folder (`<mods folder>/<id>`).
+If that folder already exists, Save refuses it and writes nothing. Another folder can be opened or
 typed instead.
 
 Up and Down beside Order in the mod's file, or Alt+Up/Down, change the order of
@@ -7160,8 +7169,12 @@ nothing and names the mod when a required one is off, is not in the mods
 folder or has another version; with **Plain game, no modules** every mod is
 off. Use the starter to play the full set.
 
-F5 plays with the values the starter keeps for the mods ticked there; a mod
-that is not ticked keeps its defaults. The check before the start loads the
+For a mod project, F5 reads the mods folder, ticks and setting values together from
+`starter.ini`. A folder chosen in the editor or on its command line still
+wins. A missing file means no ticks. If the file exists but cannot be read,
+F5 shows the path and the read error and starts nothing. A map without an
+open project still plays without the starter settings.
+An unticked mod keeps its defaults. The check before the start loads the
 same mods with the same values, so a value that breaks a script is refused with
 the script's file and line. A value kept for a setting that has become live
 (`scope`) is not passed. A refusal over a file of a needed mod names that mod.
@@ -7204,6 +7217,18 @@ mission to `-mission` and leaves the working mod and unsaved edits alone.
 `-mods` names the project and the mods it requires. With any of those,
 `-mods-dir` is the mods folder and `-mod-folder` the test copy, which the game
 reads in place of the mod of that name in the mods folder.
+
+F5 passes `-test-play`. The game keeps test files in `testplay-profile`
+under the player profile, beside the editor's `testplay` folder. This is
+`testplay-profile` beside the program by default, or
+`Againrom/testplay-profile` inside an install. If the game uses the
+configuration folder or `AGAINROM_PROFILE`, look under that profile.
+Save, Load and Delete use `testplay-profile/saves` across launches.
+All test maps share this folder and its automatic saves. SAVE stays
+inside it. Screenshots go there too. Characters, received maps, scores
+and crash reports stay in the test profile. Each F5 takes the player's
+current settings and key bindings. Changes to them last for that run.
+
 In the mission Ctrl+Shift+F9 shows each creature's way, order and goal; the
 box about the one under the pointer also names its script number, its group's
 order and why it stands. The mode also outlines the boxes and squares the
@@ -7219,7 +7244,7 @@ Without an open project, the editor writes the map into its own test mod,
 `testplay`, in the editor's player profile (the
 `testplay` folder beside the game program, or `Againrom/testplay` when the editor runs
 from inside an install), and starts the game beside the editor on the same
-base with `-mods testplay -mods-dir <that folder> -hero <kind> -mission <n>`:
+base with `-mods testplay -mods-dir <that folder> -hero <kind> -test-play -mission <n>`:
 the map as mission `n`, with no character generation. The test mod declares the map
 as a guest mission after the campaign's first won mission that opens a town
 granting a companion; `n` is the lowest number after that mission the game
@@ -7227,8 +7252,9 @@ accepts for a guest (21 on the first game's installs). It carries the text
 pages of the installed mission the map was opened from, or of its mod entry,
 including current text edits.
 Each F5 replaces the test mod's map and pages. A map the report finds an error
-in is not played; the report shows. The editor stays open, and nothing the
-author saved changes, nor any mod or setting. The map may lie in any folder,
+in is not played; the report shows. The editor stays open. The source map,
+the working mod and the player's campaign files stay as they were.
+The map may lie in any folder,
 the game folder included: F5 refuses only when the test folder is or contains the opened
 map's folder, or is, contains or lies inside the selected mod folder. A
 missing game program, or one that did not start, is named in a message window.

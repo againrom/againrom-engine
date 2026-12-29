@@ -113,7 +113,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-folder <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked] [-trace-rules]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
+var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-test-play] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-folder <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked] [-trace-rules]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
 
 // chargenUsage is the -chargen flag's own help text, named because parse
 // discards the flag set's output, so a second copy of this string could drift
@@ -263,11 +263,11 @@ func openCrashReport(args []string, stderr io.Writer) *crashreport.Report {
 	}
 	executable, _ := os.Executable()
 	userConfigDir, _ := os.UserConfigDir()
-	saves, name := o.saves, "game"
+	paths, name := o.profileLaunch(), "game"
 	if o.editor {
-		saves, name = "", "map editor"
+		paths, name = game.ProfileLaunch{}, "map editor"
 	}
-	profile, folder, err := game.CrashFolder(saves, executable, userConfigDir)
+	profile, folder, err := paths.CrashFolder(executable, userConfigDir)
 	if err != nil {
 		return nil
 	}
@@ -436,7 +436,8 @@ type options struct {
 	soundSet, volumeSet bool
 
 	// saves is the explicit override; an empty value selects the launch profile.
-	saves string
+	saves    string
+	testPlay bool
 
 	// headless names a versioned declarative scenario. Unlike -check it drives
 	// the production App/controller/simulation pipeline and omits only the
@@ -615,11 +616,15 @@ func parse(args []string) (options, error) {
 	return o, nil
 }
 
+func (o options) profileLaunch() game.ProfileLaunch {
+	return game.ProfileLaunch{Saves: o.saves, TestPlay: o.testPlay}
+}
+
 // loadSources selects one profile for saves, options and the hall. Original
 // saves remain readable from the resolved asset root if profile selection fails.
 func loadSources(root string, o options, executable, userConfigDir string) (game.RuntimeProfile, game.OriginalStore, error) {
 	orig := game.OriginalStore{Dir: root}
-	profile, err := game.ResolveRuntimeProfile(o.saves, executable, userConfigDir, root)
+	profile, err := o.profileLaunch().Resolve(executable, userConfigDir, root)
 	return profile, orig, err
 }
 
@@ -927,6 +932,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	if !missionStage && (profileOptions.saves != "" || !o.check && !o.mediaCheck && o.dumpBase == "") {
 		profile, orig, err = loadSources(root, profileOptions, executable, userConfigDir)
 		if err != nil {
+			if o.testPlay {
+				return fail(1, fmt.Errorf("test play profile unavailable: %w", err))
+			}
 			fmt.Fprintln(stderr, "againrom: profile unavailable:", err)
 		}
 	}
@@ -1170,7 +1178,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 
 	// The folder the report was opened in, checked the same way: a profile in an
 	// install has none, and nothing there is read or marked.
-	if _, folder, err := game.CrashFolder(o.saves, executable, userConfigDir); err == nil {
+	if _, folder, err := o.profileLaunch().CrashFolder(executable, userConfigDir); err == nil {
 		if path := crashreport.Untold(folder); path != "" {
 			dirs := crashDirs(profile.Directory, root)
 			app.SetCrashNotice(path, func() { crashreport.Seen(path, dirs...) })

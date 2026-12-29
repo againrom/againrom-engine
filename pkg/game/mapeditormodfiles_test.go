@@ -55,7 +55,7 @@ func filesInstall(t *testing.T, x *MapInspector, enabled *[]string) string {
 	withInstallTable(x)
 	mods := t.TempDir()
 	host := *x.testPlay
-	host.ModsFolder, host.StarterMods = mods, func(string) launch.GameMods { return launch.GameMods{On: *enabled} }
+	host.ModsFolder, host.StarterMods = mods, func(string) launch.StarterMods { return launch.StarterMods{GameMods: launch.GameMods{On: *enabled}} }
 	x.SetTestPlay(host)
 	return mods
 }
@@ -297,6 +297,12 @@ func TestFilesPageOpenModNotEnabled(t *testing.T) {
 	s.inspector.mod.filesCheck = nil
 	if got := pageOverrides(s); !slices.Equal(got, []string{none, notEnabled}) {
 		t.Fatalf("no mod: the page's lines %q, want %q", got, []string{none, notEnabled})
+	}
+	readErr := &os.PathError{Op: "open", Path: "starter.ini", Err: os.ErrPermission}
+	s.inspector.testPlay.StarterMods = func(string) launch.StarterMods { return launch.StarterMods{Err: readErr} }
+	s.inspector.mod.filesCheck = nil
+	if got := pageOverrides(s); !slices.Equal(got, []string{readErr.Error()}) {
+		t.Fatalf("unreadable starter.ini: the page shows %q", got)
 	}
 }
 

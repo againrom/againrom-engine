@@ -389,7 +389,7 @@ func (s settings) launchArgs(g gameLaunch) ([]string, error) {
 			return []string{launch.FormatBool(s.AcceptUnmarked)}
 		case launch.Check.Key:
 			return []string{launch.FormatBool(g.Check)}
-		case launch.Version.Key, launch.Hero.Key, launch.TraceRules.Key:
+		case launch.Version.Key, launch.Hero.Key, launch.TestPlay.Key, launch.TraceRules.Key:
 			return nil
 		case launch.Mission.Key:
 			if g.Mission != "" {

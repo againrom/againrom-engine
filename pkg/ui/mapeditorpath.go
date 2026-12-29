@@ -247,6 +247,25 @@ func (e *MapEditor) openChosenPath(path string) {
 	_ = e.openMod(path)
 }
 
+// OpenStartupMod keeps a mod refusal in the window. Only a map error goes back to the caller.
+func (e *MapEditor) OpenStartupMod(path, source string) error {
+	crashreport.Note("in the editor %s", filepath.Base(path))
+	restore := e.cancelCheckpoint()
+	if err := e.openMod(path); err != nil {
+		restore()
+		e.keptError(err)
+		return nil
+	}
+	if e.gameAsked() {
+		e.prompt.then.afterMod = &source
+		return nil
+	}
+	if source == "" {
+		return nil
+	}
+	return e.Open(source)
+}
+
 // NamesMod reports that path is a mod: a manifest or a packed mod by its
 // name, or a folder on the disk. Every other file is a map, whatever its
 // extension.

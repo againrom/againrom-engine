@@ -412,7 +412,9 @@ func TestRemovingRequirementKeepsTheProjectsBuilding(t *testing.T) {
 	writeModText(t, project, mod.StructuresFile, "[[structure]]\nkey = 'arch'\nname = 'Arch'\npicture = 'assets/structures/arch.png'\nwidth = 1\nheight = 1\n")
 	writeFileAll(t, filepath.Join(project, "assets", "structures", "arch.png"), assetPNG(t, 32, 32, color.RGBA{R: 80, A: 255}))
 	x.testPlay.ModsFolder = parent
-	x.testPlay.StarterMods = func(string) launch.GameMods { return launch.GameMods{On: []string{"stone-tower", "valley"}} }
+	x.testPlay.StarterMods = func(string) launch.StarterMods {
+		return launch.StarterMods{GameMods: launch.GameMods{On: []string{"stone-tower", "valley"}}}
+	}
 	base := x.contextBase()
 	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), 4, "structures", true)
 	if err != nil {
@@ -452,7 +454,9 @@ func TestMapPackChoiceKeepsTheBuildingAcrossLoadOrders(t *testing.T) {
 	project := filepath.Join(parent, "valley")
 	writeModText(t, project, mod.ManifestName, "id = 'valley'\ntitle = 'Valley'\nversion = '1'\napplies-to = ['rom1']\n")
 	x.testPlay.ModsFolder = parent
-	x.testPlay.StarterMods = func(string) launch.GameMods { return launch.GameMods{On: []string{"arches", "stone-tower", "valley"}} }
+	x.testPlay.StarterMods = func(string) launch.StarterMods {
+		return launch.StarterMods{GameMods: launch.GameMods{On: []string{"arches", "stone-tower", "valley"}}}
+	}
 	base := x.contextBase()
 	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), 4, "structures", true)
 	if err != nil {

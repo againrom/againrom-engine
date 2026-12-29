@@ -11,13 +11,14 @@ import (
 
 	"againrom/pkg/game"
 	"againrom/pkg/launch"
+	"againrom/pkg/mod"
 )
 
 // Test play starts the program beside the editor, which is the running game
 // program's own file, as a new process through the one launch.
 func TestTestPlayStartsTheProgramBesideTheEditor(t *testing.T) {
 	self := launch.Beside(filepath.Join(t.TempDir(), "x"), "againrom", runtime.GOOS)
-	if got := testPlayHost(self, "", "", "").Game; got != self {
+	if got := testPlayHost(self, "", "", "", "").Game; got != self {
 		t.Fatalf("test play starts %q, want %q", got, self)
 	}
 }
@@ -236,26 +237,44 @@ type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, os.ErrInvalid }
 
-// The editor's mods folder is the one the starter names when it starts the
-// editor; an editor started without the starter resolves the same folder from
-// the starter.ini beside it, and without one the mods folder beside it.
+// Test play follows the starter unless the author names a mods folder.
 func TestModsFolderIsTheOneTheStarterAndTheGameRead(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv(launch.StarterINIEnv, filepath.Join(dir, "starter.ini"))
 	self := filepath.Join(dir, "againrom.exe")
 	beside := filepath.Join(dir, "mods")
-	if got := testPlayHost(self, "", "", "").ModsFolder; got != beside || got != launch.ModsFolder("", dir) {
+	if got := testPlayHost(self, "", "", "", "").ModsFolder; got != beside || got != launch.ModsFolder("", dir) {
 		t.Fatalf("with no starter.ini the mods folder is %q, want %q", got, beside)
 	}
 	named := filepath.Join(t.TempDir(), "shared mods")
 	writeFile(t, filepath.Join(dir, "starter.ini"), "[mods]\ndir = "+named+"\n")
-	if got := testPlayHost(self, "", "", "").ModsFolder; got != named {
+	if got := testPlayHost(self, "", "", "", "").ModsFolder; got != named {
 		t.Fatalf("with a starter.ini the mods folder is %q, want %q", got, named)
 	}
 	passed := filepath.Join(t.TempDir(), "passed")
-	if got := testPlayHost(self, "", "", passed).ModsFolder; got != passed {
-		t.Fatalf("with the starter's argument the mods folder is %q, want %q", got, passed)
+	if got := testPlayHost(self, "", "", passed, "").ModsFolder; got != passed {
+		t.Fatalf("with the explicit argument the mods folder is %q, want %q", got, passed)
 	}
-	// The starter's argument is one the editor's flags take.
+	cwd := t.TempDir()
+	next := filepath.Join(cwd, "current")
+	for folder, limit := range map[string]string{named: "4", next: "9"} {
+		writeFile(t, filepath.Join(folder, "lib", "mod.toml"), "id='lib'\ntitle='Lib'\nversion='1.0'\n")
+		writeFile(t, filepath.Join(folder, "lib", "settings.toml"), "[tone]\ntype='int'\nmin=0\nmax="+limit+"\ndefault=1\nlabel='Tone'\n")
+	}
+	project := filepath.Join(dir, "quest")
+	writeFile(t, filepath.Join(project, "mod.toml"), "id='quest'\ntitle='Quest'\nversion='1.0'\nrequires=['lib']\n")
+	host := testPlayHost(self, "", "", "", cwd)
+	fixed := testPlayHost(self, "", "", named, "")
+	writeFile(t, filepath.Join(dir, "starter.ini"), "[mods]\ndir=current\nenabled-rom1=lib\n[mod.lib]\ntone=7\n")
+	player := host.StarterMods("rom1")
+	start, entries, err := launch.ProjectStart(mod.Load(project), "rom1-en", player.Folder, player.GameMods, true)
+	if err != nil || player.Err != nil || start.Folder != next || len(entries) != 2 || entries[1].Dir != filepath.Join(next, "lib") ||
+		len(start.Settings) != 1 || start.Settings[0].String() != "lib.tone=7" {
+		t.Fatalf("starter folder and tone: %+v, %+v, %v", player, start, err)
+	}
+	if got := fixed.StarterMods("rom1"); got.Folder != named || len(got.Settings) != 1 || got.Settings[0].Value != "7" {
+		t.Fatalf("explicit -mods-dir lost: %+v", got)
+	}
 	args, err := launch.Editor.Build(launch.One(func(st launch.Setting) string {
 		switch st.Key {
 		case launch.EditorMode.Key:

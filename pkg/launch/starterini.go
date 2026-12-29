@@ -121,20 +121,31 @@ func modList(f *ini.File, key string) []string {
 	return out
 }
 
-// StarterGameMods is ReadGameMods of the StarterFile of the programs in
-// programDir, empty when it cannot be read.
-func StarterGameMods(programDir, game string) GameMods {
-	data, err := os.ReadFile(StarterFile(programDir))
-	if err != nil {
-		return GameMods{}
-	}
-	f, _ := ini.Parse(data)
-	return ReadGameMods(f, game)
+// StarterMods keeps one reading of the folder, enabled mods and values.
+type StarterMods struct {
+	GameMods
+	Folder string
+	Err    error
 }
 
-// ModsFolder is the one mods folder of the programs in the folder programDir,
-// read by the starter's scan and the game and written by the editor's Publish:
-// the folder named, else the mods folder beside the programs.
+func StarterGameMods(programDir, game string) StarterMods {
+	data, err := os.ReadFile(StarterFile(programDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return StarterMods{}
+	}
+	if err != nil {
+		return StarterMods{Err: err}
+	}
+	f, _ := ini.Parse(data)
+	dir, _ := f.Get(ModsSection, ModsDirKey)
+	m := StarterMods{Folder: dir}
+	if game != "" {
+		m.GameMods = ReadGameMods(f, game)
+	}
+	return m
+}
+
+// ModsFolder chooses the named folder or the mods folder beside the programs.
 func ModsFolder(named, programDir string) string {
 	if d := strings.TrimSpace(named); d != "" {
 		return d
@@ -145,13 +156,7 @@ func ModsFolder(named, programDir string) string {
 // StarterModsDir is the mods folder the StarterFile of the programs in
 // programDir names, blank when it names none or cannot be read.
 func StarterModsDir(programDir string) string {
-	data, err := os.ReadFile(StarterFile(programDir))
-	if err != nil {
-		return ""
-	}
-	f, _ := ini.Parse(data)
-	named, _ := f.Get(ModsSection, ModsDirKey)
-	return named
+	return StarterGameMods(programDir, "").Folder
 }
 
 // ProgramModsFolder is ModsFolder for a program the starter did not start
@@ -310,7 +315,7 @@ func StarterFile(programDir string) string {
 		return file
 	}
 	if dir := os.Getenv(ProfileEnv); dir != "" {
-		if _, err := os.Stat(StarterINI(dir)); err == nil {
+		if _, err := os.Stat(StarterINI(dir)); !errors.Is(err, os.ErrNotExist) {
 			return StarterINI(dir)
 		}
 	}

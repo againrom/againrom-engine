@@ -11,7 +11,7 @@ import (
 
 // The starter builds the map editor's arguments from launch.Editor's rows;
 // no starter file spells an editor flag.
-var editorFlagLiterals = map[string]bool{`"-assets"`: true, `"-list"`: true, `"-editor"`: true, `"--editor"`: true}
+var editorFlagLiterals = map[string]bool{`"-assets"`: true, `"-starter-cwd"`: true, `"-list"`: true, `"-editor"`: true, `"--editor"`: true}
 
 // editorFlagSpellers are the cmd/starter files that spell an editor flag as a
 // string literal.
@@ -39,11 +39,11 @@ func editorFlagSpellers(t *testing.T, files map[string]string) []string {
 
 func TestEditorFlagScanNamesEachSpeller(t *testing.T) {
 	got := editorFlagSpellers(t, map[string]string{
-		"cmd/starter/app.go":   "package main\nvar a = []string{\"-assets\", root}\n",
+		"cmd/starter/app.go":   "package main\nvar a = []string{\"-assets\", root, \"-starter-cwd\", cwd}\n",
 		"cmd/starter/x.go":     "package main\nvar b = \"-assetsx\"\n",
 		"pkg/editorapp/run.go": "package editorapp\nvar c = \"-assets\"\n",
 	})
-	if len(got) != 1 || got[0] != `cmd/starter/app.go:"-assets"` {
+	if len(got) != 2 || got[0] != `cmd/starter/app.go:"-assets"` || got[1] != `cmd/starter/app.go:"-starter-cwd"` {
 		t.Fatalf("editorFlagSpellers = %v", got)
 	}
 }

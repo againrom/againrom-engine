@@ -116,6 +116,8 @@ var (
 	TraceRules         = Setting{Key: "trace-rules", Kind: Switch, Default: "false", Flag: "trace-rules", Needs: "mods", Usage: "print combat rule decisions with tick, hero and result"}
 	ModsAcceptUnmarked = Setting{Key: "mods-accept-unmarked", Kind: Switch, Default: "false", Flag: "mods-accept-unmarked", Needs: "mods",
 		Usage: "let a saved game that carries no mod mark start under the active mods (without it such a save is refused)"}
+	TestPlay = Setting{Key: "test-play", Kind: Switch, Default: "false", Flag: "test-play",
+		Usage: "keep editor test saves and other player files in testplay-profile under the player profile"}
 	// -hero is the map editor's test play: the party window chose the hero.
 	Hero = Setting{Key: "hero", Kind: Text, Flag: "hero", Needs: "mission",
 		Usage: "with -mission, skip the character generation screen: the hero is the one it makes for this kind when nothing on it is changed (one of: %s)"}
@@ -174,7 +176,7 @@ var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers
 var Settings = append(gameSettings, Extra)
 
 // Table is every row, in the order the game's arguments pass them.
-var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModFolder, ModSetting, ModsAcceptUnmarked, TraceRules, Hero}, gameSettings, []Setting{Check, Version, Extra})
+var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModFolder, ModSetting, ModsAcceptUnmarked, TraceRules, Hero, TestPlay}, gameSettings, []Setting{Check, Version, Extra})
 
 func modeFlag(arg string) (string, bool) {
 	flag, ok := strings.CutPrefix(arg, "-")
@@ -203,23 +205,22 @@ func RequestsFlag(args []string, names ...string) bool {
 // arguments pass them.
 type Rows []Setting
 
-// The map editor's rows. EditorMode is the game program's switch that runs the
-// editor; every argument after it is the editor's own. The starter passes the
-// editor the asset root alone, and the map list when it checks the base before
-// the window opens.
+// The starter passes the asset root and its working directory after EditorMode.
+// It also requests the map list when checking the base.
 var (
-	EditorMode   = Setting{Key: "editor", Kind: Switch, Default: "false", Flag: "editor", Usage: "run the map editor; the arguments after this flag are the map editor's own"}
-	EditorAssets = Setting{Key: "assets", Kind: Verbatim, Flag: "assets", Usage: "read-only installed asset root"}
-	EditorList   = Setting{Key: "list", Kind: Switch, Default: "false", Flag: "list", Usage: "list installed map keys and exit"}
-	// EditorModsDir is the mods folder Publish writes a packed mod into.
+	EditorMode       = Setting{Key: "editor", Kind: Switch, Default: "false", Flag: "editor", Usage: "run the map editor; the arguments after this flag are the map editor's own"}
+	EditorAssets     = Setting{Key: "assets", Kind: Verbatim, Flag: "assets", Usage: "read-only installed asset root"}
+	EditorList       = Setting{Key: "list", Kind: Switch, Default: "false", Flag: "list", Usage: "list installed map keys and exit"}
+	EditorStarterDir = Setting{Key: "starter-cwd", Kind: Verbatim, Flag: "starter-cwd",
+		Usage: "working directory of the starter for relative mods folders"}
 	EditorModsDir = Setting{Key: "mods-dir", Kind: Verbatim, Flag: "mods-dir",
-		Usage: "mods folder the mod window publishes into (default: the folder the starter.ini beside this binary names, else mods beside this binary)"}
+		Usage: "mods folder to use instead of the folder from starter.ini"}
 )
 
 // Editor is the map editor's launch table, in the order its arguments pass
 // them: the mode switch first, because the game hands what follows it to the
 // editor.
-var Editor = Rows{EditorMode, EditorAssets, EditorModsDir, EditorList}
+var Editor = Rows{EditorMode, EditorAssets, EditorStarterDir, EditorModsDir, EditorList}
 
 // ByKey returns the row with key.
 func ByKey(key string) (Setting, bool) { return Rows(Table).byKey(key) }

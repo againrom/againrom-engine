@@ -15,7 +15,7 @@ func TestCrashFolderWritesOutsideAnInstall(t *testing.T) {
 	install, config := profileInstall(t), filepath.Join(t.TempDir(), "config")
 	t.Setenv(launch.ProfileEnv, "")
 	private := filepath.Join(config, launch.PrivateProfile)
-	profile, folder, err := CrashFolder(filepath.Join(install, launch.SavesFolder), filepath.Join(install, "againrom.exe"), config)
+	profile, folder, err := ProfileLaunch{Saves: filepath.Join(install, launch.SavesFolder)}.CrashFolder(filepath.Join(install, "againrom.exe"), config)
 	if err != nil {
 		t.Fatal(err)
 	}

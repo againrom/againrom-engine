@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/launch"
 	"againrom/pkg/ui"
 )
 
@@ -35,6 +38,119 @@ func (f *failTimedPublish) Replace(a, b string) error {
 		return errors.New("injected timed replacement failure")
 	}
 	return f.osNamedSaveFiles.Replace(a, b)
+}
+
+func TestTestPlayKeepsCampaignTimedSavesAndOwnerRecords(t *testing.T) {
+	for _, tc := range []struct {
+		game    base.Game
+		mission func(*testing.T) (*FrontEnd, *ui.App)
+		cold    func(*testing.T) *FrontEnd
+	}{
+		{base.GameROM1, func(t *testing.T) (*FrontEnd, *ui.App) {
+			f := currentPoolFixtureFront(t, 91, 92)
+			app := f.App("timer")
+			if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+				t.Fatal(err)
+			}
+			return f, app
+		}, func(t *testing.T) *FrontEnd { return currentPoolFixtureFront(t, 91, 92) }},
+		{base.GameROM2, func(t *testing.T) (*FrontEnd, *ui.App) {
+			f, app, town, _ := secondBagFront(t, nil)
+			secondBagEnter(t, f, app, town)
+			return f, app
+		}, func(t *testing.T) *FrontEnd { return secondMissionFrontOf(t, secondMissionContent{side: 128}) }},
+	} {
+		t.Run(string(tc.game), func(t *testing.T) {
+			root, config := profileInstall(t), t.TempDir()
+			program := filepath.Join(t.TempDir(), "againrom.exe")
+			t.Setenv(launch.ProfileEnv, t.TempDir())
+			kind := timedSlots.forGame(tc.game)
+			rotate := func(t *testing.T, p RuntimeProfile, intervals int) {
+				t.Helper()
+				f, app := tc.mission(t)
+				f.Options = p.Options
+				f.SetDeterministicFrames(true)
+				now := time.Unix(100, 0)
+				f.ConfigureSaveSeams(app, p.Saves, OriginalStore{Dir: root}, func() time.Time { return now })
+				for range intervals {
+					now = now.Add(5 * time.Minute)
+					if err := app.HeadlessStep(); err != nil {
+						t.Fatal(err)
+					}
+					app.FlushBackground()
+				}
+			}
+			campaign, err := ResolveRuntimeProfile("", program, config, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rotate(t, campaign, 3)
+			for i, slot := range kind.scan(campaign.Saves.Dir) {
+				if slot.sequence != uint64(i+1) {
+					t.Fatalf("campaign %s sequence %d", kind.slotBase(i), slot.sequence)
+				}
+			}
+			for _, placement := range []string{"outside", "inside"} {
+				t.Run(placement, func(t *testing.T) {
+					exe := program
+					t.Setenv(launch.ProfileEnv, t.TempDir())
+					if placement == "inside" {
+						t.Setenv(launch.ProfileEnv, "")
+						exe = filepath.Join(root, "againrom.exe")
+					}
+					player, err := ResolveRuntimeProfile("", exe, config, root)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.CopyFS(player.Saves.Dir, os.DirFS(campaign.Saves.Dir)); err != nil {
+						t.Fatal(err)
+					}
+					before := testPlayPathSnapshot(t, player.Saves.Dir)
+					args, err := TestPlayArgs(root, filepath.Join(player.Directory, TestPlayModID), 10, "male-fighter")
+					if err != nil || launch.RequestsFlag(args, launch.Saves.Flag) {
+						t.Fatalf("test play arguments %q: %v", args, err)
+					}
+					start := ProfileLaunch{TestPlay: launch.RequestsFlag(args, launch.TestPlay.Flag)}
+					child, err := start.Resolve(exe, config, root)
+					if err != nil {
+						t.Fatal(err)
+					}
+					rotate(t, child, 4)
+					after := testPlayPathSnapshot(t, player.Saves.Dir)
+					if !maps.Equal(before, after) {
+						t.Errorf("campaign save files or contents changed: before %q, after %q", keys(before), keys(after))
+					}
+					next, err := start.Resolve(exe, config, root)
+					if err != nil {
+						t.Fatal(err)
+					}
+					slots := kind.scan(next.Saves.Dir)
+					for i, want := range []uint64{4, 2, 3} {
+						if slots[i].sequence != want {
+							t.Fatalf("%s sequence %d, want %d", kind.slotBase(i), slots[i].sequence, want)
+						}
+					}
+					orig := OriginalStore{Dir: root}
+					f := tc.cold(t)
+					app := f.App("reload")
+					app.Layout(1024, 768)
+					dialog := f.SaveDialogSeams(next.Saves, orig)
+					name := string(kind.slotBase(0)) + slots[0].ext
+					if _, err := dialog.List(player.Saves.Dir); err == nil || dialog.CanDelete(player.Saves.Dir, name) {
+						t.Fatal("SAVE reached campaign directory", player.Saves.Dir)
+					}
+					_, _, load := f.SaveSeams(next.Saves, orig, nil)
+					open, town, err := load(localOriginalSaveToken(name))
+					if err != nil || town || open == nil {
+						t.Fatalf("LOAD %s: town %v, error %v", name, town, err)
+					}
+					if err := app.OpenMission(open); err != nil || f.liveMission != 10 || f.live == nil || f.live.mission == nil || !f.live.mission.resumed {
+						t.Fatalf("LOAD %s: mission %d, error %v", name, f.liveMission, err)
+					}
+				})
+			}
+		})
+	}
 }
 
 func TestTimedAutosaveClockExpiry(t *testing.T) {

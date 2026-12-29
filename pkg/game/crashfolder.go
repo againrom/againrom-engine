@@ -8,20 +8,21 @@ import (
 	"againrom/pkg/launch"
 )
 
-// CrashFolder answers the launch's player profile and the folder of it that
-// holds crash reports, created when absent. A profile that does not resolve,
-// or whose folder lies in an install, gives way to the user configuration
-// directory's profile.
-func CrashFolder(saveOverride, executable, userConfigDir string) (RuntimeProfile, string, error) {
-	profile, err := ResolveRuntimeProfile(saveOverride, executable, userConfigDir, "")
-	if err != nil {
-		return crashFolderOutside(profile, err, userConfigDir)
+// CrashFolder prepares the report folder without copying preferences.
+// Only ordinary launches may fall back to the player's crash reports.
+func (l ProfileLaunch) CrashFolder(executable, userConfigDir string) (RuntimeProfile, string, error) {
+	profile, err := l.resolve(executable, userConfigDir, "", false)
+	var folder string
+	if err == nil {
+		folder, _, err = profile.folder(crashreport.Folder, "")
 	}
-	folder, _, err := profile.folder(crashreport.Folder, "")
 	if err == nil {
 		err = probeProfileWrite(folder)
 	}
 	if err != nil {
+		if l.TestPlay {
+			return profile, "", err
+		}
 		return crashFolderOutside(profile, err, userConfigDir)
 	}
 	return profile, folder, nil

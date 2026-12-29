@@ -255,19 +255,24 @@ func (s *mapInspectionEdits) filesOverrides(d *editorModDocument) []string {
 
 // starterMods is what the starter holds for the game of the open install, which
 // every open map and the mod in work belong to; false when it cannot be asked.
-func (x *MapInspector) starterMods() (launch.GameMods, bool) {
+func (x *MapInspector) starterMods() (launch.StarterMods, bool) {
 	h := x.testPlay
 	if h == nil || h.StarterMods == nil {
-		return launch.GameMods{}, false
+		return launch.StarterMods{Folder: x.modsFolder()}, false
 	}
 	g := x.installGame()
 	gm := h.StarterMods(base.ModFamilyOf(g))
-	if gm.Shared {
-		if dir := x.modsFolder(); dir != "" {
-			scan, _ := mod.Scan(dir)
-			own := base.ModNamesOf(g)
-			gm = gm.Split(func(id string) bool { return mod.ForeignIn(scan, id, own) })
-		}
+	if gm.Err != nil {
+		return gm, false
+	}
+	if gm.Folder == "" {
+		gm.Folder = h.ModsFolder
+	}
+	gm.Folder, _ = x.modsFolderFrom(gm.Folder)
+	if gm.Shared && gm.Folder != "" {
+		scan, _ := mod.Scan(gm.Folder)
+		own := base.ModNamesOf(g)
+		gm.GameMods = gm.Split(func(id string) bool { return mod.ForeignIn(scan, id, own) })
 	}
 	return gm, true
 }
@@ -279,12 +284,11 @@ func (x *MapInspector) modNotEnabled(m *editorMod) bool {
 }
 
 func (x *MapInspector) enabledEntries(project mod.Entry) ([]mod.Entry, []launch.ModSettingValue, error) {
-	dir := x.modsFolder()
 	gm, ok := x.starterMods()
-	if !ok || dir == "" {
-		return nil, nil, nil
+	if !ok || gm.Folder == "" {
+		return nil, nil, gm.Err
 	}
-	entries, err := gm.Entries(dir, project)
+	entries, err := gm.Entries(gm.Folder, project)
 	return entries, gm.Settings, err
 }
 
@@ -323,8 +327,7 @@ func (x *MapInspector) loadProject(project mod.Entry, base string, all bool, dra
 // its override lines, or the refusal as the one line.
 func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	h := x.testPlay
-	modsDir := x.modsFolder()
-	if h == nil || h.StarterMods == nil || modsDir == "" || x.archives == nil || x.archives.Containers == nil {
+	if h == nil || h.StarterMods == nil || x.archives == nil || x.archives.Containers == nil {
 		return nil
 	}
 	entries, settings, err := x.enabledEntries(mod.Load(m.dir))

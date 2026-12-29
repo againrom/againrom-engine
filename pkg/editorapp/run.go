@@ -105,6 +105,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("mapedit", flag.ContinueOnError)
 	assets := flags.String(launch.EditorAssets.Flag, "", launch.EditorAssets.Usage)
 	path := flags.String("map", "", "explicit ALM path or catalogue key, e.g. scenario/10.alm")
+	starterDir := flags.String(launch.EditorStarterDir.Flag, "", launch.EditorStarterDir.Usage)
 	modsDir := flags.String(launch.EditorModsDir.Flag, "", launch.EditorModsDir.Usage)
 	list := flags.Bool(launch.EditorList.Flag, launch.EditorList.GameBool(), launch.EditorList.Usage)
 	check := flags.Bool("check", false, "load and report every record/warning without opening a window")
@@ -184,7 +185,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	userConfigDir, _ := os.UserConfigDir()
 	ended := make(chan string, 1)
 	testPlay := func(root string) game.TestPlayHost {
-		return testPlayHost(self, userConfigDir, root, *modsDir, func(line string) { ended <- line })
+		return testPlayHost(self, userConfigDir, root, *modsDir, *starterDir, func(line string) { ended <- line })
 	}
 	x.SetTestPlay(testPlay(root))
 	// The window opens maps and mods of both games. A run that ends without it
@@ -223,10 +224,11 @@ func runAs(self string, args []string, out io.Writer) error {
 		return nil
 	}
 	e := x.Editor()
-	if otherMod {
-		e.OpenPath(*modDir)
-	}
 	switch {
+	case otherMod:
+		if err := e.OpenStartupMod(*modDir, *path); err != nil {
+			return err
+		}
 	case ui.NamesMod(*path):
 		e.OpenPath(*path)
 	case *path != "":
@@ -372,20 +374,26 @@ func printFindings(out io.Writer, rows []ui.InspectionFinding) error {
 	return nil
 }
 
-// testPlayHost is the test play of the editor at self over the install root:
-// the player profile that program resolves, and the game beside it started
-// through the one launch. Its mods folder is the one resolver's: the folder
-// modsDir names, as the starter passes it, else the one the starter's settings
-// file names, else the mods folder beside the program. failed gets what a game
-// that ends with an error says; without it the game shows that itself.
-func testPlayHost(self, userConfigDir, root, modsDir string, failed ...func(line string)) game.TestPlayHost {
+// testPlayHost starts the game beside the editor. An explicit modsDir
+// overrides the starter folder. failed receives the game error on exit.
+func testPlayHost(self, userConfigDir, root, modsDir, starterDir string, failed ...func(line string)) game.TestPlayHost {
 	var tell func(line string)
 	if len(failed) != 0 {
 		tell = failed[0]
 	}
+	read := func(game string) launch.StarterMods {
+		m := launch.StarterGameMods(filepath.Dir(self), game)
+		if strings.TrimSpace(modsDir) != "" {
+			m.Folder = modsDir
+		} else if m.Folder != "" && starterDir != "" && !filepath.IsAbs(m.Folder) {
+			m.Folder = filepath.Join(starterDir, m.Folder)
+		}
+		m.Folder = launch.ModsFolder(m.Folder, filepath.Dir(self))
+		return m
+	}
 	return game.TestPlayHost{
-		ModsFolder:  launch.ProgramModsFolder(modsDir, filepath.Dir(self)),
-		StarterMods: func(game string) launch.GameMods { return launch.StarterGameMods(filepath.Dir(self), game) },
+		ModsFolder:  read("").Folder,
+		StarterMods: read,
 		Installs: func() []string {
 			bases, _ := launch.StarterBases(filepath.Dir(self))
 			roots := make([]string, len(bases))

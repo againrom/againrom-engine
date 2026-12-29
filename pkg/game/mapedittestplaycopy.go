@@ -84,7 +84,7 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 // mission and its mods folder. The stage of writeTestMod reads each copy as
 // the game's launch does; a refusal of the test map itself, or one that names
 // nothing the copy can do without, is the answer.
-func (c *testPlayCopy) write(profile RuntimeProfile) (_ mod.Mission, _ string, said error) {
+func (c *testPlayCopy) write(profile RuntimeProfile, player launch.StarterMods, known bool) (_ mod.Mission, _ string, said error) {
 	defer func() { said = c.naming(said) }()
 	x := c.s.inspector
 	for {
@@ -98,7 +98,7 @@ func (c *testPlayCopy) write(profile RuntimeProfile) (_ mod.Mission, _ string, s
 			}
 			return checkMissionProjection(x.word, expected, r.Missions, c.ws.Package.ID)
 		}, Start: func(project mod.Entry, base string) ([]mod.Entry, []mod.SettingFlag, error) {
-			start, loads, err := x.testPlayStart(project, base)
+			start, loads, err := x.testPlayStart(project, base, player, known)
 			c.start = start
 			return loads, start.Settings, err
 		}}

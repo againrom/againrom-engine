@@ -13,6 +13,7 @@ type leaveStep struct {
 	open      bool
 	source    string
 	workspace bool
+	afterMod  *string // startup only, empty for a mod alone
 	closeMap  bool    // close the open map shown, the other open maps stay
 	heights   *Relief // random heights to lay over the opened map
 	tiles     bool    // redraw the opened map's tiles among their look-alikes

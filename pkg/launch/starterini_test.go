@@ -98,7 +98,8 @@ func TestModsFolderHasOneResolver(t *testing.T) {
 		if base, ok := StarterBase(dir); ok {
 			root = base
 		}
-		if !slices.Equal(mods.Active(), []string{c.name}) || !slices.Equal(mods.Settings, []ModSettingValue{{Mod: c.name, Key: "knob", Value: "4"}}) ||
+		if mods.Err != nil || mods.Folder != "/mods/"+c.name || !slices.Equal(mods.Active(), []string{c.name}) ||
+			!slices.Equal(mods.Settings, []ModSettingValue{{Mod: c.name, Key: "knob", Value: "4"}}) ||
 			ProgramModsFolder("", dir) != "/mods/"+c.name || root != "/g/"+c.name {
 			t.Errorf("%s: mods %+v in %q, base %q", c.env, mods, ProgramModsFolder("", dir), root)
 		}

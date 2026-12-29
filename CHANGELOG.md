@@ -132,6 +132,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Placing a ruined building from the Structures palette now works instead of refusing.
 - [BASE] Closing the map editor no longer cuts off a recovery copy it told you about while that copy is still being written.
 - [BASE] The mod check no longer says the game does not read a creature's outline sheet, colour tables and sounds or a body sheet's outline. "Move old paths" and a published mod now take them with the sheet.
+- [BASE] When testing a mod, F5 now picks up the current mods folder, ticks and settings together from the starter.
+- [BASE] If the editor cannot read starter.ini, F5 shows the file and error for a mod project. A map without a project still plays.
+- [BASE] When the editor asks for the game folder at startup, it now opens the requested mod before its map.
+- [BASE] Test play in the map editor now keeps its own saves between runs, so F5 leaves your campaign saves and settings alone.
 
 ## 0.182.0
 

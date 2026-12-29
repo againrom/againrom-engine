@@ -254,6 +254,8 @@ func (e *MapEditor) resumeStep(step leaveStep) error {
 		return e.startNew(step)
 	case !step.workspace:
 		return e.request(step)
+	case step.afterMod != nil:
+		return e.OpenStartupMod(step.source, *step.afterMod)
 	}
 	err := e.openMod(step.source)
 	if err == nil && !e.prompt.open() && e.RecentListOpen() {

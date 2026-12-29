@@ -52,6 +52,7 @@ func launchFlags(o *options, skill, mods *string) map[string]launchFlag {
 		"window":                {target: &o.window},
 		"cursor-in-window":      {target: &o.cursorInWindow},
 		"saves":                 {target: &o.saves},
+		"test-play":             {target: &o.testPlay},
 		"mission":               {target: &o.mission},
 		"picker":                {target: &o.picker},
 		"skill":                 {target: skill, list: skillNames()},

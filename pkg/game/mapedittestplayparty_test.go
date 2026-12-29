@@ -172,8 +172,8 @@ func TestTestPlayStartsALaterLinkWithTheHeroAlone(t *testing.T) {
 	}
 	// The player's value of the mod's setting goes with the test play.
 	writeModText(t, dir, mod.SettingsName, "[cap]\nlabel = 'Cap'\ntype = 'int'\ndefault = 150\nmin = 100\nmax = 150\n")
-	f.x.testPlay.StarterMods = func(string) launch.GameMods {
-		return launch.GameMods{Settings: []launch.ModSettingValue{{Mod: "ambush", Key: "cap", Value: "120"}}}
+	f.x.testPlay.StarterMods = func(string) launch.StarterMods {
+		return launch.StarterMods{GameMods: launch.GameMods{Settings: []launch.ModSettingValue{{Mod: "ambush", Key: "cap", Value: "120"}}}}
 	}
 	before := tree(t, dir)
 	if err := workspaceField(e, "package", 0, dir); err != nil {

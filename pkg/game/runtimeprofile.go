@@ -30,6 +30,47 @@ func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
 	return dir, err
 }
 
+type ProfileLaunch struct {
+	Saves    string
+	TestPlay bool
+}
+
+func (l ProfileLaunch) Resolve(executable, userConfigDir, originalDir string) (RuntimeProfile, error) {
+	return l.resolve(executable, userConfigDir, originalDir, true)
+}
+
+func (l ProfileLaunch) resolve(executable, userConfigDir, originalDir string, copyOptions bool) (RuntimeProfile, error) {
+	player, err := ResolveRuntimeProfile(l.Saves, executable, userConfigDir, originalDir)
+	if err != nil || !l.TestPlay {
+		return player, err
+	}
+	root, _, err := player.folder("testplay-profile", originalDir)
+	if err != nil {
+		return RuntimeProfile{}, err
+	}
+	private := player.Saves.profile != nil
+	access, err := prepareRuntimeProfile(root, originalDir, private)
+	if err != nil {
+		return RuntimeProfile{}, err
+	}
+	// Test play saves cannot leave their directory. An explicit path still has to
+	// pass the usual install fence.
+	access.confined = true
+	access.ordinaryFence = !private
+	child := runtimeProfileStores(access.directory.path, originalDir, access)
+	child.WriteFault = player.WriteFault
+	if copyOptions {
+		values, err := player.Options.readAll()
+		if err != nil {
+			return RuntimeProfile{}, err
+		}
+		if err := child.Options.writeAll(values); err != nil {
+			return RuntimeProfile{}, err
+		}
+	}
+	return child, nil
+}
+
 // ResolveRuntimeProfile grants only an implicit install-contained executable
 // its own private profile. Explicit output paths retain the ordinary fences.
 // While the private profile takes no write, the user configuration
@@ -110,7 +151,7 @@ func (p RuntimeProfile) folder(name, originalDir string) (string, *runtimeProfil
 	if p.Directory == "" {
 		return "", nil, errors.New("no player profile directory")
 	}
-	access := p.Saves.profile
+	access := p.Saves.profile.rootAccess()
 	if access == nil {
 		if err := refuseOriginalWriteTarget(p.Directory, originalDir); err != nil {
 			return "", nil, err
@@ -121,7 +162,7 @@ func (p RuntimeProfile) folder(name, originalDir string) (string, *runtimeProfil
 		}
 		return dir.path, nil, refuseOriginalWriteTarget(dir.path, originalDir)
 	}
-	if allowed, err := access.rootAccess().allows(access.root.path); err != nil || !allowed {
+	if allowed, err := access.allows(access.root.path); err != nil || !allowed {
 		return "", nil, fmt.Errorf("profile directory %s is not writable: %v", access.root.path, err)
 	}
 	dir, err := createProfileDirectory(filepath.Join(access.root.path, name))
@@ -145,7 +186,7 @@ func runtimeProfileStores(saves, originalDir string, access *runtimeProfileAcces
 // within is p's root granting the existing folder dir alone, or nil when p is
 // nil or dir is not a folder. It creates nothing.
 func (p *runtimeProfileAccess) within(dir string) *runtimeProfileAccess {
-	if p == nil {
+	if p == nil || p.ordinaryFence {
 		return nil
 	}
 	folder, err := resolveSaveDirectory(dir)
@@ -158,10 +199,12 @@ func (p *runtimeProfileAccess) within(dir string) *runtimeProfileAccess {
 type runtimeProfileAccess struct {
 	root, directory saveDirectoryIdentity
 	descendants     bool
+	confined        bool
+	ordinaryFence   bool
 }
 
 func (p *runtimeProfileAccess) rootAccess() *runtimeProfileAccess {
-	if p == nil {
+	if p == nil || p.ordinaryFence {
 		return nil
 	}
 	return &runtimeProfileAccess{root: p.root, directory: p.root}
@@ -265,6 +308,9 @@ func (p *runtimeProfileAccess) allows(path string) (bool, error) {
 		return false, err
 	}
 	if !sameSaveName(abs, p.directory.path) && (!p.descendants || !insideDir(p.directory.path, abs)) {
+		if p.confined {
+			return false, fmt.Errorf("test play saves must stay in %s", p.directory.path)
+		}
 		return false, nil
 	}
 	for _, held := range []saveDirectoryIdentity{p.root, p.directory} {
@@ -293,7 +339,7 @@ func (p *runtimeProfileAccess) allows(path string) (bool, error) {
 			return false, fmt.Errorf("profile target escaped its root")
 		}
 	}
-	return true, nil
+	return !p.ordinaryFence, nil
 }
 
 func refuseProfileWriteTarget(path, originalDir string, profiles ...*runtimeProfileAccess) error {

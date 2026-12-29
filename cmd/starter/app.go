@@ -1472,9 +1472,9 @@ func (a *app) mapEditorPlan() (exe string, over base, start, check []string, err
 	if !fileExists(exe) {
 		return "", base{}, nil, nil, captionErr(cEditorNotFound, exe)
 	}
-	root, modsDir := starterPath(over.Path), starterPath(a.s.modsDir(a.selfDir()))
-	if start, err = editorArgs(root, modsDir, false); err == nil {
-		check, err = editorArgs(root, modsDir, true)
+	root, cwd := starterPath(over.Path), starterPath(".")
+	if start, err = editorArgs(root, cwd, false); err == nil {
+		check, err = editorArgs(root, cwd, true)
 	}
 	if err != nil {
 		return "", base{}, nil, nil, refusalErr(err)
@@ -1482,18 +1482,16 @@ func (a *app) mapEditorPlan() (exe string, over base, start, check []string, err
 	return exe, over, start, check, nil
 }
 
-// editorArgs is the map editor's arguments for the asset root and the mods
-// folder its mod window publishes into, with the map list when list is set,
-// built from the rows of launch.Editor.
-func editorArgs(root, modsDir string, list bool) ([]string, error) {
+// The editor resolves relative mods folders from the starter's working directory.
+func editorArgs(root, cwd string, list bool) ([]string, error) {
 	return launch.Editor.Build(launch.One(func(st launch.Setting) string {
 		switch st.Key {
 		case launch.EditorMode.Key:
 			return launch.FormatBool(true)
 		case launch.EditorAssets.Key:
 			return root
-		case launch.EditorModsDir.Key:
-			return modsDir
+		case launch.EditorStarterDir.Key:
+			return cwd
 		case launch.EditorList.Key:
 			return launch.FormatBool(list)
 		}

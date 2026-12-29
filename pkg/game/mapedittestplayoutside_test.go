@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -105,7 +106,7 @@ func TestTestPlayStartsAsTheStarterWould(t *testing.T) {
 	writeModText(t, stale, "mod.toml", manifest("lib", "0.1"))
 	var player launch.GameMods
 	host := *f.x.testPlay
-	host.ModsFolder, host.StarterMods = mods, func(string) launch.GameMods { return player }
+	host.ModsFolder, host.StarterMods = mods, func(string) launch.StarterMods { return launch.StarterMods{GameMods: player} }
 	f.x.SetTestPlay(host)
 	before, folder := tree(t, dir), tree(t, mods)
 	own := s.workspace.Package.ID
@@ -167,6 +168,56 @@ func TestTestPlayStartsAsTheStarterWould(t *testing.T) {
 			t.Fatalf("%s: the game reads %+v, %v", c.name, entries, err)
 		}
 	}
+	t.Run("starter.ini read failure", func(t *testing.T) {
+		ini := filepath.Join(t.TempDir(), "starter.ini")
+		t.Setenv(launch.StarterINIEnv, ini)
+		host.StarterMods = func(game string) launch.StarterMods {
+			return launch.StarterGameMods(filepath.Dir(ini), game)
+		}
+		f.x.SetTestPlay(host)
+		s.workspace.Package.Manifest.Requires = []string{"lib"}
+		if _, err := s.TestPlay(); err == nil || !strings.Contains(err.Error(), "не включен") {
+			t.Fatalf("missing starter.ini: %v", err)
+		}
+		host.ModsFolder = t.TempDir()
+		f.x.SetTestPlay(host)
+		useFolder := func(dir string) {
+			writeModText(t, filepath.Dir(ini), "starter.ini", "[mods]\ndir="+dir+"\nenabled-rom1=lib,base-art\n")
+			if _, err := s.TestPlay(); err != nil {
+				t.Fatal("readable starter.ini", err)
+			}
+		}
+		useFolder(mods)
+		if err := f.x.setModsFolder(mods); err != nil {
+			t.Fatal(err)
+		}
+		useFolder(host.ModsFolder)
+		if err := f.x.setModsFolder(""); err != nil {
+			t.Fatal(err)
+		}
+		useFolder(mods)
+		n := len(f.started)
+		release := closeToReaders(t, ini)
+		_, readErr := os.ReadFile(ini)
+		_, err := s.TestPlay()
+		if readErr == nil || err == nil || err.Error() != fmt.Sprintf(f.x.word("editor.err.tp.prefix"), readErr) ||
+			len(f.started) != n || f.x.modNotEnabled(f.x.mod) {
+			t.Fatalf("held %s: read %v, test play %v, starts %d", ini, readErr, err, len(f.started)-n)
+		}
+		loose := newTestPlayFixture(t)
+		loose.x.testPlay.StarterMods = host.StarterMods
+		edits := editorEdits(t, loose.x, "scenario/20.alm")
+		if _, err := edits.TestPlay(); err != nil || len(loose.started) != 1 {
+			t.Fatalf("loose map with held starter.ini: %v, starts %d", err, len(loose.started))
+		}
+		if tree(t, loose.profile)[TestPlayModID+"/"+TestPlayModID+"/maps/m20.alm"] != string(mustSaveBytes(t, edits)) {
+			t.Fatal("the loose test map was not staged")
+		}
+		release()
+		if _, err := s.TestPlay(); err != nil || len(f.started) != n+1 {
+			t.Fatalf("released starter.ini: %v, starts %d", err, len(f.started)-n)
+		}
+	})
 	if !maps.Equal(tree(t, dir), before) || !maps.Equal(tree(t, mods), folder) {
 		t.Fatal("test play wrote a mod of the author")
 	}

@@ -49,12 +49,10 @@ type TestPlayHost struct {
 	Game string
 	// Start launches program with args and returns without waiting.
 	Start func(program string, args []string) error
-	// ModsFolder is the mods folder the program resolved, the one the starter
-	// and the game read; Publish writes there when no folder is typed.
+	// ModsFolder is the initial folder for creating mods.
 	ModsFolder string
-	// StarterMods reads one game's active mods and changed settings from
-	// starter.ini; nil enables none.
-	StarterMods func(game string) launch.GameMods
+	// StarterMods reads the current folder, active mods and settings together.
+	StarterMods func(game string) launch.StarterMods
 	// Installs is the game roots the starter lists, read when asked; the
 	// main page picks one whose game is not the editor's into second-game.
 	Installs func() []string
@@ -126,7 +124,11 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	}
 	start, modsDir := launch.ModStart{IDs: []string{TestPlayModID}}, ""
 	if c != nil {
-		m, modsDir, err = c.write(profile)
+		player, known := x.starterMods()
+		if player.Err != nil {
+			return "", wordErr("editor.err.tp.prefix", player.Err)
+		}
+		m, modsDir, err = c.write(profile, player, known)
 		start = c.start
 	} else {
 		modsDir, err = writeTestMod(profile, x.archives.Root, m, nil, s.packageProtected()...)
@@ -275,7 +277,7 @@ func testPlayArgs(root string, start launch.ModStart, n int, hero string) ([]str
 			return []string{strconv.Itoa(n)}
 		case launch.Hero.Key:
 			return []string{hero}
-		case launch.Chicken.Key:
+		case launch.Chicken.Key, launch.TestPlay.Key:
 			return []string{"true"}
 		}
 		return []string{st.Load("")}
@@ -285,9 +287,8 @@ func testPlayArgs(root string, start launch.ModStart, n int, hero string) ([]str
 // testPlayStart is what a test play of the staged mod project starts with, and
 // the mods it loads, by the launch's one answer. A mod or a value that keeps
 // the game from starting is refused in the editor's language.
-func (x *MapInspector) testPlayStart(project mod.Entry, base string) (launch.ModStart, []mod.Entry, error) {
-	gm, known := x.starterMods()
-	start, entries, err := launch.ProjectStart(project, base, x.modsFolder(), gm, known)
+func (x *MapInspector) testPlayStart(project mod.Entry, base string, player launch.StarterMods, known bool) (launch.ModStart, []mod.Entry, error) {
+	start, entries, err := launch.ProjectStart(project, base, player.Folder, player.GameMods, known)
 	if err == nil {
 		return start, entries, nil
 	}

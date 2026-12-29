@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"againrom/pkg/game"
+	"againrom/pkg/herokind"
+	launchset "againrom/pkg/launch"
+	"againrom/pkg/ui"
 )
 
 func TestLaunchProfileKeepsSavesAndOptionsTogether(t *testing.T) {
@@ -65,6 +68,94 @@ func TestLaunchProfileKeepsSavesAndOptionsTogether(t *testing.T) {
 			if mode == "outside" {
 				if _, err := os.Stat(filepath.Join(want, "Againrom")); !os.IsNotExist(err) {
 					t.Fatalf("outside launch created an install profile: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestEditorArgumentsSeparateSavesOptionsCharactersAndCrashReports(t *testing.T) {
+	for _, placement := range []string{"outside", "inside", "fallback"} {
+		t.Run(placement, func(t *testing.T) {
+			root, config := defaultInstall(t), t.TempDir()
+			exe := filepath.Join(root, "againrom.exe")
+			t.Setenv(launchset.ProfileEnv, "")
+			if placement == "outside" {
+				dir := t.TempDir()
+				t.Chdir(dir)
+				exe = filepath.Join(dir, "againrom.exe")
+			}
+			if placement == "fallback" {
+				if err := os.WriteFile(filepath.Join(root, launchset.PrivateProfile), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			player, _, err := loadSources(root, options{}, exe, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			keys := ui.PlayerMissionKeys{"select-all": {None: true}}
+			if err := player.Options.SetMissionKeys("", keys); err != nil {
+				t.Fatal(err)
+			}
+			sound := game.SoundOptions{Enabled: false, Volume: 25}
+			if err := player.Options.SetSoundOptions(sound); err != nil {
+				t.Fatal(err)
+			}
+			args, err := game.TestPlayArgs(root, filepath.Join(player.Directory, game.TestPlayModID), 10, herokind.MaleFighter.Word())
+			if err != nil {
+				t.Fatal(err)
+			}
+			o, err := parse(args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.profileLaunch() != (game.ProfileLaunch{TestPlay: true}) {
+				t.Fatalf("profile flags for %q: %+v", args, o.profileLaunch())
+			}
+			child, _, err := loadSources(root, o, exe, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parent, err := filepath.EvalSymlinks(player.Directory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := filepath.Join(parent, "testplay-profile")
+			if child.Saves.Dir != filepath.Join(want, "saves") || child.Options.Path != filepath.Join(want, "options.txt") || child.Characters.Dir != filepath.Join(want, "characters") {
+				t.Fatalf("paths for %q: %+v", args, child)
+			}
+			if got, err := child.Options.MissionKeys(""); err != nil || !got["select-all"].None || startupSoundOptions(child.Options, o) != sound {
+				t.Fatalf("keys %v sound %+v: %v", got, startupSoundOptions(child.Options, o), err)
+			}
+			if err := child.Options.SetTipsMode(false); err != nil {
+				t.Fatal(err)
+			}
+			if _, dir, err := o.profileLaunch().CrashFolder(exe, config); err != nil || dir != filepath.Join(want, "crashes") {
+				t.Fatalf("test crash directory %q: %v", dir, err)
+			}
+			if on, err := player.Options.TipsMode(); err != nil || !on {
+				t.Fatal("campaign tips changed", err)
+			}
+			if on, err := child.Options.TipsMode(); err != nil || on {
+				t.Fatal("crash lookup reset test tips", err)
+			}
+			again, _, err := loadSources(root, o, exe, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if on, err := again.Options.TipsMode(); err != nil || !on {
+				t.Fatal("next test play did not take campaign tips", err)
+			}
+			if placement == "inside" {
+				named := o
+				named.saves = player.Saves.Dir
+				if _, _, err := loadSources(root, named, exe, config); err == nil {
+					t.Fatal("explicit -saves gained an install grant")
+				}
+				t.Setenv(launchset.ProfileEnv, player.Directory)
+				if _, _, err := loadSources(root, o, exe, config); err == nil {
+					t.Fatal("explicit profile gained an install grant")
 				}
 			}
 		})
