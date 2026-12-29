@@ -142,7 +142,6 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, described mod.TreeDescr
 			}
 		}
 	}
-	plan.removes = slices.DeleteFunc(plan.removes, func(rel string) bool { return kept[namefold.ModTree(rel)] })
 	spelled := map[string]string{}
 	err := tree.WalkDir(func(rel string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -160,6 +159,7 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, described mod.TreeDescr
 			return plan, fmt.Errorf(x.word("editor.mod.err.moveclash"), m.From, other.From, m.To)
 		}
 		target[key] = m
+		kept[key] = true
 		if there, exists := spelled[key]; exists {
 			want, _, err := tree.ReadInside(m.From)
 			if err != nil {
@@ -175,6 +175,7 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, described mod.TreeDescr
 			plan.held[m.To] = true
 		}
 	}
+	plan.removes = slices.DeleteFunc(plan.removes, func(rel string) bool { return kept[namefold.ModTree(rel)] })
 	if err := s.checkBesideGains(sheets, spelled, plan, present); err != nil {
 		return plan, err
 	}

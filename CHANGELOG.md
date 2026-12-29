@@ -138,6 +138,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Test play in the map editor now keeps its own saves between runs, so F5 leaves your campaign saves and settings alone.
 - [BASE] Move old paths in the map editor no longer writes over a file another program changed, removed or made after the mod was opened: it names the file and moves nothing until the mod is reopened. Before, the outside lines of the mission file were lost without a word.
 - [BASE] After a map is opened again, the map editor no longer takes a file beside it that another program changed or put back for its own. Before, Save could delete the variable names file or write over a page without keeping a copy.
+- [BASE] Moving mod files keeps shared sounds, pictures and scripts where dialogues, towns and other scripts still need them.
+- [BASE] "Move old paths" no longer deletes a creature's sound when a spell uses an identical file.
+- [BASE] When two editors save the same map at once, one can no longer delete the other's backup of changed text pages.
 
 ## 0.182.0
 

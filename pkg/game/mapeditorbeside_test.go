@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
@@ -22,7 +23,7 @@ import (
 // only once it is free.
 func TestSaveOfALooseMapKeepsWhatAnotherProgramWrote(t *testing.T) {
 	const theirLabels = `{"variables":[{"register":40,"label":"Theirs"}]}`
-	for _, arm := range []string{"both", "outside only", "outside one by one", "one by one", "held", "labels came", "labels both", "changed under the write"} {
+	for _, arm := range []string{"both", "outside only", "outside one by one", "one by one", "pending copy", "held", "labels came", "labels both", "changed under the write"} {
 		t.Run(arm, func(t *testing.T) {
 			_, e := workspaceFixture(t)
 			workspacePage(t, e, "event01.txt", "Mine 1")
@@ -102,6 +103,32 @@ func TestSaveOfALooseMapKeepsWhatAnotherProgramWrote(t *testing.T) {
 				if save(); s.SaveNote() != "" {
 					t.Fatalf("texts that lay there at the open are told: %q", s.SaveNote())
 				}
+			case "pending copy":
+				folder := filepath.Join(dir, "a.text")
+				writeFileAll(t, page, []byte("Earlier"))
+				var first string
+				synctest.Test(t, func(t *testing.T) {
+					first = freeAside(folder)
+					pending := freeAside(folder)
+					if pending != first {
+						t.Fatalf("the saves chose different names: %s and %s", first, pending)
+					}
+					pages := map[string][]byte{"en/event01.txt": []byte("Mine 2")}
+					if err := s.writePagesOver(folder, pages, &editorWorkspaceState{}); err != nil {
+						t.Fatal(err)
+					}
+					second, err := copyPagesAside(pending, map[string][]byte{"en/event01.txt": []byte("Theirs")})
+					if err != nil || second != first+"-2" {
+						t.Fatalf("second backup %s, want %s-2: %v", second, first, err)
+					}
+					if next := freeAside(folder); next != first+"-3" {
+						t.Fatalf("next backup %s, want %s-3", next, first)
+					}
+				})
+				holds(page, "Mine 2")
+				aside("a.text.disk-*", 2)
+				holds(filepath.Join(first, "en", "event01.txt"), "Earlier")
+				holds(filepath.Join(first+"-2", "en", "event01.txt"), "Theirs")
 			case "held":
 				writeFileAll(t, page, []byte("Theirs"))
 				workspacePage(t, e, "event01.txt", "Mine 2")

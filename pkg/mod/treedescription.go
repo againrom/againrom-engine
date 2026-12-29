@@ -41,9 +41,9 @@ type TreeDescription struct {
 	// warning, one each; a mission row's old map and pages are moved by
 	// TreeLayout.
 	OldPaths []OldPath
-	// Kept are the admitted files rows that need no move read: a file they
-	// name, a companion beside their sheet, or an art file of a town
-	// description.
+	// Kept lists files that scripts, install layers or unchanged rows
+	// still read at their original paths, including sheet companions and
+	// town artwork.
 	Kept []string
 }
 
@@ -146,6 +146,7 @@ func (t Tree) describe() (TreeDescription, error) {
 		m, err := ParseManifest(manifest)
 		if err == nil && m.Entry != "" {
 			add(m.Entry, "entry script")
+			keep(m.Entry)
 		}
 	} else if !fsNotExist(err) {
 		return out, err
@@ -211,11 +212,7 @@ func (t Tree) describe() (TreeDescription, error) {
 								}
 							case referenceTown:
 								add(rel, k.Name)
-								if err := t.describeTownArt(k, rel, add, warn, func(p string) {
-									if !old {
-										keep(p)
-									}
-								}); err != nil {
+								if err := t.describeTownArt(k, rel, add, warn, keep); err != nil {
 									return out, err
 								}
 								if !old {
@@ -272,6 +269,9 @@ func (t Tree) describe() (TreeDescription, error) {
 		for _, k := range dataKinds {
 			if k.takes(rel) {
 				kind, digest, covered = k.Name, !k.NoDigest, true
+				if k.install != "" || ScriptPath(rel) {
+					keptByKey[key] = rel
+				}
 				if place, _ := k.AssetPlace(); place != "" && !named && !slices.Contains(k.Files, rel) {
 					warn(rel, 0, "no row names this file of %s; the game does not read it", k.Name)
 				}

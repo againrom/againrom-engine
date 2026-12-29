@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,9 @@ func TestTownArtReferencesFollowEntryKeys(t *testing.T) {
 		for _, f := range want {
 			if !description.Admits(f.Path) {
 				t.Errorf("%s excludes %s", source, f.Path)
+			}
+			if !slices.Contains(description.Kept, f.Path) {
+				t.Errorf("moving the description would leave %s unprotected in %s", f.Path, source)
 			}
 			if b, _, err := tree.ReadInside(strings.TrimPrefix(f.Key, ModArtPrefix)); err != nil || string(b) != files[f.Path] {
 				t.Errorf("%s art %s: %q: %v", source, f.Key, b, err)

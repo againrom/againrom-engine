@@ -68,10 +68,13 @@ held file loading.
 
 Old paths named by rows remain readable and packed. Old mission map and page paths,
 and the second weapon bodies name, produce check warnings naming the fixed place.
-The mod window's "Move old paths" button moves each file such a row names into
-that place and rewrites the row. A creature's files keep their old folder under
-`assets/creatures/`: its sheet takes the outline sheet and the colour tables
-beside it, and each sound in its list moves too. A `.256` body sheet keeps its
+
+The mod window's "Move old paths" button puts files in the right folders and
+updates the rows that name them. If another part of the mod still reads a file
+at its old path, the button copies it and leaves the original there.
+
+A creature's sheet, its outline and colour tables, and each listed sound keep
+their original folder paths under `assets/creatures/`. A `.256` body sheet keeps its
 old folder under `assets/bodies/` and takes its outline sheet. The move refuses,
 naming both paths, when a target holds a different file or a sheet would gain
 another one's outline or colour table, and changes nothing.

@@ -199,6 +199,9 @@ func TestFixedTreeEveryKindPacksAndKeepsBytesAndDigest(t *testing.T) {
 	held := map[string]bool{}
 	for _, f := range d.Files {
 		held[f.Kind] = true
+		if (strings.HasPrefix(f.Path, "files/") || ScriptPath(f.Path)) && !slices.Contains(d.Kept, f.Path) {
+			t.Errorf("a move could remove %s from its fixed path", f.Path)
+		}
 	}
 	for _, k := range TreeKinds() {
 		if !held[k.Name] {

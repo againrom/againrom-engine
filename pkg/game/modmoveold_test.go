@@ -12,6 +12,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/internal/witness"
+	"againrom/pkg/base"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/text"
@@ -604,5 +605,114 @@ func TestMoveOldPathsCarriesCreatureAndBodyCompanions(t *testing.T) {
 	}
 	if got := loadedBodies(afterPacked); !reflect.DeepEqual(got, beforeBodies) {
 		t.Errorf("the packed moved mod loads bodies\n%+v\nwant\n%+v", got, beforeBodies)
+	}
+}
+
+func TestMoveOldPathsKeepsSharedCreatureSounds(t *testing.T) {
+	const voice = "files/common/sfx/voice/quest.wav"
+	for _, tc := range []struct{ name, creature, spell, module string }{
+		{"shared voice", voice, voice, "lib/voice.star"},
+		{"destination is a source", "gfx/quest.wav", "assets/creatures/gfx/QUEST.wav", "lib/voice.star"},
+		{"module beside dialogue", "gfx/quest.wav", "assets/spells/quest.wav", "mission/ford.dialogs/voice.star"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, e := workspaceFixture(t)
+			dir := writeEditorMod(t, t.TempDir(), `[[mission]]
+key = "first"
+number = 25
+map = "mission/ford.alm"
+after = 20
+party = [{character = "npc22"}]
+report = "quest"
+`)
+			put := func(rel string, data []byte) {
+				writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(rel)), data)
+			}
+			put(mod.ManifestName, []byte(strings.Replace(editorModManifest, `["rom1"]`, `["rom1", "rom2"]`, 1)))
+			put(tc.module, []byte("spells = \"data/spells.toml\"\n"))
+			put(mod.EntryName, []byte(`load("`+tc.module+`", "spells")
+def init(game, settings):
+    game.data.add("data/missions.toml")
+    game.data.add(spells)
+`))
+			put("mission/ford.alm", e.Document().SourceBytes)
+			put("mission/ford.dialogs/quest.toml", []byte(`[[node]]
+id = 1
+en = "Hello"
+voice = "sfx/voice/quest.wav"
+`))
+			put("assets/creatures/bear/sprites.256", spellPictureSheet256(32, color.RGBA{G: 255, A: 255}))
+			put(mod.CreaturesFile, []byte(`[[creature]]
+key = "bear"
+name = "Bear"
+sheet = "assets/creatures/bear/sprites.256"
+sounds = ["`+tc.creature+`"]
+face = 1
+class = { Width = 2, Height = 2, CenterX = 1, CenterY = 1, MovePhases = 1, MoveAnimTime = [1], MoveAnimFrame = [0], AttackPhases = 1, AttackAnimTime = [1], AttackAnimFrame = [0] }
+stats = [1, 2, 3]
+`))
+			put(mod.SpellsFile, []byte(`[[spell]]
+target = "Fire_Ball"
+cast_sound = "`+tc.spell+`"
+`))
+			wav := speechWAV(1000)
+			for _, name := range slices.Compact([]string{voice, tc.creature, tc.spell}) {
+				put(name, wav)
+			}
+			s := selectProject(t, f, e, dir, "mission/ford.alm")
+			check := func(entry mod.Entry, game base.Game, creature, spell string) {
+				t.Helper()
+				res, err := modrt.Load([]mod.Entry{entry}, base.ModFamilyOf(game)+"-en", nil, modrt.Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(res.Creatures.Creatures) != 1 || len(res.Spells.Rows) != 1 || len(res.Missions.Missions) != 1 {
+					t.Fatal("expected a creature, a spell and a mission")
+				}
+				c := res.Creatures.Creatures[0]
+				if !slices.Equal(c.Sounds, []string{creature}) || len(c.SoundBytes) != 1 || !slices.Equal(c.SoundBytes[0], wav) {
+					t.Fatalf("creature sounds %q, want the voice at %s", c.Sounds, creature)
+				}
+				cast := res.Spells.Rows[0].CastSound
+				b, err := modSpellPicture(mod.SpellSound, cast, res.Spells.Pictures)
+				if err != nil || cast.Path != spell || !slices.Equal(b, wav) {
+					t.Fatalf("spell sound %q, want the voice at %s: %v", cast.Path, spell, err)
+				}
+				files := []synth.File{{Path: "text/none.txt", Data: []byte("x")}}
+				a := &Archives{Base: base.Match{Profile: base.Profile{Game: game}}, Containers: townTextFS(t, files)}
+				sounds := townTextFS(t, files)
+				layer := newModFileLayer(a, mod.Precedence{}, sounds)
+				if err := layer.serveInstallFiles(a, res.Files.Files); err != nil {
+					t.Fatal(err)
+				}
+				m := res.Missions.Missions[0]
+				if err := layer.checkDialogueVoices(m); err != nil {
+					t.Fatal(err)
+				}
+				pages, err := m.ReportPages()
+				if err != nil || len(pages) != 1 {
+					t.Fatalf("report pages %d: %v", len(pages), err)
+				}
+				in := InstallResources{SoundBank: &SoundBank{src: sounds}}
+				rec := &tavernInteriorRecorder{}
+				in.playVoice(rec, "town-dialogue", pages[0].Voice)
+				if got := heardVoices(rec); !slices.Equal(got, []int16{1000}) {
+					t.Fatalf("%s played %v", pages[0].Voice, got)
+				}
+			}
+			verify := func(creature, spell string) {
+				t.Helper()
+				for _, entry := range []mod.Entry{mod.Load(dir), packedEntry(t, dir)} {
+					for _, game := range []base.Game{base.GameROM1, base.GameROM2} {
+						check(entry, game, creature, spell)
+					}
+				}
+			}
+			verify(tc.creature, tc.spell)
+			if _, err := s.SetWorkspaceField("package", modMoveOldKey, ""); err != nil {
+				t.Fatal(err)
+			}
+			verify("assets/creatures/"+tc.creature, "assets/spells/quest.wav")
+		})
 	}
 }

@@ -20,13 +20,34 @@ import (
 	"againrom/pkg/ui"
 )
 
+var asideSuffix = namefold.Suffix{Join: "-", First: 2}
+
+func asideStem(path string) string {
+	return path + ".disk-" + time.Now().Format("20060102-150405")
+}
+
 // freeAside is a free name beside path for the version a save sets aside.
 func freeAside(path string) string {
-	stem := path + ".disk-" + time.Now().Format("20060102-150405")
-	return (namefold.Suffix{Join: "-", First: 2}).Free(stem, func(name string) bool {
+	return asideSuffix.Free(asideStem(path), func(name string) bool {
 		_, err := os.Lstat(name)
 		return err == nil
 	})
+}
+
+func copyPagesAside(stem string, pages map[string][]byte, grants ...*runtimeProfileAccess) (string, error) {
+	var err error
+	aside := asideSuffix.Free(stem, func(name string) bool {
+		err = os.Mkdir(name, 0o755)
+		return hostfile.IsCollision(err)
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := writeProjectCopy(aside, pages, grants...); err != nil {
+		_ = os.RemoveAll(aside)
+		return "", err
+	}
+	return aside, nil
 }
 
 // keptBeside are the copies a save made of files beside the map that another
@@ -305,13 +326,9 @@ func (s *mapInspectionEdits) writePagesOver(folder string, pages map[string][]by
 	}
 	aside := ""
 	if len(foreign) != 0 {
-		aside = freeAside(folder)
-		err := os.Mkdir(aside, 0o755)
-		if err == nil {
-			err = writeProjectCopy(aside, foreign, grants...)
-		}
+		var err error
+		aside, err = copyPagesAside(asideStem(folder), foreign, grants...)
 		if err != nil {
-			_ = os.RemoveAll(aside)
 			return err
 		}
 	}
