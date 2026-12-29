@@ -344,6 +344,7 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	}
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), textsInside: inside, modDir: x.modFolder()}
 	s.savedInside = s.TextsInside()
+	x.seeAfresh(source, raw, inside, s.row().messages)
 	s.seeTexts()
 	if inside {
 		s.openingMap = raw

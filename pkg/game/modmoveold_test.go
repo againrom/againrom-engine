@@ -191,6 +191,65 @@ func TestMoveOldPathsRefusesToWriteOverADifferentFile(t *testing.T) {
 	}
 }
 
+// A file another program changed, removed or made after the mod was opened
+// refuses the move, named, with the folder left as it was; the reopened mod
+// moves and keeps what the other program wrote.
+func TestMoveOldPathsRefusesAFileAnotherProgramTouched(t *testing.T) {
+	const line = "# a line of another program\n"
+	for _, c := range []struct {
+		name, file string
+		touch      func(t *testing.T, path string)
+	}{
+		{"changed", mod.MissionsFile, func(t *testing.T, path string) {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestPlayInput(t, path, append(b, line...))
+		}},
+		{"removed", mod.MissionsFile, func(t *testing.T, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"moved file removed", "mission/map.alm", func(t *testing.T, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"newly made", mod.SpeakersFile, func(t *testing.T, path string) {
+			writeTestPlayInput(t, path, []byte(line+"[[speaker]]\nid = 20001\nname = 'Karl'\nmap = 'mission/map.alm'\nunit = 7\n"))
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, dir, _ := moveOldProject(t, "package")
+			c.touch(t, filepath.Join(dir, filepath.FromSlash(c.file)))
+			before := tree(t, dir)
+			_, err := s.SetWorkspaceField("package", modMoveOldKey, "")
+			if err == nil || !strings.Contains(err.Error(), c.file) {
+				t.Fatalf("the move answers %v, want a refusal naming %s", err, c.file)
+			}
+			if !reflect.DeepEqual(before, tree(t, dir)) {
+				t.Error("a refused move changed the mod")
+			}
+			if c.name != "changed" {
+				return
+			}
+			if err := s.inspector.SetMod(dir); err != nil {
+				t.Fatal(err)
+			}
+			s.joinMod()
+			if _, err := s.SetWorkspaceField("package", modMoveOldKey, ""); err != nil {
+				t.Fatal(err)
+			}
+			after := tree(t, dir)
+			if !strings.Contains(after[mod.MissionsFile], line) || after["maps/map.alm"] == "" {
+				t.Errorf("the reopened mod moved to %q", after[mod.MissionsFile])
+			}
+		})
+	}
+}
+
 // The move carries a creature's sheet with its outline, colour tables,
 // picture and sounds, and a .256 body sheet with its outline, keeping each
 // old folder under the kind's folder; the check names only the unread file,
@@ -279,6 +338,12 @@ func TestMoveOldPathsCarriesCreatureAndBodyCompanions(t *testing.T) {
 	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.CreaturesFile)), []byte(creaturesSrc))
 	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.BodiesFile)), []byte(bodySrc))
 	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.SpellsFile)), []byte(spellsSrc))
+	// The move writes over no file the editor has not read: the mod is
+	// opened again over the files written here.
+	if err := s.inspector.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	s.joinMod()
 
 	type creatureBytes struct {
 		sheet, overlay, info string

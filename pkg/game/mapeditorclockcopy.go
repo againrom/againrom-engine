@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -327,6 +329,117 @@ func (x *MapInspector) noteDisk(path string, b []byte) {
 		}
 		x.disk[key] = sha256.Sum256(b)
 	}
+}
+
+// seeAfresh runs when the map source names opens with the bytes b, before
+// anything beside it is read: what the editor remembers of those files becomes
+// what an open in a new session holds. A version written earlier, or one of a
+// file gone since, is not taken for this editor's own. Outside a mod the memory
+// is dropped and the open's reads fill it. The open mod's digests of the files
+// the open reads are taken again from the folder, the map's when b is read from
+// its file. inside says that the map holds its pages itself, so no page file
+// is read; store is that of a game that keeps pages in an event text file.
+//
+// An open map's project keeps the copy of a file it saved. That copy is no
+// draft and is dropped, so no save writes it over the version read now. A file
+// with an unsaved draft keeps the digest its draft was made over.
+func (x *MapInspector) seeAfresh(source string, b []byte, inside bool, store messageStore) {
+	file, host := mapHostPath(ui.ParseMapSource(source), x.archives)
+	if _, key, ok := diskKey(file); host && ok {
+		place := mod.MissionPlace{Map: key}
+		maps.DeleteFunc(x.disk, func(k string, _ [sha256.Size]byte) bool { return place.Companion(k) })
+	}
+	m := x.mod
+	if m == nil || m.packed {
+		return
+	}
+	rel, texts, fromFile := "", "", false
+	if host {
+		rel = m.pathIn(file)
+		disk, err := os.ReadFile(file)
+		fromFile = err == nil && bytes.Equal(disk, b)
+	}
+	if e, ok := m.entryFor(source); ok {
+		if rel == "" {
+			rel = e.Map
+		}
+		if t := strings.ReplaceAll(e.Texts, "{lang}", x.pageLanguage()); t != "" {
+			texts = namefold.ModTree(path.Clean(t))
+		}
+	}
+	if rel == "" {
+		return
+	}
+	tree, err := mod.OpenTree(m.dir)
+	if err != nil {
+		return
+	}
+	text := map[string]bool{}
+	if host {
+		text = x.eventTextReads(tree, source, file, store)
+	}
+	place := mod.MissionPlace{Map: rel}
+	read := func(name string) bool {
+		key := namefold.ModTree(name)
+		if key == namefold.ModTree(rel) {
+			return fromFile
+		}
+		if text[key] || key == namefold.ModTree(place.Labels()) ||
+			strings.HasPrefix(key, namefold.ModTree(place.Dialogs())+"/") {
+			return true
+		}
+		// Pages of another language are not read, so their digests stay.
+		folder, pages := path.Dir(key), namefold.ModTree(place.Pages(""))
+		return !inside && (folder == pages || folder == pages+"/"+namefold.ModTree(x.pageLanguage()) || texts != "" && folder == texts)
+	}
+	drafted := map[string]bool{}
+	for _, t := range x.openMaps {
+		if t.workspace == nil || t.workspace.Project == nil {
+			continue
+		}
+		var saved []string
+		for name, held := range t.workspace.Project.Files {
+			if !read(name) {
+				continue
+			}
+			prior, known := m.snapshot[namefold.ModTree(name)]
+			if sameProjectFile(prior, known, held) {
+				saved = append(saved, name)
+			} else {
+				drafted[namefold.ModTree(name)] = true
+			}
+		}
+		t.dropSavedCopies(saved)
+	}
+	beside := func(name string) bool { return !drafted[namefold.ModTree(name)] && read(name) }
+	maps.DeleteFunc(m.snapshot, func(k string, _ [sha256.Size]byte) bool { return beside(k) })
+	_ = tree.WalkVisible(func(name string, d fs.DirEntry) error {
+		if !d.IsDir() && beside(name) {
+			// One that cannot be read stays unknown.
+			if b, err := tree.ReadFile(name); err == nil {
+				m.snapshot[namefold.ModTree(name)] = sha256.Sum256(b)
+			}
+		}
+		return nil
+	})
+}
+
+// dropSavedCopies takes the files names, which the project holds as they were
+// saved, out of the workspace and its saved state.
+func (s *mapInspectionEdits) dropSavedCopies(names []string) {
+	if len(names) == 0 {
+		return
+	}
+	w := cloneWorkspace(s.workspace)
+	var saved editorWorkspaceState
+	decodeWorkspace(s.savedWorkspace, &saved)
+	for _, name := range names {
+		delete(w.Project.Files, name)
+		if saved.Project != nil {
+			delete(saved.Project.Files, name)
+		}
+	}
+	s.workspace, s.workspaceImage, s.savedWorkspace = w, workspaceBytes(w), workspaceBytes(&saved)
 }
 
 // readHere reports that b is what the editor last read or wrote at path.

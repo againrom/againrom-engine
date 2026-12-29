@@ -2,9 +2,11 @@ package game
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -30,6 +32,10 @@ type oldPathPlan struct {
 	// held is the targets that already hold the same bytes: they are not
 	// copied again.
 	held map[string]bool
+	// read is the digest of each file of the mod as the editor last read or
+	// wrote it, which the plan's rows are made from. The write refuses a file
+	// that differs from it.
+	read map[string][sha256.Size]byte
 }
 
 func (p oldPathPlan) empty() bool {
@@ -51,7 +57,8 @@ type sheetMove struct {
 // (mod.MoveSpeakerMaps).
 func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, described mod.TreeDescription) (oldPathPlan, error) {
 	x := s.inspector
-	plan := oldPathPlan{whole: map[string][]byte{}, values: map[string][]mod.ValueEdit{}, held: map[string]bool{}}
+	plan := oldPathPlan{whole: map[string][]byte{}, values: map[string][]mod.ValueEdit{}, held: map[string]bool{},
+		read: maps.Clone(x.mod.snapshot)}
 	present := func(rel string) bool {
 		st, err := tree.Stat(rel)
 		return err == nil && !st.IsDir()
@@ -376,6 +383,9 @@ func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan, grants ...*r
 			continue
 		}
 		data, _, err := tree.ReadInside(m.From)
+		if errors.Is(err, os.ErrNotExist) {
+			return wordErr("editor.err.changedoutside", m.From)
+		}
 		if err != nil {
 			return err
 		}
@@ -394,15 +404,17 @@ func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan, grants ...*r
 		}
 	})
 	for _, file := range files {
-		source, _, err := tree.ReadInside(file)
-		if err != nil {
-			return err
-		}
-		out := source
-		if whole, ok := plan.whole[file]; ok {
-			out = whole
+		// A file made new whole is not read: one that is gone is the write's
+		// check to name.
+		out, whole := plan.whole[file]
+		if !whole {
+			var err error
+			if out, _, err = tree.ReadInside(file); err != nil {
+				return err
+			}
 		}
 		if edits := plan.values[file]; len(edits) != 0 {
+			var err error
 			if out, err = mod.RewriteValues(out, edits); err != nil {
 				return fmt.Errorf("%s: %w", file, err)
 			}
@@ -412,5 +424,5 @@ func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan, grants ...*r
 	for _, rel := range plan.removes {
 		changed[rel] = nil
 	}
-	return installMissionPackage("", dir, id, false, missionPackagePlan{InPlace: true, Changed: changed, Grants: grants})
+	return installMissionPackage("", dir, id, false, missionPackagePlan{InPlace: true, Changed: changed, Original: plan.read, Grants: grants})
 }

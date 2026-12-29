@@ -16,6 +16,7 @@ import (
 
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
@@ -122,6 +123,30 @@ func (x *MapInspector) eventTextAddress(source string, st messageStore) textAddr
 // that holds no briefing and no sub-objective (R2-ENGINE-5588).
 func (x *MapInspector) outsideCampaign(source string, st messageStore) bool {
 	return st.taskFile != nil && x.eventTextAddress(source, st).row != st.taskFile
+}
+
+// eventTextReads are the files of the open mod the open of the map at file
+// reads its event text from, by namefold.ModTree: the language folder's, and
+// the common one where that is missing. A file another open map read at its
+// own open is not among them.
+func (x *MapInspector) eventTextReads(tree mod.Tree, source, file string, store messageStore) map[string]bool {
+	out := map[string]bool{}
+	folder, ok := modFolderOf(file)
+	if len(store.files) == 0 || !ok || !sameSaveName(folder, x.mod.dir) {
+		return out
+	}
+	at := x.eventTextAddress(source, store).path
+	if slices.ContainsFunc(x.openMaps, func(t *mapInspectionEdits) bool {
+		return t.source != source && t.workspace != nil && t.workspace.Sections == at
+	}) {
+		return out
+	}
+	own := path.Join(mod.FilesDir, x.pageLanguage(), at)
+	out[namefold.ModTree(own)] = true
+	if _, err := tree.Stat(own); err != nil {
+		out[namefold.ModTree(path.Join(mod.FilesDir, mod.CommonFiles, at))] = true
+	}
+	return out
 }
 
 // openSectionFile reads the store's text file into the pages of a workspace:

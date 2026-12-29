@@ -136,6 +136,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If the editor cannot read starter.ini, F5 shows the file and error for a mod project. A map without a project still plays.
 - [BASE] When the editor asks for the game folder at startup, it now opens the requested mod before its map.
 - [BASE] Test play in the map editor now keeps its own saves between runs, so F5 leaves your campaign saves and settings alone.
+- [BASE] Move old paths in the map editor no longer writes over a file another program changed, removed or made after the mod was opened: it names the file and moves nothing until the mod is reopened. Before, the outside lines of the mission file were lost without a word.
+- [BASE] After a map is opened again, the map editor no longer takes a file beside it that another program changed or put back for its own. Before, Save could delete the variable names file or write over a page without keeping a copy.
 
 ## 0.182.0
 
