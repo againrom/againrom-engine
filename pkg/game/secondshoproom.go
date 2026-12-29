@@ -27,7 +27,7 @@ const (
 var secondShopEvents = []string{secondShopCategoryChanged, secondShopBought, secondShopRefused, secondShopSold}
 
 // secondShopOpen is the room entry: the deal starts empty, the stock is drawn
-// when it must be (R2-ENGINE-266) and no category is chosen (R2-ENGINE-6850).
+// when it must be (R2-ENGINE-266) and category 0 is listed (R2-SESSION-206).
 func secondShopOpen(t *townScreen, _ string) {
 	c := t.state()
 	tables, ok := secondShopTables(t.in.Table)
@@ -40,7 +40,7 @@ func secondShopOpen(t *townScreen, _ string) {
 	c.shop.goods = t.modGoods()
 	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag(), c.heroMember().PackAt())
 	c.shop.shelveGoods()
-	c.shop.category, t.shopChosen, t.shopShelf = shopNoShelf, shopNoShelf, ShelfArmour
+	t.shopChosen, t.shopShelf = c.shop.category, ShopShelf(c.shop.category)
 	t.shelfBase, t.tableBase, t.shopMember = 0, 0, 0
 	t.packBase = t.packPlace()
 }

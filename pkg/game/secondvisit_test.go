@@ -46,6 +46,9 @@ func TestSessionSecondShopOpensTheKindsTownPage(t *testing.T) {
 			if tc.town < 3 && stocked == 0 {
 				t.Fatalf("the shop of town %d holds nothing", tc.town)
 			}
+			if page := s.ShopScreen(); page.Chosen != 0 || len(deal.shelves[0]) > 0 && page.Shelf[0].Count == 0 {
+				t.Fatalf("the entry lists shelf %d", page.Chosen)
+			}
 			if e := v.leave(t); e.X != v.cell.X || e.Y != v.cell.Y {
 				t.Fatalf("left at %d,%d, want his own cell %v", e.X, e.Y, v.cell)
 			}

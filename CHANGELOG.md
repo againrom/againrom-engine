@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] The town shop opens with its first shelf listed again. It opened with six empty cells until a shelf was clicked.
 - [BASE] When a higher maximum leaves you short of health or mana in town, a potion can now fill the gap.
 - [BASE] A regeneration potion drunk in town now lasts its full time in the next mission, even after saving and loading.
 - [ROM1] Using a scroll without a spell in the town shop now consumes it and applies its effect.

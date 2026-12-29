@@ -69,12 +69,11 @@ func TestReleaseSecondShopPageInput(t *testing.T) {
 			c := f.Town.second
 			f.Town.gold = 5000000
 
-			// The shown category, in the deal's order; none at the entry.
-			if v := s.ShopScreen(); v.Chosen >= 0 || c.shop.category >= 0 {
+			// The shown category, in the deal's order: the first at the entry.
+			v := s.ShopScreen()
+			if v.Chosen != 0 || c.shop.category != 0 {
 				t.Fatalf("the entry shows category %d", v.Chosen)
 			}
-			secondShopActivate(t, f, app, "SHELF 1")
-			v := s.ShopScreen()
 			shelf := c.shop.shownShelf()
 			for i := 0; i < len(v.Shelf) && i < len(shelf); i++ {
 				cell, it := v.Shelf[i], shelf[i]
