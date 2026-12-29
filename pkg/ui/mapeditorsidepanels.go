@@ -470,6 +470,19 @@ func (e *MapEditor) SetPanelProfile(data []byte, readErr error, save func([]byte
 	e.props.plain = p.plain
 	e.kept = p.windows
 	e.testPartyHero, e.testPartyKept, e.testPartyCustom = p.partyHero, p.party, p.partyCustom
+	e.testPartyGames = maps.Clone(p.partyGames)
+	if e.gameHost != nil {
+		if games := e.gameHost.Games(); len(games) > 1 {
+			if e.testPartyGames == nil {
+				e.testPartyGames = map[string]testPartyGame{}
+			}
+			for _, game := range games[1:] {
+				if _, ok := e.testPartyGames[game]; !ok {
+					e.testPartyGames[game] = testPartyGame{hero: p.partyHero, custom: p.partyCustom}
+				}
+			}
+		}
+	}
 	e.copySkip, e.copyQuiet = p.copySkip, p.copyQuiet
 	e.recent = e.gameRecent(p.recent)
 	e.relayout()
@@ -536,6 +549,7 @@ type panelProfile struct {
 	windows     map[string]image.Point
 	partyHero   int
 	partyCustom bool
+	partyGames  map[string]testPartyGame
 	party       map[string]map[string]int
 	// copySkip and copyQuiet are the copy window's choice: the layers
 	// Ctrl+C on a box leaves out, and whether it copies without asking.
@@ -664,15 +678,42 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 	// The party window's entry. A kind of hero that does not read or names
 	// no kind gives a man fighter; a card whose boxes do not read is left
 	// out, so the window gives it its default.
+	readHero := func(raw json.RawMessage) int {
+		var h int
+		if json.Unmarshal(raw, &h) != nil || h < 0 || h >= TestPlayHeroes {
+			return 0
+		}
+		return h
+	}
 	var party struct {
 		Hero   json.RawMessage
 		Custom bool
+		Games  json.RawMessage
 		Cards  map[string]json.RawMessage
 	}
 	if json.Unmarshal(all[testPartyEntry], &party) == nil {
 		out.partyCustom = party.Custom
-		if json.Unmarshal(party.Hero, &out.partyHero) != nil || out.partyHero < 0 || out.partyHero >= TestPlayHeroes {
-			out.partyHero = 0
+		out.partyHero = readHero(party.Hero)
+		var games map[string]json.RawMessage
+		if json.Unmarshal(party.Games, &games) == nil {
+			for _, game := range slices.Sorted(maps.Keys(games)) {
+				if game == "" || len(out.partyGames) == testPartyMost {
+					continue
+				}
+				var g struct {
+					Hero   json.RawMessage
+					Custom json.RawMessage
+				}
+				if json.Unmarshal(games[game], &g) != nil {
+					continue
+				}
+				var custom bool
+				_ = json.Unmarshal(g.Custom, &custom)
+				if out.partyGames == nil {
+					out.partyGames = map[string]testPartyGame{}
+				}
+				out.partyGames[game] = testPartyGame{hero: readHero(g.Hero), custom: custom}
+			}
 		}
 		for _, key := range slices.Sorted(maps.Keys(party.Cards)) {
 			var raw map[string]json.RawMessage
@@ -740,12 +781,27 @@ func (p panelProfile) bytes() []byte {
 		}
 		kept[keptWindowsEntry] = windows
 	}
-	if p.partyHero != 0 || p.partyCustom || len(p.party) > 0 {
+	hasPartyGames := false
+	for _, g := range p.partyGames {
+		if g.hero != 0 || g.custom {
+			hasPartyGames = true
+			break
+		}
+	}
+	if p.partyHero != 0 || p.partyCustom || len(p.party) > 0 || hasPartyGames {
 		cards := map[string]any{}
 		for key, boxes := range p.party {
 			cards[key] = testPartyBoxesOut(boxes)
 		}
-		kept[testPartyEntry] = map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
+		entry := map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
+		if len(p.partyGames) > 0 {
+			games := map[string]any{}
+			for game, g := range p.partyGames {
+				games[game] = map[string]any{"hero": g.hero, "custom": g.custom}
+			}
+			entry["games"] = games
+		}
+		kept[testPartyEntry] = entry
 	}
 	if p.copySkip != 0 || p.copyQuiet {
 		skip := []string{}
@@ -765,7 +821,7 @@ func (p panelProfile) bytes() []byte {
 
 // panelStateBytes is the editor's panel state as the profile file keeps it.
 func (e *MapEditor) panelStateBytes() []byte {
-	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, party: e.testPartyKept, copySkip: e.copySkip, copyQuiet: e.copyQuiet, recent: e.recent}
+	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, partyGames: e.testPartyGames, party: e.testPartyKept, copySkip: e.copySkip, copyQuiet: e.copyQuiet, recent: e.recent}
 	for i, w := range floatWindows {
 		p.floats[i].hidden = w.row == popToolbar && e.panels.toolbarHidden
 		if e.panels.floats[w.row] {

@@ -318,8 +318,9 @@ type twoGames struct {
 func (g *twoGames) Games() []string { return []string{"rom1", "rom2"} }
 func (g *twoGames) GameNow() string { return g.now }
 
-// Both games name their cards alike, and each keeps its own party. What the
-// profile held before is the first game's.
+// Both games name their cards alike, and each keeps its own party, hero kind
+// and Standard/Custom switch. What an older profile held at the top is taken
+// over once for every other game, and changes in one game do not move another.
 func TestThePartyOfEachGameIsItsOwn(t *testing.T) {
 	g := &twoGames{now: "rom2"}
 	e := &MapEditor{gameHost: g, testPartyKept: map[string]map[string]int{"npc24": {testPartyOnKey: 1}}}
@@ -335,5 +336,96 @@ func TestThePartyOfEachGameIsItsOwn(t *testing.T) {
 	}
 	if g.now = "rom1"; !e.testPartyMember(card).On || !e.testPartyMember(hero).On {
 		t.Fatal("the first game lost the party the profile held")
+	}
+
+	var file []byte
+	save := func(b []byte) error { file = append([]byte(nil), b...); return nil }
+	d := &declaredEdits{partyEdits{mapPanelEdits: mapPanelEdits{facts: playable()}, byHero: kindCards}}
+	ed := partyEditor(t, &d.partyEdits, "en")
+	ed.doc.Edits = d
+	ed.SetGameHost(g)
+	old := []byte(`{"testparty":{"hero":2,"custom":true,"cards":{"npc24":{"on":true}}}}`)
+	ed.SetPanelProfile(old, nil, save)
+
+	// Both games inherit the older profile's hero and switch at reading.
+	_ = ed.Key("testplay")
+	if s, _ := ed.promptSpec(); ed.TestPartyHero() != 2 || s.Disabled[testPartyKind] {
+		t.Fatalf("rom1 from old profile: hero %d, disabled %v", ed.TestPartyHero(), s.Disabled)
+	}
+	partyNextKind(ed)
+	partyPressMode(ed)
+	_ = ed.Key("escape")
+
+	// Switching to the second game within the run keeps its inherited values.
+	g.now = "rom2"
+	_ = ed.Key("testplay")
+	if s, _ := ed.promptSpec(); ed.TestPartyHero() != 2 || s.Disabled[testPartyKind] {
+		t.Fatalf("rom2 after rom1 edit: hero %d, disabled %v", ed.TestPartyHero(), s.Disabled)
+	}
+	partyNextKind(ed)
+	partyNextKind(ed)
+	_ = ed.Key("escape")
+
+	// Switching back to the first game keeps its own values.
+	g.now = "rom1"
+	_ = ed.Key("testplay")
+	if s, _ := ed.promptSpec(); ed.TestPartyHero() != 3 || !s.Disabled[testPartyKind] {
+		t.Fatalf("rom1 after rom2 edit: hero %d, disabled %v", ed.TestPartyHero(), s.Disabled)
+	}
+	_ = ed.Key("escape")
+
+	// Saved profile holds both games apart and reloads into a fresh editor.
+	got := readPanelProfile(file, nil)
+	if got.partyHero != 3 || got.partyCustom || got.partyGames["rom2"] != (testPartyGame{hero: 0, custom: true}) {
+		t.Fatalf("saved profile: hero=%d custom=%v games=%+v", got.partyHero, got.partyCustom, got.partyGames)
+	}
+	g2 := &twoGames{now: "rom1"}
+	d2 := &declaredEdits{partyEdits{mapPanelEdits: mapPanelEdits{facts: playable()}, byHero: kindCards}}
+	again := partyEditor(t, &d2.partyEdits, "en")
+	again.doc.Edits = d2
+	again.SetGameHost(g2)
+	again.SetPanelProfile(file, nil, save)
+	if again.TestPartyHero() != 3 || again.testPartySettings().custom {
+		t.Fatalf("reloaded rom1: %+v", again.testPartySettings())
+	}
+	g2.now = "rom2"
+	if again.TestPartyHero() != 0 || !again.testPartySettings().custom {
+		t.Fatalf("reloaded rom2: %+v", again.testPartySettings())
+	}
+
+	// An out-of-range hero for the second game falls back to a man fighter.
+	bad := []byte(`{"testparty":{"hero":2,"custom":true,"games":{"rom2":{"hero":9,"custom":false}}}}`)
+	again.SetPanelProfile(bad, nil, save)
+	if again.TestPartyHero() != 0 || again.testPartySettings().custom {
+		t.Fatalf("rom2 with bad hero: %+v", again.testPartySettings())
+	}
+	g2.now = "rom1"
+	if again.TestPartyHero() != 2 || !again.testPartySettings().custom {
+		t.Fatalf("rom1 with rom2 bad hero: %+v", again.testPartySettings())
+	}
+
+	// MCP test_play reads and writes the active game's hero and Standard switch.
+	g2.now = "rom2"
+	stdFalse := false
+	ch, err := again.commandTestPlay(testPlayCall{hero: 3, heroSet: true, standard: &stdFalse})
+	if err != nil {
+		t.Fatalf("commandTestPlay rom2 custom: %v", err)
+	}
+	party := ch.detail["party"].(map[string]any)
+	if party["hero"] != 3 || party["standard"] != false || again.TestPartyHero() != 3 || !again.testPartySettings().custom {
+		t.Fatalf("commandTestPlay rom2 custom = %+v, settings %+v", party, again.testPartySettings())
+	}
+	stdTrue := true
+	ch, err = again.commandTestPlay(testPlayCall{standard: &stdTrue})
+	if err != nil {
+		t.Fatalf("commandTestPlay rom2 standard: %v", err)
+	}
+	party = ch.detail["party"].(map[string]any)
+	if party["standard"] != true || again.testPartySettings().custom {
+		t.Fatalf("commandTestPlay rom2 standard = %+v, settings %+v", party, again.testPartySettings())
+	}
+	g2.now = "rom1"
+	if again.TestPartyHero() != 2 || !again.testPartySettings().custom {
+		t.Fatalf("rom1 after rom2 commandTestPlay: %+v", again.testPartySettings())
 	}
 }

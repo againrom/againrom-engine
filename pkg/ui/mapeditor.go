@@ -461,8 +461,9 @@ type MapEditor struct {
 	barOwner                      string
 	editorMode                                              // the window's mode: catalogue, prompt, pick, brush and report
 	testPartyKept                 map[string]map[string]int // the party window's choice by card key, kept in the editor's profile
-	testPartyHero                 int                       // the kind of hero the map maker last chose in the party window
-	testPartyCustom               bool                      // the party window's switch for a mission with its own party: false is Standard, true Custom
+	testPartyHero                 int                       // the kind of hero the map maker last chose in the party window (first game)
+	testPartyCustom               bool                      // the party window's switch for a mission with its own party (first game): false is Standard, true Custom
+	testPartyGames                map[string]testPartyGame  // each other game's hero kind and party switch, kept in the editor's profile
 	copySkip                      CopyLayers                // the layers Ctrl+C on a box leaves out, kept in the editor's profile
 	copyQuiet                     bool                      // Ctrl+C on a box copies without the copy window, kept in the editor's profile
 	message                       string

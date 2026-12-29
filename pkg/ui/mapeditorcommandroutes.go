@@ -210,7 +210,7 @@ func (e *MapEditor) decodeTestPlay(raw json.RawMessage) (testPlayCall, error) {
 	host, chosen := Seam[InspectionTestPlayParty](e.doc.Edits)
 	var cards []TestPlayCard
 	if chosen {
-		c.hero, cards = testPartyOffer(host, e.testPartyHero)
+		c.hero, cards = testPartyOffer(host, e.testPartySettings().hero)
 	}
 	if len(cards) == 0 {
 		if a.Hero != nil || a.Party != nil || a.Standard != nil {
@@ -289,13 +289,14 @@ func (e *MapEditor) commandTestPlay(c testPlayCall) (editorChange, error) {
 	}
 	p := e.prompt.party
 	if c.heroSet && c.hero != p.hero {
-		p.hero, p.cards, e.testPartyHero = c.hero, p.host.TestPlayCards(c.hero), c.hero
+		p.hero, p.cards = c.hero, p.host.TestPlayCards(c.hero)
+		e.setTestPartyHero(c.hero)
 	}
 	if c.standard != nil {
-		e.testPartyCustom = !*c.standard
+		e.setTestPartyCustom(!*c.standard)
 	}
 	if c.party != nil {
-		e.testPartyCustom = e.testPartyCustom || p.declared
+		e.setTestPartyCustom(e.testPartySettings().custom || p.declared)
 		for i, card := range p.cards {
 			e.testPartyKeep(testPartyKey(card), c.party[i])
 		}
@@ -337,7 +338,7 @@ func (e *MapEditor) testPartyRead(p *testPartyPrompt) map[string]any {
 	}
 	out := map[string]any{"hero": p.hero, "rows": rows, "cards": cards}
 	if p.declared {
-		out["standard"] = !e.testPartyCustom
+		out["standard"] = !e.testPartySettings().custom
 	}
 	return out
 }

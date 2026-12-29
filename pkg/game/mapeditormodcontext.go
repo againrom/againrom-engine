@@ -359,6 +359,9 @@ func (x *MapInspector) loadCampaign() (Campaign, error) {
 // registry's, or for a game whose campaign is a scenario bank with no
 // registry file, the missions its archive holds maps of.
 func (x *MapInspector) installCampaign() (Campaign, error) {
+	if x.archives == nil {
+		return Campaign{}, wordErr("editor.err.noinstall")
+	}
 	return x.installCampaignFrom(x.archives.Containers)
 }
 

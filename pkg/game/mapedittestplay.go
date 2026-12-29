@@ -400,21 +400,46 @@ func (x *MapInspector) testPlayNumber(w *editorWorkspaceState) int {
 	return *x.guestNumber
 }
 
+// admitGuestMission checks whether guest mission m is admitted by both the
+// campaign's guest rules and its scenario bank limits.
+func admitGuestMission(c Campaign, src *vfs.FS, desc *WorldMapDescription, m mod.Mission) error {
+	if err := checkGuest(c, src, mod.MissionData{Missions: []mod.Mission{m}}, m); err != nil {
+		return err
+	}
+	return checkBankMission(c, desc, m)
+}
+
 // testPlayGuest is the guest declaration the test mod plays its map under:
 // the first main mission of campaign c whose win opens a town that grants a
 // companion, and the lowest number after it that checkGuest admits.
 func testPlayGuest(c Campaign, src *vfs.FS) (mod.Mission, error) {
+	return defaultGuestMission(c, src, nil)
+}
+
+// defaultGuestMission finds the default guest mission of campaign c: the first
+// main mission whose win opens a town, and the lowest number after it that
+// checkGuest and checkBankMission admit. A registry campaign needs a town
+// that grants a companion; a scenario bank has none and plays the main party.
+func defaultGuestMission(c Campaign, src *vfs.FS, desc *WorldMapDescription) (mod.Mission, error) {
+	bank := c.BankMissions > 0
 	for _, after := range c.Main {
 		offer, _, ok := c.opensTown(after)
 		if !ok {
 			continue
 		}
-		for _, guest := range c.Chapters[offer.Mission].AddHero {
+		guests, limit := c.Chapters[offer.Mission].AddHero, after+mainMissionStride-1
+		if bank {
+			guests, limit = []int{0}, c.BankMissions
+		}
+		for _, guest := range guests {
 			m := mod.Mission{Mod: TestPlayModID, File: mod.MissionsFile, Kind: mod.MissionGuest, Key: "map",
-				After: after, Guest: guest, Chapter: offer.Mission, Carry: mod.CarryJoin}
-			for n := after + 1; n < after+mainMissionStride; n++ {
+				After: after, MainParty: bank}
+			if !bank {
+				m.Guest, m.Chapter, m.Carry = guest, offer.Mission, mod.CarryJoin
+			}
+			for n := after + 1; n <= limit; n++ {
 				m.Number = n
-				if checkGuest(c, src, mod.MissionData{Missions: []mod.Mission{m}}, m) == nil {
+				if admitGuestMission(c, src, desc, m) == nil {
 					return m, nil
 				}
 			}

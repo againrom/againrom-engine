@@ -133,14 +133,69 @@ func testPartyKey(c TestPlayCard) string {
 	return c.Key
 }
 
+// testPartyGame is one game's remembered party window settings: the kind of
+// hero and the switch for a mission with its own party (false: Standard, true:
+// Custom).
+type testPartyGame struct {
+	hero   int
+	custom bool
+}
+
+// testPartyOtherGame is the game shown when it is not the first game (kept at
+// the top of the profile entry), and "" for the first game or no host.
+func (e *MapEditor) testPartyOtherGame() string {
+	if e.gameHost == nil {
+		return ""
+	}
+	games := e.gameHost.Games()
+	now := e.gameNow()
+	if len(games) == 0 || now == "" || now == games[0] {
+		return ""
+	}
+	return now
+}
+
+// testPartySettings is the hero kind and party switch of the game shown now.
+func (e *MapEditor) testPartySettings() testPartyGame {
+	if game := e.testPartyOtherGame(); game != "" {
+		return e.testPartyGames[game]
+	}
+	return testPartyGame{hero: e.testPartyHero, custom: e.testPartyCustom}
+}
+
+// setTestPartySettings keeps s as the hero kind and party switch of the game
+// shown now.
+func (e *MapEditor) setTestPartySettings(s testPartyGame) {
+	if game := e.testPartyOtherGame(); game != "" {
+		if e.testPartyGames == nil {
+			e.testPartyGames = map[string]testPartyGame{}
+		}
+		e.testPartyGames[game] = s
+		return
+	}
+	e.testPartyHero, e.testPartyCustom = s.hero, s.custom
+}
+
+func (e *MapEditor) setTestPartyHero(hero int) {
+	s := e.testPartySettings()
+	s.hero = hero
+	e.setTestPartySettings(s)
+}
+
+func (e *MapEditor) setTestPartyCustom(custom bool) {
+	s := e.testPartySettings()
+	s.custom = custom
+	e.setTestPartySettings(s)
+}
+
 // testPartyKeptAs is the key the choice of the card keyed key is kept by. Both
 // games name their cards alike, so every game but the first has its name before
 // the key; the first keeps the keys the profile had.
 func (e *MapEditor) testPartyKeptAs(key string) string {
-	if e.gameHost == nil || e.gameNow() == e.gameHost.Games()[0] {
-		return key
+	if game := e.testPartyOtherGame(); game != "" {
+		return game + gameMark + key
 	}
-	return e.gameNow() + gameMark + key
+	return key
 }
 
 // testPartyRowPlays is the party window's first row; each row after it is
@@ -183,7 +238,7 @@ func (e *MapEditor) askTestParty() bool {
 	if !ok {
 		return false
 	}
-	hero, cards := testPartyOffer(host, e.testPartyHero)
+	hero, cards := testPartyOffer(host, e.testPartySettings().hero)
 	if len(cards) == 0 {
 		return false
 	}
@@ -265,7 +320,7 @@ func (e *MapEditor) TestPartyHero() int {
 	if p := e.prompt.party; p != nil {
 		return p.hero
 	}
-	return e.testPartyHero
+	return e.testPartySettings().hero
 }
 
 // TestPartyOpen reports whether the party window before a test play is open.
@@ -331,11 +386,12 @@ func (e *MapEditor) testPartySpec() popupSpec {
 	}
 	kind := fmt.Sprintf(e.word("editor.testparty.herokind"), e.word(testPartyKinds[e.prompt.party.hero]))
 	q.buttons = []string{e.word("editor.testparty.start"), kind, e.word("editor.button.cancel")}
-	custom := !e.prompt.party.declared || e.testPartyCustom
+	partyCustom := e.testPartySettings().custom
+	custom := !e.prompt.party.declared || partyCustom
 	q.disabled = []bool{custom && !e.testPartyAny(), !custom, false}
 	if e.prompt.party.declared {
 		mode := e.word("editor.testparty.standard")
-		if e.testPartyCustom {
+		if partyCustom {
 			mode = e.word("editor.testparty.custom")
 		}
 		q.buttons, q.disabled = append(q.buttons, fmt.Sprintf(e.word("editor.testparty.partykind"), mode)), append(q.disabled, false)
@@ -405,7 +461,8 @@ func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m T
 func (e *MapEditor) testPartyNextHero() {
 	p := e.prompt.party
 	if hero, cards := testPartyOffer(p.host, p.hero+1); len(cards) != 0 {
-		p.hero, p.cards, e.testPartyHero = hero, cards, hero
+		p.hero, p.cards = hero, cards
+		e.setTestPartyHero(hero)
 		e.savePanels()
 	}
 }
@@ -413,7 +470,7 @@ func (e *MapEditor) testPartyNextHero() {
 // testPartySwitchMode switches between the mission's own party and the
 // window's choice.
 func (e *MapEditor) testPartySwitchMode() {
-	e.testPartyCustom = !e.testPartyCustom
+	e.setTestPartyCustom(!e.testPartySettings().custom)
 	e.savePanels()
 }
 
@@ -436,7 +493,7 @@ func (e *MapEditor) testPartyList() promptList {
 // next.
 func (e *MapEditor) testPartySwitch(n int) {
 	p := e.prompt.party
-	if p == nil || n < 0 || len(p.cards) == 0 || p.declared && !e.testPartyCustom {
+	if p == nil || n < 0 || len(p.cards) == 0 || p.declared && !e.testPartySettings().custom {
 		return
 	}
 	row, card := n/len(p.cards), n%len(p.cards)
@@ -501,7 +558,7 @@ func (e *MapEditor) testPartyChoose(row int) {
 // it stays. The kind shown is the one the next window starts from.
 func (e *MapEditor) testPartyGo() error {
 	p := e.prompt.party
-	if p != nil && p.declared && !e.testPartyCustom {
+	if p != nil && p.declared && !e.testPartySettings().custom {
 		e.leave(leavePrompt)
 		return e.testPlay()
 	}
@@ -516,8 +573,8 @@ func (e *MapEditor) testPartyGo() error {
 			e.savePanels()
 		}
 	}
-	if e.testPartyHero != hero {
-		e.testPartyHero = hero
+	if e.testPartySettings().hero != hero {
+		e.setTestPartyHero(hero)
 		e.savePanels()
 	}
 	e.leave(leavePrompt)

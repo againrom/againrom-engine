@@ -119,6 +119,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor, a new map and a new mod first ask which game they are for. Maps of the game lists the maps of both games, each under the name of its game.
 - [BASE] In the map editor, Create new map and Open in the File menu, and the N key, work right after you make or open a mod. Before, nothing happened until a map was open.
 - [BASE] A second game's map opened from a mod no longer shows as unsaved at once, and each game keeps its own party for a test play.
+- [BASE] In the map editor, the test play party window keeps the chosen hero and the Standard/Custom switch for each game separately, carrying over any previous setting.
+- [ROM2] In the map editor, Make a mod from this map and Make mission on an unused map now work for a map without a mission number, adding a mission after a campaign mission for the main party. Before, they refused.
 - [BASE] In the map editor, Cancel on the question about unsaved work before a new or another mod leaves you on the map. The mod window could stay open over it.
 - [Starter] One click on Editor opens the map editor. The starter no longer asks for which game.
 - [BASE] Check Map now warns about triggers with a missing condition side, a missing condition or action, or repeated script numbers.

@@ -61,6 +61,7 @@ func secondProjectMod(t *testing.T) (*MapInspector, string) {
 		t.Fatal(err)
 	}
 	x.archives.Containers = fsys
+	x.Maps = BuildMapList(nil, ArchiveMaps(fsys))
 	if err := x.SetMod(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -130,11 +131,12 @@ func TestSecondProjectMapOffersTheModSeams(t *testing.T) {
 	}
 }
 
-// The mod window's list names the project's three second-game maps. A second
-// game has no mission a guest can join, so the map no mission row names offers
-// no guest Make mission button, which could only refuse.
+// The mod window's list names the project's three second-game maps and its
+// unused map. The unused map offers a guest Make mission button, which writes
+// a main-party guest row after the fixture campaign's first mission with the
+// lowest number the guest and bank checks admit.
 func TestSecondProjectModWindowListsAndMakesMaps(t *testing.T) {
-	_, _, host := secondProject(t)
+	x, _, host := secondProject(t)
 	if got := host.ModMaps(); len(got.Choices) != 4 || got.Value != 1 {
 		t.Fatalf("the map list holds %d choices, map %d chosen", len(got.Choices), got.Value)
 	}
@@ -142,15 +144,54 @@ func TestSecondProjectModWindowListsAndMakesMaps(t *testing.T) {
 	if !ok {
 		t.Fatal("no make-map actions")
 	}
+	var guest ui.ModMapButton
 	for _, a := range actions {
 		for _, b := range a.Buttons {
 			if b.Key == "makemission" && !strings.Contains(b.Value, "|") {
-				t.Errorf("a guest Make mission button for a game with no guest mission: %+v", b)
+				guest = b
 			}
 		}
 	}
-	if _, err := host.guestRow(host.workspace.Project, ""); err == nil {
-		t.Error("the second game's campaign offers a guest mission")
+	if guest.Value != "maps/spare.alm" {
+		t.Fatalf("guest Make mission button = %+v, want maps/spare.alm", guest)
+	}
+	c, err := x.installCampaign()
+	if err != nil || len(c.Main) == 0 {
+		t.Fatalf("fixture install campaign = %+v: %v", c, err)
+	}
+	wantAfter := c.Main[0]
+	desc := WorldMapDescriptionFor(x.archives.Base.Profile)
+	wantNumber := 0
+	for n := wantAfter + 1; n <= c.BankMissions; n++ {
+		cand := mod.Mission{Kind: mod.MissionGuest, Number: n, After: wantAfter, MainParty: true}
+		if checkGuest(c, x.archives.Containers, mod.MissionData{Missions: []mod.Mission{cand}}, cand) == nil &&
+			checkBankMission(c, desc, cand) == nil {
+			wantNumber = n
+			break
+		}
+	}
+	if wantNumber == 0 {
+		t.Fatalf("fixture campaign %v admitted no guest number", c.Main)
+	}
+	if _, err := host.SetWorkspaceField("package", guest.Key, guest.Value); err != nil {
+		t.Fatalf("Make mission %q: %v", guest.Value, err)
+	}
+	d := host.workspace.Project
+	row := d.Missions[len(d.Missions)-1]
+	if row.Kind != mod.MissionGuest || row.Map != "maps/spare.alm" || !row.MainParty || row.Guest != 0 || len(row.Party) != 0 || row.After != wantAfter || row.Number != wantNumber {
+		t.Fatalf("made guest row = %+v, want kind=%q map=%q mainParty=true guest=0 after=%d number=%d", row, mod.MissionGuest, "maps/spare.alm", wantAfter, wantNumber)
+	}
+	full := *d
+	full.Missions = append([]mod.Mission(nil), d.Missions...)
+	for n := wantNumber + 1; n <= c.BankMissions; n++ {
+		full.Missions = append(full.Missions, mod.Mission{Number: n})
+	}
+	if _, err := host.guestRow(&full, ""); err == nil {
+		t.Fatalf("guestRow admitted a number above %d", c.BankMissions)
+	}
+	x.guestNumber = nil
+	if got := x.testPlayNumber(nil); got != 0 {
+		t.Fatalf("testPlayNumber(nil) = %d, want 0", got)
 	}
 }
 

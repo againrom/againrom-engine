@@ -20,26 +20,31 @@ import (
 // guestRow is the default guest row of mod id among the rows of d: Add and Make
 // mission both build their guest from it, and name the map themselves.
 func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Mission, error) {
-	c, err := s.inspector.loadCampaign()
+	c, err := s.inspector.installCampaign()
 	if err != nil {
 		return mod.Mission{}, err
 	}
-	m, err := testPlayGuest(c, s.inspector.archives.Containers)
+	desc := WorldMapDescriptionFor(s.inspector.archives.Base.Profile)
+	m, err := defaultGuestMission(c, s.inspector.archives.Containers, desc)
 	if err != nil {
 		return mod.Mission{}, wordErr("editor.mod.err.noguest")
-	}
-	for ; m.Number <= 65535; m.Number++ {
-		if !missionNumberHeld(d.Missions, m.Number) && checkGuest(c, s.inspector.archives.Containers, mod.MissionData{Missions: []mod.Mission{m}}, m) == nil {
-			break
-		}
-	}
-	if m.Number > 65535 {
-		return mod.Mission{}, wordErr("editor.mod.err.nonumber")
 	}
 	m.Mod = id
 	// A new row after a win plays the main party as it stands.
 	m.MainParty, m.Party = true, nil
 	m.Guest, m.Chapter, m.Carry = 0, 0, ""
+	limit := 65535
+	if c.BankMissions > 0 {
+		limit = c.BankMissions
+	}
+	for ; m.Number <= limit; m.Number++ {
+		if !missionNumberHeld(d.Missions, m.Number) && admitGuestMission(c, s.inspector.archives.Containers, desc, m) == nil {
+			break
+		}
+	}
+	if m.Number > limit {
+		return mod.Mission{}, wordErr("editor.mod.err.nonumber")
+	}
 	for i := len(d.Missions) - 1; i >= 0; i-- {
 		if d.Missions[i].Kind == mod.MissionGuest && !d.Missions[i].Off {
 			m.After = d.Missions[i].Number
