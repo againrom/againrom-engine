@@ -139,7 +139,7 @@ func (w *World) ImportSavedObjects(registry *SavedObjects, bindings []SavedSackB
 			}
 			value.ObjectID = b.ID
 			value.NativeRecord = nil
-			value.LoadedWord = value.LoadedWord.Coded()
+			value.LoadedWord = value.LoadedWord.MarkedAs(row.Value.LoadedWord)
 			return nil
 		}
 		switch b.Owner.Kind {

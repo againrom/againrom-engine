@@ -380,8 +380,24 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		if err := captureCurrentItemAbsence(state.Document, &rows[i]); err != nil {
 			return nil, nil, err
 		}
+		if err := captureZeroOperandWord(state.Document, &rows[i]); err != nil {
+			return nil, nil, err
+		}
 	}
 	return g, rows, nil
+}
+
+// captureZeroOperandWord leaves the Codeless mark of a registered item to its
+// record where that states zeros; restoreCurrentObjects reads it from there.
+func captureZeroOperandWord(doc *sav.DocumentData, row *currentOwnedObject) error {
+	if row.Kind != 1 || row.ID == 0 || row.Object == 0 {
+		return nil
+	}
+	v, err := savedItemRecord(doc, row.Object)
+	if err == nil && statesNoOperands(doc.Objects[row.Object-1].Class, v) {
+		row.Word = row.Word.BesideZeros()
+	}
+	return err
 }
 
 func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwnedObject, table *mapload.Table) (map[sim.SavedObjectID]sim.SavedObjectID, error) {
@@ -473,6 +489,9 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 				v, err = readCurrentItem(doc, row, table)
 				if err != nil {
 					return nil, err
+				}
+				if row.ID != 0 {
+					v.Value.LoadedWord = v.Value.LoadedWord.FromRow(statesNoOperands(doc.Objects[row.Object-1].Class, v))
 				}
 				refs, _ := savedObjectRefs(&doc.Objects[row.Object-1], "Effects")
 				for _, ref := range refs {

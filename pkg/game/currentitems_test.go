@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/sim"
 )
 
@@ -64,6 +65,65 @@ func TestCurrentBoundHeldItemKeepsAbsentEquipmentThroughOrdinarySAV(t *testing.T
 		f = loadCurrentRootSAV(t, doc)
 		if !reflect.DeepEqual(registry, f.live.world.SavedObjects()) {
 			t.Fatal("ordinary held subclass changed the current registry")
+		}
+	}
+}
+
+// A worn piece whose record states zeros bears the mark of that in the World
+// and in its registry row. A SAVE leaves the mark to the record, and the LOAD
+// gives both the same again. A piece without the mark stays without it.
+func TestZeroItemRecordKeepsItsMarkThroughAMissionSave(t *testing.T) {
+	f := itemObjectsOpen(t, false, func(doc *sav.DocumentData) {
+		for i := range doc.Objects {
+			if doc.Objects[i].Class == "Weapon" {
+				for _, name := range []string{"F45", "F46", "F48"} {
+					savedObjectSetValue(&doc.Objects[i], name, 0)
+				}
+			}
+		}
+	})
+	id := itemObjectByKey(t, f.live.world.SavedObjects(), 0x430001).ID
+	for _, marked := range []bool{true, true, false, false} {
+		if !marked {
+			unmark(f.live.world)
+		}
+		held := func() (word itemvalue.Bytes) {
+			t.Helper()
+			r := f.live.world.SavedObjects()
+			row, ok := r.Item(id)
+			at := r.Locations(id)
+			if !ok || len(at) != 1 || at[0].Owner.Kind != sim.SavedOwnerActorWorn {
+				t.Fatalf("the worn piece has no registry row: %+v", at)
+			}
+			worn, _ := f.live.world.EquippedItems(at[0].Owner.Entity)
+			if piece := worn[at[0].Owner.Slot-1]; piece.LoadedWord != row.Value.LoadedWord || piece.LoadedWord.Codeless() != marked {
+				t.Fatalf("marked %t: the World holds %#x, the registry %#x", marked, piece.LoadedWord, row.Value.LoadedWord)
+			}
+			return row.Value.LoadedWord
+		}
+		before := held()
+		doc, a := currentRootSAVDocument(t, f)
+		rows := 0
+		for _, row := range a.Ownership {
+			if row.Kind != 1 || row.ID != id {
+				continue
+			}
+			rows++
+			for _, name := range []string{"F45", "F46", "F48"} {
+				if v, err := savedStructureValue(&doc.Objects[row.Object-1], name); err != nil || v != 0 {
+					t.Fatalf("marked %t: the record states %s %d, %v", marked, name, v, err)
+				}
+			}
+			if row.Word.Codeless() {
+				t.Fatalf("the row repeats the mark of its record: %#x", row.Word)
+			}
+		}
+		if rows != 1 {
+			t.Fatalf("the SAVE holds %d rows of the worn piece", rows)
+		}
+		f = loadCurrentRootSAV(t, doc)
+		if after := held(); after != before {
+			t.Fatalf("marked %t: the LOAD holds %#x, before the SAVE %#x", marked, after, before)
 		}
 	}
 }

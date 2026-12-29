@@ -25,6 +25,8 @@ const (
 	// codeless is the Codeless mark; codelessHalf is its place in the loaded half.
 	codeless     Bytes  = 1 << 56
 	codelessHalf uint32 = 1 << 24
+	// unmarked stands in a SAV row alone: BesideZeros writes it.
+	unmarked Bytes = 1 << 57
 )
 
 // New joins the +0xe word and the +0x47 byte.
@@ -42,6 +44,27 @@ func (b Bytes) WithCodeless() Bytes { return b | codeless }
 
 // Coded is b without the mark: cells are compared so.
 func (b Bytes) Coded() Bytes { return b &^ codeless }
+
+// MarkedAs is b with the mark o has.
+func (b Bytes) MarkedAs(o Bytes) Bytes { return b.Coded() | o&codeless }
+
+// BesideZeros is b as a SAV row keeps it beside an item record of zeros. Such
+// a record gives the mark by itself, so the row names a piece without one.
+func (b Bytes) BesideZeros() Bytes {
+	if b.Codeless() {
+		return b.Coded()
+	}
+	return b | unmarked
+}
+
+// FromRow is the value of a SAV row; zeros says that its item record states no
+// class, material or capacity.
+func (b Bytes) FromRow(zeros bool) Bytes {
+	if zeros && b&unmarked == 0 {
+		b = b.WithCodeless()
+	}
+	return b &^ unmarked
+}
 
 // Capacity is the piece's own capacity, false where it is a new item's.
 func (b Bytes) Capacity() (int32, bool) {

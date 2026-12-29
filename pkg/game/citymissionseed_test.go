@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -211,7 +212,7 @@ func TestCityMissionSeedPreservesAbsentSourceTokenDefinition(t *testing.T) {
 func TestCityMissionSeedUsesActualConstructedArmorWithoutChangingParty(t *testing.T) {
 	w, _, party := cityReturnObjectFixture(t)
 	source := w.SavedObjects().Items[0]
-	actual := sim.ItemInstance{Code: 0x5441, Kind: 1, Price: source.Value.Price, Weight: 2, WeightPresent: true,
+	actual := sim.ItemInstance{Code: 0x5441, Kind: 1, Price: source.Value.Price, Weight: 2, WeightPresent: true, LoadedWord: itemvalue.Bytes(0).WithCodeless(),
 		SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 4}}
 	actual.SourceEquipment.Defence[0] = 1
 	history := sim.NativeItemRecord{Class: sim.SourceArmor, Token: source.Token, F45: 73, F47: 91, F48: 0x9876}

@@ -23,6 +23,12 @@ func equipmentRecordClass(class string) bool {
 	return class == "Weapon" || class == "Armor" || class == "Shield"
 }
 
+// statesNoOperands reports an equipment record of zeros: no class, material or
+// capacity.
+func statesNoOperands(class string, v sim.SavedItemObject) bool {
+	return equipmentRecordClass(class) && v.F45 == 0 && v.F46 == 0 && v.F48 == 0
+}
+
 // repairEquipmentRecords derives every row-0 equipment record's row, and the
 // class, material and capacity a record of table's item holds as 0.
 func repairEquipmentRecords(doc *sav.DocumentData, table *mapload.Table) int {
