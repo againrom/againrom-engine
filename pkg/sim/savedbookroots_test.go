@@ -132,3 +132,57 @@ func TestSavedBookRefreshFindsLastOwnerAndLeavesUnboundActorAlone(t *testing.T) 
 		t.Fatal("unbound actor changed another book root")
 	}
 }
+
+// A native mage's legacy book, whose root was taken before LOAD raised the
+// level: the Fire Arrow range column is 7, its range 7 at level 22 and 8 at 55.
+func TestCurrentContinuationRaisesBookRootRangeBelowDerived(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		saved   uint8
+		cost    uint16
+		want    uint8
+		refused bool
+	}{
+		{"below the derived range", 7, 10, 8, false},
+		{"above the derived range", 9, 10, 9, false},
+		{"other mana", 7, 11, 0, true},
+		{"above the bound", 16, 10, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			book := Spellbook{State: BookPresent}
+			book.Slots[0] = BookSpell{Range: 7, ManaCost: 10}
+			mage := spMage(0, 1, 1, 30, 100, 100, 2)
+			mage.Skill[1], mage.Book = 22, book
+			w := spWorld(t, 1, []SpellRule{{ID: 1, ManaCost: 10, School: 1, MaxRange: 7, TargetsUnit: true, Damaging: true}}, mage)
+			r := &SavedObjects{Version: SavedObjectsVersion, NextID: 2,
+				Spells: []SavedSpellObject{{ID: 1, Origin: SavedObjectOrigin{Kind: SavedObjectGenerated},
+					Value: SourceItemSpell{Present: true, ID: 1, Range: 7, ManaCost: 10}, Coverage: SavedObjectCoverage{Unknown: SavedUnknownSpellInitialization}}},
+				BookRoots: []SavedBookRoot{{Entity: 0, Slots: [BookWireSlots]SavedObjectID{1}}}}
+			if err := w.ImportSavedObjects(r, nil); err != nil {
+				t.Fatal(err)
+			}
+			w.entities[0].Skill[1] = 55
+			w.savedObjects.Spells[0].Value.Range, w.savedObjects.Spells[0].Value.ManaCost = tc.saved, tc.cost
+			v := w.entities[0].Values()
+			anchor := BookValueAnchor(w.entities[0].Book, w.entities[0].KnownSpells)
+			v.LegacyBook, v.LegacyBookWire = true, &anchor
+			before, objects := w.Hash(), w.SavedObjects()
+			err := w.RestoreCurrentContinuation(nil, map[EntityID]ActorValues{0: v}, w.Actions(), nil)
+			if tc.refused {
+				if err == nil || w.Hash() != before || !reflect.DeepEqual(w.SavedObjects(), objects) {
+					t.Fatal("differing book root accepted or partially applied", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := w.SavedObjects()
+			child := got.spell(got.BookRoots[0].Slots[0])
+			if w.entities[0].Book.State != BookLegacy || child == nil || child.Value != (SourceItemSpell{Present: true, ID: 1, Range: tc.want, ManaCost: 10}) {
+				t.Fatal("book root range", w.entities[0].Book.State, child)
+			}
+			checkBookRootBinary(t, w)
+		})
+	}
+}

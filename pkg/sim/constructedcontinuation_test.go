@@ -116,6 +116,12 @@ func TestCurrentActorProfileAndEffectCasterComponents(t *testing.T) {
 	if err := w.RestoreActions(a, nil); err != nil || w.Hash() != before {
 		t.Fatal("legacy current fields reset the drawable class", err)
 	}
+	// An older save's row of a unit that is no actor any more is passed over.
+	absent := actionCopy(t, a)
+	absent.EffectCasters = append(absent.EffectCasters, AttachedEffectCaster{Target: 999, Caster: 2, Spell: 13, HasCaster: true})
+	if err := w.RestoreActions(absent, nil); err != nil || w.Hash() != before {
+		t.Fatal("caster row of an absent target changed or refused the World", err)
+	}
 	for _, invalid := range []string{"basis", "effect"} {
 		v := actionCopy(t, a)
 		if invalid == "basis" {

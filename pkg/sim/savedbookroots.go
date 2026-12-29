@@ -36,20 +36,54 @@ func BookSlotValues(r Rules, e Entity, rules []SpellRule) [BookWireSlots]SourceI
 	return out
 }
 
-// A book mutation changes only its own incoming edge. It may update a unique
-// Spell in place, but cannot change a weapon or another book through an alias.
-func (w *World) refreshSavedBookRoots(index int) {
+func (w *World) savedBookRootAt(index int) (int, bool) {
 	if w.savedObjects == nil || index < 0 || index >= len(w.entities) {
-		return
+		return 0, false
 	}
-	e := w.entities[index]
-	position, found := searchInPlace(w.savedObjects.BookRoots, e.ID, func(root *SavedBookRoot, id EntityID) int {
+	return searchInPlace(w.savedObjects.BookRoots, w.entities[index].ID, func(root *SavedBookRoot, id EntityID) int {
 		return cmp.Compare(root.Entity, id)
 	})
+}
+
+func (w *World) refreshSavedBookRoots(index int) {
+	if position, found := w.savedBookRootAt(index); found {
+		w.setSavedBookRoot(position, BookSlotValues(w.rules, w.entities[index], w.spells))
+	}
+}
+
+// liftSavedBookRanges raises each stored range of the actor's root that lies
+// below the derived one, where every other operand agrees. Game 0.91.1 and
+// older kept a trained level below its experience and wrote the slots of a
+// legacy book from that level; LOAD now raises the level (DIV-2432). Any other
+// difference stays for validateSavedBookRoots to refuse.
+func (w *World) liftSavedBookRanges(index int) {
+	position, found := w.savedBookRootAt(index)
 	if !found {
 		return
 	}
-	values := BookSlotValues(w.rules, e, w.spells)
+	derived := w.bookRootValues(w.entities[index])
+	var values [BookWireSlots]SourceItemSpell
+	for slot, id := range w.savedObjects.BookRoots[position].Slots {
+		if id == 0 {
+			continue
+		}
+		child := w.savedObjects.spell(id)
+		if child == nil {
+			return
+		}
+		values[slot] = child.Value
+		lifted := child.Value
+		lifted.Range = derived[slot].Range
+		if child.Value.Range < derived[slot].Range && lifted == derived[slot] {
+			values[slot] = lifted
+		}
+	}
+	w.setSavedBookRoot(position, values)
+}
+
+// A book mutation changes only its own incoming edge. It may update a unique
+// Spell in place, but cannot change a weapon or another book through an alias.
+func (w *World) setSavedBookRoot(position int, values [BookWireSlots]SourceItemSpell) {
 	root := w.savedObjects.BookRoots[position]
 	changed := false
 	for slot, id := range root.Slots {
@@ -116,19 +150,7 @@ func (w *World) validateSavedBookRoots() error {
 		if index < 0 {
 			return fmt.Errorf("sim: saved book root has no current actor")
 		}
-		e := w.entities[index]
-		values := BookSlotValues(w.rules, e, w.spells)
-		if e.Book.State == BookLegacy && !w.rules.HasSpellFormulas() {
-			for _, rule := range w.spells {
-				if rule.ID >= 1 && rule.ID <= BookWireSlots && values[rule.ID-1].Present {
-					var level int32
-					if rule.School < skillSlots {
-						level = e.Skill[rule.School]
-					}
-					values[rule.ID-1].Range = originalSpellRange(rule, level, e.Mind)
-				}
-			}
-		}
+		values := w.bookRootValues(w.entities[index])
 		for slot, id := range root.Slots {
 			if id != 0 {
 				child := w.savedObjects.spell(id)
@@ -139,6 +161,23 @@ func (w *World) validateSavedBookRoots() error {
 		}
 	}
 	return nil
+}
+
+// bookRootValues are the values an actor's book root is compared with.
+func (w *World) bookRootValues(e Entity) [BookWireSlots]SourceItemSpell {
+	values := BookSlotValues(w.rules, e, w.spells)
+	if e.Book.State == BookLegacy && !w.rules.HasSpellFormulas() {
+		for _, rule := range w.spells {
+			if rule.ID >= 1 && rule.ID <= BookWireSlots && values[rule.ID-1].Present {
+				var level int32
+				if rule.School < skillSlots {
+					level = e.Skill[rule.School]
+				}
+				values[rule.ID-1].Range = originalSpellRange(rule, level, e.Mind)
+			}
+		}
+	}
+	return values
 }
 
 // A legacy range may lie between its ordinary projection and the live power

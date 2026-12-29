@@ -635,6 +635,11 @@ func (w *World) restoreActorValues(values map[EntityID]ActorValues) error {
 		}
 	}
 	w.entities, w.originalDead = next, dead
+	for i := range w.entities {
+		if w.entities[i].Book.State == BookLegacy {
+			w.liftSavedBookRanges(i)
+		}
+	}
 	return nil
 }
 

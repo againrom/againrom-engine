@@ -47,6 +47,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mage at full mana now gets the extra mana when an item raises the maximum. Putting it on and taking it off no longer costs mana.
 - [BASE] A fighter who takes off a modded item that grants mana can now save in town and load with the same negative mana.
 - [BASE] Bonuses and penalties on the same piece of modded gear now take effect in order, even when one reaches a limit.
+- [ROM1] Old saves with a companion mage, or with a poisoned flying unit that had died, open again.
 
 ### For map makers and modders
 

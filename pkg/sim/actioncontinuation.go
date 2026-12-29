@@ -469,6 +469,11 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 			key := [2]uint32{uint32(row.Target), uint32(row.Spell)}
 			i := attachedIndex(n.attached, row.Target, row.Spell, rows[key])
 			if i < 0 {
+				// Builds before 0.89.0 also wrote the row of a unit that is no
+				// actor any more.
+				if indexOfEntity(w.entities, row.Target) < 0 {
+					continue
+				}
 				return fmt.Errorf("sim: current effect caster lost its attachment")
 			}
 			rows[key]++
