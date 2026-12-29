@@ -182,6 +182,13 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || got[0].ShopItem.Count != 2 || c.shop.shelves[0][0].Count != 0 {
 		t.Fatalf("a joining unit at capacity: table %d places, its pile %d units", len(got), got[0].ShopItem.Count)
 	}
+	c.shop.shelves[1] = []ShopItem{magicUnit(69, 1, 10)}
+	s.click(ui.ShopControlShelfPick, 1)
+	s.click(ui.ShopControlShelfCell, 0)
+	if got := c.shop.Table(); len(got) != ShopTablePlaces || got[0].ShopItem.Count != 3 || shelfUnits(&c.shop, 1) != 0 {
+		t.Fatalf("matching potion from another shelf at capacity: %+v", got)
+	}
+	s.click(ui.ShopControlShelfPick, 0)
 	v := s.ShopScreen()
 	at := v.Layout.TableCellRect(0).Min.Add(image.Pt(40, 40))
 	if got := v.Layout.WheelAt(at); got != ui.ShopWheelNone {
@@ -219,7 +226,7 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 		}
 		return n
 	}
-	if len(c.shop.Table()) != 0 || len(*c.heroBag()) != 3 || units(69) != 2 || units(70) != 1 || units(71) != 1 {
+	if len(c.shop.Table()) != 0 || len(*c.heroBag()) != 3 || units(69) != 3 || shelfUnits(&c.shop, 1) != 1 || units(70) != 1 || units(71) != 1 {
 		t.Fatalf("undo: table %d, bag %d, stock units %d %d %d", len(c.shop.Table()), len(*c.heroBag()), units(69), units(70), units(71))
 	}
 	// The undo returned each unit to the shelf it came off (R2-ENGINE-2340).

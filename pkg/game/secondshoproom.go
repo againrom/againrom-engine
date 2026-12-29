@@ -360,7 +360,7 @@ func bagItemRows(code uint16) *mapload.ItemRows {
 	return nil
 }
 
-// shopItemName is an item's caption lines, its name first (DIV-3046): the
+// shopItemName is an item's caption lines, its name first (R2-ENGINE-712): the
 // resolver's name for its rows, keyed in the shipped item-name table by the
 // shop's name key; then a castspell effect's spell and level. A book is its
 // name alone.

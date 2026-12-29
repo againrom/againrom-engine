@@ -15,17 +15,82 @@ import (
 // game's four shelves, the second game's four categories (R2-ENGINE-374).
 const shopShelfCount = 4
 
-// shopPlace is one place of the table: an item, whether the customer owns
-// it, and the shelf a shop-owned place came off.
+type shopSource[S ~int] struct {
+	shelf S
+	at    int
+	count int64
+}
+
 type shopPlace[T any, S ~int] struct {
 	ShopItem T
 	Mine     bool
 	From     S
 	fromAt   int
+	sources  []shopSource[S] // only for a mix of shelf cells, first source included
 }
 
-func (p shopPlace[T, S]) sameSource(other shopPlace[T, S]) bool {
-	return p.Mine == other.Mine && (p.Mine || p.From == other.From && p.fromAt == other.fromAt)
+func (p shopPlace[T, S]) sameSource(other shopPlace[T, S], joinShelves bool) bool {
+	return p.Mine == other.Mine && (p.Mine || joinShelves || p.From == other.From && p.fromAt == other.fromAt)
+}
+
+// joinStock records the incoming lot before replacing the total.
+func (p *shopPlace[T, S]) joinStock(r shopRules[T, S], other shopPlace[T, S]) {
+	if p.Mine || !r.joinShelves {
+		return
+	}
+	if len(p.sources) == 0 {
+		if p.From == other.From && p.fromAt == other.fromAt {
+			return
+		}
+		p.sources = []shopSource[S]{{p.From, p.fromAt, r.count(p.ShopItem)}}
+	}
+	for i, src := range p.sources {
+		if src.shelf == other.From && src.at == other.fromAt {
+			p.sources[i].count += r.count(other.ShopItem)
+			return
+		}
+	}
+	p.sources = append(p.sources, shopSource[S]{other.From, other.fromAt, r.count(other.ShopItem)})
+}
+
+func (p *shopPlace[T, S]) setSources(sources []shopSource[S]) {
+	p.From, p.fromAt = sources[0].shelf, sources[0].at
+	p.sources = nil
+	if len(sources) > 1 {
+		p.sources = sources
+	}
+}
+
+// splitSources gives the moved units the first n reservations.
+func (p *shopPlace[T, S]) splitSources(moved *shopPlace[T, S], n int64) {
+	if len(p.sources) == 0 {
+		return
+	}
+	var taken []shopSource[S]
+	for n > 0 {
+		src := p.sources[0]
+		src.count = min(src.count, n)
+		taken = append(taken, src)
+		n -= src.count
+		p.sources[0].count -= src.count
+		if p.sources[0].count == 0 {
+			p.sources = p.sources[1:]
+		}
+	}
+	moved.setSources(taken)
+	p.setSources(p.sources)
+}
+
+// lots expands a visible place for shelf returns and World reservations.
+func (p shopPlace[T, S]) lots(r shopRules[T, S]) []shopPlace[T, S] {
+	if len(p.sources) == 0 {
+		return []shopPlace[T, S]{p}
+	}
+	lots := make([]shopPlace[T, S], len(p.sources))
+	for i, src := range p.sources {
+		lots[i] = shopPlace[T, S]{From: src.shelf, fromAt: src.at, ShopItem: r.withCount(p.ShopItem, src.count)}
+	}
+	return lots
 }
 
 // shopDeal is a shop's stock and open deal.
@@ -37,7 +102,8 @@ type shopDeal[T any, S ~int] struct {
 // shopRules are one shop's buying and selling values.
 type shopRules[T any, S ~int] struct {
 	// places bounds the table; zero leaves it unbounded.
-	places int
+	places      int
+	joinShelves bool
 	// fallback is the shelf an item goes to when its own is out of range.
 	fallback S
 
@@ -142,11 +208,10 @@ func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n in
 	return r.withCount(item, n), true
 }
 
-// addPlace opens place p, or grows the first place of its side its item
-// joins, the shop's only off one shelf.
 func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
 	for i := range d.table {
-		if d.table[i].sameSource(p) && r.join(d.table[i].ShopItem, p.ShopItem) {
+		if d.table[i].sameSource(p, r.joinShelves) && r.join(d.table[i].ShopItem, p.ShopItem) {
+			d.table[i].joinStock(r, p)
 			d.growPlace(r, i, r.count(p.ShopItem))
 			return
 		}
@@ -175,6 +240,7 @@ func (d *shopDeal[T, S]) takeOffTable(r shopRules[T, S], i int, n int64) (shopPl
 		d.table = append(d.table[:i:i], d.table[i+1:]...)
 		return place, true
 	}
+	d.table[i].splitSources(&place, n)
 	moved, rest := r.split(place.ShopItem, n)
 	place.ShopItem, d.table[i].ShopItem = r.clone(moved), rest
 	return place, true
@@ -197,7 +263,9 @@ func (d *shopDeal[T, S]) clearTable(r shopRules[T, S]) []T {
 			mine = append(mine, r.clone(place.ShopItem))
 			continue
 		}
-		d.returnToShelf(r, r.home(place), place.ShopItem)
+		for _, lot := range place.lots(r) {
+			d.returnToShelf(r, r.home(lot), lot.ShopItem)
+		}
 	}
 	d.table = nil
 	return mine
@@ -327,11 +395,13 @@ func (d *shopDeal[T, S]) settle(r shopRules[T, S], back func(index int, item T) 
 		place := d.table[index]
 		if !place.Mine {
 			d.table = d.table[:index]
-			shelf := place.From
-			if shelf < 0 || int(shelf) >= shopShelfCount {
-				shelf = r.fallback
+			for _, lot := range place.lots(r) {
+				shelf := lot.From
+				if shelf < 0 || int(shelf) >= shopShelfCount {
+					shelf = r.fallback
+				}
+				d.shelves[shelf] = append(d.shelves[shelf], r.clone(lot.ShopItem))
 			}
-			d.shelves[shelf] = append(d.shelves[shelf], r.clone(place.ShopItem))
 			continue
 		}
 		if err := back(index, place.ShopItem); err != nil {

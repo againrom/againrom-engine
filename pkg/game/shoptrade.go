@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 
@@ -75,7 +76,7 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 		if place.Mine {
 			return ui.TownInfo("back in your pack"), n.goods().putPack(place.ShopItem, true)
 		}
-		return ui.TownInfo("back on his shelf"), n.goods().putShelf(n.deal().rules().home(place), place.ShopItem)
+		return ui.TownInfo("back on his shelf"), n.returnStock(place)
 	})
 }
 
@@ -197,6 +198,7 @@ func (t *shopController) takeTable(index int, whole bool) (ShopPlace, error) {
 	if !whole && item.Count > 1 {
 		taken, rest, err := t.goods().split(item, 1)
 		if err == nil {
+			shop.table[index].splitSources(&place, 1)
 			shop.table[index].ShopItem = rest
 		}
 		place.ShopItem = taken
@@ -217,6 +219,9 @@ func (t *shopController) putTable(lot ShopPlace, at ...int) error {
 		if !t.shopLotJoins(place, lot) {
 			continue
 		}
+		if !place.Mine && shop.profile().joinShelves && int64(place.ShopItem.Count)+int64(lot.ShopItem.Count) > math.MaxInt32 {
+			return shopRefusal("too many units")
+		}
 		held, err := t.goods().bind(place.ShopItem)
 		if err != nil {
 			return err
@@ -225,6 +230,7 @@ func (t *shopController) putTable(lot ShopPlace, at ...int) error {
 		if held, err = t.goods().merge(held, lot.ShopItem); err != nil {
 			return err
 		}
+		shop.table[i].joinStock(shop.rules(), lot)
 		shop.table[i].ShopItem = held
 		return nil
 	}
@@ -256,14 +262,10 @@ func (t *shopController) tableDrop(to ui.ShopControl) []int {
 	return nil
 }
 
-// shopLotJoins reports whether a lot joins a table place: one side, one
-// price and one item, the saved object apart, equally enchanted items
-// included (DIV-1473, DIV-4584). A merchant's lot also needs one home shelf
-// and its profile's lotJoin (the second game's: a stackable item,
-// R2-ENGINE-265).
+// The profile decides whether matching stock may span shelves.
 func (t *shopController) shopLotJoins(place, lot ShopPlace) bool {
 	held, item := place.ShopItem, lot.ShopItem
-	if !place.sameSource(lot) || item.CityID != 0 && held.CityID == item.CityID ||
+	if !place.sameSource(lot, t.deal().profile().joinShelves) || item.CityID != 0 && held.CityID == item.CityID ||
 		!sim.SameUnit(held.Instance(), item.Instance(), sim.UnitPriced) {
 		return false
 	}
@@ -293,7 +295,9 @@ func shopDecided(table, kept []ShopPlace) ([]bool, error) {
 }
 
 func shopSamePlace(a, b ShopPlace) bool {
-	return a.Mine == b.Mine && a.From == b.From && a.ShopItem.CityID == b.ShopItem.CityID && shopItemStateEqual(a.ShopItem, b.ShopItem)
+	return a.Mine == b.Mine && a.From == b.From && a.fromAt == b.fromAt &&
+		slices.Equal(a.sources, b.sources) && a.ShopItem.CityID == b.ShopItem.CityID &&
+		shopItemStateEqual(a.ShopItem, b.ShopItem)
 }
 
 // movePlaces takes each decided place off the table, in table order, and
@@ -392,13 +396,22 @@ func (t *shopController) sellPlaces() (ui.TownAction, error) {
 	return ui.TownInfo(msg), nil
 }
 
-func (t *shopController) clearPlaces() (ui.TownAction, error) {
+func (t *shopController) returnStock(place ShopPlace) error {
 	r := t.deal().rules()
+	for _, lot := range place.lots(r) {
+		if err := t.goods().putShelf(r.home(lot), lot.ShopItem); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t *shopController) clearPlaces() (ui.TownAction, error) {
 	err := t.movePlaces(nil, func(place ShopPlace) error {
 		if place.Mine {
 			return t.goods().putPack(place.ShopItem, false)
 		}
-		return t.goods().putShelf(r.home(place), place.ShopItem)
+		return t.returnStock(place)
 	})
 	return ui.TownInfo("the table is cleared"), err
 }

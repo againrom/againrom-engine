@@ -5,7 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/render/text"
+	"againrom/pkg/ui"
 )
 
 // A body edit of a part another header follows keeps the line break before
@@ -60,18 +63,56 @@ func TestHeroRoleSpeakersComeFromTheFormatRow(t *testing.T) {
 	if !slices.Equal(ids, []int64{21, 22, 23, 24}) {
 		t.Fatalf("the first game's hero roles %v", ids)
 	}
-	host, _ := secondEventTextHost(t, eventTextFixture)
-	notes := host.MessageFields(5)[1].IconNotes
-	for _, id := range ids {
-		if notes[id] == "" {
-			t.Errorf("speaker %d has no note", id)
+	host, _ := secondEventTextHost(t, "#event5\r\nHello.\r\n#event7\r\n<part=1 npc=21>\r\nHello.\r\n")
+	x := host.inspector
+	x.table.NPCCatalog = &data.NPCCatalog{Entries: []data.NPCEntry{{ID: 22, Name: "Other"}, {ID: 24, Name: "Visitor"}}}
+	for _, tc := range []struct {
+		language string
+		selector int
+		names    [2]string
+	}{
+		{"english", 0, [2]string{"Igles", "Dina"}},
+		{"russian", text.SelectorConverting, [2]string{"Иглез", "Дайна"}},
+	} {
+		x.archives.Base.Profile.Language = tc.language
+		x.font = &text.Font{Selector: tc.selector}
+		x.table.NPCNames = make([]string, 23)
+		for i, name := range tc.names {
+			line, err := encodeSaveLabel(name, tc.selector)
+			if err != nil {
+				t.Fatal(err)
+			}
+			x.table.NPCNames[21+i] = line
+		}
+		for _, page := range []uint32{5, 7} {
+			field := host.MessageFields(page)[1]
+			if (field.Value == 21) != (page == 7) {
+				t.Fatalf("event %d speaker %d", page, field.Value)
+			}
+			if len(field.Choices) < 4 || field.Choices[0].Value != -1 || field.Choices[1].Value != 21 ||
+				field.Choices[2].Value != 22 || field.Choices[3].Value != 23 {
+				t.Fatalf("%s event %d speaker order %+v", tc.language, page, field.Choices)
+			}
+			for i, want := range []string{x.word("editor.message.role.21"), tc.names[0], tc.names[1], "Visitor"} {
+				id := int64(21 + i)
+				if field.Captions[id] != want || (field.IconNotes[id] != "") != (id == 21) {
+					t.Errorf("%s speaker %d caption %q, note %q", tc.language, id, field.Captions[id], field.IconNotes[id])
+				}
+				if i < 3 && speakerChoiceName(field.Choices[i+1].Label) != want {
+					t.Errorf("%s event %d speaker %d label %q, want %q", tc.language, page, id, field.Choices[i+1].Label, want)
+				}
+				node := ui.CampaignGraphNode{Kind: ui.GraphHandout, Place: ui.GraphInn, Number: int(id)}
+				if got := host.graphName(node); !strings.HasSuffix(got, " ("+want+")") {
+					t.Errorf("speaker %d graph name %q, want %q", id, got, want)
+				}
+			}
 		}
 	}
 	row := editRows[alm.SecondFormat]
 	saved := row.heroRoles
 	t.Cleanup(func() { row.heroRoles = saved })
 	row.heroRoles = []heroRole{{ID: 30, Word: "editor.message.role.21"}}
-	notes = host.MessageFields(5)[1].IconNotes
+	notes := host.MessageFields(5)[1].IconNotes
 	if notes[30] == "" || notes[21] != "" {
 		t.Errorf("the second game's notes %v do not follow its row", notes)
 	}

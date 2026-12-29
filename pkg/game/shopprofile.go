@@ -21,6 +21,7 @@ type shopProfile struct {
 	order                     func(*Shop) func([]ShopItem) []int
 	join                      func(ShopItem, ShopItem) bool
 	lotJoin                   func(ShopItem, ShopItem) bool
+	joinShelves               bool
 	refuseClientPriceZero     bool // the table refuses an item of client price 0
 	fill                      func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
 	rawStream, derivedRecords bool
@@ -57,6 +58,7 @@ var chapterShopProfile = shopProfile{
 	// lot to a held place of an equal item.
 	join:                  func(ShopItem, ShopItem) bool { return false },
 	lotJoin:               func(ShopItem, ShopItem) bool { return true },
+	joinShelves:           false,
 	refuseClientPriceZero: true,
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
 		if s.records[s.location] == nil {
@@ -101,6 +103,7 @@ var bankShopProfile = shopProfile{
 	},
 	join:                  bankShopJoin,
 	lotJoin:               bankShopJoin,
+	joinShelves:           true,
 	refuseClientPriceZero: false,
 	fill: func(s *Shop, _ *mapload.Table, src shopDrawSource) [shopShelfCount][]ShopItem {
 		tables := s.tables

@@ -142,7 +142,7 @@ func codeItemName(t *Table, s ItemSubject) []string {
 }
 
 // itemNamer is the one composer of an item with neither a saved nor a shipped
-// name (DIV-3046): a book is its spell's data.bin name, a magic item its
+// name (R2-ENGINE-712): a book is its spell's data.bin name, a magic item its
 // row's, equipment its row's, material's and class's, one line each; a
 // subject without rows is named by its code.
 func itemNamer(t *Table, s ItemSubject) []string {

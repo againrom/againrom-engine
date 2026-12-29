@@ -197,18 +197,63 @@ func TestUndoneMerchantItemsShelf(t *testing.T) {
 	}
 }
 
-// Equal merchant items off two shelves keep two table places
-// (R2-ENGINE-2340).
-func TestMerchantPlacesOfTwoShelvesStayApart(t *testing.T) {
-	s := NewShop(1000)
-	s.policy = &bankShopProfile
-	r := s.rules()
+func TestMerchantPlaceKeepsCountsByShelf(t *testing.T) {
+	first := NewShop(1000)
+	r := first.rules()
 	r.join = func(a, b ShopItem) bool { return a.Code == b.Code }
-	lot := ShopItem{Code: 0x0301, Kind: 1, Price: 50, Count: 1}
-	for _, from := range []ShopShelf{ShelfWeapons, ShelfArmour, ShelfWeapons} {
-		s.addPlace(r, ShopPlace{ShopItem: lot, From: from})
+	for _, shelf := range []ShopShelf{ShelfWeapons, ShelfArmour, ShelfWeapons} {
+		first.addPlace(r, ShopPlace{ShopItem: magicUnit(69, 1, 10), From: shelf})
 	}
-	if len(s.table) != 2 || s.table[0].ShopItem.Count != 2 || s.table[1].From != ShelfArmour {
-		t.Errorf("table %+v, want two places", s.table)
+	if len(first.table) != 2 || first.table[0].ShopItem.Count != 2 || first.table[1].From != ShelfArmour {
+		t.Fatalf("first game shelf places %+v", first.table)
+	}
+	for _, finish := range []string{"undo", "exit", "buy", "return", "fallback", "split"} {
+		t.Run(finish, func(t *testing.T) {
+			c := secondShopSample()
+			*c.heroBag() = nil
+			c.shop.shelves[0] = []ShopItem{magicUnit(69, 2, 10)}
+			c.shop.shelves[1] = []ShopItem{magicUnit(69, 3, 10)}
+			s := secondShopPage(c, 49)
+			for _, shelf := range []ShopShelf{0, 1, 0} {
+				s.shopShelf = shelf
+				s.shopFromShelf(0, shelf == 1)
+			}
+			check := func(total, a, b, pack, gold int) {
+				t.Helper()
+				table := c.shop.Table()
+				if total == 0 && len(table) != 0 || total != 0 && (len(table) != 1 || int(table[0].ShopItem.Count) != total) ||
+					shelfUnits(&c.shop, 0) != a || shelfUnits(&c.shop, 1) != b || len(*c.heroBag()) != pack || s.sess.Town.Gold() != gold {
+					t.Fatalf("table %+v, shelves %d and %d, pack %d, gold %d", table, shelfUnits(&c.shop, 0), shelfUnits(&c.shop, 1), len(*c.heroBag()), s.sess.Town.Gold())
+				}
+			}
+			check(5, 0, 0, 0, 49)
+			s.shopBuy()
+			check(5, 0, 0, 0, 49)
+			switch finish {
+			case "buy":
+				s.shopOffTable(0, false)
+				check(4, 1, 0, 0, 49)
+				s.shopBuy()
+				check(0, 1, 0, 4, 9)
+				return
+			case "undo":
+				s.shopClear()
+			case "exit":
+				s.leaveSecondShop()
+			case "return":
+				s.shopOffTable(0, true)
+			case "fallback":
+				c.shop.undo(c.heroBag())
+			case "split":
+				s.shopOffTable(0, false)
+				s.shopOffTable(0, false)
+				check(3, 2, 0, 0, 49)
+				if c.shop.table[0].From != 1 {
+					t.Fatalf("remaining shelf %d, want 1", c.shop.table[0].From)
+				}
+				s.shopClear()
+			}
+			check(0, 2, 3, 0, 49)
+		})
 	}
 }

@@ -157,7 +157,7 @@ func (x *MapInspector) readOtherFaces(art otherGameArt) *otherFaces {
 	if err != nil {
 		return f
 	}
-	other := &MapInspector{archives: art.archives, table: defs.Table}
+	other := &MapInspector{archives: art.archives, table: defs.Table, menu: x.menuLanguage()}
 	f.faces.npcFaces, f.windows = speakerFaces(defs.Table), filesOf(art.archives.Game()).copiedPortraits
 	// A face is there when its bare figure is: the list composes no worn set.
 	bare := f.faces
@@ -208,7 +208,8 @@ func (x *MapInspector) humanRowNames() map[int32]string {
 // name, and the number where this install's font cannot draw the name.
 func (x *MapInspector) otherSpeakerName(other *MapInspector, id int32, rec data.NPCFace, row string) string {
 	number := fmt.Sprintf("npc%d", id)
-	name, role := x.speakerRole(firstHeroRoles, int64(id))
+	roles := editRows[editFormat(nil, other)].heroRoles
+	name, role := other.speakerRole(roles, int64(id))
 	if !role || !rec.Archetype {
 		if rec.HasClass {
 			row = cmp.Or(other.gameUnitName(int(rec.Class)), row)

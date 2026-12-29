@@ -145,8 +145,7 @@ func shopItemStateEqual(a, b ShopItem) bool {
 // places where it is set, and clearing the table switches on it. Single
 // player has one customer, so the field carries nothing the test does not.
 //
-// From is the shelf a merchant-owned place came off, so clearing the table puts
-// it back where it was. It is meaningless on a player-owned place.
+// From names the first contributing shelf of merchant stock.
 type ShopPlace = shopPlace[ShopItem, ShopShelf]
 
 // Shop is the merchant: what is on his shelves, and what is on the table between
@@ -259,6 +258,7 @@ func (s *Shop) Table() []ShopPlace {
 	for i := range out {
 		out[i] = s.table[i]
 		out[i].ShopItem = out[i].ShopItem.Clone()
+		out[i].sources = slices.Clone(out[i].sources)
 	}
 	return out
 }
@@ -615,7 +615,7 @@ func shopRestockSeed(seed int64, ordinal uint64) int64 {
 func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
-		places: ShopTablePlaces, fallback: p.fallback,
+		places: ShopTablePlaces, fallback: p.fallback, joinShelves: p.joinShelves,
 		count: func(i ShopItem) int64 { return int64(i.Count) },
 		price: func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem {

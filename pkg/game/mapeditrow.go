@@ -126,8 +126,7 @@ type editRow struct {
 	passBrush []ui.PassBrushRow
 	// heightZero is the stored height the height numbers show as 0.
 	heightZero int
-	// heroRoles are the speakers whose person depends on the hero the player
-	// chose first; the speaker list labels each by role.
+	// heroRoles orders the party speakers before other names.
 	heroRoles []heroRole
 	// panelOff are the Map panel's lines the format has no field for.
 	// panelReads is the word of the line that says what the game reads the
@@ -201,10 +200,18 @@ var secondPanelWords = struct{ reads, victoryNone, defeatNone, defeatSome string
 	reads: "editor.panel.secondreads", victoryNone: "editor.panel.second.victory.none",
 	defeatNone: "editor.panel.second.defeat.none", defeatSome: "editor.panel.second.defeat.some"}
 
-// heroRole is one speaker labelled by its role's word.
+type roleSource uint8
+
+const (
+	roleCatalog roleSource = iota // offer only with a speaker record
+	roleParty
+	roleCompanion // use the installed NPC name
+)
+
 type heroRole struct {
-	ID   int64
-	Word string
+	ID     int64
+	Word   string
+	Source roleSource
 }
 
 // secondNoteWords are the words stating what a claim leaves Unknown beside a
@@ -212,8 +219,12 @@ type heroRole struct {
 var secondNoteWords = map[panelLine]string{panelMode: "editor.panel.second.modenote", panelStart: "editor.panel.second.startnote",
 	panelSides: "editor.panel.second.sidesnote"}
 
-// firstHeroRoles are speakers 21 to 24. The second game's row holds the same
-// list (DIV-5474).
+var secondHeroRoles = []heroRole{
+	{ID: 21, Word: "editor.message.role.21", Source: roleParty},
+	{ID: 22, Source: roleCompanion},
+	{ID: 23, Source: roleCompanion},
+}
+
 var firstHeroRoles = []heroRole{
 	{ID: 21, Word: "editor.message.role.21"},
 	{ID: 22, Word: "editor.message.role.22"},
@@ -416,7 +427,7 @@ var editRows = map[alm.Format]*editRow{
 		// object registry draws an object (R2-ENGINE-5587).
 		marks: mapload.SecondMarks, passNoteWord: "editor.view.secondpass", passClosedWord: "editor.pass.marked",
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
-		heightZero: 0, heroRoles: firstHeroRoles,
+		heightZero: 0, heroRoles: secondHeroRoles,
 		// The name and description are the type-0 fields of 64 and 512 bytes
 		// (R2-ENGINE-2111). Mode: R2-ENGINE-2651; start: R2-ENGINE-2650;
 		// sides join on bit 2, bit 0x10 is vision (R2-ENGINE-2652). Action 5

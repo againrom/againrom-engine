@@ -72,11 +72,13 @@ func speakerRank(roles []heroRole, id int64) int {
 	return len(roles)
 }
 
-// speakerRole is the role word of a speaker the row's roles name, so the list
-// labels it by role instead of by name.
 func (x *MapInspector) speakerRole(roles []heroRole, id int64) (string, bool) {
 	for _, r := range roles {
 		if r.ID == id {
+			if r.Source == roleCompanion {
+				name := x.messageUTF8([]byte(x.npcLine(id)))
+				return name, name != ""
+			}
 			return x.word(r.Word), true
 		}
 	}
@@ -88,7 +90,9 @@ func (x *MapInspector) speakerRole(roles []heroRole, id int64) (string, bool) {
 func (x *MapInspector) heroFaceNotes(roles []heroRole) map[int64]string {
 	notes := make(map[int64]string, len(roles))
 	for _, r := range roles {
-		notes[r.ID] = x.word("editor.message.herofacetip")
+		if r.Source != roleCompanion {
+			notes[r.ID] = x.word("editor.message.herofacetip")
+		}
 	}
 	return notes
 }
@@ -206,6 +210,11 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 			choices = append(choices, c)
 		}
 	}
+	for _, role := range roles {
+		if role.Source == roleParty || role.Source == roleCompanion && x.npcLine(role.ID) != "" {
+			merge(data.NPCEntry{ID: int32(role.ID)})
+		}
+	}
 	for _, e := range s.speakerCatalog().Records() {
 		if e.InMap() || e.Mod != "" {
 			merge(e)
@@ -277,6 +286,9 @@ func (s *mapInspectionEdits) heroFaces(heroes ui.HeroAudience, icons *map[int64]
 	}
 	x := s.inspector
 	for _, role := range s.row().heroRoles {
+		if role.Source == roleCompanion {
+			continue
+		}
 		face, known := s.heroFace(role.ID, heroes)
 		if !known {
 			notes[role.ID] = x.word("editor.message.herofaceunknown")

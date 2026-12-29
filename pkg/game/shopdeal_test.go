@@ -36,6 +36,9 @@ func TestMapShopPressKeepsItsOwnShelfPlace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if got := shop.Table(); len(got) != 1 || got[0].ShopItem.Count != 2 {
+		t.Fatalf("visible places %+v, want one stack of two", got)
+	}
 	table := shop.worldTable()
 	if len(table) != 2 || table[0].At == table[1].At || table[0].Units.Count != 1 || table[1].Units.Count != 1 {
 		t.Fatalf("the table lost the two shelf places: %+v", table)

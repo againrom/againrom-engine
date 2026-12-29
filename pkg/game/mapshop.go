@@ -135,12 +135,21 @@ func worldUnits(i ShopItem, n int32) sim.ItemStack {
 
 // worldTable is the Shop's goods on the table, by the shelf they come from.
 func (s *Shop) worldTable() (out []sim.ShopCell) {
-	for _, p := range s.table {
+	for _, p := range s.tableLots() {
 		if k := int(p.From); !p.Mine && !sim.EmptyShopPlace(p.ShopItem.Count) && k >= 0 && k < sim.ShopShelves {
 			out = append(out, sim.ShopCell{Shelf: k, At: p.fromAt - 1, Units: worldUnits(p.ShopItem, p.ShopItem.Count)})
 		}
 	}
 	return out
+}
+
+func (s *Shop) tableLots() []ShopPlace {
+	r := s.rules()
+	var lots []ShopPlace
+	for _, p := range s.table {
+		lots = append(lots, p.lots(r)...)
+	}
+	return lots
 }
 
 // worldShelves is the Shop's goods as the World holds them, with the places
@@ -325,7 +334,7 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 		return
 	}
 	shop := t.deal()
-	places, was := shop.table, shop.shelves
+	places, was := shop.tableLots(), shop.shelves
 	shop.table = nil
 	shop.shelveWorld(s.Shelves)
 	if shop.profile().keepsEmptyShopPlaces {
@@ -347,7 +356,11 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 				continue
 			}
 		}
-		shop.table = append(shop.table, p)
+		if !p.Mine && shop.profile().joinShelves {
+			shop.addPlace(shop.rules(), p)
+		} else {
+			shop.table = append(shop.table, p)
+		}
 	}
 	t.shelfBase = clampGridBase(t.shelfBase, len(shop.Shelf(t.shopShelf)))
 	t.composeShopFaces()

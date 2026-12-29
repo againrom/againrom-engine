@@ -6825,11 +6825,15 @@ Changing only text or a speaker preserves every other page and attribute,
 including tips and conditional tags. Save As and mod export use the existing
 map text folder and mod paths.
 
-Speaker choices show catalog numbers and names, with 21 to 24 labelled by
-role: Main hero, Traitor mage, Monk and Prisoner. Their person depends on the
-hero chosen first. The Map panel warns if a trigger sends several messages:
-the player will not see the second while the first is open. Use several pages
-of one message for a conversation.
+Speaker choices show catalog numbers and names. In the first game, speakers
+21 to 24 are Main hero, Traitor mage, Monk and Prisoner. Their identities
+depend on the starting hero. In the second game, 21 is the main hero and
+22 and 23 use the companion names from the installed text. Speaker 24 has
+no special role.
+
+The Map panel warns if a trigger sends several messages. The player will
+not see the second while the first is open. Use several pages of one
+message for a conversation.
 
 X edits mission pages. Enter after the page name continues directly into its
 body. Tab still switches the fields. Supported pages are `title.txt`, `briefing.txt`, `briefmap.txt`,

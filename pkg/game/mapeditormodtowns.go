@@ -122,6 +122,13 @@ func (s *mapInspectionEdits) characterLabel(npc int) string {
 			return fmt.Sprintf("%s (%d)", x.npcName(e, s.row().heroRoles), npc)
 		}
 	}
+	for _, role := range s.row().heroRoles {
+		if role.ID == int64(npc) && role.Source != roleCatalog {
+			if name, ok := s.speakerLabel(role.ID); ok {
+				return fmt.Sprintf("%s (%d)", name, npc)
+			}
+		}
+	}
 	return fmt.Sprintf(x.word("editor.towns.character"), npc)
 }
 

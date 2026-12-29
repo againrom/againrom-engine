@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] Matching potions from different shelves now share a space on the deal table, even when it is full. Undo returns each potion to its shelf.
 - [ROM2] A game saved in a town now opens and goes on the same even when a part of the file is damaged. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
 - [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
@@ -32,6 +33,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] The message editor lists the main hero first, even without a character record. The editor and campaign graph use the installed companion names. Speaker 24 no longer appears as the Prisoner.
 - [BASE] If a file is added, changed or removed while you unpack a mod over an existing folder, the editor names the file and asks again before replacing the folder.
 - [BASE] Editor copies beside a map or another mod file no longer prevent the mod from opening or starting. The mod report lists them and packing names the copies it leaves out.
 - [BASE] After reopening a map, undo and redo in another tab no longer bring back old saved files as unsaved edits.

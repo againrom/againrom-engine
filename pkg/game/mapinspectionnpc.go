@@ -405,10 +405,17 @@ func (x *MapInspector) npcName(e data.NPCEntry, roles []heroRole) string {
 		return role
 	}
 	name := e.Name
-	if line := id - 1; name == "" && line >= 0 && line < int64(len(x.table.NPCNames)) {
-		name = x.table.NPCNames[line]
+	if name == "" {
+		name = x.npcLine(id)
 	}
 	return x.messageUTF8([]byte(x.table.Mods.ShownName(name, x.npcRowName(id), e.Section)))
+}
+
+func (x *MapInspector) npcLine(id int64) string {
+	if x.table != nil && id > 0 && id <= int64(len(x.table.NPCNames)) {
+		return x.table.NPCNames[id-1]
+	}
+	return ""
 }
 
 // npcRowName is the name of the Humans row a placement of npc record id
