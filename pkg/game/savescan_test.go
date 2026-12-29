@@ -277,6 +277,10 @@ func TestDamagedSaveHasARow(t *testing.T) {
 	f, dir := &FrontEnd{}, t.TempDir()
 	writeScanSave(t, dir, "game0001.sav", labelledSave(3, "First"), 2*time.Hour)
 	writeScanSave(t, dir, "game0002.sav", labelledSave(3, "Second"), time.Hour)
+	if rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false); len(rows) != 2 || rows[0].Label != "Second" {
+		t.Fatalf("before the hold: rows %+v", rows)
+	}
+	reads := saveFactsReads()
 	free := closeToReaders(t, filepath.Join(dir, "game0002.sav"))
 	rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false)
 	if len(rows) != 2 || !rows[0].Unread || rows[0].Label != "game0002.sav: cannot be read now" || rows[1].Unread || rows[1].Label != "First" {
@@ -328,6 +332,9 @@ func TestDamagedSaveHasARow(t *testing.T) {
 	free()
 	if rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false); len(rows) != 2 || rows[0].Unread || rows[0].Label != "Second" {
 		t.Fatalf("a freed save: rows %+v", rows)
+	}
+	if n := saveFactsReads() - reads; n != 0 {
+		t.Fatalf("the hold and release read %d files in full", n)
 	}
 }
 

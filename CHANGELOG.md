@@ -37,6 +37,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On a Russian install, the captions of the weapon sets show their words instead of question marks.
 - [BASE] When you load a town save after changing mods, waiting heroes forget removed spells and lose the matching books and scrolls. The game lists gear moved to their packs from missing wear positions and applies the new skill limit to both waiting heroes and your party.
 - [ROM1] A companion who first joins a guest party during a mission keeps the gear and skills earned there when you recruit them later.
+- [BASE] If a save fails because another program saved the same files meanwhile, that program's files stay as they are, and the message says where your previous save is. Before, they could be replaced or removed.
+- [BASE] The LOAD list now marks a save that another program holds even if it was listed before. It kept its old title and did not open.
+- [BASE] With a mod that chooses the weapon, the last of two attack orders given in one pause counts. A fighter with a sword forgot the flyer you ordered second instead of drawing his bow.
 
 ### For map makers and modders
 
@@ -63,6 +66,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Removing a record or tavern talk keeps pictures and sounds that other records or dialogues still use.
 - [BASE] A folder can now show the current pages of Valuable Documents or a register in the same mod or a required mod.
 - [BASE] Map makers can use the MCP tools without opening the editor window.
+- [BASE] If saving a map or a mod fails because another program changed its files meanwhile, the editor leaves that program's files in place and names the copy of the earlier ones.
+- [ROM1] When two tavern offers of one NPC give the same mission, its report shows the speaker of the offer whose conditions hold. It always showed the first one.
 
 ## 0.183.0
 

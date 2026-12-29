@@ -84,6 +84,7 @@ var laterIDs = map[string]bool{
 	"diplomacy.visible": true, "diplomacy.disconnect": true, "diplomacy.disconnect.ask": true, "session.net.kicked": true, "session.net.removed": true, "session.net.returned": true,
 	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,
 	"save.refused.list_map": true, "save.refused.passage": true, "save.refused.changed": true,
+	"save.refused.outside": true, "save.earlierfile": true,
 	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,
 	"save.refused.reserved_name": true, "save.refused.choose_dir": true, "save.refused.read_only": true, "save.moved.title": true, "save.moved.line": true,
 	"save.refused.room": true, "save.refused.disk_full": true, "save.refused.dir_gone": true,

@@ -2,6 +2,8 @@ package game
 
 import (
 	"bytes"
+	"fmt"
+	"image/color"
 	"maps"
 	"path/filepath"
 	"reflect"
@@ -282,6 +284,7 @@ func TestATavernQuestByKeyTalksOnConditionsAndLasts(t *testing.T) {
 func TestATavernQuestTakenReportedAndSaved(t *testing.T) {
 	t.Run("taken quest leaves", tavernQuestTakenLeaves)
 	t.Run("report giver", tavernQuestReportGiver)
+	t.Run("ordered report speakers", tavernQuestReportSpeakers)
 	t.Run("save in the tavern", tavernQuestSaveInTavern)
 }
 
@@ -410,6 +413,39 @@ func tavernQuestReportGiver(t *testing.T) {
 	}
 	if giver := reportGiverOf(chapterTownCampaign{s}.giverRows(), 31); giver != 41 {
 		t.Fatalf("the report of the taken quest has giver NPC %d, want the lone row's NPC 41", giver)
+	}
+}
+
+func tavernQuestReportSpeakers(t *testing.T) {
+	files := speakerRowFiles(t, color.RGBA{R: 200, A: 255})
+	files["data/speakers.toml"] += "\n[[speaker]]\nid = 20001\nname = \"Ben\"\npicture = \"assets/speakers/ben.png\"\nfigure = \"HeroFighter\"\n"
+	files["assets/speakers/ben.png"] = speakerRowPicture(t, color.RGBA{B: 200, A: 255})
+	const row = "[[tavern]]\ntown = 1\nchapter = 40\nnpc = 41\nmission = \"smugglers\"\ntalk = \"smugglers\"\nlasts = 0\n"
+	files["data/towns.toml"] = "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n\n" +
+		row + "order = 1\nspeaker = 20000\nwhen = [{ global = 1, cmp = 0, value = 0 }]\n\n" +
+		row + "order = 2\nspeaker = 20001\nwhen = [{ global = 1, cmp = 0, value = 1 }]\n"
+	for _, step := range []struct {
+		take, report               int32
+		speaker, giver, reportTown int
+	}{{1, 1, 20001, 20001, 1}, {0, 0, 20000, 20000, 1}, {1, 2, 20001, 20000, 1}, {1, 1, 20001, 20001, 2}} {
+		f := speakerRowFront(t, t.TempDir(), files)
+		f.Town.Won(30)
+		f.Town.changeGlobal(f.Town.camp.Towns, "quest", mod.DialogueGlobal{ID: 1, Value: step.take})
+		talk := hearTavernTalk(t, f, "NPC 41")
+		if !bytes.Contains(talk, fmt.Appendf(nil, "<part=2 npc=%d>", step.speaker)) || !slices.Contains(f.Town.Available(), 31) {
+			t.Fatalf("global %d: want speaker %d to give mission 31, got %q and available %v", step.take, step.speaker, talk, f.Town.Available())
+		}
+		if side, ok := f.Town.Won(31); !ok || !side {
+			t.Fatalf("win of mission 31: side %v accepted %v", side, ok)
+		}
+		f.Town.changeGlobal(f.Town.camp.Towns, "quest", mod.DialogueGlobal{ID: 1, Value: step.report})
+		s := f.TownScreen().(*townScreen)
+		f.Town.id = step.reportTown
+		giver := reportGiverOf(chapterTownCampaign{s}.giverRows(), 31)
+		payload, _, ok := s.reportTalk(reportRow(31, "debrief"), giver)
+		if !ok || !bytes.Contains(payload, fmt.Appendf(nil, "<part=2 npc=%d>", step.giver)) {
+			t.Fatalf("town %d, global %d after the win: report giver %d, want %d on page two, got %q", step.reportTown, step.report, giver, step.giver, payload)
+		}
 	}
 }
 

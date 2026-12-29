@@ -218,7 +218,23 @@ func (f *FrontEnd) playerSaveError(err error) error {
 	}
 	var changed changedSave
 	var restore *hostfile.RestoreReport
-	if errors.As(err, &changed) && !errors.As(err, &restore) {
+	if errors.As(err, &restore) && restore.Skipped {
+		book := f.Words.Engine
+		var text string
+		switch {
+		case errors.Is(restore, hostfile.ErrChanged), hostfile.IsCollision(restore):
+			text = fmt.Sprintf(book.Text("save.refused.outside"), restore.Path)
+		case errors.Is(restore, fs.ErrNotExist):
+			text = fmt.Sprintf(book.Text("editor.save.failed"), restore.Path+": "+book.Text("load.failure.gone"))
+		default:
+			text = fmt.Sprintf(book.Text("editor.save.failed"), fmt.Sprintf(book.Text("save.unread"), restore.Path))
+		}
+		if restore.Backup != "" {
+			text += ". " + fmt.Sprintf(book.Text("save.earlierfile"), restore.Backup)
+		}
+		return errors.New(text)
+	}
+	if errors.As(err, &changed) && restore == nil {
 		return errors.New(f.Words.Engine.Text("save.refused.changed"))
 	}
 	var wr *words.Refusal

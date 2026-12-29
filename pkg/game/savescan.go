@@ -85,11 +85,12 @@ func (f saveFacts) matches(fi os.FileInfo) bool {
 	return f.size == fi.Size() && f.mod.Equal(fi.ModTime()) && os.SameFile(f.identity, fi)
 }
 
-// readSaveFacts answers the facts of dir/name from the cache while the file's
-// identity, size and modification time are unchanged. With withGame the
-// result also includes the game check and is cached separately per game.
+// readSaveFacts uses the cache while the file opens for reading and its
+// identity, size and modification time match. With withGame the result
+// includes the game check and is cached separately per game.
 func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bool) (saveFacts, error) {
-	key := filepath.Join(dir, name)
+	path := filepath.Join(dir, name)
+	key := path
 	if withGame {
 		key += "|" + fmt.Sprint(game)
 	}
@@ -97,10 +98,14 @@ func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bo
 	e := saveFactsCache.byKey[key]
 	saveFactsCache.Unlock()
 	if e != nil && e.matches(fi) {
-		return *e, nil
+		file, err := os.Open(path)
+		if err != nil {
+			return saveFacts{}, err
+		}
+		return *e, file.Close()
 	}
 
-	b, fi, err := readSaveWithInfo(filepath.Join(dir, name))
+	b, fi, err := readSaveWithInfo(path)
 	if err != nil {
 		return saveFacts{}, err
 	}

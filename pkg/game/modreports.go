@@ -242,12 +242,12 @@ func reportGiverOf(rows []giverRow, n int) int {
 // states no conditions and holds.
 func (t *Town) giverHolds(b TownBuilding, npc, m int) bool {
 	r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m)
-	if !ok {
-		return true
-	}
-	at := t.offerState()
+	return !ok || t.offerState().admitsGiver(r)
+}
+
+func (at innState) admitsGiver(r town.OfferRow) bool {
 	if won := at.won; won != nil {
-		at.won = func(n int) bool { return n != m && won(n) }
+		at.won = func(n int) bool { return n != r.Topic && won(n) }
 	}
 	return at.admits(r)
 }
@@ -260,12 +260,24 @@ func (c chapterTownCampaign) giverRows() []giverRow {
 	if home == nil {
 		return nil
 	}
-	ch := home.camp.chapter(home.ChapterData().Mission)
+	live := home.offerState()
+	ch := home.camp.chapter(live.stage)
 	var out []giverRow
-	for i := range min(len(ch.Inn), len(ch.InnNPC)) {
-		npc := ch.InnNPC[i]
-		out = append(out, giverRow{npc: home.tavernTalker(npc, ch.Inn[i]), mission: ch.Inn[i],
-			shown: npc > 0 && home.tavernHere(npc, ch.Inn[i]), holds: home.giverHolds(TownTavern, npc, ch.Inn[i])})
+	if rows, ok := home.camp.Towns.tavernRows(); ok {
+		at := stageCensus(live.stage)
+		for _, r := range rows {
+			if r.Place != "" || !at.admits(r) {
+				continue
+			}
+			out = append(out, giverRow{npc: cmp.Or(r.Speaker, r.NPC), mission: r.Topic,
+				shown: r.NPC > 0 && home.standsHere(home.addedTown(r), r.Topic), holds: live.admitsGiver(r)})
+		}
+	} else {
+		for i := range min(len(ch.Inn), len(ch.InnNPC)) {
+			npc := ch.InnNPC[i]
+			out = append(out, giverRow{npc: npc, mission: ch.Inn[i],
+				shown: npc > 0 && home.tavernHere(npc, ch.Inn[i]), holds: home.giverHolds(TownTavern, npc, ch.Inn[i])})
+		}
 	}
 	for _, b := range []TownBuilding{TownShop, TownSchool} {
 		list := ch.Shop

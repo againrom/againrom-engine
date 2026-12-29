@@ -220,11 +220,14 @@ func (t *Town) tavernHere(npc, m int) bool { return t.handedHere(TownTavern, npc
 // live chapter's element of NPC record npc and mission m: a row a mod added
 // stands in its own town, every other in the town that offers its mission.
 func (t *Town) handedHere(b TownBuilding, npc, m int) bool {
-	if !t.manyTowns() {
-		return true
-	}
-	if id := t.addedHandoutTown(b, npc, m); id != 0 {
-		return id == t.townID()
+	return t.standsHere(t.addedHandoutTown(b, npc, m), m)
+}
+
+// standsHere is handedHere of a row that a mod added to town added, 0 for
+// any other row.
+func (t *Town) standsHere(added, m int) bool {
+	if added != 0 && t.manyTowns() {
+		return added == t.townID()
 	}
 	return t.offeredHere(m)
 }
@@ -233,7 +236,15 @@ func (t *Town) addedHandoutTown(b TownBuilding, npc, m int) int {
 	if t == nil || t.camp.Towns == nil || len(t.camp.Towns.addedOffers) == 0 {
 		return 0
 	}
-	if r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m); ok && t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
+	if r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m); ok {
+		return t.addedTown(r)
+	}
+	return 0
+}
+
+// addedTown is the town of row r when a mod added it, else 0.
+func (t *Town) addedTown(r town.OfferRow) int {
+	if t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
 		return r.Town
 	}
 	return 0

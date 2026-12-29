@@ -15,19 +15,29 @@ import (
 	"againrom/pkg/ui"
 )
 
-// speakerRowFront is the quest mod of tavernQuestFiles whose tavern row
-// names the mod's speaker record 20000, drawn in HeroMage, with the
-// speakers kind applied after the towns, as the game applies them.
-func speakerRowFront(t *testing.T, dir string, face color.RGBA) *FrontEnd {
+func speakerRowFiles(t *testing.T, face color.RGBA) map[string]string {
 	t.Helper()
 	files := maps.Clone(tavernQuestFiles)
 	files["data/towns.toml"] += "speaker = 20000\n"
 	files["data/speakers.toml"] = "[[speaker]]\nid = 20000\nname = \"Ann\"\npicture = \"assets/speakers/ann.png\"\nfigure = \"HeroMage\"\n"
+	files["assets/speakers/ann.png"] = speakerRowPicture(t, face)
+	return files
+}
+
+func speakerRowPicture(t *testing.T, face color.RGBA) string {
+	t.Helper()
 	pic := image.NewRGBA(image.Rectangle{Max: speakerPictureSize()})
 	for i := 0; i < len(pic.Pix); i += 4 {
 		copy(pic.Pix[i:], []byte{face.R, face.G, face.B, face.A})
 	}
-	files["assets/speakers/ann.png"] = string(witness.Bytes(t, pic))
+	return string(witness.Bytes(t, pic))
+}
+
+// speakerRowFront is the quest mod of tavernQuestFiles whose tavern row
+// names the mod's speaker record 20000, drawn in HeroMage, with the
+// speakers kind applied after the towns, as the game applies them.
+func speakerRowFront(t *testing.T, dir string, files map[string]string) *FrontEnd {
+	t.Helper()
 	for name, s := range files {
 		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
 	}
@@ -47,7 +57,7 @@ func speakerRowFront(t *testing.T, dir string, face color.RGBA) *FrontEnd {
 func TestATavernRowSpeaksThroughAModSpeaker(t *testing.T) {
 	dir := t.TempDir()
 	face := color.RGBA{R: 200, G: 40, B: 90, A: 255}
-	f := speakerRowFront(t, dir, face)
+	f := speakerRowFront(t, dir, speakerRowFiles(t, face))
 	f.Town.Won(30)
 	if got := f.Town.tavernTalker(41, 31); got != 20000 {
 		t.Fatalf("the row of npc 41 speaks through %d, want 20000", got)

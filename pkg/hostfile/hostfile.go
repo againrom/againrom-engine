@@ -8,8 +8,10 @@ package hostfile
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
 	"os"
@@ -338,12 +340,12 @@ func (t *txn) publish(i int) error {
 					err = errors.New(w.RestoreNoCommit)
 				}
 			}
-			return t.restoreFailed(i, err)
+			return t.restoreFailed(i, err, IsCollision(err))
 		})
 	case f.Folder != "":
 		return t.swapFolder(i)
 	case f.Staging == Direct:
-		return t.direct(f)
+		return t.direct(i)
 	case f.Overwrite == Refuse || f.Seen == SeenAbsent:
 		result, err := t.ops.Publish(t.staged[i], f.Path)
 		if f.Was != nil && IsCollision(err) {
@@ -358,33 +360,75 @@ func (t *txn) publish(i int) error {
 		if err != nil {
 			return say(w.Publish, f.Path, err)
 		}
-		t.undo = append(t.undo, func() error { return t.restoreFailed(i, t.ops.Remove(f.Path)) })
+		t.undo = append(t.undo, func() error { return t.undoWrite(i, StateOf(f.Data)) })
 	default:
 		if err := t.ops.Replace(t.staged[i], f.Path); err != nil {
 			return say(w.Publish, f.Path, err)
 		}
 		if t.backups[i] != "" {
-			t.undo = append(t.undo, func() error { return t.restoreFailed(i, t.ops.Replace(t.backups[i], f.Path)) })
+			t.undo = append(t.undo, func() error { return t.undoWrite(i, StateOf(f.Data)) })
 		}
 	}
 	return nil
 }
 
-// RestoreReport is a rollback failure that a Set's Restore words reported.
-type RestoreReport struct{ Err error }
+func (t *txn) undoWrite(i int, written *State) error {
+	f := t.s.Files[i]
+	info, err := os.Lstat(f.Path)
+	if err == nil {
+		if !IsFile(info) {
+			err = ErrChanged
+		} else if now, readErr := Look(f.Path); readErr != nil {
+			err = readErr
+		} else if !now.Present {
+			err = os.ErrNotExist
+		} else if *now != *written {
+			err = ErrChanged
+		}
+	}
+	if err != nil {
+		return t.restoreFailed(i, err, true)
+	}
+	switch {
+	case f.Staging == Direct:
+		_ = os.Remove(f.Path)
+		return nil
+	case t.backups[i] == "":
+		err = t.ops.Remove(f.Path)
+	default:
+		err = t.ops.Replace(t.backups[i], f.Path)
+	}
+	return t.restoreFailed(i, err, false)
+}
+
+// RestoreReport names the path and any backup kept after a failed rollback.
+type RestoreReport struct {
+	Err          error
+	Path, Backup string
+	Skipped      bool // the published state could not be confirmed
+}
 
 func (e *RestoreReport) Error() string { return e.Err.Error() }
 func (e *RestoreReport) Unwrap() error { return e.Err }
 
-// restoreFailed reports a rollback failure of file i when the Words report
-// one, and keeps the backup the report names.
-func (t *txn) restoreFailed(i int, err error) error {
-	if err == nil || t.s.Words.Restore == "" {
+func (t *txn) restoreFailed(i int, err error, skipped bool) error {
+	if err == nil {
 		return nil
 	}
-	report := say(t.s.Words.Restore, t.s.Files[i].Path, t.backups[i], err)
-	t.backups[i] = ""
-	return &RestoreReport{Err: report}
+	path, backup := t.s.Files[i].Path, t.backups[i]
+	format := t.s.Words.Restore
+	if backup != "" {
+		if format == "" {
+			format = "restore %s from %s: %w"
+		}
+		t.retained = true
+		t.backups[i] = ""
+	} else if skipped {
+		format = "left %s untouched: %[3]w"
+	} else if format == "" {
+		return nil
+	}
+	return &RestoreReport{Err: say(format, path, backup, err), Path: path, Backup: backup, Skipped: skipped}
 }
 
 // claim publishes the one staged file under the first free claimed name.
@@ -420,8 +464,19 @@ func (t *txn) claim(i int) error {
 	}
 }
 
-func (t *txn) direct(f File) error {
-	w := t.s.Words
+type directStream struct {
+	out *os.File
+	sum hash.Hash
+}
+
+func (s directStream) Write(p []byte) (int, error) {
+	n, err := s.out.Write(p)
+	s.sum.Write(p[:n])
+	return n, err
+}
+
+func (t *txn) direct(i int) error {
+	f, w := t.s.Files[i], t.s.Words
 	switch t.s.Dirs {
 	case Parents:
 		if err := os.MkdirAll(filepath.Dir(f.Path), t.s.DirPerm); err != nil {
@@ -449,14 +504,21 @@ func (t *txn) direct(f File) error {
 	if err != nil {
 		return say(w.Create, err)
 	}
-	if !f.Keep {
-		// This exact file was created exclusively here, never an input.
-		t.undo = append(t.undo, func() error { _ = os.Remove(f.Path); return nil })
-	}
-	if f.Stream != nil {
+	switch {
+	case f.Stream != nil && f.Keep:
 		err = f.Stream(out)
-	} else {
-		_, err = out.Write(f.Data)
+	case f.Stream != nil:
+		stream := directStream{out, sha256.New()}
+		err = f.Stream(stream)
+		t.undo = append(t.undo, func() error {
+			return t.undoWrite(i, &State{Present: true, Sum: [sha256.Size]byte(stream.sum.Sum(nil))})
+		})
+	default:
+		var n int
+		n, err = out.Write(f.Data)
+		if !f.Keep {
+			t.undo = append(t.undo, func() error { return t.undoWrite(i, StateOf(f.Data[:n])) })
+		}
 	}
 	if err == nil && t.s.Sync {
 		err = out.Sync()
@@ -475,7 +537,16 @@ func (t *txn) mkdir(path string) error {
 	if err := os.Mkdir(path, t.s.DirPerm); err != nil {
 		return err
 	}
-	t.undo = append(t.undo, func() error { _ = os.Remove(path); return nil })
+	created, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	t.undo = append(t.undo, func() error {
+		if now, err := os.Lstat(path); err == nil && now.IsDir() && os.SameFile(created, now) {
+			_ = os.Remove(path)
+		}
+		return nil
+	})
 	return nil
 }
 

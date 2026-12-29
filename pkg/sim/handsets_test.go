@@ -159,6 +159,7 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 		var asked []RuleEvent
 		var refused []string
 		answer := int64(2)
+		onlyIfNeeded := false
 		bind := func(w *World, heroes []EntityID) {
 			w.SetMainHeroes(heroes)
 			w.SetWearRule(func(_ bool, item ItemInstance) WearItem { return WearItem{Slot: 1, TwoHanded: item.Code == 3} })
@@ -177,6 +178,9 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 				}
 				asked = append(asked, e)
 				if e.WeaponPhase == "attack" {
+					if onlyIfNeeded && (e.Held.Allowed || !e.Sets[1].Allowed) {
+						return 0
+					}
 					return answer
 				}
 				return 0
@@ -234,6 +238,191 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 				t.Fatalf("second %v target %d reach %d sets %+v", second, h.AttackTarget, h.Reach, w.HandSets(1))
 			}
 		}
+		reload := func(w *World, form []byte) *World {
+			t.Helper()
+			loaded := makeWorld(true)
+			if err := loaded.UnmarshalBinary(form); err != nil {
+				t.Fatal(err)
+			}
+			bind(loaded, []EntityID{1})
+			if err := loaded.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
+				t.Fatal(err)
+			}
+			return loaded
+		}
+		onlyIfNeeded = true
+		for _, route := range []string{"single", "party", "script", "transfer", "pass"} {
+			for _, pair := range [][2]EntityID{{2, 3}, {3, 2}} {
+				first, last := pair[0], pair[1]
+				var others []EntityID
+				if route == "party" || route == "script" {
+					others = []EntityID{4, 5}
+				}
+				answer = 2
+				if route == "pass" {
+					answer = 0
+				}
+				w := makeWorld(true, others...)
+				if route == "transfer" {
+					h := &w.entities[0]
+					h.HasAttackTarget, h.AttackTarget, h.AttackPhase = true, first, AttackBoundaryTwo
+				}
+				checkCalls := func(target EntityID) []EntityID {
+					t.Helper()
+					var seen []EntityID
+					for _, e := range asked {
+						id := EntityID(e.Hero.ID)
+						if !slices.Contains(w.mainHeroes, id) || slices.Contains(seen, id) || e.WeaponPhase != "attack" || e.Enemy.ID != uint32(target) {
+							t.Fatal("wrong weapon call", second, route, w.Tick(), target, asked)
+						}
+						seen = append(seen, id)
+					}
+					asked = nil
+					return seen
+				}
+				if route == "script" {
+					w.beginWeaponTurn(nil)
+					for _, target := range pair {
+						w.cmdGroupAttack(ScriptInstant{HasUnit: true, Unit: target, Group: partyGroup})
+					}
+				} else {
+					var orders []Command
+					for _, target := range pair {
+						for _, id := range w.mainHeroes {
+							orders = append(orders, Attack(id, target))
+						}
+					}
+					Step(w, orders)
+				}
+				if calls := checkCalls(first); len(calls) != len(w.mainHeroes) {
+					t.Fatal("missing initial weapon call", second, route, first, calls)
+				}
+				for _, id := range w.mainHeroes {
+					h, _ := w.Entity(id)
+					if got, kind, ok := h.RequestedAttackTarget(); !ok || kind != AttackTargetUnit || got != last {
+						t.Fatal("lost last order", second, route, id, first, last, got, ok)
+					}
+				}
+				if last == 2 {
+					continue
+				}
+				var peer *World
+				if route == "single" {
+					form, err := w.MarshalBinary()
+					if err != nil {
+						t.Fatal(err)
+					}
+					peer = reload(w, form)
+					if peer.Hash() != w.Hash() {
+						t.Fatal("restoring deferred attack", second)
+					}
+				}
+				called := make(map[EntityID]bool)
+				for range 12 {
+					Step(w, nil)
+					calls := checkCalls(last)
+					for _, id := range calls {
+						called[id] = true
+					}
+					if peer != nil {
+						Step(peer, nil)
+						if !slices.Equal(checkCalls(last), calls) || peer.Hash() != w.Hash() {
+							t.Fatal("deferred attack diverged after load", second, w.Tick())
+						}
+					}
+					if route == "pass" {
+						if got, _, ok := w.entities[0].RequestedAttackTarget(); !ok || got != last {
+							break
+						}
+					} else if len(called) == len(w.mainHeroes) {
+						break
+					}
+				}
+				for _, id := range w.mainHeroes {
+					if !called[id] {
+						t.Fatal("missing deferred weapon call", second, route, id, last, w.Tick())
+					}
+					h, _ := w.Entity(id)
+					got, _, ok := h.RequestedAttackTarget()
+					if (ok && got == last) != (answer == 2) || w.HandSets(id)[1].Worn != (answer == 2) {
+						t.Fatal("deferred weapon", second, route, id, got, ok, answer)
+					}
+				}
+			}
+		}
+		answer = 2
+		for _, replacement := range []string{"missing", "dead", "off map", "invisible", "wrong player", "self", "script"} {
+			ordinary := makeWorld(true)
+			bow := ordinary.weaponOptions(0)[1]
+			ordinary.applyHandSet(HandSetOrder(SelfSlot, 1, HandSetTake, 2, 0))
+			ordinary.SetRules(ordinary.Rules().WithDecision(ruleWeapon, RuleDecision{}))
+			if !ordinary.HandSets(1)[1].Worn || !ordinary.SetCombat(1, bow.combat) {
+				t.Fatal("control fighter could not equip the bow")
+			}
+			listener := makeWorld(true)
+			for _, w := range []*World{ordinary, listener} {
+				next := Attack(1, 2)
+				switch replacement {
+				case "missing":
+					next = Attack(1, 99)
+				case "dead":
+					w.entities[1].HP = -1
+				case "off map", "script":
+					w.entities[1].OffMap = true
+				case "invisible":
+					if !w.attachEffect(2, 2, SpellRule{ID: w.hidingSpell()}, EffectInvisible, 1, 30, EffectDuration) || !w.invisibleToActor(0, 1) {
+						t.Fatal("visible second victim")
+					}
+				case "wrong player":
+					next.Player = 2
+				case "self":
+					next = Attack(1, 1)
+				}
+				if replacement == "script" {
+					if w.rules.Listens(ruleWeapon) {
+						w.beginWeaponTurn(nil)
+					}
+					w.cmdGroupAttack(ScriptInstant{HasUnit: true, Unit: 3, Group: partyGroup})
+					w.cmdGroupAttack(ScriptInstant{HasUnit: true, Unit: 2, Group: partyGroup})
+				} else {
+					Step(w, []Command{Attack(1, 3), next})
+				}
+			}
+			want, wantKind, present := ordinary.entities[0].RequestedAttackTarget()
+			got, kind, ok := listener.entities[0].RequestedAttackTarget()
+			if ok != present || ok && (got != want || kind != wantKind) {
+				t.Fatal("weapon choice changed the order", second, replacement, got, kind, ok, want, wantKind, present)
+			}
+			if len(asked) != 1 || asked[0].WeaponPhase != "attack" || asked[0].Enemy.ID != 3 || !listener.HandSets(1)[1].Worn {
+				t.Fatal("lost weapon choice", second, replacement, asked)
+			}
+		}
+		for _, manual := range []Command{HandSetOrder(SelfSlot, 1, HandSetTake, 1, 0), Unequip(1, 1), Equip(1, 0, 1)} {
+			w := makeWorld(true)
+			Step(w, []Command{Attack(1, 2), Attack(1, 3), manual})
+			if got, _, ok := w.entities[0].RequestedAttackTarget(); len(asked) != 0 || ok && got == 3 {
+				t.Fatal("manual change deferred a weapon choice", second, manual, asked)
+			}
+		}
+		for _, automatic := range []string{"ranking", "reacquire"} {
+			w := makeWorld(true)
+			answer = 0
+			w.entities[0].HasAttackTarget, w.entities[0].AttackTarget = true, 3
+			w.entities[1].Y, w.entities[1].Domain = 7, DomainAir
+			w.entities[2].X = 12
+			w.beginWeaponTurn(nil)
+			if automatic == "ranking" {
+				w.chooseTarget(0, []int{1}, orderStandGround, targetGroupScore)
+			} else {
+				w.reacquisitionVictim(0)
+			}
+			w.advanceAttack(0, nil)
+			if len(asked) != 1 || asked[0].Enemy.ID != 2 || w.entities[0].HasAttackTarget {
+				t.Fatal("automatic choice kept an unusable order", second, automatic, asked)
+			}
+		}
+		answer = 2
+		onlyIfNeeded = false
 		w := makeWorld(true)
 		Step(w, []Command{Attack(1, 3)})
 		check(w)
@@ -387,14 +576,7 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 			t.Fatal(err)
 		}
 		bind(joined, []EntityID{1})
-		loaded := makeWorld(true)
-		if err := loaded.UnmarshalBinary(form); err != nil {
-			t.Fatal(err)
-		}
-		bind(loaded, []EntityID{1})
-		if err := loaded.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
-			t.Fatal(err)
-		}
+		loaded := reload(w, form)
 		if w.Hash() != joined.Hash() || w.Hash() != loaded.Hash() {
 			t.Fatal("restoring the pending attack", second)
 		}

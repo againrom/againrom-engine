@@ -13,11 +13,24 @@ type HandCombat func(Entity, [EquipSlots]ItemInstance) (CombatBlock, bool)
 func (w *World) SetHandCombat(f HandCombat) { w.handCombat = f }
 
 type weaponTurn struct {
-	orders, skipped []EntityID
+	orders  []EntityID
+	choices map[EntityID]weaponChoice
+}
+
+// A zero entry reserves manual changes. Asked records a call about enemy,
+// and waiting keeps the deferred victim until the next step.
+type weaponChoice struct {
+	asked, waiting  bool
+	enemy, deferred EntityID
+}
+
+func (t *weaponTurn) skipped(id EntityID) bool {
+	_, ok := t.choices[id]
+	return ok
 }
 
 func (w *World) beginWeaponTurn(cmds []Command) {
-	t := &weaponTurn{}
+	t := &weaponTurn{choices: make(map[EntityID]weaponChoice)}
 	for _, c := range cmds {
 		switch c.Kind {
 		case KindAttack:
@@ -29,10 +42,10 @@ func (w *World) beginWeaponTurn(cmds []Command) {
 			}
 		case KindHandSet:
 			if w.MayHandSet(c) {
-				t.skipped = append(t.skipped, c.Entity)
+				t.choices[c.Entity] = weaponChoice{}
 			}
 		case KindEquip, KindUnequip, KindDropWorn:
-			t.skipped = append(t.skipped, c.Entity)
+			t.choices[c.Entity] = weaponChoice{}
 		}
 	}
 	w.weaponTurn = t
@@ -45,7 +58,7 @@ func (w *World) weaponFighter(i int) bool {
 	}
 	e := &w.entities[i]
 	_, ok := w.handRow(e.ID)
-	return ok && !slices.Contains(t.skipped, e.ID) && !slices.Contains(t.orders, e.ID) &&
+	return ok && !t.skipped(e.ID) && !slices.Contains(t.orders, e.ID) &&
 		w.liveMainHero(e) && !skillMage(*e) && !e.OffMap && e.InLife(LifeStanding) &&
 		!w.computerControlledUnit(*e) && !w.PlayerLeft(e.Owner) && w.rom2ActivityMask().actorActive(e)
 }
@@ -112,7 +125,21 @@ func (w *World) heldWeapon(i, ti int) rules.HandSet {
 		Allowed: w.weaponAllowed(i, ti, h[0], r)}
 }
 
+func (w *World) canWaitForWeapon(i, ti int) bool {
+	if w.targetVetoed(i, ti) {
+		for _, o := range w.weaponOptions(i) {
+			if w.weaponAllowed(i, ti, o.item, o.set.Reach) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (w *World) weaponForAttack(i, ti int, queue bool) bool {
+	if c := w.weaponTurn.choices[w.entities[i].ID]; c.waiting && c.deferred == w.entities[ti].ID {
+		return true
+	}
 	if !w.weaponFighter(i) {
 		return false
 	}
@@ -121,22 +148,24 @@ func (w *World) weaponForAttack(i, ti int, queue bool) bool {
 		return false
 	}
 	if !ready {
-		if w.targetVetoed(i, ti) {
-			for _, o := range w.weaponOptions(i) {
-				if w.weaponAllowed(i, ti, o.item, o.set.Reach) {
-					return true
-				}
-			}
-		}
-		return false
+		return w.canWaitForWeapon(i, ti)
 	}
 	w.askWeapon(i, ti, w.weaponOptions(i), "attack")
 	return false
 }
 
 func (w *World) attackVeto(i, ti int, queue bool) bool {
-	if w.weaponTurn != nil && w.weaponForAttack(i, ti, queue) {
-		return false
+	if t := w.weaponTurn; t != nil {
+		if w.weaponForAttack(i, ti, queue) {
+			return false
+		}
+		id, target := w.entities[i].ID, w.entities[ti].ID
+		if c := t.choices[id]; queue && c.asked && c.enemy != target &&
+			w.weaponEnemy(i, ti, &autoChoiceSight{}) && w.canWaitForWeapon(i, ti) {
+			c.waiting, c.deferred = true, target
+			t.choices[id] = c
+			return false
+		}
 	}
 	return w.targetVetoed(i, ti)
 }
@@ -149,7 +178,7 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 	d := w.rules.Decision(ruleWeapon)
 	id := w.entities[i].ID
 	if t := w.weaponTurn; t != nil {
-		t.skipped = append(t.skipped, id)
+		t.choices[id] = weaponChoice{asked: true, enemy: w.entities[ti].ID}
 	}
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), Enemy: ruleUnit(&w.entities[ti]),
 		Distance: int32(w.targetEdgeDistance(w.entities[i], w.entities[ti])), Casting: casting,

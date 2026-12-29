@@ -701,7 +701,7 @@ func (w *World) stepHandRule(r *stepRun) {
 		if w.ruleCalls[ruleWeapon] >= d.Calls {
 			return
 		}
-		if t := w.weaponTurn; t != nil && slices.Contains(t.skipped, id) {
+		if t := w.weaponTurn; t != nil && t.skipped(id) {
 			continue
 		}
 		ordered := r.claimed[id] || slices.ContainsFunc(r.cmds, func(c Command) bool { return c.Entity == id })

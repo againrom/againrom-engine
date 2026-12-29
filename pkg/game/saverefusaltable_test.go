@@ -93,11 +93,66 @@ func (d refusingDisk) CreateTemp(dir, _ string) (hostfile.TempFile, error) {
 	return nil, &fs.PathError{Op: "open", Path: dir, Err: d.err}
 }
 
+type syncQuickPair struct {
+	osNamedSaveFiles
+	save, owner string
+	wrote       bool
+}
+
+func (s *syncQuickPair) Replace(from, to string) error {
+	if err := s.osNamedSaveFiles.Replace(from, to); err != nil {
+		return err
+	}
+	if !s.wrote && sameSaveName(to, s.save) {
+		s.wrote = true
+		if err := os.WriteFile(s.save, []byte("outside save"), 0600); err != nil {
+			return err
+		}
+		return os.WriteFile(s.owner, []byte("outside owner"), 0600)
+	}
+	return nil
+}
+
 // A save the disk does not take leaves the older save whole and no other
 // file, and the player reads why in the language of the game.
 func TestSaveTheDiskRefusesIsToldInTheGamesLanguage(t *testing.T) {
 	ru := words.For("russian")
 	f := &FrontEnd{}
+	t.Run("quick pair changed during publication", func(t *testing.T) {
+		store := SaveStore{Dir: t.TempDir()}
+		raw := quickFixtureRaw(t)
+		if err := writeQuickSave(store, nil, 0, 1, raw, nil); err != nil {
+			t.Fatal(err)
+		}
+		stem := filepath.Join(store.Dir, string(quickSaveBase(0)))
+		pair := syncQuickPair{save: stem + saveExtOf(raw), owner: stem + quickSlots.ownerExt}
+		err := writeQuickSave(store, nil, 0, 2, withSlotLabel(t, raw, "new state"), &pair)
+		var report *hostfile.RestoreReport
+		if !errors.As(err, &report) {
+			t.Fatalf("no rollback report: %v", err)
+		}
+		kept, globErr := filepath.Glob(filepath.Join(store.Dir, namedSaveStage))
+		if globErr != nil || len(kept) != 1 {
+			t.Fatalf("backups %v, %v", kept, globErr)
+		}
+		for path, want := range map[string]string{pair.save: "outside save", pair.owner: "outside owner", kept[0]: string(raw)} {
+			if b, err := os.ReadFile(path); err != nil || string(b) != want {
+				t.Fatalf("wrong bytes at %s: %v", path, err)
+			}
+		}
+		rows := f.saveRows(store, OriginalStore{}, false)
+		if len(rows) != 1 || rows[0].Name != localOriginalSaveToken(filepath.Base(kept[0])) || !strings.HasPrefix(rows[0].Label, "[Recovery]") {
+			t.Fatalf("recovery rows: %+v", rows)
+		}
+		for _, book := range []words.Book{words.For(""), ru} {
+			f.Words.Engine = book
+			got := f.playerSaveError(err).Error()
+			want := fmt.Sprintf(book.Text("save.refused.outside"), pair.save) + ". " + fmt.Sprintf(book.Text("save.earlierfile"), kept[0])
+			if got != want {
+				t.Errorf("rollback message %q for %s and %s", got, pair.save, kept[0])
+			}
+		}
+	})
 	f.Words.Engine = ru
 	for _, tc := range []struct {
 		err  error
