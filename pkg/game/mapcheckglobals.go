@@ -55,6 +55,10 @@ type globalNode struct {
 	Slot      uint32
 }
 
+func plainScriptID(t uint32) bool {
+	return t == mapload.ScriptInt || t == mapload.ScriptConst || t == mapload.ScriptX || t == mapload.ScriptY
+}
+
 // globalNodes is every node of the script that names a global.
 func globalNodes(p scriptprofile.Profile, script alm.Script) []globalNode {
 	var out []globalNode
@@ -65,7 +69,7 @@ func globalNodes(p scriptprofile.Profile, script alm.Script) []globalNode {
 		for i, n := range side.nodes {
 			if scriptprofile.AddressesGlobal(side.condition, n.Opcode) {
 				t := scriptprofile.SlotTypes(p, side.condition, n.Opcode, n.Type)[0]
-				plain := t == mapload.ScriptInt || t == mapload.ScriptConst || t == mapload.ScriptX || t == mapload.ScriptY
+				plain := plainScriptID(t)
 				out = append(out, globalNode{Condition: side.condition, Index: i, ID: int32(n.Value[0]), Node: n.ID, Plain: plain, Slot: t})
 			}
 		}

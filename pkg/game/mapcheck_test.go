@@ -261,7 +261,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "doll-value", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
+	warnings := []string{"owner-slot", "document-copy", "doll-value", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -277,6 +277,19 @@ func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	}
 	if !slices.Equal(errs, gotErrs) || !slices.Equal(warnings, gotWarnings) {
 		t.Fatalf("rule kinds: errors %v warnings %v", gotErrs, gotWarnings)
+	}
+	docs := checkInspector()
+	docs.table.Mods.Documents.Registers = []mod.DocumentRegister{{Mod: "letters", ID: 1, Source: "game"}}
+	node := func(op, id uint32) scriptNode {
+		return scriptNode{opcode: op, id: id, values: []uint32{1, 1}, tags: []uint32{mapload.ScriptInt, mapload.ScriptInt}}
+	}
+	options := cleanOptions()
+	options.Type7Payload = scriptPayloadWithDrop([]scriptNode{node(scriptprofile.AddEntryOp, 33)}, []scriptNode{node(scriptprofile.EntryReadOp, 34)})
+	model := built(t, options, nil, nil)
+	pages := mod.Mission{Mod: "letters"}.HeldPages()
+	rows := ofRule(docs.report(model, "letters", pages, nil), "document-copy")
+	if len(rows) != 2 || rows[0].Error || rows[1].Error || rows[0].Kind != ui.KindAction || rows[1].Kind != ui.KindCondition {
+		t.Fatalf("copy script warnings %+v", rows)
 	}
 	// A rule moves between kinds by its row alone.
 	x := checkInspector()

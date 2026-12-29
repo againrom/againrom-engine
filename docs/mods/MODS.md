@@ -262,8 +262,9 @@ global" under Towns.
 ## Document registers
 
 A mod declares document registers in `data/documents.toml`. A register is
-one folder item with its own name and icon; its entries are its options, in
-file order, each a text or a picture (`docs/story/1901_2000/1941/story.md`).
+one folder item with its own name and icon. It shows its own entries in
+file order or copies the current pages of another folder. Each page holds
+text or a picture (`docs/story/1901_2000/1941/story.md`).
 
 ```toml
 [[register]]
@@ -287,6 +288,37 @@ A register takes an `id` from 1 to 64 within the mod; an entry an `id` from
 of `text` and `picture`. Without `icon` the folder shows the stock documents
 icon. A refusal names the file and the line.
 
+The optional string `source` makes a register a copy. This folder shows
+register 2 of the required mod `other-mod` each time it opens.
+
+```toml
+[[register]]
+id = 3
+name = "docs.letters"
+source = "other-mod:2"
+```
+
+Use `"2"` for register 2 of this mod, even if it comes later in the file.
+Use `"game"` for the game's Valuable Documents. A different mod must be
+in `requires`, directly or through another mod. `load-after` alone does
+not qualify. Launch refuses a disabled requirement as usual. The reader
+refuses any other form, a missing register, a reference to the folder
+itself, a source that is a copy, a mod outside the requirements or an
+`[[entry]]` for a copy.
+
+The panel takes the playing mod's held entries from the live mission and
+a required mod's held entries from the campaign. The source mod supplies
+the text and pictures. An empty source opens no panel. Closing the panel
+counts one **Register opened** for the copy alone. Only a source in the
+playing mod gets **Entry read** for the pages reached. **Add register
+entry** on a copy does nothing and **Entry read** on it always gives 0.
+The map report warns about both. **Give register folder** works as usual.
+
+In a network game each player sees their own Valuable Documents in their
+install language. The game sends the close to all players without entry
+numbers for these pages. A loose network map starts with a fresh town
+and has no mission mod to supply register folders.
+
 Each register adds its folder as an item of the carried table, as a
 treasure of price 0 takes a row (Treasures). The folder is passed, dropped,
 lies on the ground and is picked up as any item; its use opens the documents
@@ -298,6 +330,11 @@ PNG imported into `assets/documents/`; empty for the stock icon), its number,
 the triggers and mission starts that give its folder, its entries (a text in
 the page's language or an imported PNG) each with the triggers and mission
 starts that add it, Add a text entry, Add a picture entry and Remove.
+**Pages from** offers the register's own entries, Valuable Documents
+and every other register with its own entries in this mod or a required
+mod. Remove all entries before choosing a source. Copies hide both Add
+entry buttons. Change each copy's source before removing its source
+register or making that register a copy.
 
 A map's script names a register and an entry by their ids:
 
@@ -327,7 +364,9 @@ save keeps its mission's counts. A town save keeps the campaign's registers (`do
 in the save's mod record); a mission save keeps the live registers and
 the campaign's. A save that holds a folder, or a register's state with no
 folder in the world, is SAVX (Saves under Items); the stock game's Valuable
-Documents stay SAV.
+Documents stay SAV. SAVE keeps a copy's open count with the register.
+After LOAD the panel resolves the source on each opening. The save holds
+no duplicate pages.
 
 ## mod.toml
 

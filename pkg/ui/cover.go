@@ -59,9 +59,7 @@ var coverRows = [coverKinds]coverRow{
 			return true
 		},
 		release: func(f *flow) {
-			if r, ok := f.docSrc.(RegisterSource); ok && f.docRegister != 0 && f.docPanel != nil {
-				r.RegisterClosed(f.docRegister, f.docPanel.seenEntries())
-			}
+			f.docPanel.closeRegister(f.docSrc, f.docRegister)
 			f.docPanel = nil
 			f.setDocUp(false)
 		},

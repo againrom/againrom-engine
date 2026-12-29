@@ -120,6 +120,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-5108; data/globals.toml of the mission's mod",
 		Meaning:   "a script node names a global its mod does not declare: it reads 0 and writes nothing",
 		run:       (*mapCheck).globalUndeclared},
+	{ID: "document-copy", Error: false,
+		Authority: "data/documents.toml of the mission mod",
+		Meaning:   "a copy has no entries to add or mark read",
+		run:       (*mapCheck).documentCopy},
 	{ID: "doll-value", Error: false,
 		Authority: "DIV-6673; pkg/mod/dolls.go DollValue, DollOfValue; data/dolls.toml of the open mod",
 		Meaning:   "a change-doll action names a doll the open mod does not have: such a doll draws no figure",
@@ -313,7 +317,8 @@ type mapCheck struct {
 	// globals is what the global rule reads of a mod's mission; nil skips it.
 	globals *modMapGlobals
 	// dolls are the open mod's dolls the doll rule checks a value against.
-	dolls []mod.Doll
+	dolls   []mod.Doll
+	project *editorWorkspaceState
 	// vars are the map's variables with the workspace beside it, nil for none.
 	vars         *variableNumbers
 	workspace    *editorWorkspaceState
@@ -354,7 +359,7 @@ func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorksp
 	if x.mod != nil {
 		dolls = x.modDollList(w)
 	}
-	return x.reportChecked(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls, nil, m.DialogueFiles, true)
+	return x.reportChecked(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls, w, m.DialogueFiles, true)
 }
 
 // report answers the findings for the map the model holds, a failed check being
@@ -409,7 +414,12 @@ func (x *MapInspector) checkMapWith(model *mapedit.Editor, source, name string, 
 	if err != nil {
 		return nil, &mapStop{Rule: ruleMapDecode, Err: err}
 	}
-	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, vars: numbersOf(model, w), workspace: w, dialogues: dialogues, hasDialogues: hasDialogues}
+	// A packaged mission shares the project but has its own map and dialogues.
+	project := w
+	if hasDialogues {
+		w = nil
+	}
+	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, project: project, vars: numbersOf(model, w), workspace: w, dialogues: dialogues, hasDialogues: hasDialogues}
 	c.script, c.scriptErr = m.Script()
 	c.loot, c.lootErr = m.LinkedLoot()
 	var errs, warnings []ui.InspectionFinding
@@ -655,6 +665,53 @@ func (c *mapCheck) scriptReference() []mapHit {
 			h.Text = c.say("editor.check.ref.missing", c.nodeKind(kind), u.NodeID, u.Opcode, c.x.word("editor.check.ref."+u.Kind.String()), u.Value, tail)
 		}
 		out = append(out, h)
+	}
+	return out
+}
+
+func (c *mapCheck) documentCopy() []mapHit {
+	if c.scriptErr != nil {
+		return nil
+	}
+	var registers []mod.DocumentRegister
+	var out []mapHit
+	for _, side := range []struct {
+		nodes     []alm.ScriptNode
+		op        uint32
+		condition bool
+	}{
+		{c.script.Actions, scriptprofile.AddEntryOp, false},
+		{c.script.Conditions, scriptprofile.EntryReadOp, true},
+	} {
+		for i, n := range side.nodes {
+			if n.Opcode != side.op {
+				continue
+			}
+			slots := scriptprofile.SlotTypes(c.model.Profile(), side.condition, n.Opcode, n.Type)
+			if !plainScriptID(slots[0]) {
+				continue
+			}
+			if registers == nil {
+				if c.x.mod != nil && (c.pages == nil || c.pages.Entry.Mod == "" || c.pages.Entry.Mod == c.x.mod.id) {
+					registers = c.x.modRegisterList(c.project)
+				} else if c.pages != nil && c.x.table != nil {
+					registers = c.x.table.Mods.Documents.Of(c.pages.Entry.Mod)
+				}
+				if len(registers) == 0 {
+					return nil
+				}
+			}
+			id := int32(n.Value[0])
+			if slices.ContainsFunc(registers, func(r mod.DocumentRegister) bool { return r.ID == id && r.Source != "" }) {
+				hit := mapHit{Kind: ui.ScriptNodeKind(side.condition), Index: i}
+				if side.condition {
+					hit.Text = c.say("editor.check.copyread", n.ID, id)
+				} else {
+					hit.Text = c.say("editor.check.copyadd", n.ID, id)
+				}
+				out = append(out, hit)
+			}
+		}
 	}
 	return out
 }

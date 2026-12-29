@@ -66,12 +66,13 @@ func unlined(m mod.Mission) mod.Mission {
 
 // modMapContext is what rows are checked against beside the mod's run.
 type modMapContext struct {
-	base     *mapload.Table
-	source   *Archives
-	language string
-	files    []mod.InstallFile
-	towns    mod.TownData
-	dolls    []mod.Doll
+	base      *mapload.Table
+	source    *Archives
+	language  string
+	files     []mod.InstallFile
+	towns     mod.TownData
+	dolls     []mod.Doll
+	documents mod.DocumentData
 }
 
 // modMapAnswer is what one row answered: opened, its map decoded; checked,
@@ -90,7 +91,8 @@ func (k *modMapChecks) within(c modMapContext) *modMapChecks {
 	}
 	was := k.against
 	if was.base != c.base || was.source != c.source || was.language != c.language ||
-		!equalFiles(was.files, c.files) || !reflect.DeepEqual(was.towns, c.towns) || !reflect.DeepEqual(was.dolls, c.dolls) {
+		!equalFiles(was.files, c.files) || !reflect.DeepEqual(was.towns, c.towns) || !reflect.DeepEqual(was.dolls, c.dolls) ||
+		!reflect.DeepEqual(was.documents, c.documents) {
 		*k = modMapChecks{against: c, files: k.files}
 	}
 	return k

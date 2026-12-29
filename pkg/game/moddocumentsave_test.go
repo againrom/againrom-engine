@@ -13,18 +13,14 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The fixture mod's two registers cross a SAVE and LOAD: a won mission's
-// World holds both folders' registers and a register whose entry stands
-// with no folder in the world; the win hands them to the town, the town
-// SAVE writes them into the mod mark as SAVX and the LOAD gives the town
-// them back; the mission's script program carries the live registers; a
-// town without registers saves SAV.
+// Register 4 is a copy. Only its open count crosses SAVE and LOAD.
 func TestModDocumentRegistersSaveAndLoad(t *testing.T) {
 	const modID = "skill-cap"
 	won := []sim.DocumentRegister{
 		{ID: 1, Code: 0x0e40, Declared: []int32{1, 2}, Held: []int32{1, 2}, Read: []int32{1}, Opened: 2},
 		{ID: 2, Code: 0x0e41, Declared: []int32{1, 2}, Held: []int32{2}},
 		{ID: 3, Code: 0x0e42, Declared: []int32{1}, Held: []int32{1}},
+		{ID: 4, Code: 0x0e43, Opened: 3},
 	}
 	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: 10, Height: 10}, sim.ModeCanonical, sim.Terrain{},
 		[]sim.Entity{{ID: 1, X: 1, Y: 1, HP: 5, MaxHP: 5}}, nil, sim.Relations{}, nil, nil)
@@ -54,6 +50,7 @@ func TestModDocumentRegistersSaveAndLoad(t *testing.T) {
 		{ID: 1, Held: []int32{1, 2}, Read: []int32{1}, Opened: 2},
 		{ID: 2, Held: []int32{2}},
 		{ID: 3, Held: []int32{1}},
+		{ID: 4, Opened: 3},
 	}}
 	if !reflect.DeepEqual(town.registers, want) {
 		t.Fatalf("the town keeps %+v, want %+v", town.registers, want)
@@ -63,7 +60,7 @@ func TestModDocumentRegistersSaveAndLoad(t *testing.T) {
 	for _, c := range []struct {
 		store modRegisterStore
 		ext   string
-	}{{nil, ".sav"}, {want, ".savx"}} {
+	}{{nil, ".sav"}, {want, ".savx"}, {modRegisterStore{modID: {{ID: 4, Opened: 3}}}, ".savx"}} {
 		f := currentTrainingCity(t)
 		if err := f.SetMods(rules.Default(), set, false); err != nil {
 			t.Fatal(err)

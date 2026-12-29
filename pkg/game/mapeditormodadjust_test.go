@@ -211,6 +211,19 @@ func TestModDocumentTextEditsMultilineAndSavesUnchanged(t *testing.T) {
 	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.addtext", ""); err != nil {
 		t.Fatal(err)
 	}
+	const scope = ui.ModDocumentsScope
+	if _, err := s.SetWorkspaceField(scope, "register.0.source", "1"); err == nil {
+		t.Fatal("a register with entries became a copy")
+	}
+	if _, err := s.SetWorkspaceField(scope, ui.DocumentNewKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(scope, "register.1.source", "2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(scope, "register.0.remove", ""); err == nil {
+		t.Fatal("removed the source of a copy")
+	}
 	const body = "First line\nSecond line\n\n  indented line\n"
 	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.entry.0.text", body); err != nil {
 		t.Fatal(err)
@@ -231,6 +244,18 @@ func TestModDocumentTextEditsMultilineAndSavesUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := openInW(t, s, folder)
+	var copied bool
+	for _, field := range reopened.WorkspaceFields(scope) {
+		switch field.Key {
+		case "register.1.source":
+			copied = field.Value == 2 && len(field.Choices) == 3
+		case "register.1.addtext", "register.1.addpicture":
+			t.Fatalf("copy offers %s", field.Key)
+		}
+	}
+	if !copied {
+		t.Fatal("saved copy lost its source")
+	}
 	f, ok := fieldOf(reopened)
 	if !ok || f.TextValue != body {
 		t.Fatalf("saved document text %q, want %q", f.TextValue, body)

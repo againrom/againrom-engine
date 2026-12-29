@@ -265,8 +265,16 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
 	}
 	sh.data.SetOrder(precedence)
-	if !sh.data.Missions.Empty() {
-		sh.data.Missions.Requires = mod.RequiresOf(ordered)
+	if !sh.data.Missions.Empty() || !sh.data.Documents.Empty() {
+		requires := mod.RequiresOf(ordered)
+		if !opt.Authoring {
+			if err := sh.data.Documents.CheckSources(requires); err != nil {
+				return Result{}, err
+			}
+		}
+		if !sh.data.Missions.Empty() {
+			sh.data.Missions.Requires = requires
+		}
 	}
 	if !sh.files.Empty() {
 		sh.files.Order = precedence

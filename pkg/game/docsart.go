@@ -121,13 +121,13 @@ func (s documentSource) Documents() []ui.DocumentPage {
 	return out
 }
 
-// liveRegister is the register id the live mission holds, with the mod
-// declaration of its entries.
-func (s documentSource) liveRegister(register int32) (sim.DocumentRegister, mod.DocumentRegister, bool) {
-	if s.f == nil || s.f.live == nil || s.f.live.world == nil {
-		return sim.DocumentRegister{}, mod.DocumentRegister{}, false
+// liveRegister resolves the opened folder against the playing mod.
+func (s documentSource) liveRegister(register int32) (mod.DocumentRegister, []sim.DocumentRegister, bool) {
+	if s.f == nil || s.f.live == nil || s.f.live.world == nil || s.f.Table == nil {
+		return mod.DocumentRegister{}, nil, false
 	}
-	for _, r := range s.f.live.world.DocumentRegisters() {
+	live := s.f.live.world.DocumentRegisters()
+	for _, r := range live {
 		if r.ID != register {
 			continue
 		}
@@ -136,21 +136,45 @@ func (s documentSource) liveRegister(register int32) (sim.DocumentRegister, mod.
 			break
 		}
 		decl, ok := s.f.Table.Mods.Documents.Register(folder.Mod, register)
-		return r, decl, ok
+		return decl, live, ok
 	}
-	return sim.DocumentRegister{}, mod.DocumentRegister{}, false
+	return mod.DocumentRegister{}, nil, false
 }
 
 // RegisterDocuments is the pages of a mod register's folder: the entries it
 // holds, in the register's order, a text in the install's alphabet or a
 // picture at its natural size. An entry that does not resolve is dropped.
 func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
-	held, decl, ok := s.liveRegister(register)
+	folder, registers, ok := s.liveRegister(register)
 	if !ok {
 		return nil
 	}
+	owner, number, ok := folder.SourceRegister()
+	if !ok {
+		return nil
+	}
+	if number == 0 {
+		return s.Documents()
+	}
+	decl := folder
+	if folder.Source != "" {
+		decl, ok = s.f.Table.Mods.Documents.Register(owner, number)
+		if !ok {
+			return nil
+		}
+		if owner != folder.Mod {
+			registers = s.f.Town.modRegisters()[owner]
+		}
+	}
+	var held []int32
+	for _, r := range registers {
+		if r.ID == number {
+			held = r.Held
+			break
+		}
+	}
 	var out []ui.DocumentPage
-	for _, id := range held.Held {
+	for _, id := range held {
 		e, ok := decl.Entry(id)
 		if !ok {
 			continue
@@ -175,13 +199,20 @@ func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 // RegisterClosed queues the close of a mod register's panel for the next
 // tick: one close of the register, then each entry the player reached.
 func (s documentSource) RegisterClosed(register int32, seen []int32) {
-	if s.f == nil || s.f.live == nil {
+	folder, _, ok := s.liveRegister(register)
+	if !ok {
 		return
 	}
 	mw := s.f.live
 	mw.pending = append(mw.pending, sim.DocumentRead(register, 0))
+	owner, source, ok := folder.SourceRegister()
+	if !ok || source == 0 || owner != folder.Mod {
+		return
+	}
 	for _, e := range seen {
-		mw.pending = append(mw.pending, sim.DocumentRead(register, e))
+		if e != 0 {
+			mw.pending = append(mw.pending, sim.DocumentRead(source, e))
+		}
 	}
 }
 

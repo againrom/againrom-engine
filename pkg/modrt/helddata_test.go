@@ -16,6 +16,74 @@ import (
 	"againrom/pkg/mod"
 )
 
+func TestDocumentRegisterSources(t *testing.T) {
+	const folder = "[[register]]\nid = 1\nname = \"folder\"\n"
+	const target = "[[register]]\nid = 2\nname = \"folder\"\n"
+	const local = "source = \"2\"\n"
+	const foreign = "source = \"base-art:2\"\n"
+	const game = "source = \"game\"\n"
+	const entry = "[[entry]]\nregister = 1\nid = 1\ntext = \"folder\"\n"
+	const direct = "requires = [\"base-art\"]\n"
+	for _, tc := range []struct {
+		name, rows, dependencies, other, refusal string
+	}{
+		{"own", folder + entry, "", target, ""},
+		{"game", folder + game, "", target, ""},
+		{"forward", folder + local + target, "", target, ""},
+		{"direct", folder + foreign, direct, target, ""},
+		{"indirect", folder + foreign, "requires = [\"bridge\"]\n", target, ""},
+		{"empty", folder + "source = \"\"\n", "", target, ":4: source must be"},
+		{"integer", folder + "source = 2\n", "", target, ":4: source must be"},
+		{"bad id", folder + "source = \"other mod:2\"\n", "", target, ":4: invalid source"},
+		{"qualified own", folder + "source = \"copies:2\"\n" + target, "", target, ":4: invalid source"},
+		{"gift", folder + "source = \"2.1\"\n", "", target, ":4: invalid source"},
+		{"range", folder + "source = \"65\"\n", "", target, ":4: invalid source"},
+		{"missing", folder + local, "", target, ":4: source register"},
+		{"self", folder + "source = \"1\"\n", "", target, ":4: register 1 names itself"},
+		{"circle", folder + local + target + "source = \"1\"\n", "", target, ":4: source register \"2\" is itself a copy"},
+		{"chain", folder + local + target + game, "", target, ":4: source register \"2\" is itself a copy"},
+		{"foreign missing", folder + foreign, direct, folder, ":4: source register \"base-art:2\" is not declared"},
+		{"foreign chain", folder + foreign, direct, target + game, ":4: source register \"base-art:2\" is itself a copy"},
+		{"load order only", folder + foreign, "load-after = [\"base-art\"]\n", target, ":4: mod \"copies\" does not require"},
+		{"entry", folder + game + entry, "", target, ":5: register 1 has a source"},
+		{"disabled", folder + foreign, direct, "", `requires "base-art", which is not enabled`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries := makeMods(t, map[string]map[string]string{
+				"base-art": {mod.DocumentsFile: tc.other, mod.StringsFile("en"): "\"folder\" = \"Art\"\n"},
+				"bridge":   {mod.ManifestName: "id = \"bridge\"\ntitle = \"Bridge\"\nversion = \"1.0\"\n" + direct},
+				"copies": {mod.ManifestName: "id = \"copies\"\ntitle = \"Copies\"\nversion = \"1.0\"\n" + tc.dependencies,
+					mod.DocumentsFile: tc.rows, mod.StringsFile("en"): "\"folder\" = \"Folder\"\n"},
+			})
+			if tc.other == "" {
+				entries = slices.DeleteFunc(entries, func(e mod.Entry) bool { return e.Manifest.ID != "copies" })
+			}
+			got, err := Load(entries, "rom1-en", nil, Options{})
+			if tc.refusal != "" {
+				want := tc.refusal
+				if strings.HasPrefix(want, ":") {
+					want = mod.DocumentsFile + want
+				}
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("got %v, want %s", err, tc.refusal)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := mod.Data{Documents: mod.DocumentData{Registers: got.Documents.Of("copies")}}
+			kind, _ := mod.WrittenKind(mod.DocumentsFile)
+			for _, before := range []string{"", tc.rows} {
+				written, err := kind.Write(mod.DocumentsFile, []byte(before), d)
+				if err != nil || string(written) != tc.rows {
+					t.Fatalf("wrote %q (%v), want %q", written, err, tc.rows)
+				}
+			}
+		})
+	}
+}
+
 func TestHeldDataLoadsWithoutScriptAndMarksState(t *testing.T) {
 	entries := makeMods(t, map[string]map[string]string{"held": {
 		mod.ItemsFile: "[[change]]\nitem = \"Iron Pike\"\nprice = 17\n",

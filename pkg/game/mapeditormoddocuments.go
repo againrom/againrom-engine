@@ -34,22 +34,97 @@ var documentsRows = pageRows{files: heldFiles(documentFiles()...), save: "editor
 					file: func(at *registerAt) (pageImport, error) {
 						return importDocument(at, "", func(at *registerAt, rel string) error { at.r.Icon = rel; return nil })
 					}},
+				{key: "source", show: showDocumentSource, set: setDocumentSource},
 				{key: "users", show: func(at *registerAt) shown { return at.documentUse(at.r.ID, 0) }},
 				under(0, func(r *mod.DocumentRegister) *[]mod.DocumentEntry { return &r.Entries }, entryRecords),
-				{key: "addtext", show: (*registerAt).action, set: func(at *registerAt) error {
+				{key: "addtext", when: hasOwnEntries, show: (*registerAt).action, set: func(at *registerAt) error {
 					t, lang := at.x.word("editor.documents.newtext"), at.x.pageLanguage()
 					return addEntry(at, func() mod.DocumentEntry {
 						return mod.DocumentEntry{TextKey: newModText(at.d.Strings, "docs.entry", map[string]string{locale.Fallback: t, lang: t})}
 					})
 				}},
-				{key: "addpicture", show: func(at *registerAt) shown { return at.picks("png") }, refusal: "editor.documents.err.nopath", file: func(at *registerAt) (pageImport, error) {
+				{key: "addpicture", when: hasOwnEntries, show: func(at *registerAt) shown { return at.picks("png") }, refusal: "editor.documents.err.nopath", file: func(at *registerAt) (pageImport, error) {
 					return importDocument(at, fmt.Sprintf("-entry%d", documentEntryID(*at.r)), func(at *registerAt, rel string) error {
 						return addEntry(at, func() mod.DocumentEntry { return mod.DocumentEntry{Picture: rel} })
 					})
 				}},
-				{key: "remove", show: (*registerAt).action, set: removeRecord[mod.DocumentRegister]},
+				{key: "remove", show: (*registerAt).action, set: func(at *registerAt) error {
+					if err := checkDocumentUsers(at); err != nil {
+						return err
+					}
+					return removeRecord(at)
+				}},
 			}},
 	}}
+
+func hasOwnEntries(r *mod.DocumentRegister) bool { return r.Source == "" }
+
+func checkDocumentUsers(at *registerAt) error {
+	for _, r := range at.d.Documents.Registers {
+		if owner, id, ok := r.SourceRegister(); ok && r.Source != "" && owner == at.r.Mod && id == at.r.ID {
+			return wordErr("editor.documents.err.copied", r.ID)
+		}
+	}
+	return nil
+}
+
+func documentSources(at *registerAt) ([]string, []ui.InspectionChoice) {
+	x := at.x
+	keys := []string{"", "game"}
+	choices := []ui.InspectionChoice{x.wordChoice(0, "editor.documents.own"), x.wordChoice(1, "editor.documents.game")}
+	add := func(r mod.DocumentRegister, prefix string) {
+		name := r.Name
+		if prefix == "" {
+			if local := at.text(r.NameKey); local != "" {
+				name = local
+			}
+		}
+		choices = append(choices, x.textChoice(int64(len(keys)), fmt.Sprintf("%s%s (%d)", prefix, name, r.ID)))
+		keys = append(keys, fmt.Sprintf("%s%d", prefix, r.ID))
+	}
+	for _, r := range at.d.Documents.Registers {
+		if r.ID != at.r.ID && r.Source == "" {
+			add(r, "")
+		}
+	}
+	if x.mod != nil && x.mod.loaded != nil {
+		loaded := x.mod.loaded
+		required := mod.RequiresOf(loaded.Ordered)
+		for _, r := range loaded.Documents.Registers {
+			if r.Source == "" && required.After(x.mod.id, r.Mod) {
+				add(r, r.Mod+":")
+			}
+		}
+	}
+	return keys, choices
+}
+
+func showDocumentSource(at *registerAt) shown {
+	keys, choices := documentSources(at)
+	n := slices.Index(keys, at.r.Source)
+	if n < 0 {
+		choices = append(choices, at.x.textChoice(-1, at.r.Source))
+	}
+	return at.choice(int64(n), choices...)
+}
+
+func setDocumentSource(at *registerAt) error {
+	keys, _ := documentSources(at)
+	n, err := at.whole(0, len(keys)-1, at.gone)
+	if err != nil {
+		return err
+	}
+	if n != 0 {
+		if len(at.r.Entries) != 0 {
+			return wordErr("editor.documents.err.entries")
+		}
+		if err := checkDocumentUsers(at); err != nil {
+			return err
+		}
+	}
+	at.r.Source = keys[n]
+	return nil
+}
 
 // entryRecords are a register's entries: the text or the picture of each,
 // the places that add it and its removal.

@@ -2,6 +2,7 @@ package mod
 
 import (
 	"strconv"
+	"strings"
 
 	"againrom/pkg/locale"
 )
@@ -30,6 +31,8 @@ type DocumentRegister struct {
 	ID             int32
 	NameKey, Name  string
 	Icon           string
+	Source         string
+	SourceLine     int
 	IconBytes      []byte
 	Entries        []DocumentEntry
 }
@@ -135,6 +138,7 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 			p.raw("id", id)
 			p.some("name", t.NameKey)
 			p.some("icon", t.Icon)
+			p.some("source", t.Source)
 			return sourceRow{table: "register", identity: id}
 		}
 		n := strconv.Itoa(int(t.entry.ID))
@@ -147,7 +151,7 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 }
 
 // ParseDocuments reads data/documents.toml of the mod id at dir: [[register]]
-// tables (id, name, icon) and [[entry]] tables (register, id, and text or
+// tables (id, name, icon, source) and [[entry]] tables (register, id, and text or
 // picture). name and text are text keys of the mod's strings; icon and
 // picture are PNG files of the mod. A refusal names the file and the line.
 func ParseDocuments(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (DocumentData, error) {
@@ -205,13 +209,13 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 					return DocumentData{}, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 				}
 				ints[p.key] = p.val.num
-			case "name", "icon", "text", "picture":
+			case "name", "icon", "source", "text", "picture":
 				if p.val.kind != tomlString || p.val.str == "" {
 					return DocumentData{}, bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
 				}
 				strs[p.key] = p.val.str
 			default:
-				return DocumentData{}, bad(p.line, "doc.unknownkeykeysid", "unknown key %q (keys: id, name, icon in [[register]]; register, id, text, picture in [[entry]])", p.key)
+				return DocumentData{}, bad(p.line, "doc.unknownkeykeysid", "unknown key %q (keys: id, name, icon, source in [[register]]; register, id, text, picture in [[entry]])", p.key)
 			}
 		}
 		if t.name == "register" {
@@ -232,6 +236,7 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 				return DocumentData{}, bad(t.line, "doc.registerhasnoname", "[[register]] has no name")
 			}
 			reg := DocumentRegister{Mod: id, File: file, Dir: dir, Line: t.line, ID: int32(n), NameKey: key, Icon: strs["icon"]}
+			reg.Source, reg.SourceLine = strs["source"], lines["source"]
 			if reg.Name, err = shown(lines["name"], key); err != nil {
 				return DocumentData{}, err
 			}
@@ -244,7 +249,7 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 			out.Registers = append(out.Registers, reg)
 			continue
 		}
-		for _, k := range []string{"name", "icon"} {
+		for _, k := range []string{"name", "icon", "source"} {
 			if _, ok := lines[k]; ok {
 				return DocumentData{}, bad(lines[k], "doc.isakeyof2", "%s is a key of [[register]], not of [[entry]]", k)
 			}
@@ -255,6 +260,9 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 			return DocumentData{}, bad(t.line, "doc.entrynamesnoregister", "[[entry]] names no register declared above it")
 		}
 		reg := &out.Registers[i]
+		if reg.Source != "" {
+			return DocumentData{}, bad(t.line, "doc.copyentry", "register %d has a source and cannot have entries", reg.ID)
+		}
 		n, ok := ints["id"]
 		if !ok || n < 1 || n > MaxDocumentEntries {
 			return DocumentData{}, bad(t.line, "doc.entrytakesanid", "[[entry]] takes an id from 1 to %d", MaxDocumentEntries)
@@ -277,5 +285,67 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		}
 		reg.Entries = append(reg.Entries, e)
 	}
+	if err := out.CheckSources(nil); err != nil {
+		return DocumentData{}, err
+	}
 	return out, nil
+}
+
+// SourceRegister resolves a folder to its owner and register. Zero means game.
+func (r DocumentRegister) SourceRegister() (string, int32, bool) {
+	switch r.Source {
+	case "":
+		return r.Mod, r.ID, true
+	case "game":
+		return "", 0, true
+	}
+	owner, number, qualified := strings.Cut(r.Source, ":")
+	if !qualified {
+		owner, number = r.Mod, r.Source
+	} else if !ValidID(owner) || owner == r.Mod {
+		return "", 0, false
+	}
+	id, entry, ok := DocumentGift(number)
+	return owner, id, ok && entry == 0
+}
+
+// CheckSources checks local references at parse time and qualified ones
+// once the launch supplies the requires edges.
+func (d DocumentData) CheckSources(requires Precedence) error {
+	for _, r := range d.Registers {
+		if r.Source == "" || r.Source == "game" {
+			continue
+		}
+		owner, id, ok := r.SourceRegister()
+		if !ok {
+			return badAt(r.File, r.SourceLine, "doc.source", "invalid source %q, expected game, a register number or mod-id:number", r.Source)
+		}
+		if owner == r.Mod {
+			if requires != nil {
+				continue
+			}
+			if id == r.ID {
+				return badAt(r.File, r.SourceLine, "doc.self", "register %d names itself as source", id)
+			}
+		} else if requires == nil {
+			continue
+		}
+		refusal := func(key, message string, args ...any) error {
+			if owner == r.Mod {
+				return badAt(r.File, r.SourceLine, key, message, args...)
+			}
+			return refuseSource(Source{Mod: r.Mod, File: r.File, Line: r.SourceLine}, key, message, args...)
+		}
+		if owner != r.Mod && !requires.After(r.Mod, owner) {
+			return refusal("doc.requires", "mod %q does not require source mod %q", r.Mod, owner)
+		}
+		target, found := d.Register(owner, id)
+		if !found {
+			return refusal("doc.absent", "source register %q is not declared", r.Source)
+		}
+		if target.Source != "" {
+			return refusal("doc.chain", "source register %q is itself a copy", r.Source)
+		}
+	}
+	return nil
 }

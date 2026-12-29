@@ -357,7 +357,18 @@ func HeadlessRegisterClose(src DocumentSource, register int32) []int32 {
 	if len(pages) == 0 {
 		return nil
 	}
-	return newDocumentPanel(nil, nil, pages).seenEntries()
+	return newDocumentPanel(nil, nil, pages).closeRegister(src, register)
+}
+
+func (p *documentPanel) closeRegister(src DocumentSource, register int32) []int32 {
+	if p == nil || register == 0 {
+		return nil
+	}
+	seen := p.seenEntries()
+	if r, ok := src.(RegisterSource); ok {
+		r.RegisterClosed(register, seen)
+	}
+	return seen
 }
 
 // seenEntries is the entries of the pages the player reached, in page order.
