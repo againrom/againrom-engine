@@ -223,10 +223,20 @@ func (t *Town) handedHere(b TownBuilding, npc, m int) bool {
 	if !t.manyTowns() {
 		return true
 	}
-	if r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m); ok && t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
-		return r.Town == t.townID()
+	if id := t.addedHandoutTown(b, npc, m); id != 0 {
+		return id == t.townID()
 	}
 	return t.offeredHere(m)
+}
+
+func (t *Town) addedHandoutTown(b TownBuilding, npc, m int) int {
+	if t == nil || t.camp.Towns == nil || len(t.camp.Towns.addedOffers) == 0 {
+		return 0
+	}
+	if r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m); ok && t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
+		return r.Town
+	}
+	return 0
 }
 
 // currentTowns is the first game's town record in the SAV's session leaf:

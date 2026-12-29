@@ -142,19 +142,29 @@ func (s *mapInspectionEdits) characterChoices(cur int) []ui.InspectionChoice {
 	return out
 }
 
+// firstTalkNPC is the first character of the catalog with a positive record
+// number, the visitor a row changed to a tavern row is given until another
+// is picked; 0 when the catalog holds none.
+func (s *mapInspectionEdits) firstTalkNPC() int {
+	for _, c := range s.characterChoices(0) {
+		if c.Value > 0 {
+			return int(c.Value)
+		}
+	}
+	return 0
+}
+
 // talkPath is the install path of the text row r speaks.
 func talkPath(r town.OfferRow) (string, bool) {
 	return tavernTalkTextPath(r.NPC, r.Topic, r.Chapter())
 }
 
 func (s *mapInspectionEdits) talkAddress(r town.OfferRow) (path, section string, ok bool) {
+	if b, held := offerBuildings[r.Place]; held {
+		path, ok = TownBuildingTextPath(b, r.Topic)
+		return path, "", ok
+	}
 	if r.Place != "" {
-		for building, place := range offerPlaces {
-			if r.Place == place {
-				path, ok = TownBuildingTextPath(building, r.Topic)
-				return path, "", ok
-			}
-		}
 		return "", "", false
 	}
 	if offerRowOf(s.townsBook().offerTable()).Topics {
@@ -210,7 +220,7 @@ func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town
 		if !available {
 			return refused
 		}
-		part := mod.EditTalkText(talkPart(src, section), r.NPC, value)
+		part := mod.EditTalkText(talkPart(src, section), offerFace(r), value)
 		if section != "" {
 			full, err := withTextSection(string(src), section, string(part))
 			if err != nil {

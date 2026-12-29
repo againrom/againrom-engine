@@ -23,7 +23,7 @@ import (
 // session's town take the merged catalog; a catalog of chapter towns needs
 // the campaign's scenario, which a catalog of bank towns does not read. The
 // overrides name every field a later mod sets over an earlier one.
-func (f *FrontEnd) setModTowns(d mod.TownData) ([]mod.Override, error) {
+func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override, error) {
 	profile := f.Archives.Base.Profile
 	base := townBookOf(profile)
 	c, scenario := f.Campaign.Value(), f.Campaign.Err()
@@ -60,6 +60,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData) ([]mod.Override, error) {
 		return shown, nil
 	}
 	in := modTownInstall{
+		Warn: warn,
 		Entry: func(key string) bool {
 			_, err := f.Archives.Containers.ReadFile(key)
 			return !errors.Is(err, fs.ErrNotExist)
@@ -392,6 +393,7 @@ func (s modTownArtSource) ReadFile(key string) ([]byte, error) {
 // names. A nil function skips its check: the install has no such archive, or
 // the caller is a test over a bare filesystem.
 type modTownInstall struct {
+	Warn func(error)
 	// Entry reports whether the install holds an art address.
 	Entry func(key string) bool
 	// Track reports whether the install's music names a track.

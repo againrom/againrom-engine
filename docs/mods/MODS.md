@@ -5344,8 +5344,16 @@ the mission. The building hands out its first row that shows.
 
 A table with only its key adds the row. To move a hand-out, switch the
 install's row off and add another. The refusals are the tavern row's, without
-the NPC record and the talk text: the building speaks the install's text of
-the mission.
+the NPC record and the talk text. The shop speaks
+`main/text/shop/npc31m<N>.txt` and the school
+`main/text/training/npc34m<N>.txt`, N the mission handed out; for a mission
+the install has no text for in that building, the mod carries the file under
+`files/` (for example `files/common/main/text/training/npc34m31.txt`). Without it
+the building says nothing and the line is never handed out. The mod check
+warns about the line and names the missing file. On a row a mod adds,
+a part with no speaker uses the keeper's face, NPC record 31 in the shop
+and 34 in the school. Changing an existing row's conditions leaves its
+portrait rules unchanged.
 A shop or school row is also refused when its building would hand out the
 same mission twice in one chapter of the same town, as a `from` row would
 over a row of a later chapter.
@@ -5377,7 +5385,8 @@ mission = 31
 off     = true
 
 # The school hands it out instead, from chapter 30 on; it is not offered
-# while mission 31 is taken.
+# while mission 31 is taken. files/common/main/text/training/npc34m31.txt
+# holds its talk text.
 [[school]]
 town    = 1
 from    = 30

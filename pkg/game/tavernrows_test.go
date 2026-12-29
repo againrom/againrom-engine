@@ -165,6 +165,8 @@ func TestTavernLayerRefusals(t *testing.T) {
 			`mod "m": data/towns.toml:1: town catalog rom1: tavern row town 1 chapter 30 npc 41: once is stated on a row without a talk`},
 		{"no npc record", "[[tavern]]\ntown = 1\nchapter = 30\nnpc = 41\nmission = 0\n", []string{"main/text/inn/npc/npc41m30.txt"}, []int32{22, 90},
 			"tavern row town 1 chapter 30 npc 41: npc 41 is not a record of the install's NPC table"},
+		{"npc zero", "[[tavern]]\ntown = 1\nchapter = 30\nnpc = 0\nmission = 0\n", []string{"main/text/inn/npc/npc00m30.txt"}, []int32{22, 90},
+			"tavern row town 1 chapter 30 npc 0: npc 0 is not a record of the install's NPC table"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()

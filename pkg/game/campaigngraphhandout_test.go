@@ -19,7 +19,8 @@ import (
 // of the rows the hand-out tests add.
 var handoutTalks = []string{"main/text/inn/npc/npc05m30.txt", "main/text/inn/npc/npc06m30.txt",
 	"main/text/inn/npc/npc07m40.txt", "main/text/inn/npc/npc05m31.txt", "main/text/inn/npc/npc08m32.txt",
-	"main/text/inn/npc/npc05m32.txt", "main/text/inn/npc/npc00m30.txt"}
+	"main/text/inn/npc/npc05m32.txt", "main/text/inn/npc/npc00m30.txt",
+	"main/text/inn/npc/npc22m30.txt", "main/text/inn/npc/npc22m31.txt", "main/text/inn/npc/npc22m32.txt"}
 
 // handoutEditFixture is the graph registry's install with a mod holding
 // mission 10's row and map, towns when it is not empty and each of files,
@@ -283,7 +284,7 @@ func TestCampaignGraphHandoutPlaceChangeOfAModRow(t *testing.T) {
 			e, s, dir := handoutEditFixture(t, entry, placeSource)
 			for _, edit := range []handoutEdit{
 				{"row school 1 40 0 30", "building", "0"},
-				{"row tavern 1 40 0", "npc", "5"},
+				{"row tavern 1 40 22", "npc", "5"},
 				{"row shop 1 40 0 31", "building", "2"},
 				{"row tavern 1 40 8", "building", "1"},
 			} {
@@ -315,6 +316,85 @@ func TestCampaignGraphHandoutPlaceChangeOfAModRow(t *testing.T) {
 			}
 		})
 	}
+	t.Run("two rows to the tavern", func(t *testing.T) {
+		const twoSource = `[[tavern]]
+town = 1
+chapter = 40
+npc = 22
+mission = 32
+
+[[shop]]
+town = 1
+chapter = 40
+mission = 31
+
+[[school]]
+town = 1
+chapter = 40
+mission = 30
+`
+		for _, entry := range []string{"english", "russian"} {
+			t.Run(entry, func(t *testing.T) {
+				e, s, dir := handoutEditFixture(t, entry, twoSource)
+				for _, edit := range []handoutEdit{
+					{"row shop 1 40 0 31", "building", "0"},
+					{"row school 1 40 0 30", "building", "0"},
+				} {
+					clickPick(t, e, s, edit.pick)
+					if err := graphField(t, e, edit.key, edit.value); err != nil {
+						t.Fatalf("%v: %v", edit, err)
+					}
+				}
+				rows, _, err := s.handoutRows(s.workspace)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := map[int]int{}
+				for _, r := range rows {
+					if r.Place == "" && r.NPC == 22 && r.Town == 1 && r.Chapter() == 40 {
+						got[r.Topic] = r.Order
+					}
+				}
+				if len(got) != 3 || got[32] != 0 || got[31] != 1 || got[30] != 2 {
+					t.Fatalf("tavern rows of npc 22 in chapter 40: %v, want missions 32, 31 and 30 at orders 0, 1 and 2", got)
+				}
+				page := graphLines(s.CampaignGraph())
+				if err := e.Key("saveas"); err != nil {
+					t.Fatal(err)
+				}
+				if got := reopenedGraph(t, dir); !slices.Equal(page, got) {
+					t.Fatalf("the reopened graph differs:\n%q\nwant\n%q", got, page)
+				}
+			})
+		}
+	})
+	t.Run("tavern to tavern leaves the rows", func(t *testing.T) {
+		for _, c := range []struct {
+			name, towns, pick string
+		}{
+			{"mod row", "[[tavern]]\ntown = 1\nchapter = 40\nnpc = 8\nmission = 32\n", "row tavern 1 40 8"},
+			{"install row", "", "row tavern 1 40 7"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				for _, entry := range []string{"english", "russian"} {
+					t.Run(entry, func(t *testing.T) {
+						e, s, dir := handoutEditFixture(t, entry, c.towns)
+						clickPick(t, e, s, c.pick)
+						before, steps, files := workspaceBytes(s.workspace), len(s.undoWorkspace), tree(t, dir)
+						if err := graphField(t, e, "building", "0"); err != nil {
+							t.Fatalf("building tavern on a tavern row: %v", err)
+						}
+						if after := workspaceBytes(s.workspace); !bytes.Equal(before, after) || len(s.undoWorkspace) != steps {
+							t.Fatalf("choosing the tavern on a tavern row changed the draft or took %d steps", len(s.undoWorkspace)-steps)
+						}
+						if !reflect.DeepEqual(files, tree(t, dir)) {
+							t.Fatal("choosing the tavern on a tavern row wrote a file")
+						}
+					})
+				}
+			})
+		}
+	})
 }
 
 // A field the check refuses is refused at the edit with the check's words,

@@ -110,7 +110,7 @@ func (f modTalkFolder) SetTalkReply(t ui.DialogueTalkReply, key, value string) (
 		}
 		row.State(town.FormWhen, append(row.Stated(town.FormWhen), c)...)
 	case "when":
-		if row, err = s.editHandout(s.workspace, row, town.OfferKey{}, "when."+rest, value); err != nil {
+		if row, err = s.editHandout(s.workspace, row, town.OfferKey{}, nil, "when."+rest, value); err != nil {
 			return t, err
 		}
 	case "addset":

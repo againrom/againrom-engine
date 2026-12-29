@@ -1010,6 +1010,15 @@ var (
 // speaks.
 var townBuildingTalkSource = map[TownBuilding]*textSource{TownShop: shopTalkTextSource, TownSchool: schoolTalkTextSource}
 
+// townBuildingFace is the NPC record that speaks a building's own line: the
+// shop's merchant 31 and the school's teacher 34, as the install's shop and
+// training texts name them.
+var townBuildingFace = map[TownBuilding]int{TownShop: 31, TownSchool: 34}
+
+// buildingFace is the NPC record that speaks for building b, 0 for the
+// tavern and the gate, whose line names its speaker.
+func buildingFace(b TownBuilding) int { return townBuildingFace[b] }
+
 // textAddress is one file of a row: its address, or the bytes a held row
 // holds. A numbered row refuses a number that is not positive.
 type textAddress struct {

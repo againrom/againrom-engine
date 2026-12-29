@@ -42,6 +42,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Saving a mod without a game installed leaves files unchanged when only another program edited them.
 - [BASE] The second game editor now keeps unsaved maps and messages every five minutes and after a crash.
 - [BASE] The editor sees a new file or folder in a mod as soon as it is saved.
+- [ROM1] A shop or school hand-out added by a mod now loads on a real install and its mission is given and reported. If the added line names no speaker, it shows the keeper's face. The mod check warns if the talk file is missing. Before, the whole mod was refused for a missing NPC record 0.
 
 ## 0.183.0
 

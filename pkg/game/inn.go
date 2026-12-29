@@ -907,7 +907,13 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 		t.resetTownSpeech()
 	}
 	t.route, t.standIn = req.route, req.standIn
-	read := t.openTalk(t, payload, wasOpen)
+	standFace := 0
+	if req.building != TownTavern && t.sess != nil {
+		if home := t.sess.Town; home.addedHandoutTown(req.building, 0, req.offer.Mission) == home.townID() {
+			standFace = buildingFace(req.building)
+		}
+	}
+	read := t.openTalk(t, payload, wasOpen, standFace)
 	if t.route != nil {
 		var take func()
 		if waits {

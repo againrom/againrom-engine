@@ -249,12 +249,21 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 	if got := c.innOptions(); !reflect.DeepEqual(got[:3], want) {
 		t.Fatalf("slot 533 set: %+v", got)
 	}
+	dgoods := t.TempDir()
+	writeInnMod(t, dgoods, "goods", "[[shop]]\nthings = [\"stormcaller\"]\n")
+	goods := runTownModsFor(t, "rom2-en", dgoods, "goods")
+	// The second game's NPC table holds no record 0: a shop goods row
+	// names no NPC and passes the check.
+	if _, _, err := layerTownBook(townBooks["rom2"], goods.Towns, Campaign{}, nil, nil, modTownInstall{NPC: func(npc int) bool { return npc != 0 }}); err != nil {
+		t.Fatalf("the second game's shop goods row: %v", err)
+	}
 	for _, bad := range []struct{ base, towns, want string }{
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\nzero = [1024]\n", "data/towns.toml:1: inn row topic 40 npc 22: bank slot 1024 is outside the bank"},
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\nkind = 1\n", "kind 1 is neither a talk"},
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\ntown = 9\n", "town 9 is not a town of the catalog"},
 		{"rom2-en", "[[town]]\nid = 2\nname = \"East\"\n", "catalog rom2 takes [[inn]] offer rows only"},
 		{"rom2-en", "[[tavern]]\ntown = 2\nchapter = 30\nnpc = 22\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[tavern]] ones"},
+		{"rom2-en", "[[shop]]\ntown = 2\nchapter = 30\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[shop]] ones"},
 	} {
 		d := t.TempDir()
 		writeInnMod(t, d, "bad", bad.towns)

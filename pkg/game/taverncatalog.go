@@ -57,8 +57,21 @@ func (c Campaign) chapterOffers(n int, audience *offerAudience) []innOffer {
 	return innOffers(rows, at)
 }
 
-// offerPlaces are the row places of the three buildings.
-var offerPlaces = map[TownBuilding]string{TownTavern: "", TownShop: town.PlaceShop, TownSchool: town.PlaceSchool}
+// offerPlaces are the row places of the three buildings and offerBuildings
+// their inverse.
+var (
+	offerPlaces    = map[TownBuilding]string{TownTavern: "", TownShop: town.PlaceShop, TownSchool: town.PlaceSchool}
+	offerBuildings = map[string]TownBuilding{town.PlaceShop: TownShop, town.PlaceSchool: TownSchool}
+)
+
+// offerFace is the NPC record that speaks for row r: its own record, else
+// the face of the shop or school whose line it is.
+func offerFace(r town.OfferRow) int {
+	if b, ok := offerBuildings[r.Place]; ok {
+		return buildingFace(b)
+	}
+	return r.NPC
+}
 
 // chapterRow is the catalog row behind an element of building b's list in
 // chapter n: the tavern's by its NPC record, a shop's or a school's by its
@@ -66,6 +79,9 @@ var offerPlaces = map[TownBuilding]string{TownTavern: "", TownShop: town.PlaceSh
 func (t *Town) chapterRow(n int, b TownBuilding, npc, mission int) (town.OfferRow, bool) {
 	rows, _ := t.camp.Towns.tavernRows()
 	return chapterRowIn(rows, n, b, npc, mission, func(next, held town.OfferRow) bool {
+		if b != TownTavern {
+			return next.Town == t.townID()
+		}
 		return t.shows(next) && (next.Order < held.Order || !t.shows(held))
 	})
 }
@@ -82,8 +98,8 @@ func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int,
 			continue
 		}
 		if b != TownTavern {
-			if r.Topic == mission {
-				return r, true
+			if r.Topic == mission && (!found || prefer(r, chosen)) {
+				chosen, found = r, true
 			}
 			continue
 		}
@@ -360,7 +376,9 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 			return bad("town %d does not offer mission %d", r.Town, r.Topic)
 		}
 	}
-	if rules.npc != nil && !rules.npc(r.NPC) {
+	// A shop or school row names no NPC record: its building's own face
+	// speaks there.
+	if rules.npc != nil && r.Place == "" && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
 	when := slices.Clone(r.When)
@@ -498,8 +516,19 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	book.dialogues, book.member = d.Dialogues, rules.member
 	book.addedOffers = map[town.OfferKey]bool{}
 	for _, r := range l.Records {
-		if _, ok := layer0[key(r)]; !ok {
-			book.addedOffers[key(r)] = true
+		k := key(r)
+		if prior, ok := layer0[k]; !ok {
+			book.addedOffers[k] = true
+		} else if prior.Equal(r) {
+			continue
+		}
+		b, ok := offerBuildings[r.Place]
+		if !ok || r.Kind != town.OfferMission || in.Warn == nil || in.Text == nil {
+			continue
+		}
+		if path, ok := TownBuildingTextPath(b, r.Topic); ok && !in.Text(path) {
+			err := l.Named[k].Errorf("%s mission %d is missing %s. The line is never handed out.", r.Place, r.Topic, path)
+			in.Warn(mod.Refuse("editor.mod.warn.handout", err, r.Place, r.Topic, path))
 		}
 	}
 	return l.Overrides, nil

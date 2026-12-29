@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,9 +11,11 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/synth"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mod"
 	"againrom/pkg/random"
+	"againrom/pkg/ui"
 )
 
 // The install's tavern names each NPC record once per chapter, so a row's
@@ -315,5 +318,157 @@ func TestReleaseTavernModTownRows(t *testing.T) {
 	}
 	if err := tavernReload(t, townModFront(t, mods, "east-town"), raw); !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "east-tavern") {
 		t.Fatalf("LOAD without east-tavern: %v, want a mod-mark refusal naming it", err)
+	}
+}
+
+// shopRowModFront is the lawful install under the mod id of dir, its install
+// files, rules, missions and towns applied through the launch's own steps.
+func shopRowModFront(t *testing.T, dir, id string) *FrontEnd {
+	t.Helper()
+	root := os.Getenv("AGAINROM_ASSETS")
+	res := runTownModsFor(t, BaseID(InspectInstall(root)), dir, id)
+	f, err := NewModFrontEnd(root, res.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupFrontAudio(t, f)
+	f.SetDeterministicFrames(true)
+	if err := f.SetMods(res.Rules, res.Set, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.SetModData(res.Data); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// writeShopRowMod writes the mod id under dir: a shop and a school hand-out of
+// chapter 30, each giving a mission the mod adds with a report, and the shop's
+// and the school's own talk texts naming no speaker.
+func writeShopRowMod(t *testing.T, dir, id string) {
+	t.Helper()
+	manifest := fmt.Sprintf("id = %q\ntitle = %q\nversion = \"1.0\"\napi = 1\napplies-to = [\"rom1\"]\nentry = \"main.star\"\n", id, id)
+	files := map[string]string{
+		"mod.toml":  manifest,
+		"main.star": "def init(game, settings):\n    game.data.add(\"data/missions.toml\")\n    game.data.add(\"data/towns.toml\")\n",
+		"data/missions.toml": "[[mission]]\nkind = \"campaign\"\nkey = \"shopjob\"\nnumber = 35\nmap = \"maps/shopjob.alm\"\nreport = \"debrief\"\n\n" +
+			"[[mission]]\nkind = \"campaign\"\nkey = \"schooljob\"\nnumber = 45\nmap = \"maps/schooljob.alm\"\nreport = \"debrief\"\n",
+		"data/towns.toml": "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n\n" +
+			"[[shop]]\ntown = 1\nchapter = 30\nmission = 35\n\n" +
+			"[[school]]\ntown = 1\nchapter = 30\nmission = 45\n",
+		"files/common/main/text/shop/npc31m35.txt":     "<part=1>\nThe merchant has a job.\n",
+		"files/common/main/text/training/npc34m45.txt": "<part=1>\nThe trainer has a job.\n",
+		"maps/shopjob.dialogs/debrief.toml": "[[node]]\nid = 1\nen = \"The shop job is done.\"\nnext = 2\n\n" +
+			"[[node]]\nid = 2\nen = \"Take this purse.\"\n",
+		"maps/schooljob.dialogs/debrief.toml": "[[node]]\nid = 1\nen = \"The school job is done.\"\nnext = 2\n\n" +
+			"[[node]]\nid = 2\nen = \"Take this purse.\"\n",
+	}
+	for rel, body := range files {
+		writeFileAll(t, filepath.Join(dir, id, filepath.FromSlash(rel)), []byte(body))
+	}
+	for _, name := range []string{"shopjob", "schooljob"} {
+		writeFileAll(t, filepath.Join(dir, id, "maps", name+".alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: name}))
+	}
+}
+
+// The install's town under a mod whose shop line and school line with a
+// mission load on the install's own NPC table, which holds no record 0. The
+// shop's and the school's talks speak with their own faces, each hand-out is
+// taken, the town is saved and loaded, and each mission's report shows the
+// face of the building that handed it out.
+func TestReleaseShopAndSchoolModRowsTakenSavedLoadedAndReported(t *testing.T) {
+	if os.Getenv("AGAINROM_ASSETS") == "" {
+		t.Skip("no AGAINROM_ASSETS: the shop and school mod needs a lawful install")
+	}
+	firstgame.SkipOnSecondGame(t)
+	dir := t.TempDir()
+	writeShopRowMod(t, dir, "shoprow")
+	f := shopRowModFront(t, dir, "shoprow")
+	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Shop rows", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
+	if next, line := f.FinishMission(20, f.Carried, nil, nil); next < 0 {
+		t.Fatalf("mission 20: %s", line)
+	}
+	if got := offerMissions(f.Town.Offers(TownShop)); !slices.Equal(got, []int{35}) {
+		t.Fatalf("the shop offers %v, want its row's mission 35", got)
+	}
+	if got := offerMissions(f.Town.Offers(TownSchool)); !slices.Equal(got, []int{45}) {
+		t.Fatalf("the school offers %v, want its row's mission 45", got)
+	}
+	s := f.TownScreen().(*townScreen)
+
+	s.Choose(1)
+	if s.room != roomTalk || s.dialogueBuilding != TownShop {
+		t.Fatalf("entering the shop opened room %v building %v, want its talk", s.room, s.dialogueBuilding)
+	}
+	if path, _ := s.townTextPath(); path != "main/text/shop/npc31m35.txt" {
+		t.Fatalf("the shop speaks from %q, want the mod's shop text", path)
+	}
+	if body, ok := s.dialogueBody(); !ok || !strings.Contains(body, "The merchant has a job.") || s.dialogue.speaker != 31 || !s.dialogue.hasPortrait {
+		t.Fatalf("the shop's talk shows %q open %v speaker %d portrait %v, want the merchant 31's face", body, ok, s.dialogue.speaker, s.dialogue.hasPortrait)
+	}
+	endConversation(t, s)
+	if !slices.Contains(f.Town.Available(), 35) || len(f.Town.Offers(TownShop)) != 0 {
+		t.Fatalf("after the shop's talk: available %v, shop offers %v", f.Town.Available(), f.Town.Offers(TownShop))
+	}
+	s.Back()
+
+	s.Choose(2)
+	if s.room != roomTalk || s.dialogueBuilding != TownSchool {
+		t.Fatalf("entering the school opened room %v building %v, want its talk", s.room, s.dialogueBuilding)
+	}
+	if path, _ := s.townTextPath(); path != "main/text/training/npc34m45.txt" {
+		t.Fatalf("the school speaks from %q, want the mod's school text", path)
+	}
+	if body, ok := s.dialogueBody(); !ok || !strings.Contains(body, "The trainer has a job.") || s.dialogue.speaker != 34 || !s.dialogue.hasPortrait {
+		t.Fatalf("the school's talk shows %q open %v speaker %d portrait %v, want the teacher 34's face", body, ok, s.dialogue.speaker, s.dialogue.hasPortrait)
+	}
+	endConversation(t, s)
+	if !slices.Contains(f.Town.Available(), 45) || len(f.Town.Offers(TownSchool)) != 0 {
+		t.Fatalf("after the school's talk: available %v, school offers %v", f.Town.Available(), f.Town.Offers(TownSchool))
+	}
+	s.Back()
+
+	raw := currentTownSave(t, f)
+	p := autoGetCampaign(t, raw)
+	var children []int
+	for _, c := range p.Children {
+		children = append(children, int(c.Mission))
+	}
+	if len(p.ShopMission) != 0 || len(p.TCMission) != 0 || !slices.Contains(children, 35) || !slices.Contains(children, 45) {
+		t.Fatalf("the town SAVE holds shop %v school %v children %v, want both hand-outs taken and their missions recorded",
+			p.ShopMission, p.TCMission, children)
+	}
+
+	g := shopRowModFront(t, dir, "shoprow")
+	if err := tavernReload(t, g, raw); err != nil {
+		t.Fatal(err)
+	}
+	if g.Town.Chapter() != 30 || len(g.Town.Offers(TownShop)) != 0 || len(g.Town.Offers(TownSchool)) != 0 ||
+		!slices.Contains(g.Town.Available(), 35) || !slices.Contains(g.Town.Available(), 45) {
+		t.Fatalf("the loaded town: chapter %d, shop %v, school %v, available %v", g.Town.Chapter(),
+			g.Town.Offers(TownShop), g.Town.Offers(TownSchool), g.Town.Available())
+	}
+
+	for _, n := range []int{35, 45} {
+		if next, line := g.FinishMission(n, g.NextParty(), nil, nil); next < 0 {
+			t.Fatalf("mission %d after the LOAD: %s", n, line)
+		}
+	}
+	rs := g.TownScreen().(*townScreen)
+	for _, want := range []struct {
+		mission, giver int
+		text           string
+	}{{35, 31, "The shop job is done."}, {45, 34, "The school job is done."}} {
+		rs.Choose(0)
+		if rs.room != roomTalk || rs.dialogueBuilding != TownTavern {
+			t.Fatalf("mission %d's report opened room %v building %v, want the tavern's talk room", want.mission, rs.room, rs.dialogueBuilding)
+		}
+		body, ok := rs.dialogueBody()
+		if !ok || !strings.Contains(body, want.text) || rs.dialogue.giver != want.giver || rs.dialogue.speaker != want.giver {
+			t.Fatalf("mission %d's report shows %q open %v giver %d speaker %d, want %q from face %d",
+				want.mission, body, ok, rs.dialogue.giver, rs.dialogue.speaker, want.text, want.giver)
+		}
+		endConversation(t, rs)
+		rs.Back()
 	}
 }

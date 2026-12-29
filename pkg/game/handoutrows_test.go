@@ -1,11 +1,13 @@
 package game
 
 import (
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -159,9 +161,31 @@ func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 	writeTownMod(t, dir, "m", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n"+
 		"[[school]]\ntown = 1\nfrom = 30\nmission = 31\n"+
 		"[[school]]\ntown = 1\nchapter = 40\nmission = 41\nwon = [31]\n")
-	f, _, err := tavernLayerFront(t, dir, nil, "m")
-	if err != nil {
+	f := layerFront(t)
+	// The install's NPC table holds no record 0: the mod's shop and school
+	// rows name no NPC record.
+	f.NPCFaces = map[int32]data.NPCFace{22: {}, 23: {}, 90: {}, 31: {}, 34: {}}
+	report, err := f.SetModData(runTownMods(t, dir, "m").Data)
+	if err != nil || len(report.Overrides) != 0 {
+		t.Fatalf("layer: %v, overrides %v", err, report.Overrides)
+	}
+	wantWarnings := []string{
+		`mod "m": data/towns.toml:10: school mission 41 is missing main/text/training/npc34m41.txt. The line is never handed out.`,
+		`mod "m": data/towns.toml:6: school mission 31 is missing main/text/training/npc34m31.txt. The line is never handed out.`,
+	}
+	if !slices.Equal(report.Warnings, wantWarnings) {
+		t.Fatalf("missing texts: warnings %q, want %q", report.Warnings, wantWarnings)
+	}
+	writeTownMod(t, dir, "next", "[[school]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n", "m")
+	writeFileAll(t, filepath.Join(dir, "next", "files/common/main/text/training/npc34m41.txt"), []byte("<part=1>\nA job.\n"))
+	mods := runTownMods(t, dir, "m", "next")
+	g := layerFront(t)
+	layer := g.modFileLayer(mods.Files.Order, nil)
+	if err := layer.serveInstallFiles(g.Archives, mods.Files.Files); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := g.SetModData(mods.Data); err != nil || len(got.Warnings) != 0 {
+		t.Fatalf("later mod supplies 41 and switches off 31: %v, warnings %q", err, got.Warnings)
 	}
 	c := f.Campaign.Value()
 	for _, want := range []struct {
@@ -178,12 +202,22 @@ func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 	}
 	tw := NewTown(c)
 	tw.Arrive()
+	sc := &townScreen{shopController: shopController{sess: &CampaignSession{Town: tw}}}
 	if got := offerMissions(tw.Offers(TownSchool)); !slices.Equal(got, []int{31}) || len(tw.Offers(TownShop)) != 0 {
 		t.Fatalf("chapter 30: school %v shop %+v", got, tw.Offers(TownShop))
 	}
+	if giver := reportGiverOf(chapterTownCampaign{sc}.giverRows(), 31); giver != 34 {
+		t.Fatalf("chapter 30's school hand-out gives mission 31's report NPC %d, want the school's face 34", giver)
+	}
 	tw.Won(30)
-	if got := offerMissions(tw.Offers(TownSchool)); tw.Chapter() != 40 || !slices.Equal(got, []int{31}) {
-		t.Fatalf("chapter %d before the win of 31: school %v, want the floor row's 31 alone", tw.Chapter(), got)
+	if got := offerMissions(tw.Offers(TownSchool)); tw.Chapter() != 40 || !slices.Equal(got, []int{31}) || !slices.Equal(offerMissions(tw.Offers(TownShop)), []int{40}) {
+		t.Fatalf("chapter %d before the win of 31: school %v shop %v, want the floor row's 31 and the shop's 40", tw.Chapter(), got, tw.Offers(TownShop))
+	}
+	if giver := reportGiverOf(chapterTownCampaign{sc}.giverRows(), 40); giver != 31 {
+		t.Fatalf("chapter 40's shop hand-out gives mission 40's report NPC %d, want the shop's face 31", giver)
+	}
+	if giver := reportGiverOf(chapterTownCampaign{sc}.giverRows(), 31); giver != 34 {
+		t.Fatalf("chapter 40's school hand-out gives mission 31's report NPC %d, want the school's face 34", giver)
 	}
 	school := tw.Offers(TownSchool)
 	if m, ok := tw.Take(TownSchool, school[0].Index); !ok || m != 31 {
@@ -193,8 +227,15 @@ func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 		t.Fatalf("after taking 31 the school offers %v, want the taken quest's row gone", got)
 	}
 	tw.Won(31)
-	if got := offerMissions(tw.Offers(TownSchool)); !slices.Equal(got, []int{41}) {
+	school = tw.Offers(TownSchool)
+	if got := offerMissions(school); !slices.Equal(got, []int{41}) {
 		t.Fatalf("after the win of 31 the school offers %v, want 41", got)
+	}
+	f.Town = tw
+	tavernLeaves(f, "main/text/training/npc34m41.txt")
+	s := f.TownScreen().(*townScreen)
+	if !s.openTownDialogue(TownSchool, school[0], 0) || s.dialogue.displayPart != 1 || s.dialogue.hasPortrait || s.dialogue.speaker != 0 {
+		t.Fatalf("changing the condition of the school's original row should leave its unnamed part without a portrait: %+v", s.dialogue)
 	}
 }
 

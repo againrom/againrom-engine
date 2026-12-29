@@ -253,7 +253,8 @@ func (t *Town) giverHolds(b TownBuilding, npc, m int) bool {
 }
 
 // giverRows are the chapter's tavern pairs, which the offer builder admits
-// by stage whatever is won, kept to the party's town as the tavern seats are.
+// by stage whatever is won, kept to the party's town as the tavern seats are;
+// then the shop's and the school's rows, whose building face speaks for them.
 func (c chapterTownCampaign) giverRows() []giverRow {
 	home := c.t.sess.Town
 	if home == nil {
@@ -265,6 +266,16 @@ func (c chapterTownCampaign) giverRows() []giverRow {
 		npc := ch.InnNPC[i]
 		out = append(out, giverRow{npc: home.tavernTalker(npc, ch.Inn[i]), mission: ch.Inn[i],
 			shown: npc > 0 && home.tavernHere(npc, ch.Inn[i]), holds: home.giverHolds(TownTavern, npc, ch.Inn[i])})
+	}
+	for _, b := range []TownBuilding{TownShop, TownSchool} {
+		list := ch.Shop
+		if b == TownSchool {
+			list = ch.School
+		}
+		for _, mission := range list {
+			out = append(out, giverRow{npc: buildingFace(b), mission: mission,
+				shown: mission > 0 && home.handedHere(b, 0, mission), holds: home.giverHolds(b, 0, mission)})
+		}
 	}
 	return out
 }
@@ -320,7 +331,7 @@ func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, 
 	if r.Kind == town.OfferMission {
 		reward = home.campaignPayment(r.Topic)
 	}
-	giver := cmp.Or(r.Speaker, r.NPC)
+	giver := cmp.Or(r.Speaker, offerFace(r))
 	pages, err := d.Pages()
 	if err == nil {
 		payload, voices, ok = t.pagesTalk(pages, giver, reward, func(i int) bool { return i == len(pages)-1 })

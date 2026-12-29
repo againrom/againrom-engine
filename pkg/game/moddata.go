@@ -21,7 +21,7 @@ type ModDataReport struct {
 	// answers, kept until the structures are applied: the map rules read the
 	// mod's own structure rows, which apply after the missions.
 	missionWarnings, metWarnings mod.Warnings
-	bodyWarnings                 mod.Warnings
+	bodyWarnings, offerWarnings  mod.Warnings
 	modMissions                  mod.MissionData
 	// factors are the changed factors, checked once the items are applied.
 	factors []mod.FactorRow
@@ -186,7 +186,11 @@ var modDataAppliers = map[string]modDataKind{
 	"towns": {
 		empty: func(d mod.Data) bool { return d.Towns.Empty() }, ready: hasArchives,
 		lacks: errors.New("the front end has no archives to carry the mods' towns"),
-		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModTowns(d.Towns) }),
+		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+			overrides, err := f.setModTowns(d.Towns, func(w error) { r.offerWarnings = append(r.offerWarnings, w) })
+			r.override(overrides)
+			return err
+		},
 	},
 	"speakers": {
 		empty: func(d mod.Data) bool { return d.Speakers.Empty() }, ready: hasTable,
@@ -252,6 +256,7 @@ func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
 		return r, err
 	}
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
+	r.warnings = append(r.warnings, r.offerWarnings...)
 	r.warnings = append(r.warnings, endlessTalks(r.modMissions, d.Towns.Dialogues)...)
 	r.warnings = append(r.warnings, longAnimations(d)...)
 	r.warnings = append(r.warnings, unevenAnimations(f.Archives, d)...)

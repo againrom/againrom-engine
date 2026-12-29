@@ -2819,6 +2819,7 @@
 "editor.mod.chain.global.compare" = "%s %s %d"
 "editor.mod.chain.and" = " and "
 "editor.mod.chain.or" = " or "
+"editor.mod.warn.handout" = "The [[%s]] line for mission %d is never handed out because its talk file %s is missing."
 "editor.mod.warn.endlesstalk" = "Talk %s, line %d: from here every answer leads back to more answers, and the talk never ends. Add an answer that ends it."
 "editor.mod.warn.longanim" = "%s, line %d: the times of %s add up to more than %d ticks; the animation is cut there"
 "editor.mod.warn.unevenanim" = "%s, line %d: %s has %d entries and %s has %d. The shorter list counts, the rest is not shown."

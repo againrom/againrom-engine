@@ -25,9 +25,11 @@ type townDialogueState struct {
 	closeTips   int
 	// voices are a loaded talk's voices by part from 1, nil for a talk
 	// whose speech its text names; giver is the NPC record a mission
-	// report's talk row names, 0 for none.
-	voices []string
-	giver  int
+	// report's talk row names, 0 for none; standFace is the face a building
+	// line shows where its text names no speaker.
+	voices    []string
+	giver     int
+	standFace int
 }
 
 // dialogueDefaultText is the English text used on the opening page in both
@@ -74,6 +76,10 @@ func (d *townDialogueState) lookup(c talkCursor, audience EventAudience, p townT
 		if !d.portrait {
 			d.face, d.faceWindow = nil, image.Rectangle{}
 		}
+	} else if _, named := tagSpeaker(r.tag); !named && d.speaker == 0 && d.standFace != 0 {
+		// A building's own line speaks with its keeper's face where the text
+		// names no speaker.
+		d.speaker, d.portrait, d.hasPortrait = d.standFace, true, true
 	}
 	return true
 }

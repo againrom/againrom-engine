@@ -58,7 +58,7 @@ func openFakeTalk(g talkGame, p townTalkProfile, payload string) (*townTalkSeat,
 		windows: map[int]image.Rectangle{3: image.Rect(3, 3, 6, 6), 4: image.Rect(4, 4, 8, 8)}}
 	h.cursor.open([]byte(payload))
 	s := &townTalkSeat{}
-	s.openTalk(h, []byte(payload), false)
+	s.openTalk(h, []byte(payload), false, 0)
 	return s, h
 }
 

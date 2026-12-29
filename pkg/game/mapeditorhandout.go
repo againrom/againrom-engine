@@ -189,9 +189,11 @@ func (s *mapInspectionEdits) offerRecord(w *editorWorkspaceState, r town.OfferRo
 	return &offerAt{fieldAt: fieldAt{s: s, x: s.inspector, project: w.Project, k: kindFiles{s: s, w: w}}, kind: handoutOffers, r: newTownOffer(r, k, base)}
 }
 
-// editHandout is row r of key k in the draft w with field key set to value.
-func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRow, k town.OfferKey, key, value string) (town.OfferRow, error) {
+// editHandout is row r of key k in the draft w with field key set to value;
+// all are the draft's offer rows, the install's and the mod's.
+func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRow, k town.OfferKey, all []town.OfferRow, key, value string) (town.OfferRow, error) {
 	at := s.offerRecord(w, r, k, nil)
+	at.r.all = all
 	at.value, at.gone = value, handoutOffers.goneOf(key)
 	err := at.sets(key)
 	return at.r.OfferRow, err
@@ -217,17 +219,31 @@ var handoutOffers = &recordKind[townOffer]{words: "editor.handout.", gone: func(
 			if err != nil {
 				return err
 			}
+			oldPlace := at.r.Place
 			if at.r.Place = buildings[i].Place(); at.r.Place != "" {
 				at.r.NPC = 0
+			} else if oldPlace != "" {
+				if at.r.NPC == 0 {
+					at.r.NPC = at.s.firstTalkNPC()
+				}
+				mission := ""
+				if at.r.Topic > 0 {
+					mission = strconv.Itoa(at.r.Topic)
+				}
+				next, err := at.s.moreHandout(at.r.all, at.r.OfferRow, mission)
+				if err != nil {
+					return err
+				}
+				at.r.Order = next.Order
 			}
 			return nil
 		}},
-		showFor(offerIsTalk, fieldRow[townOffer]{key: "npc", show: func(at *offerAt) shown { return at.number(int64(at.r.NPC)) }, set: setOfferNPC})[0],
+		{key: "npc", when: offerIsTalk, show: func(at *offerAt) shown { return at.number(int64(at.r.NPC)) }, set: setOfferNPC},
 	}, offerOrderRows(nil), []fieldRow[townOffer]{offerTownRow(nil)}, offerStageRows(showOfferChapter), []fieldRow[townOffer]{offerFromRow()}, offerConditionRows(),
 		showFor(func(o *townOffer) bool { return !o.table.Topics }, fieldRow[townOffer]{key: "mission", show: func(at *offerAt) shown { return at.number(int64(at.r.Topic)) }, set: setOfferMission}),
 		showFor(offerHasTopics, offerTopicRows()...),
 		[]fieldRow[townOffer]{
-			{key: "talk", when: offerIsTalk, show: func(at *offerAt) shown { return at.line(ui.NoteNone, at.s.talkLine(at.r.OfferRow)) }},
+			{key: "talk", show: func(at *offerAt) shown { return at.line(ui.NoteNone, at.s.talkLine(at.r.OfferRow)) }},
 			{key: "off", show: func(at *offerAt) shown { return at.only(at.r.game, at.button) }, set: func(*offerAt) error { return nil }},
 			{key: "remove", show: func(at *offerAt) shown {
 				held := slices.ContainsFunc(at.project.Towns, func(o mod.OfferRecord) bool { return o.Key() == at.r.k })
@@ -707,11 +723,14 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			next, err = s.moreHandout(rows, r, value)
 			isRow, op = false, "add"
 		} else {
-			next, err = s.editHandout(w, r, k, key, value)
+			next, err = s.editHandout(w, r, k, rows, key, value)
 		}
 	}
 	if err != nil {
 		return pick, err
+	}
+	if op == "building" && before.Equal(next) {
+		return pick, nil
 	}
 	if op == "order" && k.Table.Key(next) != k {
 		if _, used := keyed(rows, k.Table.Key(next)); used {

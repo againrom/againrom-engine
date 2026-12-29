@@ -329,9 +329,9 @@ func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, afte
 			}
 			continue
 		}
-		defaultText := mod.TalkText(before.NPC, words.For(lang).Text("editor.towns.talk.default"))
-		generated := before.Place == "" && lang != mod.CommonFiles && bytes.Equal(d.Files[rel], defaultText)
-		if keep && !(generated && (before.NPC != after.NPC || before.Place != after.Place)) {
+		defaultText := mod.TalkText(offerFace(before), words.For(lang).Text("editor.towns.talk.default"))
+		generated := lang != mod.CommonFiles && bytes.Equal(d.Files[rel], defaultText)
+		if keep && !(generated && (before.NPC != after.NPC || before.Place != after.Place || offerFace(before) != offerFace(after))) {
 			if err := s.moveGraphText(w, rel, lang, dest, used); err != nil {
 				return err
 			}

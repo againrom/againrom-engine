@@ -159,11 +159,13 @@ func (s *townTalkSeat) answerMission(action ui.NoticeAction) ui.TownAction {
 
 func (s *townTalkSeat) bindTalk(host townTalkHost) { s.talkHost = host }
 
-// openTalk records the window's opening and reads the first part.
-func (s *townTalkSeat) openTalk(host townTalkHost, payload []byte, wasOpen bool) bool {
+// openTalk records the window's opening and reads the first part; standFace
+// is the face a building's line shows where its text names no speaker.
+func (s *townTalkSeat) openTalk(host townTalkHost, payload []byte, wasOpen bool, standFace int) bool {
 	s.bindTalk(host)
 	s.talkWindow.Open(wasOpen)
 	s.dialogue, s.talkDiagnostic = newTownDialogue(payload), ""
+	s.dialogue.standFace = standFace
 	return s.readTalk()
 }
 
