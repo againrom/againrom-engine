@@ -760,6 +760,23 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 	return out, nil
 }
 
+// DocumentOrigins returns the rows DecodeDocumentDataWithOrigins gives for the
+// file EncodeDocumentData writes of data, without building that file.
+func DocumentOrigins(data DocumentData) ([]DocumentObjectOrigin, error) {
+	d, err := saveDocumentFromDataIndexedMode(data, nil, true)
+	if err != nil {
+		return nil, err
+	}
+	w, _, err := writeArchiveDocument(d.archive, true)
+	if err != nil {
+		return nil, err
+	}
+	d.archive.origins = w.objects
+	var origins []DocumentObjectOrigin
+	_, err = documentDataFromDocument(d, &origins)
+	return origins, err
+}
+
 func documentDataGraph(data DocumentData, permutation []Index) error {
 	if len(data.Objects) > maxDocumentDataObjects {
 		return fmt.Errorf("sav: document object count exceeds bound")

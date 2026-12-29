@@ -167,9 +167,10 @@ func mustOpenSAV(t *testing.T, raw []byte) *sav.File {
 var runtimeIDClaimExamples = map[string]uint32{"3407c9fce2ac9ce0": 23}
 
 // A World LOAD leaves the allocator as the file's own replay gives it
-// (SAV-1371), for an original SAV and one this engine wrote; SAVE keeps every
-// carried id; a cold LOAD of that SAVE holds the same allocator as the World
-// that wrote it, before and after one tick.
+// (SAV-1371) when the file states no orphans; an engine SAVE states them where
+// its own replay gives others, so a cold LOAD of that SAVE holds the same
+// allocator as the World that wrote it, before and after one tick. SAVE keeps
+// every carried id.
 func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	corpus, assets := os.Getenv("AGAINROM_SAVE_CORPUS"), os.Getenv("AGAINROM_ASSETS")
@@ -240,10 +241,9 @@ func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 		} else {
 			c.kept++
 		}
-		// An Item or Effect the SAVE built anew holds 0 (SAV-1369), so the next
-		// LOAD's replay lacks the mark the loaded value made; the cold World
-		// then follows the written file's replay, not the continued World.
-		moved := older || !slices.Equal(gotOthers, others)
+		// An Item or Effect the SAVE built anew holds 0 (SAV-1369), so the
+		// written file's Item and Effect ids may differ from the loaded file's.
+		moved := !slices.Equal(gotOthers, others)
 		if moved {
 			c.otherMoved++
 			t.Logf("SAVE wrote Item and Effect ids %v against %v loaded", gotOthers, others)
@@ -253,9 +253,10 @@ func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 			t.Fatalf("cold LOAD of the SAVE: %v", err)
 		}
 		cw := cold.CurrentMission().World
-		writtenMarks, writtenNext := runtimeIDFileReplay(writtenRecords)
-		if got := cw.RuntimeIDMarks(); !slices.Equal(got, writtenMarks) || cw.NextRuntimeID() != writtenNext {
-			t.Errorf("cold LOAD differs from the written file's replay: %s", firstMarkDifference(got, writtenMarks))
+		if got, want := cw.RuntimeIDMarks(), w.RuntimeIDMarks(); !slices.Equal(got, want) {
+			t.Errorf("cold LOAD marks differ from the continued World: %s", firstMarkDifference(got, want))
+		} else if got, want := cw.NextRuntimeID(), w.NextRuntimeID(); got != want {
+			t.Errorf("cold LOAD gives %d next, the continued World %d", got, want)
 		}
 		// The file this engine wrote, loaded and saved again, keeps every id.
 		again, err := runtimeIDFileRecords(mustOpenSAV(t, currentRuntimeSave(t, cold)))
@@ -270,11 +271,7 @@ func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 		}
 		same := func(when string) bool {
 			if a, b := w.RuntimeIDMarks(), cw.RuntimeIDMarks(); !slices.Equal(a, b) {
-				report := t.Errorf
-				if moved {
-					report = t.Logf
-				}
-				report("%s: cold LOAD marks differ: %s\nloaded %s\nwritten %s", when, firstMarkDifference(b, a), runtimeIDReplayTrace(records, 24), runtimeIDReplayTrace(writtenRecords, 24))
+				t.Errorf("%s: cold LOAD marks differ: %s\nloaded %s\nwritten %s", when, firstMarkDifference(b, a), runtimeIDReplayTrace(records, 24), runtimeIDReplayTrace(writtenRecords, 24))
 				return false
 			}
 			if a, b := w.NextRuntimeID(), cw.NextRuntimeID(); a != b {
@@ -291,8 +288,6 @@ func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 		}
 		if w.Hash() == cw.Hash() {
 			c.hashed++
-		} else if moved {
-			t.Log("the cold World's hash differs after one tick")
 		} else {
 			t.Error("the cold World's hash differs after one tick")
 		}

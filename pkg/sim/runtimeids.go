@@ -142,6 +142,9 @@ func (w *World) RuntimeIDMarks() []uint16 {
 	return out
 }
 
+// RuntimeOrphans is a copy of the runtime ids no World object carries.
+func (w *World) RuntimeOrphans() []uint16 { return slices.Clone(w.runtimeOrphans) }
+
 // SackRuntimeIDs is the runtime id of each Sack in Sacks order: its object
 // row's Token, else the id the Sack holds.
 func (w *World) SackRuntimeIDs() []uint32 {

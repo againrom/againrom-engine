@@ -917,6 +917,9 @@ func TestDocumentData1115ExactOriginsExcludeInlineAndIgnoreKeys(t *testing.T) {
 		t.Fatalf("literal origin rows differ: %+v", origins)
 	}
 	clear(source)
+	if written, err := DocumentOrigins(d); err != nil || !reflect.DeepEqual(written, want) {
+		t.Fatalf("written origin rows differ: %+v (%v)", written, err)
+	}
 	if d.Players[1] != d.Players[2] || d.DeadActors[0] != d.DeadActors[1] || d.World.Sacks[0] != d.World.Sacks[1] {
 		t.Fatal("origin collection changed aliases")
 	}
@@ -965,6 +968,9 @@ func TestDocumentData1115ExactOriginsExcludeInlineAndIgnoreKeys(t *testing.T) {
 	want = []DocumentObjectOrigin{{2, 1}, {4, 2}, {12, 3}, {6, 4}, {8, 5}, {10, 6}}
 	if !reflect.DeepEqual(rows, want) || data.Objects[2].Class != "Diary" || data.Objects[3].Class != "Shield" {
 		t.Fatalf("origin binding guessed index order instead of clone identity: %+v", rows)
+	}
+	if written, err := DocumentOrigins(data); err != nil || !reflect.DeepEqual(written, want) {
+		t.Fatalf("written origin rows differ from the read ones: %+v (%v)", written, err)
 	}
 	for _, n := range []int{0, 19, len(source) - 1} {
 		data, rows, err := DecodeDocumentDataWithOrigins(source[:n])

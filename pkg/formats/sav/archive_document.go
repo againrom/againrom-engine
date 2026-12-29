@@ -398,17 +398,23 @@ func (d *archiveDocument) detachRoots() {
 }
 
 func serializeArchiveDocument(d *archiveDocument) ([]byte, error) {
-	b, _, err := writeArchiveDocument(d, false)
+	_, b, err := writeArchiveDocument(d, false)
 	return b, err
 }
 
 // serializeArchiveDocumentRows also writes Token rows above a byte, as their
 // low byte, and returns them for the document's rows leaf.
 func serializeArchiveDocumentRows(d *archiveDocument) ([]byte, []tokenRow, error) {
-	return writeArchiveDocument(d, true)
+	w, b, err := writeArchiveDocument(d, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	return b, w.rows, nil
 }
 
-func writeArchiveDocument(d *archiveDocument, carryRows bool) ([]byte, []tokenRow, error) {
+// writeArchiveDocument also returns the writer: it holds the Token rows and
+// the archive index of each record.
+func writeArchiveDocument(d *archiveDocument, carryRows bool) (*archiveWriter, []byte, error) {
 	if d == nil {
 		return nil, nil, fmt.Errorf("sav: missing archive document")
 	}
@@ -419,7 +425,7 @@ func writeArchiveDocument(d *archiveDocument, carryRows bool) ([]byte, []tokenRo
 	if err != nil {
 		return nil, nil, err
 	}
-	return b, w.rows, nil
+	return w, b, nil
 }
 
 func (w *archiveWriter) archiveDocument(d *archiveDocument) ([]byte, error) {

@@ -100,6 +100,9 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err := markKeptItemOperands(&doc, f.Table); err != nil {
 		return nil, err
 	}
+	if err := stateRuntimeOrphans(&doc, s); err != nil {
+		return nil, err
+	}
 	raw, err := sav.EncodeDocumentData(doc)
 	if err != nil {
 		return nil, err

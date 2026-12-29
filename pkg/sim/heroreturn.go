@@ -111,8 +111,8 @@ func (w *World) rebuildHero(i int, at CellPoint) bool {
 	for k := range Worn(&worn) {
 		worn[k].ObjectID = 0
 	}
-	// His settings come back with him, as his positions do.
-	positions, settings := PlainPositions(w.positions[body.ID]), w.liveSettings
+	// His settings and mission doll come back with him, as his positions do.
+	positions, settings, dolls := PlainPositions(w.positions[body.ID]), w.liveSettings, w.missionDolls
 	if !w.remove([]EntityID{body.ID}) {
 		return false
 	}
@@ -121,6 +121,6 @@ func (w *World) rebuildHero(i int, at CellPoint) bool {
 	if err != nil {
 		return false
 	}
-	w.liveSettings = settings
+	w.liveSettings, w.missionDolls = settings, dolls
 	return w.SetPositions(body.ID, positions)
 }

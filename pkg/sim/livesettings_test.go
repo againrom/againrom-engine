@@ -16,13 +16,15 @@ func init() {
 	worldArgReaders["MaySetLive"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
 }
 
-func TestHeroSettingsLeaveWithTheirHero(t *testing.T) {
+func TestWhatAHeroWasGivenLeavesWithHim(t *testing.T) {
 	const (
 		sharedField int32 = 0
 		heroField   int32 = 1
 		sharedValue int32 = 7
 		hero0Value  int32 = 3
 		hero1Value  int32 = 5
+		doll0Value  int32 = 1001
+		doll1Value  int32 = 1002
 	)
 	build := func(t *testing.T) *World {
 		t.Helper()
@@ -45,12 +47,19 @@ func TestHeroSettingsLeaveWithTheirHero(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		if err := w.SeatMissionDolls([]MissionDoll{
+			{Unit: 0, Doll: doll0Value},
+			{Unit: 1, Doll: doll1Value},
+		}); err != nil {
+			t.Fatal(err)
+		}
 		return w
 	}
 	checkLeave := func(t *testing.T, gone, kept EntityID, keptValue int32) {
 		t.Helper()
 		w := build(t)
 		rows := w.LiveSettings()
+		dolls := w.MissionDolls()
 		before := *w
 		if !w.remove([]EntityID{gone}) {
 			t.Fatal("remove")
@@ -64,6 +73,17 @@ func TestHeroSettingsLeaveWithTheirHero(t *testing.T) {
 		}
 		if !slices.Equal(before.LiveSettings(), rows) {
 			t.Fatalf("the copy reads %+v, want %+v", before.LiveSettings(), rows)
+		}
+		keptDoll := doll0Value
+		if kept == 1 {
+			keptDoll = doll1Value
+		}
+		wantDolls := []MissionDoll{{Unit: kept, Doll: keptDoll}}
+		if !slices.Equal(w.MissionDolls(), wantDolls) {
+			t.Fatalf("after removing %d: dolls %+v, want %+v", gone, w.MissionDolls(), wantDolls)
+		}
+		if !slices.Equal(before.MissionDolls(), dolls) {
+			t.Fatalf("the copy reads dolls %+v, want %+v", before.MissionDolls(), dolls)
 		}
 		raw, err := w.MarshalBinary()
 		if err != nil {
@@ -82,6 +102,7 @@ func TestHeroSettingsLeaveWithTheirHero(t *testing.T) {
 	t.Run("return", func(t *testing.T) {
 		w := build(t)
 		before := w.LiveSettings()
+		dolls := w.MissionDolls()
 		i := indexOfEntity(w.entities, 1)
 		e := &w.entities[i]
 		e.setCurrentHealth(-50)
@@ -92,6 +113,9 @@ func TestHeroSettingsLeaveWithTheirHero(t *testing.T) {
 		}
 		if !slices.Equal(w.LiveSettings(), before) {
 			t.Fatalf("after the return: %+v, want %+v", w.LiveSettings(), before)
+		}
+		if !slices.Equal(w.MissionDolls(), dolls) {
+			t.Fatalf("after the return: dolls %+v, want %+v", w.MissionDolls(), dolls)
 		}
 	})
 }

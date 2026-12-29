@@ -130,6 +130,8 @@ func departedEntity(e Entity) Entity {
 	}
 	// A removed body is off the dead list, as the LOAD that restores it leaves it.
 	e.deadRank = 0
+	// A departed body carries no runtime id.
+	e.SourceBinding.RuntimeID = 0
 	e.NativeBasis = NativeActorBasis{}
 	e.clearKillCredit()
 	e.clearAttack()

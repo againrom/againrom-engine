@@ -206,6 +206,9 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || len(w.entities) != 2 || w.entities[1].ID != 2 {
 		t.Fatalf("first Summon built %+v", actorKinds(w))
 	}
+	const casterDoll, creatureDoll int32 = 1001, 2002
+	w.setMissionDoll(1, casterDoll)
+	w.setMissionDoll(2, creatureDoll)
 	w.entities[1].setCurrentHealth(decayGoneHP - 100)
 	w.entities[1].Decay = decayLast
 	w.clearFelled(1)
@@ -218,6 +221,12 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	}
 	if len(w.entities) != 2 || w.entities[1].ID != 2 || !w.entities[1].Alive() || w.entities[1].Owner != w.entities[0].Owner {
 		t.Fatalf("second Summon built %+v, want id 2 reused", actorKinds(w))
+	}
+	if got := w.MissionDollOf(2); got != 0 {
+		t.Fatalf("reused unit 2 wears doll %d, want its own 0", got)
+	}
+	if got := w.MissionDollOf(1); got != casterDoll {
+		t.Fatalf("unit 1 wears doll %d, want %d", got, casterDoll)
 	}
 	if ids := terminalIDs(w); len(ids) != 0 {
 		t.Fatalf("the reused unit kept a terminal row: %v", ids)

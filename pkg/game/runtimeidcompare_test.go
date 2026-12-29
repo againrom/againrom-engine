@@ -10,15 +10,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// adoptLoadedAllocator gives w the runtime-id bits no object carries that
-// loaded holds, and returns w. A LOAD rebuilds those bits from the file it
-// reads (SAV-1371), not from the World that wrote the file: a Sack
-// constructor's bit and an Item's mark are the file's, so a World that picked
-// up a Sack since its own LOAD holds a bit the next LOAD does not. Every other
-// field of w stays, so a comparison against loaded still covers every carried
-// id, and play continued from w allocates as play continued from loaded. A
-// first-game LOAD also leaves no building caster (UNIT-615), so w drops its own.
-// The marks of adoptPlainMarks come along.
+// adoptLoadedAllocator gives w the loaded World's building-caster presence and
+// the marks of adoptPlainMarks, and returns w. The runtime ids stay w's own.
 func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	t.Helper()
 	adoptAllocator(w, loaded)
@@ -26,14 +19,9 @@ func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	return w
 }
 
-// adoptAllocator is adoptLoadedAllocator without the marks.
+// adoptAllocator is adoptLoadedAllocator without the marks: a first-game LOAD
+// leaves no building caster (UNIT-615), so w drops its own.
 func adoptAllocator(w, loaded *sim.World) {
-	marks := loaded.RuntimeIDMarks()
-	records := make([]sim.RuntimeIDLoad, len(marks))
-	for i, id := range marks {
-		records[i] = sim.RuntimeIDLoad{Saved: uint32(id)}
-	}
-	w.RestoreRuntimeIDs(records)
 	if !w.SavesBuildingCasters() {
 		w.DeclareBuildingCasters(nil)
 	}
@@ -156,7 +144,8 @@ func beforeRuntimeIDForm(t *testing.T, form []byte) []byte {
 	return beforeWalkClaimForm(t, form)
 }
 
-// formWithLoadedAllocator is adoptLoadedAllocator over two World byte forms.
+// formWithLoadedAllocator marshals form after adoptLoadedAllocator takes the
+// loaded form's building-caster presence.
 func formWithLoadedAllocator(t *testing.T, form, loaded []byte) []byte {
 	t.Helper()
 	var w, l sim.World

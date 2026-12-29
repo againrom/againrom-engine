@@ -840,7 +840,7 @@ func originalLoadSteps() []originalLoadStep {
 		{apply: originalLoad.restoreOutposts},
 		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
 		{apply: func(l originalLoad) error {
-			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins)
+			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins, l.src.campaign.actions)
 			return nil
 		}},
 		{apply: func(l originalLoad) error { return l.src.readMissionApplication(l.ms) }},

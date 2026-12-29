@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A saved mission in which bodies have already vanished goes on after loading exactly as it would have without loading.
 - [ROM2] After loading a save from the original game, heroes can put on and take off items with a custom price. When they die, they drop those items and their bodies decay.
 - [BASE] If a mod changes the skill limit, heroes from original saves now use that limit in town as well as in missions. Changing equipment updates the skill, chance to hit and damage on the character sheet.
 - [ROM2] After loading an original save that you saved again, a unit whose way is blocked keeps to its order. Before, it could turn on an enemy nearby.
@@ -67,6 +68,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] When a unit dies, the doll a trigger gave it goes with it, a group that comes back wears its own dolls, and a fallen hero who returns in a network game keeps his.
 - [BASE] In the map editor, an edit of an open mod whose mod.toml was removed or broken now names the file and keeps your unsaved work; once the file is back, the same edit works. Before, the editor could freeze.
 - [BASE] The map editor now zooms out until there is free room on all four sides of the map, also on the largest maps. Before, a large map filled the window from top to bottom at the farthest zoom.
 - [BASE] In the map editor the pointer over an edge or corner of the map now shows stretch arrows, and only the pulled side of the map moves on screen. When a pull inward would cut off objects, the editor names them and offers to cut them all the same; before, it refused. A condition or action a trigger still needs stays and the map report names it, and a pull outward is no longer refused for a unit at the border.

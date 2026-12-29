@@ -5851,6 +5851,7 @@ and "Reset to the usual doll" to choose from; the unit is the main hero (10001),
 The party never stores the doll: the town and the next mission draw the hero's own doll. A save taken in the mission
 keeps each given doll in the SAV's script program (`Dolls`), and its LOAD draws the same doll; the save stays SAV. A
 map with the action runs it as an extended map (`.almx`), and the same action and rules hold on a map of the second game.
+When a unit dies, the doll a trigger gave it goes with it, a group that comes back wears its own dolls, and a fallen hero who returns in a network game keeps his.
 
 ## Structures
 

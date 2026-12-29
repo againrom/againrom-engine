@@ -1625,6 +1625,16 @@ func (w *World) remove(gone []EntityID) bool {
 			w.liveSettings = slices.DeleteFunc(slices.Clone(w.liveSettings), gones)
 		}
 	}
+	// A unit's mission doll leaves with it.
+	if len(w.missionDolls) != 0 {
+		gones := func(d MissionDoll) bool { return containsID(gone, d.Unit) }
+		if slices.ContainsFunc(w.missionDolls, gones) {
+			w.missionDolls = slices.DeleteFunc(slices.Clone(w.missionDolls), gones)
+			if len(w.missionDolls) == 0 {
+				w.missionDolls = nil
+			}
+		}
+	}
 	w.dropMovers()
 	for i := range w.entities {
 		if w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && indexOfEntity(w.entities, w.entities[i].PendingAttackTarget) < 0 {

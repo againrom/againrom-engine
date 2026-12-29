@@ -389,9 +389,42 @@ func runtimeIDLoads(doc *sav.DocumentData, origins []sav.DocumentObjectOrigin) [
 	return out
 }
 
+// stateRuntimeOrphans writes the World's orphans into the finished document of
+// a mission SAVE where the replay the next LOAD makes of its records would give
+// others (SAV-1371). An original file saved as it was loaded states none.
+func stateRuntimeOrphans(doc *sav.DocumentData, s Snapshot) error {
+	if s.Mission == 0 {
+		return nil
+	}
+	var w sim.World
+	if err := w.UnmarshalBinary(s.World); err != nil {
+		return err
+	}
+	decodeWorldCarriers(s, &w)
+	origins, err := sav.DocumentOrigins(*doc)
+	if err != nil {
+		return err
+	}
+	orphans := w.RuntimeOrphans()
+	w.RestoreRuntimeIDs(runtimeIDLoads(doc, origins))
+	if slices.Equal(w.RuntimeOrphans(), orphans) {
+		return nil
+	}
+	a, err := readCurrentActions(doc)
+	if err != nil || a == nil {
+		return err
+	}
+	if orphans == nil {
+		orphans = []uint16{}
+	}
+	a.RuntimeOrphans = &orphans
+	return writeCurrentActions(doc, a)
+}
+
 // restoreLoadedRuntimeIDs rebuilds the World's runtime-id allocator from the
-// document a LOAD read; an original SAV and one this engine wrote load alike.
-func restoreLoadedRuntimeIDs(ms *Mission, state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin) {
+// document a LOAD read: a file that states its orphans gives them, and a file
+// without them follows its records' replay (SAV-1371).
+func restoreLoadedRuntimeIDs(ms *Mission, state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, actions *currentActionData) {
 	if state == nil || state.Document == nil {
 		return
 	}
@@ -405,5 +438,13 @@ func restoreLoadedRuntimeIDs(ms *Mission, state *SnapshotSAVDocument, origins []
 		}
 	}
 	ms.World.RestoreActorRuntimeIDs(actors)
+	if actions != nil && actions.RuntimeOrphans != nil {
+		records := make([]sim.RuntimeIDLoad, len(*actions.RuntimeOrphans))
+		for i, id := range *actions.RuntimeOrphans {
+			records[i] = sim.RuntimeIDLoad{Saved: uint32(id)}
+		}
+		ms.World.RestoreRuntimeIDs(records)
+		return
+	}
 	ms.World.RestoreRuntimeIDs(runtimeIDLoads(state.Document, origins))
 }

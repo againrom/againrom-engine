@@ -95,6 +95,9 @@ type currentActionData struct {
 	// DetectorsWritten says a held 0 is the actor's own See invisible radius;
 	// an older save omits it (matchCurrentDetectors).
 	DetectorsWritten bool `json:",omitempty"`
+	// RuntimeOrphans are the World's orphan runtime ids, an empty list too. A
+	// save without them follows the file's own replay (stateRuntimeOrphans).
+	RuntimeOrphans *[]uint16 `json:",omitempty"`
 	// WornSpellsWritten says a worn Weapon of the second game holds its Spell
 	// as its equip built it; an older save omits it (matchCurrentWornSpells).
 	WornSpellsWritten bool `json:",omitempty"`
