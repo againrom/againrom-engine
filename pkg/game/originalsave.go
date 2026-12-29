@@ -5,7 +5,6 @@ package game
 
 import (
 	"fmt"
-	"os"
 	"slices"
 
 	"againrom/pkg/formats/alm"
@@ -949,11 +948,6 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		}
 		restoredProgress = progress
 		restoredTown = newTownFromCampaignProgress(campaign, progress)
-		restoredTown.docPayload = projection.Payload.Clone()
-		restoredTown.docPayloadError = projection.PayloadError
-		if projection.PayloadError != "" {
-			fmt.Fprintf(os.Stderr, "original save: document carrier records ignored and not written back: %s\n", projection.PayloadError)
-		}
 	}
 	if n == 0 {
 		restoredTown.lastMap = sf.Head.MapName
@@ -978,7 +972,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		if currentSession.DocumentMission != nil {
 			restoredTown.docMission = *currentSession.DocumentMission
 		}
-		if err := validateSnapshotHeroGrants(campaign, Snapshot{HeroGrantState: true, ConsumedHeroGrants: currentSession.ConsumedHeroGrants}); err != nil {
+		if err := validateSnapshotHeroGrants(campaign, currentSession.ConsumedHeroGrants); err != nil {
 			return nil, err
 		}
 		for _, chapter := range currentSession.ConsumedHeroGrants {

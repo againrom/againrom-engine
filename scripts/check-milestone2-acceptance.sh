@@ -56,10 +56,9 @@
 # reasoning story1140-pass1.md F-6 already established: "an acceptance
 # instrument nothing runs is not an instrument"
 # (pipeline/reviews/story1195-review.md F2). Its original-corpus half reads the
-# corpus this script already exports. The retired AGS half is replaced by the
-# converted-corpus continuation (pkg/game/savconvertedcorpus_corpus_test.go):
-# each SAV the one-time AGS conversion wrote is loaded cold, saved again through
-# the ordinary producer, loaded cold a second time and compared with no loss
+# corpus this script already exports. The converted corpus test in
+# pkg/game/savconvertedcorpus_corpus_test.go loads each SAV cold, saves it through
+# the ordinary producer, loads it again and compares it with no loss
 # admitted, beside the conversion manifest's input identities
 # (AGAINROM_CONVERTED_CORPUS, one directory per root).
 #

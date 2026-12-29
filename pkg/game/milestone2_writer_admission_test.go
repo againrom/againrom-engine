@@ -91,8 +91,8 @@ func milestone2DocumentBytes(t testing.TB, raw []byte) []byte {
 		t.Fatal(err)
 	}
 	p, present, err := f.Campaign()
-	if err != nil || !present || p.PayloadError != "" {
-		t.Fatalf("campaign documents: present=%t err=%v payload=%s", present, err, p.PayloadError)
+	if err != nil || !present {
+		t.Fatalf("campaign documents: present=%t err=%v", present, err)
 	}
 	var out bytes.Buffer
 	binary.Write(&out, binary.LittleEndian, uint32(len(p.Documents)))
@@ -100,15 +100,9 @@ func milestone2DocumentBytes(t testing.TB, raw []byte) []byte {
 		out.Write([]byte{byte(d.Value), byte(d.Value >> 8), byte(d.Value >> 16), byte(d.Value >> 24),
 			byte(d.Kind), byte(d.Kind >> 8), byte(d.Kind >> 16), byte(d.Kind >> 24)})
 	}
-	if p.Payload != nil {
-		pairs, err := sav.EncodeDocPayload(p.Payload)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, pair := range pairs {
-			binary.Write(&out, binary.LittleEndian, uint32(1))
-			binary.Write(&out, binary.LittleEndian, pair|0x80000000)
-		}
+	// The ordinary list and every raw pair with its position identify the full sequence.
+	if err := binary.Write(&out, binary.LittleEndian, p.RawDocuments); err != nil {
+		t.Fatal(err)
 	}
 	return out.Bytes()
 }
@@ -349,7 +343,6 @@ func milestone2WriterRoundTripRun(t testing.TB, assets string, mf milestone2File
 	}
 	documents := milestone2DocumentBytes(t, mf.raw)
 	ownedDocuments := f.Town.Documents()
-	ownedPayload := f.Town.DocPayload()
 	initial := f.live.world.Hash()
 	initialTick := f.live.world.Tick()
 	var changes []string
@@ -376,7 +369,7 @@ func milestone2WriterRoundTripRun(t testing.TB, assets string, mf milestone2File
 		if got := milestone2DocumentBytes(t, written); !bytes.Equal(got, documents) {
 			t.Fatalf("Againrom cycle %d document bytes changed: %x -> %x", cycle, documents, got)
 		}
-		if !reflect.DeepEqual(g.Town.Documents(), ownedDocuments) || !reflect.DeepEqual(g.Town.DocPayload(), ownedPayload) {
+		if !reflect.DeepEqual(g.Town.Documents(), ownedDocuments) {
 			t.Fatalf("Againrom cycle %d cold LOAD lost owned document state", cycle)
 		}
 		_, againrom, err := milestone2WriterCarriers(milestone2File{raw: written, f: mustMilestone2Open(t, written), present: true})
@@ -439,7 +432,7 @@ func milestone2WriterTownRoundTrip(t testing.TB, assets string, mf milestone2Fil
 		}
 	}
 	if !bytes.Equal(milestone2DocumentBytes(t, mf.raw), milestone2DocumentBytes(t, written)) ||
-		!reflect.DeepEqual(f.Town.Documents(), g.Town.Documents()) || !reflect.DeepEqual(f.Town.DocPayload(), g.Town.DocPayload()) {
+		!reflect.DeepEqual(f.Town.Documents(), g.Town.Documents()) {
 		t.Fatal("Againrom town lost owned document bytes/state")
 	}
 	t.Log("M2-WRITER town: no World; town state and owned document bytes survived SAVE/cold LOAD")
@@ -461,17 +454,14 @@ func TestMilestone2WriterCurrentRoundTrip(t *testing.T) {
 	if refusal != "" || town {
 		t.Fatal(refusal, town)
 	}
-	payload := &sav.DocPayload{Version: sav.PayloadVersion, Data: []byte{0, 255, 128, 1, 3, 7, 31, 63}}
-	if err := f.Town.SetDocPayload(payload); err != nil {
-		t.Fatal(err)
-	}
+	f.Town.addDocument(Document{Value: 7001, Kind: DocumentText})
 	raw, refusal := savGateSave(t, f, true)
 	if refusal != "" {
 		t.Fatal(refusal)
 	}
 	projection, present, err := mustMilestone2Open(t, raw).Campaign()
-	if err != nil || !present || !reflect.DeepEqual(projection.Payload, payload) {
-		t.Fatalf("current writer did not emit requested payload: %v %t %v", projection.Payload, present, err)
+	if err != nil || !present || len(projection.Documents) == 0 || projection.Documents[len(projection.Documents)-1] != (sav.CampaignDocument{Value: 7001, Kind: uint32(DocumentText)}) {
+		t.Fatalf("current writer lost granted document: %v %t %v", projection.Documents, present, err)
 	}
 	mf := milestone2File{rel: "current writer", raw: raw, f: mustMilestone2Open(t, raw), present: true}
 	bits, written, err := milestone2WriterCarriers(mf)

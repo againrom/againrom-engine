@@ -402,7 +402,7 @@ func newGroupNative1115(t *testing.T, f *FrontEnd, snapshot Snapshot, destinatio
 		f.live.tick()
 		fresh.live.tick()
 		if f.live.world.Hash() != fresh.live.world.Hash() {
-			t.Fatal("generated Group AGS continuation diverged at", tick)
+			t.Fatal("generated Group SAV continuation diverged at", tick)
 		}
 	}
 	// Keep the independent literal source graph as the next generation's oracle.

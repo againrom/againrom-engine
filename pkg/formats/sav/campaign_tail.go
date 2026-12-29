@@ -61,22 +61,15 @@ type CampaignProjection struct {
 	TCMission            []uint16
 	ShopMission          []uint16
 	Documents            []CampaignDocument
-	// Payload is the Againrom-only payload decoded from the carrier pairs of
-	// the document list, nil when there are none or they do not decode.
-	// PayloadError says why they did not. Documents holds vanilla pairs only.
-	Payload      *DocPayload
-	PayloadError string
-	// CarrierRecords is how many carrier pairs the record held when it was
-	// read, decoded or not. Writing ignores it.
-	CarrierRecords   int
-	SelectedMission  uint32
-	AutoGetMission   uint32
-	LastMission      uint32
-	FirstMapPoint    bool
-	MissionTime      uint32
-	ScoreEvents      uint32
-	ScoreEventsKnown bool
-	Markers          []CampaignMarker
+	RawDocuments         []RawDocument
+	SelectedMission      uint32
+	AutoGetMission       uint32
+	LastMission          uint32
+	FirstMapPoint        bool
+	MissionTime          uint32
+	ScoreEvents          uint32
+	ScoreEventsKnown     bool
+	Markers              []CampaignMarker
 }
 
 // Campaign reports the decoded campaign projection. A save whose tail did not
@@ -167,7 +160,7 @@ func cloneCampaignProjection(in CampaignProjection) CampaignProjection {
 	out.TCMission = append([]uint16(nil), in.TCMission...)
 	out.ShopMission = append([]uint16(nil), in.ShopMission...)
 	out.Documents = append([]CampaignDocument(nil), in.Documents...)
-	out.Payload = in.Payload.Clone()
+	out.RawDocuments = cityDataCopy(in.RawDocuments)
 	out.Markers = append([]CampaignMarker(nil), in.Markers...)
 	return out
 }
@@ -218,8 +211,7 @@ func projectCityCampaign(cc *cityCampaign) CampaignProjection {
 	for i, pair := range cc.documents {
 		out.Documents[i] = CampaignDocument{Value: pair[0], Kind: pair[1]}
 	}
-	out.Payload, out.PayloadError = decodeCarrierPairs(cc.carriers)
-	out.CarrierRecords = len(cc.carriers)
+	out.RawDocuments = cityDataCopy(cc.rawDocuments)
 	for i, m := range cc.markers {
 		out.Markers[i] = CampaignMarker{
 			Value:   m.value,

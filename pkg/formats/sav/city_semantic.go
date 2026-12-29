@@ -740,7 +740,7 @@ func cityObjectIdentity(obj *cityObject) uint32 {
 }
 
 // tolerateStaleOwners is true only for a frozen document this package did not
-// write itself: parsing a base city.ags at load time. That external document
+// write itself: parsing a base city at load time. That external document
 // may already carry a stale item owner ROM1 (or an earlier session) never
 // rewrote, and containerOf recovers it below. It is false for this package's
 // own export: a current pack we just merged from live Holdings is state we

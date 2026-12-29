@@ -31,7 +31,6 @@
 package main
 
 import (
-	"crypto/sha256"
 	"flag"
 	"fmt"
 	"io"
@@ -251,14 +250,6 @@ func campaignVerb(out io.Writer, path string, f *sav.File) error {
 	}
 	fmt.Fprintf(out, "  tail      autoget=%d last=%d firstmappoint=%t time=%d counter=%d markers=%v hired=%v\n",
 		int32(proj.AutoGetMission), proj.LastMission, proj.FirstMapPoint, proj.MissionTime, proj.ScoreEvents, markers, hired)
-	if proj.CarrierRecords != 0 {
-		if proj.Payload != nil {
-			fmt.Fprintf(out, "  payload   %d carrier records, envelope version %d, %d bytes, sha256 %x\n",
-				proj.CarrierRecords, proj.Payload.Version, len(proj.Payload.Data), sha256.Sum256(proj.Payload.Data))
-		} else {
-			fmt.Fprintf(out, "  payload   %d carrier records ignored: %s\n", proj.CarrierRecords, proj.PayloadError)
-		}
-	}
 	return nil
 }
 

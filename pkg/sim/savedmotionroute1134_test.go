@@ -212,9 +212,7 @@ func TestSavedMotion1134ContinuationFromArrivalNeedingNoBoundaryTransition(t *te
 // TestSavedMotion1134ContinuationSurvivesBinaryRoundTrip proves the state
 // beginSavedRouteContinuation leaves behind — the cleared saved-motion
 // authority, the native target and the copied w.routes entry — is exactly
-// what a MarshalBinary/UnmarshalBinary round trip reproduces, the same
-// mechanism a native .ags resume (pkg/game/resume.go) uses to carry a
-// mission across a session boundary.
+// what a MarshalBinary/UnmarshalBinary round trip reproduces.
 func TestSavedMotion1134ContinuationSurvivesBinaryRoundTrip(t *testing.T) {
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 	m.StaticRoute = []uint16{uint16(16)<<8 | 16, uint16(16)<<8 | 17}

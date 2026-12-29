@@ -45,7 +45,7 @@ func assertFameOriginalCounters(t *testing.T, raw []byte, time, events uint32) {
 	}
 }
 
-func TestFameOriginalCityCountersBecomeKnownAndSurviveAGS(t *testing.T) {
+func TestFameOriginalCityCountersBecomeKnownAndSurviveSAV(t *testing.T) {
 	campaign, projection := restoredCampaignFixture()
 	// This fixture exercises raw campaign counters with no definition table;
 	// reconstruction of a missing hired actor is a separate surface.
@@ -72,10 +72,10 @@ func TestFameOriginalCityCountersBecomeKnownAndSurviveAGS(t *testing.T) {
 	}
 	cold := &FrontEnd{InstallResources: InstallResources{Campaign: resolved(campaign, nil)}}
 	if _, town, err := cold.RestoreOriginal(native); err != nil || !town {
-		t.Fatalf("AGS city restore: town=%v err=%v", town, err)
+		t.Fatalf("SAV city restore: town=%v err=%v", town, err)
 	}
 	if !reflect.DeepEqual(cold.fame, want) {
-		t.Fatalf("AGS lost raw signed counter bits: %+v", cold.fame)
+		t.Fatalf("SAV lost raw signed counter bits: %+v", cold.fame)
 	}
 }
 
@@ -189,7 +189,7 @@ func TestFameOriginalExportWritesUnknownHistoryInstead(t *testing.T) {
 	}
 }
 
-func TestFameOriginalUnknownHistoryNoLongerFallsBackToAGS(t *testing.T) {
+func TestFameOriginalUnknownHistoryWritesSAV(t *testing.T) {
 	f, _ := originalCityRouteFixture(t)
 	f.fame = SnapshotFame{Time: 17, Events: 2}
 	store := SaveStore{Dir: t.TempDir()}

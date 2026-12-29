@@ -72,8 +72,8 @@ listed original-carrier byte instrument additionally applies when its
 `WriterCarriers` bit is set. File names, paths, dates and known failures do not
 select the rule. Supplement version 1 alone does not claim any carrier.
 
-The owned document bytes are the ordered campaign Valuable Documents pairs
-and the complete DIV-2342 payload envelope. They are checked before SAVE and
+The owned document bytes are all ordered campaign Valuable Documents pairs.
+They are checked before SAVE and
 after cold LOAD. The M2 writer witness saves once at LOAD and once after 60
 ticks, compares the World hash at each cold LOAD, and requires both Worlds
 to advance through 60 following ticks. Following hash differences are reported
@@ -90,10 +90,6 @@ differences. This negative control pins its source bytes by SHA-256; admission
 does not read that digest. Other zero-mask saves need not share its loss shape.
 The control cannot weaken admission. This is a harness rule; it changes no
 original behaviour and needs no new divergence row.
-
-The `ARSV` campaign-document payload of DIV-2342 has a separate version, exact
-length and CRC-32 envelope. Its bytes have no carrier-capability schema. Its
-presence does not admit a save to the writer rule.
 
 ## Extended character file
 

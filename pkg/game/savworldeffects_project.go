@@ -14,15 +14,12 @@ import (
 )
 
 func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) error {
-	// Drop obsolete area notices; the final writer constructs current roots.
-	const nativeAreaNotice = "new native area objects have no original SAV graph/layer identities"
-	const nativeDeliveryNotice = "pending native spell deliveries have no original SAV child graph bindings (save as AGS)"
 	if (world.HasNativeAreaEffects() || world.PendingSpellDeliveries() > 0) && state.WorldEffects == nil {
 		state.WorldEffects = &SnapshotSAVWorldEffects{Version: 1}
 	}
 	if state.WorldEffects != nil {
 		notices := strings.Split(state.WorldEffects.Unavailable, "; ")
-		notices = slices.DeleteFunc(notices, func(s string) bool { return s == "" || s == nativeAreaNotice || s == nativeDeliveryNotice })
+		notices = slices.DeleteFunc(notices, func(s string) bool { return s == "" })
 		state.WorldEffects.Unavailable = strings.Join(notices, "; ")
 	}
 	drivers := world.SavedWorldEffectDrivers()

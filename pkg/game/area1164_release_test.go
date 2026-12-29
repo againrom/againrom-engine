@@ -229,7 +229,7 @@ func area1164SourceCast(t *testing.T, raw []byte, caster sim.EntityID) {
 				t.Fatal("new area from original source changed after native LOAD")
 			}
 		}
-		t.Log("source-bound MapAttack Light: current raw Cells/planes and explicit AGS SAVE/source removal/fresh LOAD/20 steps agree")
+		t.Log("source-bound MapAttack Light: current raw Cells/planes and SAV export/source removal/fresh LOAD/20 steps agree")
 	})
 }
 

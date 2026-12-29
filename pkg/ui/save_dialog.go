@@ -3,10 +3,8 @@ package ui
 import (
 	"fmt"
 	"image"
-	"path/filepath"
 	"slices"
 
-	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui/widgetkit"
 )
@@ -39,7 +37,7 @@ func saveListName(name string) string {
 // A name with two format suffixes must still address the listed disk file.
 func saveFieldName(name string) string {
 	shown := saveListName(name)
-	if ext := filepath.Ext(shown); savename.Is(shown) || namefold.HostEqual(ext, ".ags") {
+	if savename.Is(shown) {
 		return name
 	}
 	return shown

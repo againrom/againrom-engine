@@ -224,8 +224,8 @@ func (f *File) SetCampaignArray(i int, values []uint16) error {
 	})
 }
 
-// SetCampaignDocuments replaces the campaign record's whole persisted
-// document list. A kind with the carrier bit is refused.
+// SetCampaignDocuments replaces the campaign record's ordinary
+// document list. A kind with the high bit is refused.
 func (f *File) SetCampaignDocuments(docs []CampaignDocument) error {
 	return f.editCampaign(func(cc *cityCampaign) error {
 		if len(docs) > maxCampaignElements {
@@ -233,8 +233,8 @@ func (f *File) SetCampaignDocuments(docs []CampaignDocument) error {
 		}
 		out := make([][2]uint32, len(docs))
 		for i, d := range docs {
-			if IsCarrierKind(d.Kind) {
-				return fmt.Errorf("sav: campaign document %d kind %d has the carrier bit", i, d.Kind)
+			if rawDocumentKind(d.Kind) {
+				return fmt.Errorf("sav: campaign document %d kind %d has the high bit", i, d.Kind)
 			}
 			out[i] = [2]uint32{d.Value, d.Kind}
 		}

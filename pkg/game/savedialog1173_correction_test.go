@@ -215,7 +215,7 @@ func TestCurrentSaveDialogMissionConfirmationAndColdContinuation(t *testing.T) {
 	f.LiveDamage(uint32(id), 1)
 	f.LiveAdvance(1)
 	dir := t.TempDir()
-	path := filepath.Join(dir, "Checkpoint.sav")
+	path := filepath.Join(dir, "x.ags.sav")
 	old := []byte("existing target")
 	if err := os.WriteFile(path, old, 0600); err != nil {
 		t.Fatal(err)
@@ -231,7 +231,7 @@ func TestCurrentSaveDialogMissionConfirmationAndColdContinuation(t *testing.T) {
 		if state.Request.Format != ui.SaveSAV || !state.Request.OnMap {
 			t.Fatal("current mission default", state.Request)
 		}
-		if err := app.HeadlessSaveEdit("", "Checkpoint", ""); err != nil {
+		if err := app.HeadlessSaveEdit("", "x.ags", ""); err != nil {
 			t.Fatal(err)
 		}
 		if err := app.HeadlessSaveAction("save"); err != nil {
@@ -259,7 +259,12 @@ func TestCurrentSaveDialogMissionConfirmationAndColdContinuation(t *testing.T) {
 			t.Fatal("confirmation mutated live World", err)
 		}
 		g := currentPoolFixtureFront(t, 91, 92)
-		open, town, err := g.RestoreOriginal(old)
+		_, list, load := g.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
+		rows := list()
+		if len(rows) != 1 || rows[0].Name != localOriginalSaveToken("x.ags.sav") {
+			t.Fatal("listed save name", rows)
+		}
+		open, town, err := load(rows[0].Name)
 		if err != nil || town {
 			t.Fatal("interactive SAV cold LOAD", town, err)
 		}
@@ -278,7 +283,7 @@ func TestCurrentSaveDialogMissionConfirmationAndColdContinuation(t *testing.T) {
 		f, app = g, next
 	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 1 || entries[0].Name() != "Checkpoint.sav" {
+	if err != nil || len(entries) != 1 || entries[0].Name() != "x.ags.sav" {
 		t.Fatal("interactive SAVE wrote another output", entries, err)
 	}
 }

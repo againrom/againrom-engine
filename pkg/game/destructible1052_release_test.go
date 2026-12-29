@@ -231,7 +231,7 @@ func TestReleaseMission101FireBallDestroysAndDrawsTheShippedSwitch(t *testing.T)
 			bookLifecycle(t, tc.form, caster)
 			disk, err := f.ExportCurrentSave(withWorld(snapshot, tc.form), label)
 			if err != nil {
-				t.Fatalf("EncodeSave: %v", err)
+				t.Fatalf("ExportCurrentSave: %v", err)
 			}
 			restored := releaseFront(t)
 			opener, town, err := restored.RestoreOriginal(disk)

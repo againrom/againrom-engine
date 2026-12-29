@@ -103,7 +103,7 @@ func unit1158App(t *testing.T, raw []byte, front func(*testing.T) *FrontEnd) {
 			}
 			entries, err := localSAVRows(store)
 			if err != nil || len(entries) != 1 || filepath.Ext(entries[0].Name) != ".sav" {
-				t.Fatalf("menu SAVE using the explicit AGS codec: %v %v", entries, err)
+				t.Fatalf("menu SAVE to SAV: %v %v", entries, err)
 			}
 			if err := os.Remove(privateSource); err != nil {
 				t.Fatal(err)

@@ -26,10 +26,6 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if vanilla := max(len(s.Documents), len(s.Campaign.Documents)); !sav.DocPayloadFits(s.DocPayload, vanilla) || !sav.DocPayloadFits(s.Campaign.Payload, vanilla) {
-		f.Town.dropDocPayload(vanilla)
-		s.DocPayload, s.Campaign.Payload = nil, nil
-	}
 	f.seatCarriedCampaignRecord(&s)
 	if s.Mission != 0 && f.live != nil && f.live.mission != nil && f.live.mission.state != nil {
 		m := f.live.mission.state.Map
@@ -47,9 +43,6 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 		return nil, err
 	}
 	if err := projectCurrentSession(&doc, s, f.Table); err != nil {
-		return nil, err
-	}
-	if err := sav.ProjectDocumentPayload(&doc, s.DocPayload); err != nil {
 		return nil, err
 	}
 	doc.Label = []byte(label)

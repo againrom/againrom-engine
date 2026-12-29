@@ -1144,18 +1144,8 @@ func validateDocumentCampaign(c CityCampaignData) error {
 			return err
 		}
 	}
-	for _, document := range c.Documents {
-		if IsCarrierKind(document[1]) {
-			return fmt.Errorf("sav: document campaign document kind has the carrier bit")
-		}
-	}
-	if len(c.Documents)+len(c.Carriers) > maxCampaignDocumentPairs {
-		return fmt.Errorf("sav: document campaign document list exceeds bound")
-	}
-	for _, carrier := range c.Carriers {
-		if !IsCarrierKind(carrier[1]) {
-			return fmt.Errorf("sav: document campaign carrier kind lacks the carrier bit")
-		}
+	if err := validateDocumentPairs(c.Documents, c.RawDocuments); err != nil {
+		return err
 	}
 	for _, marker := range c.Markers {
 		text := marker.Text

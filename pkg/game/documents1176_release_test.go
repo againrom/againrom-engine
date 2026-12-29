@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -485,7 +486,18 @@ func TestReleaseDocuments1176ActualGrantsReturnShopColdSave(t *testing.T) {
 	openMissionPack(t, app)
 	requireDocuments(t, f, true, 3)
 	documentsPanel1176(t, f, app, 3)
-	f, app, _ = documentsUISave(t, f, app, 3)
+	_, _, first := documentsUISave(t, f, app, 3)
+	store := SaveStore{Dir: t.TempDir()}
+	mixed := interleaveDocuments(t, first, documentPairs[:3], 1000)
+	if err := os.WriteFile(filepath.Join(store.Dir, "mixed.sav"), mixed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f, app = campaignCold(t, store)
+	requireDocuments(t, f, true, 3)
+	f, app, mission := documentsUISave(t, f, app, 3)
+	if !bytes.Contains(mission, documentRun(documentPairs[:3], 1000)) {
+		t.Fatal("mission SAVE changed raw documents")
+	}
 	documentsObjective(t, f, app, 10)
 	if err := app.HeadlessActivate("notice"); err != nil {
 		t.Fatal("mission10 Victory", err)
@@ -535,6 +547,9 @@ func TestReleaseDocuments1176ActualGrantsReturnShopColdSave(t *testing.T) {
 	// representations, then actual mission entry must keep the same collection.
 	f, app, raw = documentsUISave(t, f, app, 5)
 	documentsRawSAV1176(t, raw, 5)
+	if !bytes.Contains(raw, documentRun(documentPairs[:5], 1000)) {
+		t.Fatal("town SAVE changed raw documents across wins or grants")
+	}
 	documentsLossControls1176(t, raw)
 	takeCampaignOffer(t, f, 70)
 	if err := app.OpenMission(f.MissionOpenerWith(70, f.NextParty())); err != nil {

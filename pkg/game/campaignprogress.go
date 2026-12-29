@@ -25,6 +25,7 @@ type campaignProgress struct {
 	tcMission         []int
 	shopMission       []int
 	documents         []Document
+	rawDocuments      []sav.RawDocument
 	selected          int
 	autoGet           uint32
 	last              int
@@ -252,6 +253,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 	if err := validateCandidateMissions(c, p.main.mission, seen, "ShopMission", p.shopMission, false); err != nil {
 		return nil, err
 	}
+	p.rawDocuments = slices.Clone(in.RawDocuments)
 	for _, d := range in.Documents {
 		p.documents = append(p.documents, Document{Value: int(d.Value), Kind: int(d.Kind)})
 	}
@@ -374,6 +376,7 @@ func (p *campaignProgress) projection() sav.CampaignProjection {
 	for _, child := range p.children {
 		out.Children = append(out.Children, child.savRecord(true))
 	}
+	out.RawDocuments = slices.Clone(p.rawDocuments)
 	for _, d := range p.documents {
 		out.Documents = append(out.Documents, sav.CampaignDocument{Value: uint32(d.Value), Kind: uint32(d.Kind)})
 	}

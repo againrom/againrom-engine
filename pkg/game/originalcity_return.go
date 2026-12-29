@@ -137,7 +137,7 @@ func cityWorldHandles(p mapload.PartyMember) error {
 // captureMissionReturn can mint this representation only at the real frontend
 // boundary. The join is character.Identity -> binding.partyID -> mission.party
 // -> mission.ids -> live Entity. Neither a name nor a coincident runtime ID is
-// an alternative join. A failed admission leaves the ordinary AGS path intact.
+// an alternative join.
 func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMember, w *sim.World, ids []sim.EntityID, normalized bool, packs map[string]*sav.CityItemGraph, worn map[string]*sav.CityEquipmentGraph) {
 	state := s.originalCity
 	if state == nil {
@@ -149,8 +149,7 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 		prior[b.partyID] = b.returned
 		b.returned = nil
 	}
-	// A member the mission changed has no Returned reset to write until its
-	// return is captured, so the town keeps .ags, also across an AGS LOAD.
+	// A changed member needs a captured return before the town can use this source.
 	uncaptured := fmt.Errorf("original-compatible town save has a mission return it could not capture")
 	if w != nil && state.unavailable == nil {
 		state.unavailable = uncaptured

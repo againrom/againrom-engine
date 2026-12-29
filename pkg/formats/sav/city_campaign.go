@@ -29,17 +29,15 @@ type cityCampaignMarker struct {
 }
 
 type cityCampaign struct {
-	base      cityCampaignBase
-	children  []cityCampaignChild
-	parallel  [2][]uint16
-	dwords    []uint32
-	arrays    [6][]uint16
-	documents [][2]uint32
-	// carriers are the document pairs whose kind has the high bit set, in
-	// file order. They are written after documents.
-	carriers [][2]uint32
-	scalars  [7]uint32
-	markers  []cityCampaignMarker
+	base         cityCampaignBase
+	children     []cityCampaignChild
+	parallel     [2][]uint16
+	dwords       []uint32
+	arrays       [6][]uint16
+	documents    [][2]uint32
+	rawDocuments []RawDocument
+	scalars      [7]uint32
+	markers      []cityCampaignMarker
 }
 
 func parseCityCampaign(raw []byte) (*cityCampaign, error) {
@@ -149,7 +147,7 @@ func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
 			return nil, err
 		}
 	}
-	if p.documents, p.carriers, err = splitDocumentPairs(pairs); err != nil {
+	if p.documents, p.rawDocuments, err = splitDocumentPairs(pairs); err != nil {
 		return nil, v.documents(err)
 	}
 	if p.documents == nil {
@@ -200,7 +198,7 @@ func cloneCityCampaign(source *cityCampaign) *cityCampaign {
 		}
 		return out
 	}
-	out := &cityCampaign{base: cloneBase(source.base), dwords: append([]uint32(nil), source.dwords...), documents: append([][2]uint32(nil), source.documents...), carriers: append([][2]uint32(nil), source.carriers...), scalars: source.scalars}
+	out := &cityCampaign{base: cloneBase(source.base), dwords: append([]uint32(nil), source.dwords...), documents: append([][2]uint32(nil), source.documents...), rawDocuments: cityDataCopy(source.rawDocuments), scalars: source.scalars}
 	out.children = make([]cityCampaignChild, len(source.children))
 	for i := range source.children {
 		out.children[i] = cityCampaignChild{base: cloneBase(source.children[i].base), age: source.children[i].age}
@@ -290,23 +288,8 @@ func serializeCityCampaign(p *cityCampaign) ([]byte, error) {
 			return nil, err
 		}
 	}
-	if len(p.documents)+len(p.carriers) > maxCampaignDocumentPairs {
-		return nil, fmt.Errorf("sav: city campaign document count %d exceeds %d", len(p.documents)+len(p.carriers), maxCampaignDocumentPairs)
-	}
-	out = cityAppendU32(out, uint32(len(p.documents)+len(p.carriers)))
-	for i, document := range p.documents {
-		if IsCarrierKind(document[1]) {
-			return nil, fmt.Errorf("sav: city campaign document %d kind is %d", i, document[1])
-		}
-		out = cityAppendU32(out, document[0])
-		out = cityAppendU32(out, document[1])
-	}
-	for i, carrier := range p.carriers {
-		if !IsCarrierKind(carrier[1]) {
-			return nil, fmt.Errorf("sav: city campaign carrier %d kind is %d", i, carrier[1])
-		}
-		out = cityAppendU32(out, carrier[0])
-		out = cityAppendU32(out, carrier[1])
+	if out, err = appendDocumentPairs(out, p.documents, p.rawDocuments); err != nil {
+		return nil, err
 	}
 	for _, v := range p.scalars {
 		out = cityAppendU32(out, v)
@@ -416,18 +399,14 @@ func applyCityCampaignProjection(dst *cityCampaign, update CampaignProjection) e
 	dst.arrays[3] = append([]uint16(nil), update.InnMission...)
 	dst.arrays[4] = append([]uint16(nil), update.TCMission...)
 	dst.arrays[5] = append([]uint16(nil), update.ShopMission...)
-	carriers, err := carrierPairs(update.Payload)
-	if err != nil {
-		return err
-	}
-	dst.carriers = carriers
 	dst.documents = make([][2]uint32, len(update.Documents))
 	for i, document := range update.Documents {
-		if IsCarrierKind(document.Kind) {
-			return fmt.Errorf("sav: city campaign document %d kind is %d", i, document.Kind)
-		}
 		dst.documents[i] = [2]uint32{document.Value, document.Kind}
 	}
+	if err := validateDocumentPairs(dst.documents, update.RawDocuments); err != nil {
+		return err
+	}
+	dst.rawDocuments = cityDataCopy(update.RawDocuments)
 	// Scalar 1 remains the unnamed lawful-source value. Old gob projections
 	// lack ScoreEventsKnown and must not zero the source's FAME counter.
 	dst.scalars[0] = update.SelectedMission

@@ -29,7 +29,7 @@ func City(graph bool) sav.CityData {
 	binary.LittleEndian.PutUint32(p.Fixed[43:], 0x3456)
 	binary.LittleEndian.PutUint32(p.Fixed[47:], 0x1234)
 	// Exercise the published version-1 map representation as an independent
-	// input too; production Data/EncodeSave canonicalize it to ordered version 2.
+	// input too; Data canonicalizes it to ordered version 2.
 	d := sav.CityData{Version: 1, FileVersion: sav.MinVersion, MapName: "10.alm", PlayerList: 1, Players: []sav.Index{1}, Marker: 0xbadface1, TrailerState: make([]byte, 400),
 		Objects: []sav.CityObjectData{{Class: "Player", Player: p}, {Class: "Human", Unit: human("Companion", 0x2345, 29, 31)}, {Class: "Human", Unit: human("Leader", 0x3456, 28, 41)}}}
 	d.Head[12] = 2

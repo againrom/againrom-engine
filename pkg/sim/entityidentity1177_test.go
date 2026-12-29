@@ -34,8 +34,7 @@ func TestDepartedCompanionIdentityReservationSurvivesColdLoadAndFreshSummon(t *t
 		t.Fatalf("entityIDFloor after removal = %d, want 4", w.entityIDFloor)
 	}
 
-	// A native AGS save and cold load: the reservation has to be a byte-form
-	// fact, not in-memory bookkeeping a fresh process never sees.
+	// A fresh World must recover the reservation from the binary form.
 	b, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatalf("MarshalBinary: %v", err)

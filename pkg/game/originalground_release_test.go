@@ -289,7 +289,7 @@ func TestReleaseOriginalGround1076ProductionAppReplacesFreshLootAndSavesPickup(t
 	}
 	entries, err := localSAVRows(store)
 	if err != nil || len(entries) != 1 || filepath.Ext(entries[0].Name) != ".sav" {
-		t.Fatalf("mission SAVE must be explicit lossless .ags, not stale original bytes: %+v %v screen=%s message=%s", entries, err, app.Screen(), app.HeadlessMessage())
+		t.Fatalf("mission SAVE must write current state: %+v %v screen=%s message=%s", entries, err, app.Screen(), app.HeadlessMessage())
 	}
 	groundAppLoad(t, app, list, entries[0].Name)
 	if !reflect.DeepEqual(f.live.world.Sacks(), before) {

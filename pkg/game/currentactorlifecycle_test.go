@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -172,12 +171,11 @@ func TestCurrentActorPopulationIncludesBoundLateRoots(t *testing.T) {
 	}
 }
 
-func TestCurrentAttachmentOnlyRepairsExactObsoleteMarker(t *testing.T) {
+func TestCurrentAttachmentPreservesUnavailableReasons(t *testing.T) {
 	_, ms := actorEffectFixture(t)
 	row := ms.savedDocument.ActorEffects.Rows[0]
-	marker := fmt.Sprintf("current world SAV unavailable: actor %d effect %d caster persistence is not established; preserve this state in .ags", row.Entity, row.Spell)
 	current := worldSaveUnsupportedf("actor %d effect %d caster persistence is not established", row.Entity, row.Spell).Error()
-	for _, reason := range []string{marker, current, "unknown callback", marker + "; unknown callback"} {
+	for _, reason := range []string{current, "unknown callback", current + "; unknown callback"} {
 		state, err := cloneSavedDocument(ms.savedDocument)
 		if err != nil {
 			t.Fatal(err)
@@ -186,18 +184,14 @@ func TestCurrentAttachmentOnlyRepairsExactObsoleteMarker(t *testing.T) {
 		if err := projectSavedActorEffects(state, ms.World); err != nil {
 			t.Fatal(err)
 		}
-		want := reason
-		if reason == marker {
-			want = ""
-		}
-		if state.ActorEffects.Unavailable != want {
+		if state.ActorEffects.Unavailable != reason {
 			t.Fatal("unrelated marker cleared", reason)
 		}
 	}
 	state, _ := cloneSavedDocument(ms.savedDocument)
-	state.ActorEffects.Unavailable = marker
+	state.ActorEffects.Unavailable = current
 	state.ActorEffects.Rows[0].Entity = 999
 	if err := projectSavedActorEffects(state, ms.World); err == nil {
-		t.Fatal("obsolete marker concealed malformed target binding")
+		t.Fatal("unavailable reason concealed malformed target binding")
 	}
 }

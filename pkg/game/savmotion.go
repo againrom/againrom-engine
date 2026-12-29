@@ -248,7 +248,7 @@ func savedMotionWords(record *sav.DocumentRecordData, name string) ([]uint16, er
 func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) error {
 	motions, cells, blocks, present := world.SavedActorMotions()
 	if !present && !world.HoldsSlotTable() {
-		return nil // Historical AGS has no reconstructed spatial authority.
+		return nil
 	}
 	if state == nil || state.Document == nil || state.Document.World == nil {
 		return fmt.Errorf("saved actor motion has no world document")

@@ -174,12 +174,9 @@ func TestOriginalCityChangedStateWritesSAV(t *testing.T) {
 	}
 }
 
-func TestCityConversionWriterFencesBothFormats(t *testing.T) {
+func TestCityConversionWriterFencesTargetDirectory(t *testing.T) {
 	_, source := city1095Front(t)
-	// The install fence inspects the target directory, not the payload or its
-	// extension, so both extensions - including the retired "ags" write
-	// target - must still be refused before the SAV writer looks at the
-	// bytes at all. Any payload proves that; source needs no AGS-format twin.
+	// The install fence applies even to a target with an unsupported extension.
 	for _, format := range []string{"ags", "sav"} {
 		for _, configured := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/configured=%t", format, configured), func(t *testing.T) {
@@ -203,7 +200,7 @@ func TestCityConversionWriterFencesBothFormats(t *testing.T) {
 			})
 		}
 	}
-	missingContext := filepath.Join(t.TempDir(), "new", "output.ags")
+	missingContext := filepath.Join(t.TempDir(), "new", "output.sav")
 	if err := WriteConvertedSave(missingContext, source, ""); err == nil {
 		t.Fatal("empty install context accepted")
 	}
@@ -213,7 +210,7 @@ func TestCityConversionWriterFencesBothFormats(t *testing.T) {
 }
 
 func TestCityConversionPublicationRechecksInstallFence(t *testing.T) {
-	for _, ext := range []string{".ags", ".sav"} {
+	for _, ext := range []string{".savx", ".sav"} {
 		t.Run(ext, func(t *testing.T) {
 			dir, assets := t.TempDir(), t.TempDir()
 			checks := 0

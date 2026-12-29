@@ -160,7 +160,7 @@ func TestReleaseOriginalCellTriggers1106AppOverlayAndNativeEntry(t *testing.T) {
 						t.Fatal("cleared standing cell cast")
 					}
 				}
-				t.Logf("saved clear: ordinary pointer entry (21,63), no cell cast; six bytes and AGS preserved")
+				t.Logf("saved clear: ordinary pointer entry (21,63), no cell cast; six bytes and SAV preserved")
 				return
 			}
 			pending, _ := cellAppSaveFresh1106(t, f, app, SaveStore{Dir: t.TempDir()}, "pending-entry")
@@ -185,7 +185,7 @@ func TestReleaseOriginalCellTriggers1106AppOverlayAndNativeEntry(t *testing.T) {
 			if found != 1 {
 				t.Fatal("cell-entry cast did not create its referenced Lightning record", projectiles)
 			}
-			t.Logf("%s: records184 union%d; pointer cast %+v; ordinary AGS before/pending fresh LOAD hash/events equal", variant, len(want), wantCast)
+			t.Logf("%s: records184 union%d; pointer cast %+v; ordinary SAV before/pending fresh LOAD hash/events equal", variant, len(want), wantCast)
 		})
 	}
 }

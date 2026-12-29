@@ -398,7 +398,7 @@ func TestSaveDialogDirectoryFailureClearsOldRowsAndKeyboardScrolls(t *testing.T)
 }
 
 func TestSaveDialogPointerRequiresMatchingGestureAndEmptyRowsDoNothing(t *testing.T) {
-	s := &saveDialogSpy{directories: map[string]SaveDirectory{"saves": {Path: "saves", Entries: []SaveEntry{{Name: "one.ags"}}}}}
+	s := &saveDialogSpy{directories: map[string]SaveDirectory{"saves": {Path: "saves", Entries: []SaveEntry{{Name: "x.ags.sav"}}}}}
 	a := newSaveDialogApp(t, s, ScreenTown)
 	a.step(appInput{CursorX: 300, CursorY: 444, PrimaryReleased: true}, headlessNow)
 	if len(s.requests) != 0 {
@@ -411,7 +411,7 @@ func TestSaveDialogPointerRequiresMatchingGestureAndEmptyRowsDoNothing(t *testin
 	}
 	a.step(appInput{CursorX: 100, CursorY: 100, PrimaryPressed: true}, headlessNow)
 	a.step(appInput{CursorX: 100, CursorY: 100, PrimaryReleased: true}, headlessNow)
-	if a.flow.saveScreen.request.Name != "one.ags" {
+	if a.flow.saveScreen.request.Name != "x.ags" {
 		t.Fatal("visible save row did not fill name")
 	}
 	a.step(appInput{CursorX: 300, CursorY: 444, PrimaryPressed: true}, headlessNow)

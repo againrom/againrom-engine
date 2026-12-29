@@ -213,14 +213,6 @@ type Town struct {
 	// deduplicated on the pair (REG-SCN-097, High).
 	docMission int
 
-	// docPayload is the Againrom-only payload read from the carrier pairs of
-	// the loaded SAV's document list, held from LOAD to the next SAVE and
-	// written back as one block. docPayloadError says why carriers that were
-	// present did not decode; they are then dropped. Neither is a document:
-	// no panel, grant or counter sees them.
-	docPayload      *sav.DocPayload
-	docPayloadError string
-
 	// lastMap is the map name of the last mission played, without its
 	// directory, as a town SAV's head names it: every pure original town in
 	// the lawful corpus names the map of the mission played before it. A

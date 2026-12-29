@@ -94,8 +94,7 @@ func (s *CampaignSession) retainMissionCity(in townInstall, mission int, world *
 		return fmt.Errorf("no returned member binds to its source character")
 	}
 	state.captureSession(s)
-	// Offered is a transient arrival advisory. A cold city import has none;
-	// citySaveAdvisory independently admits the current settled-town value.
+	// A town without a saved session has no arrival advisory.
 	state.baselineOffered = 0
 	s.originalCity = state
 	return nil

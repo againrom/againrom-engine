@@ -114,6 +114,7 @@ and adds the new file to the table below.
 |---|
 | `docs/divergences/accepted/base/simulation.md` |
 | `docs/divergences/accepted/rom1/campaign.md` |
+| `docs/divergences/accepted/rom1/saves.md` |
 | `docs/divergences/accepted/rom1/town.md` |
 | `docs/divergences/accepted/rom2/general.md` |
 | `docs/divergences/accepted/rom2/saves.md` |

@@ -35,7 +35,6 @@ var savByteProducers = map[string]savByteProducer{
 	"File.Marshal":                   {savDocument, "re-emits a container opened from bytes, for round-trip and edit tools"},
 	"CityProvenance.Marshal":         {savDocument, "authors a town save from provenance, for synthetic fixtures"},
 	"Compress":                       {savPart, "compresses the document body inside the container encoder"},
-	"EncodeDocPayload":               {savPart, "packs the native payload envelope into document chunks"},
 	"EncodeActorArchive":             {savPart, "serializes one actor of the producer's records for the first game's character file; firstArchive calls it"},
 	"EncodeSupplement":               {savPart, "stores the engine's leaves alone behind a character file; currentPartyMember.records calls it"},
 	"CommandOfOrder":                 {savReader, "reads the action a town actor's loaded Order holds as the keep the one producer takes; writes nothing"},

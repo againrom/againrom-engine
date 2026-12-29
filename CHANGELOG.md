@@ -20,6 +20,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
+- [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
+
 ### For map makers and modders
 
 - [BASE] If a file is added, changed or removed while you unpack a mod over an existing folder, the editor names the file and asks again before replacing the folder.

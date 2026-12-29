@@ -145,8 +145,6 @@ func assertFrontEndSessionCleared(t *testing.T, f *FrontEnd, site string, carrie
 	}
 }
 
-// TestInstallCandidateClearsWorldSessionOnATownOnlyNativeLoad is the
-// native-save (.ags) town-only branch of installCandidate.
 func TestInstallCandidateClearsWorldSessionOnATownOnlyNativeLoad(t *testing.T) {
 	f := &FrontEnd{InstallResources: InstallResources{Campaign: resolved(Campaign{}, nil)}, CampaignSession: CampaignSession{Town: NewTown(Campaign{})}}
 	seedWorldSession(t, f)

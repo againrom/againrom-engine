@@ -33,8 +33,7 @@ type CityObjectData struct {
 
 type CityStateData struct {
 	RootKind uint32
-	// Version 1 compatibility only. New saves never emit maps: gob map order
-	// is not stable. Keeping the names/types lets existing AGS decode safely.
+	// Version 1 accepts maps. Version 2 uses ordered records.
 	Directories map[string]uint32
 	Values      map[string]CityStateValueData
 	// Version 2 uses strictly path-sorted records. They remain ordinary gob
@@ -144,16 +143,15 @@ type CityCampaignMarkerData struct {
 }
 
 type CityCampaignData struct {
-	Base      CityCampaignBaseData
-	Children  []CityCampaignChildData
-	Parallel  [2][]uint16
-	DWords    []uint32
-	Arrays    [6][]uint16
-	Documents [][2]uint32
-	// Carriers are the document pairs that carry the Againrom-only payload.
-	Carriers [][2]uint32
-	Scalars  [7]uint32
-	Markers  []CityCampaignMarkerData
+	Base         CityCampaignBaseData
+	Children     []CityCampaignChildData
+	Parallel     [2][]uint16
+	DWords       []uint32
+	Arrays       [6][]uint16
+	Documents    [][2]uint32
+	RawDocuments []RawDocument
+	Scalars      [7]uint32
+	Markers      []CityCampaignMarkerData
 }
 
 func cityDataSlice[A, B any](v []A, f func(A) B) []B {
@@ -393,28 +391,28 @@ func cityFromDataCampaignMarker(v CityCampaignMarkerData, ref func(Index) *cityO
 
 func cityToDataCampaign(v cityCampaign, ref func(*cityObject) Index) CityCampaignData {
 	return CityCampaignData{
-		Base:      cityToDataCampaignBase(v.base, ref),
-		Children:  cityDataSlice(v.children, func(x cityCampaignChild) CityCampaignChildData { return cityToDataCampaignChild(x, ref) }),
-		Parallel:  cityDataArrays2(v.parallel),
-		DWords:    cityDataCopy(v.dwords),
-		Arrays:    cityDataArrays6(v.arrays),
-		Documents: cityDataCopy(v.documents),
-		Carriers:  cityDataCopy(v.carriers),
-		Scalars:   v.scalars,
-		Markers:   cityDataSlice(v.markers, func(x cityCampaignMarker) CityCampaignMarkerData { return cityToDataCampaignMarker(x, ref) }),
+		Base:         cityToDataCampaignBase(v.base, ref),
+		Children:     cityDataSlice(v.children, func(x cityCampaignChild) CityCampaignChildData { return cityToDataCampaignChild(x, ref) }),
+		Parallel:     cityDataArrays2(v.parallel),
+		DWords:       cityDataCopy(v.dwords),
+		Arrays:       cityDataArrays6(v.arrays),
+		Documents:    cityDataCopy(v.documents),
+		RawDocuments: cityDataCopy(v.rawDocuments),
+		Scalars:      v.scalars,
+		Markers:      cityDataSlice(v.markers, func(x cityCampaignMarker) CityCampaignMarkerData { return cityToDataCampaignMarker(x, ref) }),
 	}
 }
 
 func cityFromDataCampaign(v CityCampaignData, ref func(Index) *cityObject) cityCampaign {
 	return cityCampaign{
-		base:      cityFromDataCampaignBase(v.Base, ref),
-		children:  cityDataSlice(v.Children, func(x CityCampaignChildData) cityCampaignChild { return cityFromDataCampaignChild(x, ref) }),
-		parallel:  cityDataArrays2(v.Parallel),
-		dwords:    cityDataCopy(v.DWords),
-		arrays:    cityDataArrays6(v.Arrays),
-		documents: cityDataCopy(v.Documents),
-		carriers:  cityDataCopy(v.Carriers),
-		scalars:   v.Scalars,
-		markers:   cityDataSlice(v.Markers, func(x CityCampaignMarkerData) cityCampaignMarker { return cityFromDataCampaignMarker(x, ref) }),
+		base:         cityFromDataCampaignBase(v.Base, ref),
+		children:     cityDataSlice(v.Children, func(x CityCampaignChildData) cityCampaignChild { return cityFromDataCampaignChild(x, ref) }),
+		parallel:     cityDataArrays2(v.Parallel),
+		dwords:       cityDataCopy(v.DWords),
+		arrays:       cityDataArrays6(v.Arrays),
+		documents:    cityDataCopy(v.Documents),
+		rawDocuments: cityDataCopy(v.RawDocuments),
+		scalars:      v.Scalars,
+		markers:      cityDataSlice(v.Markers, func(x CityCampaignMarkerData) cityCampaignMarker { return cityFromDataCampaignMarker(x, ref) }),
 	}
 }

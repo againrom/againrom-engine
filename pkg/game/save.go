@@ -146,8 +146,6 @@ type Snapshot struct {
 	Taken           []SnapshotOffer
 	OfferLabels     *currentOfferLabels
 
-	// HeroGrantState marks captured consumption of native AddHero arrays.
-	HeroGrantState     bool
 	ConsumedHeroGrants []int
 
 	// MercenaryState marks captured tavern stock and hired types.
@@ -174,9 +172,6 @@ type Snapshot struct {
 	CampaignState          bool
 	Campaign               sav.CampaignProjection
 	CampaignMarkerSelected bool
-	// DocPayload is the Againrom-only payload carried in the SAV document
-	// list. Nil on every payload that predates it, and when none is held.
-	DocPayload *sav.DocPayload
 	// Absent records recover current candidates at age0 and an accepted
 	// previous-chapter child at age1. Historical entry ages are not recoverable.
 	CampaignRecords *SnapshotCampaignRecords
@@ -327,7 +322,6 @@ func snapshotTown(t *Town, s *Snapshot, rules *campaignService) {
 	s.playerColor = t.playerColor
 	s.tavernIDs, s.tavernStockIDs = t.tavernIDs.Clone(), slices.Clone(t.tavernStockIDs)
 	s.partyIDs = maps.Clone(t.partyIDs)
-	s.HeroGrantState = true
 	s.ConsumedHeroGrants, s.heroGrants = t.consumedHeroChapters(), maps.Clone(t.heroGrants)
 	s.MercenaryState = true
 	s.MercenaryPool, s.MercenaryPermanent, s.MercenaryHired = t.mercPool, slices.Clone(t.permanentMercenaries()), t.mercHired
@@ -350,7 +344,6 @@ func snapshotTown(t *Town, s *Snapshot, rules *campaignService) {
 		s.Documents = append(s.Documents, SnapshotDocument{Value: d.Value, Kind: d.Kind})
 	}
 	s.DocumentMission = t.docMission
-	s.DocPayload = t.docPayload.Clone()
 	s.LastMap = t.lastMap
 	if t.progress == nil && t.main > 0 {
 		s.CampaignRecords = t.records.snapshot()
@@ -485,7 +478,6 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 		t.docMission = s.DocumentMission
 	}
 	t.lastMap = s.LastMap
-	t.docPayload = s.DocPayload.Clone()
 	return t, nil
 }
 

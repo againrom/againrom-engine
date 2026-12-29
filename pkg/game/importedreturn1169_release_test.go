@@ -339,18 +339,17 @@ func TestReleaseImportedReturn1169SAVColdNextMission(t *testing.T) {
 	} else {
 		t.Log(string(out))
 	}
-	// AGS remains source-free and must keep the separate return, not rebind
-	// either source baseline. Its next ordinary SAVE still takes the city SAV.
+	// A fresh LOAD must keep the mission return on the next town SAVE.
 	s, label, err := f.Snapshot(false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ags, err := f.ExportCurrentSave(s, label)
+	returnedSAV, err := f.ExportCurrentSave(s, label)
 	if err != nil {
 		t.Fatal(err)
 	}
 	g := releaseFront(t)
-	if _, town, err := g.RestoreOriginal(ags); err != nil || !town {
+	if _, town, err := g.RestoreOriginal(returnedSAV); err != nil || !town {
 		t.Fatal("native return restore", town, err)
 	}
 	_, again := townReturnSave1168(t, g, t.TempDir())

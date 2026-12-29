@@ -224,7 +224,7 @@ func newCityProvenance(version uint32, document *cityDocument, state *cityState,
 	}
 	// This validates every known identity relation while mutating only a deep
 	// clone. A dangling source pointer is not deferred until the user saves.
-	// This is the base document as city.ags itself carries it: tolerate a
+	// The base document can carry a
 	// stale owner token an earlier writer left behind.
 	if err := remintCityIdentities(cloneCityDocument(document), true); err != nil {
 		return nil, err
@@ -505,7 +505,7 @@ func (p *CityProvenance) Marshal(update CityUpdate) ([]byte, error) {
 	// Whole sales can remove an Item and its otherwise unreferenced children.
 	// They must not consume reminted keys: the next reader sees only the live
 	// archive, so minting through removed objects changes surviving identities
-	// again on SAV -> AGS -> SAV.
+	// on the next SAVE.
 	for _, live := range update.Characters {
 		if len(live.Sales) != 0 || live.Holdings != nil || live.Worn != nil {
 			if err := pruneCitySoldObjects(document); err != nil {

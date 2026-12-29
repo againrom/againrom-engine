@@ -483,7 +483,6 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 		out.PermanentMercenaries = u16sFromInts(implied)
 	}
 	out.MissionTime, out.ScoreEvents, out.ScoreEventsKnown = fame.Time, fame.Events, true
-	out.Payload = t.docPayload.Clone()
 	for _, d := range t.documents {
 		out.Documents = append(out.Documents, sav.CampaignDocument{Value: uint32(d.Value), Kind: uint32(d.Kind)})
 	}

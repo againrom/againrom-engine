@@ -82,5 +82,5 @@ func TestReleaseOriginalNonPartySpellbooks1105(t *testing.T) {
 			t.Fatal("natural continuation hash/events diverged")
 		}
 	}
-	t.Logf("game0017 mission40 non-party mapID32: BookLegacy -> BookPresent; literal slots1=(7,0,3),6=(6,1,5); both LOAD doors; ordinary .ags SAVE/fresh App LOAD and32ticks identical")
+	t.Logf("game0017 mission40 non-party mapID32: BookLegacy -> BookPresent; literal slots1=(7,0,3),6=(6,1,5); both LOAD doors; ordinary SAV/fresh App LOAD and32ticks identical")
 }

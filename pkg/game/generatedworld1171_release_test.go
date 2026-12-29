@@ -58,7 +58,7 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 	store := SaveStore{Dir: t.TempDir()}
 	var native, cold, secondCold, thirdCold *FrontEnd
 	var coldApp *ui.App
-	var natural, first, second, cli, blow, fall uint64
+	var natural, first, second, third, blow, fall uint64
 	combat, lossChecked, stage := false, false, 0
 	successor := func(want, got *FrontEnd, cut string) {
 		assertCurrentWorldEqual(t, want.live.world, got.live.world, cut)
@@ -70,14 +70,14 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rawAGS, err := f.ExportCurrentSave(s, "same SAV checkpoint")
+		directSAV, err := f.ExportCurrentSave(s, "same SAV checkpoint")
 		if err != nil {
 			t.Fatal(err)
 		}
 		native = releaseFront(t)
 		native.SetDeterministicFrames(true)
 		nativeApp := native.App("same native checkpoint")
-		open, town, err := native.RestoreOriginal(rawAGS)
+		open, town, err := native.RestoreOriginal(directSAV)
 		if err != nil || town {
 			t.Fatal(err)
 		}
@@ -157,30 +157,27 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 		secondCold, _ = loadSAVWindow(t, store, secondName)
 		assertCurrentWorldEqual(t, cold.live.world, secondCold.live.world, "second checkpoint")
 	}
-	cliSAV := func() {
-		// The legacy import converter reaches the same current-state producer
-		// through a fresh receiver, independently of the App menu entry.
+	thirdSAV := func() {
+		// Export the third checkpoint directly from the second cold LOAD.
 		secondSnapshot, _, err := secondCold.Snapshot(true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		secondAGS, err := secondCold.ExportCurrentSave(secondSnapshot, "third generated world")
+		thirdRaw, err := secondCold.ExportCurrentSave(secondSnapshot, "third generated world")
 		if err != nil {
 			t.Fatal(err)
 		}
-		cliConverted := secondAGS
-
-		if _, err := sav.Open(cliConverted); err != nil {
+		if _, err := sav.Open(thirdRaw); err != nil {
 			t.Fatal(err)
 		}
-		cliStore := SaveStore{Dir: t.TempDir()}
-		cliName, err := cliStore.WriteOriginal("", cliConverted)
+		thirdStore := SaveStore{Dir: t.TempDir()}
+		thirdName, err := thirdStore.WriteOriginal("", thirdRaw)
 		if err != nil {
 			t.Fatal(err)
 		}
-		thirdCold, _ = loadSAVWindow(t, cliStore, cliName)
-		assertCurrentWorldEqual(t, secondCold.live.world, thirdCold.live.world, "CLI route checkpoint")
-		t.Logf("CLI ags->sav converter: %d bytes, cold actors=%d structures=%d", len(cliConverted), len(thirdCold.live.world.Entities()), len(thirdCold.live.world.Structures()))
+		thirdCold, _ = loadSAVWindow(t, thirdStore, thirdName)
+		assertCurrentWorldEqual(t, secondCold.live.world, thirdCold.live.world, "third route checkpoint")
+		t.Logf("Third SAV: %d bytes, cold actors=%d structures=%d", len(thirdRaw), len(thirdCold.live.world.Entities()), len(thirdCold.live.world.Structures()))
 	}
 	var due uint64
 	for n := 0; ; n++ {
@@ -194,8 +191,8 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 				secondSAV()
 				second = now
 			default:
-				cliSAV()
-				cli = now
+				thirdSAV()
+				third = now
 			}
 			t.Logf("SAV %d at required checkpoint %d", stage+1, now)
 			stage, due = stage+1, now+window
@@ -209,7 +206,7 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 			lossChecked = true
 			t.Logf("loss controls at first changed health tick %d", natural)
 		}
-		if stage == 3 && lossChecked && blow != 0 && fall != 0 && now >= cli+window && now >= fall+margin {
+		if stage == 3 && lossChecked && blow != 0 && fall != 0 && now >= third+window && now >= fall+margin {
 			break
 		}
 		if n == 2400 {
@@ -236,7 +233,7 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 		}
 		if thirdCold != nil {
 			thirdCold.live.tick()
-			successor(secondCold, thirdCold, fmt.Sprintf("CLI successor%d", f.live.world.Tick()-cli))
+			successor(secondCold, thirdCold, fmt.Sprintf("third successor%d", f.live.world.Tick()-third))
 		}
 		now = f.live.world.Tick()
 		victim := entity(t, f, target.ID)
@@ -268,8 +265,8 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 	// route the walkers take (ROM1 EN, AI-882 to AI-888): the first blow may
 	// fell the target at once. The windows pin the checkpoints, not how many
 	// blows the target outlasts.
-	if first != blow || second != first+window || cli != second+window || fall < first {
-		t.Fatalf("exact checkpoints lost: blow%d first%d second%d CLI%d fall%d", blow, first, second, cli, fall)
+	if first != blow || second != first+window || third != second+window || fall < first {
+		t.Fatalf("exact checkpoints lost: blow%d first%d second%d third%d fall%d", blow, first, second, third, fall)
 	}
-	t.Logf("compared windows: first %d-%d, second %d-%d, CLI %d-%d", first, f.live.world.Tick(), second, f.live.world.Tick(), cli, f.live.world.Tick())
+	t.Logf("compared windows: first %d-%d, second %d-%d, third %d-%d", first, f.live.world.Tick(), second, f.live.world.Tick(), third, f.live.world.Tick())
 }

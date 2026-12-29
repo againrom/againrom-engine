@@ -6,11 +6,9 @@ package sim
 // trigger instant 7 uses.
 const PlayerParameterFormation PlayerParameter = 2
 
-// PlayerParameterRetreat retains the historical native selector3 for AGS
-// command compatibility. Corrected SESS-PARAM-017 places original retreat at
-// selector1 and autohealing at3; DIV-1302 records this transport difference.
-// The value is already the setting's mode:
-// 0 is Off, 1 is Low and 2 is High.
+// PlayerParameterRetreat keeps selector 3 for saved commands. The original
+// uses 1 for retreat and 3 for healing (SESS-PARAM-017, DIV-1302).
+// Modes 0, 1 and 2 mean Off, Low and High.
 const PlayerParameterRetreat PlayerParameter = 3
 
 const (

@@ -106,11 +106,7 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 				before[i] = target.Marshal()
 			}
 
-			// The cycle: an ordinary native SAVE (MarshalBinary) followed by
-			// a fresh native LOAD (UnmarshalBinary onto a receiver that ran
-			// no Import*/apply* call of its own) — the exact shape of a
-			// genuine cross-process resume of the `.ags` file that SAVE
-			// would have written.
+			// Decode the World into a fresh receiver without any prior imports.
 			encoded, err := ms.World.MarshalBinary()
 			if err != nil {
 				t.Fatalf("MarshalBinary: %v", err)

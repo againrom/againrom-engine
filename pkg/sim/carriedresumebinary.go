@@ -6,18 +6,8 @@ import (
 	"fmt"
 )
 
-// Form85 is the outermost suffix after form84's saved-object footer. It
-// gives every field world.go's own struct comments name
-// carried-not-wire-form a wire position: rawSessionHead/rawSessionMid,
-// savedCellRecords, savedSpellEffects,
-// savedProjectiles and savedDiaries. Before this story
-// each was carried ACROSS a decode from the receiver's own prior value
-// rather than read from the byte form, so a decode into a fresh receiver —
-// the read-only save instruments, and every genuine cross-process native
-// `.ags` resume — silently lost all five; a same-receiver decode
-// (resumeWorld, pkg/game/resume.go) kept them only because nothing else
-// touched the receiver in between, and only because StartMissionFrom never
-// populates them in the first place.
+// The World binary keeps the session spans, cells, effects, projectiles
+// and diaries so a fresh receiver can resume them.
 //
 // A zero span means every one of the six fields below is absent/empty: the
 // two spans are all-zero, and the three lists and the projectile store are
@@ -80,16 +70,9 @@ import (
 // live sharing this form could either preserve or invent: PE48, AE44, ST44
 // and ST48 are each written and read inline, independently, at the exact
 // position their own pointer occupies, on whatever graph is already in
-// memory — which is a tree wherever the file was, and a tree everywhere this
-// project's own converter is the only writer that has ever populated one.
+// memory.
 //
-// RECURSION IS BOUNDED. ST44/ST48 nest a SpellTransport's own two typed
-// references, and savedSpellEffectMaxDepth (16) mirrors
-// pkg/formats/sav/spelleffect.go's spellEffectMaxDepth (itself maxWalkDepth):
-// the same bound the archive reader already applies to the same shape, cited
-// rather than re-derived, applied again here because this form's own decoder
-// reads bytes the archive reader never touches — a native `.ags` file this
-// project wrote, not the SAV file the graph was first read from.
+// Nested spell references use the same depth limit as the SAV reader.
 //
 // A zero span means every field below is absent or empty.
 const carriedResumeSpanLen = 4

@@ -52,7 +52,7 @@ const saveNameForbidden = `<>:"/\|?*`
 
 func namedSaveBase(name string) (validatedSaveName, error) {
 	ext := filepath.Ext(name)
-	if namefold.HostEqual(ext, ".ags") || savename.Is(name) {
+	if savename.Is(name) {
 		name = name[:len(name)-len(ext)]
 	}
 	if name == "" || name != strings.TrimSpace(name) || strings.HasSuffix(name, ".") || len(name) > saveNameLimit ||
@@ -178,7 +178,7 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 	targets := make([]namedSaveTarget, 0, len(payloads))
 	seen := make(map[string]bool)
 	for _, payload := range payloads {
-		valid := payload.ext == ".ags" || savename.Is(payload.ext) || payload.ext == timedSlots.ownerExt || payload.ext == quickSlots.ownerExt
+		valid := savename.Is(payload.ext) || payload.ext == timedSlots.ownerExt || payload.ext == quickSlots.ownerExt
 		if !valid || filepath.Ext(payload.ext) != payload.ext || seen[payload.ext] || len(payload.data) == 0 {
 			return out, fmt.Errorf("invalid named save payload")
 		}

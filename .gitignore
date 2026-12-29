@@ -65,11 +65,7 @@ examples/samples/
 /.gocache/
 /logs/
 
-# Saved games. A `go run` launch writes them beside the module it was run from
-# (pkg/game.DefaultSaveDir), which is this directory — and a save carries a
-# marshalled world built out of a lawful install's map. The asset guard keys on
-# extensions and would not catch `.ags`, so this entry is the backstop that keeps
-# game-derived bytes from being staged by accident.
+# Local saves can contain data from an installed map.
 /saves/
 
 # Local player preferences written by the game beside the working-directory

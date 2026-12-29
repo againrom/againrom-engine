@@ -42,7 +42,7 @@ func TestNamedSave1173PairRollbackAndExactConfirmation(t *testing.T) {
 	for _, existing := range []bool{false, true} {
 		t.Run(map[bool]string{false: "new", true: "overwrite"}[existing], func(t *testing.T) {
 			dir := t.TempDir()
-			paths := []string{filepath.Join(dir, "My save.ags"), filepath.Join(dir, "My save.sav")}
+			paths := []string{filepath.Join(dir, "My save.savx"), filepath.Join(dir, "My save.sav")}
 			if existing {
 				for _, path := range paths {
 					if err := os.WriteFile(path, []byte("invalid but occupied "+filepath.Ext(path)), 0600); err != nil {
@@ -51,7 +51,7 @@ func TestNamedSave1173PairRollbackAndExactConfirmation(t *testing.T) {
 				}
 			}
 			files := &failNamedPublish1173{failAt: 2}
-			p, err := prepareNamedSave(dir, parsedSaveName1173(t, "My save.ags"), []namedSavePayload{{".ags", []byte("AGS")}, {".sav", []byte("SAV")}}, nil, files)
+			p, err := prepareNamedSave(dir, parsedSaveName1173(t, "My save.savx"), []namedSavePayload{{".savx", []byte("SAVX")}, {".sav", []byte("SAV")}}, nil, files)
 			if err != nil || !reflect.DeepEqual(p.Paths, paths) || len(p.Existing) != map[bool]int{false: 0, true: 2}[existing] {
 				t.Fatalf("prepare: %+v %v", p, err)
 			}
@@ -80,7 +80,7 @@ func TestNamedSave1173PairRollbackAndExactConfirmation(t *testing.T) {
 				if !existing {
 					t.Fatal(err)
 				}
-				p, err = prepareNamedSave(dir, parsedSaveName1173(t, "My save"), []namedSavePayload{{".ags", []byte("AGS")}, {".sav", []byte("SAV")}}, nil, files)
+				p, err = prepareNamedSave(dir, parsedSaveName1173(t, "My save"), []namedSavePayload{{".savx", []byte("SAVX")}, {".sav", []byte("SAV")}}, nil, files)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -90,7 +90,7 @@ func TestNamedSave1173PairRollbackAndExactConfirmation(t *testing.T) {
 			}
 			for i, path := range paths {
 				raw, err := os.ReadFile(path)
-				if err != nil || string(raw) != []string{"AGS", "SAV"}[i] {
+				if err != nil || string(raw) != []string{"SAVX", "SAV"}[i] {
 					t.Fatalf("successful pair: %q %v", raw, err)
 				}
 			}
@@ -104,7 +104,7 @@ func TestNamedSave1173CancelChangedTargetAndNames(t *testing.T) {
 	if err != nil || list.Path != dir {
 		t.Fatal(list, err)
 	}
-	p, err := prepareNamedSave(dir, parsedSaveName1173(t, "Сохранение"), []namedSavePayload{{".ags", []byte("first")}}, nil, nil)
+	p, err := prepareNamedSave(dir, parsedSaveName1173(t, "Сохранение"), []namedSavePayload{{".savx", []byte("first")}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestNamedSave1173CancelChangedTargetAndNames(t *testing.T) {
 	if _, err := p.Commit(true); err == nil {
 		t.Fatal("late target accepted without fresh confirmation")
 	}
-	p, err = prepareNamedSave(dir, parsedSaveName1173(t, "Сохранение"), []namedSavePayload{{".ags", []byte("first")}}, nil, nil)
+	p, err = prepareNamedSave(dir, parsedSaveName1173(t, "Сохранение"), []namedSavePayload{{".savx", []byte("first")}}, nil, nil)
 	if err != nil || len(p.Existing) != 1 {
 		t.Fatal(err)
 	}
@@ -130,12 +130,16 @@ func TestNamedSave1173CancelChangedTargetAndNames(t *testing.T) {
 	if _, err := p.Commit(true); err == nil {
 		t.Fatal("changed contents accepted under old confirmation")
 	}
+	safe := parsedSaveName1173(t, "safe")
+	if _, err := prepareNamedSave(dir, safe, []namedSavePayload{{".ags", []byte("invalid")}}, nil, nil); err == nil {
+		t.Fatal("accepted an unsupported save extension")
+	}
 	for _, name := range []string{"", "../escape", `..\escape`, "con.sav", "LPT1", "a:", "a.", "a ", "/abs"} {
 		if _, err := namedSaveBase(name); err == nil {
 			t.Errorf("unsafe filename %q accepted", name)
 		}
 	}
-	if _, err := prepareNamedSave(dir, parsedSaveName1173(t, "safe"), []namedSavePayload{{".ags", []byte("first")}}, []string{filepath.Dir(dir)}, nil); err == nil {
+	if _, err := prepareNamedSave(dir, safe, []namedSavePayload{{".savx", []byte("first")}}, []string{filepath.Dir(dir)}, nil); err == nil {
 		t.Fatal("configured read-only directory fence accepted")
 	}
 }

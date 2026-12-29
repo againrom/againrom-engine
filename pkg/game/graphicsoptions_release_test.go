@@ -116,5 +116,5 @@ func TestReleaseGraphicsOptions1190InstalledMenusAndColdLoad(t *testing.T) {
 	if got := cold.live.view.GraphicsOptions(); got.StaticObjects || got.DisableLighting {
 		t.Fatal("animation/light did not re-enable", got)
 	}
-	t.Logf("installed base/boundary frames%d opaque boundary pixels%d; Ctrl+O, all four pointer switches, unchanged world and cold AGS profile", len(f.SackFrames), opaque)
+	t.Logf("installed base/boundary frames%d opaque boundary pixels%d; Ctrl+O, all four pointer switches, unchanged world and graphics after cold LOAD", len(f.SackFrames), opaque)
 }

@@ -48,34 +48,34 @@ screenshot under an install: error fence=true refusing to write original-format 
 ## named save set
 new set: ok
 existing without overwrite: error fence=false confirm replacement of $T/slot.sav
-  slot.ags 7 -rw------- "ags-one"
   slot.sav 7 -rw------- "sav-one"
+  slot.savx 7 -rw------- "ext-one"
 existing with overwrite: ok
-  slot.ags 7 -rw------- "ags-two"
   slot.sav 7 -rw------- "sav-two"
+  slot.savx 7 -rw------- "ext-two"
 under an install: error fence=true refusing to write original-format save under game install $T/inst
 under the original directory: error fence=true refusing to write original-format save under read-only game install $T/orig
 ## named save set failures
 existing=false map[create:2]: error fence=false prepare save files: planted create failure
 existing=false map[write:2]: error fence=false prepare save files: planted write failure
-existing=false map[publish:2]: error fence=false publish $T/slot.ags: planted publish failure
-existing=false map[publish:2 remove:1]: error fence=false publish $T/slot.ags: planted publish failure
+existing=false map[publish:2]: error fence=false publish $T/slot.savx: planted publish failure
+existing=false map[publish:2 remove:1]: error fence=false publish $T/slot.savx: planted publish failure
 restore $T/slot.sav from : planted remove failure
   slot.sav 7 -rw------- "sav-two"
 existing=true map[create:3]: error fence=false prepare save files: planted create failure
-  slot.ags 7 -rw------- "ags-one"
   slot.sav 7 -rw------- "sav-one"
-existing=true map[replace:2]: error fence=false publish $T/slot.ags: planted replace failure
-  slot.ags 7 -rw------- "ags-one"
+  slot.savx 7 -rw------- "ext-one"
+existing=true map[replace:2]: error fence=false publish $T/slot.savx: planted replace failure
   slot.sav 7 -rw------- "sav-one"
-existing=true map[remove:1 replace:2]: error fence=false publish $T/slot.ags: planted replace failure
-  slot.ags 7 -rw------- "ags-one"
+  slot.savx 7 -rw------- "ext-one"
+existing=true map[remove:1 replace:2]: error fence=false publish $T/slot.savx: planted replace failure
   slot.sav 7 -rw------- "sav-one"
-existing=true restore fails: error fence=false publish $T/slot.ags: planted replace failure 2
+  slot.savx 7 -rw------- "ext-one"
+existing=true restore fails: error fence=false publish $T/slot.savx: planted replace failure 2
 restore $T/slot.sav from $T/.save-dialog-#: planted replace failure 3
   .save-dialog-# 7 -rw------- "sav-one"
-  slot.ags 7 -rw------- "ags-one"
   slot.sav 7 -rw------- "sav-two"
+  slot.savx 7 -rw------- "ext-one"
 ## save delete
 prepare delete: ok
 delete with the remove failing: error fence=false planted remove failure

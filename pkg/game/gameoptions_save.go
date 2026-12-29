@@ -7,7 +7,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// PendingGameOption is an additive AGS field. Old saves carry none. Only the
+// PendingGameOption records a pending change. Only the
 // option rows with a queued Player parameter are kept (formation, retreat,
 // global healing and the automatic-casting level); display flags ride View.
 type PendingGameOption struct {

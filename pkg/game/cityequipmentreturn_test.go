@@ -49,8 +49,7 @@ func equipmentReturnEquip(t *testing.T, f *FrontEnd, hero sim.EntityID, code uin
 
 // equipmentReturnTownSave finishes the open mission, opens a town room, whose
 // faces re-derive every member's body from what he wears, and makes the
-// ordinary town SAVE. A SAVE that falls back to .ags fails with the export's
-// own refusal.
+// ordinary town SAVE.
 func equipmentReturnTownSave(t *testing.T, f *FrontEnd) []byte {
 	t.Helper()
 	if _, _, err := f.LiveCompleteCampaign(); err != nil {

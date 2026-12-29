@@ -16,7 +16,6 @@ type SnapshotSAVSpellNode struct {
 	ObjectIndex, PayloadIndex archiveIndex
 }
 
-// Legacy AGS keeps its historical inert graph until an explicit SAV projection.
 // The current carrier supplies counters and payloads; the Document supplies IDs.
 func armCarriedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error {
 	if world.SavedSpellGraph() != nil || len(world.SavedSpellEffects()) == 0 || state.Document == nil || state.Document.World == nil || !needsSpellGraph(state.Document) {

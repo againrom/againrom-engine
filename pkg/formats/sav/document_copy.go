@@ -70,7 +70,7 @@ func copyValidatedDocumentData(data DocumentData, validated *saveDocument, permu
 	out.Campaign = CityCampaignData{
 		Base:     CityCampaignBaseData{DWords: c.Base.DWords, Arrays: cityDataArrays2(c.Base.Arrays)},
 		Parallel: cityDataArrays2(c.Parallel), DWords: cityDataCopy(c.DWords), Arrays: cityDataArrays6(c.Arrays),
-		Documents: cityDataCopy(c.Documents), Carriers: cityDataCopy(c.Carriers), Scalars: c.Scalars,
+		Documents: cityDataCopy(c.Documents), RawDocuments: cityDataCopy(c.RawDocuments), Scalars: c.Scalars,
 	}
 	for _, child := range c.Children {
 		out.Campaign.Children = append(out.Campaign.Children, CityCampaignChildData{

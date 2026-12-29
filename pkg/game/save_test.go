@@ -101,7 +101,7 @@ func TestATownSaveRoundTripsThroughDisk(t *testing.T) {
 
 	b, err := f.ExportCurrentSave(snap, label)
 	if err != nil {
-		t.Fatalf("EncodeSave: %v", err)
+		t.Fatalf("ExportCurrentSave: %v", err)
 	}
 	gotLabel, err := OriginalSaveLabel(b, f.textSelector())
 	if err != nil || !strings.HasPrefix(gotLabel, label) {
@@ -181,7 +181,7 @@ func TestSaveTakenOffersEncodeDeterministicallyAcrossRepeatedSnapshots(t *testin
 		}
 		b, err := f.ExportCurrentSave(snap, label)
 		if err != nil {
-			t.Fatalf("run %d: EncodeSave: %v", i, err)
+			t.Fatalf("run %d: ExportCurrentSave: %v", i, err)
 		}
 		if i == 0 {
 			first = b
@@ -612,7 +612,7 @@ func entryNames(entries []os.DirEntry) []string {
 
 func TestTheStoreRefusesANameThatIsNotABareFileName(t *testing.T) {
 	s := SaveStore{Dir: t.TempDir()}
-	for _, name := range []string{"", "..", ".", "../x.ags", `sub\x.ags`, "sub/x.ags"} {
+	for _, name := range []string{"", "..", ".", "../x.sav", `sub\x.sav`, "sub/x.sav"} {
 		if _, err := s.Read(name); err == nil {
 			t.Errorf("Read(%q) was accepted", name)
 		}
@@ -930,7 +930,7 @@ func TestTheSaveSeamsCrossOnlyStringsAndBools(t *testing.T) {
 	if g.Town.Gold() != f.Town.Gold() {
 		t.Errorf("the loaded game has %d gold, want %d", g.Town.Gold(), f.Town.Gold())
 	}
-	if _, _, err := gload("no-such-file.ags"); err == nil {
+	if _, _, err := gload("no-such-file.sav"); err == nil {
 		t.Error("loading a name that is not there was accepted")
 	}
 }
@@ -985,9 +985,7 @@ func saveTestArchive(t *testing.T, files ...synth.File) *Archives {
 }
 
 // TestFailedCandidateLoadKeepsTheRunningGame drives the real App -> LoadGame
-// -> FrontEnd seam over a live synthetic mission. Every case passes the .ags
-// envelope and gob decoder. The failure occurs while the candidate mission is
-// being built, after the old screen is already visible behind the load window.
+// -> FrontEnd seam while a mission is running. A refused SAV must leave it intact.
 func TestFailedCandidateLoadKeepsTheRunningGame(t *testing.T) {
 	rewrite := func(t *testing.T, raw []byte, edit func(*sav.DocumentData)) []byte {
 		t.Helper()

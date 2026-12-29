@@ -215,7 +215,7 @@ func TestReleaseNativeTownSaveFighterWornSlotTwelveRoundTrips(t *testing.T) {
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; this fighter must emit a native .sav", name)
+		t.Fatalf("save(false) published %q; this fighter must emit a native .sav", name)
 	}
 
 	restored := releaseFront(t)
@@ -331,8 +331,7 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 		t.Fatal("ExportCurrentSave returned no bytes")
 	}
 
-	// Production path: SaveSeams must choose this SAME native writer, not the
-	// .ags fallback.
+	// Exercise the same writer through SaveSeams.
 	dir := t.TempDir()
 	store := SaveStore{Dir: dir}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
@@ -341,7 +340,7 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; a real chargen'd party must now emit a native .sav", name)
+		t.Fatalf("save(false) published %q; a real chargen'd party must now emit a native .sav", name)
 	}
 
 	// WriteOriginal always publishes into store.Dir (savestore.go), and the
@@ -520,8 +519,7 @@ func TestReleaseNativeTownSaveHiredMercenaryEmitsNativeSAVAndRoundTrips(t *testi
 		t.Fatalf("ExportCurrentSave must now write a hired mercenary's campaign-record state: %v", err)
 	}
 
-	// Production path: SaveSeams must choose this SAME native writer, not
-	// the .ags fallback, exactly as it does with no one hired.
+	// Exercise SaveSeams with a hired squad.
 	dir := t.TempDir()
 	store := SaveStore{Dir: dir}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
@@ -530,7 +528,7 @@ func TestReleaseNativeTownSaveHiredMercenaryEmitsNativeSAVAndRoundTrips(t *testi
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; a hired mercenary must now emit a native .sav", name)
+		t.Fatalf("save(false) published %q; a hired mercenary must now emit a native .sav", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1059,7 +1057,7 @@ func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *t
 			t.Fatalf("Won(%d): save(false): %v", m, err)
 		}
 		if !IsOriginal(name) {
-			t.Fatalf("Won(%d): save(false) published %q as .ags, not a native .sav, right after ExportCurrentSave itself succeeded", m, name)
+			t.Fatalf("Won(%d): save(false) published %q, not a native .sav, right after ExportCurrentSave itself succeeded", m, name)
 		}
 		loader := releaseFront(t)
 		_, loaderList, load := loader.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1166,7 +1164,7 @@ func TestReleaseNativeTownSaveReachabilityWalkThreeCheckpointsRoundTrip(t *testi
 			t.Fatalf("checkpoint Won(%d): save(false): %v", m, err)
 		}
 		if !IsOriginal(name) {
-			t.Fatalf("checkpoint Won(%d): save(false) published %q as .ags, want a native .sav", m, name)
+			t.Fatalf("checkpoint Won(%d): save(false) published %q, want a native .sav", m, name)
 		}
 		restored := releaseFront(t)
 		_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1333,7 +1331,7 @@ func TestReleaseNativeTownSaveTavernOffersSurviveReload(t *testing.T) {
 			t.Fatalf("Won(%d): save(false): %v", m, err)
 		}
 		if !IsOriginal(name) {
-			t.Fatalf("Won(%d): save(false) published %q as .ags, want a native .sav", m, name)
+			t.Fatalf("Won(%d): save(false) published %q, want a native .sav", m, name)
 		}
 		restored := releaseFront(t)
 		_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1444,7 +1442,7 @@ func TestReleaseNativeTownSaveStrippedHeroBesideHiredMercenaryRoundTrips(t *test
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; the sold hero beside a hired member must keep the native .sav", name)
+		t.Fatalf("save(false) published %q; the sold hero beside a hired member must keep the native .sav", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1556,7 +1554,7 @@ func TestReleaseNativeTownSaveHiredMercenaryAscendingOrderRoundTrips(t *testing.
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; an ascending hire order must emit a native .sav", name)
+		t.Fatalf("save(false) published %q; an ascending hire order must emit a native .sav", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1584,17 +1582,7 @@ func TestReleaseNativeTownSaveHiredMercenaryAscendingOrderRoundTrips(t *testing.
 	}
 }
 
-// TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRoundTrips is
-// the inversion case (SAV-616/617): hiring two Human-type squads in
-// descending type order (14 then 6) used to leave
-// nativeCityHireOrderMismatch with no ascending-type rebuild that could
-// reproduce it
-// (TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRefusesAndAGSFallbackRoundTrips's
-// own name, before this story). A Human-type hire's own actor record now
-// keeps its own live party position regardless of hire order
-// (nativeCityHumanHiredMembers), so the native writer accepts this shape too
-// and the reload keeps the true [14 14 14 6 6 6 6]-shaped order, not the
-// ascending rebuild's own [6 6 6 6 14 14 14].
+// A descending hire order must survive in party order.
 func TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRoundTrips(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, screen := hireForOrderTest(t, "Descending Hero")
@@ -1625,7 +1613,7 @@ func TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRoundTrips(t *testing
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; a descending Human-type hire order must now keep the native .sav", name)
+		t.Fatalf("save(false) published %q; a descending Human-type hire order must now keep the native .sav", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1701,7 +1689,7 @@ func TestReleaseNativeTownSaveHiredMercenarySiegeThenHumanOrderRoundTrips(t *tes
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; siege-then-Human order must emit a native .sav, as master did", name)
+		t.Fatalf("save(false) published %q; siege-then-Human order must emit a native .sav, as master did", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1808,7 +1796,7 @@ func TestReleaseNativeTownSaveHiredMercenaryCombatBlockRoundTrips(t *testing.T) 
 		t.Fatalf("save(false): %v", err)
 	}
 	if !IsOriginal(name) {
-		t.Fatalf("save(false) published %q as .ags; a solo type-10 hire must still emit a native .sav", name)
+		t.Fatalf("save(false) published %q; a solo type-10 hire must still emit a native .sav", name)
 	}
 	restored := releaseFront(t)
 	_, restoredList, load := restored.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1896,7 +1884,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeWithNothingChanged
 		t.Fatalf("checkpoint one save(false): %v", err)
 	}
 	if !IsOriginal(name1) {
-		t.Fatalf("checkpoint one save(false) published %q as .ags, want native", name1)
+		t.Fatalf("checkpoint one save(false) published %q, want native", name1)
 	}
 	bytes1, err := store.Read(name1)
 	if err != nil {
@@ -1923,7 +1911,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeWithNothingChanged
 		t.Fatalf("checkpoint two save(false): %v", err)
 	}
 	if !IsOriginal(name2) {
-		t.Fatalf("checkpoint two save(false) published %q as .ags, want a second native .sav", name2)
+		t.Fatalf("checkpoint two save(false) published %q, want a second native .sav", name2)
 	}
 	bytes2, err := store.Read(name2)
 	if err != nil {
@@ -2070,7 +2058,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeWithHiredSquad(t *
 		t.Fatalf("checkpoint one save(false): %v", err)
 	}
 	if !IsOriginal(name1) {
-		t.Fatalf("checkpoint one save(false) published %q as .ags, want native", name1)
+		t.Fatalf("checkpoint one save(false) published %q, want native", name1)
 	}
 	bytes1, err := store.Read(name1)
 	if err != nil {
@@ -2104,7 +2092,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeWithHiredSquad(t *
 		t.Fatalf("checkpoint two save(false): %v", err)
 	}
 	if !IsOriginal(name2) {
-		t.Fatalf("checkpoint two save(false) published %q as .ags, want a second native .sav with the hired squad still on board", name2)
+		t.Fatalf("checkpoint two save(false) published %q, want a second native .sav with the hired squad still on board", name2)
 	}
 	bytes2, err := store.Read(name2)
 	if err != nil {
@@ -2195,7 +2183,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeAfterWorldMapOpene
 		t.Fatalf("checkpoint one save(false): %v", err)
 	}
 	if !IsOriginal(name1) {
-		t.Fatalf("checkpoint one save(false) published %q as .ags, want native", name1)
+		t.Fatalf("checkpoint one save(false) published %q, want native", name1)
 	}
 	bytes1, err := store.Read(name1)
 	if err != nil {
@@ -2241,7 +2229,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeAfterWorldMapOpene
 		t.Fatalf("checkpoint two save(false): %v", err)
 	}
 	if !IsOriginal(name2) {
-		t.Fatalf("checkpoint two save(false) published %q as .ags, want a second native .sav after opening the world map", name2)
+		t.Fatalf("checkpoint two save(false) published %q, want a second native .sav after opening the world map", name2)
 	}
 	bytes2, err := store.Read(name2)
 	if err != nil {
@@ -2297,21 +2285,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeAfterWorldMapOpene
 	}
 }
 
-// TestReleaseNativeTownSaveReachabilityWalkSecondSaveAllStayNative is the
-// required correction's own item 1, first clause: the reviewer's 18-state
-// walk, extended by one LOAD and one SAVE with nothing further changed.
-// Measured on the returned candidate: 13 of the walk's 18 writing states —
-// every one whose campaign record carried a world-map marker, Won(50)
-// through Won(140) — hard-failed checkpoint two outright. Mechanism:
-// captureSession's own persisted-history baseline (correct since this
-// story's first pass) was compared, inside marshal, against townScreen's
-// lazy load-emptied UI cache (SAV-609) instead of the same projection, and
-// the .ags fallback's own anti-forgery gate then rejected that
-// now-legitimately-nonzero baseline as forged (originalCityFromSnapshot).
-// On master (baacc771, before this story) the second SAVE simply runs
-// ExportCurrentSave fresh, exactly as the first one did, so it is native
-// in every state. This witness requires every checkpoint two to remain a
-// native .sav, not merely a file of some kind.
+// A second SAVE after LOAD keeps the world-map history of each town.
 func TestReleaseNativeTownSaveReachabilityWalkSecondSaveAllStayNative(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)

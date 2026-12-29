@@ -38,15 +38,15 @@ func TestReleaseOriginalResaveReplacesMapWeaponSpell(t *testing.T) {
 	if !found || actors != 85 {
 		t.Fatalf("restored actors=%d found NPC=%t", actors, found)
 	}
-	// Take an ordinary AGS checkpoint before the first tick, then resume it
+	// Take an ordinary SAV checkpoint before the first tick, then resume it
 	// through a fresh front end and compare both live continuations.
 	fresh, _ := holdingsNativeFresh(t, f, app, store, nil)
 	for range 128 {
 		f.LiveAdvance(1)
 		fresh.LiveAdvance(1)
 		if f.live.world.Hash() != fresh.live.world.Hash() {
-			t.Fatal("original/AGS continuation diverged")
+			t.Fatal("original/SAV continuation diverged")
 		}
 	}
-	t.Logf("M111 original LOAD: 85 actors, 5 party; NPC weapon 2/40; AGS reload and 128 ticks matched")
+	t.Logf("M111 original LOAD: 85 actors, 5 party; NPC weapon 2/40; SAV reload and 128 ticks matched")
 }

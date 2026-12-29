@@ -311,12 +311,12 @@ func TestReleaseMapEditorPlayersPlayWithAuthoredColoursAndRelations(t *testing.T
 	cold := guestFront(t, edited, newMapModID)
 	open, town, err := cold.RestoreOriginal(raw)
 	if err != nil || town {
-		t.Fatal("legacy AGS cold mod LOAD", town, err)
+		t.Fatal("first SAV cold mod LOAD", town, err)
 	}
 	if err := cold.App("player colours after LOAD").OpenMission(open); err != nil {
 		t.Fatal(err)
 	}
-	checkLoadedPlayers(cold, "legacy AGS cold LOAD")
+	checkLoadedPlayers(cold, "first SAV cold LOAD")
 	raw, err = after.ExportCurrentSave(snapshot, label)
 	if err != nil {
 		t.Fatal("production SAV export", err)

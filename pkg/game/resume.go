@@ -222,7 +222,7 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 					return Snapshot{}, "", err
 				}
 				s.Campaign, s.CampaignState = record, true
-				s.HeroGrantState, s.ConsumedHeroGrants = false, nil
+				s.ConsumedHeroGrants = nil
 				break
 			}
 		}

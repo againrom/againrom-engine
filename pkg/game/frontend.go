@@ -401,7 +401,7 @@ type CampaignSession struct {
 	// save that installed this session. It is deliberately neither raw .sav
 	// bytes nor simulation state. SnapshotOriginalCity retains its semantic
 	// model and eligibility baselines across native city saves. A fresh game,
-	// mission load or old .ags without provenance clears it.
+	// mission load or town without provenance clears it.
 	originalCity *originalCitySaveState
 
 	// live, liveMission and liveParty are which driver a save would reach,

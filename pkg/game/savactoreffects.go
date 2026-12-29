@@ -426,13 +426,6 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			return err
 		}
 	}
-	var oldTarget, oldSpell uint32
-	const oldCasterMarker = "current world SAV unavailable: actor %d effect %d caster persistence is not established; preserve this state in .ags"
-	_, parseErr := fmt.Sscanf(next.ActorEffects.Unavailable, oldCasterMarker, &oldTarget, &oldSpell)
-	obsolete := fmt.Sprintf(oldCasterMarker, oldTarget, oldSpell)
-	if parseErr == nil && next.ActorEffects.Unavailable == obsolete {
-		next.ActorEffects.Unavailable = ""
-	}
 	if err := validateSavedActorEffectsWorld(next, world); err != nil {
 		return err
 	}

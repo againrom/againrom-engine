@@ -140,12 +140,11 @@ func TestSaveProducerGuardRejectsDispatchMigrationAndCallbackFallback(t *testing
 }
 
 const syntheticSAV = `package sav
-type DocumentData struct{}; type DocumentStateData struct{}; type CityUpdate struct{}; type CityProvenance struct{}; type File struct{}; type DocPayload struct{}; type DocumentFragment struct{}; type Fog struct{}
+type DocumentData struct{}; type DocumentStateData struct{}; type CityUpdate struct{}; type CityProvenance struct{}; type File struct{}; type DocumentFragment struct{}; type Fog struct{}
 func EncodeDocumentData(DocumentData) ([]byte, error) { return nil, nil }
 func (*File) Marshal() []byte { return nil }
 func (*CityProvenance) Marshal(CityUpdate) ([]byte, error) { return nil, nil }
 func Compress([]byte) []byte { return nil }
-func EncodeDocPayload(*DocPayload) ([]uint32, error) { return nil, nil }
 func Decompress([]byte) ([]byte, error) { return nil, nil }
 func (*File) CellRecord(int) ([]byte, error) { return nil, nil }
 func (*Fog) Plane(int) []byte { return nil }

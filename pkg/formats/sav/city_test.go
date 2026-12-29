@@ -383,7 +383,7 @@ func TestCityCampaignOverlayPreservesUnknownScalarAndWritesScoreHistory(t *testi
 	if reread, err := parseCityCampaign(again); err != nil || reread.scalars[4] != 2 {
 		t.Fatalf("first-MapPoint word 2 round trip: %v", err)
 	}
-	projection.ScoreEventsKnown = false // old AGS did not carry this wire value
+	projection.ScoreEventsKnown = false // the source counter is unknown
 	projection.ScoreEvents = 0
 	raw, err = provenance.Marshal(CityUpdate{Label: []byte("legacy"), Characters: cityTestUpdates(provenance.Roster()), Campaign: &projection})
 	if err != nil {

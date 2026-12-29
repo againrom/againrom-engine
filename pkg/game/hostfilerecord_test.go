@@ -299,8 +299,8 @@ func (r *hostRecord) saves(t *testing.T) {
 }
 
 func (r *hostRecord) namedSets(t *testing.T) {
-	both := []namedSavePayload{{".sav", []byte("sav-one")}, {".ags", []byte("ags-one")}}
-	next := []namedSavePayload{{".sav", []byte("sav-two")}, {".ags", []byte("ags-two")}}
+	both := []namedSavePayload{{".sav", []byte("sav-one")}, {".savx", []byte("ext-one")}}
+	next := []namedSavePayload{{".sav", []byte("sav-two")}, {".savx", []byte("ext-two")}}
 	commit := func(dir string, payloads []namedSavePayload, fences []string, files namedSaveFileOps, overwrite bool) error {
 		base, err := namedSaveBase("slot")
 		if err != nil {
