@@ -98,8 +98,13 @@ func endsKeptPools(before, p PartyMember, t *Table, derive bool) bool {
 }
 
 func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, derive, reconcile bool) error {
-	if (derive || refresh) && endsKeptPools(before, *p, t, derive) {
+	drop := (derive || refresh) && endsKeptPools(before, *p, t, derive)
+	if drop {
 		p.dropKeptPools()
+	}
+	if (derive || drop) && !HasSourceActor(before) && !p.UnitMember() {
+		_, hp, mana := PartyDisplayWithTable(before, t)
+		p.deriveTownPools(before, t, hp, mana)
 	}
 	updateNativePartyHistory(before, p, t, derive)
 	if before.Carry == nil || before.Carry.LiveLoad == nil || p.Carry == nil {

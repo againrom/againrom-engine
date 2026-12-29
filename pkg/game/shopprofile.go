@@ -64,9 +64,18 @@ var chapterShopProfile = shopProfile{
 		if s.records[s.location] == nil {
 			return // a town whose file has no Shop record stocks nothing
 		}
-		copy(out[:], shopstock.Generate(s.stockProfile(t, r), r))
+		copy(out[:], shopstock.Generate(s.stockProfile(t, r), chapterShopDraws{r}))
 		return
 	},
+}
+
+type chapterShopDraws struct{ shopDrawSource }
+
+func (r chapterShopDraws) Intn(n int) int {
+	if n == 1 {
+		return 0
+	}
+	return r.shopDrawSource.Intn(n)
 }
 
 // The page's row and the visits reach the refill, which reads this profile.

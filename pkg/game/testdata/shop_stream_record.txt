@@ -25,12 +25,12 @@ second 3 mode 0 sleep 2: seeded 50fc78b4dda0a976cb665783628dd93be167796933df1ca9
 second 3 mode 0 sleep 3: seeded d158fa135c403df014afd3b6ce589860255a0e5c544b709f4112aac930ba5af5
 second 3 mode 0 record writes: seeded d158fa135c403df014afd3b6ce589860255a0e5c544b709f4112aac930ba5af5
 second 3 mode 0 changed record entry: seeded 54809257e3c7ca096fb50e35abc3db2c9ec0a9a05f881fbde0996c06de6e9f05
-first mode 1 arrival: shared 1049808696
-first mode 1 entry: shared 1049808696
-first mode 1 sleep 1: shared 838670132
-first mode 1 sleep 2: shared 1445058931
-first mode 1 sleep 3: shared 987418111
-first mode 1 chapter: shared 1352321426
+first mode 1 arrival: shared 3055939358
+first mode 1 entry: shared 3055939358
+first mode 1 sleep 1: shared 4065467935
+first mode 1 sleep 2: shared 292874853
+first mode 1 sleep 3: shared 292315067
+first mode 1 chapter: shared 3220451775
 second 1 mode 1 arrival: shared 2070757183
 second 1 mode 1 entry: shared 677355730
 second 1 mode 1 sleep 1: shared 63989033

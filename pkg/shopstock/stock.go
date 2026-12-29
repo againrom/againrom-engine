@@ -60,6 +60,8 @@ type Multiplier[I any] struct {
 // effect-repeat rule its enchant applies.
 type Profile[C, I any] struct {
 	Categories []Category[C, I]
+	// DrawOrder permutes the first categories for the base fill only.
+	DrawOrder []int
 	// Place adds the items that take no draw to the stock; nil adds none.
 	Place      func(stock [][]I)
 	Multiplier Multiplier[I]
@@ -71,7 +73,12 @@ func Generate[C, I any](p Profile[C, I], src Source) [][]I {
 	stock := make([][]I, len(p.Categories))
 	cands := make([][]C, len(p.Categories))
 	took := make([]int, len(p.Categories))
-	for k, cat := range p.Categories {
+	for i := range p.Categories {
+		k := i
+		if i < len(p.DrawOrder) {
+			k = p.DrawOrder[i]
+		}
+		cat := p.Categories[k]
 		cands[k] = cat.Candidates(src)
 		var list []I
 		if len(cands[k]) > 0 {

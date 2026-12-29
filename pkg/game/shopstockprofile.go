@@ -45,16 +45,15 @@ func shopFixedBound(n int) shopstock.Bound {
 
 // stockProfile is the first game's profile of the shared stock generator for
 // this shop (SHOP-GEN-005, SHOP-POOL-006, SHOP-MAGIC-007). The location is the
-// shop's ceiling. Armour and weapons draw 100 plain units each from their
-// filtered definition-table pools within 100 attempts, and each kind drawn
-// then takes a count by its shape (plainArmsCounts); Magic Items draws 20
-// enchanted units from both unfiltered pools within 201 attempts; the books
-// shelf draws 1..8 picks from the books and scrolls, then takes the
+// shop's ceiling. Weapons and armour draw 100 plain units each from their
+// filtered pools. Each pick draws a discarded count. The shelf then draws by
+// joined shape (plainArmsCounts). Magic Items draws 20 enchanted units
+// from both unfiltered pools within 201 attempts. The books shelf
+// draws 1..8 picks from the books and scrolls, then takes the
 // guaranteed books (DIV-1025) and the potions. Each shelf is stacked and
 // sorted. The mods' stocked items join the armour shelf without a draw
-// (DIV-1862). The stock multiplier (DIV-3960), each scroll pick's quantity
-// (DIV-4870) and the counts by shape draw on own generators. A nil draw
-// source stocks no books shelf.
+// (DIV-1862). The stock multiplier (DIV-3960) and scroll quantities
+// (DIV-4870) draw on their own generators. A nil draw source omits books.
 func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profile[shopStockCandidate, ShopItem] {
 	record := *s.records[s.location]
 	ceiling := record[ShelfArmour].Max
@@ -82,10 +81,12 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 			Finish:     finish,
 		}
 	}
-	plain := func(c shopStockCandidate, _ shopstock.Source) (ShopItem, bool) {
+	plain := func(c shopStockCandidate, src shopstock.Source) (ShopItem, bool) {
+		// The joined shelf replaces this first count (SHOP-525).
+		src.Intn(3)
 		return shopItemFromInstance(sim.ItemInstance{Code: c.row.Code.Word(), Own: c.row.Code.Own(), Kind: c.row.ItemKind, Price: c.row.Price}, 1), true
 	}
-	p := shopstock.Profile[shopStockCandidate, ShopItem]{Repeat: shopEffectRepeat}
+	p := shopstock.Profile[shopStockCandidate, ShopItem]{Repeat: shopEffectRepeat, DrawOrder: []int{int(ShelfWeapons), int(ShelfArmour)}}
 	enchanted := func(c shopStockCandidate, src shopstock.Source) (ShopItem, bool) {
 		return shopEnchant(c.row, ceiling, t, src, p.Repeat)
 	}
@@ -122,8 +123,8 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 	}
 	counts := s.ownRolls()
 	for _, k := range plainArmsShelves {
-		p.Categories[k].Finish = func(items []ShopItem, _ shopstock.Source) []ShopItem {
-			return plainArmsCounts(order(items), 1, counts)
+		p.Categories[k].Finish = func(items []ShopItem, src shopstock.Source) []ShopItem {
+			return plainArmsCounts(order(items), 1, src)
 		}
 	}
 	p.Place = func(stock [][]ShopItem) {

@@ -322,6 +322,10 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		}
 	}
 	if hasCurrent {
+		// Replay takes the timer from the actor before the policy replaces the party.
+		if cityErr == nil && !report.Fallback && slices.ContainsFunc(current, func(p mapload.PartyMember) bool { return p.PotionEffect != nil }) {
+			_, cityErr = bindOriginalCityActors(currentDocument, semanticBaseline, cityCharacters, in.table)
+		}
 		// The current party replaces the reconstructed one and what it packed.
 		report.Packed = nil
 		restored, cityCharacters = current, currentChars
@@ -338,6 +342,10 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			if err := secondPartyItems.takeLoadedPack(restored, in.table, len(loadedBag)); err != nil {
 				return report, modTownLoss{}, err
 			}
+			// A partial town can lack the graph. Keep its readable party.
+			if doc, err := sav.DecodeDocumentData(saved); err == nil && !report.Fallback {
+				_, _ = bindOriginalCityActors(&doc, restored, cityCharacters, in.table)
+			}
 			femaleTownParty(restored, cityCharacters, in.table)
 			keepLoadedTownActors(restored, cityCharacters, in.table)
 		} else if !report.Fallback {
@@ -345,7 +353,11 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			if err != nil {
 				return report, modTownLoss{}, err
 			}
-			cityObjects, err = captureOriginalCityTopology(&doc, restored, cityCharacters)
+			actors, err := bindOriginalCityActors(&doc, restored, cityCharacters, in.table)
+			if err != nil {
+				return report, modTownLoss{}, err
+			}
+			cityObjects, err = captureOriginalCityTopology(&doc, actors)
 			if err != nil {
 				return report, modTownLoss{}, err
 			}

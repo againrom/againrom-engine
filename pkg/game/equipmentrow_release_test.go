@@ -82,7 +82,7 @@ func TestReleaseWrittenEquipmentNamesItsCodeDefinitionRow(t *testing.T) {
 	}
 	requireEquipmentDefinitionRows(t, f, "town", currentTownSave(t, f))
 
-	currentTownBuy(t, currentTownShop(f, "hero"), roomWeapons, 0x1102)
+	currentTownBuySword(t, currentTownShop(f, "hero"))
 	if err := app.OpenMission(f.MissionOpener(f.Town.Chapter())); err != nil {
 		t.Fatal(err)
 	}

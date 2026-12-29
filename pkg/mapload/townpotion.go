@@ -4,16 +4,11 @@ import (
 	"fmt"
 	"reflect"
 
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 )
 
-// TownPotionMember is the member after an attribute potion is drunk in the
-// town (DIV-1691). It holds no gain rule of its own: the mission's own
-// carried-potion use runs on a one-member world and CarryParty reads the
-// attributes back, so the cap, the stored form and a source-backed member's
-// arithmetic are the mission's. The pack of the returned member is the
-// caller's; only the attributes and, for a source-backed member, its source
-// state and pools are taken from the carried result.
+// TownPotionMember uses the mission operation without advancing its clock.
 func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMember, error) {
 	next := clonePartyMember(p)
 	stacks := sim.FoldItems(MemberCarriedItems(next, t))
@@ -46,7 +41,7 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 	}
 	got := CarryParty([]PartyMember{next}, w, st.IDs)[0]
 	out := clonePartyMember(p)
-	out.Hero = got.Hero
+	out.Hero, out.PotionEffect = got.Hero, got.PotionEffect
 	// The use derives him and computes his kill value.
 	user, _ := w.Entity(st.IDs[0])
 	out.changeKept(func(k *KeptActor) {
@@ -61,12 +56,40 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 		}
 		if out.Carry.LiveLoad != nil && got.Carry.LiveLoad != nil && got.Carry.LiveLoad.Inventory.Source.Class == 2 {
 			out.Carry.LiveLoad = got.Carry.LiveLoad
-			if out.Saved != nil {
-				s := got.Carry.LiveLoad.Inventory.Source
-				out.Saved.HP, out.Saved.MaxHP = s.Number(sim.NumberHealth), s.Number(sim.NumberHealthMax)
-				out.Saved.Mana, out.Saved.MaxMana = s.Number(sim.NumberMana), s.Number(sim.NumberManaMax)
-			}
+			out.keepTownPools(user.HP, user.MaxHP, user.Mana, user.MaxMana)
+			return out, nil
 		}
 	}
+	out.deriveTownPools(p, t, user.HP, user.Mana)
 	return out, nil
+}
+
+// A larger maximum leaves the pool where it was (TOWN-1014).
+func (p *PartyMember) deriveTownPools(before PartyMember, t *Table, hp, mana int32) {
+	_, oldHP, oldMana := PartySpawnWithTable(before, t)
+	_, maxHP, maxMana := PartySpawnWithTable(*p, t)
+	if s := before.Saved; s != nil {
+		if maxHP == oldHP {
+			maxHP = s.MaxHP
+		}
+		if maxMana == oldMana {
+			maxMana = s.MaxMana
+		}
+	}
+	p.keepTownPools(min(hp, maxHP), maxHP, min(mana, maxMana), maxMana)
+}
+
+func (p *PartyMember) keepTownPools(hp, maxHP, mana, maxMana int32) {
+	var s Saved
+	if p.Saved != nil {
+		s = *p.Saved
+	} else {
+		if hp == maxHP && mana == maxMana {
+			return
+		}
+		d := data.UnitDefaults()
+		s.HealthRegenPeriod, s.ManaRegenPeriod = d.HealthRegenPeriod, d.ManaRegenPeriod
+	}
+	s.HP, s.MaxHP, s.Mana, s.MaxMana = hp, maxHP, mana, maxMana
+	p.Saved = &s
 }

@@ -37,30 +37,38 @@ func townPotionMember(m *mapload.PartyMember, table *mapload.Table) {
 	m.Saved = &mapload.Saved{HP: 17, MaxHP: 257, Mana: 19, MaxMana: 113}
 }
 
-func townPotionUnchanged(t *testing.T, before, after mapload.PartyMember, table *mapload.Table) {
+func checkTownDrink(t *testing.T, want, got mapload.PartyMember, table *mapload.Table) {
 	t.Helper()
-	if !reflect.DeepEqual(before.Hero, after.Hero) || !reflect.DeepEqual(before.Saved, after.Saved) || after.PotionEffect != nil ||
-		before.KnownSpells != after.KnownSpells || !reflect.DeepEqual(before.Profile, after.Profile) {
-		t.Fatalf("town potion changed the member:\nbefore %+v %+v\nafter  %+v %+v effect %+v", before.Hero, before.Saved, after.Hero, after.Saved, after.PotionEffect)
+	if got.Hero != want.Hero || got.KnownSpells != want.KnownSpells || !reflect.DeepEqual(got.Profile, want.Profile) {
+		t.Fatalf("hero after drink %+v, want %+v", got.Hero, want.Hero)
 	}
-	var bh, ah *mapload.NativeCarryHistory
-	if before.Carry != nil {
-		bh = before.Carry.NativeHistory
+	d, hp, mp := mapload.PartyDisplayWithTable(got, table)
+	base, _, _ := mapload.PartySpawnWithTable(want, table)
+	if hp != want.Saved.HP || mp != want.Saved.Mana || d.HealthMax != want.Saved.MaxHP || d.ManaMax != want.Saved.MaxMana {
+		t.Fatalf("pools %d/%d %d/%d want %+v", hp, d.HealthMax, mp, d.ManaMax, want.Saved)
 	}
-	if after.Carry != nil {
-		ah = after.Carry.NativeHistory
+	if e := want.PotionEffect; e != nil {
+		a := got.PotionEffect
+		if a == nil || a.Kind != e.Kind || a.Mode != e.Mode || a.Magnitude != e.Magnitude || a.Remaining != e.Remaining {
+			t.Fatalf("effect %+v want %+v", a, e)
+		}
+		switch e.Kind {
+		case sim.EffectHealthRegeneration:
+			base.HealthRegeneration += e.Magnitude
+		case sim.EffectManaRegeneration:
+			base.ManaRegeneration += e.Magnitude
+		case sim.EffectAbsorption:
+			base.Combat.Absorption += e.Magnitude
+		}
+	} else if got.PotionEffect != nil {
+		t.Fatalf("instant drink left %+v", got.PotionEffect)
 	}
-	if !reflect.DeepEqual(bh, ah) {
-		t.Fatalf("town potion changed the native history: %+v -> %+v", bh, ah)
-	}
-	bd, bhp, bmp := mapload.PartyDisplayWithTable(before, table)
-	ad, ahp, amp := mapload.PartyDisplayWithTable(after, table)
-	if bd != ad || bhp != ahp || bmp != amp {
-		t.Fatalf("town potion changed the sheet: %+v %d %d -> %+v %d %d", bd, bhp, bmp, ad, ahp, amp)
+	if d.HealthRegeneration != base.HealthRegeneration || d.ManaRegeneration != base.ManaRegeneration || d.Combat.Absorption != base.Combat.Absorption {
+		t.Fatalf("town modifiers %+v want %+v", d, base)
 	}
 }
 
-func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
+func TestTownPotionAppliesOnce(t *testing.T) {
 	for _, shape := range townPotionShapes {
 		for _, topology := range []bool{false, true} {
 			for _, route := range []string{"pack", "table", "merchant table", "shelf"} {
@@ -85,13 +93,29 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 						f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(potion, 1), Mine: route == "table"}}
 					}
 					before := mapload.CloneParty(f.Carried)[0]
-					// An attribute potion raises its attribute for good; the rest change nothing.
 					var gain [4]int32
 					if k := shape.effect.Kind; k >= 2 && k <= 5 {
 						gain[map[uint8]int{2: 0, 4: 1, 3: 2, 5: 3}[k]] = int32(shape.effect.Operand)
 					}
-					drunk := before
+					drunk := mapload.CloneParty([]mapload.PartyMember{before})[0]
 					drunk.Hero = mapload.PotionHero(before.Hero, gain)
+					_, oldHP, oldMP := mapload.PartySpawnWithTable(before, f.Table)
+					_, maxHP, maxMP := mapload.PartySpawnWithTable(drunk, f.Table)
+					if maxHP != oldHP {
+						drunk.Saved.MaxHP = maxHP
+					}
+					if maxMP != oldMP {
+						drunk.Saved.MaxMana = maxMP
+					}
+					switch shape.effect.Kind {
+					case 6:
+						drunk.Saved.HP += 50
+					case 9:
+						drunk.Saved.Mana += 50
+					case 8, 11, 16:
+						kind := map[uint8]sim.EffectKind{8: sim.EffectHealthRegeneration, 11: sim.EffectManaRegeneration, 16: sim.EffectAbsorption}[shape.effect.Kind]
+						drunk.PotionEffect = &sim.ActiveEffect{Kind: kind, Mode: sim.EffectDuration, Magnitude: int32(shape.effect.Operand & 65535), Remaining: uint16(shape.effect.Operand >> 16)}
+					}
 					gold := f.Town.Gold()
 					var action ui.TownAction
 					switch route {
@@ -115,26 +139,87 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 					if gain != ([4]int32{}) && f.Carried[0].Hero == before.Hero {
 						t.Fatalf("attribute potion gave no gain: %+v", f.Carried[0].Hero)
 					}
-					townPotionUnchanged(t, drunk, f.Carried[0], f.Table)
+					checkTownDrink(t, drunk, f.Carried[0], f.Table)
 					if !topology || route != "pack" {
 						return
 					}
 					fresh := cityShopColdLoad(t, f)
-					townPotionUnchanged(t, drunk, fresh.Carried[0], fresh.Table)
+					checkTownDrink(t, drunk, fresh.Carried[0], fresh.Table)
 					m := &f.Carried[0]
 					w, st := townPotionMissionStart(t, fresh.Carried[:1])
 					control, cst := townPotionMissionStart(t, []mapload.PartyMember{*m})
-					if len(w.ActiveEffects()) != 0 {
-						t.Fatalf("next mission carries a town potion: %+v", w.ActiveEffects())
+					effects := w.ActiveEffects()
+					if e := drunk.PotionEffect; e != nil {
+						if len(effects) != 1 || effects[0].Target != st.IDs[0] || effects[0].Kind != e.Kind || effects[0].Remaining != e.Remaining || effects[0].Magnitude != e.Magnitude {
+							t.Fatalf("next mission effects %+v want %+v", effects, e)
+						}
+					} else if len(effects) != 0 {
+						t.Fatal(effects)
 					}
 					got, _ := w.Entity(st.IDs[0])
 					want, _ := control.Entity(cst.IDs[0])
-					if got.HealthRegeneration != want.HealthRegeneration || got.ManaRegeneration != want.ManaRegeneration || got.Absorption != want.Absorption {
-						t.Fatalf("next mission actor differs from the unchanged member: %+v want %+v", got, want)
+					if got.HP != drunk.Saved.HP || got.Mana != drunk.Saved.Mana || got.MaxHP != drunk.Saved.MaxHP || got.MaxMana != drunk.Saved.MaxMana || got.HealthRegeneration != want.HealthRegeneration || got.ManaRegeneration != want.ManaRegeneration || got.Absorption != want.Absorption {
+						t.Fatalf("next mission actor differs after LOAD: %+v want %+v", got, want)
 					}
 				})
 			}
 		}
+	}
+}
+
+func TestTownPoolsAndPotionRefresh(t *testing.T) {
+	f, _ := shopRoom(t, nil)
+	f.Town.open = true
+	p := &f.Carried[0]
+	townPotionMember(p, f.Table)
+	p.Saved = nil
+	for _, fighter := range []bool{false, true} {
+		full := *p
+		full.Mage, full.Profile.Fighter, full.Profile.ManaColumn = !fighter, fighter, !fighter
+		_, hp, mana := mapload.PartyDisplayWithTable(full, f.Table)
+		for _, dose := range townPotionShapes[4:6] {
+			got, err := mapload.TownPotionMember(full, sim.ItemInstance{Code: 0xe08, Kind: 3, Effects: []sim.ItemEffect{dose.effect}}, f.Table)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, h, m := mapload.PartyDisplayWithTable(got, f.Table); h != hp || m != mana || got.PotionEffect != nil {
+				t.Fatalf("full pools after %s, fighter %v: %d %d", dose.name, fighter, h, m)
+			}
+		}
+	}
+	drink := func(effect sim.ItemEffect) {
+		t.Helper()
+		next, err := mapload.TownPotionMember(*p, sim.ItemInstance{Code: 0xe08, Kind: 3, Price: 10, Effects: []sim.ItemEffect{effect}}, f.Table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		*p = next
+	}
+	_, hp, mp := mapload.PartyDisplayWithTable(*p, f.Table)
+	drink(townPotionShapes[0].effect)
+	drink(townPotionShapes[3].effect)
+	d, h, m := mapload.PartyDisplayWithTable(*p, f.Table)
+	if h != hp || m != mp || d.HealthMax <= h || d.ManaMax <= m {
+		t.Fatalf("new maxima filled pools %d/%d %d/%d, started %d %d", h, d.HealthMax, m, d.ManaMax, hp, mp)
+	}
+	f = cityShopColdLoad(t, f)
+	p = &f.Carried[0]
+	w, st := townPotionMissionStart(t, f.Carried)
+	e, _ := w.Entity(st.IDs[0])
+	if e.HP != hp || e.Mana != mp || e.MaxHP != d.HealthMax || e.MaxMana != d.ManaMax {
+		t.Fatal("mission lost the gap", e)
+	}
+	drink(townPotionShapes[4].effect)
+	drink(townPotionShapes[5].effect)
+	_, h, m = mapload.PartyDisplayWithTable(*p, f.Table)
+	if h != min(hp+50, d.HealthMax) || m != min(mp+50, d.ManaMax) {
+		t.Fatalf("healing %d mana %d", h, m)
+	}
+	drink(townPotionShapes[6].effect)
+	drink(townPotionShapes[8].effect)
+	a, _, _ := mapload.PartyDisplayWithTable(*p, f.Table)
+	if effect := p.PotionEffect; effect == nil || effect.Kind != sim.EffectHealthRegeneration || effect.Magnitude != 50 || effect.Remaining != 480 || a.HealthRegeneration != d.HealthRegeneration+50 || a.Combat.Absorption != d.Combat.Absorption {
+		t.Fatalf("replacement %+v, sheet %+v", effect, a)
 	}
 }
 

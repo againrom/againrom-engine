@@ -104,11 +104,15 @@ func TestSecondShopBagPotionIsUsedUp(t *testing.T) {
 	scroll, _ := secondshop.Tables{}.Instance(secondshop.Item{Table: secondshop.Magic, Row: 2, Price: 20})
 	s, c := secondDollShop(t, potion, scroll)
 	s.in.Table.MagicItems = dbCollection{{}, {name: "Potion of Healing", params: []int32{20}, strings: []string{"health=30"}}, {name: "Scroll of Fire Arrow", params: []int32{20}, strings: []string{"castspell=Fire Arrow:10"}}}
+	townPotionMember(&s.sess.Carried[0], s.in.Table)
 	gold := s.sess.Town.gold
 	if a := s.ShopClick(secondDollPack(s, 1)); a.Msg != "" {
 		t.Fatalf("scroll refusal spoke: %+v", a)
 	}
 	s.ShopClick(secondDollPack(s, 0))
+	if hp := s.sess.Carried[0].Saved.HP; hp != 47 {
+		t.Fatalf("bag healing gave %d health, want 47", hp)
+	}
 	if bag := *c.heroBag(); len(bag) != 1 || bag[0].Code != scroll.Code || s.sess.Town.gold != gold {
 		t.Fatalf("bag %+v, gold %d of %d", bag, s.sess.Town.gold, gold)
 	}

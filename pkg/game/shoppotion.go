@@ -6,19 +6,15 @@ import (
 	"againrom/pkg/ui"
 )
 
-// shopDrinkPotion applies the attribute effect of a potion the caller has just
-// consumed: the member gains as the mission would give him (DIV-1691). Other
-// potions change nothing.
 func (t *shopController) shopDrinkPotion(item sim.ItemInstance) error {
-	attribute, dose := false, t.row.described(item)
-	for _, e := range dose.Effects {
-		attribute = attribute || e.Kind >= 2 && e.Kind <= 5
-	}
-	if !attribute {
-		return nil
-	}
+	dose := t.row.described(item)
 	if t.row.drunk != nil {
-		*t.row.drunk = append(*t.row.drunk, item)
+		for _, e := range dose.Effects {
+			if e.Kind >= 2 && e.Kind <= 5 {
+				*t.row.drunk = append(*t.row.drunk, item)
+				break
+			}
+		}
 		return nil
 	}
 	p := t.shopPartyMember(t.shopMemberIndex())
@@ -33,19 +29,14 @@ func (t *shopController) shopDrinkPotion(item sim.ItemInstance) error {
 	return nil
 }
 
-// shopPotionUser refuses a scroll. A usable potion is consumed by the caller;
-// only an attribute potion changes the member (DIV-1691). A bag unit is read
-// in its mission form, which knows a potion from a scroll.
 func (t *shopController) shopPotionUser(item sim.ItemInstance) (*mapload.PartyMember, ui.TownAction, bool) {
 	item = t.row.described(item)
-	if item.Kind == 4 {
-		return nil, ui.TownAction{}, true
-	}
-	if item.Kind != 3 {
+	if item.Kind != 3 && item.Kind != 4 {
 		return nil, ui.TownAction{}, false
 	}
 	p := t.shopPartyMember(t.shopMemberIndex())
-	if p == nil || !sim.UsablePotion(item) {
+	scroll := t.row.useScroll && t.row.drunk == nil && sim.UsableScroll(item)
+	if p == nil || !sim.UsablePotion(item) && !scroll {
 		return nil, ui.TownAction{}, true
 	}
 	return p, ui.TownAction{}, true

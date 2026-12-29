@@ -76,24 +76,12 @@ func initializePotions(w *sim.World, party []PartyMember, st Start, table *Table
 		if p.PotionEffect == nil {
 			continue
 		}
-		// Only an earlier build's town use stores one; it is attached as
-		// written and dropTownPotionRecords removes it.
 		if p.Carry != nil && p.Carry.LiveLoad != nil && p.Carry.LiveLoad.Inventory.Source.Class == 2 {
 			w.RestoreAppliedPotionEffect(st.IDs[i], *p.PotionEffect)
 		} else if p.Carry != nil && p.Carry.NativeHistory != nil {
 			w.RestoreCarriedPotionEffect(st.IDs[i], *p.PotionEffect)
 		} else {
 			w.RestorePotionEffect(st.IDs[i], *p.PotionEffect)
-		}
-	}
-}
-
-// dropTownPotionRecords expires every carried potion record before the first
-// tick: no town potion reaches a mission (DIV-1691).
-func dropTownPotionRecords(w *sim.World, party []PartyMember, st Start) {
-	for i, p := range party {
-		if i < len(st.IDs) && p.PotionEffect != nil {
-			w.DropPotionEffect(st.IDs[i])
 		}
 	}
 }

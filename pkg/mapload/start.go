@@ -330,17 +330,7 @@ type PartyMember struct {
 	// entity is minted with; nothing else in this struct moves for it.
 	Carry *Carry
 
-	// Saved is what an ORIGINAL-GAME save file recorded for this member — his
-	// cell and his two pools — and NIL for every member who did not come out
-	// of one (saved.go).
-	//
-	// It is Carry's sibling and not one of its fields: a carry is what THIS
-	// TREE's simulation wrote at a mission boundary, a Saved is what
-	// ANOTHER PROGRAM wrote inside a mission, and the two arrive on
-	// different paths and can both be nil. Where it is set it overrides two
-	// things the mint would otherwise decide for itself: the cell (which
-	// the drop walk chooses) and the two pool pairs (which PartySpawnWithTable folds
-	// out of the profile).
+	// Saved overrides the spawn pools. Only a mission resume keeps a cell.
 	Saved *Saved
 	// PackIndex is the insert index of a pack with no carried load, which
 	// holds its own (PackAt); an older save states none and appends.
@@ -704,11 +694,7 @@ func StartMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember) (*
 // point for standalone maps and synthetic callers that have no campaign.
 func StartCampaignMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	mission int) (*sim.World, Start, error) {
-	w, st, err := startMission(m, t, diff, party, mission, nil, false)
-	if err == nil {
-		dropTownPotionRecords(w, party, st)
-	}
-	return w, st, err
+	return startMission(m, t, diff, party, mission, nil, false)
 }
 
 // startMission places the party with draws, or with a sequence at StartSeed
@@ -1046,6 +1032,9 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 	// and all six values move together — see restoredPools below for why it
 	// is all six or none.
 	pool := restoredPools(p, hp, mana, regen)
+	if p.Saved == nil && HasSourceActor(p) && p.Carry.LiveLoad.Inventory.Source.Class == 2 {
+		pool.maxHP, pool.maxMana = d.HealthMax, d.ManaMax
+	}
 	_, _, taught := EquippedPoolEffects(equippedItems, p.Positions...)
 	if p.SpellbookRestored || p.Book.State != sim.BookLegacy {
 		taught = 0

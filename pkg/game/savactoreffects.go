@@ -353,14 +353,10 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			next.ActorEffects.Unavailable = err.Error()
 			continue
 		}
-		if len(next.Document.Objects) >= sav.MaxArchiveIndex {
-			return fmt.Errorf("new actor Effect exceeds archive object limit")
+		child, err := appendActorEffect(next.Document, index, record)
+		if err != nil {
+			return err
 		}
-		next.Document.Objects = append(next.Document.Objects, record)
-		child := archiveIndex(len(next.Document.Objects))
-		owner := &next.Document.Objects[index-1]
-		refs, _ := savedObjectRefs(owner, "Effects")
-		savedObjectSetRefs(owner, "Effects", append(slices.Clone(refs), child), true)
 		if held {
 			next.ActorEffects.Rows[at].ObjectIndex = child
 		} else {
@@ -431,4 +427,16 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 	}
 	*state = *next
 	return nil
+}
+
+func appendActorEffect(doc *sav.DocumentData, index archiveIndex, record sav.DocumentRecordData) (archiveIndex, error) {
+	if len(doc.Objects) >= sav.MaxArchiveIndex {
+		return 0, fmt.Errorf("new actor Effect exceeds archive object limit")
+	}
+	doc.Objects = append(doc.Objects, record)
+	child := archiveIndex(len(doc.Objects))
+	owner := &doc.Objects[index-1]
+	refs, _ := savedObjectRefs(owner, "Effects")
+	savedObjectSetRefs(owner, "Effects", append(slices.Clone(refs), child), true)
+	return child, nil
 }

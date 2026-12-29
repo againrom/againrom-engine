@@ -77,12 +77,8 @@ func shopScrollStackRecordLine(table *mapload.Table, seed int64, m int32) (strin
 	return fmt.Sprintf("seed %d x%d pos %d next %d rows %x scrolls %s", seed, m, pos, next, h.Sum(nil)[:8], strings.Join(scrolls, " ")), rows
 }
 
-// The record testdata/shop_scroll_stack_record.txt is the first game's fill
-// as drawn before the scroll stack range, its plain arms in the counts of
-// their shape (SHOP-468): a scroll row's quantity there is its number of
-// picks. Each fill now ends at the same stream position with
-// the same next number and the same other rows, every scroll row holds
-// 51..100, rows of two or more picks included, and the rows reach both ends.
+// The record counts scroll picks before the stack size draw (SHOP-525).
+// The quantity changes neither the stream nor the other rows.
 func TestShopScrollRowsStackFiftyOneToHundred(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("testdata", "shop_scroll_stack_record.txt"))
 	if err != nil {
@@ -98,7 +94,7 @@ func TestShopScrollRowsStackFiftyOneToHundred(t *testing.T) {
 			t.Fatalf("record line %d: %v", i, err)
 		}
 		got, scrolls := shopScrollStackRecordLine(table, seed, m)
-		head, wantScrolls, _ := strings.Cut(line, " scrolls ")
+		head, wantScrolls, _ := strings.Cut(line, " scrolls")
 		gotHead, _, _ := strings.Cut(got, " scrolls ")
 		if gotHead != head {
 			t.Fatalf("seed %d x%d: stream or other rows moved:\n got %s\nwant %s", seed, m, gotHead, head)
@@ -140,7 +136,7 @@ func TestShopRepeatedScrollPicksKeepOneStack(t *testing.T) {
 	for seed := int64(1); seed <= 60; seed++ {
 		s := NewShop(1000)
 		s.drawSeed = seed
-		src := random.NewGo(seed)
+		src := chapterShopDraws{random.NewGo(seed)}
 		profile := s.stockProfile(table, src)
 		picks := 0
 		books := &profile.Categories[ShelfBooks]

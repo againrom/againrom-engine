@@ -294,6 +294,22 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 		if err := projection.holdings(&b, index, s.Party[i]); err != nil {
 			return sav.DocumentData{}, err
 		}
+		if dose := s.Party[i].PotionEffect; dose != nil {
+			record, err := newEffectAttachment(mapload.SpellGameOf(f.Table), *dose)
+			if err != nil {
+				// An older unrepresentable record stays in the city policy.
+				continue
+			}
+			if _, err := appendActorEffect(&b.doc, index, record); err != nil {
+				return sav.DocumentData{}, err
+			}
+			actor := &b.doc.Objects[index-1]
+			mask, err := savedStructureValue(actor, "U144")
+			if err != nil {
+				return sav.DocumentData{}, err
+			}
+			savedObjectSetValue(actor, "U144", mask|1)
+		}
 	}
 	if err := writeTownDiaries(&b, s.Party, actors); err != nil {
 		return sav.DocumentData{}, err

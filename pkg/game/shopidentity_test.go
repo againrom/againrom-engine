@@ -99,6 +99,27 @@ func TestShopIdentifiedPackMovesSelectedCountAndReequips(t *testing.T) {
 }
 
 func TestShopIdentifiedBookUseConsumesSelectedNode(t *testing.T) {
+	for _, mage := range []bool{false, true} {
+		for _, kind := range []uint8{6, 41, 255} {
+			f, s := shopRoom(t, nil)
+			townPotionMember(&f.Carried[0], f.Table)
+			f.Carried[0].Mage = mage
+			f.Carried[0].Profile.Fighter = !mage
+			scroll := sim.ItemInstance{Code: 0xe06, Kind: 4, Price: 20, Effects: []sim.ItemEffect{{Kind: kind, Operand: 30}}}
+			if kind == 41 {
+				scroll.Effects[0] = castSpellEffect(1, 10)
+			}
+			cityShopSetTestPack(t, f, 0, sim.StackItem(scroll, 1))
+			s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)})
+			want, hp := 1, int32(17)
+			if kind == 6 {
+				want, hp = 0, 47
+			}
+			if len(s.shopPackStacks()) != want || f.Carried[0].Saved.HP != hp {
+				t.Fatalf("mage %v scroll effect %d: pack %+v pools %+v", mage, kind, s.shopPackStacks(), f.Carried[0].Saved)
+			}
+		}
+	}
 	f, screen := shopRoom(t, nil)
 	f.Table = shopBookFixtureTable()
 	f.Carried[0].Mage = true
@@ -107,6 +128,12 @@ func TestShopIdentifiedBookUseConsumesSelectedNode(t *testing.T) {
 	second := first.Clone()
 	first.ObjectID, second.ObjectID = 101, 202
 	setShopIdentityPack(f, first, second)
+	f.Carried[0].Mage = false
+	if action := screen.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(1)}); action.Msg != "" || f.Carried[0].KnownSpells != 0 {
+		t.Fatalf("fighter book use = %+v", action)
+	}
+	requireShopPackIDs(t, f, 101, 202)
+	f.Carried[0].Mage = true
 	if action := screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(1)}, ui.ShopControl{Kind: ui.ShopControlDoll}); action.Msg != "learned" {
 		t.Fatalf("second book use = %+v", action)
 	}

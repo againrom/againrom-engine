@@ -49,7 +49,7 @@ func TestReleaseTownShopReloadRestocks(t *testing.T) {
 	}
 	f := currentTown(t, nil, nil)
 	s := currentTownShop(f, "hero")
-	currentTownBuy(t, s, roomWeapons, 0x1102)
+	currentTownBuySword(t, s)
 	// The second purchase is the cheapest other weapon; it is sold back.
 	var soldCode uint16
 	price := int32(-1)

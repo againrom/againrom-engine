@@ -113,9 +113,7 @@ func modStockRecord(t *testing.T) []string {
 	return out
 }
 
-// TestModStockRecordBothShops holds both games' shelves of the mod items and
-// the layer lookup's answers to the record taken before the shops shared one
-// stock reader: the same items at the same prices, units and places.
+// The mod offers keep their own draws. Their positions depend on the base shelves.
 func TestModStockRecordBothShops(t *testing.T) {
 	got := strings.Join(modStockRecord(t), "\n")
 	if got != modStockRecordWant {
@@ -123,70 +121,70 @@ func TestModStockRecordBothShops(t *testing.T) {
 	}
 }
 
-const modStockRecordWant = `first seed 7/11 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-first seed 7/11 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-first seed 7/11 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-first seed 7/11 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-first seed 7/11 r1 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
-first seed 7/11 r1 shelf 0 #1 of 71: code 0x0205 price 90 units 1 kind 1
-first seed 7/11 r1 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-first seed 7/11 r2 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-first seed 7/11 r2 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-first seed 7/11 r2 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-first seed 7/11 r2 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-first seed 7/11 r5 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-first seed 7/12 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-first seed 7/12 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-first seed 7/12 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-first seed 7/12 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-first seed 7/12 r1 shelf 0 #0 of 74: code 0x0104 price 150 units 1 kind 1
-first seed 7/12 r1 shelf 0 #72 of 74: code 0x071e price 45 units 1 kind 1
-first seed 7/12 r2 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-first seed 7/12 r5 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-first seed 7/12 r5 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-first seed 7/12 r5 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-first seed 7/12 r5 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-first seed 7/13 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-first seed 7/13 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-first seed 7/13 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-first seed 7/13 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-first seed 7/13 r1 shelf 0 #1 of 79: code 0x0205 price 90 units 1 kind 1
-first seed 7/13 r1 shelf 0 #78 of 79: code 0x071c price 120 units 1 kind 1
+const modStockRecordWant = `first seed 7/11 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+first seed 7/11 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+first seed 7/11 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+first seed 7/11 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+first seed 7/11 r1 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
+first seed 7/11 r1 shelf 0 #1 of 81: code 0x0205 price 90 units 1 kind 1
+first seed 7/11 r1 shelf 0 #80 of 81: code 0x071c price 120 units 1 kind 1
+first seed 7/11 r2 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+first seed 7/11 r2 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+first seed 7/11 r2 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+first seed 7/11 r2 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+first seed 7/11 r5 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+first seed 7/12 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+first seed 7/12 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+first seed 7/12 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+first seed 7/12 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+first seed 7/12 r1 shelf 0 #0 of 65: code 0x0104 price 150 units 1 kind 1
+first seed 7/12 r1 shelf 0 #64 of 65: code 0x071e price 45 units 1 kind 1
+first seed 7/12 r2 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+first seed 7/12 r5 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+first seed 7/12 r5 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+first seed 7/12 r5 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+first seed 7/12 r5 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+first seed 7/13 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+first seed 7/13 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+first seed 7/13 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+first seed 7/13 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+first seed 7/13 r1 shelf 0 #1 of 69: code 0x0205 price 90 units 1 kind 1
+first seed 7/13 r1 shelf 0 #68 of 69: code 0x071c price 120 units 1 kind 1
 first seed 7/13 r2 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
 first seed 7/13 r2 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-first seed 7/13 r5 shelf 0 #73 of 75: code 0x071e price 45 units 1 kind 1
-first seed 8/11 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-first seed 8/11 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-first seed 8/11 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-first seed 8/11 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-first seed 8/11 r1 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
-first seed 8/11 r1 shelf 0 #1 of 71: code 0x0205 price 90 units 1 kind 1
-first seed 8/11 r1 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-first seed 8/11 r2 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-first seed 8/11 r2 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-first seed 8/11 r2 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-first seed 8/11 r2 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-first seed 8/11 r5 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-first seed 8/12 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-first seed 8/12 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-first seed 8/12 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-first seed 8/12 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-first seed 8/12 r1 shelf 0 #0 of 74: code 0x0104 price 150 units 1 kind 1
-first seed 8/12 r1 shelf 0 #72 of 74: code 0x071e price 45 units 1 kind 1
-first seed 8/12 r2 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-first seed 8/12 r5 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-first seed 8/12 r5 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-first seed 8/12 r5 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-first seed 8/12 r5 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-first seed 8/13 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-first seed 8/13 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-first seed 8/13 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-first seed 8/13 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-first seed 8/13 r1 shelf 0 #1 of 79: code 0x0205 price 90 units 1 kind 1
-first seed 8/13 r1 shelf 0 #78 of 79: code 0x071c price 120 units 1 kind 1
+first seed 7/13 r5 shelf 0 #68 of 69: code 0x071e price 45 units 1 kind 1
+first seed 8/11 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+first seed 8/11 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+first seed 8/11 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+first seed 8/11 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+first seed 8/11 r1 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
+first seed 8/11 r1 shelf 0 #1 of 81: code 0x0205 price 90 units 1 kind 1
+first seed 8/11 r1 shelf 0 #80 of 81: code 0x071c price 120 units 1 kind 1
+first seed 8/11 r2 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+first seed 8/11 r2 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+first seed 8/11 r2 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+first seed 8/11 r2 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+first seed 8/11 r5 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+first seed 8/12 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+first seed 8/12 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+first seed 8/12 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+first seed 8/12 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+first seed 8/12 r1 shelf 0 #0 of 65: code 0x0104 price 150 units 1 kind 1
+first seed 8/12 r1 shelf 0 #64 of 65: code 0x071e price 45 units 1 kind 1
+first seed 8/12 r2 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+first seed 8/12 r5 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+first seed 8/12 r5 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+first seed 8/12 r5 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+first seed 8/12 r5 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+first seed 8/13 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+first seed 8/13 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+first seed 8/13 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+first seed 8/13 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+first seed 8/13 r1 shelf 0 #1 of 69: code 0x0205 price 90 units 1 kind 1
+first seed 8/13 r1 shelf 0 #68 of 69: code 0x071c price 120 units 1 kind 1
 first seed 8/13 r2 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
 first seed 8/13 r2 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-first seed 8/13 r5 shelf 0 #73 of 75: code 0x071e price 45 units 1 kind 1
+first seed 8/13 r5 shelf 0 #68 of 69: code 0x071e price 45 units 1 kind 1
 second stocked: table 1 row 28 class 0 material 0 price 120 count 1 effects 0
 second stocked: table 2 row 5 class 0 material 0 price 90 count 1 effects 0
 second stocked: table 1 row 30 class 0 material 0 price 45 count 1 effects 0

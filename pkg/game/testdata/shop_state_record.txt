@@ -1,14 +1,14 @@
 first sleeps 0: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 0: restocks 0 seed 3867411049178356555 table 0
 first sleeps 0 shelf 0 #0 of 3: code 0x4201 price 15 units 7 kind 1
-first sleeps 0 shelf 0 #1 of 3: code 0x2601 price 25 units 2 kind 1
-first sleeps 0 shelf 0 #2 of 3: code 0x3601 price 25 units 1 kind 1
+first sleeps 0 shelf 0 #1 of 3: code 0x3601 price 25 units 2 kind 1
+first sleeps 0 shelf 0 #2 of 3: code 0x2601 price 25 units 4 kind 1
 first sleeps 0 shelf 1 #0 of 2: code 0x1101 price 40 units 4 kind 2
-first sleeps 0 shelf 1 #1 of 2: code 0x0101 price 40 units 8 kind 2
-first sleeps 0 shelf 2 #0 of 5: code 0x0101 price 140 units 6 kind 2
-first sleeps 0 shelf 2 #1 of 5: code 0x1101 price 140 units 5 kind 2
-first sleeps 0 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
-first sleeps 0 shelf 2 #3 of 5: code 0x2601 price 125 units 3 kind 1
+first sleeps 0 shelf 1 #1 of 2: code 0x0101 price 40 units 4 kind 2
+first sleeps 0 shelf 2 #0 of 5: code 0x1101 price 140 units 3 kind 2
+first sleeps 0 shelf 2 #1 of 5: code 0x0101 price 140 units 4 kind 2
+first sleeps 0 shelf 2 #2 of 5: code 0x4201 price 115 units 3 kind 1
+first sleeps 0 shelf 2 #3 of 5: code 0x2601 price 125 units 8 kind 1
 first sleeps 0 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
 first sleeps 0: gold 1000 room 4
 first sleeps 0: next stock draw 26277
@@ -50,16 +50,16 @@ second town 3 sleeps 0: gold 1234 room 1
 second town 3 sleeps 0: next stock draw 18844
 first sleeps 1: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 1: restocks 1 seed 4717937455284327493 table 0
-first sleeps 1 shelf 0 #0 of 3: code 0x4201 price 15 units 7 kind 1
-first sleeps 1 shelf 0 #1 of 3: code 0x2601 price 25 units 4 kind 1
-first sleeps 1 shelf 0 #2 of 3: code 0x3601 price 25 units 8 kind 1
-first sleeps 1 shelf 1 #0 of 2: code 0x0101 price 40 units 8 kind 2
-first sleeps 1 shelf 1 #1 of 2: code 0x1101 price 40 units 2 kind 2
-first sleeps 1 shelf 2 #0 of 5: code 0x1101 price 140 units 7 kind 2
-first sleeps 1 shelf 2 #1 of 5: code 0x0101 price 140 units 3 kind 2
+first sleeps 1 shelf 0 #0 of 3: code 0x4201 price 15 units 5 kind 1
+first sleeps 1 shelf 0 #1 of 3: code 0x3601 price 25 units 5 kind 1
+first sleeps 1 shelf 0 #2 of 3: code 0x2601 price 25 units 8 kind 1
+first sleeps 1 shelf 1 #0 of 2: code 0x0101 price 40 units 4 kind 2
+first sleeps 1 shelf 1 #1 of 2: code 0x1101 price 40 units 7 kind 2
+first sleeps 1 shelf 2 #0 of 5: code 0x0101 price 140 units 5 kind 2
+first sleeps 1 shelf 2 #1 of 5: code 0x1101 price 140 units 2 kind 2
 first sleeps 1 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
-first sleeps 1 shelf 2 #3 of 5: code 0x2601 price 125 units 4 kind 1
-first sleeps 1 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
+first sleeps 1 shelf 2 #3 of 5: code 0x3601 price 125 units 7 kind 1
+first sleeps 1 shelf 2 #4 of 5: code 0x2601 price 125 units 2 kind 1
 first sleeps 1: gold 1000 room 4
 first sleeps 1: next stock draw 26277
 second town 1 sleeps 1: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
@@ -100,16 +100,16 @@ second town 3 sleeps 1: gold 1234 room 1
 second town 3 sleeps 1: next stock draw 19725
 first sleeps 2: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 2: restocks 2 seed 3601779751800532788 table 0
-first sleeps 2 shelf 0 #0 of 3: code 0x4201 price 15 units 8 kind 1
+first sleeps 2 shelf 0 #0 of 3: code 0x4201 price 15 units 1 kind 1
 first sleeps 2 shelf 0 #1 of 3: code 0x3601 price 25 units 6 kind 1
-first sleeps 2 shelf 0 #2 of 3: code 0x2601 price 25 units 5 kind 1
+first sleeps 2 shelf 0 #2 of 3: code 0x2601 price 25 units 6 kind 1
 first sleeps 2 shelf 1 #0 of 2: code 0x0101 price 40 units 3 kind 2
 first sleeps 2 shelf 1 #1 of 2: code 0x1101 price 40 units 8 kind 2
-first sleeps 2 shelf 2 #0 of 5: code 0x0101 price 140 units 6 kind 2
-first sleeps 2 shelf 2 #1 of 5: code 0x1101 price 140 units 5 kind 2
+first sleeps 2 shelf 2 #0 of 5: code 0x1101 price 140 units 7 kind 2
+first sleeps 2 shelf 2 #1 of 5: code 0x0101 price 140 units 2 kind 2
 first sleeps 2 shelf 2 #2 of 5: code 0x4201 price 115 units 1 kind 1
 first sleeps 2 shelf 2 #3 of 5: code 0x3601 price 125 units 5 kind 1
-first sleeps 2 shelf 2 #4 of 5: code 0x2601 price 125 units 3 kind 1
+first sleeps 2 shelf 2 #4 of 5: code 0x2601 price 125 units 5 kind 1
 first sleeps 2: gold 1000 room 4
 first sleeps 2: next stock draw 26277
 second town 1 sleeps 2: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
@@ -150,16 +150,16 @@ second town 3 sleeps 2: gold 1234 room 1
 second town 3 sleeps 2: next stock draw 11731
 first sleeps 3: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 3: restocks 3 seed 2485622048316738084 table 0
-first sleeps 3 shelf 0 #0 of 3: code 0x4201 price 15 units 8 kind 1
-first sleeps 3 shelf 0 #1 of 3: code 0x3601 price 25 units 1 kind 1
-first sleeps 3 shelf 0 #2 of 3: code 0x2601 price 25 units 1 kind 1
-first sleeps 3 shelf 1 #0 of 2: code 0x1101 price 40 units 2 kind 2
-first sleeps 3 shelf 1 #1 of 2: code 0x0101 price 40 units 6 kind 2
-first sleeps 3 shelf 2 #0 of 5: code 0x0101 price 140 units 3 kind 2
-first sleeps 3 shelf 2 #1 of 5: code 0x1101 price 140 units 4 kind 2
-first sleeps 3 shelf 2 #2 of 5: code 0x4201 price 115 units 2 kind 1
-first sleeps 3 shelf 2 #3 of 5: code 0x3601 price 125 units 4 kind 1
-first sleeps 3 shelf 2 #4 of 5: code 0x2601 price 125 units 7 kind 1
+first sleeps 3 shelf 0 #0 of 3: code 0x4201 price 15 units 6 kind 1
+first sleeps 3 shelf 0 #1 of 3: code 0x2601 price 25 units 8 kind 1
+first sleeps 3 shelf 0 #2 of 3: code 0x3601 price 25 units 4 kind 1
+first sleeps 3 shelf 1 #0 of 2: code 0x0101 price 40 units 6 kind 2
+first sleeps 3 shelf 1 #1 of 2: code 0x1101 price 40 units 7 kind 2
+first sleeps 3 shelf 2 #0 of 5: code 0x0101 price 140 units 4 kind 2
+first sleeps 3 shelf 2 #1 of 5: code 0x1101 price 140 units 7 kind 2
+first sleeps 3 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
+first sleeps 3 shelf 2 #3 of 5: code 0x2601 price 125 units 3 kind 1
+first sleeps 3 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
 first sleeps 3: gold 1000 room 4
 first sleeps 3: next stock draw 26277
 second town 1 sleeps 3: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
@@ -198,70 +198,70 @@ second town 3 sleeps 3 shelf 3 #5 of 7: code 0x0e4a price 10 units 91 kind 3
 second town 3 sleeps 3 shelf 3 #6 of 7: code 0x0e06 price 10 units 85 kind 3
 second town 3 sleeps 3: gold 1234 room 1
 second town 3 sleeps 3: next stock draw 5866
-mod first seed 7/11 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/11 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/11 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-mod first seed 7/11 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-mod first seed 7/11 r1 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/11 r1 shelf 0 #1 of 71: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/11 r1 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-mod first seed 7/11 r2 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/11 r2 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/11 r2 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-mod first seed 7/11 r2 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-mod first seed 7/11 r5 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 7/12 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/12 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/12 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-mod first seed 7/12 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-mod first seed 7/12 r1 shelf 0 #0 of 74: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/12 r1 shelf 0 #72 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 7/12 r2 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 7/12 r5 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/12 r5 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/12 r5 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-mod first seed 7/12 r5 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-mod first seed 7/13 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
-mod first seed 7/13 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/13 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
-mod first seed 7/13 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
-mod first seed 7/13 r1 shelf 0 #1 of 79: code 0x0205 price 90 units 1 kind 1
-mod first seed 7/13 r1 shelf 0 #78 of 79: code 0x071c price 120 units 1 kind 1
+mod first seed 7/11 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/11 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/11 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+mod first seed 7/11 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+mod first seed 7/11 r1 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/11 r1 shelf 0 #1 of 81: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/11 r1 shelf 0 #80 of 81: code 0x071c price 120 units 1 kind 1
+mod first seed 7/11 r2 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/11 r2 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/11 r2 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+mod first seed 7/11 r2 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+mod first seed 7/11 r5 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+mod first seed 7/12 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/12 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/12 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+mod first seed 7/12 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+mod first seed 7/12 r1 shelf 0 #0 of 65: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/12 r1 shelf 0 #64 of 65: code 0x071e price 45 units 1 kind 1
+mod first seed 7/12 r2 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+mod first seed 7/12 r5 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/12 r5 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/12 r5 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+mod first seed 7/12 r5 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+mod first seed 7/13 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
+mod first seed 7/13 r0 shelf 0 #2 of 76: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/13 r0 shelf 0 #73 of 76: code 0x071e price 45 units 1 kind 1
+mod first seed 7/13 r0 shelf 0 #74 of 76: code 0x071c price 120 units 1 kind 1
+mod first seed 7/13 r1 shelf 0 #1 of 69: code 0x0205 price 90 units 1 kind 1
+mod first seed 7/13 r1 shelf 0 #68 of 69: code 0x071c price 120 units 1 kind 1
 mod first seed 7/13 r2 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
 mod first seed 7/13 r2 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-mod first seed 7/13 r5 shelf 0 #73 of 75: code 0x071e price 45 units 1 kind 1
-mod first seed 8/11 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/11 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/11 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-mod first seed 8/11 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-mod first seed 8/11 r1 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/11 r1 shelf 0 #1 of 71: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/11 r1 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-mod first seed 8/11 r2 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/11 r2 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/11 r2 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-mod first seed 8/11 r2 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-mod first seed 8/11 r5 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 8/12 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/12 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/12 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-mod first seed 8/12 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-mod first seed 8/12 r1 shelf 0 #0 of 74: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/12 r1 shelf 0 #72 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 8/12 r2 shelf 0 #73 of 74: code 0x071e price 45 units 1 kind 1
-mod first seed 8/12 r5 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/12 r5 shelf 0 #2 of 81: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/12 r5 shelf 0 #78 of 81: code 0x071e price 45 units 1 kind 1
-mod first seed 8/12 r5 shelf 0 #79 of 81: code 0x071c price 120 units 1 kind 1
-mod first seed 8/13 r0 shelf 0 #0 of 76: code 0x0104 price 150 units 1 kind 1
-mod first seed 8/13 r0 shelf 0 #1 of 76: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/13 r0 shelf 0 #74 of 76: code 0x071e price 45 units 1 kind 1
-mod first seed 8/13 r0 shelf 0 #75 of 76: code 0x071c price 120 units 1 kind 1
-mod first seed 8/13 r1 shelf 0 #1 of 79: code 0x0205 price 90 units 1 kind 1
-mod first seed 8/13 r1 shelf 0 #78 of 79: code 0x071c price 120 units 1 kind 1
+mod first seed 7/13 r5 shelf 0 #68 of 69: code 0x071e price 45 units 1 kind 1
+mod first seed 8/11 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/11 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/11 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+mod first seed 8/11 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+mod first seed 8/11 r1 shelf 0 #0 of 81: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/11 r1 shelf 0 #1 of 81: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/11 r1 shelf 0 #80 of 81: code 0x071c price 120 units 1 kind 1
+mod first seed 8/11 r2 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/11 r2 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/11 r2 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+mod first seed 8/11 r2 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+mod first seed 8/11 r5 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+mod first seed 8/12 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/12 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/12 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+mod first seed 8/12 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+mod first seed 8/12 r1 shelf 0 #0 of 65: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/12 r1 shelf 0 #64 of 65: code 0x071e price 45 units 1 kind 1
+mod first seed 8/12 r2 shelf 0 #78 of 80: code 0x071e price 45 units 1 kind 1
+mod first seed 8/12 r5 shelf 0 #0 of 75: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/12 r5 shelf 0 #2 of 75: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/12 r5 shelf 0 #72 of 75: code 0x071e price 45 units 1 kind 1
+mod first seed 8/12 r5 shelf 0 #73 of 75: code 0x071c price 120 units 1 kind 1
+mod first seed 8/13 r0 shelf 0 #0 of 77: code 0x0104 price 150 units 1 kind 1
+mod first seed 8/13 r0 shelf 0 #2 of 77: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/13 r0 shelf 0 #75 of 77: code 0x071e price 45 units 1 kind 1
+mod first seed 8/13 r0 shelf 0 #76 of 77: code 0x071c price 120 units 1 kind 1
+mod first seed 8/13 r1 shelf 0 #1 of 69: code 0x0205 price 90 units 1 kind 1
+mod first seed 8/13 r1 shelf 0 #68 of 69: code 0x071c price 120 units 1 kind 1
 mod first seed 8/13 r2 shelf 0 #0 of 71: code 0x0104 price 150 units 1 kind 1
 mod first seed 8/13 r2 shelf 0 #70 of 71: code 0x071c price 120 units 1 kind 1
-mod first seed 8/13 r5 shelf 0 #73 of 75: code 0x071e price 45 units 1 kind 1
+mod first seed 8/13 r5 shelf 0 #68 of 69: code 0x071e price 45 units 1 kind 1
 mod second stocked: table 1 row 28 class 0 material 0 price 120 count 1 effects 0
 mod second stocked: table 2 row 5 class 0 material 0 price 90 count 1 effects 0
 mod second stocked: table 1 row 30 class 0 material 0 price 45 count 1 effects 0
@@ -396,5 +396,5 @@ second 3 exit [[[],[],[],[{"ObjectID":0,"Code":3653,"Kind":3,"Effects":null,"Pri
 second 3 exit next 12951
 second 3 departure stage [[[],[],[{"ObjectID":0,"Code":3653,"Kind":3,"Effects":null,"Price":10,"Count":64,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3654,"Kind":3,"Effects":null,"Price":10,"Count":92,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3655,"Kind":3,"Effects":null,"Price":10,"Count":74,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3656,"Kind":3,"Effects":null,"Price":10,"Count":94,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3657,"Kind":3,"Effects":null,"Price":10,"Count":83,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3658,"Kind":3,"Effects":null,"Price":10,"Count":51,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":3619,"Kind":3,"Effects":null,"Price":10,"Count":68,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],[]],[],[],[{"ID":"21","Temporary":false,"Name":"Sleeper","PlayerCharacter":true,"StartingHero":true,"MercenaryType":0,"DefinitionRow":0,"SuppressCorpseLoot":false,"CompanionNPC":0,"Class":0,"Body":"","BodyDir":"","Mage":false,"Profile":{"Fighter":false,"HealthColumn":false,"ManaColumn":false,"Rider":false},"FigureDir":"","FigureFace":0,"Hero":{"Body":25,"Reaction":25,"Mind":25,"Spirit":25,"Skill":[0,10,0,0,0,0],"AuthoredSpeed":0,"AuthoredSight":0},"OriginalHuman":null,"HiredRotationSpeed":0,"KnownSpells":0,"Book":{"State":0,"Slots":[{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0},{"Range":0,"Defensive":0,"ManaCost":0}]},"SpellbookRestored":false,"SpellbookPresent":false,"Worn":[0,0,0,0,0,0,0,0,0,0,0,0],"WornItems":[{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null},{"ObjectID":0,"Code":0,"Kind":0,"Effects":null,"Price":0,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false},"NativeRecord":null}],"Carried":null,"CarriedItems":null,"Layers":null,"Weapon":null,"WeaponMaterialized":false,"Carry":null,"Saved":null,"PotionEffect":null,"Kept":null}],1234]
 second 3 departure stage next 28992
-chapter 25 seed 7506197634323143843 stock [[{"ObjectID":0,"Code":16897,"Kind":1,"Effects":null,"Price":15,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":null,"Price":25,"Count":3,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":null,"Price":25,"Count":3,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],null,null,null]
-chapter 1000 seed 4261320547688923949 stock [[{"ObjectID":0,"Code":16897,"Kind":1,"Effects":null,"Price":15,"Count":1,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":null,"Price":25,"Count":6,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":null,"Price":25,"Count":4,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],[{"ObjectID":0,"Code":4353,"Kind":2,"Effects":null,"Price":40,"Count":3,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":257,"Kind":2,"Effects":null,"Price":40,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],[{"ObjectID":0,"Code":257,"Kind":2,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":140,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":4353,"Kind":2,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":140,"Count":6,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":16897,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":115,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":125,"Count":2,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":125,"Count":2,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],null]
+chapter 25 seed 7506197634323143843 stock [[{"ObjectID":0,"Code":16897,"Kind":1,"Effects":null,"Price":15,"Count":3,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":null,"Price":25,"Count":1,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":null,"Price":25,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],null,null,null]
+chapter 1000 seed 4261320547688923949 stock [[{"ObjectID":0,"Code":16897,"Kind":1,"Effects":null,"Price":15,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":null,"Price":25,"Count":1,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":null,"Price":25,"Count":5,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],[{"ObjectID":0,"Code":4353,"Kind":2,"Effects":null,"Price":40,"Count":3,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":257,"Kind":2,"Effects":null,"Price":40,"Count":7,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],[{"ObjectID":0,"Code":257,"Kind":2,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":140,"Count":2,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":4353,"Kind":2,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":140,"Count":4,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":16897,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":115,"Count":6,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":9729,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":125,"Count":4,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}},{"ObjectID":0,"Code":13825,"Kind":1,"Effects":[{"Kind":2,"Mode":0,"Operand":1}],"Price":125,"Count":4,"Weight":0,"WeightPresent":false,"SourceEquipment":{"Class":0,"DefinitionRow":0,"OwnKind":0,"Attack":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Defence":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"Definition":{"Present":false,"AttackType":0,"Hands":0,"Charge":0,"Relax":0,"Suitable":0},"Spell":{"Present":false,"ID":0,"Range":0,"Defensive":0,"ManaCost":0},"EffectsUnsupported":false}}],null]

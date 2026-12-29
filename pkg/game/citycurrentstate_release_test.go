@@ -122,6 +122,17 @@ func currentTownBuy(t *testing.T, s *townScreen, room int, code uint16) {
 	}
 }
 
+func currentTownBuySword(t *testing.T, s *townScreen) {
+	t.Helper()
+	const sword = 0x1102
+	shop := s.sess.Shop
+	if !slices.ContainsFunc(shop.Shelf(ShelfWeapons), func(item ShopItem) bool { return item.Code == sword }) {
+		item := mapload.ItemInstanceFromCode(sword, s.in.Table)
+		shop.shelves[ShelfWeapons] = append(shop.shelves[ShelfWeapons], shopItemFromInstance(item, 1))
+	}
+	currentTownBuy(t, s, roomWeapons, sword)
+}
+
 // TestReleaseTownEquipAfterAReturnSavesAsSAV: after the return, the hero
 // wears the two-handed sword 0x1106 from his pack in the merchant's room.
 // The town SAV reloads with it held and the sword 0x103 in the pack, and the
@@ -214,7 +225,7 @@ func TestReleaseCompanionTownUnequipAfterAReturnSavesAsSAV(t *testing.T) {
 func TestReleaseTownPurchaseAfterAReturnSavesAsSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := currentTown(t, nil, nil)
-	currentTownBuy(t, currentTownShop(f, "hero"), roomWeapons, 0x1102)
+	currentTownBuySword(t, currentTownShop(f, "hero"))
 	gold := f.Town.Gold()
 	g := currentTownReload(t, currentTownSave(t, f))
 	if _, pack := currentTownMember(t, g, "hero"); !slices.Contains(pack, 0x1102) || g.Town.Gold() != gold {

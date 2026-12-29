@@ -90,7 +90,7 @@ func TestFirstMaterializedCarryHasNoActorHistory(t *testing.T) {
 	}
 }
 
-func TestNativeCarryPotionRecordIsDroppedWithItsRawHistory(t *testing.T) {
+func TestNativeCarryPotionExpiresOnceWithItsRawHistory(t *testing.T) {
 	m, party := carryMap(t), nativeCarryParty()
 	w, st := mustStart(t, m, party)
 	w = endedWith(t, m, w, st.IDs[0], func(e *sim.Entity) {
@@ -112,7 +112,11 @@ func TestNativeCarryPotionRecordIsDroppedWithItsRawHistory(t *testing.T) {
 	next, ns := mustStart(t, m, mapload.OwnParty(mapload.CloneParty(party)))
 	for tick := 0; tick <= 3; tick++ {
 		got := entityOf(t, next, ns.IDs[0])
-		if got.NativeBasis != base.NativeBasis || got.Absorption != base.Absorption || len(next.ActiveEffects()) != 0 {
+		if tick < 3 {
+			if got.NativeBasis != party[0].Carry.NativeHistory.Basis || got.Absorption != base.Absorption+7 || len(next.ActiveEffects()) != 1 {
+				t.Fatalf("tick %d: raw or effective absorption applied twice or lost", tick)
+			}
+		} else if got.NativeBasis != base.NativeBasis || got.Absorption != base.Absorption || len(next.ActiveEffects()) != 0 {
 			t.Fatalf("tick=%d raw=%#x effective=%d want raw=%#x effective=%d", tick, binary.LittleEndian.Uint16(got.NativeBasis.Modifier[44:]), got.Absorption, binary.LittleEndian.Uint16(base.NativeBasis.Modifier[44:]), base.Absorption)
 		}
 		sim.Step(next, nil)
@@ -130,6 +134,29 @@ func TestNativeCarryCloneOwnsHistory(t *testing.T) {
 }
 
 func TestNativeCarryTownEquipmentMaintainsOrderedHistory(t *testing.T) {
+	t.Run("Body raises the maximum", func(t *testing.T) {
+		p := mapload.MaterializePartyCarry(nativeCarryParty()[0], nil)
+		base, hp, _ := mapload.PartyDisplayWithTable(p, nil)
+		before := mapload.CloneParty([]mapload.PartyMember{p})[0]
+		item := sim.ItemInstance{Code: 0x0201, Kind: 1, Effects: []sim.ItemEffect{{Kind: 2, Operand: 10}}}
+		p.Carry.EquippedItems[1], p.Carry.Equipped[1] = item, item.Code
+		if err := mapload.UpdatePartyLoad(before, &p, nil, true, true); err != nil {
+			t.Fatal(err)
+		}
+		d, h, _ := mapload.PartyDisplayWithTable(p, nil)
+		if d.HealthMax <= base.HealthMax || h != hp {
+			t.Fatalf("worn health %d/%d from %d/%d", h, d.HealthMax, hp, base.HealthMax)
+		}
+		p.Saved.HP = d.HealthMax
+		worn := mapload.CloneParty([]mapload.PartyMember{p})[0]
+		p.Carry.EquippedItems[1], p.Carry.Equipped[1] = sim.ItemInstance{}, 0
+		if err := mapload.UpdatePartyLoad(worn, &p, nil, true, true); err != nil {
+			t.Fatal(err)
+		}
+		if d, h, _ := mapload.PartyDisplayWithTable(p, nil); h != hp || d.HealthMax != base.HealthMax {
+			t.Fatalf("removed health %d/%d", h, d.HealthMax)
+		}
+	})
 	p := nativeCarryParty()[0]
 	b := [64]byte{18: 0x34, 19: 0x12}
 	p.Carry = &mapload.Carry{NativeHistory: &mapload.NativeCarryHistory{Basis: (sim.NativeActorBasis{}).WithModifier(b), Class: sim.NativeClass{Present: true, Fighter: true}}}

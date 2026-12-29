@@ -43,8 +43,6 @@ var memberSteps = []struct {
 	{[]memberPoint{membersRebuilt}, func(m memberWalk) error { initializePotions(m.w, m.party, m.st, m.t); return nil }},
 	{[]memberPoint{membersPlaced, memberEnters}, func(m memberWalk) error { m.w.CopyPotionEffects(m.base); return nil }},
 	{nil, func(m memberWalk) error { return initializeOriginalHumanMovement(m.w, m.party, m.st) }},
-	// StartCampaignMission drops them once the placed World is complete.
-	{[]memberPoint{membersPlaced}, func(m memberWalk) error { dropTownPotionRecords(m.w, m.party, m.st); return nil }},
 	{[]memberPoint{membersPlaced, membersRebuilt}, weighMemberCodes},
 }
 

@@ -13,11 +13,8 @@ import (
 const nativeCityManaReserve = 95
 
 // cityHumanSource is the data a city Human record is written from. Every save
-// form that writes a Human names its source here; write is the one writer.
-// The zero source is the member's own derived state: a retained source basis
-// that differs from it and a timed potion, which the record has no field for,
-// are written as the current derived state; the save never refuses
-// (DIV-6679).
+// form that writes a Human names its source here. The zero source uses
+// the current derived state. A town timer belongs to the unit effect list.
 type cityHumanSource struct {
 	// town is the member as a town record holds it: its current class-2 load
 	// or retained Human state before a derived one, the carried skill
@@ -271,6 +268,9 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	m.Speed = intmath.Word(loadout.Mod.Speed)
 	m.Sight = uint16(loadout.Mod.Sight * 256)
 	foldModifierNumbers(m, loadout, member.Hero.Skill[0])
+	if dose := member.PotionEffect; dose != nil && dose.Kind == sim.EffectAbsorption {
+		m.Defence.Absorption = intmath.Add32(m.Defence.Absorption, dose.Magnitude)
+	}
 	m.HealthRegeneration, m.ManaRegeneration = d.HealthRegeneration, d.ManaRegeneration
 	m.Attack.SecondBase, m.Attack.SecondSpread = h.Attack.SecondBase, h.Attack.SecondSpread
 	m.Attack.ElementalBase, m.Attack.ElementalSpread, m.Attack.ElementalKind = h.Attack.ElementalBase, h.Attack.ElementalSpread, h.Attack.ElementalKind

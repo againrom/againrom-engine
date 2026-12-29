@@ -805,7 +805,7 @@ func captureCurrentCityTopology(doc *sav.DocumentData, a *currentActionData, act
 	return g, g.Validate()
 }
 
-func captureOriginalCityTopology(doc *sav.DocumentData, party []mapload.PartyMember, chars []sav.Character) (*cityObjectTopology, error) {
+func bindOriginalCityActors(doc *sav.DocumentData, party []mapload.PartyMember, chars []sav.Character, table *mapload.Table) ([]cityActorObjectBinding, error) {
 	if len(party) != len(chars) {
 		return nil, fmt.Errorf("city topology lacks original actor/party bindings")
 	}
@@ -822,8 +822,14 @@ func captureOriginalCityTopology(doc *sav.DocumentData, party []mapload.PartyMem
 	}
 	var bindings []cityActorObjectBinding
 	for i, member := range party {
-		bindings = append(bindings, cityActorObjectBinding{Object: byKey[chars[i].Key], PartyID: member.ID})
+		actor := byKey[chars[i].Key]
+		party[i].PotionEffect = townPotionRecord(doc, actor, table)
+		bindings = append(bindings, cityActorObjectBinding{Object: actor, PartyID: member.ID})
 	}
+	return bindings, nil
+}
+
+func captureOriginalCityTopology(doc *sav.DocumentData, bindings []cityActorObjectBinding) (*cityObjectTopology, error) {
 	g, indices, err := captureCityObjectTopology(doc, bindings, nil, 0)
 	if err != nil {
 		return nil, err

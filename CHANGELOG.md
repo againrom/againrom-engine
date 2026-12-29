@@ -22,6 +22,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] When a higher maximum leaves you short of health or mana in town, a potion can now fill the gap.
+- [BASE] A regeneration potion drunk in town now lasts its full time in the next mission, even after saving and loading.
+- [ROM1] Using a scroll without a spell in the town shop now consumes it and applies its effect.
 - [ROM2] Matching potions from different shelves now share a space on the deal table, even when it is full. Undo returns each potion to its shelf.
 - [ROM2] A game saved in a town now opens and goes on the same even when a part of the file is damaged. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.

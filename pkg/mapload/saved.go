@@ -1,40 +1,12 @@
 package mapload
 
-// Saved is the state an ORIGINAL-GAME save file recorded for one party member:
-// where he stood and the pools he stood there with.
-//
-// IT IS NOT Carry AND IT IS NOT PartyMember's OWN FIELDS, and the difference is
-// which arithmetic runs. Every other field of a member is an INPUT the mint
-// folds — four statistics and a weapon become eight combat numbers, a step
-// rate, a sight radius and two pool maxima. A Saved is the opposite: it is a
-// number another program wrote, and the mint must put it in rather than derive
-// it. A restored character's four statistics DO go on Hero and DO fold, because
-// they are the same four numbers character generation produces; his health is
-// not a statistic and no fold can produce the value his file holds.
-//
-// IT IS REACHED BY POINTER on Carry's own reason: the zero value has to mean
-// "this member came from no save at all", and a saved character standing at
-// cell (0,0) with no mana is a different state from a member the drop cell
-// places. Nil is every party this tree builds that did not come out of an
-// original save, and a nil Saved changes nothing at all — the mint takes exactly
-// the arm it always took.
-//
-// WHAT IS NOT HERE IS NOT AN OMISSION. The file's own capacity word, its two
-// Unknown statistic words, its spellbook and its journal are read by
-// pkg/formats/sav and deliberately not carried into a world: capacity has no
-// field in this tree, the two Unknown words are Unknown, and what a saved
-// Spell record or a journal array MEANS is Unknown. A value applied here
-// reaches the world hash, so an Unknown one applied here would be an unverified
-// fact in hashed simulation state.
+// Saved holds current pools and periods from a save or a town change.
+// A nil record uses the member's spawn values.
 type Saved struct {
-	// Cell is where the save left him. IT REPLACES THE DROP WALK ENTIRELY for
-	// this member: the map's authorised start cell is where a fresh party
-	// begins, and a resumed character does not begin.
+	// A town leaves Cell and MapUnitID empty for the next drop.
 	Cell Cell
 
-	// HP and MaxHP are the health pair, and Mana and MaxMana the mana pair, as
-	// the file holds them. Both are the file's values and not the fold's: a
-	// resumed character wounded to a third of his health arrives wounded.
+	// Each current value travels with its maximum.
 	HP, MaxHP     int32
 	Mana, MaxMana int32
 

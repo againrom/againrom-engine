@@ -176,6 +176,19 @@ func TestShopGenerationIsSeededAndClearsBeforeItFills(t *testing.T) {
 // Plain arms of shape 0, 1 and 2 come in at most 8, 4 and 2 pieces, a later
 // shape in one (SHOP-468).
 func TestPlainArmsTakeACountByTheirShape(t *testing.T) {
+	draws := &fixedDraws{}
+	NewShop(1000).generate(shopTable(), draws)
+	var prefix []int
+	for _, size := range []int{2, 3} {
+		for range 100 {
+			prefix = append(prefix, size, 3)
+		}
+		prefix = append(prefix, 8)
+	}
+	prefix = append(prefix, 5, 101, 5)
+	if len(draws.calls) < len(prefix) || !reflect.DeepEqual(draws.calls[:len(prefix)], prefix) {
+		t.Fatalf("draws through the second magic pick %v", draws.calls)
+	}
 	table := shopTable()
 	table.Weapons = shopCollection{{}, {name: "axe", price: 40, masks: [data.ShopShapes]uint16{1, 1, 1, 1}}}
 	low, high := [4]int32{99, 99, 99, 99}, [4]int32{}

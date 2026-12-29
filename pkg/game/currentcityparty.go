@@ -208,7 +208,11 @@ func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p curren
 			actor = binding.Object
 		}
 	}
-	return currentOrdinaryPartyState(doc, actor, p, p.City, items, table)
+	state, err := currentOrdinaryPartyState(doc, actor, p, p.City, items, table)
+	if err == nil && state.Potion == nil {
+		state.Potion = townPotionRecord(doc, actor, table)
+	}
+	return state, err
 }
 
 func currentOrdinaryPartyState(doc *sav.DocumentData, actor archiveIndex, p currentPartyMember, policy *currentCityPartyPolicy, items map[archiveIndex]sim.ItemStack, table *mapload.Table, locations ...[]currentPartyHoldingLocation) (*currentPartyState, error) {
@@ -364,4 +368,25 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor archiveIndex, p curr
 
 func needsPackRecords(items []sim.ItemInstance, records int) bool {
 	return len(items) > records && len(sim.FoldItems(items)) != records
+}
+
+func townPotionRecord(doc *sav.DocumentData, actor archiveIndex, table *mapload.Table) *sim.ActiveEffect {
+	if actor == 0 || int(actor) > len(doc.Objects) {
+		return nil
+	}
+	refs, _ := savedObjectRefs(&doc.Objects[actor-1], "Effects")
+	for _, ref := range refs {
+		if ref == 0 || int(ref) > len(doc.Objects) {
+			continue
+		}
+		value, err := savedEffectRecord(&doc.Objects[ref-1])
+		if err != nil || value.E0C != 0 {
+			continue
+		}
+		effect, err := originalActorEffect(mapload.SpellGameOf(table), value, 0)
+		if err == nil && effect.Remaining > 0 {
+			return &effect
+		}
+	}
+	return nil
 }

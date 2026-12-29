@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -176,16 +177,22 @@ func TestMagicShelfUsesTheFullTwoHundredAndOneFailureAttempts(t *testing.T) {
 		Weapons: shopCollection{{}, {name: "axe", price: 40, masks: [data.ShopShapes]uint16{1}}},
 		Magic:   invalidMagic,
 	}
-	draws := &fixedDraws{}
-	shop := NewShop(1000)
-	shop.generate(table, draws)
-	if got := len(shop.Shelf(ShelfMagic)); got != 0 {
+	src := chapterShopDraws{&fixedDraws{}}
+	profile := NewShop(1000).stockProfile(table, src)
+	magic := &profile.Categories[ShelfMagic]
+	makeItem := magic.Make
+	attempts := 0
+	magic.Make = func(c shopStockCandidate, src shopstock.Source) (ShopItem, bool) {
+		attempts++
+		return makeItem(c, src)
+	}
+	if got := len(shopstock.Generate(profile, src)[ShelfMagic]); got != 0 {
 		t.Fatalf("invalid Magic shelf holds %d row(s)", got)
 	}
-	// 100 weapon draws, then 201 Magic attempts. Each Magic attempt draws a
-	// base candidate and a cumulative kind before the zero-cost row rejects.
-	if got, want := len(draws.calls), 100+201*2; got != want {
-		t.Fatalf("generator made %d draws, want %d (the inclusive 0..200 attempt run)", got, want)
+	// The inclusive retry range runs from zero through ten times the target.
+	const target = 20
+	if want := 10*target + 1; attempts != want {
+		t.Fatalf("Magic shelf made %d attempts, want %d", attempts, want)
 	}
 }
 

@@ -55,6 +55,7 @@ type shopBinding struct {
 	label func(sim.ItemInstance) []string
 	// described is the form of an item a cell's caption describes.
 	described func(sim.ItemInstance) sim.ItemInstance
+	useScroll bool
 	// settle runs one gesture and commits what it changed to the place the
 	// customer's goods live. wornFixed refuses every gesture that touches
 	// the doll.
@@ -105,6 +106,7 @@ func (t *townScreen) chapterShopRow() shopBinding {
 		value:     t.tableItemValue,
 		label:     func(sim.ItemInstance) []string { return nil },
 		described: func(in sim.ItemInstance) sim.ItemInstance { return in },
+		useScroll: true,
 		settle:    func(act func() ui.TownAction) ui.TownAction { return act() },
 		host: shopHost{
 			shown: func() bool { return t.room == roomShop },
