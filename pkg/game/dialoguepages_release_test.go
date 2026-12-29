@@ -164,7 +164,10 @@ func TestReleaseDialogueThreeSpeakersTestPlay(t *testing.T) {
 	row := len(e.DropdownChoices()) - 1
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: row})
 	messageClick(t, e, r, ok)
-	number := s.freeMessage(s.workspace)
+	number, allocErr := s.freeMessage(s.workspace)
+	if allocErr != nil {
+		t.Fatal(allocErr)
+	}
 	for part := 0; part < 3; part++ {
 		if part > 0 {
 			dialogueButton(t, e, -1, 0) // "+"

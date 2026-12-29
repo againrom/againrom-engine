@@ -243,7 +243,11 @@ func readDialogue(held map[string][]byte, name string) (ui.DialogueData, error) 
 	if b == nil {
 		return ui.DialogueData{}, wordErr("editor.dialogue.err.missing", name)
 	}
-	f, err := mod.ParseDialogue(name+".toml", b)
+	return (&referenceFile{rel: name + ".toml", data: b}).dialogueData()
+}
+
+func (file *referenceFile) dialogueData() (ui.DialogueData, error) {
+	f, err := file.parseDialogue()
 	if err != nil {
 		return ui.DialogueData{}, err
 	}

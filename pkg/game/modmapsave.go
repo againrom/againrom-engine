@@ -30,6 +30,7 @@ type modWarned struct {
 
 type editorMod struct {
 	kept             []string
+	refs             *referenceCache
 	source, manifest []byte
 	scriptEntry      string
 	digest           string

@@ -218,30 +218,35 @@ func TestModSpeakerRefusesWhileTheRecordsDidNotLoad(t *testing.T) {
 	}
 }
 
-// A record that reached the file after the mod was opened is seen: the number
-// never rests on the layered catalog alone.
+// The workspace reserves numbers from the speaker file it opens.
+// A broken roster refuses the add. A broken dialogue only warns.
 func TestModSpeakerNumberReadsTheModsOwnFile(t *testing.T) {
-	_, s, _ := modSpeakerEditor(t)
+	_, s, dir := modSpeakerEditor(t)
 	start := speakerNumberStart("ambush")
-	got, err := s.inspector.freeSpeakerNumber([]byte(speakerRecordText(start, "speakers/old.png")))
+	writeModText(t, dir, mod.SpeakersFile, speakerRecordText(start, "speakers/old.png"))
+	got, err := s.freeSpeakerNumber()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != start+1 {
 		t.Fatalf("the number is %d, want %d past the record the file holds", got, start+1)
 	}
-	if _, err := s.inspector.freeSpeakerNumber([]byte("[[speaker]]\nid = 1\n")); err == nil {
+
+	_, s, dir = modSpeakerEditor(t)
+	writeModText(t, dir, mod.SpeakersFile, "[[speaker]]\nid = 1\n")
+	if _, err := s.freeSpeakerNumber(); err == nil || !strings.Contains(err.Error(), mod.SpeakersFile) || s.SaveNote() != "" {
 		t.Fatal("a speakers file that does not parse gave a number")
 	}
-}
 
-func mustModSpeakersFile(t *testing.T, dir string) []byte {
-	t.Helper()
-	b, err := modSpeakersFile(dir)
-	if err != nil {
-		t.Fatal(err)
+	_, s, _ = modSpeakerEditor(t)
+	const bad = "maps/other.dialogs/broken.toml"
+	s.inspector.mod.files = append(s.inspector.mod.files, bad)
+	if _, err := s.AddSpeaker(speakerLady, "Lady", facePNG(t)); err != nil || !strings.Contains(s.SaveNote(), bad) {
+		t.Fatalf("bound speaker %v, warning %q", err, s.SaveNote())
 	}
-	return b
+	if _, err := s.Undo(); err != nil || s.SaveNote() != "" {
+		t.Fatalf("undo %v, warning %q", err, s.SaveNote())
+	}
 }
 
 // A number whose picture file a record of the mod names is not given to a new
@@ -254,7 +259,7 @@ func TestModSpeakerNumberPassesAPictureARecordNames(t *testing.T) {
 		other = mod.FirstModSpeaker
 	}
 	writeModText(t, dir, mod.SpeakersFile, speakerRecordText(other, speakerPictureFile(start)))
-	got, err := s.inspector.freeSpeakerNumber(mustModSpeakersFile(t, dir))
+	got, err := s.freeSpeakerNumber()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,8 +304,9 @@ func TestModSpeakerNumberTwoModsInOneFolder(t *testing.T) {
 	}
 	// mod-c's first number is already mod-a's by hand.
 	writeModText(t, filepath.Join(parent, "mod-a"), mod.SpeakersFile, speakerRecordText(speakerNumberStart("mod-c"), "a.png"))
-	_, c, dir := modSpeakerEditorIn(t, parent, "mod-c")
-	got, err := c.inspector.freeSpeakerNumber(mustModSpeakersFile(t, dir))
+	writeModText(t, filepath.Join(parent, "mod-b"), mod.SpeakersFile, "[[")
+	_, c, _ := modSpeakerEditorIn(t, parent, "mod-c")
+	got, err := c.freeSpeakerNumber()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +378,7 @@ func TestModSpeakerNumberWrapsToTheBottomOfTheBand(t *testing.T) {
 		file.WriteString(speakerRecordText(n, "a.png"))
 	}
 	writeModText(t, dir, mod.SpeakersFile, file.String())
-	got, err := s.inspector.freeSpeakerNumber(mustModSpeakersFile(t, dir))
+	got, err := s.freeSpeakerNumber()
 	if err != nil {
 		t.Fatal(err)
 	}

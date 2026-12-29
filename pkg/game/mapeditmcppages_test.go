@@ -258,6 +258,39 @@ func TestReadWriteSpeakersPage(t *testing.T) {
 			return len(sp) == 3 && sp[0].Name == "Karl" && sp[1].Name == "Mila" && sp[2].Name == "Otto" && len(sp[2].PictureBytes) > 0
 		},
 		refuse: []any{row("speaker.0", "name", "Kept"), row("speaker.1", "name", "")}, words: h.x.word("editor.speaker.add.noname")}.round(t, h)
+
+	h = modFieldsMod(t, pagesInstall)
+	bad := []string{"maps/broken.almx", "maps/other.dialogs/greeting.toml", "maps/other.text/event01.txt"}
+	h.x.mod.files = append(h.x.mod.files, bad...)
+	start := speakerNumberStart(h.x.mod.id)
+	h.edits().workspace.Pages = map[string][]byte{"event01.txt": []byte(fmt.Sprintf("<part=1,npc=%d>Hello", start))}
+	report := commandReport(t, h.must("set", map[string]any{"at": "mod/" + ui.ModSpeakersScope, "rows": []any{
+		newRow(speakersAddKey, facePNGSized(t, size.X, size.Y), "name", "Otto"),
+	}}))
+	if rows := heldSpeakers(t, h.edits()); len(rows) != 1 || rows[0].ID == start {
+		t.Fatalf("new speaker took a referenced number: %v", rows)
+	}
+	for _, name := range bad {
+		if !strings.Contains(fmt.Sprint(report["speaker_warnings"]), name) || !strings.Contains(h.edits().SaveNote(), name) {
+			t.Fatalf("missing %s in %v or %q", name, report, h.edits().SaveNote())
+		}
+	}
+	lines := strings.Split(h.edits().SaveNote(), "\n")
+	if status := h.e.StatusLine(); len(lines) < 2 || strings.ContainsAny(status, "\r\n") || !strings.Contains(status, strings.Join(lines, " ")) {
+		t.Fatalf("status %q for warnings %q", status, lines)
+	}
+	report = h.set(t, ui.ModSpeakersScope, "speaker.0.name", "Karl")
+	if report["speaker_warnings"] != nil || h.edits().WarningLines() != nil {
+		t.Fatalf("stale warning on rename: %v", report)
+	}
+	s := h.edits()
+	const broken = "maps/broken.dialogs/talk.toml"
+	s.workspace.Project.Files[broken] = []byte("[[")
+	pageRefused(t, s, ui.ModSpeakersScope, "speaker.0.remove", "", broken)
+	pageRefused(t, s, ui.ModSpeakersScope, speakersAddKey, facePNGSized(t, size.X+1, size.Y), "")
+	if s.WarningLines() != nil || strings.Contains(s.SaveNote(), broken) {
+		t.Fatalf("refused edit left a warning %q", s.SaveNote())
+	}
 }
 
 func TestReadWriteCharactersPage(t *testing.T) {

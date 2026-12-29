@@ -261,7 +261,7 @@ func TestGraphMissionReferencesKeepMeanings(t *testing.T) {
 	r := town.ChapterOffer(1, 30, 22, old)
 	prior, _, _ := s.talkAddress(r)
 	w := &editorWorkspaceState{Project: &editorModDocument{Files: map[string][]byte{},
-		Missions:    []mod.Mission{{After: old, TitleKey: "key32", AutoGetMission: &old}},
+		Missions:    []mod.Mission{{After: old, RoadFrom: old, TitleKey: "key32", AutoGetMission: &old}},
 		Towns:       []mod.OfferRecord{mod.OfferRecordOf(town.TavernTable, r, false), {Row: town.OfferRow{When: []town.OfferCondition{{Won: old, Form: town.FormWon}}, Zero: []int{old}}}},
 		TownRecords: []mod.TownRecord{{Entry: town.Entry{OpensAfter: old, Missions: []int{old}}}},
 	}}
@@ -274,7 +274,7 @@ func TestGraphMissionReferencesKeepMeanings(t *testing.T) {
 	otherTalk := "# other talk\n[[node]]\nid = 1\nen = \"Hi\"\n\n[[reply]]\nen = \"Bye\"\nwhen = [{ won = 20 }]\n"
 	d.Files[mod.ModDialogs+"/quest.toml"] = []byte(questTalk)
 	d.Files[mod.ModDialogs+"/other.toml"] = []byte(otherTalk)
-	if err := s.missionReferences(w, 32, 34); err != nil {
+	if err := s.references(w).moveMission(32, 34); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := string(d.Files[mod.ModDialogs+"/quest.toml"]), strings.Replace(questTalk, "won = 32", "won = 34", 1); got != want {
@@ -283,7 +283,7 @@ func TestGraphMissionReferencesKeepMeanings(t *testing.T) {
 	if got := string(d.Files[mod.ModDialogs+"/other.toml"]); got != otherTalk {
 		t.Fatalf("other talk changed:\n%s", got)
 	}
-	if d.Missions[0].After != 34 || *d.Missions[0].AutoGetMission != 34 || d.Missions[0].TitleKey != "key32" ||
+	if d.Missions[0].After != 34 || d.Missions[0].RoadFrom != 34 || *d.Missions[0].AutoGetMission != 34 || d.Missions[0].TitleKey != "key32" ||
 		d.Towns[0].Row.Topic != 34 || d.Towns[1].Row.When[0].Won != 34 || d.Towns[1].Row.Zero[0] != 32 ||
 		d.TownRecords[0].Entry.OpensAfter != 34 || d.TownRecords[0].Entry.Missions[0] != 34 || string(d.Files["files/common/main/text/battle/m34/title.txt"]) != "Title" {
 		t.Fatalf("rewritten references %+v", d)
@@ -296,7 +296,7 @@ func TestGraphMissionReferencesKeepMeanings(t *testing.T) {
 	}
 	for file, data := range map[string]string{"custom.star": "mission = 34", "route.json": `{"version":4,"window":{"w":1280,"h":720},"steps":[{"command":"pointer","action":"press","at":{"world_map_mission":34}}]}`} {
 		d.Files[file] = []byte(data)
-		if err := s.missionReferences(cloneWorkspace(w), 34, 35); err == nil || !strings.Contains(err.Error(), file) {
+		if err := s.references(cloneWorkspace(w)).moveMission(34, 35); err == nil || !strings.Contains(err.Error(), file) {
 			t.Fatalf("reference to %s: %v", file, err)
 		}
 		delete(d.Files, file)

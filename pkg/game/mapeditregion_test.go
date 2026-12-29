@@ -94,6 +94,30 @@ func TestRegionCopyCarriesLocalTriggersAndSpeakersInOneUndo(t *testing.T) {
 	if err != nil || !bytes.Equal(saved, raw) || !bytes.Equal(before, c.both()) || !bytes.Equal(workspaceBytes(old), workspaceBytes(c.target.workspace)) {
 		t.Fatal("one undo did not restore the map, pages and imports or the source changed")
 	}
+	t.Run("source portrait draft", func(t *testing.T) {
+		const other = "village"
+		draft := &editorModDocument{Selected: -1, Files: map[string][]byte{
+			mod.SpeakersFile: []byte(fmt.Sprintf("[[speaker]]\nid=%d\nname='Ann'\npicture='%s'\n", mod.FirstModSpeaker, pic)),
+			pic:              assetPNG(t, speakerPictureSize().X, speakerPictureSize().Y, color.RGBA{G: 200, A: 255}),
+		}}
+		host := &mapInspectionEdits{inspector: &MapInspector{mod: &editorMod{dir: dir, id: other}},
+			workspace: &editorWorkspaceState{Project: draft}}
+		p := &regionPlan{source: host.references(host.workspace).forChange(), refs: map[copyReference]uint32{}}
+		p.speaker(mod.FirstModSpeaker)
+		p.planSpeakers(&selectionClip{host: host}, c.target)
+		if len(p.Refused) != 0 || len(p.speakers) != 1 {
+			t.Fatalf("plan refused %v, speakers %v", p.Refused, p.speakers)
+		}
+		next := cloneWorkspace(c.target.workspace)
+		step := kindFiles{s: c.target.editsOver(next), w: next}
+		r := p.speakers[0]
+		if err := step.importMapSpeakers(p.source, []mod.Speaker{mod.NewSpeaker(r.ID, r.Name, r.Picture)}); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(next.Project.Files[pic], draft.Files[pic]) || bytes.Equal(next.Project.Files[pic], png) {
+			t.Fatal("the import lost the draft portrait")
+		}
+	})
 	conditions := []scriptNode{
 		{label: "guard", opcode: 5, id: 1, values: []uint32{10}, tags: []uint32{mapload.ScriptUnit}},
 		{label: "population", opcode: 8, id: 2, values: []uint32{4}, tags: []uint32{mapload.ScriptPlayer}},

@@ -301,9 +301,11 @@ func (p *regionPlan) checkReferences(clip *selectionClip, to *mapInspectionEdits
 		case ui.ScriptMessageParameter:
 			text, exists := from.messagePage(v)
 			if !exists && !slices.Contains(from.row().messages.reserved, v) {
-				p.block(fmt.Sprintf("message %d", v))
+				p.block(fmt.Sprintf("message %d (%s)", v, from.messagePageFile(v)))
 			}
-			scanSpeakerText(from.messagePageName(v), []byte(text), func(_ string, id int) { p.speaker(id) })
+			for _, id := range messageSpeakers([]byte(text)) {
+				p.speaker(id)
+			}
 		case ui.ScriptObjectiveParameter:
 			if v == 0 || v > uint32(len(to.inspector.objectiveTexts(to.workspace, to.row().messages))) {
 				p.block(fmt.Sprintf("mission task %d", v))
@@ -357,27 +359,30 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 	if err != nil {
 		return err
 	}
+	held := from.dialogueHeld()
+	dst := to.references(to.workspace)
+	read := func(name string) (ui.DialogueData, error) {
+		return p.source.clipDialogue(held, name).dialogueData()
+	}
 	dialogue := func(name string) (ui.DialogueData, error) {
-		d, err := from.ReadDialogue(name)
+		file := p.source.clipDialogue(held, name)
+		d, err := file.dialogueData()
 		if err != nil {
-			p.block("dialogue: " + name)
+			p.block("dialogue: " + name + " (" + to.inspector.inLanguage(unreadRef(file.rel, err)).Error() + ")")
 			return d, err
 		}
-		for _, n := range d.Nodes {
-			if n.Voice != "" && from.inspector.mod != to.inspector.mod {
-				src, dst := from.project0(), to.project0()
-				a, found := from.heldVoiceFile(src, n.Voice)
-				b, held := to.heldVoiceFile(dst, n.Voice)
-				if !found || !held || !bytes.Equal(src.Files[a], dst.Files[b]) {
-					p.block("voice: " + n.Voice)
-				}
-			}
-			if n.Speaks {
-				p.speaker(n.Speaker)
-			}
-			for _, r := range n.Replies {
-				if r.Once {
-					p.used[uint32(r.Mark)] = true
+		for id := range file.speakerRefs(from.inspector) {
+			p.speaker(id)
+		}
+		for _, mark := range file.marks {
+			p.used[p.vars.number(mark)] = true
+		}
+		if from.inspector.mod != to.inspector.mod {
+			for _, voice := range file.voices {
+				a, found := p.source.voiceFile(voice)
+				b, present := dst.voiceFile(voice)
+				if !found || !present || !bytes.Equal(p.source.w.Project.Files[a], dst.w.Project.Files[b]) {
+					p.block("voice: " + voice)
 				}
 			}
 		}
@@ -393,11 +398,11 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 	}
 	for i, t := range sc.Triggers {
 		local, mentioned := named[i]
-		read := from.ReadDialogue
+		lookup := read
 		if local {
-			read = dialogue
+			lookup = dialogue
 		}
-		checks, actions := triggerNodeIDs(sc, t, read)
+		checks, actions := triggerNodeIDs(sc, t, lookup)
 		inside := false
 		for _, set := range []struct {
 			nodes     []alm.ScriptNode
@@ -457,42 +462,59 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 
 func (p *regionPlan) planSpeakers(clip *selectionClip, to *mapInspectionEdits) {
 	from := clip.host
-	read := func(s *mapInspectionEdits) []mod.Speaker {
-		b, err := s.draftSpeakersFile()
-		if err == nil && len(b) > 0 {
-			var data mod.SpeakerData
-			data, err = mod.ParseSpeakers(s.inspector.mod.id, mod.SpeakersFile, b)
-			if err == nil {
-				return data.Speakers
-			}
-		}
-		if err != nil {
-			p.block(err.Error())
-		}
-		return nil
-	}
 	shown := map[int]bool{}
+	checkMap, checkMod := len(p.units) != 0, len(p.units) != 0
 	for ref := range p.refs {
 		if ref.kind == copySpeaker {
 			shown[int(ref.value)] = true
+			checkMap = checkMap || alm.InMapSpeakerBand(int64(ref.value))
+			checkMod = checkMod || modSpeakerNumber(int(ref.value))
 		}
 	}
-	own, err := clip.source.MapSpeakers()
+	if checkMod {
+		p.planModSpeakers(from, to, shown)
+	}
+	if checkMap {
+		own, err := clip.source.MapSpeakers()
+		if err != nil {
+			p.block(to.inspector.inLanguage(unreadRef(from.ownMap(), err)).Error())
+			return
+		}
+		for _, r := range own {
+			if _, bound := p.units[int32(r.Unit)]; bound || shown[int(r.Number)] {
+				p.block(fmt.Sprintf("map speaker %d: %s", r.Number, r.Name))
+				delete(shown, int(r.Number))
+			}
+		}
+	}
+	for id := range shown {
+		if alm.InMapSpeakerBand(int64(id)) {
+			p.block(fmt.Sprintf("map speaker %d", id))
+		}
+	}
+}
+
+func (p *regionPlan) planModSpeakers(from, to *mapInspectionEdits, shown map[int]bool) {
+	all, err := p.source.speakerRows(from.inspector.mod.id)
 	if err != nil {
-		p.block(err.Error())
+		p.block(to.inspector.inLanguage(err).Error())
+		return
 	}
-	for _, r := range own {
-		if _, bound := p.units[int32(r.Unit)]; bound || shown[int(r.Number)] {
-			p.block(fmt.Sprintf("map speaker %d: %s", r.Number, r.Name))
-			delete(shown, int(r.Number))
-		}
-	}
-	held := read(to)
-	for _, r := range read(from) {
+	var held []mod.Speaker
+	var dest *modRefs
+	for _, r := range all {
 		_, unit := p.units[r.Unit]
 		bound := r.Bound && unit && namefold.ModTree(r.Map) == namefold.ModTree(from.ownMap())
 		if r.Off || !bound && !shown[int(r.ID)] {
 			continue
+		}
+		if dest == nil {
+			dest = to.references(to.workspace).forChange()
+			held, err = dest.speakerRows(to.inspector.mod.id)
+			if err != nil {
+				p.block(to.inspector.inLanguage(err).Error())
+				return
+			}
 		}
 		delete(shown, int(r.ID))
 		key := fmt.Sprintf("speaker %d: %s", r.ID, r.Name)
@@ -514,8 +536,20 @@ func (p *regionPlan) planSpeakers(clip *selectionClip, to *mapInspectionEdits) {
 		}
 		if r.Picture != "" {
 			name := "picture: " + r.Picture
-			b := from.heldBytes(from.project0(), r.Picture)
-			other := to.heldBytes(to.project0(), r.Picture)
+			file := p.source.file(r.Picture)
+			if file.err != nil {
+				p.block(name + " (" + to.inspector.nested(file.err).Error() + ")")
+				continue
+			}
+			b := file.data
+			var other []byte
+			if picture := dest.optionalFile(r.Picture); picture != nil {
+				if picture.err != nil {
+					p.block(name + " (" + to.inspector.nested(picture.err).Error() + ")")
+					continue
+				}
+				other = picture.data
+			}
 			switch {
 			case len(b) == 0:
 				p.block(name)
@@ -529,9 +563,7 @@ func (p *regionPlan) planSpeakers(clip *selectionClip, to *mapInspectionEdits) {
 		}
 	}
 	for id := range shown {
-		if alm.InMapSpeakerBand(int64(id)) {
-			p.block(fmt.Sprintf("map speaker %d", id))
-		} else if id >= mod.FirstModSpeaker && id <= mod.LastModSpeaker {
+		if modSpeakerNumber(id) {
 			p.block(fmt.Sprintf("speaker %d", id))
 		}
 	}

@@ -602,7 +602,8 @@ func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
 			missions = append(missions, e.modMissionRow(p, false))
 		}
 	}
-	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"maps": added, "missions": missions}}, nil
+	detail := map[string]any{"maps": added, "missions": missions}
+	return editorChange{doc: changedDoc(before, e.doc), detail: detail}, nil
 }
 
 type handoutWrite struct {
@@ -719,7 +720,7 @@ func (e *MapEditor) modKeyNoted(f mapField, note string) (editorChange, error) {
 		return ch, err
 	}
 	if _, asks := ch.detail["asks"]; !asks {
-		if status, ok := Seam[interface{ SaveNote() string }](e.modEdits()); ok {
+		if status, ok := Seam[InspectionSaveNote](e.modEdits()); ok {
 			ch.detail[note] = e.mcpDisplay(status.SaveNote())
 		}
 	}

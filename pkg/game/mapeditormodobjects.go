@@ -99,21 +99,8 @@ func removeObject(at *objectAt) error {
 	if err := at.k.question(at.s.objectRemoveAsk(at.d.Objects, at.i)); err != nil {
 		return err
 	}
-	pic := at.r.Picture
-	if err := removeRecord(at); err != nil {
-		return err
-	}
-	return at.k.dropObjectPicture(*at.list, pic)
-}
-
-// dropObjectPicture takes the object picture rel out of the mod when none of
-// rows names it any more.
-func (k kindFiles) dropObjectPicture(rows []mod.Object, rel string) error {
-	if !strings.HasPrefix(namefold.ModTree(rel), mod.AssetsFolder+"/"+mod.ObjectPicture.Kind+"/") || !mod.HeldDraft(rel) ||
-		slices.ContainsFunc(rows, func(o mod.Object) bool { return namesFile(rel, o.Picture) }) {
-		return nil
-	}
-	return k.drop(rel)
+	at.k.cleanAfter(mod.ObjectPicture.Kind)
+	return removeRecord(at)
 }
 
 // objectRemoveAsk is the question a removal of class i of d puts, nil when no
@@ -184,10 +171,10 @@ func importObjectPicture(at *objectAt) (pageImport, error) {
 		return pageImport{}, at.x.inLanguage(err)
 	}
 	return at.brings([]modDraftFile{{rel, data}}, namefold.ModTree(at.r.Picture) == namefold.ModTree(rel), func(at *objectAt, rels []string) error {
-		old := at.r.Picture
+		at.k.cleanAfter(mod.ObjectPicture.Kind)
 		at.r.Picture = rels[0]
 		at.r.SetField("picture")
-		return at.k.dropObjectPicture(*at.list, old)
+		return nil
 	}), nil
 }
 

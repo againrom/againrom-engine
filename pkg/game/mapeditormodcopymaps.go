@@ -2,6 +2,8 @@ package game
 
 import (
 	"bytes"
+	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -97,10 +99,17 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 	for _, p := range picked {
 		folders = append(folders, p.add)
 	}
+	source := copyReferences(tree, files)
+	var copied []*referenceFile
 	at, err := s.addMaps(d, folders, func(name string) ([]byte, error) {
 		for _, p := range picked {
 			if slices.Contains(p.add.Files, name) {
-				return tree.ReadFile(path.Join(p.dir, name))
+				f := source.file(path.Join(p.dir, name))
+				if f.err != nil {
+					return nil, unreadRef(f.rel, f.err)
+				}
+				copied = append(copied, f)
+				return f.data, nil
 			}
 		}
 		return nil, wordErr("editor.mod.err.copynomap", name, entry.Folder)
@@ -109,7 +118,8 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 		return err
 	}
 	k := kindFiles{s: s.editsOver(w), w: w, replace: replace}
-	return k.collectQuestions(func(step kindFiles) error {
+	var warnings []string
+	err = k.collectQuestions(func(step kindFiles) error {
 		for _, p := range picked {
 			rel := at[p.add.Name]
 			switch number := replacedNumber(p.entry); {
@@ -122,11 +132,13 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 				return err
 			}
 		}
-		if !namesFile(mod.SpeakersFile, files...) {
-			return nil
-		}
-		return step.copyModSpeakers(tree, entry.Folder, picked, at)
+		warnings, err = step.copyModSpeakers(source, entry.Folder, picked, at, copied)
+		return err
 	})
+	if err == nil {
+		s.pendingRefs.speakers = append(s.pendingRefs.speakers, warnings...)
+	}
+	return err
 }
 
 // replacedNumber is the mission e replaces, by a replacing row or by its
@@ -145,42 +157,52 @@ func replacedNumber(e mod.MapEntry) int {
 
 // copyModSpeakers resolves bindings across all picked maps before comparing
 // records. A message on one map may name a speaker bound to another.
-func (step kindFiles) copyModSpeakers(tree mod.Tree, id string, picked []sourceModMap, paths map[string]string) error {
-	w := step.w
-	src, err := tree.ReadFile(mod.SpeakersFile)
-	if err != nil {
-		return err
+func (step kindFiles) copyModSpeakers(source *modRefs, id string, picked []sourceModMap, paths map[string]string, copied []*referenceFile) ([]string, error) {
+	x := step.s.inspector
+	var warnings []string
+	shown := map[int][]string{}
+	for _, file := range copied {
+		for speaker, places := range file.speakerRefs(x) {
+			if modSpeakerNumber(speaker) {
+				shown[speaker] = append(shown[speaker], places...)
+			}
+		}
+		if err := file.speakerErr; err != nil {
+			warnings = append(warnings, fmt.Sprintf(x.word("editor.refs.copy"), file.rel, x.nested(err)))
+		}
 	}
-	all, err := mod.ParseSpeakers(id, mod.SpeakersFile, src)
+	all, err := source.speakerRows(id)
 	if err != nil {
-		return err
-	}
-	shown := map[int]bool{}
-	for _, rel := range paths {
-		scanSpeakerFile(rel, w.Project.Files[rel], func(_ string, speaker int) { shown[speaker] = true })
+		return nil, err
 	}
 	placed := map[string]string{}
 	for _, p := range picked {
 		placed[namefold.ModTree(p.entry.Path)] = paths[p.add.Name]
 	}
 	var come []mod.Speaker
-	for _, r := range all.Speakers {
+	for _, r := range all {
 		rel := placed[namefold.ModTree(r.Map)]
-		if r.Off || (rel == "" && !shown[int(r.ID)]) {
+		if r.Off || (rel == "" && len(shown[int(r.ID)]) == 0) {
 			continue
 		}
 		n := mod.NewSpeaker(r.ID, r.Name, r.Picture)
 		if r.Bound && rel != "" {
 			n.Bind(rel, r.Unit)
 		} else if r.Picture == "" {
-			return wordErr("editor.mod.why.speaker", strconv.Itoa(int(r.ID)))
+			return nil, wordErr("editor.mod.why.speaker", strconv.Itoa(int(r.ID)))
 		}
+		delete(shown, int(r.ID))
 		come = append(come, n)
 	}
-	return step.importMapSpeakers(tree, come)
+	for _, number := range slices.Sorted(maps.Keys(shown)) {
+		places := shown[number]
+		slices.Sort(places)
+		warnings = append(warnings, fmt.Sprintf(x.word("editor.refs.absent"), strings.Join(slices.Compact(places), ", "), number))
+	}
+	return warnings, step.importMapSpeakers(source, come)
 }
 
-func (step kindFiles) importMapSpeakers(tree mod.Tree, come []mod.Speaker) error {
+func (step kindFiles) importMapSpeakers(source *modRefs, come []mod.Speaker) error {
 	s, w := step.s, step.w
 	if len(come) == 0 {
 		return nil
@@ -195,10 +217,11 @@ func (step kindFiles) importMapSpeakers(tree mod.Tree, come []mod.Speaker) error
 				}
 			}
 			if r.Picture != "" {
-				b, err := tree.ReadFile(r.Picture)
-				if err != nil {
-					return err
+				file := source.file(r.Picture)
+				if file.err != nil {
+					return unreadRef(file.rel, file.err)
 				}
+				b := file.data
 				if name, ok := s.heldModFile(r.Picture); !ok || !bytes.Equal(s.heldBytes(w.Project, name), b) {
 					im := pageImport{files: []modDraftFile{{r.Picture, b}}}
 					if err := step.importFiles(im); err != nil {

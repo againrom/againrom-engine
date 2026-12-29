@@ -2469,7 +2469,9 @@ func (e *MapEditor) statusParts(note string) []string {
 			mark = "* "
 		}
 		parts = append(parts, mark+e.doc.Source)
-		if e.saveNote != "" && e.saveNoteFor == e.doc.Source {
+		if _, note := e.referenceWarnings(); note != "" {
+			parts = append(parts, strings.ReplaceAll(note, "\n", " "))
+		} else if e.saveNote != "" && e.saveNoteFor == e.doc.Source {
 			parts = append(parts, e.saveNote)
 		}
 		if e.doc.AgainromOnly {

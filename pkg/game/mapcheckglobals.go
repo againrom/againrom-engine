@@ -77,7 +77,7 @@ func globalNodes(p scriptprofile.Profile, script alm.Script) []globalNode {
 // replies name, each place once per global, and the global nodes none of
 // them names. It is the one reader of what names a global: the map check,
 // the Globals page's users and renumber ask it (globalNodes).
-func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[string][]byte) (uses []globalUse, loose []globalNode) {
+func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[string]*mod.Dialogue) (uses []globalUse, loose []globalNode) {
 	nodes := globalNodes(p, script)
 	if len(nodes) == 0 {
 		return nil, nil
@@ -131,10 +131,7 @@ func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[
 	}
 	slices.Sort(files)
 	for _, file := range files {
-		d, err := mod.ParseDialogue(file, dialogues[file])
-		if err != nil {
-			continue
-		}
+		d := dialogues[file]
 		for _, n := range d.Nodes {
 			for r, reply := range n.Replies {
 				var ids []int32
@@ -175,7 +172,13 @@ func (c *mapCheck) globalUndeclared() []mapHit {
 	if g == nil || c.scriptErr != nil {
 		return nil
 	}
-	uses, loose := scriptGlobalUses(c.model.Profile(), c.script, g.dialogues)
+	dialogues := map[string]*mod.Dialogue{}
+	for file, b := range g.dialogues {
+		if d, err := mod.ParseDialogue(file, b); err == nil {
+			dialogues[file] = &d
+		}
+	}
+	uses, loose := scriptGlobalUses(c.model.Profile(), c.script, dialogues)
 	var out []mapHit
 	for _, u := range uses {
 		switch {

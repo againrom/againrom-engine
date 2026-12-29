@@ -19,6 +19,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/editormcp"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -391,6 +392,27 @@ func TestMapEditorMCPDialogueInOneCall(t *testing.T) {
 		if r := tool("add", bad); !r.IsError {
 			t.Fatalf("write_trigger took %v", bad)
 		}
+	}
+
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	const peer = "maps/other.almx"
+	s.workspace.Project = &editorModDocument{Selected: 0, Missions: []mod.Mission{
+		{Key: "here", Map: "maps/here.almx", Texts: "shared/{lang}"},
+		{Key: "there", Map: peer, Texts: "shared/{lang}"},
+	}, Files: map[string][]byte{peer: []byte("bad")}}
+	rep = commandReport(t, must("add", map[string]any{"at": "Trigger", "name": "Warn", "actions": []any{
+		map[string]any{"item": "a.dialog", "parts": []any{map[string]any{"body": "Hello"}}}}}))
+	if !strings.Contains(fmt.Sprint(rep["message_warnings"]), peer) || rep["speaker_warnings"] != nil {
+		t.Fatalf("new trigger warnings: %v", rep)
+	}
+	if _, err := s.CopyTrigger(0); err != nil || !strings.Contains(s.SaveNote(), peer) {
+		t.Fatalf("copy warning %q, %v", s.SaveNote(), err)
+	}
+	if _, err := s.CopyTrigger(-1); err == nil || s.SaveNote() != "" {
+		t.Fatalf("refused copy warning %q, %v", s.SaveNote(), err)
 	}
 }
 

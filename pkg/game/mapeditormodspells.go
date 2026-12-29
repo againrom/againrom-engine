@@ -14,7 +14,6 @@ import (
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
-	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/ui"
@@ -641,35 +640,11 @@ func spellPictureRows() []fieldRow[mod.SpellRow] {
 		{key: "remove", off: true, show: func(at *spellAt) shown {
 			return at.only(at.r.Brings(), at.action)
 		}, set: func(at *spellAt) error {
-			files := spellFiles(*at.r)
+			at.k.cleanAfter("spells")
 			at.d.Spells.Rows = slices.DeleteFunc(at.d.Spells.Rows, func(r mod.SpellRow) bool { return rules.SpellKey(r.Target) == rules.SpellKey(at.id) })
-			for _, rel := range files {
-				if !spellFileFree(at.d.Spells, rel) {
-					continue
-				}
-				if err := at.k.drop(rel); err != nil {
-					return err
-				}
-			}
 			return nil
 		}},
 	}
-}
-
-// spellFiles are the pictures and sounds row r names.
-func spellFiles(r mod.SpellRow) (out []string) {
-	for _, p := range append(r.Pictures(), r.Sounds()...) {
-		out = append(out, p.Picture.Path)
-	}
-	return out
-}
-
-// spellFileFree reports a draft asset of the spell folder no row of d names.
-func spellFileFree(d mod.SpellData, rel string) bool {
-	return mod.HeldDraft(rel) && strings.HasPrefix(namefold.ModTree(rel), mod.AssetsFolder+"/spells/") &&
-		!slices.ContainsFunc(d.Rows, func(r mod.SpellRow) bool {
-			return slices.ContainsFunc(spellFiles(r), func(o string) bool { return namesFile(rel, o) })
-		})
 }
 
 // spellPicture is the picture field of a spell, chosen among files of pick.

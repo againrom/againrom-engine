@@ -513,7 +513,7 @@ func (e *MapEditor) modSaveState() string {
 	if e.modConfirm != "" {
 		return e.modStatus
 	}
-	if status, ok := Seam[interface{ SaveNote() string }](e.modEdits()); ok {
+	if status, ok := Seam[InspectionSaveNote](e.modEdits()); ok {
 		if note := status.SaveNote(); note != "" {
 			return note
 		}

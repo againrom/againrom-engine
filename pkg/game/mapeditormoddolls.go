@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -113,11 +112,8 @@ var dollsRows = pageRows{files: heldFiles(mod.DollsFile), save: "editor.dolls.er
 				return at.look(pic)
 			}},
 			{key: "remove", show: (*dollAt).action, set: func(at *dollAt) error {
-				pic := at.r.Picture
-				if err := removeRecord(at); err != nil || !dollPictureFree(&at.d.Dolls, pic) {
-					return err
-				}
-				return at.k.drop(pic)
+				at.k.cleanAfter(dollAssets)
+				return removeRecord(at)
 			}},
 		}},
 },
@@ -164,13 +160,6 @@ func (s *mapInspectionEdits) dollRowImport(d mod.DollData, figure, origin string
 			return nil
 		})
 	}}, err
-}
-
-// dollPictureFree reports that the picture of a removed doll out of the draft when
-// is a draft asset of the doll folder that no doll names.
-func dollPictureFree(d *mod.DollData, pic string) bool {
-	return pic != "" && !slices.ContainsFunc(d.Dolls, func(o mod.Doll) bool { return namesFile(pic, o.Picture) }) && mod.HeldDraft(pic) &&
-		strings.HasPrefix(namefold.ModTree(pic), mod.AssetsFolder+"/"+dollAssets+"/")
 }
 
 // moveDoll gives the doll the figure and face, refused when another doll

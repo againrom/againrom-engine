@@ -340,6 +340,7 @@ func (s *mapInspectionEdits) heroFace(id int64, heroes ui.HeroAudience) (*image.
 }
 
 func (s *mapInspectionEdits) SetMessage(page uint32, body string, speaker int64) (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	fields := s.MessageFields(page)
 	if len(fields) == 0 {
@@ -493,6 +494,7 @@ func (s *mapInspectionEdits) messagePartsOf(raw string) []ui.InspectionMessagePa
 // refused with nothing written: a speaker can open or close the speaker gate
 // and so move its tag to another cell's heroes.
 func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionMessagePart) (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	if s.prepareWorkspace() != nil || len(parts) == 0 {
 		return nil, errors.New(s.inspector.word("editor.message.unavailable"))
@@ -803,6 +805,7 @@ func (s *mapInspectionEdits) CreateMessage(owner ui.InspectionMessageOwner, body
 }
 
 func (s *mapInspectionEdits) CreateMessageParts(owner ui.InspectionMessageOwner, parts []ui.InspectionMessagePart) (_ *ui.InspectionDocument, _ uint32, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, 0, err
@@ -813,6 +816,7 @@ func (s *mapInspectionEdits) CreateMessageParts(owner ui.InspectionMessageOwner,
 // PointMessageParts makes owner name the existing page and writes its
 // parts, as one history entry.
 func (s *mapInspectionEdits) PointMessageParts(owner ui.InspectionMessageOwner, page uint32, parts []ui.InspectionMessagePart) (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
@@ -844,6 +848,7 @@ func (s *mapInspectionEdits) pointMessageParts(owner ui.InspectionMessageOwner, 
 }
 
 func (s *mapInspectionEdits) NewMessage(owner ui.InspectionMessageOwner) (_ *ui.InspectionDocument, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err

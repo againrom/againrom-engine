@@ -93,18 +93,18 @@ var otherSpeakerKind = &otherKind{file: mod.SpeakersFile, page: "speaker", lasti
 		return name, name, nil
 	},
 	free: func(s *mapInspectionEdits, _ mod.Data, _ int) (string, error) {
-		own, err := s.draftSpeakersFile()
-		if err != nil {
-			return "", err
-		}
-		id, err := s.inspector.freeSpeakerNumber(own)
+		id, err := s.freeSpeakerNumber()
 		return strconv.Itoa(int(id)), err
 	},
-	brings: func(s *mapInspectionEdits, _ mod.Data, n int, _ string, held bool) (pageImport, error) {
+	brings: func(s *mapInspectionEdits, _ mod.Data, n int, key string, held bool) (pageImport, error) {
 		if held {
 			return pageImport{}, nil
 		}
-		return s.otherSpeakerImport(n)
+		id, err := strconv.ParseInt(key, 10, 32)
+		if err != nil {
+			return pageImport{}, err
+		}
+		return s.otherSpeakerImport(n, int32(id))
 	},
 	label: func(name string, n int) string { return speakerName(mod.Speaker{Name: name, ID: int32(n)}) },
 	picture: func(s *mapInspectionEdits, n int) *image.RGBA {
@@ -288,20 +288,19 @@ func (s *mapInspectionEdits) otherDollImport(d mod.DollData, n int) (pageImport,
 
 // otherSpeakerImport is speaker n of the other game as an unbound speaker of
 // the mod.
-func (s *mapInspectionEdits) otherSpeakerImport(n int) (pageImport, error) {
+func (s *mapInspectionEdits) otherSpeakerImport(n int, id int32) (pageImport, error) {
 	f, _ := s.otherGameFaces()
 	b, err := otherPNG(f.speaker(n), n)
 	if err != nil {
 		return pageImport{}, err
 	}
-	im, _, err := s.speakerAddImport(f.names[n], func(r *mod.Speaker) {
+	return s.speakerAddImport(id, f.names[n], func(r *mod.Speaker) {
 		r.Origin = otherOrigin(n)
 		r.SetField("origin")
 	}, func(file string) (string, []byte, error) {
 		rel, err := s.modAssetBytes(speakerAssets, path.Base(file), b)
 		return rel, b, err
 	})
-	return im, err
 }
 
 // otherGameAbsence is why the other game offers nothing: the mod names no

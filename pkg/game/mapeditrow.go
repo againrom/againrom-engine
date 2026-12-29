@@ -387,7 +387,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers](),
 			reflect.TypeFor[ui.InspectionObjectSet](), reflect.TypeFor[ui.InspectionCellCheck](),
 			reflect.TypeFor[ui.InspectionClockCopy](), reflect.TypeFor[ui.InspectionRecovery](),
-			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
+			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](), reflect.TypeFor[ui.InspectionSaveWarnings](),
 			reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](), reflect.TypeFor[ui.InspectionModSaveWithout](),
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
 			reflect.TypeFor[ui.InspectionModList](), reflect.TypeFor[ui.InspectionModContents](), reflect.TypeFor[ui.InspectionRecent](),

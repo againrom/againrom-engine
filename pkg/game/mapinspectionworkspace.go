@@ -570,7 +570,8 @@ func (s *mapInspectionEdits) modelHistory(undo bool) (*ui.InspectionDocument, er
 	return d, err
 }
 
-func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) error) (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) error) (_ *ui.InspectionDocument, said error) {
+	defer s.referenceEdit(&said)()
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
@@ -904,6 +905,7 @@ func opensMod(scope, key, value string) bool {
 }
 
 func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.InspectionDocument, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	if !s.row().offersScope(scope) {
 		return nil, fmt.Errorf("unknown workspace %q", scope)

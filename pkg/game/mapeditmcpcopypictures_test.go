@@ -95,10 +95,20 @@ func TestCopyModMapsChecksExistingPortraitAndAddsMessageSpeaker(t *testing.T) {
 	ann := fmt.Sprintf("[[speaker]]\nid=20000\nname='Ann'\npicture='%s'\n", c.pic)
 	pic := speakerPictureFile(20001)
 	bob := fmt.Sprintf("[[speaker]]\nid=20001\nname='Bob'\npicture='%s'\n", pic)
+	before := workspaceBytes(c.host.workspace)
+	writeTestPlayInput(t, filepath.Join(other, mod.SpeakersFile), []byte("[["))
+	if text := c.tool("copy", c.args); !strings.Contains(text, mod.SpeakersFile) {
+		t.Fatalf("the refusal omits the unreadable speaker table: %q", text)
+	}
+	if !bytes.Equal(before, workspaceBytes(c.host.workspace)) {
+		t.Fatal("a broken source speaker table left a partial copy")
+	}
 	writeTestPlayInput(t, filepath.Join(other, mod.SpeakersFile), []byte(ann+bob))
 	face := speakerPNG(t, filepath.Join(other, pic), color.RGBA{G: 200, A: 255})
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.dialogs", "hello.toml"), []byte("[[node]]\nid=1\nen='Hi'\nspeaker=20000\n"))
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", "event01.txt"), []byte("<part=1 npc=20001>Hello"))
+	const broken = "maps/ford.dialogs/broken.toml"
+	writeTestPlayInput(t, filepath.Join(other, broken), []byte("[["))
 	c.host.workspace.Project.Files[mod.SpeakersFile] = []byte(ann)
 	if text := c.tool("copy", c.args); !strings.Contains(text, c.pic) {
 		t.Fatalf("the refusal omits the conflicting portrait: %q", text)
@@ -108,6 +118,9 @@ func TestCopyModMapsChecksExistingPortraitAndAddsMessageSpeaker(t *testing.T) {
 	}
 	c.args["replace"] = true
 	must("copy", c.args)
+	if note := c.host.SaveNote(); !strings.Contains(note, broken) {
+		t.Fatalf("unreadable dialogue omitted from copy note: %s", note)
+	}
 	d, err := mod.ParseSpeakers("ambush", mod.SpeakersFile, c.file(mod.SpeakersFile))
 	if err != nil || len(d.Speakers) != 2 || d.Speakers[1].ID != 20001 || d.Speakers[1].Picture != pic {
 		t.Fatalf("the copied speakers: %+v, %v", d.Speakers, err)

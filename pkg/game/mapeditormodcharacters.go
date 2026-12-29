@@ -434,10 +434,8 @@ func newCharacter(at *pageAt) error {
 
 // removeCharacter takes the row out; one a mission's party names stays.
 func removeCharacter(at *characterAt) error {
-	for _, m := range at.project.Missions {
-		if at.r.Key != "" && slices.ContainsFunc(m.Party, func(g mod.GuestMember) bool { return g.Character == at.r.Key }) {
-			return wordErr("editor.characters.err.used", cmp.Or(m.Title, m.Key), m.Number)
-		}
+	if err := at.s.references(at.k.w).characterUse(at.r.Key); err != nil {
+		return err
 	}
 	return removeRecord(at)
 }

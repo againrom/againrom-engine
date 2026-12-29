@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -149,23 +148,12 @@ func (s *mapInspectionEdits) editSpeakers(w *editorWorkspaceState, edit func(*mo
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.SpeakersFile}, func(d *mod.Data) error { return edit(&d.Speakers) })
 }
 
-// speakerAddImport is the one add of a speaker record of a free number: the
-// face picture draws for the file name the record takes, and the record named
-// name, bound by bind (nil: unbound), in the speakers file in the same draft
-// step. The file the step writes is read back as the run reads it.
-func (s *mapInspectionEdits) speakerAddImport(name string, bind func(*mod.Speaker), picture func(file string) (string, []byte, error)) (pageImport, int32, error) {
+// The new record and its picture share one draft step.
+func (s *mapInspectionEdits) speakerAddImport(id int32, name string, bind func(*mod.Speaker), picture func(file string) (string, []byte, error)) (pageImport, error) {
 	x := s.inspector
-	own, err := s.draftSpeakersFile()
-	if err != nil {
-		return pageImport{}, 0, err
-	}
-	id, err := x.freeSpeakerNumber(own)
-	if err != nil {
-		return pageImport{}, 0, err
-	}
 	rel, data, err := picture(path.Base(speakerPictureFile(id)))
 	if err != nil {
-		return pageImport{}, 0, err
+		return pageImport{}, err
 	}
 	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
 		err := s.editSpeakers(w, func(d *mod.SpeakerData) error {
@@ -184,141 +172,43 @@ func (s *mapInspectionEdits) speakerAddImport(name string, bind func(*mod.Speake
 			return x.libraryRefusal(err)
 		}
 		return nil
-	}}, id, nil
+	}}, nil
 }
 
 // addSpeaker is the Speakers page's add: a record named New speaker, unbound,
 // with the host file value as its picture: a record with no picture is no
 // draft the run can read.
 func addSpeaker(at *pageAt) (pageImport, error) {
-	im, _, err := at.s.speakerAddImport(at.x.word("editor.speaker.add.name"), nil, func(file string) (string, []byte, error) {
+	id, err := at.s.freeSpeakerNumber()
+	if err != nil {
+		return pageImport{}, err
+	}
+	return at.s.speakerAddImport(id, at.x.word("editor.speaker.add.name"), nil, func(file string) (string, []byte, error) {
 		return at.s.modAssetDraft(speakerAssets, at.value, file, noSlot)
 	})
-	return im, err
 }
 
 // removeSpeaker takes the record out. A record a message names is not
 // removed: the refusal names where it is used.
 func removeSpeaker(at *speakerAt) error {
-	if uses := at.s.speakerUses(at.k.w, at.r.ID); len(uses) > 0 {
+	users, unread := at.s.references(at.k.w).forChange().speakers()
+	if len(unread) != 0 {
+		return unread[0]
+	}
+	if uses := users[int(at.r.ID)]; len(uses) > 0 {
 		return wordErr("editor.speakers.err.used", speakerName(*at.r), strings.Join(uses, ", "))
 	}
-	pic := at.r.Picture
-	if err := removeRecord(at); err != nil || pic == "" || at.namesPicture(pic) || !mod.HeldDraft(pic) {
-		return err
-	}
-	return at.k.drop(pic)
-}
-
-// namesPicture reports that a record of the page has the picture pic.
-func (at *fieldAt) namesPicture(pic string) bool {
-	return slices.ContainsFunc(at.d.Speakers.Speakers, func(o mod.Speaker) bool { return namesFile(pic, o.Picture) })
+	at.k.cleanAfter("")
+	return removeRecord(at)
 }
 
 // importSpeakerPicture is the host file value as the record's new picture.
 func importSpeakerPicture(at *speakerAt) (pageImport, error) {
 	rel, data, err := at.s.modAssetDraft(speakerAssets, at.value, path.Base(speakerPictureFile(at.r.ID)), noSlot)
 	return at.brings([]modDraftFile{{rel, data}}, namefold.ModTree(at.r.Picture) == namefold.ModTree(rel), func(at *speakerAt, rels []string) error {
-		old := at.r.Picture
+		at.k.cleanAfter(speakerAssets)
 		at.r.Picture = rels[0]
 		at.r.SetField("picture")
-		if old == "" || old == rels[0] || at.namesPicture(old) || !strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+speakerAssets+"/") {
-			return nil
-		}
-		return at.k.drop(old)
+		return nil
 	}), err
-}
-
-// speakerUses is where the open project names record id in a message or a
-// tavern row: the towns file, the project's page and strings files, the
-// open map's pages and the mod's page files the project does not hold.
-func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []string {
-	var uses []string
-	visit := func(place string, speaker int) {
-		if speaker == int(id) && !slices.Contains(uses, place) {
-			uses = append(uses, place)
-		}
-	}
-	if slices.ContainsFunc(w.Project.Towns, func(o mod.OfferRecord) bool { return !o.Off && o.Row.Speaker == int(id) }) {
-		uses = append(uses, mod.TownsFile)
-	}
-	held := map[string]bool{}
-	for name, b := range w.Pages {
-		scanSpeakerText(name, b, visit)
-	}
-	own := ""
-	if w.Project != nil {
-		if p := w.Project.ownMap(); p != "" {
-			own = namefold.ModTree(mod.MissionPlace{Map: p}.Dialogs()) + "/"
-		}
-	}
-	scanFile := func(rel string, b []byte) {
-		low := namefold.ModTree(rel)
-		if stem, ok := strings.CutPrefix(low, own); ok && own != "" && mod.IsDialogueFile(low) {
-			if _, mine := w.Dialogues[strings.TrimSuffix(stem, ".toml")]; mine {
-				return
-			}
-		}
-		scanSpeakerFile(rel, b, visit)
-	}
-	for name, b := range w.dialogueFiles() {
-		scanSpeakerDialogue(name, b, visit)
-	}
-	for name, b := range w.Project.Files {
-		held[namefold.ModTree(name)] = true
-		scanFile(name, b)
-	}
-	if m := s.inspector.mod; m != nil {
-		for _, rel := range m.files {
-			if held[namefold.ModTree(rel)] {
-				continue
-			}
-			if _, removed := w.Project.Files[rel]; removed {
-				continue
-			}
-			b, err := modDataFile(m.dir, rel)
-			if err != nil {
-				uses = append(uses, rel)
-				continue
-			}
-			scanFile(rel, b)
-		}
-	}
-	slices.Sort(uses)
-	return uses
-}
-
-// scanSpeakerFile visits the speaker references in one project file.
-func scanSpeakerFile(rel string, b []byte, visit func(string, int)) {
-	low := namefold.ModTree(rel)
-	switch {
-	case mod.IsDialogueFile(low):
-		scanSpeakerDialogue(rel, b, visit)
-	case IsMapPath(low):
-		if pages, _, err := alm.TextsOf(b); err == nil {
-			for name, text := range pages {
-				scanSpeakerText(rel+" ("+name+")", text, visit)
-			}
-		}
-	case strings.HasSuffix(low, ".txt") || slices.Contains(textFiles(), rel):
-		scanSpeakerText(rel, b, visit)
-	}
-}
-
-func scanSpeakerDialogue(place string, b []byte, visit func(string, int)) {
-	if d, err := mod.ParseDialogue(place, b); err == nil {
-		for _, n := range d.Nodes {
-			if n.Speaks {
-				visit(place, n.Speaker)
-			}
-		}
-	}
-}
-
-func scanSpeakerText(place string, b []byte, visit func(string, int)) {
-	for _, tag := range decodeMessageMarkup(string(b)).Tags {
-		if id, named := tagSpeaker(tag.Tag); named {
-			visit(place, id)
-		}
-	}
 }

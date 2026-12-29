@@ -189,7 +189,8 @@ func TestGraphDraftScenarioAndScriptTargets(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if got := externalMissionReference(tc.file, []byte(tc.source), 21); got != tc.want {
+		file := referenceFile{rel: tc.file, data: []byte(tc.source)}
+		if got, err := file.namesMission(21); err != nil || got != tc.want {
 			t.Errorf("%s %q: got %t", tc.file, tc.source, got)
 		}
 	}
@@ -241,7 +242,7 @@ func TestGraphDraftOfferText(t *testing.T) {
 			old, next := addr(32), addr(34)
 			body := "<part=1 npc=22>\r\nFirst.\r\n<part=2 npc=22>\r\nSecond.\r\n"
 			w.Project.Files[old] = []byte(body)
-			if err := s.missionReferences(w, 32, 34); err != nil || string(w.Project.Files[next]) != body || w.Project.Files[old] != nil {
+			if err := s.references(w).moveMission(32, 34); err != nil || string(w.Project.Files[next]) != body || w.Project.Files[old] != nil {
 				t.Fatalf("move dialogue %s to %s: %v", old, next, err)
 			}
 			files, err := mod.OverlayInstallFiles("route", "en", nil, projectView(nil, w.Project.Files))

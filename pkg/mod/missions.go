@@ -1397,6 +1397,14 @@ func (m Mission) pageFolders(lang string) missionPageFolders {
 	return at
 }
 
+// ReadsPageFolder includes pages beside the map and language fallbacks.
+func (m Mission) ReadsPageFolder(folder, lang string) bool {
+	at := m.pageFolders(lang)
+	key := namefold.ModTree(path.Clean(folder))
+	matches := func(p string) bool { return p != "" && namefold.ModTree(path.Clean(p)) == key }
+	return matches(at.fallback) || slices.ContainsFunc(at.own, matches) || slices.ContainsFunc(at.other, matches)
+}
+
 // mapTexts is the page tree the map's texts record holds, keyed as in its
 // text folder, and whether the map carries the record: from MapBytes, else
 // from the map file in dir. A map that cannot be read or framed carries none.

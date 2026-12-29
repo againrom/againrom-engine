@@ -828,6 +828,8 @@ func (e *MapEditor) madeSpec(s popupSpec, made []popupMade) (popupSpec, []int) {
 	s.At, s.Bounds = e.keptCorner(popObject), e.popupBounds()
 	if o.note != "" {
 		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, 0)
+	} else {
+		e.showEditWarnings(&s, 0)
 	}
 	body := e.bodyFont()
 	s.Width = e.popupWide(popObject, min(naturalWidth(&s, e.font, body, 0), s.Bounds.Dx()))
@@ -947,6 +949,8 @@ func (e *MapEditor) scriptSpec(v scriptView) (popupSpec, []int) {
 	s.Disabled = []bool{!e.objectDirty() && !e.listedCondition(v), false}
 	if o.note != "" {
 		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, width+2*popupPad)
+	} else {
+		e.showEditWarnings(&s, width+2*popupPad)
 	}
 	for r, acts := range o.rowActs {
 		for _, a := range acts {

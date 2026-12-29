@@ -381,7 +381,7 @@ func (at fieldAt) in(k kindFiles, d *mod.Data) fieldAt {
 // holds it, the files' paths.
 func (at *recordAt[R]) brings(files []modDraftFile, own bool, put func(at *recordAt[R], rels []string) error) pageImport {
 	return pageImport{files: files, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
-		k := kindFiles{s: at.s, w: w}
+		k := kindFiles{s: at.s, w: w, cleanup: &assetCleanup{}}
 		return at.page.edits(k, at.writes, func(d *mod.Data) error {
 			now := at.again(at.in(k, d))
 			if now.r == nil {
@@ -510,6 +510,7 @@ func (p *pageRows) set(k kindFiles, key, value string) error {
 	case !ok || st.press != nil:
 		return p.records[0].goneOf(key)
 	case st.file == nil:
+		k.cleanup = &assetCleanup{}
 		return p.edits(k, st.writes, func(d *mod.Data) error { return st.set(k, d) })
 	}
 	im, err := st.file(k.s, k.w.Project)

@@ -84,45 +84,8 @@ func removeCreature(at *creatureRowAt) error {
 	if err := at.k.question(at.s.creatureRemoveAsk(at.d.Creatures, at.i)); err != nil {
 		return err
 	}
-	files := creatureFiles(*at.r)
-	err := removeRecord(at)
-	var named []string
-	for _, r := range *at.list {
-		for _, name := range creatureFiles(r) {
-			named = append(named, mod.FoldAddress(name))
-		}
-	}
-	for _, name := range files {
-		if err == nil && mod.HeldDraft(name) && !slices.Contains(named, mod.FoldAddress(name)) {
-			err = at.k.drop(name)
-		}
-	}
-	return err
-}
-
-// creatureFiles are the mod's files creature r is made of: its sheet with the
-// outline and the colour tables beside it, its portrait and its sounds.
-func creatureFiles(r mod.Creature) []string {
-	var out []string
-	if r.Sheet != "" {
-		out = append(out, r.Sheet)
-		palettes := 0
-		for _, b := range mod.CreatureSheet.BesideNames(r.Sheet) {
-			if b.Role == mod.CompanionPalette {
-				if palettes >= len(r.PaletteBytes) {
-					break
-				}
-				palettes++
-			}
-			out = append(out, b.Path)
-		}
-	}
-	for _, name := range append([]string{r.InfoPicture}, r.Sounds...) {
-		if name != "" {
-			out = append(out, name)
-		}
-	}
-	return out
+	at.k.cleanAfter("")
+	return removeRecord(at)
 }
 
 // creatureRemoveAsk is the question a removal of creature i of d puts: the

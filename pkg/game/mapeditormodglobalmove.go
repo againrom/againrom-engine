@@ -14,7 +14,7 @@ import (
 
 // globalMoveMap is a map file and its nodes that name the moved global.
 type globalMoveMap struct {
-	one   modMapScript
+	one   *mapReference
 	nodes []globalNode
 }
 
@@ -45,7 +45,8 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	if i := slices.IndexFunc(list, func(g mod.Global) bool { return int(g.ID) == to }); i >= 0 {
 		return move, nil, wordErr("editor.globals.err.taken", to, list[i].Name)
 	}
-	users := s.globalUsers(s.workspace)
+	refs := s.references(s.workspace).forChange()
+	users := refs.globalUsers()
 	if users.err != nil {
 		return move, nil, users.err
 	}
@@ -86,7 +87,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 			move.Offers = append(move.Offers, fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}
 	}
-	talks, err := s.movedTalkGlobal(s.workspace, from, to)
+	talks, err := refs.movedTalkGlobal(from, to)
 	if err != nil {
 		return move, nil, err
 	}
@@ -122,10 +123,11 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 			if p.one.open {
 				continue
 			}
-			if _, err := s.moveGlobalNodes(p.one.model, p.nodes, to); err != nil {
+			model := p.one.model.Clone()
+			if _, err := s.moveGlobalNodes(model, p.nodes, to); err != nil {
 				return fmt.Errorf("%s: %w", p.one.rel, err)
 			}
-			k.w.Project.Files[p.one.rel] = p.one.model.Bytes()
+			k.w.Project.Files[p.one.rel] = model.Bytes()
 		}
 		// The rows are rewritten in one pass: the draft's check reads the
 		// mod's loaded globals, which still hold the old number.

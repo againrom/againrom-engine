@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"image"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -277,6 +276,7 @@ func (s *mapInspectionEdits) CanAddSpeaker(unit int, miss ui.SpeakerMiss) bool {
 // project draft in one undo. The picture is drawn only where no picture of
 // the unit is composed; make speaker writes no picture (AddUnitSpeaker).
 func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (_ int64, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
 		return s.modAssetDraft(speakerAssets, picture, file, noSlot)
@@ -287,6 +287,7 @@ func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (_ int64
 // name or, for an empty name, by the unit's own label. It holds no picture:
 // the dialogue shows the unit itself.
 func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (_ int64, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	if _, err := s.unitSpeakerLook(unit); err != nil {
 		return 0, err
@@ -301,6 +302,7 @@ func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (_ int64, sai
 // UnitSpeakerRecord is the record that shows placement unit itself: the
 // record bound to it, or one make speaker writes for it.
 func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (_ int64, _ bool, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	if id, ok := s.boundSpeaker(unit); ok {
 		return id, false, nil
@@ -343,9 +345,21 @@ func (s *mapInspectionEdits) UnitSpeakerChoice(unit int, held []int64) (_ ui.Ins
 	return x.textChoice(int64(number), fmt.Sprintf("%d: %s", number, name)), nil
 }
 
-// freeMapSpeaker is the number a new row of the map's speakers record takes
-// beside rows; a band every row holds is refused.
+// Map speakers share their band with the numbers still used in local texts.
 func (s *mapInspectionEdits) freeMapSpeaker(rows []alm.MapSpeaker) (int32, error) {
+	if s.workspace != nil {
+		refs := modRefs{s: s, w: s.workspace}
+		uses, unread := refs.unitSpeakers()
+		rows = slices.Clip(rows)
+		for id := range uses {
+			if alm.InMapSpeakerBand(int64(id)) {
+				rows = append(rows, alm.MapSpeaker{Number: int32(id)})
+			}
+		}
+		if s.pendingRefs != nil && len(unread) != 0 {
+			s.warnReferences(&s.pendingRefs.speakers, s.inspector.word("editor.refs.addspeaker"), unread)
+		}
+	}
 	n, ok := alm.FreeMapSpeaker(rows)
 	if !ok {
 		return 0, s.inspector.inLanguage(wordErr("editor.speaker.err.numbers", alm.FirstMapSpeaker, alm.LastMapSpeaker))
@@ -357,6 +371,7 @@ func (s *mapInspectionEdits) freeMapSpeaker(rows []alm.MapSpeaker) (int32, error
 // and leaves them one step: the records a message write makes for its unit
 // speakers go with it. A write that fails leaves none of its steps.
 func (s *mapInspectionEdits) OneStep(write func() error) (said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	mark, redo := s.undoMark(), s.redoWorkspace
 	if err := write(); err != nil {
@@ -480,10 +495,11 @@ func (s *mapInspectionEdits) writeMapSpeaker(unit int, name string, unitID uint1
 func (s *mapInspectionEdits) writeModSpeaker(unit int, name, key string, unitID uint16, renumber bool, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
 	m := x.mod
-	if err := s.prepareWorkspace(); err != nil {
+	id, err := s.freeSpeakerNumber()
+	if err != nil {
 		return 0, err
 	}
-	im, id, err := s.speakerAddImport(name, func(r *mod.Speaker) { r.Bind(key, int32(unitID)) }, picture)
+	im, err := s.speakerAddImport(id, name, func(r *mod.Speaker) { r.Bind(key, int32(unitID)) }, picture)
 	if err != nil {
 		return 0, err
 	}
@@ -590,41 +606,23 @@ func speakerNumberStart(id string) int32 {
 	return int32(mod.FirstModSpeaker + h.Sum32()%uint32(mod.LastModSpeaker-mod.FirstModSpeaker+1))
 }
 
-// freeSpeakerNumber is the number a new record of the current mod takes: the
-// first number from the mod's start, going up through the band and round to
-// its bottom, that no record holds. It reads the mod's own speakers file src,
-// the layered catalog and the speakers file of every mod beside this one. A
-// number whose picture file a record of this mod names counts as held.
-func (x *MapInspector) freeSpeakerNumber(src []byte) (int32, error) {
-	own, err := mod.ParseSpeakers(x.mod.id, mod.SpeakersFile, src)
+// Only an add needs to check the project and the neighbouring rosters.
+func (s *mapInspectionEdits) freeSpeakerNumber() (_ int32, said error) {
+	defer s.referenceEdit(&said)()
+	if err := s.prepareWorkspace(); err != nil {
+		return 0, err
+	}
+	x := s.inspector
+	held, pictures, unread, err := s.references(s.workspace).forChange().speakerNumbers()
 	if err != nil {
 		return 0, err
 	}
-	held := map[int32]bool{}
-	pictures := map[string]bool{}
-	for _, r := range own.Speakers {
-		held[r.ID] = true
-		pictures[r.Picture] = true
+	if len(unread) != 0 {
+		s.warnReferences(&s.pendingRefs.speakers, x.word("editor.refs.addspeaker"), unread)
 	}
 	if x.table != nil {
 		for _, e := range x.table.NPCCatalog.Records() {
 			held[e.ID] = true
-		}
-	}
-	// A mods folder that cannot be listed, or a neighbour whose file cannot
-	// be read, holds no number the add can see; it refuses nothing here.
-	entries, _ := mod.Scan(filepath.Dir(filepath.Clean(x.mod.dir)))
-	for _, e := range entries {
-		b, err := modSpeakersFile(e.Dir)
-		if err != nil {
-			continue
-		}
-		other, err := mod.ParseSpeakers(e.Folder, mod.SpeakersFile, b)
-		if err != nil {
-			continue
-		}
-		for _, r := range other.Speakers {
-			held[r.ID] = true
 		}
 	}
 	span := int32(mod.LastModSpeaker - mod.FirstModSpeaker + 1)

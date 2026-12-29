@@ -189,7 +189,7 @@ func pickGlobalCondition(t *testing.T, s *mapInspectionEdits) {
 			t.Fatalf("%s: %v, not one draft step", edit.key, err)
 		}
 	}
-	scan := s.globalUsers(s.workspace)
+	scan := s.references(s.workspace).globalUsers()
 	if scan.err != nil {
 		t.Fatal(scan.err)
 	}

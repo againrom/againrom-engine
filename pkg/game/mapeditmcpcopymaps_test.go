@@ -264,7 +264,42 @@ func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", structureNamesPage), names)
 	tool, must := editorMCP(t, e)
 	args := map[string]any{"at": "mod/missions", "from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}
+	t.Run("speaker warnings", func(t *testing.T) {
+		const level = "maps/west.almx"
+		const broken = "maps/west.dialogs/broken.toml"
+		const greeting = "maps/west.text/event01.txt"
+		pages := map[string][]byte{"event01.txt": page}
+		data := withInside(t, insideMap(t, true), pages)
+		frame, err := alm.FrameTextsRecord(pages)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := bytes.Index(data, frame)
+		if at < 0 {
+			t.Fatal("no embedded texts")
+		}
+		data[at+alm.RecordHeaderSize]++
+		writeTestPlayInput(t, filepath.Join(other, level), data)
+		writeTestPlayInput(t, filepath.Join(other, broken), []byte("[["))
+		writeTestPlayInput(t, filepath.Join(other, greeting), []byte("<part=1 npc=20007>Hello"))
+		copyArgs := maps.Clone(args)
+		copyArgs["maps"] = []string{level}
+		report := commandReport(t, must("copy", copyArgs))
+		warnings := fmt.Sprint(report["speaker_warnings"])
+		for _, want := range []string{level, broken, greeting, "20007"} {
+			if !strings.Contains(warnings, want) {
+				t.Fatalf("missing %s in %v", want, report)
+			}
+		}
+		if added, _ := report["maps"].([]any); len(added) != 1 {
+			t.Fatalf("copy did not add the readable bytes: %v", report)
+		}
+		must("undo", map[string]any{})
+	})
 	report := commandReport(t, must("copy", args))
+	if _, warned := report["speaker_warnings"]; warned {
+		t.Fatalf("stale copy warning: %v", report)
+	}
 	missions, _ := report["missions"].([]any)
 	if len(missions) != 1 {
 		t.Fatalf("the copy added %v", report)

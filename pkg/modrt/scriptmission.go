@@ -8,10 +8,10 @@ import (
 )
 
 // ScriptNamesMission checks explicit mission operands without executing the script.
-func ScriptNamesMission(file string, src []byte, number int) bool {
+func ScriptNamesMission(file string, src []byte, number int) (bool, error) {
 	tree, err := fileOptions.Parse(file, src, 0)
 	if err != nil {
-		return false
+		return false, err
 	}
 	matches := func(key, value syntax.Expr) bool {
 		lit, ok := value.(*syntax.Literal)
@@ -55,5 +55,5 @@ func ScriptNamesMission(file string, src []byte, number int) bool {
 		}
 		return !found
 	})
-	return found
+	return found, nil
 }

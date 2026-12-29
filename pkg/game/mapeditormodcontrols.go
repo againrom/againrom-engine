@@ -191,6 +191,14 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 				return nil
 			}
 		} else {
+			refs := s.references(w)
+			if m.Kind == mod.MissionGuest && s.inspector.installFlow() == nil {
+				if err := refs.moveMission(m.Number, 0); err != nil {
+					return err
+				}
+			} else if err := refs.missionKey(m); err != nil {
+				return err
+			}
 			d.removeMissionRow(i)
 		}
 		d.Loose = ""

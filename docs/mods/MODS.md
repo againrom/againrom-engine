@@ -3083,8 +3083,8 @@ The map editor's Bodies page writes `data/bodies.toml` and `data/wpnbodies.toml`
 
 The editor writes screens to `data/screens.toml`, settings to `settings.toml`
 in the mod root and speakers to `data/speakers.toml`. The Speakers page
-imports a portrait and refuses to remove a speaker a message still names
-with `npc=`. The refusal names the files that use it.
+imports a portrait and keeps speakers named by messages, town offers and
+dialogues. A refusal names the users or the file the editor could not check.
 
 ## Writing text files
 

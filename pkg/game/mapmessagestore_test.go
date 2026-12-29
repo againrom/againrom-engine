@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
@@ -48,8 +49,8 @@ func TestNewMessageLeavesOtherActionsMissingPagesAlone(t *testing.T) {
 	w := &editorWorkspaceState{Sections: "mission.txt", Pages: map[string][]byte{
 		"mission.txt": []byte(sections.String() + "prefix#event1"),
 	}}
-	if got := second.freeMessage(w); got != 10 {
-		t.Fatalf("existing event1 marker without a body: new section is event%d, want event10", got)
+	if got, err := second.freeMessage(w); err != nil || got != 10 {
+		t.Fatalf("existing event1 marker without a body: new section is event%d, want event10, %v", got, err)
 	}
 	if _, err := second.NewMessage(ui.InspectionMessageOwner{Kind: ui.KindMessage}); err != nil {
 		t.Fatal(err)
@@ -89,8 +90,23 @@ func TestSecondMapEditorCreatesAMessage(t *testing.T) {
 	if _, err := host.Undo(); err != nil || !bytes.Equal(host.model.Bytes(), before) || string(host.workspace.Pages[file]) != text {
 		t.Fatalf("one undo leaves the map or the text changed: %v", err)
 	}
-	if _, err := host.Redo(); err != nil {
-		t.Fatal(err)
+	// A section belongs to the mission text file even when two rows
+	// declare the same folder of loose pages.
+	const peer = "maps/other.alm"
+	draft := cloneWorkspace(host.workspace)
+	draft.Project = &editorModDocument{Selected: 0, Missions: []mod.Mission{
+		{Key: "here", Map: "maps/m10.alm", Number: 10, Texts: "shared"},
+		{Key: "there", Map: peer, Number: 11, Texts: "shared"},
+	}, Files: map[string][]byte{peer: []byte("bad")}}
+	if got, err := host.freeMessage(draft); err != nil || got != 2 {
+		t.Fatalf("separate section files: event%d, %v", got, err)
+	}
+	draft.Project.Missions[1].Number = 10
+	if got, err := host.freeMessage(draft); err != nil || got != 2 || !strings.Contains(host.SaveNote(), peer) {
+		t.Fatalf("shared section file: event%d, %v, %q", got, err, host.SaveNote())
+	}
+	if _, err := host.Redo(); err != nil || host.SaveNote() != "" {
+		t.Fatalf("redo %v, warning %q", err, host.SaveNote())
 	}
 	if _, err := host.SetWorkspaceField("pages", "page", "event2"); err != nil {
 		t.Fatal(err)

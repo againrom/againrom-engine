@@ -95,6 +95,37 @@ type InspectionSaveNote interface {
 	SaveNote() string
 }
 
+// SaveWarningLines marks the leading lines of one edit's save note.
+// A new marker distinguishes repeated edits with the same warning text.
+type SaveWarningLines struct {
+	Speakers, Messages int
+}
+
+type InspectionSaveWarnings interface {
+	InspectionSaveNote
+	WarningLines() *SaveWarningLines
+}
+
+func (e *MapEditor) referenceWarnings() (*SaveWarningLines, string) {
+	if host, ok := Seam[InspectionSaveWarnings](e.modEdits()); ok {
+		if lines := host.WarningLines(); lines != nil {
+			note := host.SaveNote()
+			if note != "" && strings.Count(note, "\n")+1 >= lines.Speakers+lines.Messages {
+				return lines, note
+			}
+		}
+	}
+	return nil, ""
+}
+
+func (e *MapEditor) showEditWarnings(s *popupSpec, width int) {
+	if _, note := e.referenceWarnings(); note != "" {
+		for _, line := range strings.Split(note, "\n") {
+			e.addNote(s, NoteWarning, e.noteHead(NoteWarning), line, width)
+		}
+	}
+}
+
 // InspectionSaveProblems is implemented by edits whose host saves files the
 // game would refuse. SaveProblems answers what it would refuse of the last
 // save; the report after the save lists them.

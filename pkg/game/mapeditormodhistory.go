@@ -82,11 +82,8 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 			d.Files[rel] = bytes.Clone(b)
 			continue
 		}
-		folder := strings.ReplaceAll(m.Texts, "{lang}", s.inspector.pageLanguage())
-		sibling := place.Pages(s.inspector.pageLanguage())
-		if folder == "" {
-			folder = sibling
-		}
+		lang := s.inspector.pageLanguage()
+		folder, sibling := draftPageFolder(m, lang), place.Pages(lang)
 		for _, root := range []string{sibling, place.Pages("")} {
 			rel := path.Join(root, name)
 			if _, pending := d.Files[rel]; pending {
@@ -106,6 +103,14 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 		d.Missions[d.Selected] = m
 	}
 	return nil
+}
+
+// A new page goes to the declared folder or beside the map.
+func draftPageFolder(m mod.Mission, lang string) string {
+	if m.Texts != "" {
+		return strings.ReplaceAll(m.Texts, "{lang}", lang)
+	}
+	return draftPlace(m).Pages(lang)
 }
 
 func (s *mapInspectionEdits) unfoldProjectTexts(d *editorModDocument, b []byte) {

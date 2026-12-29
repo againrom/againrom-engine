@@ -65,6 +65,8 @@ type mapInspectionEdits struct {
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 	undoDropped                  int // the oldest undo steps that went for their memory
 
+	pendingRefs   *referenceNotes
+	warningLines  *ui.SaveWarningLines
 	importNote    string                 // what the last edit took from the other game
 	saveNote      string                 // what the last save did not write
 	diskKept      string                 // the copy the last save kept of another program's version
@@ -341,7 +343,7 @@ func ownDocument(d *ui.InspectionDocument) *ui.InspectionDocument {
 	return &own
 }
 
-func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (_ *ui.InspectionDocument, said error) {
 	if s.batch != nil {
 		_, err := apply(s.batch)
 		if err != nil {
@@ -349,6 +351,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 		}
 		return nil, err
 	}
+	defer s.referenceEdit(&said)()
 	stage := &workspaceStage{root: s}
 	s.stage, s.importNote = stage, ""
 	// A class of the other game changes the mod's context as the edit is made;
@@ -945,6 +948,7 @@ func (s *mapInspectionEdits) ownChoice(kind ui.RecordKind, index int, key string
 // range, its reference check and the record's placement check pass on the
 // edited map.
 func (s *mapInspectionEdits) SetField(kind ui.RecordKind, index int, key string, value int64) (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	param, create, hosted := ui.HostCreate(value)
 	hosted = hosted && kind == ui.KindAction && key == "value0"
 	if word, ok := ui.NewChoiceRefusal(value); ok && !s.ownChoice(kind, index, key, value) && !hosted {
@@ -1413,6 +1417,7 @@ func (x *MapInspector) checkItem(code int64) error {
 }
 
 func (s *mapInspectionEdits) Undo() (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	if len(s.undoWorkspace) > 0 {
 		return s.travelWorkspace(true)
@@ -1424,6 +1429,7 @@ func (s *mapInspectionEdits) Undo() (_ *ui.InspectionDocument, said error) {
 }
 
 func (s *mapInspectionEdits) Redo() (_ *ui.InspectionDocument, said error) {
+	s.clearReferenceNote()
 	defer s.worded(&said)
 	if len(s.redoWorkspace) > 0 {
 		return s.travelWorkspace(false)
@@ -1517,6 +1523,7 @@ func (s *mapInspectionEdits) savePath(path string) string {
 
 // startSave drops what the save before this one said.
 func (s *mapInspectionEdits) startSave() {
+	s.warningLines = nil
 	s.saveNote, s.saveProblems, s.unwritten, s.diskKept = "", nil, nil, ""
 	s.left, s.leftCopy, s.copied, s.others, s.savedWhole = nil, "", "", nil, false
 	s.replaced = ""

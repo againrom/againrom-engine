@@ -486,7 +486,7 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 	if got := d.Nodes[0].Replies[0].Talk; got != want {
 		t.Fatalf("the reply reads back as %+v, want %+v", got, want)
 	}
-	scan := h.edits().globalUsers(h.edits().workspace)
+	scan := h.edits().references(h.edits().workspace).globalUsers()
 	if scan.err != nil {
 		t.Fatal(scan.err)
 	}

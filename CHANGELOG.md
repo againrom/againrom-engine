@@ -43,6 +43,16 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The second game editor now keeps unsaved maps and messages every five minutes and after a crash.
 - [BASE] The editor sees a new file or folder in a mod as soon as it is saved.
 - [ROM1] A shop or school hand-out added by a mod now loads on a real install and its mission is given and reported. If the added line names no speaker, it shows the keeper's face. The mod check warns if the talk file is missing. Before, the whole mod was refused for a missing NPC record 0.
+- [BASE] New messages skip numbers used by maps that share the text. The editor lists any maps it could not check.
+- [BASE] New speakers skip numbers used by pages, dialogues and town offers. The editor lists any files it could not check.
+- [BASE] When copying maps from another mod, the editor lists files it could not check for speakers and speaker numbers the source mod does not define.
+- [BASE] Copying a region now takes the speaker portrait shown in the source draft and reports unreadable files needed by the selection.
+- [BASE] The editor keeps speakers used in tavern dialogues and characters needed by offers, replies or mission starts.
+- [BASE] Roads follow a changed mission number. The editor checks roads and tavern offers before removing a mission.
+- [BASE] The editor names broken dialogues, scripts and scenarios that prevent it from checking a mission or a global.
+- [BASE] When removing a speaker, terrain, building, object or creature, the editor names files it could not check and explains why.
+- [BASE] The Documents page now lists maps it could not check for uses of a register or entry.
+- [BASE] Removing a record or tavern talk keeps pictures and sounds that other records or dialogues still use.
 
 ## 0.183.0
 

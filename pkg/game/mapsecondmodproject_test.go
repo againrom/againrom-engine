@@ -126,7 +126,7 @@ func TestSecondProjectMapOffersTheModSeams(t *testing.T) {
 	if _, ok := ui.Seam[ui.ModWindowHost](host); !ok {
 		t.Error("no mod window host")
 	}
-	if got := host.mapsHolding(func(m *alm.Map) bool { return true }); len(got) != 4 {
+	if got, unread := host.references(host.workspace).placements(func(m *alm.Map) bool { return true }); len(got) != 4 || len(unread) > 0 {
 		t.Fatalf("the mod's maps scan lists %v, want all four", got)
 	}
 }

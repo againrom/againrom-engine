@@ -583,6 +583,8 @@ func (e *MapEditor) messageSpec() (popupSpec, []int, bool) {
 	}
 	if o.note != "" {
 		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, 0)
+	} else {
+		e.showEditWarnings(&s, 0)
 	}
 	// A refused speaker pick answers at the card whose pick is armed.
 	if e.speakerPicking() && e.pickWhy != "" && pickCard != "" {

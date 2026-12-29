@@ -163,6 +163,18 @@ func TestModGlobalsPageRefusesRemovingAUsedGlobal(t *testing.T) {
 			if len(heldGlobals(t, s)) != 3 {
 				t.Fatal("an unused global stayed")
 			}
+			for _, file := range []string{"maps/yard.dialogs/broken.toml", "dialogs/broken.toml"} {
+				s.workspace.Project.Files[file] = []byte("[[")
+				for _, key := range []string{ui.GlobalNewKey, "global.1.remove"} {
+					if _, err := s.SetWorkspaceField(ui.ModGlobalsScope, key, ""); err == nil || !strings.Contains(err.Error(), file) {
+						t.Fatalf("%s with broken dialogue %s: %v", key, file, err)
+					}
+				}
+				if _, _, err := s.RenumberModGlobal(1, 9, true); err == nil || !strings.Contains(err.Error(), file) {
+					t.Fatalf("move with broken dialogue %s: %v", file, err)
+				}
+				delete(s.workspace.Project.Files, file)
+			}
 		})
 	}
 }

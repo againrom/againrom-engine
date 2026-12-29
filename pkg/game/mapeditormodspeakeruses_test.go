@@ -13,6 +13,11 @@ func TestModSpeakersPageRefusesRemovingASpeakerADialogueNames(t *testing.T) {
 	const src = "[[speaker]]\nid = 20007\nname = \"Karl\"\nmap = \"maps/m.alm\"\nunit = 3\noff = true\n"
 	const talk = "[[node]]\nid = 1\nen = \"Hi\"\nspeaker = 20007\n"
 	cases := map[string]func(t *testing.T, x *MapInspector, s *mapInspectionEdits, folder string) string{
+		"town dialogue": func(t *testing.T, x *MapInspector, s *mapInspectionEdits, folder string) string {
+			const rel = "dialogs/pub.toml"
+			s.workspace.Project.Files[rel] = []byte(talk)
+			return rel
+		},
 		"drafted file": func(t *testing.T, x *MapInspector, s *mapInspectionEdits, folder string) string {
 			s.workspace.Project.Files["maps/m.dialogs/talk.toml"] = []byte(talk)
 			return "maps/m.dialogs/talk.toml"
@@ -49,16 +54,12 @@ func TestModSpeakersPageRefusesRemovingASpeakerADialogueNames(t *testing.T) {
 }
 
 func TestModSpeakersPagePicksPicturesAndKeepsOrphanFiles(t *testing.T) {
-	x, s, folder := charactersPage(t, "en")
+	_, s, folder := charactersPage(t, "en")
 	size := speakerPictureSize()
 	if f := pageField(t, s, ui.ModSpeakersScope, speakersAddKey); len(f.Pick) != 1 || f.Pick[0] != "png" {
 		t.Fatalf("the add field picks %v", f.Pick)
 	}
-	own, err := s.draftSpeakersFile()
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := x.freeSpeakerNumber(own)
+	id, err := s.freeSpeakerNumber()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,5 +85,13 @@ func TestModSpeakersPagePicksPicturesAndKeepsOrphanFiles(t *testing.T) {
 	}
 	if f := pageField(t, s, ui.ModSpeakersScope, "speaker.0.picture"); len(f.Pick) != 1 || f.Pick[0] != "png" {
 		t.Fatalf("the picture field picks %v", f.Pick)
+	}
+	pic := speakerPictureFile(id)
+	s.workspace.Project.Files[mod.StructuresFile] = []byte("[[structure]]\nkey = \"tower\"\npicture = \"" + pic + "\"\n")
+	if err := speakersRows.set(kindFiles{s: s, w: s.workspace}, "speaker.0.remove", ""); err != nil {
+		t.Fatal(err)
+	}
+	if s.workspace.Project.Files[pic] == nil {
+		t.Fatal("structure lost the shared picture")
 	}
 }

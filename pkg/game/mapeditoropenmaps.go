@@ -265,6 +265,9 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 		}
 	}
 	from, _ := left.(*mapInspectionEdits)
+	if from != s {
+		s.clearReferenceNote()
+	}
 	if from == nil || from == s || from.project0() == nil || x.mod == nil {
 		if m, ok := s.ownMission(s.project0()); ok && x.mod != nil {
 			x.mod.selected = m.RowID()

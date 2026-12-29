@@ -73,7 +73,10 @@ func TestReleaseTriggerMessageEditsAndUndo(t *testing.T) {
 	x, e, key, _ := installedTriggerMessage(t)
 	s := e.Document().Edits.(*mapInspectionEdits)
 	before, pages, steps := bytes.Clone(s.model.Bytes()), cloneWorkspace(s.workspace).Pages, len(s.undoWorkspace)
-	page := s.freeMessage(&editorWorkspaceState{Pages: pages})
+	page, allocErr := s.freeMessage(&editorWorkspaceState{Pages: pages})
+	if allocErr != nil {
+		t.Fatal(allocErr)
+	}
 	configure(t, e, key)
 	messageField(t, e, e.DialogChoiceField())
 	newDialog := x.word("editor.message.newdialog")

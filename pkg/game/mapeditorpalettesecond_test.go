@@ -324,8 +324,18 @@ func TestAnOtherGamesDollAndSpeakerAreTakenOnce(t *testing.T) {
 		if len(f.Choices) != 1 || f.Choices[0].Value != int64(n) || f.Choices[0].Label != label || f.Pictures == nil || f.Pictures(f.Choices)[int64(n)] == nil {
 			t.Fatalf("%s offers %+v, want %q", scope, f.Choices, label)
 		}
+		const broken = "maps/other.dialogs/broken.toml"
+		if scope == ui.ModSpeakersScope {
+			x.mod.files = append(x.mod.files, broken)
+		}
 		pageStep(t, s, scope, key, strconv.Itoa(n))
+		if scope == ui.ModSpeakersScope && !strings.Contains(s.SaveNote(), broken) {
+			t.Fatalf("missing speaker warning %q", s.SaveNote())
+		}
 		pageKept(t, s, scope, key, strconv.Itoa(n))
+		if strings.Contains(s.SaveNote(), broken) {
+			t.Fatalf("repeated warning %q", s.SaveNote())
+		}
 	}
 	inked := func(b []byte, rule modPictureRule) {
 		t.Helper()

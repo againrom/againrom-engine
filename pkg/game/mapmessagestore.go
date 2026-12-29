@@ -332,29 +332,16 @@ func (s *mapInspectionEdits) pageTitle(name string) string {
 	return fmt.Sprintf(x.word("editor.pages.bodyof"), name)
 }
 
-func (s *mapInspectionEdits) messageReaders(visit func(index int, page uint32)) {
-	m := s.model
-	if s.batch != nil {
-		m = s.batch
-	}
-	if m == nil {
-		return
-	}
-	if _, sc, err := wizardScript(m); err == nil {
-		for i, n := range sc.Actions {
-			if scriptprofile.ShowsText(false, n.Opcode, n.Type, 0) {
-				visit(i, n.Value[0])
-			}
-		}
-	}
-}
-
 func (s *mapInspectionEdits) pageReaders() func(name string) string {
 	x, st := s.inspector, s.row().messages
 	byMessage := map[uint32][]string{}
-	s.messageReaders(func(i int, page uint32) {
+	err := s.messageMap().eachMessage(func(i int, page uint32) {
 		byMessage[page] = append(byMessage[page], fmt.Sprintf(x.word("editor.node.action"), i+1))
 	})
+	if err != nil {
+		note := x.inLanguage(err).Error()
+		return func(string) string { return note }
+	}
 	return func(name string) string {
 		if n, ok := st.number(name); ok && len(byMessage[n]) > 0 {
 			return strings.Join(byMessage[n], ", ")
@@ -512,27 +499,16 @@ var pageSources = map[bool]pageSource{
 
 // A missing page belongs to its readers. Only a direct edit of its sole
 // action can fill it. A wizard can leave the old action in another trigger.
-func (s *mapInspectionEdits) freeMessage(w *editorWorkspaceState, owner ...ui.InspectionMessageOwner) uint32 {
-	st := s.row().messages
-	taken := map[uint32]bool{}
-	replace := -1
-	if len(owner) != 0 {
-		o := owner[0]
-		if o.Trigger != nil {
-			for i, a := range o.Trigger.Actions {
-				if i != o.Action && !a.Keep && scriptprofile.ShowsText(false, a.Opcode, a.Types, 0) {
-					taken[a.Values[0]] = true
-				}
-			}
-		} else if o.Kind == ui.KindAction {
-			replace = o.Index
-		}
+func (s *mapInspectionEdits) freeMessage(w *editorWorkspaceState, owner ...ui.InspectionMessageOwner) (_ uint32, said error) {
+	defer s.referenceEdit(&said)()
+	if s.eventNote != "" {
+		return 0, errors.New(s.eventNote)
 	}
-	s.messageReaders(func(i int, page uint32) {
-		if i != replace {
-			taken[page] = true
-		}
-	})
+	st := s.row().messages
+	taken, unread := s.references(w).forChange().messageNumbers(owner...)
+	if len(unread) != 0 {
+		s.warnReferences(&s.pendingRefs.messages, s.inspector.word("editor.refs.addmessage"), unread)
+	}
 	var keys []string
 	var text lineText
 	if w.Sections != "" {
@@ -556,22 +532,20 @@ candidate:
 		name := fmt.Sprintf(st.message, n)
 		shadowed := slices.ContainsFunc(keys, func(key string) bool { return strings.HasPrefix(key, name) })
 		if _, used := w.Pages[name]; !used && !shadowed {
-			return n
+			return n, nil
 		}
 	}
-	return 0
+	return 0, wordErr("editor.err.nomessagenumber")
 }
 
 // Copied pages keep their bytes. Only newly typed text needs checking.
-func (s *mapInspectionEdits) addMessageChecked(w *editorWorkspaceState, text string, check bool, owner ...ui.InspectionMessageOwner) (uint32, error) {
-	if s.eventNote != "" {
-		return 0, errors.New(s.eventNote)
+func (s *mapInspectionEdits) addMessageChecked(w *editorWorkspaceState, text string, check bool, owner ...ui.InspectionMessageOwner) (_ uint32, said error) {
+	defer s.referenceEdit(&said)()
+	n, err := s.freeMessage(w, owner...)
+	if err != nil {
+		return 0, err
 	}
-	n := s.freeMessage(w, owner...)
-	if n == 0 {
-		return 0, wordErr("editor.err.nomessagenumber")
-	}
-	err := s.putPage(w, fmt.Sprintf(s.row().messages.message, n), text, check)
+	err = s.putPage(w, fmt.Sprintf(s.row().messages.message, n), text, check)
 	return n, err
 }
 
@@ -667,6 +641,10 @@ func (s *mapInspectionEdits) sectionsForSave() modTexts {
 // sectionFile is the mod file the edited text file of w goes into.
 func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
 	return s.modTextFile(w.Sections)
+}
+
+func (w *editorWorkspaceState) sharesSections(st messageStore, number int) bool {
+	return w.hasSections() && st.files.at(number).path == w.Sections
 }
 
 func (w *editorWorkspaceState) hasSections() bool { return w.Sections != "" }
@@ -773,6 +751,11 @@ func (w *editorWorkspaceState) pageSource(name, text string) string {
 // messagePageName is the name message page n has in the row's store.
 func (s *mapInspectionEdits) messagePageName(n uint32) string {
 	return fmt.Sprintf(s.row().messages.message, n)
+}
+
+// messagePageFile names the file that holds message n, including a shared section file.
+func (s *mapInspectionEdits) messagePageFile(n uint32) string {
+	return cmp.Or(s.workspace.Sections, s.messagePageName(n))
 }
 
 // messagePage is message page n of the workspace as the pages window reads

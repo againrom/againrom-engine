@@ -31,9 +31,11 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 	x := s.inspector
 	var out []ui.InspectionField
 	held := s.dialogueHeld()
+	refs := s.references(s.workspace)
 	for _, name := range s.DialogueNames() {
 		nodes, first := 0, ""
-		if f, err := mod.ParseDialogue(name+".toml", held[name]); err == nil {
+		rel := mod.MissionPlace{Map: s.ownMap()}.Dialogs() + "/" + name + ".toml"
+		if f, err := refs.read(rel, held[name], true).parseDialogue(); err == nil {
 			nodes = len(f.Nodes)
 			if nodes > 0 && f.Nodes[0].Speaks {
 				first = " " + fmt.Sprintf(x.word("editor.dialogues.speaker"), f.Nodes[0].Speaker)

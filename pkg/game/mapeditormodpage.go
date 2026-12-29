@@ -345,6 +345,7 @@ func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, 
 // A picture over a held file asks and writes nothing unless replace. A
 // row's picks give choices at their edit (pickedChoice).
 func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, replace bool) (_ []string, _ *ui.InspectionDocument, said error) {
+	defer s.referenceEdit(&said)()
 	defer s.worded(&said)
 	// A confirmed set answers the same pending edit as the window button.
 	// A bulk import can request replacement up front.

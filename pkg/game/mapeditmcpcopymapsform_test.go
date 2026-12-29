@@ -99,4 +99,54 @@ func TestCopyBetweenMapsLeavesTriggerWhoseReplyNamesALeftRecord(t *testing.T) {
 	if len(sc.Triggers) != len(before.Triggers)+len(copied) || len(c.target.DialogueNames()) != 0 {
 		t.Fatalf("the target has %d triggers (was %d, copied %d) and dialogues %v", len(sc.Triggers), len(before.Triggers), len(copied), c.target.DialogueNames())
 	}
+
+	clip := c.source.newClip()
+	patch, err := clip.source.CopyPatch(0, 0, 32, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip.patch = &patch
+	_, script, err := wizardScript(clip.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := -1
+	for i, trigger := range script.Triggers {
+		if trigger.Name == "Talk" {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		t.Fatal("missing source trigger")
+	}
+	inspect := func(local bool) *regionPlan {
+		t.Helper()
+		p := &regionPlan{source: c.source.references(c.source.workspace), vars: c.source.numbers(),
+			refs: map[copyReference]uint32{}, used: map[uint32]bool{}}
+		var triggers []ui.ClipTrigger
+		if local {
+			triggers = []ui.ClipTrigger{{Index: index}}
+		}
+		if err := p.triggerReferences(clip, c.target, triggers); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	talks := c.source.workspace.Dialogues
+	if talks == nil {
+		t.Fatal("source lost the held dialogue")
+	}
+	talks["mill"] = []byte("[[node]]\nid=1\nen='Hello'\nspeaker=20007\n")
+	talks["unused"] = []byte("[[")
+	if p := inspect(true); p.refs[copyReference{copySpeaker, 20007}] != 20007 || len(p.Refused) != 0 {
+		t.Fatalf("dialogue references %v, refused %v", p.refs, p.Refused)
+	}
+	talks["mill"] = []byte("[[")
+	if p := inspect(true); !strings.Contains(strings.Join(p.Refused, " "), "mill.toml") {
+		t.Fatalf("unreadable local dialogue: %v", p.Refused)
+	}
+	if p := inspect(false); len(p.Refused) != 0 {
+		t.Fatalf("unselected dialogue blocked the copy: %v", p.Refused)
+	}
 }

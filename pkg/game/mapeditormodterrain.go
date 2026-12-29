@@ -159,7 +159,13 @@ var terrainRows = pageRows{files: heldFiles(mod.TerrainFile),
 				})},
 				{key: "remove", show: (*terrainRowAt).action, set: func(at *terrainRowAt) error {
 					g := at.r.Group
-					if painted := at.s.groupPainters(g); len(painted) > 0 {
+					painted, unread := at.s.references(at.k.w).forChange().placements(func(m *alm.Map) bool {
+						return slices.ContainsFunc(m.Tiles, func(w uint16) bool { return alm.TileGroup(w) == g })
+					})
+					if len(unread) > 0 {
+						return unread[0]
+					}
+					if len(painted) > 0 {
 						return wordErr("editor.terrain.err.painted", at.r.Name, strings.Join(painted, ", "))
 					}
 					err := removeRecord(at)
@@ -404,58 +410,11 @@ func groundName(file string) string {
 	return name
 }
 
-// groupPainters are the mod's maps that paint tile group g.
-func (s *mapInspectionEdits) groupPainters(g int) []string {
-	return s.mapsHolding(func(m *alm.Map) bool {
-		return slices.ContainsFunc(m.Tiles, func(w uint16) bool { return alm.TileGroup(w) == g })
-	})
-}
-
-// mapsHolding are the mod's maps that hold what holds says of the map: the
-// map these edits hold as it stands, every other map as the project or the
-// folder holds it. A map that cannot be read is named too.
-func (s *mapInspectionEdits) mapsHolding(holds func(*alm.Map) bool) []string {
-	d := s.project0()
-	if d == nil {
-		return nil
-	}
-	view := projectView(nil, d.Files)
-	own := namefold.ModTree(s.ownMap())
-	paints := func(m *alm.Map) bool { return m != nil && holds(m) }
-	var out []string
-	for _, e := range s.modMaps() {
-		for _, rel := range e.Files {
-			var m *alm.Map
-			unread := false
-			if own != "" && namefold.ModTree(rel) == own && s.model != nil {
-				m, _ = s.model.Map()
-			} else {
-				b, drafted := view.Draft(rel)
-				var err error
-				if !drafted {
-					b, err = modDataFile(s.inspector.mod.dir, rel)
-				}
-				if err != nil {
-					unread = true
-				} else if model, openErr := s.inspector.openModel(b); openErr != nil {
-					unread = true
-				} else if m, err = model.Map(); err != nil {
-					unread = true
-				}
-			}
-			if unread || paints(m) {
-				out = append(out, rel)
-				break
-			}
-		}
-	}
-	return out
-}
-
 // kindFiles is one draft step's hold on the project w's files of the kinds
 // the project holds whole (mod.HeldDraft); a file of another kind is
 // refused. replace answers the held-file question yes.
 type kindFiles struct {
+	cleanup   *assetCleanup
 	s         *mapInspectionEdits
 	w         *editorWorkspaceState
 	replace   bool
@@ -596,6 +555,9 @@ func (k kindFiles) editRows(text rowText, rels []string, edit func(*mod.Data) er
 	}
 	for _, rel := range rels {
 		src := k.w.Project.Files[rel]
+		if k.cleanup != nil && k.cleanup.enabled {
+			k.cleanup.before[rel] = src
+		}
 		out, err := writeHeld(rel, src, d)
 		switch {
 		case err != nil:
@@ -608,6 +570,9 @@ func (k kindFiles) editRows(text rowText, rels []string, edit func(*mod.Data) er
 		if err != nil {
 			return err
 		}
+	}
+	if k.cleanup != nil && k.cleanup.enabled {
+		return k.cleanAssets()
 	}
 	return nil
 }

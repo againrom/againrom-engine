@@ -1810,6 +1810,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		_ = json.Unmarshal(raw, &write.args)
 		write.capture(e)
 	}
+	prior, _ := e.referenceWarnings()
 	ch, err := c.run(e, raw)
 	if err != nil {
 		var bad argumentError
@@ -1817,6 +1818,18 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 			e.message = e.refusalText(err)
 		}
 		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, at)))
+	}
+	if lines, note := e.referenceWarnings(); lines != nil && lines != prior && ch.detail["asks"] == nil {
+		if ch.detail == nil {
+			ch.detail = map[string]any{}
+		}
+		all := strings.Split(e.mcpDisplay(note), "\n")
+		if lines.Speakers > 0 {
+			ch.detail["speaker_warnings"] = all[:lines.Speakers]
+		}
+		if lines.Messages > 0 {
+			ch.detail["message_warnings"] = all[lines.Speakers : lines.Speakers+lines.Messages]
+		}
 	}
 	if c.window {
 		return e.windowReport(ch, write), nil

@@ -211,7 +211,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 		}
 	}
 	if old != 0 && n != old {
-		if err := s.missionReferences(w, old, n); err != nil {
+		if err := s.references(w).moveMission(old, n); err != nil {
 			return err
 		}
 	}

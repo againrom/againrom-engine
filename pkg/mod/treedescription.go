@@ -108,6 +108,25 @@ func (k DataKind) takes(rel string) bool {
 	return false
 }
 
+func kindForPath(rel string) (DataKind, bool) {
+	for _, k := range dataKinds {
+		if k.takes(rel) {
+			return k, true
+		}
+	}
+	return DataKind{}, false
+}
+
+// KeptByKey reports files the game reads even without a row naming them.
+func KeptByKey(rel string) bool {
+	k, ok := kindForPath(rel)
+	return ok && k.keptByKey(rel)
+}
+
+func (k DataKind) keptByKey(rel string) bool {
+	return k.install != "" || ScriptPath(rel)
+}
+
 // describe is the file description read from the files.
 func (t Tree) describe() (TreeDescription, error) {
 	var out TreeDescription
@@ -179,70 +198,63 @@ func (t Tree) describe() (TreeDescription, error) {
 				return out, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", file, err), err, file)
 			}
 			for _, row := range tables {
-				for _, ref := range k.references {
-					if !slices.Contains(ref.tables, row.name) {
-						continue
-					}
-					for _, pair := range row.pairs {
-						if !slices.Contains(ref.fields, pair.key) {
+				for _, field := range k.referenceFields(row) {
+					ref, pair := field.ref, field.pair
+					for _, value := range rowRefValues(ref, pair) {
+						rel, err := ref.Path(value.name)
+						if err != nil {
 							continue
 						}
-						for _, value := range rowRefValues(ref, pair) {
-							rel, err := ref.Path(value.name)
-							if err != nil {
-								continue
+						old := (ref.role == referenceFile || ref.role == referenceTown) && !k.inPlace(rel)
+						if old {
+							warn(file, pair.line, "%s %s uses an old path; use %s", pair.key, rel, k.placeAdvice(rel))
+							place, _ := k.AssetPlace()
+							out.OldPaths = append(out.OldPaths, OldPath{File: file, Line: pair.line, Key: pair.key, Rel: rel, Folder: path.Base(place), Index: value.index, Ref: ref})
+						}
+						switch ref.role {
+						case referenceMap:
+							place := MissionPlace{Map: rel}
+							add(rel, missionMapsKind)
+							patterns[namefold.ModTree(place.Pages("")+"/"+pagePattern)] = missionPagesKind
+							add(place.Labels(), mapLabelsKind)
+							patterns[namefold.ModTree(place.Dialogs()+"/*.toml")] = dialoguesKind
+						case referencePages:
+							patterns[namefold.ModTree(path.Join(rel, pagePattern))] = missionPagesKind
+							if locale.Known(path.Base(rel)) {
+								patterns[namefold.ModTree(path.Join(path.Dir(rel), path.Base(pagePattern)))] = missionPagesKind
 							}
-							old := (ref.role == referenceFile || ref.role == referenceTown) && !k.inPlace(rel)
-							if old {
-								warn(file, pair.line, "%s %s uses an old path; use %s", pair.key, rel, k.placeAdvice(rel))
-								place, _ := k.AssetPlace()
-								out.OldPaths = append(out.OldPaths, OldPath{File: file, Line: pair.line, Key: pair.key, Rel: rel, Folder: path.Base(place), Index: value.index, Ref: ref})
+						case referenceTown:
+							add(rel, k.Name)
+							if err := t.describeTownArt(k, rel, add, warn, keep); err != nil {
+								return out, err
 							}
-							switch ref.role {
-							case referenceMap:
-								place := MissionPlace{Map: rel}
-								add(rel, missionMapsKind)
-								patterns[namefold.ModTree(place.Pages("")+"/"+pagePattern)] = missionPagesKind
-								add(place.Labels(), mapLabelsKind)
-								patterns[namefold.ModTree(place.Dialogs()+"/*.toml")] = dialoguesKind
-							case referencePages:
-								patterns[namefold.ModTree(path.Join(rel, pagePattern))] = missionPagesKind
-								if locale.Known(path.Base(rel)) {
-									patterns[namefold.ModTree(path.Join(path.Dir(rel), path.Base(pagePattern)))] = missionPagesKind
-								}
-							case referenceTown:
+							if !old {
+								keep(rel)
+							}
+						default:
+							if ref.list {
+								addCarried(rel, k.Name)
+							} else {
 								add(rel, k.Name)
-								if err := t.describeTownArt(k, rel, add, warn, keep); err != nil {
-									return out, err
-								}
-								if !old {
-									keep(rel)
-								}
-							default:
-								if ref.list {
-									addCarried(rel, k.Name)
-								} else {
-									add(rel, k.Name)
-								}
-								beside := ref.Beside(rel, present)
+							}
+							beside := ref.Beside(rel, present)
+							for _, b := range beside {
+								addCarried(b.Path, k.Name)
+							}
+							if !old {
+								keep(rel)
 								for _, b := range beside {
-									addCarried(b.Path, k.Name)
-								}
-								if !old {
-									keep(rel)
-									for _, b := range beside {
-										keep(b.Path)
-									}
+									keep(b.Path)
 								}
 							}
 						}
-						if ref.role == referenceMap && !(MissionPlace{Map: pair.val.str}).InTree() {
-							folder := MapsFolder
-							if strings.Contains(pair.val.str, langToken) {
-								folder = path.Join(folder, langToken)
-							}
-							warn(file, pair.line, "map %s uses an old path; use %s/<stem>%s", pair.val.str, folder, path.Ext(pair.val.str))
+					}
+					if ref.role == referenceMap && !(MissionPlace{Map: pair.val.str}).InTree() {
+						folder := MapsFolder
+						if strings.Contains(pair.val.str, langToken) {
+							folder = path.Join(folder, langToken)
 						}
+						warn(file, pair.line, "map %s uses an old path; use %s/<stem>%s", pair.val.str, folder, path.Ext(pair.val.str))
 					}
 				}
 				if row.name == "mission" && k.Name == "missions" {
@@ -265,17 +277,14 @@ func (t Tree) describe() (TreeDescription, error) {
 		key := namefold.ModTree(rel)
 		kind, digest := references[key], true
 		named := kind != ""
-		covered := false
-		for _, k := range dataKinds {
-			if k.takes(rel) {
-				kind, digest, covered = k.Name, !k.NoDigest, true
-				if k.install != "" || ScriptPath(rel) {
-					keptByKey[key] = rel
-				}
-				if place, _ := k.AssetPlace(); place != "" && !named && !slices.Contains(k.Files, rel) {
-					warn(rel, 0, "no row names this file of %s; the game does not read it", k.Name)
-				}
-				break
+		k, covered := kindForPath(rel)
+		if covered {
+			kind, digest = k.Name, !k.NoDigest
+			if k.keptByKey(rel) {
+				keptByKey[key] = rel
+			}
+			if place, _ := k.AssetPlace(); place != "" && !named && !slices.Contains(k.Files, rel) {
+				warn(rel, 0, "no row names this file of %s; the game does not read it", k.Name)
 			}
 		}
 		pattern := ""
@@ -413,4 +422,77 @@ func (t Tree) describeMissionPages(file string, row tomlTable, warn func(string,
 			}
 		}
 	}
+}
+
+type referenceField struct {
+	ref  Reference
+	pair tomlPair
+}
+
+func (k DataKind) referenceFields(row tomlTable) []referenceField {
+	var out []referenceField
+	for _, ref := range k.references {
+		if !slices.Contains(ref.tables, row.name) {
+			continue
+		}
+		for _, pair := range row.pairs {
+			if slices.Contains(ref.fields, pair.key) {
+				out = append(out, referenceField{ref, pair})
+			}
+		}
+	}
+	return out
+}
+
+type RowReference struct {
+	Path, Field string
+	Line        int
+	Ref         Reference
+}
+
+func (r RowReference) TownDescription() bool { return r.Ref.role == referenceTown }
+
+// CanNameAny limits read failures to the kinds that could own a candidate.
+func (k DataKind) CanNameAny(candidates map[string]string) bool {
+	for _, ref := range k.references {
+		if ref.role == referenceTown || len(ref.exts) == 0 {
+			return true
+		}
+		for _, rel := range candidates {
+			if ref.Names(rel) {
+				return true
+			}
+			for _, group := range ref.beside {
+				if slices.ContainsFunc(group.names, func(n string) bool { return namefold.ModTree(n) == namefold.ModTree(path.Base(rel)) }) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (k DataKind) NamesFiles() bool { return len(k.references) > 0 }
+
+func (k DataKind) RowReferences(src []byte) ([]RowReference, error) {
+	tables, err := parseTOMLWith(src, tomlOptions{arrays: true, quotedKeys: true})
+	if err != nil {
+		return nil, err
+	}
+	var out []RowReference
+	for _, row := range tables {
+		for _, field := range k.referenceFields(row) {
+			for _, value := range rowRefValues(field.ref, field.pair) {
+				if value.name == "" {
+					continue
+				}
+				rel, err := field.ref.Path(value.name)
+				if err != nil {
+					continue
+				}
+				out = append(out, RowReference{rel, field.pair.key, field.pair.line, field.ref})
+			}
+		}
+	}
+	return out, nil
 }

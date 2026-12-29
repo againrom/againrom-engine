@@ -547,7 +547,7 @@ func importStructurePicture(at *structureRowAt, p structurePicture) (pageImport,
 // the file it had when no class names it any more.
 func setStructurePicture(at *structureRowAt, p structurePicture, rel string) error {
 	r := at.r
-	old := *p.of(r)
+	at.k.cleanAfter(structureAssets)
 	*p.of(r) = rel
 	if p.page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherOriginPrefix) {
 		r.Origin = structureRowOrigin(*r) + structureInfoRemoved
@@ -558,15 +558,7 @@ func setStructurePicture(at *structureRowAt, p structurePicture, rel string) err
 	} else {
 		r.SetField(p.field)
 	}
-	if old == "" || old == rel || !strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+structureAssets+"/") || namesStructurePicture(*at.list, old) {
-		return nil
-	}
-	return at.k.drop(old)
-}
-
-// namesStructurePicture reports that a class of rows has the picture pic.
-func namesStructurePicture(rows []mod.Structure, pic string) bool {
-	return slices.ContainsFunc(rows, func(o mod.Structure) bool { return namesFile(pic, o.Picture, o.Destroyed, o.InfoPicture) })
+	return nil
 }
 
 // removeStructure takes the class out. A removal of a class a map places, or
@@ -575,14 +567,8 @@ func removeStructure(at *structureRowAt) error {
 	if err := at.k.question(at.s.structureRemoveAsk(at.d.Structures, at.i)); err != nil {
 		return err
 	}
-	pics := []string{at.r.Picture, at.r.Destroyed, at.r.InfoPicture}
-	err := removeRecord(at)
-	for _, pic := range pics {
-		if err == nil && pic != "" && mod.HeldDraft(pic) && !namesStructurePicture(*at.list, pic) {
-			err = at.k.drop(pic)
-		}
-	}
-	return err
+	at.k.cleanAfter("")
+	return removeRecord(at)
 }
 
 // structureRemoveAsk is the question a removal of class i of d puts: the
@@ -626,12 +612,18 @@ func (s *mapInspectionEdits) classRemoveAsk(r classRemoval) *ui.WorkspaceConfirm
 	for _, key := range r.keys {
 		moved[ids[r.ordinals[key]]] = true
 	}
-	placed := s.mapsHolding(func(m *alm.Map) bool { return r.places(m, moved) })
-	if len(placed) == 0 {
+	placed, unread := s.references(s.workspace).forChange().placements(func(m *alm.Map) bool { return r.places(m, moved) })
+	if len(placed)+len(unread) == 0 {
 		return nil
 	}
-	return &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Confirm: x.word("editor.structures.removego"),
-		Message: fmt.Sprintf(x.word("editor.structures.removeask"), r.name, strings.Join(placed, ", "))}
+	msg := fmt.Sprintf(x.word("editor.structures.removeask"), r.name, strings.Join(placed, ", "))
+	if len(placed) == 0 {
+		msg = fmt.Sprintf(x.word("editor.refs.remove"), r.name)
+	}
+	for _, err := range unread {
+		msg += "\n" + x.inLanguage(err).Error()
+	}
+	return &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Confirm: x.word("editor.structures.removego"), Message: msg}
 }
 
 // otherStructureHealth is the maximum health of the other game's class id: its

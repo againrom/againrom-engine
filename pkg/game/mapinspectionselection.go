@@ -721,6 +721,10 @@ func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.I
 		return m.Mark() > mark, nil
 	}
 	if dry {
+		s.clearReferenceNote()
+		pending := s.pendingRefs
+		s.pendingRefs = &referenceNotes{}
+		defer func() { s.pendingRefs = pending }()
 		was := s.stage
 		s.stage = &workspaceStage{root: s}
 		defer func() { s.stage = was }()

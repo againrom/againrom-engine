@@ -79,6 +79,7 @@ type regionPlan struct {
 	ui.RegionReport
 	refs     map[copyReference]uint32
 	vars     *variableNumbers
+	source   *modRefs
 	speakers []mod.Speaker
 	units    map[int32]int
 	used     map[uint32]bool
@@ -104,6 +105,7 @@ func (s *mapInspectionEdits) PlanRegion(c ui.InspectionClip, triggers []ui.ClipT
 	if clip.patch == nil {
 		return ui.RegionReport{}, wordErr("editor.err.pastenone")
 	}
+	p.source = clip.host.references(clip.host.workspace).forChange()
 	p.refs = map[copyReference]uint32{}
 	p.Players = []map[string]int64{}
 	p.Groups, p.Variables = []map[string]int64{}, []map[string]int64{}
@@ -227,10 +229,6 @@ func (s *mapInspectionEdits) stageRegion(clip *selectionClip, placed []ui.Record
 	if err != nil {
 		return err
 	}
-	tree, err := mod.OpenTree(clip.host.inspector.mod.dir)
-	if err != nil {
-		return err
-	}
 	rows := make([]mod.Speaker, len(p.speakers))
 	for i, r := range p.speakers {
 		rows[i] = mod.NewSpeaker(r.ID, r.Name, r.Picture)
@@ -245,7 +243,7 @@ func (s *mapInspectionEdits) stageRegion(clip *selectionClip, placed []ui.Record
 	step := kindFiles{s: s.editsOver(w), w: w}
 	isolated := *s.inspector
 	step.s.inspector = &isolated
-	return step.importMapSpeakers(tree, rows)
+	return step.importMapSpeakers(p.source, rows)
 }
 
 func (p *regionPlan) countStaged(s *mapInspectionEdits) {

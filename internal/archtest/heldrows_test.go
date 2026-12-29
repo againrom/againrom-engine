@@ -17,6 +17,17 @@ func heldRowFindings(files map[string]string) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		src := files[name]
+		if strings.HasPrefix(name, "mapeditormod") && !strings.HasPrefix(name, "mapeditormodrefs") {
+			for _, call := range []string{"mod.ParseDialogue(", "alm.TextsOf(", "ScriptNamesMission("} {
+				count := strings.Count(src, call)
+				if name == "mapeditormodhistory.go" && call == "alm.TextsOf(" {
+					count--
+				} // unfoldTexts checks storage before a write.
+				if count > 0 {
+					out = append(out, name+" calls "+call+" outside the reference index")
+				}
+			}
+		}
 		for _, call := range []string{"mod.ParseTerrain(", "mod.ParseItems(", "mod.ParseCharacters(", "mod.ParseStrings("} {
 			if strings.Contains(src, call) {
 				out = append(out, name+" calls "+call+"; a page reads its kind through heldRows")
@@ -67,8 +78,9 @@ func TestModPagesReadAndWriteTheirKindThroughOneStep(t *testing.T) {
 func TestModPageSecondStepIsFound(t *testing.T) {
 	files := gameSources(t)
 	files["mapeditormoditems.go"] += "\nfunc x() { mod.ParseItems(\"\", \"\", nil, nil, \"\"); mod.WrittenKind(\"\") }\n"
+	files["mapeditormodextra.go"] = "mod.ParseDialogue(a,b); alm.TextsOf(b); modrt.ScriptNamesMission(a,b,n)"
 	got := strings.Join(heldRowFindings(files), "\n")
-	for _, want := range []string{"mapeditormoditems.go calls mod.ParseItems(", "mapeditormoditems.go calls mod.WrittenKind("} {
+	for _, want := range []string{"mapeditormodextra.go calls mod.ParseDialogue(", "mapeditormodextra.go calls alm.TextsOf(", "mapeditormodextra.go calls ScriptNamesMission(", "mapeditormoditems.go calls mod.ParseItems(", "mapeditormoditems.go calls mod.WrittenKind("} {
 		if !strings.Contains(got, want) {
 			t.Errorf("findings %q lack %q", got, want)
 		}

@@ -79,6 +79,15 @@ func TestModSpeakerOfAUnitNoRecordFitsTakesTheUnitWindowLook(t *testing.T) {
 	if got, _ := s.UnitSpeaker(speakerLady); got == id {
 		t.Fatal("the record still shows the unit after the undo")
 	}
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	s.workspace.Pages = map[string][]byte{"event01.txt": []byte("<part=1,npc=10000>Hello")}
+	s.workspace.Dialogues = map[string][]byte{"broken": []byte("[[")}
+	id, err = s.AddUnitSpeaker(speakerLady, "")
+	if err != nil || id == 10000 || !strings.Contains(s.SaveNote(), "broken.toml") {
+		t.Fatalf("unit speaker %d, warning %q, %v", id, s.SaveNote(), err)
+	}
 }
 
 // A second person a record fits is refused as not first on the list; the

@@ -53,7 +53,6 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/game/installtext.go#lineText.sectionKeys":                "deduplicates section keys inside a text payload",
 	"pkg/game/installtext.go#sectionSpan":                         "matches a section key inside a text payload",
 	"pkg/game/installtext.go#withTextSections":                    "lower-cases the key of a section put into a text payload",
-	"pkg/game/mapeditorgraphrefs.go#externalMissionReference":     "reads the activation command of a scenario",
 	"pkg/game/mapeditormodtexts.go#languageLabel":                 "shows a language code in capitals on the texts page",
 	"pkg/game/mapinspection.go#MapInspector.editorMaps":           "orders map titles of an inspection list",
 	"pkg/game/mapinspectionadd.go#mapInspectionEdits.AddRecord":   "error text",
@@ -111,6 +110,9 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/ui/picker.go#Picker.Find":                                "matches a typed search text",
 	"pkg/ui/save_dialog_headless.go#App.HeadlessSaveAction":       "matches an action token of a scenario script",
 	"pkg/ui/save_dialog_headless.go#App.HeadlessSaveEdit":         "matches a format token of a scenario script",
+
+	"pkg/game/mapeditormodrefsmissions.go#referenceFile.namesMission": "reads scenario activation commands",
+	"pkg/game/mapeditormodrefsmissions.go#otherJSON":                  "matches scenario field names as the decoder does",
 }
 
 // CaseFoldSite is one use of a standard case function.

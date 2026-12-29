@@ -6,10 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
-	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -107,9 +105,19 @@ func (at *fieldAt) setText(key string) error {
 // documentUse is the line of the places that give a register's folder (entry
 // 0) or add an entry.
 func (at *fieldAt) documentUse(register, entry int32) shown {
-	users := once(at, "users", func() map[[2]int32][]string { return at.s.documentUsers(at.s.workspace) })
-	if u := users[[2]int32{register, entry}]; len(u) > 0 {
-		return at.line(ui.NoteInfo, fmt.Sprintf(at.label(), strings.Join(u, "; ")))
+	users := once(at, "users", func() documentUsage { return at.s.references(at.s.workspace).documentUsers() })
+	var lines []string
+	if u := users.byID[[2]int32{register, entry}]; len(u) > 0 {
+		lines = append(lines, fmt.Sprintf(at.label(), strings.Join(u, "; ")))
+	}
+	if len(users.unread) > 0 {
+		for _, err := range users.unread {
+			lines = append(lines, at.x.inLanguage(err).Error())
+		}
+		return at.line(ui.NoteWarning, strings.Join(lines, "; "))
+	}
+	if len(lines) > 0 {
+		return at.line(ui.NoteInfo, lines[0])
 	}
 	return at.line(ui.NoteInfo, at.x.word("editor.documents.users.none"))
 }
@@ -178,57 +186,6 @@ func (x *MapInspector) modRegisterList(w *editorWorkspaceState) []mod.DocumentRe
 
 // documentFiles are the files a Documents page step writes.
 func documentFiles() []string { return append([]string{mod.DocumentsFile}, textFiles()...) }
-
-// documentUsers is where the open project gives each register's folder
-// (entry 0) and adds each entry: the triggers of the mod's maps and the
-// mission rows whose adjust gives them at the start. A place is named once.
-func (s *mapInspectionEdits) documentUsers(w *editorWorkspaceState) map[[2]int32][]string {
-	out := map[[2]int32][]string{}
-	x := s.inspector
-	if x.mod == nil || w == nil || w.Project == nil {
-		return out
-	}
-	add := func(at [2]int32, place string) {
-		if !slices.Contains(out[at], place) {
-			out[at] = append(out[at], place)
-		}
-	}
-	for _, one := range s.modMapScripts(w) {
-		if one.err != nil {
-			continue
-		}
-		at := one.rel
-		if name := s.warnedMission(one.rel); name != "" {
-			at = name + " (" + one.rel + ")"
-		}
-		for _, t := range one.script.Triggers {
-			for _, id := range t.Acts {
-				i := slices.IndexFunc(one.script.Actions, func(n alm.ScriptNode) bool { return n.ID == id })
-				if i < 0 {
-					continue
-				}
-				n := one.script.Actions[i]
-				place := fmt.Sprintf(x.word("editor.globals.use.trigger"), at, t.Name)
-				switch n.Opcode {
-				case scriptprofile.GiveFolderOp:
-					add([2]int32{int32(n.Value[1]), 0}, place)
-				case scriptprofile.AddEntryOp:
-					add([2]int32{int32(n.Value[0]), int32(n.Value[1])}, place)
-				}
-			}
-		}
-	}
-	for _, m := range w.Project.data().Missions.Missions {
-		for _, a := range m.Adjust {
-			for _, g := range a.Documents {
-				if register, entry, ok := mod.DocumentGift(g); ok {
-					add([2]int32{register, entry}, fmt.Sprintf(x.word("editor.documents.use.start"), m.Key, a.Character))
-				}
-			}
-		}
-	}
-	return out
-}
 
 // documentEntryID is the first entry id register r does not hold.
 func documentEntryID(r mod.DocumentRegister) int32 {

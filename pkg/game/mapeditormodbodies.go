@@ -686,9 +686,7 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 		rel, old := rels[0], *of(at.r)
 		*note = bodyOldSheetNote(at, of, rel)
 		*of(at.r) = rel
-		if err := dropSheets(at.k, unusedSheets(*at.list, old), *at.list, rel); err != nil {
-			return err
-		}
+		at.k.cleanAfter(bodiesAssets)
 		if !cur.Is256() || len(rels) != 1 || !namesFile(path.Dir(old), path.Dir(rel)) {
 			return nil
 		}
@@ -696,9 +694,7 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 			if !strings.HasPrefix(namefold.ModTree(b.Path), mod.AssetsFolder+"/"+bodiesAssets+"/") {
 				continue
 			}
-			if err := at.k.drop(b.Path); err != nil {
-				return err
-			}
+			at.k.cleanup.extra = append(at.k.cleanup.extra, b.Path)
 		}
 		return nil
 	})
@@ -739,47 +735,6 @@ func freeSheetDir(bodies []mod.BodySheet, name, dir, old string) string {
 	})
 }
 
-// unusedSheets are the pictures of old that no body of bodies names.
-func unusedSheets(bodies []mod.BodySheet, old ...string) []string {
-	var out []string
-	for _, p := range old {
-		if p != "" && !slices.ContainsFunc(bodies, func(b mod.BodySheet) bool { return namesFile(p, b.Heroes, b.HeroesLight) }) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// dropSheets drops unused body sheets and .256 outlines, except keep.
-func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string) error {
-	for _, p := range left {
-		if namesFile(p, keep) || !strings.HasPrefix(namefold.ModTree(p), mod.AssetsFolder+"/"+bodiesAssets+"/") {
-			continue
-		}
-		if err := k.drop(p); err != nil {
-			return err
-		}
-		if !mod.NamesSheet256(p) {
-			continue
-		}
-		dir := path.Dir(p)
-		if keep != "" && namesFile(dir, path.Dir(keep)) {
-			continue
-		}
-		usedDir := slices.ContainsFunc(bodies, func(b mod.BodySheet) bool {
-			return b.Is256() && namesFile(dir, path.Dir(b.Heroes), path.Dir(b.HeroesLight))
-		})
-		if !usedDir {
-			for _, b := range mod.BodySheetPicture.BesideNames(p) {
-				if err := k.drop(b.Path); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
-}
-
 // giveWeaponBody adds a weapon body for the weapon row the value names, drawn
 // as the game draws it until the modder chooses another body.
 func giveWeaponBody(at *pageAt) error {
@@ -814,11 +769,8 @@ func removeBody(at *bodyAt) error {
 	if len(users) > 0 {
 		return wordErr("editor.bodies.err.used", at.r.Name, strings.Join(users, ", "))
 	}
-	old := []string{at.r.Heroes, at.r.HeroesLight}
-	if err := removeRecord(at); err != nil {
-		return err
-	}
-	return dropSheets(at.k, unusedSheets(*at.list, old...), *at.list, "")
+	at.k.cleanAfter(bodiesAssets)
+	return removeRecord(at)
 }
 
 // renameBody names the body, and the weapons drawn with it follow.
