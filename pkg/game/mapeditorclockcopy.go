@@ -227,9 +227,13 @@ func (s *mapInspectionEdits) ClockCopyError() (said error) {
 	return said
 }
 
-// DropClockCopy removes the copy of work that is no longer unsaved.
+// DropClockCopy removes the copy of work that is no longer unsaved. A copy the
+// author was told of stays, and is written to its end first: the end of the
+// editor calls this, and the program ends after it.
 func (s *mapInspectionEdits) DropClockCopy() {
-	if x := s.inspector; !x.copies.promised {
+	x := s.inspector
+	x.awaitCopy()
+	if !x.copies.promised {
 		x.dropRecovery()
 	}
 }

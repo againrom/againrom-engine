@@ -71,6 +71,9 @@ func newTestPlayFixture(t *testing.T) *testPlayFixture {
 		t.Fatal(err)
 	}
 	f.x = &MapInspector{archives: &Archives{Root: root, Containers: containers}}
+	// A save may leave a recovery copy being written beside it: its writer ends
+	// before the temporary folders are removed.
+	t.Cleanup(f.x.leaveRecovery)
 	f.x.SetTestPlay(TestPlayHost{
 		Profile: func() (RuntimeProfile, error) {
 			return ResolveRuntimeProfile(filepath.Join(f.profile, "saves"), "", "", root)

@@ -75,6 +75,15 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	if record() == first {
 		t.Fatal("changed work is not written")
 	}
+	// The end of the editor waits for the writer of a copy the author was told of.
+	edit("Promised")
+	x.copies.promised = true
+	s.ClockCopy()
+	s.DropClockCopy()
+	if x.copies.done != nil {
+		t.Fatal("the end of the editor leaves the copy being written")
+	}
+	x.copies.promised = false
 
 	// The panic path, as the frame loop takes it.
 	edit("Third")

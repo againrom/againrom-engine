@@ -88,10 +88,22 @@ func (e *MapEditor) clockTick() {
 }
 
 // clockEnd removes the copy when the author ends the editor: what stays
-// unsaved then was closed without saving.
+// unsaved then was closed without saving. Every open map is asked, also a
+// format whose row does not offer the timed copy; with no map open, the mod
+// host is asked.
 func (e *MapEditor) clockEnd() {
-	edits, _ := e.recoveryEdits()
-	if h, ok := Seam[InspectionClockCopy](edits); ok {
+	for _, d := range e.openDocs() {
+		if d == nil {
+			continue
+		}
+		if h, ok := d.Edits.(InspectionClockCopy); ok {
+			h.DropClockCopy()
+		}
+	}
+	if e.doc != nil || e.modHost == nil {
+		return
+	}
+	if h, ok := e.modHost().(InspectionClockCopy); ok {
 		h.DropClockCopy()
 	}
 }

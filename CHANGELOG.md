@@ -130,6 +130,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Check Map now warns when a map starts a dialogue that has no file, for loose maps and mod missions alike.
 - [ROM1] Changing a building's script number now keeps its casting spells attached, and one Undo restores both.
 - [ROM2] Placing a ruined building from the Structures palette now works instead of refusing.
+- [BASE] Closing the map editor no longer cuts off a recovery copy it told you about while that copy is still being written.
 - [BASE] The mod check no longer says the game does not read a creature's outline sheet, colour tables and sounds or a body sheet's outline. "Move old paths" and a published mod now take them with the sheet.
 
 ## 0.182.0

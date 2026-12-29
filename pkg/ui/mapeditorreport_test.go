@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,7 +17,15 @@ type reportEdits struct {
 	refuse bool
 	saves  int
 	dirty  bool
+	drops  int
 }
+
+func (p *reportEdits) Offers(seam reflect.Type) bool {
+	return seam != reflect.TypeFor[InspectionClockCopy]()
+}
+func (p *reportEdits) ClockCopy()            {}
+func (p *reportEdits) ClockCopyError() error { return nil }
+func (p *reportEdits) DropClockCopy()        { p.drops++ }
 
 func (p *reportEdits) Dirty() bool                        { return p.dirty }
 func (p *reportEdits) CanUndo() bool                      { return false }

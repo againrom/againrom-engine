@@ -60,10 +60,20 @@ func TestEscapeWithNothingOpenKeepsTheEditorRunning(t *testing.T) {
 
 func TestCloseWithoutSavingTerminatesAndWritesNothing(t *testing.T) {
 	e, edits := leaveEditor(t, true)
+	hidden := &reportEdits{}
+	hiddenDoc := *e.doc
+	hiddenDoc.Source, hiddenDoc.Edits = "hidden.alm", hidden
+	e.openMaps = []*openMap{{doc: e.doc}, {doc: &hiddenDoc}}
 	_ = e.Key("close")
 	leaveButton(t, e, leaveGo)
 	if !e.ExitAsked() || e.Update() != ebiten.Termination {
 		t.Fatal("Close without saving did not close the editor")
+	}
+	if edits.drops != 1 {
+		t.Fatalf("the end of the editor dropped %d copies of the map shown, want 1", edits.drops)
+	}
+	if hidden.drops != 1 {
+		t.Fatalf("the end of the editor dropped %d copies of a tab not shown, want 1", hidden.drops)
 	}
 	if edits.saves != 0 || !e.Dirty() {
 		t.Fatalf("Close without saving wrote %d times, dirty %v", edits.saves, e.Dirty())
