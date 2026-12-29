@@ -411,6 +411,8 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	rule, _ := w.bookSpell(caster, uint32(c.Spell))
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging, castWindupTicks(caster), 0, false
 	c.installFlight()
+	// The cast installs its spell as the actor's selection, as a LOAD of it reads.
+	w.entities[i].AdmittedBookSpell = c.Spell
 	c.Retained = retained || c.Repeats
 	w.turnToCastAim(i, c.Target, c.AtCell, c.X, c.Y)
 	w.chargeBookCast(i, rule)

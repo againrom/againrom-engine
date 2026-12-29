@@ -68,3 +68,16 @@ func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World
 	}
 	return nil
 }
+
+// settleHeroTypes gives each hero of a loaded party the type word his SAVE
+// writes. An older SAVE of ours wrote the male fighter's word over any hero.
+func settleHeroTypes(ms *Mission) {
+	for _, binding := range ms.savedDocument.Actors {
+		if binding.Retired || binding.ObjectIndex == 0 || ms.savedDocument.Document.Objects[binding.ObjectIndex-1].Class != "Human" {
+			continue
+		}
+		if member, ok := originalPartyMember(ms, binding.EntityID); ok && member.PlayerCharacter && !member.Hired() {
+			ms.World.SetHeroType(binding.EntityID, member.ServerTypeID())
+		}
+	}
+}

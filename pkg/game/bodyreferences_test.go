@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"testing"
 
@@ -92,6 +93,11 @@ func TestABodyKeepsItsLoadedOrderWordsThroughSave(t *testing.T) {
 	if got := bodyRecordReferences(engine, &engine.Objects[0]); got != ([3]uint32{}) {
 		t.Fatalf("an engine-made body was written with words %x", got)
 	}
+	mustSetRaw(&engine.Objects[0], "U58", []byte{7, 0, 0, 0})
+	writeFrozenOrder(&engine.Objects[0], sim.HeldOrder{})
+	if phase, err := savedMotionRaw(&engine.Objects[0], "U58", 4); err != nil || !bytes.Equal(phase, make([]byte, 4)) {
+		t.Fatalf("a body that died in play keeps the phase %x of its life: %v", phase, err)
+	}
 
 	cold := bodyReferencesWorld(t)
 	reloaded := &SnapshotSAVDocument{Document: written, Actors: []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 2}, {EntityID: 2, ObjectIndex: 3}}}
@@ -100,6 +106,18 @@ func TestABodyKeepsItsLoadedOrderWordsThroughSave(t *testing.T) {
 	}
 	if got := bodyReferencesOf(t, cold, 2); got != want {
 		t.Fatalf("cold LOAD left the body References %x, want %x", got, want)
+	}
+
+	// The finished World of an engine save takes the same words, with the
+	// order phase the record froze.
+	mustSetRaw(&written.Objects[2], "U58", []byte{5, 0, 0, 0})
+	settled := bodyReferencesWorld(t)
+	if err := settleLoadedOrderWords(&Mission{World: settled, savedDocument: reloaded}); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := settled.Entity(2)
+	if frozen := (sim.HeldOrder{Kind: sim.HeldOrderFrozen, Phase: 5}); e.BodyReferences != want || e.HeldOrder != frozen {
+		t.Fatalf("the settled body holds words %x and order %+v, want %x and %+v", e.BodyReferences, e.HeldOrder, want, frozen)
 	}
 }
 
@@ -130,11 +148,16 @@ func TestABodyMadeInPlayKeepsItsWordsThroughSaveAndLoad(t *testing.T) {
 	if body.AdmittedBookSpell == 0 || body.BodyReferences != ([3]uint32{}) {
 		t.Fatalf("the body holds book spell %d and words %x", body.AdmittedBookSpell, body.BodyReferences)
 	}
+	// The held Spell is written into U64, which is no loaded word of the body.
+	w.SetHeldSpells(map[sim.EntityID]uint16{1: body.AdmittedBookSpell})
 	current := f
 	for cycle := range 2 {
 		raw, _, _ := saveCurrentEffect(t, current)
 		cold := openCurrentEffectSave(t, current, raw)
 		assertCurrentWorldEqual(t, w, cold.live.world, fmt.Sprintf("body made in play, cycle %d", cycle))
+		if held, words := cold.live.world.HeldSpells()[1], bodyReferencesOf(t, cold.live.world, 1); held != body.AdmittedBookSpell || words != ([3]uint32{}) {
+			t.Fatalf("cycle %d: the loaded body holds book Spell %d and words %x", cycle, held, words)
+		}
 		current = cold
 	}
 }

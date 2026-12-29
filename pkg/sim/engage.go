@@ -165,7 +165,11 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 		}
 		w.standForCreatureCast(i)
 		v := w.entities[vi]
-		return w.queueBookCast(bookCast{Caster: e.ID, Target: victim, Spell: uint16(id), X: v.X, Y: v.Y, Retained: true})
+		if !w.queueBookCast(bookCast{Caster: e.ID, Target: victim, Spell: uint16(id), X: v.X, Y: v.Y, Retained: true}) {
+			return false
+		}
+		w.entities[i].AdmittedBookSpell = uint16(id)
+		return true
 	}
 	return false
 }

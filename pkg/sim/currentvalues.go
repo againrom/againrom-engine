@@ -460,6 +460,7 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	e.SuppressRewards, e.Purse = v.SuppressRewards, v.Purse
 	e.Undying = v.Undying
 	e.CheatKilled = v.CheatKilled
+	e.endPendingFall()
 	if e.CheatKilled && (e.Alive() || e.Decay != DecayNone) {
 		return fmt.Errorf("sim: cheat kill mark disagrees with health or decay")
 	}

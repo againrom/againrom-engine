@@ -39,6 +39,24 @@ func HeroTypeID(mage, female bool) int32 {
 	return HumanTypeID + int32(herokind.Of(mage, female).Index())
 }
 
+// SetHeroType stores a hero's type word on the actor, and in the source and
+// load he was bound with. An absent actor, one that is no humanoid and a word
+// outside the hero types change nothing.
+func (w *World) SetHeroType(id EntityID, typeID int32) {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 || !w.entities[i].Humanoid || typeID < HeroTypeID(false, false) || typeID > HeroTypeID(true, true) {
+		return
+	}
+	e := &w.entities[i]
+	e.TypeID = typeID
+	if e.SourceBinding.Class != 0 {
+		e.SourceBinding.TypeID = uint16(typeID)
+	}
+	if e.ActorLoad.Source.Class != 0 {
+		e.ActorLoad.Source.TypeID = uint16(typeID)
+	}
+}
+
 // InPersistBand reports whether typeID is inside the band — whether an actor
 // carrying it survives a mission boundary under its owner.
 func InPersistBand(typeID int32) bool {

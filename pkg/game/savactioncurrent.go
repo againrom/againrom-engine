@@ -446,7 +446,6 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		a.Roster = append(a.Roster, captureCurrentParty(id, p))
 	}
 	slices.SortFunc(a.Roster, func(x, y currentPartyMember) int { return int(x.Entity) - int(y.Entity) })
-	a.AbsentStructureCells = absentStructureCells(doc, w)
 	groups, _, hasGroups := w.SavedGroups()
 	if err := captureCurrentPlayerIdentities(state, w, &a); err != nil {
 		return err
@@ -1311,7 +1310,6 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 			}
 		}
 	}
-	restoreAbsentStructureCells(ms.World, a.AbsentStructureCells)
 	live := map[sim.EntityID]bool{}
 	for _, e := range ms.World.Entities() {
 		live[e.ID] = true
@@ -1370,6 +1368,11 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err := ms.World.RestoreCurrentContinuation(a.Policy, a.Values, a.Actions, objects, terminalMotions...); err != nil {
 		return err
 	}
+	// The World's cell planes and the actors' final state are settled only now.
+	restoreAbsentStructureCells(ms.World, a.AbsentStructureCells)
+	if err := settleLoadedOrderWords(ms); err != nil {
+		return err
+	}
 	if err := ms.World.RestoreNativeActorBases(a.RemovedNativeBases); err != nil {
 		return err
 	}
@@ -1401,6 +1404,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err := restoreCurrentPartyMembers(ms, a, table); err != nil {
 		return err
 	}
+	settleHeroTypes(ms)
 	if a.Program == nil {
 		if err := restoreCurrentScriptProgram(ms, table, nil); err != nil {
 			return err

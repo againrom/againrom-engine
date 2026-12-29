@@ -79,8 +79,12 @@ func (w *World) RepairNativeSkillLevels(id EntityID, levels [skillSlots]int32) b
 }
 
 func (e *Entity) adjustSkillAttack(old, level int32) {
-	e.ToHit += skillToHitPerLevel * (level - old)
-	e.DamageBase += level/skillDamageDivisor - old/skillDamageDivisor
+	adjustSkillAttack(&e.ToHit, &e.DamageBase, old, level)
+}
+
+func adjustSkillAttack(toHit, damageBase *int32, old, level int32) {
+	*toHit += skillToHitPerLevel * (level - old)
+	*damageBase += level/skillDamageDivisor - old/skillDamageDivisor
 }
 
 // wornSkillBonus folds the class-selected skill family of the worn items;

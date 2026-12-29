@@ -75,12 +75,16 @@ func ApplyOriginalHuman(p *PartyMember, state data.HumanState) {
 	applyHumanLoad(p, state)
 }
 
+// originalHumanSpawn is what a source-backed Human is minted and shown with:
+// his stored values, with the levels, to-hit and damage base lifted by the
+// bonuses he wears as the mission's actor holds them (DIV-2217).
 func originalHumanSpawn(p PartyMember, t *Table) (data.Derived, int32, int32, bool) {
 	if p.Carry != nil && p.Carry.LiveLoad != nil && p.Carry.LiveLoad.Inventory.Source.Class == 2 {
 		s := p.Carry.LiveLoad
 		h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator)
 		h.Weight, h.Load, h.Capacity, h.Speed = s.Inventory.OwnWeight, s.Load, s.Capacity, uint16(s.Movement.RawSpeed)
 		d := h.Derived(MemberWeapon(p, t), int32(h.MoverSpeed))
+		s.Inventory.Source.LiftEffectiveSkills(t.rules(), &d.Skill, &d.Combat.ToHit, &d.Combat.DamageBase)
 		currentHumanWeaponSpell(&d, p, t)
 		if v := s.Inventory.Source; v.EquipmentRuntimePresent {
 			d.Combat.Reach, d.Combat.AttackChargeTime, d.Combat.AttackRelaxTime = int32(v.Reach), int32(v.AttackCharge), int32(v.AttackRelax)
@@ -93,6 +97,8 @@ func originalHumanSpawn(p PartyMember, t *Table) (data.Derived, int32, int32, bo
 		return data.Derived{}, 0, 0, false
 	}
 	d := h.Derived(MemberWeapon(p, t), int32(h.MoverSpeed))
+	source := HumanSourceActor(h, 2)
+	source.LiftEffectiveSkills(t.rules(), &d.Skill, &d.Combat.ToHit, &d.Combat.DamageBase)
 	currentHumanWeaponSpell(&d, p, t)
 	// A source-backed Human's modifier lives in its source record, not in a
 	// native SpeedModifier.

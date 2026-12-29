@@ -103,6 +103,11 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 		}
 	}
 	d.aim = areaAim{}
+	if row, ok := w.findSpell(uint32(d.Rule.ID)); ok && d.Rule.bookInstance {
+		// The book's own reach is spent at the cast and the record of a flight
+		// does not hold it, so the flight carries the row's, as a LOAD gives.
+		d.Rule.MaxRange = row.MaxRange
+	}
 	d.Rule.bookInstance, d.Rule.itemCast = false, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
 	if d.Payload == nil {

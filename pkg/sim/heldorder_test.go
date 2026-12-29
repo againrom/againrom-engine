@@ -39,6 +39,10 @@ func TestHeldOrdersSurviveBinaryAndLapseAsTheWorldAdvances(t *testing.T) {
 	if w.entities[0].HeldOrder != (HeldOrder{}) || w.entities[2].HeldOrder != frozen {
 		t.Fatal("an advancing World must end the body order and keep the frozen one", w.entities[0].HeldOrder, w.entities[2].HeldOrder)
 	}
+	w.entities[0].HeldOrder = HeldOrder{Kind: HeldOrderResidue, Complete: 1}
+	if err := w.ReplaceOrderResidues(nil); err != nil || w.entities[0].HeldOrder != (HeldOrder{}) || w.entities[2].HeldOrder != frozen {
+		t.Fatal("the replacement must drop the residue and keep the frozen order", err, w.entities[0].HeldOrder, w.entities[2].HeldOrder)
+	}
 	w.entities[2].HP = 5
 	if form, err := w.MarshalBinary(); err != nil || form[0] == heldOrderFormVersion {
 		t.Fatal("a living actor's frozen order must leave the byte form", err)

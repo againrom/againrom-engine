@@ -73,7 +73,8 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	repairEquipmentRecords(&doc, nil)
 	// A mod that changes no game state is not written into the mark.
 	marked := f.ModSet().Marked()
-	if marked.Empty() {
+	lifted := marked.Empty() && f.files().liftedSkillWords
+	if marked.Empty() && !lifted {
 		projectOriginalAttack(&doc)
 	}
 	if err := markDocumentForMods(&doc, marked, f.modContext().Items, s.markedPositions(f.Table), s.globals, s.registers, s.reports, s.locations, &s); err != nil {
@@ -87,7 +88,9 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	clampOriginalLevels(&doc)
+	if !lifted {
+		clampOriginalLevels(&doc)
+	}
 	if err := f.clampOriginalView(&doc); err != nil {
 		return nil, err
 	}

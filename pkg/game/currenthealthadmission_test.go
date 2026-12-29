@@ -36,12 +36,12 @@ func TestCurrentHealthAdmissionAnchorsAndBounds(t *testing.T) {
 		widths      []sim.ActorNumericResidue
 		want        currentAdmissionHealth
 	}{
-		{"current85", 65535, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{65535, 65536, 65535, 0}},
-		{"current82", 32768, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 32768, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{32768, 65536, 32768, 0}},
-		{"signedmax", 65535, 65535, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 2147483648}, {Field: 1, Wire: 65535, Lift: 2147418112}}, currentAdmissionHealth{2147483647, 2147483647, 65535, 65535}},
-		{"unsignedmaximum", 32767, 65535, nil, currentAdmissionHealth{32767, 65535, 32767, 65535}},
-		{"ordinaryhealthwins", 65534, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{-2, 65536, 65534, 0}},
-		{"ordinarymaximumwins", 65535, 300, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{65535, 300, 65535, 300}},
+		{"current85", 65535, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{65535, 65536, 65535, 0, false}},
+		{"current82", 32768, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 32768, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{32768, 65536, 32768, 0, false}},
+		{"signedmax", 65535, 65535, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 2147483648}, {Field: 1, Wire: 65535, Lift: 2147418112}}, currentAdmissionHealth{2147483647, 2147483647, 65535, 65535, false}},
+		{"unsignedmaximum", 32767, 65535, nil, currentAdmissionHealth{32767, 65535, 32767, 65535, false}},
+		{"ordinaryhealthwins", 65534, 0, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{-2, 65536, 65534, 0, false}},
+		{"ordinarymaximumwins", 65535, 300, []sim.ActorNumericResidue{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 1, Wire: 0, Lift: 65536}}, currentAdmissionHealth{65535, 300, 65535, 300, false}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := currentHealthAdmissionFixture(t, tc.hp, tc.maximum, tc.widths)

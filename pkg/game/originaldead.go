@@ -21,6 +21,17 @@ func bodyRecordReferences(doc *sav.DocumentData, record *sav.DocumentRecordData)
 	return references
 }
 
+// loadedBodyWords is bodyRecordReferences for a body that still stands in the
+// World. A U64 that names a Spell of its own book, with no item in U68, is the
+// book Spell it holds: importHeldSpells takes it and writeHeldSpells writes it.
+func loadedBodyWords(doc *sav.DocumentData, record *sav.DocumentRecordData) [3]uint32 {
+	references := bodyRecordReferences(doc, record)
+	if references[2] == 0 && savedSpellSlot(doc, record, references[1]) != 0 {
+		references[1] = 0
+	}
+	return references
+}
+
 // writeBodyReferences writes a body's order words from the World. A body the
 // World holds no loaded words for, one made in play, is written with
 // none: no order machine ran on it. A U68 identity no object of this
@@ -173,8 +184,8 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			}
 		}
 		if !currentBody && d.MapUnitID != 0 && !unbound[d.Identity] {
-			if object := deadRecordObject(state, origins, d); object != 0 {
-				bodyWords = append(bodyWords, recordBodyWords(&state.Document.Objects[object-1], id))
+			if object != 0 {
+				bodyWords = append(bodyWords, recordBodyWords(&items.Document.Objects[object-1], id))
 			}
 		}
 		var raise sim.DeadRaise

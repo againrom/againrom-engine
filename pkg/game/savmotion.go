@@ -25,12 +25,16 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 	// Resolve only exact, unique actor keys. Zero and unresolved keys remain
 	// explicit payload state; a map/unit/archive ordinal is not a replacement.
 	keys := savedActorKeysOf(state)
-	if keys.err != nil {
+	if keys.err != nil && !rowsOnly {
 		return keys.err
 	}
 	var motions []sim.SavedActorMotion
 	pursuitKeys := make(map[sim.EntityID]uint32)
-	for _, binding := range state.Actors {
+	movers := state.Actors
+	if rowsOnly {
+		movers = nil // the actors name the slots alone
+	}
+	for _, binding := range movers {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(doc.Objects) {
 			return fmt.Errorf("saved actor motion has an invalid original binding")
 		}

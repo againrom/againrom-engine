@@ -9,6 +9,7 @@ import (
 type currentAdmissionHealth struct {
 	HP, MaxHP         int32
 	WireHP, WireMaxHP uint16
+	PendingFall       bool // the marker of DIV-037
 }
 
 // Current HP words can look dead before their width operands are restored.
@@ -69,7 +70,7 @@ func currentAdmissionHealthByIdentity(state *SnapshotSAVDocument) (map[uint32]cu
 			if err != nil {
 				return nil, err
 			}
-			result[key] = currentAdmissionHealth{HP: health, MaxHP: maximumHealth, WireHP: uint16(hp), WireMaxHP: uint16(maximum)}
+			result[key] = currentAdmissionHealth{HP: health, MaxHP: maximumHealth, WireHP: uint16(hp), WireMaxHP: uint16(maximum), PendingFall: v.CheatKilled}
 		}
 	}
 	return result, nil

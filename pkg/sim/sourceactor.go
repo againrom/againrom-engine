@@ -86,10 +86,7 @@ func (e *Entity) setCurrentHealth(value int32) {
 		value = undyingHealthFloor
 	}
 	e.HP = value
-	if e.CheatKilled && e.Alive() {
-		// Raised before its fall began.
-		e.CheatKilled = false
-	}
+	e.endPendingFall()
 	if e.ActorLoad.Source.Class != 0 {
 		e.ActorLoad.Source.SetNumber(NumberHealth, value)
 	}
@@ -281,15 +278,15 @@ const (
 	skillDamageDivisor = 5
 )
 
-// liftEffectiveSkills raises the live skill levels of a source-backed Human
-// from the original domain to base plus bonus. The source block holds the
-// level the original writes: base plus bonus clamped to the training cap. A
-// slot whose stored level sits at that clamp and whose base plus bonus is
-// higher takes the higher level, and the active slot's to-hit and damage base
-// take the extra terms that level adds. The source block itself is not
-// touched, so a SAVE writes the original's bytes and the next LOAD lifts again.
-func (e *Entity) liftEffectiveSkills(r Rules) {
-	s := &e.ActorLoad.Source
+// LiftEffectiveSkills raises the live levels, to-hit and damage base of a
+// Human from the original domain to base plus bonus (DIV-2217). The source
+// block holds the level the original writes: base plus bonus clamped to the
+// training cap. A slot whose stored level sits at that clamp and whose base
+// plus bonus is higher takes the higher level, and the active slot's to-hit
+// and damage base take the extra terms that level adds. The source block
+// itself is not touched, so a SAVE writes the original's bytes and the next
+// LOAD lifts again. The town sheet and the mission's actor both ask here.
+func (s *SourceActor) LiftEffectiveSkills(r Rules, skill *[skillSlots]int32, toHit, damageBase *int32) {
 	if s.Class != 2 {
 		return
 	}
@@ -304,11 +301,15 @@ func (e *Entity) liftEffectiveSkills(r Rules) {
 		if effective <= stored {
 			continue
 		}
-		e.Skill[j] = effective
+		skill[j] = effective
 		if int(s.Attack[16]) == j {
-			e.adjustSkillAttack(stored, effective)
+			adjustSkillAttack(toHit, damageBase, stored, effective)
 		}
 	}
+}
+
+func (e *Entity) liftEffectiveSkills(r Rules) {
+	e.ActorLoad.Source.LiftEffectiveSkills(r, &e.Skill, &e.ToHit, &e.DamageBase)
 }
 
 // liftActiveSkillTerms adds to the to-hit and damage base of a source-backed
@@ -339,6 +340,7 @@ func (w *World) publishSourceDerived(i int, s SourceActor) {
 	// source basis. The legacy tag name predates source-backed producers.
 	w.entities[i].retireCurrentProfile()
 	w.publishSource(i, s)
+	w.entities[i].endPendingFall()
 }
 
 func (w *World) publishSource(i int, s SourceActor) {

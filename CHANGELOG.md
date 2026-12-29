@@ -24,6 +24,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [ROM2] After loading a save from the original game, heroes can put on and take off items with a custom price. When they die, they drop those items and their bodies decay.
 - [BASE] If a mod changes the skill limit, heroes from original saves now use that limit in town as well as in missions. Changing equipment updates the skill, chance to hit and damage on the character sheet.
+- [ROM2] After loading an original save that you saved again, a unit whose way is blocked keeps to its order. Before, it could turn on an enemy nearby.
+- [ROM2] In a save from the original game, strikes and area spells now find a large creature only on the cells it really holds. Before, that needed a save and another load.
+- [ROM2] A saved game keeps a skill that a worn item lifts above 100, as the original game writes it. Before, the save held 100.
+- [BASE] A mission saved at the very moment a unit is felled now loads again. Before, the game could refuse such a save.
+- [BASE] The character sheet in town shows the same skill, chance to hit and damage as in a mission when a worn item lifts a skill above the training limit. Before, the town showed the limit.
 - [BASE] In a network game with a mod that has a setting for each hero, a player can enter the running map again after someone who changed such a setting left. Before, the host's game let nobody in.
 - [ROM2] Hills and ruined buildings look different. Shift selects your buildings. The pack and selected hero carry through town. Each mission starts without the previous mission's messages. The shop and inn close the spell book. A spell short of mana gets two tries. Scrolls lose their sparkles. Bats and spiders show armor piercing. Pickup and gold messages are grey. Diplomacy reports shared sight, war and alliance in order.
 - [BASE] Press P to send selected heroes to different nearby sacks. They keep collecting until they find no more, and a new order takes just that hero out of the search.

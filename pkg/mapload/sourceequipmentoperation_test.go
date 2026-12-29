@@ -20,9 +20,11 @@ func TestSourceTownEquipmentUsesMissionRules(t *testing.T) {
 	for _, tc := range []struct {
 		limit      int32
 		base, want uint16
+		live       int32
 	}{
-		{150, 120, 122},
-		{60, 80, 60},
+		{150, 120, 122, 122},
+		{100, 100, 100, 102},
+		{60, 80, 60, 62},
 	} {
 		r, err := sim.NewRules(sim.RulesParams{SkillCap: tc.limit})
 		if err != nil {
@@ -42,6 +44,11 @@ func TestSourceTownEquipmentUsesMissionRules(t *testing.T) {
 				mission := SourceHumanState(e.SourceNow(), e.ActorLoad.Accumulator)
 				if mission.Attack.Skill[1] != tc.want || p.Hero.Skill[1] != int32(tc.want) || town.Attack != mission.Attack {
 					t.Fatalf("cap %d after %s: town attack %+v, mission %+v, want skill %d", tc.limit, action, town.Attack, mission.Attack, tc.want)
+				}
+				sheet, _, _ := PartyDisplayWithTable(p, table)
+				if c := sheet.Combat; e.Skill[1] != tc.live || sheet.Skill != e.Skill || c.ToHit != e.ToHit || c.DamageBase != e.DamageBase || c.DamageSpread != e.DamageSpread {
+					t.Fatalf("cap %d after %s: town sheet %v hit %d damage %d+%d, mission %v hit %d damage %d+%d, want level %d", tc.limit, action,
+						sheet.Skill, c.ToHit, c.DamageBase, c.DamageSpread, e.Skill, e.ToHit, e.DamageBase, e.DamageSpread, tc.live)
 				}
 				if int16(mission.Modifier.Speed) != modifier || town.Modifier.Speed != mission.Modifier.Speed || town.Speed != mission.Speed {
 					t.Fatalf("keep=%t after %s: town speed %d (%d), mission %d (%d), want modifier %d", keep, action, town.Speed, int16(town.Modifier.Speed), mission.Speed, int16(mission.Modifier.Speed), modifier)

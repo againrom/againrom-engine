@@ -77,9 +77,9 @@ func bindHeldWorldEffects(ms *Mission, table *mapload.Table, src entrySource, st
 		return nil, err
 	}
 	// A cloud binds to the cell rows the one motion importer reads. The held
-	// document gives it those rows and no actor, so the actors keep the motion
-	// the engine built them.
-	if err := importSavedActorMotions(ms, &SnapshotSAVDocument{Version: state.Version, Document: held.doc}, true); err != nil {
+	// document gives it those rows, each slot bound to the actor its key names,
+	// and the actors keep the motion the engine built them.
+	if err := importSavedActorMotions(ms, view, true); err != nil {
 		return nil, err
 	}
 	if err := bindOriginalWorldEffects(ms, table, src, view); err != nil {

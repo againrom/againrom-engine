@@ -166,6 +166,33 @@ func TestAKillOfAPlayersUnitsLeavesAWorldThatSaves(t *testing.T) {
 			t.Errorf("%s: after the kill HP %d, awaits its fall %v", name, e.HP, e.CheatKilled)
 		}
 	}
+	// A saved marker on a living unit is dropped by both readers.
+	w := cheatWorld(t)
+	w.entities[1].CheatKilled = true
+	form, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(form); err != nil || cold.entities[1].HP != 40 || cold.entities[1].CheatKilled {
+		t.Fatal("the byte form keeps the marker of a living unit", err)
+	}
+	e := Entity{HP: 40, MaxHP: 80}
+	values := e.Values()
+	values.CheatKilled = true
+	if err := e.restoreValues(values); err != nil || e.CheatKilled {
+		t.Fatal("the current values keep the marker of a living unit", err)
+	}
+	// A derive that raises the health ends the wait too.
+	w.entities[1].setCurrentHealth(-1)
+	w.entities[1].deferFall()
+	s := SourceActor{Class: 2}
+	s.SetNumber(NumberHealth, 5)
+	s.SetNumber(NumberHealthMax, 80)
+	w.publishSourceDerived(1, s)
+	if e := w.entities[1]; e.HP != 5 || e.CheatKilled {
+		t.Fatalf("after a derive HP %d, awaits its fall %v", e.HP, e.CheatKilled)
+	}
 }
 
 func TestCheatItemRefusesExpandedValuesAndCumulativeMergeAtomically(t *testing.T) {

@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // refusedMove is the jammed corridor with the walker under a Move to a cell
 // past the jam and the hostile ordered onto it: every walk the Move Group
@@ -184,5 +187,25 @@ func TestTheMoveSettersClearTheStandDown(t *testing.T) {
 	w.stopWalkOrder(i, false)
 	if w.refusedWalkArm(i) != walkArmPick {
 		t.Fatal("a stood-down Swarm 2 member does not take the pick")
+	}
+}
+
+// A member order built for a walker of a Move Group whose file names none has
+// state 1, so an import of its state word finds no refused walk (AI-648).
+func TestAMissingMoveOrderIsNoRefusedWalk(t *testing.T) {
+	w := refusedMove(t, 1)
+	i := indexOfEntity(w.entities, 1)
+	w.humanSlots[w.entities[i].Owner] = humanSlotHuman
+	w.savedGroups.Orders = slices.DeleteFunc(w.savedGroups.Orders, func(o SavedActorOrder) bool { return o.Entity == 1 })
+	built := w.constructMissingOrder(i)
+	if built == nil || built.State != 1 || built.stoodDown {
+		t.Fatalf("the built order is %+v, want state 1 and no refusal", built)
+	}
+	groups, orders, _ := w.SavedGroups()
+	if err := w.ImportOriginalGroups(groups, orders); err != nil {
+		t.Fatal(err)
+	}
+	if o := w.savedOrder(1); o == nil || o.State != 1 || o.stoodDown {
+		t.Fatalf("the imported order is %+v, want state 1 and no refusal", o)
 	}
 }

@@ -104,22 +104,23 @@ func TestSaveNewCampaignWritesEachHeroMintedType(t *testing.T) {
 	}
 }
 
-// A loaded party whose records carry a type that does not match each hero is
-// saved with each hero's own type; the hired man keeps the type he loaded with.
+// A loaded party whose records carry a type that does not match each hero
+// stands in the World and is saved with each hero's own type; the hired man
+// keeps the type he loaded with.
 func TestSaveWritesEachHeroTypeFromTheHeroNotTheLoadedRecord(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	party, want := heroTypeParty(f)
 	heroTypeOpen(t, f, func() error { return f.App("hero type").OpenMission(f.MissionOpenerWith(10, party)) })
 	doc, _ := heroTypeSave(t, f)
 	wrong := []uint32{0x21, 0x21, 0x21, 0x21, 9}
+	want[4] = wrong[4]
 	back := heroTypeLoad(t, f, doc, wrong)
 	for i, id := range back.live.mission.state.Start.IDs {
-		if e, _ := back.live.world.Entity(id); uint32(e.TypeID) != wrong[i] {
-			t.Fatalf("fixture: member %d loaded with World type %d, want the record's %d", i, e.TypeID, wrong[i])
+		if e, _ := back.live.world.Entity(id); uint32(e.TypeID) != want[i] {
+			t.Fatalf("member %d loaded with World type %d, want %d", i, e.TypeID, want[i])
 		}
 	}
 	_, got := heroTypeSave(t, back)
-	want[4] = wrong[4]
 	for i := range got {
 		if got[i] != want[i] {
 			t.Errorf("member %d %s: T0E %d, want %d", i, party[i].Name, got[i], want[i])

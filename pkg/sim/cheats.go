@@ -100,6 +100,14 @@ func (e *Entity) deferFall() {
 	e.CheatKilled = e.HealthOnly()
 }
 
+// endPendingFall takes the pending fall marker off a unit that lives again
+// before its fall began, and off one an older save marks so.
+func (e *Entity) endPendingFall() {
+	if e.CheatKilled && e.Alive() && e.Decay == DecayNone {
+		e.CheatKilled = false
+	}
+}
+
 // cheatKillIndex is the cheat kill's one store-only builder: it stores the
 // health word -50 without the immediate fallen, action and defence
 // transition, and marks the unit for the actor pass.

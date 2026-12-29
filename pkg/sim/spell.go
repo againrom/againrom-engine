@@ -2242,6 +2242,7 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 			// In reach, a retained order waits for mana (MAGIC-340, AI-554).
 			w.standForCreatureCast(ci)
 			c.Phase, c.Progress, c.Complete = bookPending, 0, false
+			w.entities[ci].AdmittedBookSpell = c.Spell
 			if w.walksToCast(w.entities[ci]) {
 				w.waitForMana(ci, c)
 			}

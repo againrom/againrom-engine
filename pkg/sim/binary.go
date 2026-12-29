@@ -2924,6 +2924,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 			return fmt.Errorf("sim: entity record %d: always-hits byte is %d, want bits 0, 1 and 2 only", i, data[o+82])
 		}
 		e.AlwaysHits, e.Undying, e.CheatKilled = data[o+82]&1 != 0, data[o+82]&entityUndyingBit != 0, data[o+82]&entityCheatKilledBit != 0
+		e.endPendingFall()
 		if e.CheatKilled && (e.Alive() || e.Decay != DecayNone) {
 			return fmt.Errorf("sim: entity record %d: cheat kill mark on a unit at %d/%d at decay stage %d, want the HP-only state",
 				i, e.HP, e.MaxHP, e.Decay)

@@ -73,9 +73,8 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			if !recorded[e.ID] {
 				writeBodyReferences(state.Document, r, e.BodyReferences)
 			}
-			if frozen := e.HeldOrder; frozen.Kind == sim.HeldOrderFrozen {
-				mustSetRaw(r, "U58", binary.LittleEndian.AppendUint32(nil, frozen.Phase))
-				savedObjectSetValue(r, "U136", frozen.Complete)
+			if !recorded[e.ID] || e.HeldOrder.Kind == sim.HeldOrderFrozen {
+				writeFrozenOrder(r, e.HeldOrder)
 			}
 			continue
 		}
@@ -507,7 +506,7 @@ func importBoundActorActions(ms *Mission, state *SnapshotSAVDocument, keys *save
 	var bodies []sim.BodyReferenceRecord
 	for _, b := range state.Actors {
 		if e, ok := byIDForTargeting[b.EntityID]; ok && !e.Alive() && !e.Dying() && !e.HealthOnly() && !recorded[b.EntityID] {
-			bodies = append(bodies, sim.BodyReferenceRecord{ID: b.EntityID, References: bodyRecordReferences(state.Document, &state.Document.Objects[b.ObjectIndex-1])})
+			bodies = append(bodies, sim.BodyReferenceRecord{ID: b.EntityID, References: loadedBodyWords(state.Document, &state.Document.Objects[b.ObjectIndex-1])})
 		}
 	}
 	return ms.World.RestoreBodyReferences(bodies)
@@ -606,6 +605,69 @@ func originalAttackCycle(phase, complete, action uint32, progress byte, countdow
 		return sim.AttackReady, int32(countdown), true
 	}
 	return sim.AttackReady, int32(countdown), false
+}
+
+// writeFrozenOrder writes a body's order phase and completion from the World.
+// A body that holds no frozen order is written with none, whatever its record
+// held while it lived.
+func writeFrozenOrder(r *sav.DocumentRecordData, o sim.HeldOrder) {
+	if o.Kind != sim.HeldOrderFrozen {
+		o = sim.HeldOrder{}
+	}
+	mustSetRaw(r, "U58", binary.LittleEndian.AppendUint32(nil, o.Phase))
+	savedObjectSetValue(r, "U136", o.Complete)
+}
+
+// settleLoadedOrderWords reads the order words of the bodies and the idle
+// actors of an engine save again on the finished World. The first import meets
+// a current actor before its decay stage, attack and cast wait are restored,
+// so it takes a body for a dying actor and misses what an attack leaves over.
+func settleLoadedOrderWords(ms *Mission) error {
+	state, w := ms.savedDocument, ms.World
+	byID, recorded := map[sim.EntityID]sim.Entity{}, map[sim.EntityID]bool{}
+	for _, e := range w.Entities() {
+		byID[e.ID] = e
+	}
+	for _, d := range w.OriginalDeadActors() {
+		recorded[d.ID] = true
+	}
+	held := map[sim.EntityID]sim.HeldOrder{}
+	var bodies []sim.BodyReferenceRecord
+	for _, b := range state.Actors {
+		e, ok := byID[b.EntityID]
+		if b.Retired || !ok {
+			continue
+		}
+		if e.HeldOrder.Kind == sim.HeldOrderBody {
+			held[e.ID] = e.HeldOrder
+		}
+		if e.Alive() || e.Dying() || e.HealthOnly() || recorded[e.ID] {
+			continue
+		}
+		r := &state.Document.Objects[b.ObjectIndex-1]
+		phase, err := savedMotionRaw(r, "U58", 4)
+		if err != nil {
+			return err
+		}
+		o := sim.HeldOrder{Kind: sim.HeldOrderFrozen, Phase: binary.LittleEndian.Uint32(phase)}
+		if o.Complete, _ = savedStructureValue(r, "U136"); o.Phase != 0 || o.Complete != 0 {
+			held[e.ID] = o
+		}
+		bodies = append(bodies, sim.BodyReferenceRecord{ID: e.ID, References: loadedBodyWords(state.Document, r)})
+	}
+	if err := holdOrderResidues(state, w, held); err != nil {
+		return err
+	}
+	var rows []sim.HeldOrderRecord
+	for _, e := range w.Entities() {
+		if o, ok := held[e.ID]; ok && o.Kind != sim.HeldOrderBody {
+			rows = append(rows, sim.HeldOrderRecord{ID: e.ID, Order: o})
+		}
+	}
+	if err := w.ReplaceOrderResidues(rows); err != nil {
+		return err
+	}
+	return w.RestoreBodyReferences(bodies)
 }
 
 // holdOrderResidues keeps the completion and countdown bytes of a living

@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -41,6 +42,49 @@ func TestCurrentDyingAdmissionKeepsOrdinaryTimer(t *testing.T) {
 		if err := ms.World.ImportOriginalDyingActors([]sim.OriginalDyingActor{{ID: 0, HP: -8, Timer: 7}}); err != nil {
 			t.Fatal("ordinary cleanup no longer accepts its construction tuple", current, err)
 		}
+	}
+	// A struck unit keeps its pending fall when LOAD numbers the units anew: the
+	// file calls it 0 and its healthy neighbour 1, the registry the reverse.
+	struck := &poolFixtureActor{mapID: 91, cell: 0x100f, hp: 65535, maxHP: 31}
+	healthy := &poolFixtureActor{mapID: 92, cell: 0x1012, hp: 31, maxHP: 31}
+	file, err := sav.Open(savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{struck, healthy}}}}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := file.ActorGraph()
+	if err != nil || len(graph.Actors) != 2 || !graph.Actors[0].Struck() {
+		t.Fatal("struck fixture", graph, err)
+	}
+	registry := &originalActorRegistry{groups: graph.Groups, sources: graph.Actors, byOff: map[int]int{}}
+	doc := &sav.DocumentData{}
+	actions := currentActionData{Version: 1, Values: map[sim.EntityID]sim.ActorValues{0: {CheatKilled: true}, 1: {}}}
+	for i, a := range graph.Actors {
+		a.CurrentEntity = true
+		registry.byOff[a.Off] = i
+		registry.actors = append(registry.actors, originalActorBinding{Source: a, ID: sim.EntityID(1 - i)})
+		doc.Objects = append(doc.Objects, sav.DocumentRecordData{Class: "Unit", Values: []sav.DocumentValueData{
+			{Name: "Identity", Value: a.Identity}, {Name: "Health", Value: uint32(uint16(a.HP))}, {Name: "HealthMax", Value: 31}}})
+		actions.Bindings = append(actions.Bindings, currentActionBinding{ID: sim.EntityID(i), Object: archiveIndex(i + 1)})
+		actions.Actions.Actors = append(actions.Actions.Actors, sim.ActorContinuation{Entity: sim.EntityID(i)})
+	}
+	leaf, err := json.Marshal(actions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sav.SetNativeActions(&doc.State, leaf); err != nil {
+		t.Fatal(err)
+	}
+	world, err := sim.NewWorld(1, sim.Bounds{Width: 32, Height: 32}, sim.ModeCanonical, nil,
+		[]sim.Entity{{ID: 0, X: 0x12, Y: 0x10, HP: 31, MaxHP: 31}, {ID: 1, X: 0x0f, Y: 0x10, HP: 31, MaxHP: 31}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := &Mission{World: world, Start: mapload.Start{Roster: map[sim.EntityID]mapload.PartyMember{}}}
+	if err := admitOriginalActorRegistry(ms, registry, actorRegistryTable(), &SnapshotSAVDocument{Document: doc}); err != nil {
+		t.Fatal("struck admission", err)
+	}
+	if e := ms.World.Entities(); e[0].HP != 31 || e[0].CheatKilled || e[1].HP != -1 || e[1].Decay != sim.DecayNone || !e[1].HealthOnly() {
+		t.Fatalf("the pending fall left its unit: healthy %d %v, struck %d stage %d %v", e[0].HP, e[0].CheatKilled, e[1].HP, e[1].Decay, e[1].CheatKilled)
 	}
 }
 

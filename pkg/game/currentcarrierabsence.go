@@ -163,6 +163,8 @@ func finalizeCurrentCarrierAbsence(doc *sav.DocumentData, worldBytes []byte) err
 	a.AbsentCellSacks = nil
 	a.AbsentBlocks = nil
 	a.AbsentMotionCells = nil
+	// Every cell the document gives a record is there by now, a cloud's too.
+	a.AbsentStructureCells = absentStructureCells(doc, &world)
 	if motionPresent {
 		present := make(map[uint16]bool, len(motionBlocks))
 		for _, row := range motionBlocks {

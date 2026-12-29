@@ -101,6 +101,9 @@ type gameFiles struct {
 	// owner's word (DIV-2167).
 	missionAutosaveLabel func(w ui.Words, mission int) string
 	boundedSaveView      bool
+	// liftedSkillWords: the game's Human record holds a skill level above 100,
+	// base cut at 100 plus the worn bonus (R2-ENGINE-3053, R2-ENGINE-3113).
+	liftedSkillWords bool
 	// newTownView is the view a town save holds when no map has set one: its
 	// lower bound (R2-ENGINE-667). The first game's town files hold none.
 	newTownView int32
@@ -299,6 +302,7 @@ var firstGameFiles = gameFiles{
 	shadowsByMap:         false,
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true, ClearMessagesOnEntry: false},
 	boundedSaveView:      true,
+	liftedSkillWords:     false,
 	newTownView:          0,
 	multiplayerMaps:      MultiplayerMapRule{},
 	numberedPlayers:      false,
@@ -521,6 +525,7 @@ var secondGameFiles = gameFiles{
 	// The first game's columns, which the second game leaves at their zero.
 	heroLabelSpeakers: nil,
 	boundedSaveView:   false,
+	liftedSkillWords:  true,
 	newTownView:       8,
 	projectileCounter: false,
 	loadedTavernStock: false,

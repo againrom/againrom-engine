@@ -84,7 +84,13 @@ func (w *World) constructMissingOrder(i int) *SavedActorOrder {
 	if o := w.savedOrder(e.ID); o != nil || e.Owner == 0 {
 		return o
 	}
-	w.savedGroups.Orders = append(w.savedGroups.Orders, constructedOrder(e, w.constructedState(e)))
+	state := w.constructedState(e)
+	// The Move and Swarm setters store state 1 (AI-648, R2-ENGINE-2310). At
+	// 0xc a LOAD would read the walk as one a refusal has stood down.
+	if e.Alive() && state == uint32(actorStateAcquire) && w.walksAtStateOne(i) {
+		state = 1
+	}
+	w.savedGroups.Orders = append(w.savedGroups.Orders, constructedOrder(e, state))
 	return &w.savedGroups.Orders[len(w.savedGroups.Orders)-1]
 }
 

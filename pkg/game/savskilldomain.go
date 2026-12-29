@@ -7,8 +7,8 @@ import (
 	"againrom/pkg/rules"
 )
 
-// The attack block of a Human record is a field the original writes in its own
-// domain: skill levels 1 to 5 clamped to the original cap, and a to-hit and
+// The attack block of a first-game Human record is a field the original writes
+// in its own domain: skill levels 1 to 5 clamped to the original cap, and a to-hit and
 // damage base that carry the active skill's terms at that clamped level. The
 // engine's live levels can sit above the cap (a worn bonus lifts base plus
 // bonus above 100), and the live to-hit and damage base carry the extra terms.

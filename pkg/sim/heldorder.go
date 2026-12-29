@@ -77,6 +77,24 @@ func (w *World) RestoreHeldOrders(rows []HeldOrderRecord) error {
 	return nil
 }
 
+// ReplaceOrderResidues drops every held order residue and sets rows, each a
+// residue or a frozen order. It changes nothing on refusal.
+func (w *World) ReplaceOrderResidues(rows []HeldOrderRecord) error {
+	next := *w
+	next.entities = make([]Entity, len(w.entities))
+	copy(next.entities, w.entities)
+	for i := range next.entities {
+		if e := &next.entities[i]; e.HeldOrder.Kind == HeldOrderResidue {
+			e.HeldOrder = HeldOrder{}
+		}
+	}
+	if err := next.RestoreHeldOrders(rows); err != nil {
+		return err
+	}
+	w.entities = next.entities
+	return nil
+}
+
 // releaseHeldOrders ends every held order the advancing World now runs: a
 // body order at once, a frozen order when its actor lives again, a residue
 // when its actor is no longer idle.

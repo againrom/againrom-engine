@@ -113,6 +113,9 @@ func TestACreatureCastOutOfRangeWalksAndStaysArmedUntilInRange(t *testing.T) {
 		Step(w, nil)
 		if k, ok := w.bookCastIndex(1); ok && w.bookCasts[k].Phase == bookCharging {
 			cast = true
+			if got := creatureEntity(w).AdmittedBookSpell; got != w.bookCasts[k].Spell {
+				t.Errorf("the cast begun after the walk selects spell %d, want %d", got, w.bookCasts[k].Spell)
+			}
 			break
 		}
 	}
