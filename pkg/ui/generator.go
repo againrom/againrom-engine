@@ -245,20 +245,48 @@ type GeneratorPreCreate struct {
 	Background GeneratorArt       `json:"background"`
 	Mask       GeneratorMask      `json:"mask"`
 	Name       GeneratorNameField `json:"name"`
-	// Clan is the optional second field under the name; nil keeps
-	// the first game's single-field page.
-	Clan      *GeneratorNameField `json:"clan"`
-	Heroes    []GeneratorHero     `json:"heroes"`
-	HeroOrder []int               `json:"hero-order"`
-	HeroSound string              `json:"hero-sound"`
-	Levels    []GeneratorLevel    `json:"levels"`
-	Back      GeneratorButton     `json:"back"`
-	Forward   GeneratorButton     `json:"forward"`
-	Sparkle   *GeneratorSparkle   `json:"sparkle"`
-	Loops     []GeneratorLoop     `json:"loops"`
-	Focus     []string            `json:"focus"`
-	Keys      GeneratorKeys       `json:"keys"`
-	Cite      []string            `json:"cite"`
+	// Outside is the text fields of a character made outside the campaign;
+	// nil keeps the campaign's single name field in every mode.
+	Outside   *GeneratorOutsideFields `json:"outside-campaign"`
+	Heroes    []GeneratorHero         `json:"heroes"`
+	HeroOrder []int                   `json:"hero-order"`
+	HeroSound string                  `json:"hero-sound"`
+	Levels    []GeneratorLevel        `json:"levels"`
+	Back      GeneratorButton         `json:"back"`
+	Forward   GeneratorButton         `json:"forward"`
+	Sparkle   *GeneratorSparkle       `json:"sparkle"`
+	Loops     []GeneratorLoop         `json:"loops"`
+	Focus     []string                `json:"focus"`
+	Keys      GeneratorKeys           `json:"keys"`
+	Cite      []string                `json:"cite"`
+}
+
+// GeneratorOutsideFields moves the name field and adds the clan field under
+// it.
+type GeneratorOutsideFields struct {
+	Name GeneratorFieldPlace `json:"name"`
+	Clan *GeneratorNameField `json:"clan"`
+	Cite []string            `json:"cite"`
+}
+
+// GeneratorFieldPlace is where a field, its text and its label stand.
+type GeneratorFieldPlace struct {
+	Rect     GeneratorRect  `json:"rect"`
+	TextAt   GeneratorPoint `json:"text-at"`
+	PromptAt GeneratorPoint `json:"prompt-at"`
+	Cite     []string       `json:"cite"`
+}
+
+// Fields are the page's text fields in one mode: the name field, and the clan
+// field where the mode has one.
+func (p *GeneratorPreCreate) Fields(outside bool) (GeneratorNameField, *GeneratorNameField) {
+	name := p.Name
+	if !outside || p.Outside == nil {
+		return name, nil
+	}
+	at := p.Outside.Name
+	name.Rect, name.TextAt, name.Prompt.At = at.Rect, at.TextAt, at.PromptAt
+	return name, p.Outside.Clan
 }
 
 // GeneratorPane is one detail-page picture drawn into a rectangle.
@@ -656,7 +684,7 @@ func (d *GeneratorDescription) validate() error {
 	if !oneOf(p.Name.Prompt.Align, "left", "right") {
 		return fmt.Errorf("prompt alignment %q", p.Name.Prompt.Align)
 	}
-	if c := p.Clan; c != nil {
+	if _, c := p.Fields(true); c != nil {
 		if !oneOf(c.Prompt.Align, "left", "right") {
 			return fmt.Errorf("clan prompt alignment %q", c.Prompt.Align)
 		}

@@ -160,7 +160,8 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 			setup.Name = ""
 		}
 		setup.PreCreate = &ui.ChargenPreCreate{Prompt: a.Prompt, ClanPrompt: a.ClanPrompt, Back: a.Back, Art: a.Presentation,
-			HeroNames: a.HeroNames, Unnamed: name.Unnamed, EnterName: a.EnterName}
+			HeroNames: a.HeroNames, Unnamed: name.Unnamed, EnterName: a.EnterName,
+			OutsideCampaign: start == generatorStartCharacter}
 		setup.ClanSeparator = ui.ClanSeparator
 		setup.EncodeName = func(r rune) (byte, bool) { return textinput.EncodeRune(r, a.Selector) }
 		setup.Detailed = &ui.ChargenDetailed{Back: a.Back, Reset: a.Reset, Play: a.Play,

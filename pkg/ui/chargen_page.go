@@ -210,17 +210,19 @@ func (c *Chargen) drawLevels(dst *image.RGBA, hover chargenControl) {
 
 // preControlRegion is a pre-create control's own rectangle: the name field,
 // and the regions that clip Back's and Forward's art.
-func preControlRegion(l *GeneratorDescription, id chargenControl) image.Rectangle {
+func preControlRegion(c *Chargen, id chargenControl) image.Rectangle {
+	l := c.layout()
 	if l == nil {
 		return image.Rectangle{}
 	}
 	p := &l.PreCreate
+	name, clan := c.preFields()
 	switch id {
 	case chargenName:
-		return p.Name.Rect.Rectangle()
+		return name.Rect.Rectangle()
 	case chargenClan:
-		if p.Clan != nil {
-			return p.Clan.Rect.Rectangle()
+		if clan != nil {
+			return clan.Rect.Rectangle()
 		}
 	case chargenBack:
 		if p.Back.Region != nil {
@@ -438,10 +440,10 @@ func preControlLayout(c *Chargen) controlLayout {
 			}
 		case id == chargenForward:
 			if p.Forward != nil {
-				r = p.Forward.Bounds().Add(l.PreCreate.Forward.Art.At.Pt()).Intersect(preControlRegion(l, id))
+				r = p.Forward.Bounds().Add(l.PreCreate.Forward.Art.At.Pt()).Intersect(preControlRegion(c, id))
 			}
 		default:
-			r = preControlRegion(l, id)
+			r = preControlRegion(c, id)
 		}
 		rows = append(rows, controlRow{id: int(id), rect: r, Disabled: levels && locked})
 	}
@@ -651,9 +653,10 @@ func (c *Chargen) drawPreCreatePage(dst *image.RGBA, hover, pressed chargenContr
 				put(dst, edit.Shown(value), at.X, at.Y, field.Ink.RGBA())
 			})
 		}
-		drawField(&pre.Name.Prompt, c.setup.PreCreate.Prompt, &pre.Name, c.NameText(), !focused)
-		if pre.Clan != nil {
-			drawField(&pre.Clan.Prompt, c.setup.PreCreate.ClanPrompt, pre.Clan, c.ClanText(), focused)
+		name, clan := c.preFields()
+		drawField(&name.Prompt, c.setup.PreCreate.Prompt, &name, c.NameText(), !focused)
+		if clan != nil {
+			drawField(&clan.Prompt, c.setup.PreCreate.ClanPrompt, clan, c.ClanText(), focused)
 		}
 	}
 	c.paintSparkle(dst)

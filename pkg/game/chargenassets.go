@@ -309,8 +309,8 @@ func LoadChargenAssets(src terrain.EntrySource, l *ui.GeneratorDescription, game
 	if a.Prompt, err = get(pre.Name.Prompt.Slot); err != nil {
 		return nil, err
 	}
-	if pre.Clan != nil {
-		if a.ClanPrompt, err = get(pre.Clan.Prompt.Slot); err != nil {
+	if _, clan := pre.Fields(true); clan != nil {
+		if a.ClanPrompt, err = get(clan.Prompt.Slot); err != nil {
 			return nil, err
 		}
 	}

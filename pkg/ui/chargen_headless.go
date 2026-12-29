@@ -58,6 +58,7 @@ func (a *App) HeadlessSceneNow() time.Time {
 // index this package hands it and never by a coordinate.
 const (
 	ChargenControlName       = "name"
+	ChargenControlClan       = "clan"
 	ChargenControlPicture    = "picture"
 	ChargenControlDifficulty = "difficulty"
 	ChargenControlBack       = "back"
@@ -168,8 +169,8 @@ func (a *App) HeadlessChargenState() (HeadlessChargen, bool) {
 	return state, true
 }
 
-// preCreateControls lists the pre-create page: the name field, the hero
-// pictures, Back, Forward and the difficulty pictures, each with its focus
+// preCreateControls lists the pre-create page: the name field, the clan
+// field where the page has one, the hero pictures, Back, Forward and the difficulty pictures, each with its focus
 // position, -1 when the page's focus does not reach it.
 //
 // A PICTURE'S LABEL COMES FROM heroParts, the same helper Forward itself
@@ -177,6 +178,9 @@ func (a *App) HeadlessChargenState() (HeadlessChargen, bool) {
 // model commits on Forward are one statement read twice.
 func (c *Chargen) preCreateControls() []HeadlessChargenControl {
 	out := []HeadlessChargenControl{{Focus: c.focusIndex(chargenName), Kind: ChargenControlName, Label: c.name}}
+	if c.hasClan() {
+		out = append(out, HeadlessChargenControl{Focus: c.focusIndex(chargenClan), Kind: ChargenControlClan, Label: c.clan})
+	}
 	for p := 0; p < generatorHeroes; p++ {
 		sex, class := c.heroParts(p)
 		out = append(out, HeadlessChargenControl{

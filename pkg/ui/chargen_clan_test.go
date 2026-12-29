@@ -20,7 +20,7 @@ func testSecondGenerator(t *testing.T) *GeneratorDescription {
 	return d
 }
 
-// The second game's New Character asks Name and Clan; Enter in Name moves to
+// Outside the campaign the second game's New Character asks Name and Clan; Enter in Name moves to
 // Clan, Enter in Clan continues, and the result stores Name|Clan. A typed
 // vertical bar is refused in either field, and the first game has no clan field.
 func TestChargenClanFieldTypesAndJoinsTheName(t *testing.T) {
@@ -28,7 +28,8 @@ func TestChargenClanFieldTypesAndJoinsTheName(t *testing.T) {
 	setup := ChargenSetup{
 		Name: "Ann",
 		PreCreate: &ChargenPreCreate{Prompt: "Name:", ClanPrompt: "Clan:",
-			Art: &ChargenPresentation{Layout: layout}},
+			Art:             &ChargenPresentation{Layout: layout},
+			OutsideCampaign: true},
 		ClanSeparator: "|",
 		EncodeName:    func(r rune) (byte, bool) { return byte(r), r >= 0x20 && r < 0x7f },
 		Choices: []ChargenChoice{
@@ -82,7 +83,11 @@ func TestChargenClanFieldTypesAndJoinsTheName(t *testing.T) {
 	if !ok || res.Name != "Ann|Clan" {
 		t.Fatalf("result %+v, %v; want Ann|Clan", res, ok)
 	}
-	if testGenerator().PreCreate.Clan != nil || NewChargen(ChargenSetup{PreCreate: &ChargenPreCreate{Art: &ChargenPresentation{Layout: testGenerator()}}}).hasClan() {
+	// A return from the sheet keeps the clan line (R2-ENGINE-6552).
+	if !c.Back() || c.ClanText() != "Clan" {
+		t.Fatalf("after Back the clan is %q, want Clan", c.ClanText())
+	}
+	if NewChargen(ChargenSetup{PreCreate: &ChargenPreCreate{Art: &ChargenPresentation{Layout: testGenerator()}, OutsideCampaign: true}}).hasClan() {
 		t.Fatal("the first game's layout has a clan field")
 	}
 }

@@ -161,6 +161,9 @@ type ChargenPreCreate struct {
 	Unnamed   string
 	// EnterName is the text the page's enter writes over a default text.
 	EnterName string
+	// OutsideCampaign selects the text fields of a character made outside
+	// the campaign.
+	OutsideCampaign bool
 }
 
 // ChargenDetailed is the source wording and hover text for the detailed page.
@@ -744,20 +747,30 @@ func (c *Chargen) nameCap() int {
 	return int(^uint(0) >> 1)
 }
 
-// hasClan reports a layout whose pre-create page has the clan field.
-func (c *Chargen) hasClan() bool {
+// preFields are the pre-create text fields of the model's mode; the zero
+// values without a description.
+func (c *Chargen) preFields() (GeneratorNameField, *GeneratorNameField) {
 	l := c.layout()
-	return l != nil && l.PreCreate.Clan != nil
+	if l == nil {
+		return GeneratorNameField{}, nil
+	}
+	return l.PreCreate.Fields(c.setup.PreCreate.OutsideCampaign)
+}
+
+// hasClan reports a pre-create page with the clan field.
+func (c *Chargen) hasClan() bool {
+	_, clan := c.preFields()
+	return clan != nil
 }
 
 // clanCap is the clan field's byte cap: the layout's own cap, and the bytes
 // left of the character file's name after name, a vertical bar and the clan.
 func (c *Chargen) clanCap() int {
-	l := c.layout()
-	if l == nil || l.PreCreate.Clan == nil {
+	_, clan := c.preFields()
+	if clan == nil {
 		return 0
 	}
-	cap := l.PreCreate.Clan.Cap
+	cap := clan.Cap
 	if left := connectNameLimit - len(c.name) - 1; cap > left {
 		cap = left
 	}

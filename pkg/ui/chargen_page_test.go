@@ -76,7 +76,7 @@ func TestPreCreateControlBoundsAndNativePixels(t *testing.T) {
 		if got := preControlAt(c, preControlRect(c, id).Min); got != id {
 			t.Errorf("choice %d hit = %v, want %v", i, got, id)
 		}
-		if got := preControlAt(c, preControlRegion(testLayout, id).Min); got != chargenNone {
+		if got := preControlAt(c, preControlRegion(c, id).Min); got != chargenNone {
 			t.Errorf("choice %d band padding hit %v", i, got)
 		}
 	}
@@ -98,7 +98,7 @@ func TestPreCreateControlBoundsAndNativePixels(t *testing.T) {
 }
 
 // TestPreCreateNameControlRegionIsPublished pins
-// preControlRegion(testLayout, chargenName) against a hand-transcribed literal, not
+// preControlRegion(c, chargenName) against a hand-transcribed literal, not
 // against a second call to preControlRect (which would read the same
 // production rect this test is meant to catch a shift in —
 // TestPreCreateControlBoundsAndNativePixels's own choice/forward cases
@@ -107,10 +107,10 @@ func TestPreCreateControlBoundsAndNativePixels(t *testing.T) {
 // chargenName was never enumerated there at all).
 func TestPreCreateNameControlRegionIsPublished(t *testing.T) {
 	want := image.Rect(224, 310, 362, 337) // the field's rect, TEXT-075
-	if got := preControlRegion(testLayout, chargenName); got != want {
-		t.Errorf("preControlRegion(testLayout, chargenName) = %v, want %v", got, want)
-	}
 	c := NewChargen(ChargenSetup{PreCreate: &ChargenPreCreate{Art: &ChargenPresentation{Layout: testGenerator()}}})
+	if got := preControlRegion(c, chargenName); got != want {
+		t.Errorf("preControlRegion(c, chargenName) = %v, want %v", got, want)
+	}
 	if got := preControlAt(c, want.Min); got != chargenName {
 		t.Errorf("preControlAt(region.Min) = %v, want chargenName: the hit test and the published rect must agree at its own corner", got)
 	}
