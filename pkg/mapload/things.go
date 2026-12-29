@@ -243,37 +243,13 @@ func declareScriptItems(w *sim.World, m *alm.Map, t *Table) {
 	w.DeclareScriptItems(items)
 }
 
-// The bounds of a thing's bonuses. A statistic, a protection or a skill is a
-// signed byte in play and stops at 100; every other number is a signed word in
-// a save.
-const (
-	maxStatBonus = 100
-	maxWordBonus = 32767
-)
-
-// wornBonus reports an effect kind that does something on a worn item and its
-// bound. The others are an item's price, what a potion restores once, an
-// aggregate no worn item adds, or a spell, which has keys of its own.
-func wornBonus(kind uint8) (most int64, ok bool) {
-	switch {
-	case kind >= 2 && kind <= 5, kind >= 21 && kind <= 25, kind >= 27 && kind <= 31, kind >= 33 && kind <= 37:
-		return maxStatBonus, true
-	case kind == 7, kind == 8, kind >= 10 && kind <= 19, kind == 49:
-		return maxWordBonus, true
-	case shopstock.Ranged(kind):
-		return 255, true
-	}
-	return 0, false
-}
-
 func bonusNames() string {
 	var names []string
-	for name, kind := range effectKinds {
-		if _, ok := wornBonus(kind); ok {
-			names = append(names, name)
+	for key := range sim.ItemEffectCount {
+		if row := sim.WornEffectOf(uint8(key)); row.BonusLimit != 0 {
+			names = append(names, row.Word)
 		}
 	}
-	slices.SortFunc(names, func(a, b string) int { return int(effectKinds[a]) - int(effectKinds[b]) })
 	return strings.Join(names, ", ")
 }
 
@@ -296,11 +272,12 @@ func ThingEffects(bonus, spell string, power, chance int, t *Table) ([]sim.ItemE
 		name, value, _ := strings.Cut(raw, "=")
 		name, value = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(value)
 		kind := effectKinds[name]
-		most, ok := wornBonus(kind)
-		if !ok {
+		row := sim.WornEffectOf(kind)
+		most := row.BonusLimit
+		if most == 0 {
 			return nil, fmt.Errorf("bonus %q: a thing takes %s; a spell, its power and the price are keys of the row", name, bonusNames())
 		}
-		if shopstock.Ranged(kind) {
+		if row.Element != 0 {
 			low, high, _ := strings.Cut(value, "-")
 			lo, errLo := strconv.ParseInt(low, 10, 32)
 			hi, errHi := strconv.ParseInt(high, 10, 32)

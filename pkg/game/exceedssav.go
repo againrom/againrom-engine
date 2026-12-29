@@ -270,8 +270,8 @@ func nativeNumbers(w *sim.World, e sim.Entity, table *mapload.Table) []sim.Actor
 	}
 	if items, ok := w.EquippedItems(e.ID); ok {
 		if loadout, ok := mapload.ResolveItemLoadout(items, nil, false, table); ok {
-			mapload.ApplyItemEffects(&loadout, items, e.NativeClass.Fighter)
-			foldModifierNumbers(&h.Modifier, loadout, e.Skill[0])
+			statCap, _ := mapload.ApplyItemEffects(table, &loadout, items, e.NativeClass.Fighter)
+			foldModifierNumbers(&h.Modifier, loadout, statCap, e.Skill[0])
 		}
 	}
 	return sim.SourceResidues(mapload.HumanSourceActor(h, 2))

@@ -66,7 +66,8 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 	// actor and pools past the record's width write the actor's current
 	// values, a pool past its signed word the word's end; a face past seven bits writes the first face.
 	for name, change := range map[string]func(*sim.Entity){
-		"wounded": func(e *sim.Entity) { e.HP-- }, "to_hit": func(e *sim.Entity) { e.ToHit++ }, "face": func(*sim.Entity) {},
+		"mana debit": func(e *sim.Entity) { e.Mana, e.MaxMana = -10, 0 },
+		"wounded":    func(e *sim.Entity) { e.HP-- }, "to_hit": func(e *sim.Entity) { e.ToHit++ }, "face": func(*sim.Entity) {},
 		"source": func(e *sim.Entity) { e.ActorLoad.Source.Class = 2 }, "wide_pool": func(e *sim.Entity) { e.HP, e.MaxHP = 65536, 65536 }} {
 		bad, member := e, m
 		change(&bad)
@@ -76,6 +77,9 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 		_, _, target := nativeMissionControl1173()
 		if err := (cityHumanSource{live: &bad}).write(&target, member, nil); err != nil {
 			t.Fatal(name, "current Human refused:", err)
+		}
+		if mana := int16(binary.LittleEndian.Uint16(target.Scalar2[22:])); int32(mana) != bad.Mana {
+			t.Fatalf("%s: written mana %d, want %d", name, mana, bad.Mana)
 		}
 		health, toHit := binary.LittleEndian.Uint16(target.Scalar2[16:]), binary.LittleEndian.Uint16(target.RawA6)
 		if health != uint16(min(bad.HP, 32767)) || toHit != uint16(bad.ToHit) || name == "face" && target.Scalar1[2]&0x7f != 1 {

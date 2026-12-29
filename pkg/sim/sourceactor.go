@@ -147,20 +147,21 @@ func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 	if s.Class != 2 || w.sourceDerive == nil {
 		return false
 	}
-	if w.clearsSpeedModifier(int16(binary.LittleEndian.Uint16(s.Modifier[4:]))) {
+	if w.build.ClearsSpeedModifier(int16(binary.LittleEndian.Uint16(s.Modifier[4:]))) {
 		binary.LittleEndian.PutUint16(s.Modifier[4:], 0)
 	}
-	switch kind {
-	case 2, 3, 4, 5:
-		slot := [...]int{0, 0, 0, 2, 1, 3}[kind]
+	row := WornEffectOf(kind)
+	switch {
+	case row.Field == WornStat:
+		slot := row.Slot
 		// The cap bounds his own value as it does a native hero's
 		// (mapload.PotionHeadroom), not the items above it.
 		own := intmath.Add32(s.Number(NumberBody+SourceNumber(slot)), -s.Number(NumberModBody+SourceNumber(slot)))
 		capBase := w.rules.StatCapBase(!s.Fighter, rules.FemaleHeroTypeID(int32(s.TypeID)))[slot]
 		s.AddNumber(NumberBody+SourceNumber(slot), min(amount, rules.PotionRoom(capBase, own)))
-	case 6:
+	case row.pool == capHealth:
 		s.SetNumber(NumberHealth, potionPool(e.HP, e.MaxHP, amount))
-	case 9:
+	case row.pool == capMana:
 		s.SetNumber(NumberMana, potionPool(e.Mana, e.MaxMana, amount))
 	default:
 		return false

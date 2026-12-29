@@ -33,7 +33,7 @@ func TestAWornDamageRangeAddsItsFirstNumber(t *testing.T) {
 		var items [sim.EquipSlots]sim.ItemInstance
 		items[2] = sim.ItemInstance{Effects: effects}
 		var loadout data.Loadout
-		ApplyItemEffects(&loadout, items, true)
+		ApplyItemEffects(nil, &loadout, items, true)
 		if got := loadout.Mod; got.DamageBase != 2 || got.DamageSpread != 0 {
 			t.Errorf("mode %d adds damage %d with spread %d, want 2 and 0", mode, got.DamageBase, got.DamageSpread)
 		}
@@ -52,7 +52,7 @@ func TestWornProtectionFloorsAtZeroAfterEachAdd(t *testing.T) {
 		items[0] = sim.ItemInstance{Effects: []sim.ItemEffect{tc.first}}
 		items[2] = sim.ItemInstance{Effects: []sim.ItemEffect{tc.later}}
 		var loadout data.Loadout
-		ApplyItemEffects(&loadout, items, true)
+		ApplyItemEffects(nil, &loadout, items, true)
 		if got := loadout.Mod.Protection[0]; got != tc.want {
 			t.Fatalf("%s: protection %d, want %d", tc.name, got, tc.want)
 		}

@@ -13,24 +13,16 @@ import (
 	"againrom/pkg/sim"
 )
 
-var effectKinds = map[string]uint8{
-	"price": 1, "body": 2, "mind": 3, "reaction": 4, "spirit": 5,
-	"health": 6, "healthmax": 7, "healthregeneration": 8,
-	"mana": 9, "manamax": 10, "manaregeneration": 11,
-	"tohit": 12, "damagemin": 13, "damagemax": 14,
-	"defence": 15, "absorbtion": 16, "speed": 17, "rotationspeed": 18,
-	"scanrange": 19, "protection0": 20, "protectionfire": 21,
-	"protectionwater": 22, "protectionair": 23, "protectionearth": 24,
-	"protectionastral": 25, "fighterskill0": 26, "skillblade": 27,
-	"skillaxe": 28, "skillbludgeon": 29, "skillpike": 30,
-	"skillshooting": 31, "mageskill0": 32, "skillfire": 33,
-	"skillwater": 34, "skillair": 35, "skillearth": 36,
-	"skillastral": 37, "itemlore": 38, "magiclore": 39,
-	"creaturelore": 40, "castspell": 41, "teachspell": 42,
-	"damage": 43, "damagefire": 44, "damagewater": 45,
-	"damageair": 46, "damageearth": 47, "damageastral": 48,
-	"damagebonus": 49,
-}
+var effectKinds = func() map[string]uint8 {
+	kinds := make(map[string]uint8, sim.ItemEffectCount-1)
+	for key := range sim.ItemEffectCount {
+		row := sim.WornEffectOf(uint8(key))
+		if row.Word != "" {
+			kinds[row.Word] = uint8(key)
+		}
+	}
+	return kinds
+}()
 
 // ParseItemCell separates the first-brace item head from its ordered effect
 // tail. Unknown keys, malformed elements and unknown spells reject only their
@@ -53,7 +45,7 @@ func ParseItemCell(cell string, table *Table) (head string, effects []sim.ItemEf
 			continue
 		}
 		kind, ok := effectKinds[strings.ToLower(strings.TrimSpace(raw[:eq]))]
-		if !ok || kind == 0 {
+		if !ok || kind == sim.ItemEffectEmpty {
 			rejected++
 			continue
 		}
@@ -81,7 +73,7 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 	}
 	effect := sim.ItemEffect{Kind: kind, Mode: mode}
 	switch {
-	case kind <= 40 || kind == 49:
+	case sim.WornEffectOf(kind).Scalar():
 		n, ok, err := data.SignedDecimalPrefix(operandText)
 		if err != nil {
 			return effect, false, fmt.Errorf("effect kind %d operand %q: %w", kind, operandText, err)
@@ -97,7 +89,7 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 		} else {
 			effect.Operand = shopstock.PackOperand(uint16(int16(n)), uint16(ticks))
 		}
-	case kind == 41:
+	case kind == sim.ItemEffectCast:
 		spell, ok := SpellIDByToken(table, operandText)
 		if !ok {
 			return effect, false, nil
@@ -107,13 +99,13 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 			return effect, false, err
 		}
 		effect.Operand = shopstock.PackCast(uint16(spell), int32(power))
-	case kind == 42:
+	case kind == sim.ItemEffectTeach:
 		spell, ok := SpellIDByToken(table, operandText)
 		if !ok {
 			return effect, false, nil
 		}
 		effect.Operand = shopstock.PackOperand(uint16(spell), uint16(ticks))
-	case kind >= 43 && kind <= 48:
+	case kind == sim.ItemEffectDamage || sim.WornEffectOf(kind).Element != 0:
 		dash := strings.IndexByte(operandText, '-')
 		if dash < 0 {
 			return effect, true, nil
@@ -327,7 +319,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 	if item.Kind == 4 {
 		var value int32
 		for _, e := range item.Effects {
-			if e.Kind != 41 || table.Spells == nil {
+			if e.Kind != sim.ItemEffectCast || table.Spells == nil {
 				continue
 			}
 			id, _ := shopstock.CastSpell(shopstock.OperandLow(e.Operand))

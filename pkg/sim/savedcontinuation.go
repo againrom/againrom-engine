@@ -317,9 +317,9 @@ func savedAreaPayload(w *World, e *SavedEffect) (EffectKind, EffectMode, bool) {
 	if e == nil || !e.IsPlain() || e.E3D > 8 {
 		return 0, 0, false
 	}
-	kind := effectKindOfNumber(e.E3C)
+	kind := WornEffectOf(e.E3C).Spell
 	mode := EffectMode(e.E3D)
-	if w != nil && w.spellRow().blankPayloads && effectIsTimed(mode) && e.E3C == 0 {
+	if w != nil && w.spellRow().blankPayloads && effectIsTimed(mode) && e.E3C == ItemEffectEmpty {
 		kind = BlankAttachmentKind(w.SpellGame(), uint16(e.E0C))
 	}
 	if e.E3D == 2 {
@@ -327,7 +327,7 @@ func savedAreaPayload(w *World, e *SavedEffect) (EffectKind, EffectMode, bool) {
 	}
 	// The second game's Stone Curse is a timed effect with no kind
 	// (R2-ENGINE-453); attachEffect refuses one under any other row.
-	named := kind != EffectNone || e.E3C == 0 && effectIsTimed(mode)
+	named := kind != EffectNone || e.E3C == ItemEffectEmpty && effectIsTimed(mode)
 	return kind, mode, named && w.keepsSpell(uint32(e.E0C))
 }
 

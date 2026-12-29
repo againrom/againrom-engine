@@ -277,7 +277,7 @@ func (i ItemInstance) CastsOnStruck() bool {
 // spell; 0 when every blow that may cast it does (DIV-7156).
 func (i ItemInstance) CastChance() int {
 	for _, e := range i.Effects {
-		if e.Kind == shopstock.CastKind {
+		if e.Kind == ItemEffectCast {
 			return shopstock.CastChance(shopstock.OperandLow(e.Operand))
 		}
 	}
@@ -290,7 +290,7 @@ func (i ItemInstance) CastMarked() bool { return i.CastsOnStruck() || i.CastChan
 
 func (i ItemInstance) castSpell() (spell uint16, power int32, onStruck, ok bool) {
 	for _, e := range i.Effects {
-		if e.Kind == 41 {
+		if e.Kind == ItemEffectCast {
 			spell, onStruck = shopstock.CastSpell(shopstock.OperandLow(e.Operand))
 			return spell, shopstock.OperandPower(e.Operand), onStruck, true
 		}
@@ -366,74 +366,61 @@ func syncWeaponItem(e *Entity, weapon ItemInstance) {
 // pkg/data; their matching current-pool arms move here at the same equipment
 // boundary. teachSpell is equip-only: removing the item never unlearns it.
 func applyEquipmentItemState(e *Entity, removed, added ItemInstance, table []SpellRule, observation ...*damageObservation) {
-	before := *e
-	mage := isMage(*e)
-	health, mana := itemPoolDelta(added, mage)
-	oldHealth, oldMana := itemPoolDelta(removed, mage)
-	e.setCurrentHealth(e.HP + health - oldHealth)
-	// Only the direct health arm can wound. A removed maximum-health lift that
-	// clamps the current health is a smaller pool, not a blow.
-	if len(observation) != 0 && itemDirectHealthDelta(added) < itemDirectHealthDelta(removed) {
-		observation[0].loss(before, *e, false)
-	}
-	next := e.Mana + mana - oldMana
-	if next > e.MaxMana {
-		next = max(e.MaxMana, e.Mana)
-	}
-	e.setCurrentMana(next)
-	if mage {
-		learnItemSpells(e, added, table)
-	}
-}
-
-// itemDirectHealthDelta is the item's health-arm total, kind 6 alone.
-func itemDirectHealthDelta(item ItemInstance) (health int32) {
-	for _, effect := range item.Effects {
-		if effect.Kind == 6 {
-			health += ItemEffectScalar(effect)
-		}
-	}
-	return health
-}
-
-func learnItemSpells(e *Entity, item ItemInstance, table []SpellRule) {
-	for _, effect := range item.Effects {
-		if effect.Kind != 42 {
-			continue
-		}
-		spell := shopstock.OperandLow(effect.Operand)
-		LearnBookSpell(e, spell, table)
-	}
-}
-
-func itemPoolDelta(item ItemInstance, mage bool) (health, mana int32) {
-	for _, effect := range item.Effects {
-		scalar := ItemEffectScalar(effect)
-		switch effect.Kind {
-		case 6, 7:
-			health += scalar
-		case 9, 10:
-			if mage {
-				mana += scalar
+	healthMax, manaMax := e.MaxHP, e.MaxMana
+	fighter, hasMana := !skillMage(*e), isMage(*e)
+	// Removal walks forward too. The sheet publishes the new maxima later,
+	// but each direct effect already sees the lifts before it.
+	for pass, item := range [...]ItemInstance{removed, added} {
+		for _, effect := range item.Effects {
+			row := WornEffectOf(effect.Kind)
+			if !row.Allows(fighter) {
+				continue
+			}
+			if row.Field == WornTeach && pass == 1 && hasMana {
+				LearnBookSpell(e, shopstock.OperandLow(effect.Operand), table)
+			}
+			if row.pool == noPool {
+				continue
+			}
+			amount := ItemEffectScalar(effect)
+			if pass == 0 {
+				amount = -amount
+			}
+			switch row.pool {
+			case capHealth:
+				before := *e
+				e.setCurrentHealth(potionPool(e.HP, healthMax, amount))
+				if len(observation) != 0 && amount < 0 {
+					observation[0].loss(before, *e, false)
+				}
+			case liftHealth:
+				healthMax += amount
+				e.setCurrentHealth(e.HP + amount)
+			case capMana:
+				e.setCurrentMana(potionPool(e.Mana, manaMax, amount))
+			case liftMana:
+				manaMax += amount
+				e.setCurrentMana(e.Mana + amount)
 			}
 		}
 	}
-	return health, mana
 }
 
-// damageRangeKind is the effect `damage=a-b`: a and b-a, one byte each.
-const damageRangeKind = 43
-
-// ItemEffectScalar is the number an item's effect adds to its field. A damage
-// range adds its first number alone (R2-ENGINE-6000, ITEM-EFFSYM-148).
-func ItemEffectScalar(effect ItemEffect) int32 {
-	if effect.Kind == damageRangeKind {
-		return int32(shopstock.OperandBase(effect.Operand))
+// DirectPools projects the direct arms and compact spell mask for a fresh
+// loadout. Its maximum lifts already enter through the sheet.
+func (r WornEffect) DirectPools(effect ItemEffect) (health, mana int32, taught uint32) {
+	switch r.pool {
+	case capHealth:
+		health = ItemEffectScalar(effect)
+	case capMana:
+		mana = ItemEffectScalar(effect)
 	}
-	if effect.Mode == 0 || effect.Mode == 8 {
-		return int32(effect.Operand)
+	if r.Field == WornTeach {
+		if id := shopstock.OperandLow(effect.Operand); id < 32 {
+			taught = uint32(1) << id
+		}
 	}
-	return int32(int16(shopstock.OperandLow(effect.Operand)))
+	return
 }
 
 // ItemStack is one container cell: an item and how many of it the cell

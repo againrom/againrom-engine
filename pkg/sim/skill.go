@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"againrom/pkg/rules"
-	"againrom/pkg/shopstock"
 )
 
 // Rules is the immutable set of game parameters a mod may change. The zero
@@ -93,20 +92,13 @@ func (w *World) wornSkillBonus(i int, slot int32) int32 {
 	if i >= len(w.equipment) || slot == 0 {
 		return 0
 	}
-	first := uint8(26)
-	if skillMage(w.entities[i]) {
-		first = 32
-	}
-	total := int32(0)
+	fighter := !skillMage(w.entities[i])
+	var total int32
 	for _, item := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
 		for _, effect := range item.Effects {
-			if effect.Kind != first+uint8(slot) || slot < 0 || slot > 5 {
-				continue
-			}
-			if effect.Mode == 0 || effect.Mode == 8 {
-				total += int32(effect.Operand)
-			} else {
-				total += int32(int16(shopstock.OperandLow(effect.Operand)))
+			row := WornEffectOf(effect.Kind)
+			if row.Field == WornSkill && row.Slot == int(slot) && row.Allows(fighter) {
+				total += ItemEffectScalar(effect)
 			}
 		}
 	}

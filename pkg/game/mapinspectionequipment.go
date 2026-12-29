@@ -359,18 +359,18 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 			return err
 		}
 		head := slices.IndexFunc(effects, func(effect sim.ItemEffect) bool {
-			return effect.Kind == 41 || effect.Kind == 42 && item.Kind == 5
+			return effect.Kind == sim.ItemEffectCast || effect.Kind == sim.ItemEffectTeach && item.Kind == 5
 		})
 		tail := 0
 		for i, effect := range effects {
 			if effect.Mode != 0 {
 				return refuse()
 			}
-			if i == 0 && (head == 1 || head < 0 && effect.Kind == 0) {
-				if effect.Kind == 41 || effect.Operand > 65535 {
+			if i == 0 && (head == 1 || head < 0 && effect.Kind == sim.ItemEffectEmpty) {
+				if effect.Kind == sim.ItemEffectCast || effect.Operand > 65535 {
 					return refuse()
 				}
-				a := (int64(effect.Kind) + 256 - 43) % 256
+				a := (int64(effect.Kind) + 256 - sim.ItemEffectDamage) % 256
 				if a == 0 {
 					a = 256
 				}
@@ -383,7 +383,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 				continue
 			}
 			if i == head {
-				if i > 1 || effect.Kind == 41 && item.Kind == 5 || shopstock.OperandLow(effect.Operand) == 0 {
+				if i > 1 || effect.Kind == sim.ItemEffectCast && item.Kind == 5 || shopstock.OperandLow(effect.Operand) == 0 {
 					return refuse()
 				}
 				if err := m.SetFields(mapedit.KindEnchantment, recipe,
@@ -393,7 +393,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 				}
 				continue
 			}
-			if effect.Kind == 0 || effect.Kind == 41 {
+			if effect.Kind == sim.ItemEffectEmpty || effect.Kind == sim.ItemEffectCast {
 				return refuse()
 			}
 			tail++

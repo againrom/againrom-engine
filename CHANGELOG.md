@@ -44,6 +44,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] New Character of a campaign asks only the name, as the original does. In multiplayer the Name and Clan lines now sit inside the scroll instead of running off its lower edge.
 - [BASE] If a flying enemy disappears while a mage walks into spell range, you can still save the mission. If the target leaves with another player, a new guest can still join.
 - [ROM2] When a player leaves, their accepted Inn quests no longer stop other players from getting the same targets.
+- [BASE] A mage at full mana now gets the extra mana when an item raises the maximum. Putting it on and taking it off no longer costs mana.
+- [BASE] A fighter who takes off a modded item that grants mana can now save in town and load with the same negative mana.
+- [BASE] Bonuses and penalties on the same piece of modded gear now take effect in order, even when one reaches a limit.
 
 ### For map makers and modders
 

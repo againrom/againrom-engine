@@ -215,25 +215,25 @@ type effectNumber struct {
 	Fold   bool
 }
 
-var effectNumbers [effectKindCount - 1]effectNumber = [...]effectNumber{
-	{EffectHealth, 6, 0, false, noRearm, noModifier, 0, 0, false},
-	{EffectSpeed, 17, 0, false, speedField, addWord, 4, 1, true},
-	{EffectScanRange, 19, 0, false, sightField, addWord, 16, 256, true},
-	{EffectAbsorption, 16, 0, false, absorptionField, addWord, 44, 1, true},
-	{EffectProtectionFire, 21, 0, false, protectionField, addWord, 48, 1, true},
-	{EffectProtectionWater, 22, 0, false, protectionField + 1, addWord, 50, 1, true},
-	{EffectProtectionAir, 23, 0, false, protectionField + 2, addWord, 52, 1, true},
-	{EffectProtectionEarth, 24, 0, false, protectionField + 3, addWord, 54, 1, true},
-	{EffectBless, 39, 0, false, noRearm, noModifier, 0, 0, false},
-	{EffectCurse, 40, 0, false, noRearm, noModifier, 0, 0, false},
-	{EffectInvisible, 38, 0, false, noRearm, noModifier, 0, 0, false},
-	{EffectHealthRegeneration, 8, 0, false, healthRegenField, storeWord, 10, 1, false},
-	{EffectManaRegeneration, 11, 0, false, manaRegenField, storeWord, 14, 1, false},
-	{EffectBody, 2, 0, true, noRearm, noModifier, 0, 0, false},
-	{EffectMind, 3, 2, true, noRearm, noModifier, 0, 0, false},
-	{EffectReaction, 4, 1, true, noRearm, noModifier, 0, 0, false},
-	{EffectSpirit, 5, 3, true, noRearm, noModifier, 0, 0, false},
-}
+var effectNumbers = func() (rows [effectKindCount - 1]effectNumber) {
+	for key, r := range wornEffects {
+		if r.Spell == EffectNone {
+			continue
+		}
+		n := effectNumber{Kind: r.Spell, Number: uint8(key), Stat: r.Field == WornStat, Rearm: r.rearm}
+		if n.Stat {
+			n.Slot = r.Slot
+		}
+		if n.Rearm != noRearm {
+			n.Native, n.Offset, n.Scale, n.Fold = addWord, r.offset, r.scale, true
+			if r.Field == WornHealthRegen || r.Field == WornManaRegen {
+				n.Native, n.Fold = storeWord, false
+			}
+		}
+		rows[r.Spell-1] = n
+	}
+	return
+}()
 
 func effectNumberOfKind(kind EffectKind) (effectNumber, bool) {
 	if kind == EffectNone || kind >= effectKindCount {
@@ -264,15 +264,6 @@ func (kind EffectKind) FoldsIntoModifier() bool {
 	return r.Fold
 }
 
-func effectNumberOfNumber(number uint8) (effectNumber, bool) {
-	for _, r := range effectNumbers {
-		if r.Number == number {
-			return r, true
-		}
-	}
-	return effectNumber{}, false
-}
-
 func effectStatSlot(kind EffectKind) (int, bool) {
 	r, ok := effectNumberOfKind(kind)
 	if !ok || !r.Stat {
@@ -282,16 +273,11 @@ func effectStatSlot(kind EffectKind) (int, bool) {
 }
 
 func itemStatEffectKind(kind uint8) (EffectKind, bool) {
-	r, ok := effectNumberOfNumber(kind)
-	if !ok || !r.Stat {
+	r := WornEffectOf(kind)
+	if r.Field != WornStat {
 		return EffectNone, false
 	}
-	return r.Kind, true
-}
-
-func effectKindOfNumber(number uint8) EffectKind {
-	r, _ := effectNumberOfNumber(number)
-	return r.Kind
+	return r.Spell, true
 }
 
 func (e Entity) statValue(slot int) int32 {
@@ -331,10 +317,10 @@ func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, b
 // dispatch zeroes it (ITEM-EFFSYM-148).
 const speedModifierPrelude = 24
 
-// clearsSpeedModifier reports whether an effect dispatch zeroes this signed
+// ClearsSpeedModifier reports whether an effect dispatch zeroes this signed
 // modifier speed (BuildRules.SpeedModifierKept).
-func (w *World) clearsSpeedModifier(v int16) bool {
-	return !w.build.SpeedModifierKept && v > speedModifierPrelude
+func (b BuildRules) ClearsSpeedModifier(v int16) bool {
+	return !b.SpeedModifierKept && v > speedModifierPrelude
 }
 
 func (w *World) sightOnly(kind EffectKind, spell uint16) bool {
@@ -356,7 +342,7 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 	}
 	// ITEM-EFFSYM-148 (High): a signed modifier speed above 24 is zeroed
 	// before every dispatch of any kind, and the dispatch ends in a recompute.
-	if e := &w.entities[i]; !sightOnly && e.nativeHumanoid() && w.clearsSpeedModifier(int16(e.SpeedModifier)) {
+	if e := &w.entities[i]; !sightOnly && e.nativeHumanoid() && w.build.ClearsSpeedModifier(int16(e.SpeedModifier)) {
 		e.Speed -= e.SpeedModifier
 		e.SpeedModifier = 0
 		e.clearSpeedModifierBasis()
@@ -372,7 +358,11 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 		// its end takes only its own share (MAGIC-908).
 		landed = amount
 	} else if s := &next.ActorLoad.Source; sightOnly && s.Class != 0 {
-		s.addSight(landed, false)
+		r, _ := effectNumberOfKind(kind)
+		if s.Class == 2 {
+			sourceWordAdd(s.Modifier[:], r.Offset, landed*r.Scale)
+		}
+		s.Sight += uint16(landed * r.Scale)
 	} else {
 		nativeModifierEffectDelta(&next, kind, landed)
 	}

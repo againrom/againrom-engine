@@ -14,7 +14,7 @@ func TestNoItemEffectKindWritesDamageKindResistance(t *testing.T) {
 			equipped[0].Effects = []sim.ItemEffect{{Kind: kind, Mode: mode, Operand: 37}}
 			for _, fighter := range []bool{false, true} {
 				var loadout data.Loadout
-				ApplyItemEffects(&loadout, equipped, fighter)
+				ApplyItemEffects(nil, &loadout, equipped, fighter)
 				if loadout.Mod.Resistance != ([5]int32{}) {
 					t.Fatalf("effect kind %d mode %d fighter=%v set Mod.Resistance = %v, want all zero",
 						kind, mode, fighter, loadout.Mod.Resistance)

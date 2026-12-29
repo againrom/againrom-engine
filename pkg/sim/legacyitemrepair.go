@@ -35,7 +35,7 @@ type LegacyLinkedItemRepair struct {
 // Spell payloads, timed modes, and range effects have independent meanings for
 // the same bytes and are excluded.
 func legacyLinkedScalarOperand(effect ItemEffect) (uint32, bool) {
-	if effect.Mode != 0 || !((effect.Kind >= 1 && effect.Kind <= 40) || effect.Kind == 49) {
+	if effect.Mode != 0 || effect.Kind == ItemEffectEmpty || !WornEffectOf(effect.Kind).Scalar() {
 		return 0, false
 	}
 	if shopstock.OperandHigh(effect.Operand) != 0 {

@@ -208,7 +208,7 @@ func TestApplyItemEffectsFoldsTheReachableConsumerUnionOnceInStoredOrder(t *test
 	var equipped [sim.EquipSlots]sim.ItemInstance
 	equipped[2] = sim.ItemInstance{Code: 0x0311, Kind: 1, Effects: effects}
 	loadout := data.Loadout{}
-	ApplyItemEffects(&loadout, equipped, false)
+	ApplyItemEffects(nil, &loadout, equipped, false)
 	m := loadout.Mod
 	if m.Body != 3 || m.Mind != 4 || m.Reaction != 5 || m.Spirit != 6 ||
 		m.HealthMax != 7 || m.HealthRegeneration != 8 || m.ManaMax != 10 || m.ManaRegeneration != 11 ||
@@ -243,7 +243,7 @@ func TestApplyItemEffectsKeepsOneOrderedSecondaryDamageTriple(t *testing.T) {
 			var equipped [sim.EquipSlots]sim.ItemInstance
 			equipped[0] = sim.ItemInstance{Code: 0x0201, Effects: tc.effects}
 			var loadout data.Loadout
-			ApplyItemEffects(&loadout, equipped, true)
+			ApplyItemEffects(nil, &loadout, equipped, true)
 			if loadout.Mod.SecondaryDamage != tc.want {
 				t.Fatalf("secondary damage = %+v, want %+v", loadout.Mod.SecondaryDamage, tc.want)
 			}
@@ -257,7 +257,7 @@ func TestApplyItemEffectsKeepsOneOrderedSecondaryDamageTriple(t *testing.T) {
 	var zeroEquipped [sim.EquipSlots]sim.ItemInstance
 	zeroEquipped[0] = sim.ItemInstance{Effects: []sim.ItemEffect{{Kind: 44}}}
 	var zeroLoadout data.Loadout
-	ApplyItemEffects(&zeroLoadout, zeroEquipped, true)
+	ApplyItemEffects(nil, &zeroLoadout, zeroEquipped, true)
 	if zeroLoadout.Mod.SecondaryDamage != (data.SecondaryDamage{}) || !zeroLoadout.Mod.HasSecondaryDamage {
 		t.Fatalf("zero Fire effect = %+v set=%v, want zero triple with explicit presence",
 			zeroLoadout.Mod.SecondaryDamage, zeroLoadout.Mod.HasSecondaryDamage)
@@ -267,7 +267,7 @@ func TestApplyItemEffectsKeepsOneOrderedSecondaryDamageTriple(t *testing.T) {
 	equipped[0] = sim.ItemInstance{Code: 0x0201, Effects: []sim.ItemEffect{fire}}
 	equipped[1] = sim.ItemInstance{Code: 0x0301, Effects: []sim.ItemEffect{water}}
 	var loadout data.Loadout
-	ApplyItemEffects(&loadout, equipped, true)
+	ApplyItemEffects(nil, &loadout, equipped, true)
 	if want := (data.SecondaryDamage{Base: 9, Spread: 2, Selector: 1}); loadout.Mod.SecondaryDamage != want {
 		t.Fatalf("later equipment slot secondary damage = %+v, want %+v", loadout.Mod.SecondaryDamage, want)
 	}
@@ -332,7 +332,7 @@ func TestALMLinkKeepsScalarMagnitudesAndRepricesTheCompleteItem(t *testing.T) {
 	var equipped [sim.EquipSlots]sim.ItemInstance
 	equipped[0] = got
 	var loadout data.Loadout
-	ApplyItemEffects(&loadout, equipped, true)
+	ApplyItemEffects(nil, &loadout, equipped, true)
 	if loadout.Mod.ToHit != 5 || loadout.Mod.Protection[0] != 5 {
 		t.Fatalf("linked scalar fold = %+v, want Attack +5 and Fire protection +5", loadout.Mod)
 	}

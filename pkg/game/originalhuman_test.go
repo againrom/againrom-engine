@@ -590,6 +590,17 @@ func TestCurrentCityNativeHumanWithoutLoadStillSaves(t *testing.T) {
 	if !reflect.DeepEqual(before, f.Carried) {
 		t.Fatal("native SAVE changed live input")
 	}
+	for _, mana := range []int32{-10, -32769, 65526} {
+		f.Carried[0].Saved = &mapload.Saved{HP: 40, MaxHP: 40, Mana: mana}
+		cold := &FrontEnd{InstallResources: f.InstallResources}
+		if _, town, err := cold.RestoreOriginal(cityProjectionSave(t, f)); err != nil || !town {
+			t.Fatal("town mana load", town, err)
+		}
+		saved := trainingPartyMember(t, cold, "hero").Saved
+		if saved == nil || saved.Mana != mana || saved.MaxMana != 0 {
+			t.Fatalf("town mana %d/0 restored as %+v", mana, saved)
+		}
+	}
 }
 
 func TestTrainedCityRetainedFieldsCannotReplaceCurrentHuman(t *testing.T) {

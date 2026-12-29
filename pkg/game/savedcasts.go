@@ -83,7 +83,7 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 			if !known || number == 0 || number > 255 {
 				return
 			}
-			c.Scroll = &sim.ItemInstance{Code: 0xe00, Kind: 4, Effects: []sim.ItemEffect{{Kind: 41, Operand: number}}}
+			c.Scroll = &sim.ItemInstance{Code: 0xe00, Kind: 4, Effects: []sim.ItemEffect{{Kind: sim.ItemEffectCast, Operand: number}}}
 		} else if scroll != nil && (!known || number == uint32(scrollID)) {
 			number, known, c.Scroll = uint32(scrollID), true, scroll
 		}

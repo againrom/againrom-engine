@@ -53,7 +53,7 @@ func shopScrollPool(t *mapload.Table, ceiling int32, r shopDrawSource) []ShopIte
 		if price > 1<<31-1 {
 			continue
 		}
-		item := sim.ItemInstance{Code: code, Kind: 4, Price: int32(price), Effects: []sim.ItemEffect{{Kind: 41, Operand: shopstock.PackOperand(uint16(spell), uint16(power))}}}
+		item := sim.ItemInstance{Code: code, Kind: 4, Price: int32(price), Effects: []sim.ItemEffect{{Kind: sim.ItemEffectCast, Operand: shopstock.PackOperand(uint16(spell), uint16(power))}}}
 		out = append(out, shopItemFromInstance(item, 1))
 	}
 	return out

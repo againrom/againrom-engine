@@ -178,7 +178,7 @@ func (f *FrontEnd) witnessTownResponses(report io.Writer) error {
 	}{
 		{ShopItem{Code: 0x0102}, ""},
 		{ShopItem{Code: 0x0606}, ""},
-		{ShopItem{Code: 0x0e15, Kind: 5, Effects: []sim.ItemEffect{{Kind: 42, Operand: 3}}}, "speech/shop/books/03.wav"},
+		{ShopItem{Code: 0x0e15, Kind: 5, Effects: []sim.ItemEffect{{Kind: sim.ItemEffectTeach, Operand: 3}}}, "speech/shop/books/03.wav"},
 		{ShopItem{Code: 0x0e01, Effects: []sim.ItemEffect{{Kind: 2}}}, "speech/shop/effects/02.wav"},
 	} {
 		t.atSquare()

@@ -18,7 +18,7 @@ func TestWornElementalEffectsApplyInConstructionOrder(t *testing.T) {
 	equipped[1] = sim.ItemInstance{Code: 0x0301, Effects: []sim.ItemEffect{{Kind: 45, Operand: 9 | 2<<8}}}
 	equipped[4] = sim.ItemInstance{Code: 0x0401, Effects: []sim.ItemEffect{{Kind: 47, Operand: 3 << 8}}}
 	var loadout data.Loadout
-	ApplyItemEffects(&loadout, equipped, true)
+	ApplyItemEffects(nil, &loadout, equipped, true)
 	want := data.SecondaryDamage{Base: 0, Spread: 3, Selector: 3}
 	if loadout.Mod.SecondaryDamage != want || !loadout.Mod.HasSecondaryDamage {
 		t.Fatalf("worn effects = %+v set=%v, want the armour's Earth %+v", loadout.Mod.SecondaryDamage, loadout.Mod.HasSecondaryDamage, want)

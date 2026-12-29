@@ -223,6 +223,10 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor archiveIndex, p curr
 	state := &currentPartyState{Class: int32(c.Basis.Human.TypeID), SuppressCorpseLoot: policy.SuppressCorpseLoot,
 		KnownSpells: c.KnownSpells(), Book: importedSpellbook(c.HasSpellbook, c.Spells),
 		Native: p.Base.Native, Saved: restoredSaved(c, &RestoredParty{}), Potion: policy.Potion}
+	// Templates lift the unsigned word separately.
+	if p.City != nil && c.Class != "Unit" {
+		state.Saved.Mana = int32(int16(c.Stat(sav.StatMana)))
+	}
 	if policy.ClassWire == c.Basis.Human.TypeID {
 		state.Class = policy.Class
 	}

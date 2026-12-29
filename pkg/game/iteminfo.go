@@ -94,7 +94,7 @@ func itemInfoLinesWithWeaponDamage(code data.ItemCode, table *mapload.Table, res
 }
 
 func castSpellEffect(spell uint16, power int32) sim.ItemEffect {
-	return sim.ItemEffect{Kind: 41, Operand: shopstock.PackCast(spell, power)}
+	return sim.ItemEffect{Kind: sim.ItemEffectCast, Operand: shopstock.PackCast(spell, power)}
 }
 
 // itemBaseInfoLines is the name and the base characteristics of an item
@@ -188,7 +188,7 @@ func basePairLines(pairs []basePair, words ui.Words) []string {
 		switch p := pairs[i]; p.tag {
 		case 13:
 			i++
-			lines = append(lines, fmt.Sprintf("#%s %d-%d", words.ItemStats[43], p.value, p.value+pairs[i].value))
+			lines = append(lines, fmt.Sprintf("#%s %d-%d", words.ItemStats[sim.ItemEffectDamage], p.value, p.value+pairs[i].value))
 		case 38:
 			lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], p.value))
 		default:
@@ -231,8 +231,8 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	lines = append(lines, labels.Hover[189])
 	rules := mapload.SpellRules(table)
 	for _, effect := range item.Effects {
-		switch effect.Kind {
-		case 41:
+		switch sim.WornEffectOf(effect.Kind).Field {
+		case sim.WornCast:
 			spell, onStruck := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
 			spell = uint16(uint8(spell))
 			power, context := shopstock.OperandPower(effect.Operand), weaponDetails
@@ -264,7 +264,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			if n := shopstock.CastChance(shopstock.OperandLow(effect.Operand)); n != 0 && labels.ItemChance != "" {
 				lines = append(lines, "#"+fmt.Sprintf(labels.ItemChance, n))
 			}
-		case 42:
+		case sim.WornTeach:
 			lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 		default:
 			lines = append(lines, itemEffectInfoLine(effect, table, words))
@@ -312,9 +312,9 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 			lines = append(lines, words.ItemMagic)
 			magic = true
 		}
-		if effect.Kind == 42 || book && effect.Kind == 41 {
+		if effect.Kind == sim.ItemEffectTeach || book && effect.Kind == sim.ItemEffectCast {
 			id := shopstock.OperandLow(effect.Operand)
-			if effect.Kind == 41 {
+			if effect.Kind == sim.ItemEffectCast {
 				id, _ = shopstock.CastSpell(id)
 			}
 			scrollID, scrollPower, scroll := sim.ScrollSpell(item)
@@ -390,31 +390,29 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	if int(effect.Kind) < len(words.ItemStats) && words.ItemStats[effect.Kind] != "" {
 		name = words.ItemStats[effect.Kind]
 	}
+	row := sim.WornEffectOf(effect.Kind)
 	switch {
-	case effect.Kind == 41:
+	case row.Field == sim.WornCast:
 		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
 		name := weaponSpellName(spell, table)
 		if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 			name = words.ItemSpellNames[spell]
 		}
 		return "#" + words.ItemCasts + " " + name
-	case effect.Kind == 42:
+	case row.Field == sim.WornTeach:
 		return itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
-	case effect.Kind == 43: // the base alone (ITEM-154, R2-ENGINE-712)
+	case row.BaseOnly: // the base alone (ITEM-154, R2-ENGINE-712)
 		return fmt.Sprintf("#%s %+d", name, shopstock.OperandBase(effect.Operand))
-	case effect.Kind >= 44 && effect.Kind <= 48:
+	case row.Element != 0:
 		base := shopstock.OperandBase(effect.Operand)
 		spread := shopstock.OperandSpread(effect.Operand)
 		return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread))
 	default:
-		value := int32(effect.Operand)
-		if effect.Mode != 0 && effect.Mode != 8 {
-			value = int32(int16(shopstock.OperandLow(effect.Operand)))
-		}
+		value := sim.ItemEffectScalar(effect)
 		// One signed form for every mode; tags 8 and 11 carry a percent
 		// (ITEM-154, R2-ENGINE-712).
 		percent := ""
-		if effect.Kind == 8 || effect.Kind == 11 {
+		if row.Field == sim.WornHealthRegen || row.Field == sim.WornManaRegen {
 			percent = "%"
 		}
 		if value < 0 {

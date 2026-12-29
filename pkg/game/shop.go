@@ -421,7 +421,7 @@ func shopBookPool(t *mapload.Table, ceiling int32) []ShopItem {
 			Kind:  5,
 			Price: price,
 			Effects: []sim.ItemEffect{{
-				Kind: 42, Mode: 0, Operand: shopstock.PackOperand(uint16(spell), 0),
+				Kind: sim.ItemEffectTeach, Mode: 0, Operand: shopstock.PackOperand(uint16(spell), 0),
 			}},
 		}
 		pool = append(pool, shopItemFromInstance(item, 1))

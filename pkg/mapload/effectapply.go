@@ -4,93 +4,86 @@ import (
 	"encoding/binary"
 
 	"againrom/pkg/data"
-	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
-// ApplyItemEffects folds every equipped instance in slot order and every
-// effect in stored order into one effect-free loadout. fighter is the class
-// gate used by the two skill families and the mana-only arms.
-func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemInstance, fighter bool, extra ...sim.Position) {
+// ApplyItemEffects adds the live terms in worn order. The returned modifier
+// terms exclude single-use gains. Physical protection has only a record slot.
+func ApplyItemEffects(t *Table, loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemInstance, fighter bool, extra ...sim.Position) (statCap [4]int32, physical int32) {
 	if loadout == nil {
 		return
 	}
+	b := buildRules(t)
+	m := &loadout.Mod
+	stats := [...]*int32{&m.Body, &m.Reaction, &m.Mind, &m.Spirit}
+	for slot, field := range stats {
+		statCap[slot] = *field
+	}
 	for _, item := range sim.Worn(&equipped, extra...) {
+		// Only the order within one item is known.
+		var itemSpeed int32
 		for _, effect := range item.Effects {
-			scalar := sim.ItemEffectScalar(effect)
-			switch effect.Kind {
-			case 2:
-				loadout.Mod.Body += scalar
-			case 3:
-				loadout.Mod.Mind += scalar
-			case 4:
-				loadout.Mod.Reaction += scalar
-			case 5:
-				loadout.Mod.Spirit += scalar
-			case 7:
-				loadout.Mod.HealthMax += scalar
-			case 8:
-				loadout.Mod.HealthRegeneration += scalar
-			case 10:
-				if !fighter {
-					loadout.Mod.ManaMax += scalar
+			row := sim.WornEffectOf(effect.Kind)
+			if row.Field == 0 {
+				continue
+			}
+			if b.ClearsSpeedModifier(int16(itemSpeed)) {
+				itemSpeed = 0
+			}
+			if !row.Allows(fighter) {
+				continue
+			}
+			amount := sim.ItemEffectScalar(effect)
+			var field *int32
+			switch row.Field {
+			case sim.WornStat:
+				field = stats[row.Slot]
+				if !row.LiveStatOnly(effect.Mode) {
+					statCap[row.Slot] += amount
 				}
-			case 11:
-				if !fighter {
-					loadout.Mod.ManaRegeneration += scalar
+			case sim.WornHealthMax:
+				field = &m.HealthMax
+			case sim.WornHealthRegen:
+				field = &m.HealthRegeneration
+			case sim.WornManaMax:
+				field = &m.ManaMax
+			case sim.WornManaRegen:
+				field = &m.ManaRegeneration
+			case sim.WornToHit:
+				field = &m.ToHit
+			case sim.WornBase:
+				field = &m.DamageBase
+			case sim.WornSpread:
+				field = &m.DamageSpread
+			case sim.WornDefence:
+				field = &m.Defence
+			case sim.WornAbsorption:
+				field = &m.Absorption
+			case sim.WornSpeed:
+				field = &itemSpeed
+			case sim.WornRotation:
+				field = &m.RotationSpeed
+			case sim.WornSight:
+				field = &m.Sight
+			case sim.WornProtection:
+				if row.Slot == 0 {
+					field = &physical
+				} else {
+					field = &m.Protection[row.Slot-1]
 				}
-			case 12:
-				loadout.Mod.ToHit += scalar
-			case 13:
-				loadout.Mod.DamageBase += scalar
-			case 14:
-				loadout.Mod.DamageSpread += scalar
-			case 15:
-				loadout.Mod.Defence += scalar
-			case 16:
-				loadout.Mod.Absorption += scalar
-			case 17:
-				loadout.Mod.Speed += scalar
-			case 18:
-				loadout.Mod.RotationSpeed += scalar
-			case 19:
-				loadout.Mod.Sight += scalar
-			case 20:
-				// The current combat model has no physical Protection slot;
-				// this kind is outside shipped and generated populations.
-			case 21, 22, 23, 24, 25:
-				// Each add floors the word at zero, so the sum depends on the
-				// equip order (ITEM-349).
-				loadout.Mod.Protection[effect.Kind-21] = max(0, loadout.Mod.Protection[effect.Kind-21]+scalar)
-			case 26:
-				if fighter {
-					loadout.Mod.SkillBonus[data.SkillGeneral] += scalar
-				}
-			case 27, 28, 29, 30, 31:
-				if fighter {
-					loadout.Mod.SkillBonus[effect.Kind-26] += scalar
-				}
-			case 32:
-				if !fighter {
-					loadout.Mod.SkillBonus[data.SkillGeneral] += scalar
-				}
-			case 33, 34, 35, 36, 37:
-				if !fighter {
-					loadout.Mod.SkillBonus[effect.Kind-32] += scalar
-				}
-			case 43: // no pair of base and spread, as the elemental ranges set
-				loadout.Mod.DamageBase += scalar
-			case 44, 45, 46, 47, 48:
-				loadout.Mod.SecondaryDamage = data.SecondaryDamage{
-					Base: uint8(shopstock.OperandLow(effect.Operand)), Spread: shopstock.OperandSpread(effect.Operand),
-					Selector: effect.Kind - 44,
-				}
-				loadout.Mod.HasSecondaryDamage = true
-			case 49:
-				loadout.Mod.DamageBase += scalar
+			case sim.WornSkill:
+				field = &m.SkillBonus[row.Slot]
+			case sim.WornElement:
+				m.SecondaryDamage = data.SecondaryDamage(row.ElementalDamage(effect.Operand))
+				m.HasSecondaryDamage = true
+			}
+			if field != nil {
+				*field = row.Add(*field, amount)
 			}
 		}
+		m.Speed += itemSpeed
 	}
+	return
 }
 
 // ApplyModifierBlock puts a native actor's known modifier protections and
@@ -143,7 +136,7 @@ func SecondPair(e sim.Entity) (base, spread uint8) {
 // of the given class.
 func EquippedSkillBonus(equipped [sim.EquipSlots]sim.ItemInstance, fighter bool, extra ...sim.Position) [data.SkillSlots]int32 {
 	var loadout data.Loadout
-	ApplyItemEffects(&loadout, equipped, fighter, extra...)
+	ApplyItemEffects(nil, &loadout, equipped, fighter, extra...)
 	return loadout.Mod.SkillBonus
 }
 
@@ -170,18 +163,11 @@ func simSecondaryDamage(d data.SecondaryDamage) sim.SecondaryDamage {
 func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance, extra ...sim.Position) (health, mana int32, taught uint32) {
 	for _, item := range sim.Worn(&equipped, extra...) {
 		for _, effect := range item.Effects {
-			switch effect.Kind {
-			case 6:
-				health += sim.ItemEffectScalar(effect)
-			case 9:
-				mana += sim.ItemEffectScalar(effect)
-			case 42:
-				id := shopstock.OperandLow(effect.Operand)
-				if id < 32 {
-					taught |= uint32(1) << id
-				}
-			}
+			h, m, spells := sim.WornEffectOf(effect.Kind).DirectPools(effect)
+			health += h
+			mana += m
+			taught |= spells
 		}
 	}
-	return health, mana, taught
+	return
 }

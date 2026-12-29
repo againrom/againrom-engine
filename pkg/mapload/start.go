@@ -495,7 +495,7 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 	carried := MemberCarriedItems(p, t)
 	NormalizeShieldLoadout(&equipped, &carried, t)
 	loadout := PartyLoadout(p, t)
-	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter, p.Positions...)
+	ApplyItemEffects(t, &loadout, equipped, p.Profile.Fighter, p.Positions...)
 	d, health, mana = partySpawn(p, loadout)
 	d.RotationSpeed = HumanTurnRate(SpawnSpeedWord(d, PartyLoad(p, t)))
 	if k := p.Kept; k != nil && k.HealthMax > 0 {
@@ -552,7 +552,7 @@ func MemberItemEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstan
 	}
 	if p.Weapon != nil && out[0].Code != 0 && p.Weapon.SpellName != "" {
 		if spell, ok := SpellIDByToken(t, p.Weapon.SpellName); ok {
-			out[0].Effects = append(out[0].Effects, sim.ItemEffect{Kind: 41,
+			out[0].Effects = append(out[0].Effects, sim.ItemEffect{Kind: sim.ItemEffectCast,
 				Operand: shopstock.PackCast(uint16(spell), int32(p.Weapon.SpellPower))})
 			out[0].Price = RepriceItemInstance(out[0], t)
 		}

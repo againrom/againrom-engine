@@ -44,10 +44,8 @@ func (w *World) blowKind(ai int) int8 {
 	kind := int8(0)
 	if ai < len(w.equipment) {
 		for _, worn := range Worn(&w.equipment[ai], w.positions[w.entities[ai].ID]...) {
-			for _, e := range worn.Effects {
-				if e.Kind >= 44 && e.Kind <= 48 {
-					kind = int8(e.Kind - 43)
-				}
+			if d, ok := worn.LastElement(); ok {
+				kind = int8(d.Selector) + 1
 			}
 		}
 	}

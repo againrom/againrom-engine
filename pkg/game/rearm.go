@@ -184,7 +184,7 @@ func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload
 		return derivedSheet{}, false
 	}
 	loadout.RotationSpeed = mapload.RotationSpeedBase(c.member.Hired(), c.member.HiredRotationSpeed, c.member.Class, c.table)
-	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter, mw.activeLayers(c.id)...)
+	mapload.ApplyItemEffects(c.table, &loadout, items, c.member.Profile.Fighter, mw.activeLayers(c.id)...)
 	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
 	mapload.ApplyKeptSecondaryDamage(&loadout, e, previous, items, on, mw.activeLayers(c.id))
 	mapload.AddPositions(&loadout, mw.activeLayers(c.id), c.table)
@@ -283,7 +283,7 @@ func (mw *mapWorld) refreshWornCharacter(id sim.EntityID, p invPartyGear, everEq
 		return
 	}
 	loadout.RotationSpeed = mapload.RotationSpeedBase(p.hired, p.hiredRotationSpeed, p.class, p.table)
-	mapload.ApplyItemEffects(&loadout, items, p.profile.Fighter, mw.activeLayers(id)...)
+	mapload.ApplyItemEffects(p.table, &loadout, items, p.profile.Fighter, mw.activeLayers(id)...)
 	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
 	mapload.AddPositions(&loadout, mw.activeLayers(id), p.table)
 	hero := mapload.PotionHero(p.hero, e.PotionStats)

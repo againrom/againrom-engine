@@ -272,7 +272,7 @@ func TestSkillRankSharedMemberRestorationPreservesWornBonusAndRules(t *testing.T
 				t.Fatalf("shared member repaired base/XP = %d/%v, want %d/%v", member.Hero.Skill[1], member.Carry.SkillXP, tc.want, xp)
 			}
 			loadout := mapload.PartyLoadout(member, f.Table)
-			mapload.ApplyItemEffects(&loadout, mapload.MemberItemEquipment(member, f.Table), member.Profile.Fighter)
+			mapload.ApplyItemEffects(f.Table, &loadout, mapload.MemberItemEquipment(member, f.Table), member.Profile.Fighter)
 			d := member.Hero.RecomputeWithSkillXP(member.Profile, loadout, xp)
 			if d.Skill[1] != tc.want+tc.bonus {
 				t.Fatalf("shared member effective Fire = %d, want %d", d.Skill[1], tc.want+tc.bonus)

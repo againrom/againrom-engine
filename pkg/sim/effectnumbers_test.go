@@ -9,7 +9,7 @@ func TestEffectNumberTableKeepsItsPartialDomains(t *testing.T) {
 		if got := OriginalEffectKind(r.Kind); got != r.Number {
 			t.Errorf("kind %d: number %d, want %d", r.Kind, got, r.Number)
 		}
-		if got := effectKindOfNumber(r.Number); got != r.Kind {
+		if got := WornEffectOf(r.Number).Spell; got != r.Kind {
 			t.Errorf("number %d: kind %d, want %d", r.Number, got, r.Kind)
 		}
 		item, isItem := itemStatEffectKind(r.Number)
@@ -19,7 +19,7 @@ func TestEffectNumberTableKeepsItsPartialDomains(t *testing.T) {
 		}
 	}
 	for _, number := range []uint8{0, 1, 7, 9, 10, 41, 255} {
-		if effectKindOfNumber(number) != EffectNone {
+		if WornEffectOf(number).Spell != EffectNone {
 			t.Errorf("number %d is not in the table", number)
 		}
 		if k, ok := itemStatEffectKind(number); ok || k != EffectNone {

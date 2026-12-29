@@ -121,7 +121,7 @@ func scrollKind(item ItemInstance) bool {
 }
 
 func itemCastSpell(item ItemInstance) (uint16, ScrollPower, bool) {
-	if item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 || item.Effects[0].Kind != 41 {
+	if item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 || item.Effects[0].Kind != ItemEffectCast {
 		return 0, ScrollPower{}, false
 	}
 	e := item.Effects[0]
@@ -140,7 +140,7 @@ func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
 // the cast reads the first effect alone (ITEM-394, R2-ENGINE-4707).
 func ScrollAim(item ItemInstance) (uint16, bool) {
 	for i := len(item.Effects) - 1; i >= 0 && scrollKind(item); i-- {
-		if e := item.Effects[i]; e.Kind == 41 {
+		if e := item.Effects[i]; e.Kind == ItemEffectCast {
 			id := uint16(uint8(shopstock.OperandLow(e.Operand)))
 			return id, id != 0
 		}
@@ -177,7 +177,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if !itemCastAdmits(item) {
 		return false
 	}
-	if len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
+	if len(item.Effects) == 0 || item.Effects[0].Kind != ItemEffectCast {
 		w.consumeCarriedUnit(ci, index)
 		return false
 	}

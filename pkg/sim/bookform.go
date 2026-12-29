@@ -25,8 +25,8 @@ type bookForm struct {
 // (R2-ENGINE-5199). The second game's is read by the first game's rule on
 // owner direction and teaches only a spell the book holds, 1..29.
 var bookForms = [...]bookForm{
-	rules.SpellGameFirst:  {kind: 5, effect: 42, consumeKnown: true},
-	rules.SpellGameSecond: {kind: 5, effect: 42, part: 14, row: 0x80, slotted: true},
+	rules.SpellGameFirst:  {kind: 5, effect: ItemEffectTeach, consumeKnown: true},
+	rules.SpellGameSecond: {kind: 5, effect: ItemEffectTeach, part: 14, row: 0x80, slotted: true},
 }
 
 func bookFormOf(game rules.SpellGame) (bookForm, bool) {

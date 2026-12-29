@@ -10,7 +10,7 @@ func (t *shopController) shopDrinkPotion(item sim.ItemInstance) error {
 	dose := t.row.described(item)
 	if t.row.drunk != nil {
 		for _, e := range dose.Effects {
-			if e.Kind >= 2 && e.Kind <= 5 {
+			if sim.WornEffectOf(e.Kind).Field == sim.WornStat {
 				*t.row.drunk = append(*t.row.drunk, item)
 				break
 			}

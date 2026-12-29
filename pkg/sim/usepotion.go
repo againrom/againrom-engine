@@ -61,7 +61,8 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 				continue
 			}
 		}
-		if effect.Kind == 6 || effect.Kind == 9 {
+		row := WornEffectOf(effect.Kind)
+		if row.DirectPool() {
 			if !w.applyUntimedPotionPool(i, effect.Kind, amount) {
 				return false
 			}
@@ -73,9 +74,8 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 			}
 			continue
 		}
-		switch effect.Kind {
-		case 2, 3, 4, 5:
-			slot := map[uint8]int{2: 0, 4: 1, 3: 2, 5: 3}[effect.Kind]
+		if row.Field == WornStat {
+			slot := row.Slot
 			if amount > e.PotionHeadroom[slot] {
 				amount = e.PotionHeadroom[slot]
 			}
@@ -99,10 +99,10 @@ func (w *World) applyUntimedPotionPool(i int, kind uint8, amount int32) bool {
 	if e.ActorLoad.Source.Class == 2 {
 		return w.sourcePotion(i, kind, amount)
 	}
-	switch kind {
-	case 6:
+	switch WornEffectOf(kind).pool {
+	case capHealth:
 		e.setCurrentHealth(potionPool(e.HP, e.MaxHP, amount))
-	case 9:
+	case capMana:
 		e.setCurrentMana(potionPool(e.Mana, e.MaxMana, amount))
 	default:
 		return false
@@ -134,13 +134,14 @@ func usableEffects(item ItemInstance) bool {
 		return false
 	}
 	for _, e := range item.Effects {
+		row := WornEffectOf(e.Kind)
 		if effectIsTimed(EffectMode(e.Mode)) {
-			if (e.Mode != 1 && e.Mode != 2) || (e.Kind != 8 && e.Kind != 11 && e.Kind != 16) || shopstock.OperandHigh(e.Operand) == 0 {
+			if (e.Mode != 1 && e.Mode != 2) || !row.TimedPotion || shopstock.OperandHigh(e.Operand) == 0 {
 				return false
 			}
-		} else if (e.Mode != 0 && e.Mode != uint8(EffectCharges) && e.Mode != uint8(EffectSingleUse)) || (e.Kind != 6 && e.Kind != 9 && (e.Kind < 2 || e.Kind > 5)) {
+		} else if (e.Mode != 0 && e.Mode != uint8(EffectCharges) && e.Mode != uint8(EffectSingleUse)) || (!row.DirectPool() && row.Field != WornStat) {
 			return false
-		} else if e.Kind >= 2 && e.Kind <= 5 && e.Mode != uint8(EffectCharges) && (int32(e.Operand) < math.MinInt16 || int32(e.Operand) > math.MaxInt16) {
+		} else if row.Field == WornStat && e.Mode != uint8(EffectCharges) && (int32(e.Operand) < math.MinInt16 || int32(e.Operand) > math.MaxInt16) {
 			return false
 		}
 	}
@@ -211,8 +212,8 @@ func potionRouteOf(e Entity) potionRoute {
 // (MAGIC-CONSUME-143). No spell cast or spell-book mark is produced here.
 func (w *World) attachPotion(i int, incoming ItemEffect, route potionRoute) bool {
 	id := w.entities[i].ID
-	kind := map[uint8]EffectKind{8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption}[incoming.Kind]
-	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
+	kind := WornEffectOf(incoming.Kind).Spell
+	mode, magnitude, duration := EffectMode(incoming.Mode), ItemEffectScalar(incoming), shopstock.OperandHigh(incoming.Operand)
 	k, exists := effectIndex(w.attached, id, 0)
 	if exists {
 		if w.spellRow().potionKeepsLarger {
@@ -335,15 +336,8 @@ func potionAttachment(effect ActiveEffect) (ItemEffect, bool) {
 	if effect.Spell != 0 || effect.Remaining == 0 || effect.Magnitude < -32768 || effect.Magnitude > 32767 {
 		return ItemEffect{}, false
 	}
-	var kind uint8
-	switch effect.Kind {
-	case EffectHealthRegeneration:
-		kind = 8
-	case EffectManaRegeneration:
-		kind = 11
-	case EffectAbsorption:
-		kind = 16
-	default:
+	kind := OriginalEffectKind(effect.Kind)
+	if !WornEffectOf(kind).TimedPotion {
 		return ItemEffect{}, false
 	}
 	item := ItemInstance{Kind: 3, Effects: []ItemEffect{{Kind: kind, Mode: uint8(effect.Mode), Operand: shopstock.PackOperand(uint16(effect.Magnitude), effect.Remaining)}}}

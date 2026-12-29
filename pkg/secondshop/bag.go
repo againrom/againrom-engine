@@ -15,8 +15,8 @@ const (
 	partShield   = 2
 	partMagic    = 0xe
 	bookRow      = 0x80
-	tagCastSpell = 41
-	tagTeach     = 42
+	tagCastSpell = sim.ItemEffectCast
+	tagTeach     = sim.ItemEffectTeach
 	typeArmor    = 1
 	typeShield   = 1
 	typeWeapon   = 2
@@ -238,7 +238,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 		_, _, cast := in.CastSpell()
 		for _, e := range in.Effects {
 			switch {
-			case e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach:
+			case e.Mode != 0 || e.Kind == sim.ItemEffectEmpty || e.Kind == tagTeach:
 			case e.Kind != tagCastSpell:
 				it.Effects = append(it.Effects, e)
 			case cast:
@@ -382,7 +382,7 @@ func enchantForm(effects []sim.ItemEffect) bool {
 		if e.Kind == tagCastSpell {
 			casts++
 		}
-		if e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach || casts > 1 || e.Kind == tagCastSpell && shopstock.OperandHigh(e.Operand) == 0 {
+		if e.Mode != 0 || e.Kind == sim.ItemEffectEmpty || e.Kind == tagTeach || casts > 1 || e.Kind == tagCastSpell && shopstock.OperandHigh(e.Operand) == 0 {
 			return false
 		}
 	}

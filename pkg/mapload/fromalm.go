@@ -683,21 +683,21 @@ func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.It
 		operand := shopstock.PackRange(uint8(recipe.B), uint8(recipe.C), 0)
 		// ALM-T9CONTROL-175 narrows the head result before construction.
 		// The separate authored tail keeps its own width validation below.
-		if err := appendEffect(uint32(uint8(uint32(recipe.A)+43)), operand); err != nil {
+		if err := appendEffect(uint32(uint8(uint32(recipe.A)+sim.ItemEffectDamage)), operand); err != nil {
 			return sim.ItemInstance{}, err
 		}
 	}
 	if uint16(recipe.SpellRaw) != 0 {
-		kind := uint8(41)
+		kind := uint8(sim.ItemEffectCast)
 		if item.Kind == 5 {
-			kind = 42
+			kind = sim.ItemEffectTeach
 		}
 		item.Effects = append(item.Effects, sim.ItemEffect{Kind: kind, Operand: recipe.SpellRaw})
 	}
 	for _, effect := range recipe.Elements {
 		kind := effect.Kind
-		if kind == 41 {
-			kind = 49
+		if kind == sim.ItemEffectCast {
+			kind = sim.ItemEffectDamageBonus
 		}
 		// A tail entry is copied as its two authored words. Scalar entries in
 		// the shipped links carry zero in the high word; preserving that layout
@@ -1008,7 +1008,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spaw
 			loadout = data.Loadout{Weapon: w, Rules: t.rules()}
 		}
 		AddPositions(&loadout, positions, t)
-		ApplyItemEffects(&loadout, hworn, h.Profile().Fighter, positions...)
+		ApplyItemEffects(t, &loadout, hworn, h.Profile().Fighter, positions...)
 		// The constructor derives from the row; the stat stores and the
 		// second derivation follow, which leave the live health and mana at
 		// the lesser of the two derivations' maxima.

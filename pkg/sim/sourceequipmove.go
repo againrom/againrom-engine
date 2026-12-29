@@ -254,7 +254,7 @@ func sourceAllowsShield(item ItemInstance) bool {
 
 func (w *World) sourcePrepareWeaponTraced(item *ItemInstance, trace *sourceEquipmentTrace, ticket uint32) bool {
 	for _, effect := range item.Effects {
-		if effect.Kind != 41 {
+		if effect.Kind != ItemEffectCast {
 			continue
 		}
 		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))

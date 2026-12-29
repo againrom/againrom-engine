@@ -79,27 +79,33 @@ func TestCurrentHealthAdmissionAnchorsAndBounds(t *testing.T) {
 }
 
 func TestCurrentHealthAdmissionTwoSAVCycles(t *testing.T) {
-	f := currentProfileFront(t, sim.ProfileNativeRetired)
-	entities := f.live.world.Entities()
-	for i := range entities {
-		entities[i].HP, entities[i].MaxHP = 65535, 65536
-	}
-	w, err := sim.NewWorld(1, f.live.world.Bounds(), sim.ModeCanonical, nil, entities)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
-	for cycle := 0; cycle < 2; cycle++ {
-		raw, _ := saveCurrentProfile(t, f)
-		cold := generatedCurrentCold(t, raw)
-		if !reflect.DeepEqual(f.live.world.Entities(), cold.live.world.Entities()) {
-			t.Fatal("current health admission changed entities", cycle)
+	for _, debit := range []bool{false, true} {
+		f := currentProfileFront(t, sim.ProfileNativeRetired)
+		entities := f.live.world.Entities()
+		if debit {
+			entities[0].Mana, entities[0].MaxMana = -10, 0
+			entities[1].Mana = -32769
 		}
-		assertCurrentWorldEqual(t, f.live.world, cold.live.world, "wide health current LOAD")
-		f.LiveAdvanceCasts(1)
-		cold.LiveAdvanceCasts(1)
-		assertCurrentWorldEqual(t, f.live.world, cold.live.world, "wide health next tick")
-		f = cold
+		for i := range entities {
+			entities[i].HP, entities[i].MaxHP = 65535, 65536
+		}
+		w, err := sim.NewWorld(1, f.live.world.Bounds(), sim.ModeCanonical, nil, entities)
+		if err != nil {
+			t.Fatal(err)
+		}
+		startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
+		for cycle := 0; cycle < 2; cycle++ {
+			raw, _ := saveCurrentProfile(t, f)
+			cold := generatedCurrentCold(t, raw)
+			if !reflect.DeepEqual(f.live.world.Entities(), cold.live.world.Entities()) {
+				t.Fatal("current pool admission changed entities", cycle, debit)
+			}
+			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "wide health current LOAD")
+			f.LiveAdvanceCasts(1)
+			cold.LiveAdvanceCasts(1)
+			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "wide health next tick")
+			f = cold
+		}
 	}
 }
 

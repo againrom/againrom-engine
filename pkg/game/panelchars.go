@@ -170,7 +170,7 @@ func generatorCardDamage(game rules.SpellGame, weapon sim.ItemInstance, rules si
 func castCardDamage(game rules.SpellGame, weapon sim.ItemInstance, rules sim.Rules, spells []sim.SpellRule, first bool) (base, spread int64, ok bool) {
 	var cast sim.ItemEffect
 	for _, effect := range weapon.Effects {
-		if effect.Kind == 41 {
+		if effect.Kind == sim.ItemEffectCast {
 			cast, ok = effect, true
 			if first {
 				break

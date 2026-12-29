@@ -173,7 +173,7 @@ func innRewardItems(t *Table) sim.InnRewardItems {
 				return sim.ItemInstance{}, false
 			}
 			item := ItemInstanceFromCode(uint16(0x0e00|row), t)
-			item.Effects = []sim.ItemEffect{{Kind: 42, Operand: uint32(spell)}}
+			item.Effects = []sim.ItemEffect{{Kind: sim.ItemEffectTeach, Operand: uint32(spell)}}
 			item.Price = RepriceItemInstance(item, t)
 			return item, true
 		},

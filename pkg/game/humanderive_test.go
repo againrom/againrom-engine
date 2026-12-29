@@ -301,7 +301,7 @@ func TestReleaseHumanRoutesCompare(t *testing.T) {
 		if !ok {
 			loadout = data.Loadout{Weapon: weapon}
 		}
-		mapload.ApplyItemEffects(&loadout, worn, def.Profile().Fighter)
+		mapload.ApplyItemEffects(nil, &loadout, worn, def.Profile().Fighter)
 		if loadout.Mod.SkillBonus[data.SkillGeneral] != 0 {
 			itemBonus++
 		}

@@ -101,7 +101,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		equipped := mapload.MemberItemEquipment(member, table)
 		carried := mapload.MemberCarriedItems(member, table)
 		mapload.NormalizeShieldLoadout(&equipped, &carried, table)
-		mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter, member.Positions...)
+		mapload.ApplyItemEffects(table, &loadout, equipped, member.Profile.Fighter, member.Positions...)
 		xp := e.SkillXP
 		if member.Carry != nil {
 			xp = member.Carry.SkillXP
@@ -114,7 +114,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		// XP awards can leave the live pools different from the next derive
 		// result; keep both the current values and the genuine future derive
 		// inputs without manufacturing a modifier.
-		h.Health, h.HealthMax, h.Mana, h.ManaMax = max(e.HP, 0), max(e.MaxHP, 0), max(e.Mana, 0), max(e.MaxMana, 0)
+		h.Health, h.HealthMax, h.Mana, h.ManaMax = max(e.HP, 0), max(e.MaxHP, 0), e.Mana, max(e.MaxMana, 0)
 		h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
 		h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
 		if current := currentCityLoad(member); current != nil {
@@ -236,7 +236,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 		}
 	}
 	loadout := mapload.PartyLoadout(member, table)
-	mapload.ApplyItemEffects(&loadout, wornItems, h.Fighter)
+	statCap, physical := mapload.ApplyItemEffects(table, &loadout, wornItems, h.Fighter)
 
 	for i := range h.Attack.Skill {
 		h.Attack.Skill[i] = uint16(d.Skill[i])
@@ -267,7 +267,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	m := &h.Modifier
 	m.Speed = intmath.Word(loadout.Mod.Speed)
 	m.Sight = uint16(loadout.Mod.Sight * 256)
-	foldModifierNumbers(m, loadout, member.Hero.Skill[0])
+	foldModifierNumbers(m, loadout, statCap, member.Hero.Skill[0])
 	if dose := member.PotionEffect; dose != nil && dose.Kind == sim.EffectAbsorption {
 		m.Defence.Absorption = intmath.Add32(m.Defence.Absorption, dose.Magnitude)
 	}
@@ -275,6 +275,8 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	m.Attack.SecondBase, m.Attack.SecondSpread = h.Attack.SecondBase, h.Attack.SecondSpread
 	m.Attack.ElementalBase, m.Attack.ElementalSpread, m.Attack.ElementalKind = h.Attack.ElementalBase, h.Attack.ElementalSpread, h.Attack.ElementalKind
 
+	m.Defence.Protection[0] = intmath.Word(physical)
+	h.Defence.Protection[0] = m.Defence.Protection[0]
 	for i := range loadout.Mod.Protection {
 		m.Defence.Protection[i+1] = intmath.Word(loadout.Mod.Protection[i])
 		m.Defence.Resistance[i+1] = uint8(loadout.Mod.Resistance[i])
@@ -298,9 +300,9 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 
 // foldModifierNumbers are the modifier's whole numbers: the sums of the worn
 // items and the weapon.
-func foldModifierNumbers(m *data.HumanModifier, loadout data.Loadout, general int32) {
+func foldModifierNumbers(m *data.HumanModifier, loadout data.Loadout, statCap [4]int32, general int32) {
 	mod, weapon := loadout.Mod, data.FoldWeapon(data.Combat{}, loadout.Weapon, general)
-	m.StatCap = [4]int32{mod.Body, mod.Reaction, mod.Mind, mod.Spirit}
+	m.StatCap = statCap
 	m.HealthMax, m.ManaMax = mod.HealthMax, mod.ManaMax
 	m.Attack.ToHit = intmath.Add32(mod.ToHit, weapon.ToHit)
 	m.Attack.DamageBase, m.Attack.DamageSpread = intmath.Add32(mod.DamageBase, weapon.DamageBase), intmath.Add32(mod.DamageSpread, weapon.DamageSpread)

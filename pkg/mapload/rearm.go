@@ -142,31 +142,45 @@ func ApplyKeptSecondaryDamage(loadout *data.Loadout, e sim.Entity, previous, ite
 }
 
 func KeepSecondaryDamage(e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance, on, now []sim.Position) (data.SecondaryDamage, bool) {
-	if !keepSecondaryDamage(previous, items, on, now) {
+	if !ItemRecipeEqual(previous[0], items[0]) {
+		return data.SecondaryDamage{}, false
+	}
+	// A single armour change gives the order: removal writes first,
+	// attachment last. Several changed places give no such order.
+	var last sim.SecondaryDamage
+	changes, added := 0, false
+	change := func(was, item sim.ItemInstance) {
+		if ItemRecipeEqual(was, item) {
+			return
+		}
+		if d, ok := item.LastElement(); ok {
+			last, added = d, true
+			changes++
+		} else if d, ok := was.LastElement(); ok {
+			last = d
+			changes++
+		}
+	}
+	for i := range items {
+		change(previous[i], items[i])
+	}
+	for _, p := range on {
+		if !p.Item.Empty() {
+			change(p.Item, sim.Positioned(now, p.Slot))
+		}
+	}
+	for _, p := range now {
+		if sim.Positioned(on, p.Slot).Empty() {
+			change(sim.ItemInstance{}, p.Item)
+		}
+	}
+	if changes == 1 {
+		return data.SecondaryDamage(last), true
+	}
+	if added {
 		return data.SecondaryDamage{}, false
 	}
 	return LiveSecondaryDamage(e)
-}
-
-func keepSecondaryDamage(previous, items [sim.EquipSlots]sim.ItemInstance, on, now []sim.Position) bool {
-	if !ItemRecipeEqual(previous[0], items[0]) {
-		return false
-	}
-	for i, item := range sim.Worn(&items, now...) {
-		was := sim.Positioned(on, i+1)
-		if i < sim.EquipSlots {
-			was = previous[i]
-		}
-		if ItemRecipeEqual(was, item) {
-			continue
-		}
-		for _, effect := range item.Effects {
-			if effect.Kind >= 44 && effect.Kind <= 48 {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 // LiveSecondaryDamage is the live elemental triple a rearm keeps, and whether
@@ -197,7 +211,7 @@ func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 		block.InitialPlacement = &initial[0]
 		return weapon, w.SetDerived(id, block)
 	}
-	ApplyItemEffects(&loadout, items, profile.Fighter, w.Positions(id)...)
+	ApplyItemEffects(t, &loadout, items, profile.Fighter, w.Positions(id)...)
 	ApplyModifierBlock(&loadout, before.NativeBasis)
 	// The maximum pools grow by the experience the actor holds, partly learned
 	// levels included (HERO-GENERAL-091).
