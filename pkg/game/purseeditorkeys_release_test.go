@@ -60,23 +60,23 @@ func TestReleasePurseEditorBackspaceAndAltBackspace(t *testing.T) {
 			t.Fatalf("%s cleared the message line", label)
 		}
 	}
-	want("120", 2, "typing")
+	want("12", 2, "typing")
 	if err := app.HeadlessKey("alt-backspace"); err != nil {
 		t.Fatal(err)
 	}
-	want("120", 2, "Alt+Backspace")
+	want("12", 2, "Alt+Backspace")
 	if err := app.HeadlessKey("backspace"); err != nil {
 		t.Fatal(err)
 	}
-	want("10", 1, "Backspace")
+	want("1", 1, "Backspace")
 	if err := app.HeadlessKey("backspace"); err != nil {
 		t.Fatal(err)
 	}
-	want("0", 0, "second Backspace")
+	want("", 0, "second Backspace")
 	if err := app.HeadlessKey("backspace"); err != nil {
 		t.Fatal(err)
 	}
-	want("0", 0, "Backspace at caret zero")
+	want("", 0, "Backspace at caret zero")
 	if w.Purse(sim.SelfSlot) != 2500 || len(live.pending) != 0 {
 		t.Fatalf("editing moved the purse to %d with %d requests", w.Purse(sim.SelfSlot), len(live.pending))
 	}

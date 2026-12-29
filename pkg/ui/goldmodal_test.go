@@ -464,7 +464,7 @@ func TestPurseEditorGatesInputByFocus(t *testing.T) {
 		t.Fatalf("keys reached the edit through a focused button: %+v", got)
 	}
 	g.key(appInput{Typed: "9"})
-	if got, _ := a.HeadlessGold(); got.Text != "90" || got.Focus != "edit" {
+	if got, _ := a.HeadlessGold(); got.Text != "9" || got.Focus != "edit" {
 		t.Fatalf("a typed character left the edit without the focus: %+v", got)
 	}
 }
@@ -506,6 +506,33 @@ func TestPurseEditorBlocksMessageClearAndMapKeys(t *testing.T) {
 // Backspace changes the text and caret but no selection endpoint, Delete acts
 // on a positive selection first, and typed characters replace one.
 func TestGoldEditSelectionSemantics(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		keys []appInput
+		want string
+	}{
+		{"moved caret", []appInput{{End: true}, {Typed: "12"}}, "12"},
+		{"ignored input", []appInput{{Backspace: true}, {Typed: "\x0112"}}, "12"},
+		{"typed zero", []appInput{{Typed: "0"}, {Typed: "12"}}, "012"},
+		{"zero in batch", []appInput{{Typed: "012"}}, "012"},
+		{"edited back to zero", []appInput{{Typed: "x"}, {Backspace: true}, {Typed: "12"}}, "12"},
+		{"sign in batch", []appInput{{Typed: "-12"}}, "-12"},
+		{"space retained", []appInput{{Typed: " "}, {Typed: "12"}}, " 12"},
+		{"letter retained", []appInput{{Typed: "x12"}}, "x12"},
+		{"letter after zero", []appInput{{End: true}, {Typed: "x12"}}, "12x"},
+		{"zero deleted", []appInput{{Delete: true}, {Typed: "x12"}}, "x12"},
+		{"zero erased", []appInput{{End: true}, {Backspace: true}, {Typed: "x12"}}, "x12"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, _, gesture := openPurseEditor(t)
+			for _, key := range tc.keys {
+				gesture.key(key)
+			}
+			if got, open := a.HeadlessGold(); !open || got.Text != tc.want {
+				t.Fatalf("editor %+v, want text %q", got, tc.want)
+			}
+		})
+	}
 	g := goldState{text: "12345"}
 	g.caret, g.selStart, g.selEnd = 5, 0, 0
 	g.move(2, true)
@@ -673,14 +700,14 @@ func TestPurseEditorPictureTracksTheDraft(t *testing.T) {
 func TestPurseEditorIgnoresAltBackspace(t *testing.T) {
 	a, v, g := openPurseEditor(t)
 	v.PostMessage("keep me", MessageWhite, time.Hour)
-	typeGold(g, "12") // text 120, caret 2
-	if got, _ := a.HeadlessGold(); got.Text != "120" || got.Caret != 2 {
+	typeGold(g, "12")
+	if got, _ := a.HeadlessGold(); got.Text != "12" || got.Caret != 2 {
 		t.Fatalf("setup: editor %+v", got)
 	}
 	if err := a.HeadlessKey("alt-backspace"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := a.HeadlessGold(); got.Text != "120" || got.Caret != 2 || !got.Open {
+	if got, _ := a.HeadlessGold(); got.Text != "12" || got.Caret != 2 || !got.Open {
 		t.Fatalf("Alt+Backspace changed the editor: %+v", got)
 	}
 	if len(v.MessageLines()) == 0 {
@@ -689,8 +716,8 @@ func TestPurseEditorIgnoresAltBackspace(t *testing.T) {
 	if err := a.HeadlessKey("backspace"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := a.HeadlessGold(); got.Text != "10" || got.Caret != 1 {
-		t.Fatalf("control: Backspace left %+v, want text 10 caret 1", got)
+	if got, _ := a.HeadlessGold(); got.Text != "1" || got.Caret != 1 {
+		t.Fatalf("control: Backspace left %+v, want text 1 caret 1", got)
 	}
 }
 
@@ -733,17 +760,15 @@ func TestDropGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 	g.doubleClick(cx, cy)
 	expect("first open", "0", 0, "edit")
 	typeGold(g, "500")
-	expect("typed before the 0", "5000", 3, "edit")
+	expect("typed over the 0", "500", 3, "edit")
 	g.key(appInput{Enter: true})
-	if req, ok := v.TakeGoldDrop(); !ok || req.Amount != 2500 || !req.AtSubject {
+	if req, ok := v.TakeGoldDrop(); !ok || req.Amount != 500 || !req.AtSubject {
 		t.Fatalf("request %+v, %v", req, ok)
 	}
 	g.doubleClick(cx, cy)
 	expect("after Enter in the edit", "0", 3, "action")
 	typeGold(g, "7")
-	if got, _ := a.HeadlessGold(); got.Text != "07" || got.Focus != "edit" {
-		t.Fatalf("typed after the reopen: %+v, want 07 in the edit", got)
-	}
+	expect("typed after the reopen", "7", 1, "edit")
 	g.key(appInput{Escape: true})
 
 	gx, gy := g.ground()

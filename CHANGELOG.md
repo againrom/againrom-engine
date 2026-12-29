@@ -25,6 +25,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A game saved in a town now opens and goes on the same even when a part of the file is damaged. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
 - [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
+- [BASE] In the Drop Gold window, the first digit you type replaces the starting zero. Typing 12 gives 12.
 
 ### For map makers and modders
 

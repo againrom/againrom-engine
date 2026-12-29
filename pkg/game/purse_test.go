@@ -368,6 +368,61 @@ func pursePointer(t *testing.T, app *ui.App, x, y int, edges ...string) {
 	}
 }
 
+func TestPurseEditorReplacesTheInitialZeroOnEveryOpen(t *testing.T) {
+	for name, files := range map[string]*gameFiles{"first": &firstGameFiles, "second": &secondGameFiles} {
+		t.Run(name, func(t *testing.T) {
+			f, app := purseFixture(t)
+			f.live.view.SetMissionScreen(files.missionScreen)
+			w := f.live.world
+			for _, step := range []struct {
+				text, close string
+				dropped     int64
+			}{
+				{" 12", "action", 12},
+				{"34", "cancel", 12},
+				{"56", "enter", 68},
+				{"78", "enter", 146},
+			} {
+				x, y, err := app.HeadlessPackCellPoint(purseCell(t, f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				pursePointer(t, app, x, y, "press", "release", "press", "release")
+				if state, open := app.HeadlessGold(); !open || state.Text != "0" {
+					t.Fatalf("before typing %s: %+v", step.text, state)
+				}
+				if err := app.HeadlessType(step.text, false); err != nil {
+					t.Fatal(err)
+				}
+				if state, open := app.HeadlessGold(); !open || state.Text != step.text || state.Caret != len(step.text) {
+					t.Fatalf("typed %s: %+v", step.text, state)
+				}
+				if step.close == "enter" {
+					if err := app.HeadlessKey("enter"); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					x, y, err := app.HeadlessGoldControlPoint(step.close)
+					if err != nil {
+						t.Fatal(err)
+					}
+					pursePointer(t, app, x, y, "press", "release")
+				}
+				if err := app.HeadlessStep(); err != nil {
+					t.Fatal(err)
+				}
+				if _, open := app.HeadlessGold(); open {
+					t.Fatalf("%s left the editor open", step.close)
+				}
+				ground, _ := purseGround(t, w)
+				if purse := w.Purse(sim.SelfSlot); ground != step.dropped || int64(purse) != 2500-step.dropped {
+					t.Fatalf("%s %s: purse %d ground %d, want %d and %d", step.text, step.close, purse, ground, 2500-step.dropped, step.dropped)
+				}
+			}
+		})
+	}
+}
+
 // The editor route: a double-click on the purse opens the editor, typed digits
 // replace the prefilled 0, Enter queues one request at the subject's cell
 // without touching the simulation, and the next tick applies it once.

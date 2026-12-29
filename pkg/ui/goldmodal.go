@@ -63,7 +63,8 @@ type goldState struct {
 	selEnd   int
 	// used is set by the first open: a later one starts from the caret, the
 	// selection and the focus the last use left.
-	used bool
+	used        bool
+	initialZero bool
 	// press is the focus, the held press and the pointer's last place.
 	press windowRun
 	// textHeld is a press on the edit line still held: a move selects.
@@ -206,16 +207,15 @@ func (v *Viewer) GoldHeld() uint32 {
 // openGoldModal opens the editor with the literal text 0. The first open
 // starts at caret 0 with the edit focused; a later open keeps the caret and
 // the selection, and the focus moves to the control after the last focused one
-// (MENU-321, R2-ENGINE-5742); a caret past the text inserts at its end. A
-// purse of 0 or less,
-// read signed, opens nothing (SHOP-250).
+// (MENU-321, R2-ENGINE-5742). The first digit replaces only the window's
+// own zero (DIV-7954). A purse of 0 or less, read signed, opens nothing (SHOP-250).
 func (v *Viewer) openGoldModal() {
 	if _, n, ok := v.goldPurse(); !ok || int32(n) <= 0 {
 		return
 	}
 	g := &v.gold
 	last := g.press.focused(goldWindow)
-	g.open, g.text, g.press = true, "0", windowRun{}
+	g.open, g.text, g.initialZero, g.press = true, "0", true, windowRun{}
 	if g.used {
 		g.press.take(goldWindow.walk(last, 1))
 	} else {
@@ -282,13 +282,22 @@ func (g *goldState) deleteForward() {
 }
 
 func (g *goldState) insert(s string) {
-	g.edit(TextInputKeys{Typed: s})
+	for _, r := range s {
+		if g.initialZero && r >= '0' && r <= '9' {
+			at := strings.IndexByte(g.text, '0')
+			g.selStart, g.selEnd = at, at+1
+			g.initialZero = false
+		}
+		g.edit(TextInputKeys{Typed: string(r)})
+	}
 }
 
 func (g *goldState) edit(keys TextInputKeys) TextInputState {
-	state := widgetkit.EditText(TextInputState{Text: g.text, Caret: g.caret, Start: g.selStart, End: g.selEnd}, keys,
-		TextInputRules{ByteUnits: true, Limit: goldTextLimit, Selection: TextDetachedSelection,
-			Accept: func(r rune) bool { return r >= 0x20 && r <= 0x7e }})
+	state := TextInputState{Text: g.text, Caret: g.caret, Start: g.selStart, End: g.selEnd}
+	rules := TextInputRules{ByteUnits: true, Limit: goldTextLimit, Selection: TextDetachedSelection,
+		Accept: func(r rune) bool { return r >= 0x20 && r <= 0x7e }}
+	state = widgetkit.EditText(state, keys, rules)
+	g.initialZero = g.initialZero && strings.Contains(state.Text, "0")
 	g.text, g.caret, g.selStart, g.selEnd = state.Text, state.Caret, state.Start, state.End
 	return state
 }
