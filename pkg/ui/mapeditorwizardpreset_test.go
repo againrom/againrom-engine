@@ -31,9 +31,17 @@ func TestWizardReadsOperationWordAndSlots(t *testing.T) {
 }
 
 func TestWizardPresetsJoinOperationRows(t *testing.T) {
+	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
+		rows := wizardTables[ops][0]
+		for i, row := range rows {
+			if row.opcode == scriptprofile.UndressOp && (i+1 == len(rows) || rows[i+1].opcode != scriptprofile.WearOp || rows[i+1].labelWord != "editor.wizard.a.wear") {
+				t.Errorf("ops %v: wear must follow undress", ops)
+			}
+		}
+	}
 	for k, condition := range []bool{false, true} {
 		items := wizardTables[scriptprofile.OpsFirst][k]
-		if want := [2]int{49, 30}[k]; len(items) != want {
+		if want := [2]int{50, 30}[k]; len(items) != want {
 			t.Fatalf("condition %t: got %d items, want %d", condition, len(items), want)
 		}
 		for _, op := range scriptprofile.OpRows(scriptprofile.OpsFirst, condition) {
@@ -43,12 +51,12 @@ func TestWizardPresetsJoinOperationRows(t *testing.T) {
 					i++
 				} else if !condition && preset.Order > 8 {
 					i += 5
-					// The hand-over, drop, give-all and undress rows share
+					// The hand-over, drop, give-all, undress and wear rows share
 					// one place, in this order, after the give item row.
 					if preset.Order == 21 {
-						i += slices.Index([]uint32{11, 20, 28, scriptprofile.UndressOp}, op.ID)
+						i += slices.Index([]uint32{11, 20, 28, scriptprofile.UndressOp, scriptprofile.WearOp}, op.ID)
 					} else if preset.Order > 21 {
-						i += 3
+						i += 4
 					}
 				}
 				word := preset.Word

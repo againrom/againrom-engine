@@ -22,6 +22,7 @@ const (
 	HeroClassOp = 0x410d
 	// UndressOp takes off everything a unit wears into its pack.
 	UndressOp = 0x410e // DIV-6908
+	WearOp    = 0x410f // DIV-7965
 )
 
 // The classes the hero class check's slot names by number.
@@ -69,7 +70,7 @@ type ExtendedRow[T any] struct {
 var ExtendedOps = ExtendedRows(ExtendedArms[struct{}]{})
 
 type ExtendedArms[T any] struct {
-	Message, SetGlobal, AddGlobal, Teleport, GiveFolder, AddEntry, UnitOrder, MissionDoll, Undress T
+	Message, SetGlobal, AddGlobal, Teleport, GiveFolder, AddEntry, UnitOrder, MissionDoll, Undress, Wear T
 }
 
 func ExtendedRows[T any](a ExtendedArms[T]) []ExtendedRow[T] {
@@ -85,6 +86,7 @@ func ExtendedRows[T any](a ExtendedArms[T]) []ExtendedRow[T] {
 		{Name: "doll", Ops: []Opcode[T]{action(MissionDollOp, a.MissionDoll)}, Word: "editor.script.limit.doll", Counted: true, Original: true},
 		{Name: "heroclass", Ops: []Opcode[T]{check(HeroClassOp)}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
 		{Name: "undress", Ops: []Opcode[T]{action(UndressOp, a.Undress)}, Word: "editor.script.limit.undress", Counted: true, Original: true},
+		{Name: "wear", Ops: []Opcode[T]{action(WearOp, a.Wear)}, Word: "editor.script.limit.wear", Counted: true, Original: false},
 	}
 }
 

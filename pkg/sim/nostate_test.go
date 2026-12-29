@@ -72,7 +72,8 @@ var nstPinned = []struct {
 		// form or digest carries it.
 		{"equipmentClass", "sim.EquipmentClassRule"},
 		{"equipmentDisplacement", "sim.EquipmentDisplacementRule"},
-		{"handRule", "sim.HandRule"},
+		{"startingWeapon", "sim.StartingWeaponRule"},
+		{"wearRule", "sim.WearRule"},
 		{"handCombat", "sim.HandCombat"},
 		{"weaponTurn", "*sim.weaponTurn"},
 		{"fallHeld", "bool"},

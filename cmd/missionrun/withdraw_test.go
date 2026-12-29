@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 )
 
@@ -44,7 +46,7 @@ func TestWithdrawalWitnessRunsTheProductionPhaseSixTail(t *testing.T) {
 	}
 	ms := &game.Mission{Number: 70, Address: "scenario/70.alm", World: w}
 	var out bytes.Buffer
-	if err := driveWithdrawal(ms, nil, &out); err != nil {
+	if err := driveWithdrawal(ms, nil, data.BodyList{}, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
@@ -59,6 +61,29 @@ func TestWithdrawalWitnessRunsTheProductionPhaseSixTail(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("witness has no %q:\n%s", want, got)
 		}
+	}
+
+	put := sim.ScriptInstant{Op: scriptprofile.WearOp, Unit: 1, HasUnit: true, Item: 0x201, HasItem: true}
+	program, err := sim.NewExtendedScript(w.Script().Dialect(), 100, nil, []sim.ScriptInstant{put}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.RestoreScriptProgram(program); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []sim.EntityID{1, 2} {
+		if !w.ReplaceStock(sim.Stock{ID: id, Equipped: [sim.EquipSlots]uint16{0x101}}) {
+			t.Fatalf("no opening weapon for %d", id)
+		}
+	}
+	ms.Party = []mapload.PartyMember{{ID: "hero"}}
+	ms.Start.IDs = []sim.EntityID{1}
+	ms.Start.Roster = map[sim.EntityID]mapload.PartyMember{2: {ID: "placed"}}
+	if err := driveWithdrawal(ms, nil, data.BodyList{}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if ms.Party[0].WeaponMaterialized || ms.Start.Roster[2].WeaponMaterialized {
+		t.Fatal("the trial wrote weapon history into the source mission")
 	}
 }
 
@@ -87,7 +112,7 @@ func TestReleaseRangedWithdrawalMissionWitness(t *testing.T) {
 			t.Fatalf("mission %d: %v", mission, err)
 		}
 		var out bytes.Buffer
-		if err := driveWithdrawal(ms, defs.Table, &out); err != nil {
+		if err := driveWithdrawal(ms, defs.Table, defs.Bodies, &out); err != nil {
 			misses = append(misses, err.Error())
 			continue
 		}

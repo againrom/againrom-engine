@@ -152,7 +152,7 @@ type castObs struct {
 	projectileMarks  []ProjectileMark
 	purseCredits     []PurseCredit
 	itemGrants       []ItemGrant
-	undressed        []Undressed
+	scriptEquipment  []ScriptEquipment
 	visits           []BuildingVisit
 	characterSaves   []uint32
 	sackPickups      []SackPickupSettled
@@ -202,16 +202,16 @@ func (o *castObs) recordItemGrant(g ItemGrant) {
 	}
 }
 
-// Undressed is one unit a mission script undressed and what it wore before,
-// for the driver that derives its numbers and its look from the worn set.
-type Undressed struct {
-	Unit EntityID
-	Worn [EquipSlots]ItemInstance
+// ScriptEquipment holds the loadout before the first script change.
+type ScriptEquipment struct {
+	Unit      EntityID
+	Worn      [EquipSlots]ItemInstance
+	Positions []Position
 }
 
-func (o *castObs) recordUndressed(unit EntityID, worn [EquipSlots]ItemInstance) {
-	if o != nil {
-		o.undressed = append(o.undressed, Undressed{Unit: unit, Worn: worn})
+func (o *castObs) recordScriptEquipment(before ScriptEquipment) {
+	if o != nil && !slices.ContainsFunc(o.scriptEquipment, func(e ScriptEquipment) bool { return e.Unit == before.Unit }) {
+		o.scriptEquipment = append(o.scriptEquipment, before)
 	}
 }
 

@@ -308,7 +308,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if rule := w.equipmentDisplacement; rule != nil && c.Item != 0 && (slot == 2 || slot == 1 && displace == 0) {
 				displace = rule(slot, w.carried[i][c.X].ItemInstance, w.equipment[i])
 			}
-			w.equip(i, int(c.X), slot, displace)
+			if w.equip(i, int(c.X), slot, displace) && !w.equipment[i][0].Empty() {
+				w.spendStartingWeapon(c.Entity)
+			}
 			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
 			if !c.matchesWorn(w.equipment[i], int(c.X), w.positions[w.entities[i].ID]...) {

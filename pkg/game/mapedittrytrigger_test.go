@@ -6,9 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -77,5 +82,36 @@ func TestTryTriggerRunsOneTriggerAndWritesNothing(t *testing.T) {
 	}
 	if e.Dirty() || !bytes.Equal(open, e.Document().SourceBytes) {
 		t.Error("a try changed the open map")
+	}
+
+	items := shieldWearTable(t)
+	table := f.x.table
+	table.Shapes, table.Materials, table.Weapons, table.Shields, table.Armors = items.Shapes, items.Materials, items.Weapons, items.Shields, items.Armors
+	actions = actions[:1:1]
+	var ids []uint32
+	for _, code := range []uint16{swLongbowCode, eqShieldCode} {
+		for _, op := range []uint32{12, scriptprofile.WearOp} {
+			id := uint32(len(actions) + 1)
+			ids = append(ids, id)
+			actions = append(actions, scriptNode{label: "Gear", opcode: op, id: id, values: []uint32{mapload.ScriptHeroBandLow, mapload.ScriptItemValue(data.ItemCode(code))}, tags: []uint32{mapload.ScriptUnit, mapload.ScriptItem}})
+		}
+	}
+	base := synth.ALM(synth.ALMOptions{Width: 32, Height: 32, Type7Payload: scriptPayload(actions, nil)})
+	extended, err := alm.AppendScriptRecord(base, alm.ScriptRecord{Variables: 100, Triggers: []alm.ScriptTrigger{{Name: "Dress", Once: 1, Acts: ids}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := f.x.inspect(extended, "try.almx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trial, err := doc.Edits.(*mapInspectionEdits).TryTrigger(0, 1, false)
+	if err != nil || !trial.Fires || len(trial.Actions) != 4 {
+		t.Fatal("equipment trial", trial, err)
+	}
+	for _, slot := range []int64{1, 2} {
+		if !slices.ContainsFunc(trial.Actions[3].Did.List, func(c ui.TrialChange) bool { return c.What == "worn" && c.ID != nil && *c.ID == slot }) {
+			t.Fatalf("putting on a shield after a bow missed place %d: %+v", slot, trial.Actions)
+		}
 	}
 }

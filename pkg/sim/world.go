@@ -1986,9 +1986,9 @@ type World struct {
 	// step, bound by the driver that steps the World; it is not state.
 	equipmentClass        EquipmentClassRule
 	equipmentDisplacement EquipmentDisplacementRule
-	// handRule reads the item tables for the hand sets; bound like the two
-	// above, it is not state.
-	handRule   HandRule
+	startingWeapon        StartingWeaponRule
+	// wearRule reads the item tables for one step.
+	wearRule   WearRule
 	handCombat HandCombat
 	weaponTurn *weaponTurn
 	// fallHeld keeps clearFelled off a candidate that may be dropped; the

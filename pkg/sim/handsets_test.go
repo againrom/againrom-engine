@@ -31,8 +31,8 @@ func TestHandSetRuleTakesTurnsAndYieldsToOrders(t *testing.T) {
 		asked = append(asked, e.Hero.ID)
 		return answer
 	}}))
-	w.SetHandRule(func(_ bool, item ItemInstance) HandItem {
-		return HandItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1}[item.Code], TwoHanded: item.Code == 3}
+	w.SetWearRule(func(_ bool, item ItemInstance) WearItem {
+		return WearItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1}[item.Code], TwoHanded: item.Code == 3}
 	})
 	item := func(code uint16) ItemInstance { return ItemInstance{Code: code, Kind: 2} }
 	for i := range heroes {
@@ -111,8 +111,8 @@ func wardedSwapAndForgetting(t *testing.T, w *World) {
 			return 1
 		},
 		Reject: func(e RuleEvent, reason string) { refused = append(refused, reason) }}))
-	w.SetHandRule(func(_ bool, item ItemInstance) HandItem {
-		return HandItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1}[item.Code], TwoHanded: item.Code == 3}
+	w.SetWearRule(func(_ bool, item ItemInstance) WearItem {
+		return WearItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1}[item.Code], TwoHanded: item.Code == 3}
 	})
 	for _, kind := range []uint8{6, 7} {
 		n := w.sourceMutationCopy(1)
@@ -161,7 +161,7 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 		answer := int64(2)
 		bind := func(w *World, heroes []EntityID) {
 			w.SetMainHeroes(heroes)
-			w.SetHandRule(func(_ bool, item ItemInstance) HandItem { return HandItem{Slot: 1, TwoHanded: item.Code == 3} })
+			w.SetWearRule(func(_ bool, item ItemInstance) WearItem { return WearItem{Slot: 1, TwoHanded: item.Code == 3} })
 			w.SetHandCombat(func(_ Entity, items [EquipSlots]ItemInstance) (CombatBlock, bool) {
 				r := uint8(1)
 				if items[0].Code == 3 {
@@ -408,7 +408,7 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 		}
 		check(w)
 		plain, other := makeWorld(false), makeWorld(false)
-		other.SetHandRule(w.handRule)
+		other.SetWearRule(w.wearRule)
 		other.SetHandCombat(w.handCombat)
 		for n := range 120 {
 			var cmds []Command

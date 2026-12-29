@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/editormcp"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -325,8 +326,16 @@ func TestScriptUnknownRecordIsCarriedAndKnownChoicesShareTheCompiler(t *testing.
 	}
 	for _, condition := range []bool{false, true} {
 		for _, op := range mapload.ScriptOperations(condition) {
-			if op.Opcode < 0x10000 && !sim.ScriptOperationSupported(condition, int32(op.Opcode)) {
+			row, _ := scriptprofile.OpRow(scriptprofile.OpsFirst, condition, op.Opcode)
+			if row.BuildOnly || sim.ScriptOperationSupported(condition, int32(op.Opcode)) {
+				continue
+			}
+			i := scriptprofile.ExtendedOpAt(condition, op.Opcode, false)
+			if condition || i < 0 || scriptprofile.ExtendedOps[i].Original {
 				t.Fatalf("unsupported authoring choice %+v", op)
+			}
+			if !runsOn(t, scriptprofile.OpID{ID: op.Opcode}, true) {
+				t.Fatalf("unsupported extended action %+v", op)
 			}
 		}
 	}

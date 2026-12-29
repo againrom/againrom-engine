@@ -602,12 +602,13 @@ type ScriptGap struct {
 // cannot be edited after it has been validated — which is what lets the world
 // that holds one rely on the invariants NewScript established.
 type Script struct {
-	dialect   ScriptDialect
-	machine   scriptMachine
-	registers int
-	checks    []ScriptCheck
-	instants  []ScriptInstant
-	triggers  []ScriptTrigger
+	dialect    ScriptDialect
+	machine    scriptMachine
+	registers  int
+	checks     []ScriptCheck
+	instants   []ScriptInstant
+	wearsItems bool
+	triggers   []ScriptTrigger
 
 	gaps  []ScriptGap
 	inert []int32
@@ -734,6 +735,8 @@ func (m scriptMachine) supportsCheck(op int32) bool {
 // Extended reports whether s runs on the extended machine.
 func (s *Script) Extended() bool { return s != nil && s.machine.extended }
 
+func (s *Script) WearsItems() bool { return s != nil && s.wearsItems }
+
 // Variables is the extended program's variable count, 0 for any other.
 func (s *Script) Variables() int32 {
 	if s == nil {
@@ -824,8 +827,12 @@ func newScriptOn(dialect ScriptDialect, m scriptMachine, checks []ScriptCheck, i
 		gaps = append(gaps, ScriptGap{Kind: ScriptGapCheck, Op: cp[i].Op, Index: int32(i)})
 		poisoned[cp[i].Register] = true
 	}
+	var wearsItems bool
 	for i := range ip {
 		if ops.instant.at(ip[i].Op).runs(ip[i], m, profile.groupRoute) {
+			if ip[i].Op == scriptprofile.WearOp {
+				wearsItems = true
+			}
 			continue
 		}
 		g := ScriptGap{Kind: ScriptGapInstant, Op: ip[i].Op, Index: int32(i)}
@@ -896,7 +903,7 @@ func newScriptOn(dialect ScriptDialect, m scriptMachine, checks []ScriptCheck, i
 	if !m.extended {
 		m.latches = 0
 	}
-	return &Script{dialect: dialect, machine: m, registers: registers, checks: cp, instants: ip, triggers: tp, gaps: gaps, inert: inert}, nil
+	return &Script{dialect: dialect, machine: m, registers: registers, checks: cp, instants: ip, wearsItems: wearsItems, triggers: tp, gaps: gaps, inert: inert}, nil
 }
 
 // checkTriggerLists holds trigger i's lists to machine m: an original trigger
@@ -1870,6 +1877,9 @@ var extendedActions = scriptprofile.ExtendedArms[instantArm]{
 			w.undress(i)
 		}
 	},
+	Wear: func(w *World, in ScriptInstant, _ *castObs) {
+		w.scriptWear(in)
+	},
 	MissionDoll: func(w *World, in ScriptInstant, obs *castObs) {
 		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
 			w.setMissionDoll(in.Unit, in.Args[0])
@@ -2082,20 +2092,8 @@ var sharedInstantOps = map[int32]instantArm{
 			w.takeScriptItemFromBody(b, in.Item)
 			return
 		}
-		i, ok := w.scriptItemHolder(in)
-		if !ok {
-			return
-		}
-		c := w.carried[i]
-		if !w.sourceMutationReady(i) {
-			return
-		}
-		for k := range c {
-			if !w.isScriptItem(c[k].ItemInstance, in.Item) {
-				continue
-			}
+		if i, k, ok := w.scriptPackItem(in); ok {
 			w.consumeCarriedUnit(i, k)
-			return
 		}
 	},
 
@@ -2414,10 +2412,22 @@ func (w *World) isScriptItem(item ItemInstance, code uint16) bool {
 	return item.Code == code && item.Own == 0
 }
 
-// scriptItemHolder is the FOUR REFUSALS both item arms share, and the index
+func (w *World) scriptPackItem(in ScriptInstant) (int, int, bool) {
+	i, ok := w.scriptItemHolder(in)
+	if ok && w.sourceMutationReady(i) {
+		for k, s := range w.carried[i] {
+			if w.isScriptItem(s.ItemInstance, in.Item) {
+				return i, k, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
+// scriptItemHolder is the FOUR REFUSALS the item arms share, and the index
 // of the container they write when none of them applies.
 //
-// It is one function and not two copies because the two arms refuse exactly the
+// It is one function and not two copies because the arms refuse exactly the
 // same four things and a copy is what would drift: a node binding no unit, a
 // node binding no item, a node naming an entity this world does not hold, and a
 // code of ZERO. Each leaves the world exactly as it was found.

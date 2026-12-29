@@ -198,8 +198,11 @@ func (s *mapInspectionEdits) TryTrigger(index, ticks int, hold bool) (_ *ui.Trig
 	if err := restoreTriggers(idle.World, triggers); err != nil {
 		return nil, wordErr("editor.trial.err.start", err)
 	}
+	bind := idle.ScriptEquipmentBinder(x.table, x.townInstall().bodies)
 	for range ran {
+		unbind := bind(idle.World)
 		sim.Step(idle.World, nil)
+		unbind()
 	}
 	t.out.After = t.changes(readTrialState(idle.World), readTrialState(ms.World))
 	return &t.out, nil
@@ -255,10 +258,14 @@ func (t *triggerTrial) placeSlots() {
 // took. The conditions are those of the pass the trigger fired on, else of
 // the last pass.
 func (t *triggerTrial) run(ticks int) int {
+	x := t.s.inspector
+	bind := t.ms.ScriptEquipmentBinder(x.table, x.townInstall().bodies)
 	ran, counted := 0, 0
 	for counted < ticks && ran < ticks+trialPassTicks {
 		t.screen = false
+		unbind := bind(t.ms.World)
 		tr := sim.StepTracedAt(t.ms.World, nil, t.see)
+		unbind()
 		ran++
 		if counted > 0 || tr.Pass {
 			counted++

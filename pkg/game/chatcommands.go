@@ -375,6 +375,9 @@ func (mw *mapWorld) enrolSummonedHero(id sim.EntityID, name string) {
 		mw.mission.state.Start.Roster = make(map[sim.EntityID]mapload.PartyMember)
 	}
 	mw.mission.state.Start.Roster[id] = member
+	if mw.world.Script().WearsItems() && !mw.world.WornAt(id, 1).Empty() {
+		mw.raiseWeaponLatch(id)
+	}
 }
 
 func (mw *mapWorld) chatModify(row chatCommandRow, arg string, hero sim.Entity, hasHero bool) {

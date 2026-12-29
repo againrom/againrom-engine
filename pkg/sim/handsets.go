@@ -32,17 +32,16 @@ const (
 	HandSetPrevious
 )
 
-// HandItem is what a hero's class makes of an item: the hand slot it goes
-// into, 1 the weapon and 2 the shield, or 0 when he may not hold it.
-type HandItem struct {
+// WearItem gives the slot for this class, or zero when it cannot wear the item.
+type WearItem struct {
 	Slot      int
 	TwoHanded bool
 }
 
-// HandRule reads the item tables of the loaded game.
-type HandRule func(mage bool, item ItemInstance) HandItem
+// WearRule reads the item tables of the loaded game.
+type WearRule func(mage bool, item ItemInstance) WearItem
 
-func (w *World) SetHandRule(rule HandRule) { w.handRule = rule }
+func (w *World) SetWearRule(rule WearRule) { w.wearRule = rule }
 
 const handCount = 2
 
@@ -125,11 +124,11 @@ func (w *World) handsHold(i int, marks [handCount]uint32) bool {
 	return true
 }
 
-func (w *World) handItem(i int, v ItemInstance) HandItem {
-	if w.handRule == nil || bareHand(v) {
-		return HandItem{}
+func (w *World) wearTarget(i int, v ItemInstance) WearItem {
+	if w.wearRule == nil || bareHand(v) {
+		return WearItem{}
 	}
-	return w.handRule(skillMage(w.entities[i]), v)
+	return w.wearRule(skillMage(w.entities[i]), v)
 }
 
 // HandSetFacts are unit id's sets as a script reads them: codes and flags.
@@ -172,11 +171,11 @@ func (w *World) handSetView(i int, marks [handCount]uint32) HandSetView {
 		}
 		item, ok := w.markedItem(i, m)
 		found[hand] = item
-		if !ok || w.handItem(i, item).Slot != hand+1 {
+		if !ok || w.wearTarget(i, item).Slot != hand+1 {
 			v.Ready = false
 		}
 	}
-	if marks[0] != 0 && marks[1] != 0 && w.handItem(i, found[0]).TwoHanded {
+	if marks[0] != 0 && marks[1] != 0 && w.wearTarget(i, found[0]).TwoHanded {
 		v.Ready = false
 	}
 	v.Weapon, v.Shield = found[0], found[1]
@@ -200,7 +199,7 @@ func (w *World) MayHandSet(c Command) bool {
 }
 
 func (w *World) applyHandSet(c Command) {
-	if w.handRule == nil || !w.MayHandSet(c) {
+	if w.wearRule == nil || !w.MayHandSet(c) {
 		return
 	}
 	w.settleHandSets()
@@ -284,7 +283,7 @@ func (w *World) cycleHandSet(i, set, hand, step int) {
 	row := w.handMarks(w.entities[i].ID)
 	old := row.marks[set]
 	if hand == 1 && old[0] != 0 {
-		if weapon, ok := w.markedItem(i, old[0]); ok && w.handItem(i, weapon).TwoHanded {
+		if weapon, ok := w.markedItem(i, old[0]); ok && w.wearTarget(i, weapon).TwoHanded {
 			return
 		}
 	}
@@ -301,14 +300,14 @@ func (w *World) cycleHandSet(i, set, hand, step int) {
 	// A place is -1 for none, 0 for the hand itself and k+1 for pack cell k.
 	places := []int{-1}
 	current := 0
-	if worn := n.equipment[i][hand]; n.handItem(i, worn).Slot == hand+1 {
+	if worn := n.equipment[i][hand]; n.wearTarget(i, worn).Slot == hand+1 {
 		places = append(places, 0)
 		if old[hand] != 0 && released < 0 {
 			current = 1
 		}
 	}
 	for k, s := range n.carried[i] {
-		if s.Count != 0 && n.handItem(i, s.ItemInstance).Slot == hand+1 {
+		if s.Count != 0 && n.wearTarget(i, s.ItemInstance).Slot == hand+1 {
 			if k == released {
 				current = len(places)
 			}
@@ -344,7 +343,7 @@ func (w *World) cycleHandSet(i, set, hand, step int) {
 	row = n.handMarks(row.actor)
 	row.marks[set][hand] = mark
 	if hand == 0 && mark != 0 {
-		if weapon, ok := n.markedItem(i, mark); ok && n.handItem(i, weapon).TwoHanded {
+		if weapon, ok := n.markedItem(i, mark); ok && n.wearTarget(i, weapon).TwoHanded {
 			other := row.marks[set][1]
 			row.marks[set][1] = 0
 			n.setHandMarks(row)
@@ -623,14 +622,14 @@ func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (t
 	// His health is judged after the whole change, not between the hands.
 	n.fallHeld = true
 	want := HandWant{Weapon: view.Weapon, Shield: view.Shield,
-		FreeHand: view.Weapon.Empty() || !w.handItem(i, view.Weapon).TwoHanded,
+		FreeHand: view.Weapon.Empty() || !w.wearTarget(i, view.Weapon).TwoHanded,
 		Same: func(held, wanted ItemInstance) bool {
 			return bareHand(held) && wanted.Empty() || !wanted.Empty() && held.kit == wanted.kit
 		},
 		Pack: func(wanted ItemInstance) int {
 			return slices.IndexFunc(n.carried[i], func(s ItemStack) bool { return s.kit == wanted.kit && s.Count != 0 })
 		},
-		Wears: func(wanted ItemInstance, slot int) bool { return n.handItem(i, wanted).Slot == slot },
+		Wears: func(wanted ItemInstance, slot int) bool { return n.wearTarget(i, wanted).Slot == slot },
 	}
 	for stage := 0; stage != handStageDone; {
 		cmd, next, ok := HandStep(id, n.equipment[i], want, stage)
@@ -665,6 +664,9 @@ func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (t
 	}
 	n.fallHeld = w.fallHeld
 	*w = n
+	if !w.equipment[i][0].Empty() {
+		w.spendStartingWeapon(id)
+	}
 	w.clearFelled(i)
 	return true, false
 }
@@ -681,7 +683,7 @@ func (w *World) stepHandRule(r *stepRun) {
 	}
 	w.settleHandSets()
 	d := w.rules.Decision(ruleWeapon)
-	if d.Decide == nil || w.handRule == nil {
+	if d.Decide == nil || w.wearRule == nil {
 		return
 	}
 	var ids []EntityID

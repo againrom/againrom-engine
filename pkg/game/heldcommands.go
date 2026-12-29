@@ -168,11 +168,9 @@ func (mw *mapWorld) applyHeld() sim.Report {
 		ignored = append(ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])
 	}
 	mw.pending, mw.pendingIgnored = kept, ignored
-	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
-	mw.world.SetPositionRule(mw.positionRule)
+	unbind := mw.bindEquipment(mw.world, equipped)
 	report := sim.StepHeld(mw.world, held, &mw.deals)
-	mw.world.SetPositionRule(nil)
-	mw.world.SetEquipmentClassRule(nil)
+	unbind()
 	mw.redressEquipped(equipped)
 	return report
 }
@@ -205,11 +203,11 @@ func (mw *mapWorld) sendPage(c sim.Command) bool {
 		return false
 	}
 	world := mw.pageWorld()
-	world.SetPositionRule(mw.positionRule)
+	unbind := mw.bindEquipment(world, nil)
 	ahead, ok := world.AfterPage([]sim.Command{c}, &mw.deals)
-	world.SetPositionRule(nil)
+	unbind()
 	if ok {
-		ahead.SetPositionRule(nil)
+		unbindEquipment(ahead)
 	}
 	if !ok {
 		return false

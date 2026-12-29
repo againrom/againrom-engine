@@ -173,6 +173,14 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 				result.OK = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.WearCarried(c.Entity, d.Bought, d.Steps) && n.layPack(c.Entity, d.Layout)
 				})
+				if result.OK && w.startingWeapon != nil {
+					for _, step := range d.Steps {
+						if step.Slot == 1 && !step.Off {
+							w.spendStartingWeapon(c.Entity)
+							break
+						}
+					}
+				}
 			}
 		}
 	case KindOpenInn:
@@ -209,6 +217,7 @@ func (w *World) AfterPage(cmds []Command, deals DealSource) (*World, bool) {
 	}
 	n, obs := w.sourceMutationCopy(0), castObs{deals: deals}
 	n.castObservation = nil
+	n.startingWeapon = nil
 	for _, c := range cmds {
 		n.applyPageCommand(c, &obs)
 	}

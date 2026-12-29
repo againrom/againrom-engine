@@ -128,6 +128,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-6673; pkg/mod/dolls.go DollValue, DollOfValue; data/dolls.toml of the open mod",
 		Meaning:   "a change-doll action names a doll the open mod does not have: such a doll draws no figure",
 		run:       (*mapCheck).dollValue},
+	{ID: "wear-item", Error: false,
+		Authority: "DIV-7965, EquipTarget and wearAdmits",
+		Meaning:   "the action names an item neither class can wear",
+		run:       (*mapCheck).wearItem},
 	{ID: "unit-face", Error: false,
 		Authority: "ALM-FLAGPATH-109, DLG-FACEBYTE-043; data/dolls.toml of the open mod",
 		Meaning:   "a placed person has a face with no doll, neither the game's nor the mod's: he draws no figure",
@@ -794,6 +798,42 @@ func (c *mapCheck) dollValue() []mapHit {
 			values[n.ID] = v
 		}
 	}
+	return c.actionWarnings(values, func(v int32, node bool) string {
+		if node {
+			return c.say("editor.check.dollnode", v)
+		}
+		return c.say("editor.check.doll", v)
+	})
+}
+
+func (c *mapCheck) wearItem() []mapHit {
+	if c.scriptErr != nil || c.x == nil || c.x.table == nil {
+		return nil
+	}
+	table := c.x.table
+	rule := wearRule(table)
+	values := map[uint32]int32{}
+	for _, n := range c.script.Actions {
+		if n.Opcode != scriptprofile.WearOp || n.Type[1] != mapload.ScriptItem {
+			continue
+		}
+		code := mapload.ScriptItemCode(n.Value[1])
+		if code == 0 || c.x.checkItem(int64(code)) != nil {
+			continue
+		}
+		item := mapload.MakeItem(code, table)
+		if rule(false, item).Slot == 0 && rule(true, item).Slot == 0 {
+			values[n.ID] = int32(n.Value[1])
+		}
+	}
+	return c.actionWarnings(values, func(v int32, _ bool) string {
+		code := mapload.ScriptItemCode(uint32(v))
+		name := c.x.fontUTF8(mapload.ItemDisplayName(table, editorItemSubject(table, code)))
+		return c.say("editor.check.wear", name)
+	})
+}
+
+func (c *mapCheck) actionWarnings(values map[uint32]int32, text func(int32, bool) string) []mapHit {
 	if len(values) == 0 {
 		return nil
 	}
@@ -814,12 +854,12 @@ func (c *mapCheck) dollValue() []mapHit {
 				continue
 			}
 			seen = append(seen, v)
-			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.say("editor.check.doll", v)})
+			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: text(v, false)})
 		}
 	}
 	for i, n := range c.script.Actions {
 		if v, ok := values[n.ID]; ok && !used[n.ID] {
-			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: c.say("editor.check.dollnode", v)})
+			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: text(v, true)})
 		}
 	}
 	return out

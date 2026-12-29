@@ -31,11 +31,12 @@ import (
 // the compiled script — because those are fixed for a mission and looking them
 // up per line is how a formatter ends up re-deriving the world.
 type tracer struct {
-	on     bool
-	out    io.Writer
-	names  map[sim.EntityID]uint16
-	script *sim.Script
-	silent map[int32]sim.ScriptSilence
+	bindEquipment func(*sim.World) func()
+	on            bool
+	out           io.Writer
+	names         map[sim.EntityID]uint16
+	script        *sim.Script
+	silent        map[int32]sim.ScriptSilence
 
 	// The counters as the last printed report read them. A report that reads
 	// what the last one read says nothing new; a report that reads MORE with the
@@ -72,6 +73,9 @@ func newTracer(on bool, out io.Writer, script map[uint16]sim.EntityID, s *sim.Sc
 // with the result dropped: the tool must be able to state that a plain run took
 // the plain path.
 func (t *tracer) step(w *sim.World, cmds []sim.Command) {
+	if t.bindEquipment != nil {
+		defer t.bindEquipment(w)()
+	}
 	if !t.on {
 		sim.Step(w, cmds)
 		t.cen.sample(w)

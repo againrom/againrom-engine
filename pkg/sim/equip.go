@@ -32,6 +32,26 @@ func wornInOrder[T any](places *[EquipSlots]T, firstHand int, extra ...WearPosit
 	}
 }
 
+// StartingWeapon supplies the pack operation for a weapon drawn in an empty hand.
+// Spent retires that fallback only after the equipment change succeeds.
+type StartingWeapon struct {
+	Pack  func(*World) (int, bool)
+	Wear  bool
+	Spent func()
+}
+
+type StartingWeaponRule func(EntityID) StartingWeapon
+
+func (w *World) SetStartingWeaponRule(rule StartingWeaponRule) { w.startingWeapon = rule }
+
+func (w *World) spendStartingWeapon(id EntityID) {
+	if w.startingWeapon != nil {
+		if start := w.startingWeapon(id); start.Spent != nil {
+			start.Spent()
+		}
+	}
+}
+
 type EquipmentDisplacementRule func(slot int, item ItemInstance, worn [EquipSlots]ItemInstance) int
 
 func (w *World) SetEquipmentDisplacementRule(rule EquipmentDisplacementRule) {
@@ -79,21 +99,22 @@ func (w *World) AddArmourBlock(id EntityID, defence, absorption int32) {
 	}
 }
 
-func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
+func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) bool {
 	if cindex < 0 || cindex >= len(w.carried[i]) {
-		return
+		return false
 	}
 	if key, target := w.addedPlace(i, w.carried[i][cindex].Instance()); key == "" && slot > EquipSlots ||
 		key != "" && (slot != target || slot <= EquipSlots || displace != 0) {
-		return
+		return false
 	}
 	if w.entities[i].ActorLoad.Source.Class != 0 {
 		n := w.sourceMutationCopy(i)
 		if n.sourceEquipCommand(i, cindex) && n.savedMutationValid() {
 			*w = n
 			w.clearFelled(i)
+			return true
 		}
-		return
+		return false
 	}
 	if w.actorHasSavedItems(i) {
 		n := w.sourceMutationCopy(i)
@@ -103,20 +124,21 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 			if slot == slotWeapon+1 {
 				w.wearWorn(i, slot)
 			}
+			return true
 		}
-		return
+		return false
 	}
 	if !w.sourceMutationReady(i) {
-		return
+		return false
 	}
 	if w.carried[i][cindex].Code == 0 || w.carried[i][cindex].Count == 0 {
-		return
+		return false
 	}
 	if slot < 1 {
-		return
+		return false
 	}
 	if displace < 0 || displace > EquipSlots || displace == slot {
-		return
+		return false
 	}
 	before := w.beginLoadMutation(i)
 	w.storeInsertIndex(i, uint32(cindex))
@@ -127,7 +149,7 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 		other = w.equipment[i][displace-1]
 	}
 	if !w.wearItem(i, slot, item) {
-		return
+		return false
 	}
 	w.applyEquipmentItemState(&w.entities[i], held, item, w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
@@ -169,6 +191,7 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 			w.wearItem(i, slot, retained[0].Clone())
 		}
 	}
+	return true
 }
 
 // unequip is the unequip command's own act (0151, defect 4): equipment slot
@@ -226,6 +249,68 @@ func (w *World) unequip(i, slot int) {
 	w.clearFelled(i)
 }
 
+func (w *World) beforeScriptEquipment(i int) ScriptEquipment {
+	id := w.entities[i].ID
+	return ScriptEquipment{Unit: id, Worn: cloneEquipment(w.equipment[i]), Positions: w.Positions(id)}
+}
+
+func (w *World) scriptWear(in ScriptInstant) {
+	i, k, ok := w.scriptPackItem(in)
+	if !ok || !w.entities[i].Humanoid || !w.entities[i].Alive() {
+		return
+	}
+	item := w.carried[i][k].Instance()
+	slot := w.wearTarget(i, item).Slot
+	if slot <= 0 || w.wornItem(i, slot).innateWeapon() {
+		return
+	}
+	displace := 0
+	if rule := w.equipmentDisplacement; rule != nil && (slot == 1 || slot == 2) {
+		displace = rule(slot, item, w.equipment[i])
+	}
+	if w.entities[i].ActorLoad.Source.Class != 0 {
+		// A loaded actor resolves the destination and the other hand itself.
+		constructed := w.sourceConstructItem(item)
+		if actual, ok := w.sourceWearSlot(i, constructed); !ok || actual != slot {
+			return
+		}
+		if slot == 2 && !sourceAllowsShield(w.equipment[i][0]) && w.equipment[i][0].innateWeapon() {
+			return
+		}
+	}
+	if displace > 0 && w.wornItem(i, displace).innateWeapon() {
+		return
+	}
+	before := w.beforeScriptEquipment(i)
+	var start StartingWeapon
+	if w.startingWeapon != nil && (slot == 1 || slot == 2) {
+		start = w.startingWeapon(before.Unit)
+	}
+	if slot == 2 && before.Worn[0].Empty() && start.Pack != nil {
+		n := w.sourceMutationCopy(i)
+		n.fallHeld = true
+		index, ok := start.Pack(&n)
+		if !ok || start.Wear && !n.equip(i, index, 1, 0) {
+			return
+		}
+		// Putting on the weapon can move the selected shield in the pack.
+		_, shield, found := n.scriptPackItem(in)
+		if !found || !n.entities[i].Alive() || !n.equip(i, shield, slot, displace) {
+			return
+		}
+		n.fallHeld = w.fallHeld
+		*w = n
+		w.clearFelled(i)
+	} else if !w.equip(i, k, slot, displace) {
+		return
+	}
+	if start.Spent != nil && (slot == 1 || start.Pack != nil || !before.Worn[0].Empty()) {
+		start.Spent()
+	}
+	w.castObservation.recordScriptEquipment(before)
+	w.reclassAfterEquipment(i, true)
+}
+
 // undress is the undress action (DIV-6908): unit i's worn things go to its
 // pack in worn order, each by the unequip an order runs. A creature, which
 // has no doll, and a unit that is not alive keep theirs; a weapon that is
@@ -235,8 +320,8 @@ func (w *World) undress(i int) {
 	if !w.entities[i].Humanoid || !w.entities[i].Alive() {
 		return
 	}
-	worn := cloneEquipment(w.equipment[i])
-	for at := range Worn(&worn, w.positions[w.entities[i].ID]...) {
+	before := w.beforeScriptEquipment(i)
+	for at := range Worn(&before.Worn, before.Positions...) {
 		if !w.entities[i].Alive() {
 			break
 		}
@@ -244,8 +329,11 @@ func (w *World) undress(i int) {
 			w.unequip(i, at+1)
 		}
 	}
-	w.castObservation.recordUndressed(w.entities[i].ID, worn)
-	if equipmentCodes(worn) != equipmentCodes(w.equipment[i]) {
+	if !before.Worn[0].Empty() && w.equipment[i][0].Empty() {
+		w.spendStartingWeapon(before.Unit)
+	}
+	w.castObservation.recordScriptEquipment(before)
+	if equipmentCodes(before.Worn) != equipmentCodes(w.equipment[i]) {
 		w.reclassAfterEquipment(i, true)
 	}
 }

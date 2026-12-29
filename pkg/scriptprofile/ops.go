@@ -665,6 +665,11 @@ func undressRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.a.undress", SubjectWord: "editor.wizard.s.items"}}}
 }
 
+func wearRow(ops Ops) Op {
+	return Op{Ops: ops, ID: WearOp, Name: "Wear item (Againrom)", Word: "editor.action.op16655", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), item),
+		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.a.wear", SubjectWord: "editor.wizard.s.items"}}}
+}
+
 // The wizard's readings of the original's actions 11 and 20 in both games.
 // They stand with the give-all row, after the take and give item rows.
 var (
@@ -829,6 +834,7 @@ var firstActions = []Op{
 	addEntryRow(OpsFirst),
 	missionDollRow(OpsFirst),
 	undressRow(OpsFirst),
+	wearRow(OpsFirst),
 	{ID: TeleportCellOp, Name: "Teleport (Againrom)", Word: "editor.action.op16646", Decoded: true, Offered: true, Again: true, Signature: sig(cell("source"), cell("cell2")), // DIV-5200
 		Presets: []WizardPreset{{Order: 35, Word: "editor.wizard.a.teleport", Fields: map[string]string{"source": "teleportsource", "cell2": "teleporttarget"}}}},
 }
@@ -999,6 +1005,7 @@ var secondActions = []Op{
 	addEntryRow(OpsSecond),
 	missionDollRow(OpsSecond),
 	undressRow(OpsSecond),
+	wearRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the

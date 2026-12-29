@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/data"
 	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
@@ -8,31 +9,64 @@ import (
 	"againrom/pkg/ui"
 )
 
-// handRule is what the item tables make of an item in a hero's hand, asked by
-// the World's hand sets on every machine alike.
-func handRule(t *mapload.Table) sim.HandRule {
-	return func(mage bool, item sim.ItemInstance) sim.HandItem {
+func wearRule(t *mapload.Table) sim.WearRule {
+	return func(mage bool, item sim.ItemInstance) sim.WearItem {
 		code := mapload.CodeOf(item)
 		slot, ok := EquipTarget(code, t)
-		if !ok || slot > 2 || !wearAdmits(t, mage, code) {
-			return sim.HandItem{}
+		if !ok || !wearAdmits(t, mage, code) {
+			return sim.WearItem{}
 		}
-		return sim.HandItem{Slot: slot, TwoHanded: slot == 1 && !mapload.WeaponAllowsShield(code, t)}
+		return sim.WearItem{Slot: slot, TwoHanded: slot == 1 && !mapload.WeaponAllowsShield(code, t)}
 	}
 }
 
-// bindHandRule gives the World the rule for one read or step; the returned
-// call takes it back.
+// ScriptEquipmentBinder supplies the driver rules for one headless step.
+// The caller releases them before reading or copying the stepped World.
+func (ms *Mission) ScriptEquipmentBinder(table *mapload.Table, list data.BodyList) func(*sim.World) func() {
+	if !ms.World.Script().Extended() {
+		return func(*sim.World) func() { return func() {} }
+	}
+	ms.seedStartingWeapons()
+	mw := &mapWorld{mission: &missionNotices{state: ms, table: table, ids: ms.Start.IDs, party: ms.Party, list: list}}
+	return func(w *sim.World) func() {
+		mw.world = w
+		return mw.bindEquipment(w, nil)
+	}
+}
+
+func (mw *mapWorld) bindEquipment(world *sim.World, before []wornBefore) func() {
+	world.SetEquipmentClassRule(mw.equipmentClassRule(before))
+	if mw.mission != nil && mw.mission.table != nil {
+		table := mw.mission.table
+		world.SetWearRule(wearRule(table))
+		if world.Script().WearsItems() {
+			world.SetStartingWeaponRule(mw.startingWeapon)
+		}
+		world.SetPositionRule(mw.positionRule)
+		world.SetEquipmentDisplacementRule(func(slot int, item sim.ItemInstance, worn [sim.EquipSlots]sim.ItemInstance) int {
+			return mapload.EquipmentDisplacement(slot, mapload.CodeOf(item), worn, table)
+		})
+		if world.Rules().Decision(rules.Weapon).Decide != nil {
+			world.SetHandCombat(mw.handCombat)
+		}
+	}
+	return func() { unbindEquipment(world) }
+}
+
+func unbindEquipment(world *sim.World) {
+	world.SetEquipmentClassRule(nil)
+	world.SetEquipmentDisplacementRule(nil)
+	world.SetPositionRule(nil)
+	world.SetWearRule(nil)
+	world.SetStartingWeaponRule(nil)
+	world.SetHandCombat(nil)
+}
+
 func (mw *mapWorld) bindHandRule() func() {
-	if mw.mission == nil || mw.mission.table == nil {
+	if mw == nil || mw.world == nil || mw.mission == nil || mw.mission.table == nil {
 		return func() {}
 	}
-	world := mw.world
-	world.SetHandRule(handRule(mw.mission.table))
-	if world.Rules().Decision(rules.Weapon).Decide != nil {
-		world.SetHandCombat(mw.handCombat)
-	}
-	return func() { world.SetHandRule(nil); world.SetHandCombat(nil) }
+	return mw.bindEquipment(mw.world, nil)
 }
 
 func (mw *mapWorld) handCombat(e sim.Entity, items [sim.EquipSlots]sim.ItemInstance) (sim.CombatBlock, bool) {

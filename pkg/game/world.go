@@ -1107,6 +1107,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		v.SetCompletionCutscene("")
 	}
 	normalizeMissionShieldLoadouts(ms, t)
+	ms.seedStartingWeapons()
 	// NO SCHEDULE. A mission's units are moved by its script and by the AI, and
 	// by nothing else. The owner saw it and asked for it out; the generator now
 	// exists only as test support, in schedule_test.go, where its one remaining
@@ -1380,6 +1381,9 @@ func (mw *mapWorld) takeParty(party []mapload.PartyMember, ids []sim.EntityID, f
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]
 		member := &mw.mission.party[i]
+		if mw.world.Script().WearsItems() && !mw.world.WornAt(id, 1).Empty() {
+			mw.raiseWeaponLatch(id)
+		}
 		// A joined actor's roster member is the canonical mission-local
 		// resolution of its figure identity. entityFigures was built before the
 		// handover from the install-wide table, which cannot resolve composed
@@ -1758,7 +1762,7 @@ func (mw *mapWorld) redressLifeChanges(before map[sim.EntityID]bool) {
 
 // equipmentClassRule is the class the step stores for each member in before
 // as soon as his equipment command applies, and for each member and placed
-// hero a script undresses, so the step's own swing, shot and cast read it
+// hero a script dresses or undresses, so the step's own swing, shot and cast read it
 // (ANIM-107): the class written after the step, from the same look.
 func (mw *mapWorld) equipmentClassRule(before []wornBefore) sim.EquipmentClassRule {
 	return func(w *sim.World, id sim.EntityID, script bool) (int32, bool) {
@@ -3096,48 +3100,77 @@ func (mw *mapWorld) queueWornOrder(idx int, c sim.Command) {
 	}
 }
 
-// materializeFallbackWeapon turns the subject's DRAWN starting weapon into a
-// real unit in his own container and raises the persisted latch, reporting the
-// container element it landed in. It answers false — changing nothing — for a
-// subject whose slot 1 is a genuine array cell, who has no starting weapon at
-// all, or whose latch is already up: in each of those the drawn item is backed
-// by something a sim command can already move.
-//
-// IT WRITES THE CONTAINER AND NOT THE EQUIPMENT ARRAY. Filling slot 1 would
-// arm the weapon — Rearm would resolve stats from it and death would drop it
-// with the rest of the worn set — and a member drawn with the fallback is
-// precisely one the loader deliberately left unarmed (startingLoadout's own
-// NPC gate, pkg/mapload/spawn.go). The weapon enters the container at
-// place at and leaves every stat where it stood.
-//
-// THE DOOR IS ReplaceStock, sim's own out-of-Step restore door, already used
-// by this package at a mission boundary. The equipment array is read and
-// written back unchanged, so the only difference this call makes to the
-// world's state is one more complete item in one container. Existing carried
-// and equipped instances cross the replacement door unchanged; rebuilding
-// either side from its compatibility code projection would erase enchantment.
+// materializeFallbackWeapon puts the drawn weapon in the subject's pack.
 func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 	if !mw.invSubjectSet || mw.world == nil || !mw.currentWeaponFallbackActive() {
 		return 0, false
 	}
 	id := sim.EntityID(mw.invSubject.ID)
-	items, ok := mw.world.CarriedItems(id)
+	index, ok := packStartingWeapon(mw.world, id, mw.invParty.startWeapon.Code, mw.invParty.table, at)
+	if ok {
+		materializeStartingWeapon(mw.missionPartyMember(id))
+		mw.invWeaponEverEquipped = true
+	}
+	return index, ok
+}
+
+// Seed before copying the members into the character sheets.
+func (ms *Mission) seedStartingWeapons() {
+	if !ms.World.Script().WearsItems() {
+		return
+	}
+	for i, id := range ms.Start.IDs {
+		if i < len(ms.Party) && !ms.World.WornAt(id, 1).Empty() {
+			materializeStartingWeapon(&ms.Party[i])
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(ms.Start.Roster)) {
+		if !ms.World.WornAt(id, 1).Empty() {
+			member := ms.Start.Roster[id]
+			materializeStartingWeapon(&member)
+			ms.Start.Roster[id] = member
+		}
+	}
+}
+
+// startingWeapon reads the actor's own record, independent of the open pack.
+func (mw *mapWorld) startingWeapon(id sim.EntityID) sim.StartingWeapon {
+	member := mw.missionPartyMember(id)
+	if member == nil {
+		placed, ok := mw.rosterMember(id)
+		if !ok {
+			return sim.StartingWeapon{}
+		}
+		member = &placed
+	}
+	if member.WeaponMaterialized {
+		return sim.StartingWeapon{}
+	}
+	start := sim.StartingWeapon{Spent: func() { mw.raiseWeaponLatch(id) }}
+	if member.Weapon != nil {
+		table, code := mw.mission.table, member.Weapon.Code
+		start.Pack = func(w *sim.World) (int, bool) { return packStartingWeapon(w, id, code, table, 0) }
+		start.Wear = mapload.WeaponAllowsShield(code, table)
+	}
+	return start
+}
+
+// Replace the stock with complete instances so existing enchantments survive.
+func packStartingWeapon(w *sim.World, id sim.EntityID, code data.ItemCode, table *mapload.Table, at sim.PackIndex) (int, bool) {
+	items, ok := w.CarriedItems(id)
 	if !ok {
 		return 0, false
 	}
-	equipped, ok := mw.world.EquippedItems(id)
+	equipped, ok := w.EquippedItems(id)
 	if !ok {
 		return 0, false
 	}
-	code := mw.invParty.startWeapon.Code
-	grown := sim.AddToPack(items, at, mw.world.SpellGame(), mapload.MakeItem(code, mw.invParty.table))
-	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code.Word()})
-	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped, Positions: mw.world.Positions(id)}) {
+	grown := sim.AddToPack(items, at, w.SpellGame(), mapload.MakeItem(code, table))
+	mapload.DeclareCodeWeights(w, table, []uint16{code.Word()})
+	if !w.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped, Positions: w.Positions(id)}) {
 		return 0, false
 	}
-	materializeStartingWeapon(mw.missionPartyMember(id))
-	mw.invWeaponEverEquipped = true
-	stacks, _ := mw.world.CarriedStacks(id)
+	stacks, _ := w.CarriedStacks(id)
 	for i, stack := range stacks {
 		if mapload.CodeOf(stack.ItemInstance) == code && stack.Count > 0 {
 			return i, true
@@ -3636,6 +3669,11 @@ func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	id, ok := mw.trackedMember()
 	if !ok {
 		return
+	}
+	if !mw.invWeaponEverEquipped && mw.world.Script().WearsItems() {
+		if member := mw.missionPartyMember(id); member != nil && member.WeaponMaterialized {
+			mw.invWeaponEverEquipped = true
+		}
 	}
 	e, held := mw.entity(id)
 
@@ -4690,22 +4728,11 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// THE STEP REPORTS ITS APPLIED CASTS. StepObserved is the same step Step is
 	// — the same code path with a sink handed down — and what comes back is
 	// a value this tier keeps, never state on the world.
-	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
-	if mw.mission != nil && mw.mission.table != nil {
-		table := mw.mission.table
-		mw.world.SetPositionRule(mw.positionRule)
-		mw.world.SetEquipmentDisplacementRule(func(slot int, item sim.ItemInstance, worn [sim.EquipSlots]sim.ItemInstance) int {
-			return mapload.EquipmentDisplacement(slot, mapload.CodeOf(item), worn, table)
-		})
-	}
-	unbind := mw.bindHandRule()
+	unbind := mw.bindEquipment(mw.world, equipped)
 	stepped := time.Now()
 	part, endParts := mw.cheats.statistics.partClock()
 	report := sim.StepTimed(mw.world, cmds, &mw.deals, part)
 	endParts()
-	mw.world.SetEquipmentClassRule(nil)
-	mw.world.SetEquipmentDisplacementRule(nil)
-	mw.world.SetPositionRule(nil)
 	unbind()
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {
@@ -4758,7 +4785,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	events := report.Casts
 	mw.startCastRuns(report.CastStarts)
 	mw.observeScriptCasts(report.ScriptCasts)
-	equipped = mw.settleUndressed(report.Undressed, equipped)
+	equipped = settleScriptEquipment(report.ScriptEquipment, equipped)
 	// A successful spell can raise a school level inside StepObserved. Fold
 	// that new level through the complete installed character graph before any
 	// later decision, save, hash or projection can observe a stale sheet.

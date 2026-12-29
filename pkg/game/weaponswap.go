@@ -373,12 +373,10 @@ func (mw *mapWorld) inventoryOrderPending(id sim.EntityID) bool {
 	})
 }
 
-// wornBefore is a party member's worn items before the step that applies its
-// pending equip order. layers is that a clothing layer came off in it too.
+// wornBefore holds the items a unit wore before an order or trigger changed them.
 type wornBefore struct {
-	id     sim.EntityID
-	worn   [sim.EquipSlots]sim.ItemInstance
-	layers bool
+	id   sim.EntityID
+	worn [sim.EquipSlots]sim.ItemInstance
 	// on are the clothing layers it wore.
 	on []sim.Position
 }
@@ -407,11 +405,9 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 	return out
 }
 
-// sessionWorn records, before the step, the worn items of every player's hero
-// on a session map: a fall takes them off with no order, and each machine must
-// derive the same numbers from that.
+// A fall can empty the hands before a script dresses the hero again.
 func (mw *mapWorld) sessionWorn() []wornBefore {
-	if !mw.mission.session() {
+	if mw.mission == nil || !mw.mission.session() && !mw.world.Script().WearsItems() {
 		return nil
 	}
 	var out []wornBefore
@@ -447,7 +443,7 @@ func (mw *mapWorld) settleWorn(before []wornBefore) []sim.EntityID {
 	for _, b := range before {
 		worn, ok := mw.world.EquippedItems(b.id)
 		now := mw.activeLayers(b.id)
-		layers := b.layers || !sim.SamePositions(b.on, now)
+		layers := !sim.SamePositions(b.on, now)
 		if m := mw.missionPartyMember(b.id); m != nil && ok {
 			m.Positions = sim.ClonePositions(now)
 		}

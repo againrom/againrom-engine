@@ -7,10 +7,11 @@ import (
 
 type oneDeal struct {
 	trade TradeDeal
+	wear  WearDeal
 }
 
 func (d oneDeal) TradeDeal(ticket uint32) (TradeDeal, bool) { return d.trade, ticket == 1 }
-func (d oneDeal) WearDeal(uint32) (WearDeal, bool)          { return WearDeal{}, false }
+func (d oneDeal) WearDeal(ticket uint32) (WearDeal, bool)   { return d.wear, ticket == 2 }
 
 func TestPageCommandsChangeTheWorldOnlyWhenAStepAppliesThem(t *testing.T) {
 	inn, _, v := innVisitWorld(t)
@@ -23,7 +24,7 @@ func TestPageCommandsChangeTheWorldOnlyWhenAStepAppliesThem(t *testing.T) {
 	if !w.CheatAddItem(1, StackItem(PlainItem(0xe03), 2)) || !w.CheatAddGold(SelfSlot, 50) {
 		t.Fatal("setup refused")
 	}
-	deals := oneDeal{TradeDeal{Sold: []int{0}, Bought: []ItemStack{StackItem(PlainItem(0xe05), 1)}, Purse: 30}}
+	deals := oneDeal{trade: TradeDeal{Sold: []int{0}, Bought: []ItemStack{StackItem(PlainItem(0xe05), 1)}, Purse: 30}}
 	queued := []Command{TradeCarried(1, 1), PickUpUnderfoot(1)}
 	hash, tick := w.Hash(), w.Tick()
 	if _, ok := w.AfterPage(queued, deals); ok || w.Hash() != hash {
@@ -47,5 +48,20 @@ func TestPageCommandsChangeTheWorldOnlyWhenAStepAppliesThem(t *testing.T) {
 	if len(rep.Settled) != 1 || !rep.Settled[0].OK || w.Hash() == hash || w.Tick() != tick || w.Purse(SelfSlot) != 30 ||
 		!reflect.DeepEqual(carried, []uint16{0xe03, 0xe05}) {
 		t.Fatalf("held deal: settled %+v purse %d carry %x tick %d", rep.Settled, w.Purse(SelfSlot), carried, w.Tick())
+	}
+
+	blade := PlainItem(0x101)
+	deals.wear = WearDeal{Bought: []ItemStack{StackItem(blade, 1)}, Steps: []WearStep{{Item: blade, Slot: 1}}}
+	wear := []Command{WearCarried(1, 2)}
+	spent := 0
+	w.SetStartingWeaponRule(func(EntityID) StartingWeapon {
+		return StartingWeapon{Spent: func() { spent++ }}
+	})
+	if ahead, ok := w.AfterPage(wear, deals); !ok || ahead.WornAt(1, 1).Code != blade.Code || !w.WornAt(1, 1).Empty() || spent != 0 {
+		t.Fatal("the preview did not isolate the weapon and its history")
+	}
+	StepHeld(w, wear, deals)
+	if w.WornAt(1, 1).Code != blade.Code || spent != 1 {
+		t.Fatalf("the held step recorded the weapon %d times", spent)
 	}
 }

@@ -261,7 +261,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "document-copy", "doll-value", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
+	warnings := []string{"owner-slot", "document-copy", "doll-value", "wear-item", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -505,6 +505,40 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 				t.Fatalf("the map without the defect reports %+v", rows)
 			}
 		})
+	}
+	items := checkInspector()
+	gear := wrTable(t)
+	items.table.Shapes, items.table.Materials, items.table.Weapons, items.table.Armors = gear.Shapes, gear.Materials, gear.Weapons, gear.Armors
+	const potion = data.ItemCode(0x0e01)
+	items.table.Names = data.ItemNames{potion: "Tonic", data.ItemCode(wrMageCode): "Shoes", data.ItemCode(wrFighterCode): "Boots"}
+	wear := func(code data.ItemCode) scriptNode {
+		return scriptNode{label: "Wear", opcode: scriptprofile.WearOp, id: 1, values: []uint32{10, mapload.ScriptItemValue(code)}, tags: []uint32{mapload.ScriptUnit, mapload.ScriptItem}}
+	}
+	for _, code := range []data.ItemCode{potion, data.ItemCode(wrMageCode), data.ItemCode(wrFighterCode), 0x0e02} {
+		model := built(t, scriptWith([]scriptNode{wear(code)}, nil), nil, nil)
+		rows := ofRule(findings(t, items, model, "x"), "wear-item")
+		if code == potion {
+			if len(rows) != 1 || rows[0].Error || rows[0].Kind != ui.KindAction || !strings.Contains(rows[0].Text, "Tonic") {
+				t.Errorf("unworn item warning %+v", rows)
+			}
+			if err := model.Delete(mapedit.KindTrigger, 0); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := alm.AppendScriptRecord(model.Bytes(), alm.ScriptRecord{Variables: 100, Triggers: []alm.ScriptTrigger{{Name: "Wear", Once: 1, Acts: []uint32{1, 1}}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			used, err := mapedit.New(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			hit := ofRule(findings(t, items, used, "x.almx"), "wear-item")
+			if len(hit) != 1 || hit[0].Error || hit[0].Kind != ui.KindTrigger || hit[0].Index != 0 || !strings.Contains(hit[0].Text, "Tonic") {
+				t.Errorf("trigger warning %+v", hit)
+			}
+		} else if len(rows) != 0 {
+			t.Errorf("item %d: unexpected warning %+v", code, rows)
+		}
 	}
 	// The party is not a placed unit.
 	if rows := findings(t, x, built(t, scriptWith(nil, alive(10001)), nil, nil), "x"); len(rows) != 0 {

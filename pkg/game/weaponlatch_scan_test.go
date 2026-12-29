@@ -44,6 +44,8 @@ var weaponLatchSites = map[string]string{
 	"game.projectCurrentPartyActorFields": "reads the captured latch when deriving native Body from current worn items",
 	"mapload.MemberWeapon":                "reads it when selecting current equipment or the unused starting fallback",
 	"game.materializeStartingWeapon":      "raises it; the only assignment across both scanned packages",
+	"game.rearm":                          "reads the committed weapon history into the open doll",
+	"game.startingWeapon":                 "reads the actor history before a script puts on a shield",
 	"game.resolveWeaponMaterialized":      "reads it, and raises it through the writer when slot 1 is occupied for real",
 	"game.recomputeCharacter":             "reads the unit's own record: a person outside the party has no other record of a weapon taken off",
 	"game.seedItemSpeed":                  "reads it at LOAD as rearm does, to seed the saved speed modifier",

@@ -781,11 +781,13 @@ Read tools answer JSON and change nothing:
   a unit or group value outside those choices. The window lists heroes 1 to 8
   and keeps a loaded hero value. `check` names, under `script-reference`, a unit
   value above 11000, which no placement holds.
-- **Item actions.** A trigger takes `a.undress` (unit), `a.handitem`
+- **Item actions.** A trigger takes `a.undress` (unit), `a.wear` (unit, item), `a.handitem`
   (unit, receiver, item), `a.dropall` (unit) and `a.giveall` (unit, receiver)
-  beside `a.giveitem` and `a.takeitem`. `a.undress` needs an extended map:
+  beside `a.giveitem` and `a.takeitem`. `a.undress` and `a.wear` need an extended map. Use
   `set` at `script` with `extend` true, then `save` to an `.almx` path. The rows run
   in order, so `a.undress` and then `a.giveall` hand over the worn things too.
+  Use `a.giveitem` and then `a.wear` with the same unit and item to give the item and put it on.
+  The first matching item in the pack goes into its usual place. Displaced items return to the pack.
   In a trial (`check` at `Trigger/N`) a change named `worn` gives the worn place as `id` and the
   item's name in `from` or `to`.
 - **Groups.** A unit's Add steps include `group`. Without a `group` value a
@@ -806,7 +808,8 @@ Read tools answer JSON and change nothing:
   `warnings` then name.
 - **Warnings.** An edit's `warnings` are the `check` findings on the records
   it touched; they come from the same rule table, so `check` gives the same
-  rows for the whole map.
+  rows for the whole map. The `wear-item` warning names an item neither a fighter nor a mage
+  can wear. It points to the trigger or to the action node if no trigger uses it.
 
 ### Example: a small map from nothing
 

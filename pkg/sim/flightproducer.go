@@ -105,11 +105,11 @@ func (w *World) SetClientClass(id EntityID, class int32) bool {
 
 // EquipmentClassRule answers the class an actor's worn items select once a
 // step's equipment command has applied; false keeps his stored class. script
-// is that a trigger's undress action changed them, which no order names.
+// is that a trigger changed them, which no order names.
 type EquipmentClassRule func(w *World, id EntityID, script bool) (int32, bool)
 
 // SetEquipmentClassRule binds the rule the following steps call after each
-// Equip, Unequip and DropWorn command and undress action; nil unbinds it.
+// Equip, Unequip and DropWorn command and scripted change. Nil unbinds it.
 func (w *World) SetEquipmentClassRule(rule EquipmentClassRule) { w.equipmentClass = rule }
 
 // reclassAfterEquipment stores the class the bound rule answers for entity i

@@ -52,6 +52,11 @@ func (mw *mapWorld) positionRule(id sim.EntityID, item sim.ItemInstance) (string
 	t := mw.mission.table
 	if m, ok := mapload.PositionFor(t, item.Code); ok {
 		p := mw.missionPartyMember(id)
+		if p == nil {
+			if placed, ok := mw.rosterMember(id); ok {
+				p = &placed
+			}
+		}
 		if p == nil || !wearAdmits(t, p.Mage, mapload.CodeOf(item)) {
 			return m.Position.Key, 0
 		}

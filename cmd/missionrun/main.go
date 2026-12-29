@@ -450,6 +450,7 @@ func run(args []string, out io.Writer) error {
 	}
 
 	var table *mapload.Table
+	var bodies data.BodyList
 	var ms *game.Mission
 	if saved != nil {
 		front, err := game.NewFrontEnd(root)
@@ -470,7 +471,7 @@ func run(args []string, out io.Writer) error {
 		if ms == nil {
 			return fmt.Errorf("-sav did not load a mission")
 		}
-		table = front.Table
+		table, bodies = front.Table, front.Bodies
 		r := ms.OriginalSaveReport()
 		if *mission > 0 && *mission != r.Mission {
 			return fmt.Errorf("-sav names mission %d, -mission says %d", r.Mission, *mission)
@@ -481,7 +482,7 @@ func run(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		table = defs.Table
+		table, bodies = defs.Table, defs.Bodies
 		if defs.StartWeapon == nil {
 			fmt.Fprintln(out, "hero is BARE:", defs.StartWeaponErr)
 		}
@@ -492,9 +493,9 @@ func run(args []string, out io.Writer) error {
 		}
 	}
 	if *withdrawal {
-		return driveWithdrawal(ms, table, out)
+		return driveWithdrawal(ms, table, bodies, out)
 	}
-	return drive(ms, table, points, blows, takes, wears, orders, *ticks, *tail, *trace, *census, *towers, out)
+	return drive(ms, table, bodies, points, blows, takes, wears, orders, *ticks, *tail, *trace, *census, *towers, out)
 }
 
 // A CENSUS OF AUTONOMOUS MOVEMENT.
@@ -640,13 +641,14 @@ func (c *census) report(w *sim.World) {
 // waypoint arm, the attack arm, the census arm and the trace arm keep
 // exactly the behaviour and the output they had, and an arm appended after
 // the one before it is the whole of how each new one arrives.
-func drive(ms *game.Mission, table *mapload.Table, points []waypoint, blows []strike, takes []take,
+func drive(ms *game.Mission, table *mapload.Table, bodies data.BodyList, points []waypoint, blows []strike, takes []take,
 	wears []wear, orders []standing, ticks, tailTicks int, trace, takeCensus, towers bool, out io.Writer) error {
 	w := ms.World
 	block := mapload.PassabilityWith(ms.Map, table)
 	width, height := int32(ms.Map.Width), int32(ms.Map.Height)
 	script := mapload.ScriptUnits(ms.Map, ms.Party)
 	tr := newTracer(trace, out, script, w.Script())
+	tr.bindEquipment = ms.ScriptEquipmentBinder(table, bodies)
 	cen := newCensus(takeCensus, out, script, w)
 	tr.watch(cen)
 	tr.towers = newTowerWatch(towers, out, ms)

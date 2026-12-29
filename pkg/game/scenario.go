@@ -49,7 +49,8 @@ type PlayWorld struct {
 	Party []sim.EntityID
 
 	// reached is what the drive actually walked into. See playCensus.
-	reached playCensus
+	reached       playCensus
+	bindEquipment func(*sim.World) func()
 
 	// The announcement half. ann derives raises from the world's own latch
 	// array; mission, src and audience are what turns a raised number into the
@@ -214,6 +215,9 @@ func (p *PlayWorld) step(cmds []sim.Command) {
 // exact authored nodes to ordinary headless play without bypassing the driver
 // or adding observer state to the simulation.
 func (p *PlayWorld) StepTraced(cmds []sim.Command) sim.ScriptTrace {
+	if p.bindEquipment != nil {
+		defer p.bindEquipment(p.World)()
+	}
 	tr := sim.StepTraced(p.World, cmds)
 	p.reached.observe(&tr)
 	p.sampleAnnouncements()
@@ -1484,6 +1488,7 @@ func scenarioMission(containers *vfs.FS, s HeadlessScenario, load func() (*Defin
 		return nil, nil, err
 	}
 	p := NewPlayWorld(ms)
+	p.bindEquipment = ms.ScriptEquipmentBinder(defs.Table, defs.Bodies)
 	p.watchAnnouncements(ms, containers, speakerFaces(defs.Table), defs.Table)
 	return p, ms, nil
 }

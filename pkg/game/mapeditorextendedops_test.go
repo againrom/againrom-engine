@@ -60,6 +60,9 @@ var extendedCases = map[string]extendedCase{
 	"undress": {action: true, node: scriptNode{label: "Undress", opcode: scriptprofile.UndressOp, id: 1, values: []uint32{91}, tags: []uint32{4}},
 		kind: ui.KindAction, index: 1, opcode: scriptprofile.UndressOp,
 		act: ui.WizardNode{Opcode: scriptprofile.UndressOp, Types: [10]uint32{mapload.ScriptUnit}, Values: [10]uint32{91}}},
+	"wear": {action: true, node: scriptNode{label: "Wear", opcode: scriptprofile.WearOp, id: 1, values: []uint32{91, 257}, tags: []uint32{4, 8}},
+		kind: ui.KindAction, index: 1, opcode: scriptprofile.WearOp,
+		act: ui.WizardNode{Opcode: scriptprofile.WearOp, Types: [10]uint32{mapload.ScriptUnit, mapload.ScriptItem}, Values: [10]uint32{91, 257}}},
 }
 
 // extendedRefusal is the words a host refuses n nodes of row o with.
@@ -271,19 +274,22 @@ func TestMessagePageAndWriteTriggerRefuseExtendedOperations(t *testing.T) {
 }
 
 func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
-	dialogueRow := extendedRowByName(t, "dialogue")
 	cases := []struct {
 		name      string
+		row       string
+		opcode    uint32
 		params    []mapedit.ScriptParam
 		wantFirst bool
 		wantSec   bool
 	}{
-		{"third-slot-after-unset", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 0}, {Type: 1, Value: 1}}, false, false},
-		{"unset-second-slot", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 1}}, true, true},
+		{"wear", "wear", scriptprofile.WearOp, []mapedit.ScriptParam{{Type: mapload.ScriptUnit, Value: 91}, {Type: mapload.ScriptItem, Value: mapload.ScriptItemValue(0x0e41)}}, true, true},
+		{"third-slot-after-unset", "dialogue", 2, []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 0}, {Type: 1, Value: 1}}, false, false},
+		{"unset-second-slot", "dialogue", 2, []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 1}}, true, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec, err := mapedit.NewScriptNode("elder", 2, 1, tc.params...)
+			row := extendedRowByName(t, tc.row)
+			rec, err := mapedit.NewScriptNode("elder", tc.opcode, 1, tc.params...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -299,7 +305,7 @@ func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
 			out1 := filepath.Join(t.TempDir(), "rom1.alm")
 			_, err = s1.SaveAs(out1)
 			if tc.wantFirst {
-				wantSaveProblem(t, "ROM1 save", s1, err, extendedRefusal(s1, dialogueRow, 1))
+				wantSaveProblem(t, "ROM1 save", s1, err, extendedRefusal(s1, row, 1))
 			} else if err != nil {
 				t.Fatalf("ROM1 save refused non-dialogue: %v", err)
 			}
@@ -316,10 +322,16 @@ func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
 				t.Fatal(err)
 			}
 			s2 := d2.Edits.(*mapInspectionEdits)
+			if tc.opcode == scriptprofile.WearOp {
+				warnings := ofRule(s2.Report(), "wear-item")
+				if len(warnings) != 1 || warnings[0].Error || !strings.Contains(warnings[0].Text, "Potion Body") {
+					t.Errorf("item row warning %+v", warnings)
+				}
+			}
 			out2 := filepath.Join(t.TempDir(), "rom2.alm")
 			_, err = s2.SaveAs(out2)
 			if tc.wantSec {
-				wantSaveProblem(t, "ROM2 save", s2, err, extendedRefusal(s2, dialogueRow, 1))
+				wantSaveProblem(t, "ROM2 save", s2, err, extendedRefusal(s2, row, 1))
 			} else if err != nil {
 				t.Fatalf("ROM2 save refused non-dialogue: %v", err)
 			}

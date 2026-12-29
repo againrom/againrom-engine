@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"maps"
 
+	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
@@ -49,7 +51,7 @@ type withdrawalWitness struct {
 // and the instrument waits for the next phase 6, up to withdrawalCycles of
 // them. Each candidate starts from a binary clone of the untouched world, so a
 // failed attempt cannot perturb the next.
-func driveWithdrawal(ms *game.Mission, table *mapload.Table, out io.Writer) error {
+func driveWithdrawal(ms *game.Mission, table *mapload.Table, bodies data.BodyList, out io.Writer) error {
 	if ms == nil || ms.World == nil {
 		return fmt.Errorf("withdrawal: mission has no world")
 	}
@@ -75,6 +77,18 @@ func driveWithdrawal(ms *game.Mission, table *mapload.Table, out io.Writer) erro
 			// witness runs in safe mode, which dispatches every Group, so a
 			// candidate far from the party still reaches the tail.
 			world.SetSafeMode(true)
+			trial := *ms
+			trial.World = &world
+			if world.Script().WearsItems() {
+				trial.Party = mapload.CloneParty(ms.Party)
+				trial.Start.Roster = maps.Clone(ms.Start.Roster)
+			}
+			bind := trial.ScriptEquipmentBinder(table, bodies)
+			step := func() {
+				unbind := bind(&world)
+				sim.Step(&world, nil)
+				unbind()
+			}
 			before, ok := withdrawalEntity(world.Entities(), candidate.ID)
 			if !ok || before.HP <= 0 || before.MaxHP <= 0 {
 				continue
@@ -84,7 +98,7 @@ func driveWithdrawal(ms *game.Mission, table *mapload.Table, out io.Writer) erro
 					continue
 				}
 			}
-			sim.Step(&world, nil)
+			step()
 			// The wound lands before tick zero. The fifth quiet step leaves the
 			// world at tick 6; the sixth executes the dispatcher and its tail.
 			// A phase 6 that finds no hostile in the square runs as an ordinary
@@ -97,11 +111,11 @@ func driveWithdrawal(ms *game.Mission, table *mapload.Table, out io.Writer) erro
 			for cycle := 0; cycle < withdrawalCycles; cycle++ {
 				quiet := 5
 				if cycle > 0 {
-					sim.Step(&world, nil)
+					step()
 					quiet = 15
 				}
 				for i := 0; i < quiet; i++ {
-					sim.Step(&world, nil)
+					step()
 				}
 				pre, ok = withdrawalEntity(world.Entities(), before.ID)
 				if !ok || pre.HP <= 0 {
@@ -124,7 +138,9 @@ func driveWithdrawal(ms *game.Mission, table *mapload.Table, out io.Writer) erro
 				continue
 			}
 			tailTick := world.Tick()
+			unbind := bind(&world)
 			decisions := sim.StepWithdrawalTraced(&world, nil)
+			unbind()
 			after, afterOK := withdrawalEntity(world.Entities(), before.ID)
 			decision, decisionOK := withdrawalDecision(decisions, before.ID)
 			if !afterOK || !decisionOK || !after.HasTarget || !decision.After.HasTarget {

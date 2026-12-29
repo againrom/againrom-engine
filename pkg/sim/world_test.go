@@ -116,8 +116,8 @@ func init() {
 	worldMethods = append(worldMethods, "HasFlightInputs", "SetFlightInputs")
 	worldWriters = append(worldWriters, "SetFlightInputs")
 	// The driver binds the equipment class rule around each step it runs.
-	worldMethods = append(worldMethods, "SetEquipmentClassRule", "SetEquipmentDisplacementRule")
-	worldWriters = append(worldWriters, "SetEquipmentClassRule", "SetEquipmentDisplacementRule")
+	worldMethods = append(worldMethods, "SetEquipmentClassRule", "SetEquipmentDisplacementRule", "SetStartingWeaponRule")
+	worldWriters = append(worldWriters, "SetEquipmentClassRule", "SetEquipmentDisplacementRule", "SetStartingWeaponRule")
 	worldMethods = append(worldMethods, "ImportOriginalDyingActors")
 	worldWriters = append(worldWriters, "ImportOriginalDyingActors")
 	worldMethods = append(worldMethods, "CellFootprints", "ConstructSavedCellPlanes", "ConstructSavedStructures", "ImportOriginalActorActions")
@@ -228,8 +228,8 @@ func init() {
 	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
 	worldMethods = append(worldMethods, "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
-	worldMethods = append(worldMethods, "SetHandRule", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
-	worldWriters = append(worldWriters, "SetHandRule", "SetHandCombat", "ForgetHandSets", "SeatHandSets")
+	worldMethods = append(worldMethods, "SetWearRule", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
+	worldWriters = append(worldWriters, "SetWearRule", "SetHandCombat", "ForgetHandSets", "SeatHandSets")
 	worldArgReaders["HandSetFacts"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["HandSets"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["MayHandSet"] = []reflect.Value{reflect.ValueOf(HandSetOrder(SelfSlot, 7, HandSetTake, 1, 0))}

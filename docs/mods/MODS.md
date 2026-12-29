@@ -4337,6 +4337,16 @@ The trigger wizard lists the item actions together, for maps of both games:
 | Drop all of a unit's items into a sack | 20 | the whole pack goes into the sack on the unit's cell; gold and worn things stay |
 | Give all of a unit's items to another unit | 28 | the whole pack goes to the other unit; worn things stay |
 | Undress a unit | 0x410e | everything worn goes into the unit's own pack |
+| Put an item on a unit | 0x410f | the unit wears one item from the first matching stack in its pack |
+
+For example, choose "Give an item to a unit" and then "Put an item on a unit" in the same trigger.
+Pick the same fighter and shield in both rows. The fighter puts on the shield and returns any
+two-handed weapon to the pack.
+
+The game chooses the place, including places a mod adds. The previous item returns to the pack.
+A two-handed weapon also sends the shield back. The unit must be alive and able to wear the item.
+People off the map can change equipment too. The action does nothing for a creature or a missing
+item. It cannot displace a weapon fixed to the body. Check warns when neither class can wear the item.
 
 "Undress a unit" followed by "Give all of a unit's items to another unit" hands over everything, worn things
 included. The rows of a trigger run in order, and each sees what the row before it left.
@@ -4346,7 +4356,7 @@ hero, a companion, a hired man and any placed person; a creature, a dead unit an
 they are. A weapon that is part of the body stays. A hired man's or an ordinary enemy's figure on the map is his
 kind's and keeps its picture; his numbers change. The unit can put its things on again.
 
-"Undress a unit" is this engine's own action (`DIV-6908`), so its map is an `.almx`: the editor saves it as
+"Undress a unit" (`DIV-6908`) and "Put an item on a unit" (`DIV-7965`) need an extended map. The editor saves it as
 `.almx` whatever name is given, and the original game runs none of an `.almx`'s triggers. If an original record did hold an action number the
 original does not know, the first game would write "Script: Bad instant" with the number to its log and do nothing
 (`TRIG-ACT-004`); the second game does nothing on a number above 39 either (`R2-ENGINE-2503`).
@@ -4477,6 +4487,7 @@ and 10002 for the companion.
 | 16652 | 0x410c | Change doll | action | unit, number (doll) | see "Dolls" | both |
 | 16653 | 0x410d | Starting hero class | check | number (0 fighter, 1 mage) | 1 when the campaign's starting hero is of the class, else 0 | both |
 | 16654 | 0x410e | Undress unit | action | unit | everything worn goes into the unit's pack | both |
+| 16655 | 0x410f | Wear item | action | unit, item | put on one matching item from the pack | both |
 
 The orders of 0x410b, and the slots after the unit, are: 0 Stop (none), 1 Guard
 (a number), 2 Swarm as a crowd (a cell), 3 Stand Ground (none), 4 Move (a

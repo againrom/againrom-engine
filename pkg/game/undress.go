@@ -1,27 +1,21 @@
 package game
 
 import (
-	"slices"
-
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 )
 
-// settleUndressed joins each unit a script undressed in the step (DIV-6908) to
-// equipped, the units settleWorn derives after it. The World already moved the items.
-func (mw *mapWorld) settleUndressed(taken []sim.Undressed, equipped []wornBefore) []wornBefore {
-	for _, u := range taken {
-		member := mw.missionPartyMember(u.Unit)
-		layers := member != nil && !sim.SamePositions(member.Positions, mw.world.Positions(u.Unit))
-		if k := slices.IndexFunc(equipped, func(b wornBefore) bool { return b.id == u.Unit }); k >= 0 {
-			equipped[k].layers = equipped[k].layers || layers
-			continue
-		}
-		equipped = append(equipped, wornBefore{id: u.Unit, worn: u.Worn, layers: layers})
+func settleScriptEquipment(changes []sim.ScriptEquipment, equipped []wornBefore) []wornBefore {
+	if len(changes) == 0 {
+		return equipped
 	}
-	return equipped
+	before := make([]wornBefore, len(changes))
+	for i, u := range changes {
+		before[i] = wornBefore{id: u.Unit, worn: u.Worn, on: u.Positions}
+	}
+	return joinWorn(equipped, before)
 }
 
 // rosterMember is the record of a person the map placed, false for any other

@@ -37,6 +37,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A trigger can now put an item on a unit, and Check warns if neither a fighter nor a mage can wear it.
 - [ROM2] The message editor lists the main hero first, even without a character record. The editor and campaign graph use the installed companion names. Speaker 24 no longer appears as the Prisoner.
 - [BASE] If a file is added, changed or removed while you unpack a mod over an existing folder, the editor names the file and asks again before replacing the folder.
 - [BASE] Editor copies beside a map or another mod file no longer prevent the mod from opening or starting. The mod report lists them and packing names the copies it leaves out.
