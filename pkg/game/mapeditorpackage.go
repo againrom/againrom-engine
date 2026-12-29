@@ -599,7 +599,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 				}
 				s.unwritten = err
 				s.leaveOut(ui.LeftPart{UnsavedPart: s.partOf(d, rel)}, err)
-				s.addSaveNote(fmt.Sprintf(x.word("editor.save.rowsleft"), rel, x.inLanguage(err), rel+".unfinished"))
+				s.addSaveNote(fmt.Sprintf(x.word("editor.save.rowsleft"), rel, x.inLanguage(err), mod.Unfinished(rel)))
 			})
 		} else {
 			files, missions, m, layout, err = s.retainedPackageFiles(b)
@@ -697,6 +697,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := x.writeEditorProject(folder, p.ID, old, files, plan, plan.Source == folder || len(old) > 0); err != nil {
 		return "", err
 	}
+	s.over.recordWrite(wrote)
 	if err := x.SetMod(folder); err != nil {
 		return "", err
 	}

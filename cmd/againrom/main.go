@@ -809,7 +809,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		return 0
 	}
 	if o.packMod != "" {
-		path, err := game.PackMod(o.packMod, o.packOut, o.packReplace)
+		path, err := game.PackModReport(o.packMod, o.packOut, o.packReplace, func(line string) { fmt.Fprintln(stdout, line) })
 		if err != nil {
 			fmt.Fprintln(stderr, "againrom: -pack-mod:", err)
 			return 1

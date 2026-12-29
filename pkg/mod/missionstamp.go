@@ -31,6 +31,8 @@ func (s *MissionStamps) list(dir string) ([]fs.DirEntry, error) {
 	}
 	entries, err := os.ReadDir(dir)
 	if err == nil {
+		rel, _ := filepath.Rel(s.tree.path, dir)
+		entries = withoutKept(filepath.ToSlash(rel), entries)
 		s.listed[dir] = entries
 	}
 	return entries, err

@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 
 	"againrom/pkg/hostfile"
+	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/words"
 )
 
 // The refusals of PackMod.
@@ -22,13 +24,25 @@ var (
 // set; then the new file takes its place whole. Nothing is left behind on a
 // failure. A folder one of grants admits is written.
 func PackMod(folder, outDir string, replace bool, grants ...*runtimeProfileAccess) (string, error) {
-	return packMod(folder, outDir, replace, nil, grants...)
+	return packMod(folder, outDir, replace, nil, nil, grants...)
+}
+
+// PackModReport names the copies left out of a successful command-line pack.
+func PackModReport(folder, outDir string, replace bool, report func(string)) (string, error) {
+	var skipped []string
+	file, err := packMod(folder, outDir, replace, nil, &skipped)
+	if err == nil && report != nil {
+		for _, name := range skipped {
+			report(fmt.Sprintf(words.For(locale.Fallback).Text("editor.mod.omitted"), name))
+		}
+	}
+	return file, err
 }
 
 // packMod is PackMod over the file that was chosen to be replaced: one that is
 // no longer that is refused. A nil was is the file there before the new bytes
 // are written.
-func packMod(folder, outDir string, replace bool, was *hostfile.State, grants ...*runtimeProfileAccess) (string, error) {
+func packMod(folder, outDir string, replace bool, was *hostfile.State, skipped *[]string, grants ...*runtimeProfileAccess) (string, error) {
 	st, err := os.Stat(outDir)
 	if err != nil {
 		return "", err
@@ -45,7 +59,11 @@ func packMod(folder, outDir string, replace bool, was *hostfile.State, grants ..
 	} else if inside && !admittedByGrant(outDir, grants) {
 		return "", fmt.Errorf("%s is inside the install %s: %w", outDir, install, ErrPackInstall)
 	}
-	m, data, err := mod.Pack(folder)
+	m, data, err := mod.PackReporting(folder, func(name string) {
+		if skipped != nil {
+			*skipped = append(*skipped, name)
+		}
+	})
 	if err != nil {
 		return "", err
 	}
@@ -79,7 +97,7 @@ func packMod(folder, outDir string, replace bool, was *hostfile.State, grants ..
 	if _, err := hostfile.Commit(hostfile.Set{
 		Files: []hostfile.File{{Path: target, Data: data, Overwrite: hostfile.Replace, Was: was}},
 		Dir:   outDir,
-		Temp:  "." + mod.PackedName(m.ID) + ".*",
+		Temp:  mod.PackTemp(m.ID),
 	}); err != nil {
 		return "", err
 	}

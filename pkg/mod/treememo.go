@@ -133,9 +133,7 @@ const listingsMax = 256
 // same modification time.
 const listingQuiet = 2 * time.Second
 
-// listingFresh is how long a listing just checked is served without checking
-// the folder again: one edit reads hundreds of files of the same few folders
-// in a burst, and the check is a system call each.
+// listingFresh lets repeated hits in one edit skip the folder check.
 const listingFresh = 150 * time.Millisecond
 
 type memoListing struct {
@@ -144,15 +142,24 @@ type memoListing struct {
 	entries []fs.DirEntry
 }
 
-// listDir is os.ReadDir remembering the listing while the folder's
-// modification time stays the same and is older than listingQuiet.
-func listDir(dir string) ([]fs.DirEntry, error) {
+// A miss may be a file just written into a quiet folder.
+func liveEntry(dir, name string) fs.DirEntry {
 	listings.Lock()
 	m, ok := listings.byDir[dir]
 	listings.Unlock()
 	if ok && time.Since(m.checked) < listingFresh {
-		return m.entries, nil
+		if e := matchingEntry(m.entries, name); e != nil {
+			return e
+		}
 	}
+	entries, err := listDir(dir, m, ok)
+	if err != nil {
+		return nil
+	}
+	return matchingEntry(entries, name)
+}
+
+func listDir(dir string, m memoListing, ok bool) ([]fs.DirEntry, error) {
 	st, err := os.Stat(dir)
 	if err != nil || !st.IsDir() {
 		return os.ReadDir(dir)

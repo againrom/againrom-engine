@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/hostfile"
@@ -181,7 +182,7 @@ func testPlayTargets(folder string, old []string, files map[string][]byte) error
 }
 
 func stageMissionPackage(profileDir, folder, root, id, record string, old []string, files map[string][]byte, guard func(string) error, plans ...missionPackagePlan) (stage string, err error) {
-	stage, err = hostfile.NewStage(profileDir, ".testplay-*")
+	stage, err = hostfile.NewStage(profileDir, mod.TestPlayTemp)
 	if err != nil {
 		return "", err
 	}
@@ -505,9 +506,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		}
 		plan.InPlace = true
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
-			if x.archives != nil {
-				plan.Original = x.mod.snapshot
-			}
+			plan.Original = x.mod.snapshot
 			if plan.Kept != nil {
 				copies, drop, err := x.mod.keepDiskFiles(files, plan.Original != nil)
 				defer func() {
@@ -634,17 +633,34 @@ func writeProjectCopy(folder string, files map[string][]byte, grants ...*runtime
 // writeProjectOver is writeProjectCopy over the files snapshot has read: one
 // another program changed since refuses the write.
 func writeProjectOver(folder string, files map[string][]byte, snapshot map[string][sha256.Size]byte, grants ...*runtimeProfileAccess) error {
-	set, cleanup, err := editorProjectSet(folder, files, snapshot, grants...)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-	_, err = hostfile.Commit(set)
+	_, err := commitProjectFiles(folder, files, snapshot, grants...)
 	return err
 }
 
+func commitProjectFiles(folder string, files map[string][]byte, snapshot map[string][sha256.Size]byte, grants ...*runtimeProfileAccess) (removed []string, err error) {
+	set, cleanup, err := editorProjectSet(folder, files, snapshot, grants...)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	for _, row := range set.Files {
+		if !row.Remove {
+			continue
+		}
+		rel, err := filepath.Rel(folder, row.Path)
+		if err != nil {
+			return nil, err
+		}
+		removed = append(removed, filepath.ToSlash(rel))
+	}
+	if _, err := hostfile.Commit(set); err != nil {
+		return nil, err
+	}
+	return removed, nil
+}
+
 func editorProjectSet(folder string, files map[string][]byte, snapshot map[string][32]byte, grants ...*runtimeProfileAccess) (hostfile.Set, func(), error) {
-	set := hostfile.Set{Temp: ".mod-save-", Sync: true, Words: hostfile.Words{Restore: "restore %s from %s: %v"}}
+	set := hostfile.Set{Temp: mod.ModSaveTemp, Sync: true, Words: hostfile.Words{Restore: "restore %s from %s: %v"}}
 	files, err := changedProjectFiles(folder, files, snapshot)
 	if err != nil {
 		return set, func() {}, err
@@ -763,7 +779,7 @@ func editedMapSet(parent, target string, data []byte, overwrite bool, was *hostf
 	return hostfile.Set{
 		Files:   []hostfile.File{{Path: target, Data: data, Perm: perm, Overwrite: hostfile.Replace, Was: was}},
 		Dir:     parent,
-		Temp:    ".map-save-",
+		Temp:    mod.MapSaveTemp,
 		Sync:    true,
 		Changed: changedSince(target),
 		Words:   hostfile.Words{Create: "create temporary map: %w"},
@@ -784,16 +800,13 @@ func moveTextsFolder(from, to string) error {
 	return err
 }
 
-// writeDiskCopy writes data into dir under base, or under base with a number
-// when that name is taken, and answers the path it took.
+// writeDiskCopy claims a free copy name beside base.
 func writeDiskCopy(dir, base string, data []byte) (string, error) {
+	now := time.Now()
 	res, err := hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: dir, Data: data}}, Temp: ".map-save-", Sync: true,
+		Files: []hostfile.File{{Path: dir, Data: data}}, Temp: mod.MapSaveTemp, Sync: true,
 		Claim: func(at int) (string, bool) {
-			if at == 0 {
-				return base, true
-			}
-			return fmt.Sprintf("%s-%d", base, at), true
+			return mod.DiskCopy(base, now, at), true
 		},
 	})
 	if err != nil {
@@ -976,7 +989,7 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	if !locale.Known(lang) {
 		return "", wordErr("editor.err.pagelang", lang)
 	}
-	swap, err := hostfile.NewStage(parent, ".map-pages-")
+	swap, err := hostfile.NewStage(parent, mod.MapPagesTemp)
 	if err != nil {
 		return "", err
 	}
@@ -1091,7 +1104,7 @@ func writeTestModFile(guard func(string) error, top, folder, rel string, data []
 	_, err = hostfile.Commit(hostfile.Set{
 		Files: []hostfile.File{{Path: target, Data: data, Overwrite: hostfile.Replace}},
 		Dir:   dir,
-		Temp:  ".testplay-*",
+		Temp:  mod.TestPlayTemp,
 		Sync:  durable,
 	})
 	return err

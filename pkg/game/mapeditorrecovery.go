@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/hostfile"
@@ -23,7 +22,7 @@ import (
 
 // editorRecoveryFolder is the folder of the maps folder that holds the
 // recovery copies, one folder for each running editor's work.
-const editorRecoveryFolder = "recovery"
+const editorRecoveryFolder = mod.RecoveryFolder
 
 // settleSave ends every Save: target and err are its answer. Work the save
 // could not put in its place, all of it when err is set and unwritten else,
@@ -228,11 +227,15 @@ func (s *mapInspectionEdits) recoveryFiles() (id string, files map[string][]byte
 	b := s.recoveryMap()
 	switch {
 	case d == nil && s.model != nil:
-		m := w.Package.mission(b, w.ownPages(), s.place())
+		p := w.Package
+		if n := sourceMission(s.source); w.hasSections() && n > 0 && p.Number != n {
+			p.Kind, p.Number, p.After = mod.MissionReplace, n, 0
+		}
+		m := p.mission(b, w.ownPages(), s.place())
 		m.DialogueFiles = w.dialogueFiles()
 		pages, _ := s.pagesForSave()
 		// Keep the map, its pages and any unfinished rows even on a writer error.
-		partial, _ := w.Package.missionPackageFiles(m, x.pageLanguage(), s.labelsForSave(), pages)
+		partial, _ := p.missionPackageFiles(m, x.pageLanguage(), s.labelsForSave(), pages)
 		lay(partial)
 		if rel, text, edited := s.editedSection(w); edited {
 			lay(map[string][]byte{rel: text})
@@ -395,8 +398,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte, changedOnly bool) (co
 		}
 		if data == nil || !bytes.Equal(disk, data) {
 			dir := filepath.Dir(name)
-			base := filepath.Base(name) + ".disk-" + time.Now().Format("20060102-150405")
-			copy, err := writeDiskCopy(dir, base, disk)
+			copy, err := writeDiskCopy(dir, filepath.Base(name), disk)
 			if err != nil {
 				return copies, drop, err
 			}
@@ -472,10 +474,10 @@ func (m *editorMod) noteWrote(files map[string][]byte) {
 func (d *editorModDocument) unfinishedRows(rel string, err error) (string, []byte) {
 	var refused *mod.RowsRefused
 	if errors.As(err, &refused) {
-		return rel + ".unfinished", refused.Out
+		return mod.Unfinished(rel), refused.Out
 	}
 	b, _ := json.MarshalIndent(d.data(), "", "  ")
-	return rel + ".unfinished", b
+	return mod.Unfinished(rel), b
 }
 
 // checkWritten is checkWritten over the files a save of the mod wrote, by the

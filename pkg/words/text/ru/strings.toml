@@ -3318,6 +3318,8 @@
 "editor.files.err.gone" = "на странице файлов нет поля %s"
 "editor.files.err.nofile" = "выберите или впишите файл замены"
 "editor.files.err.file" = "%s не файл"
+"editor.mod.kept" = "Копия редактора не входит в мод: %s"
+"editor.mod.omitted" = "В архив не вошло: %s"
 "editor.mod.published" = "Опубликовано:"
 "editor.mod.publishedimported" = "Внимание: в моде есть картинки, скопированные из установки игры (%s); публикуйте его, только если это позволяют права на игру."
 "editor.mod.publishfailed" = "Публикация не выполнена"

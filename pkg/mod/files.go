@@ -220,7 +220,7 @@ type DraftView interface {
 func OverlayInstallFiles(id, lang string, files []InstallFile, view DraftView) ([]InstallFile, error) {
 	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted })
 	for _, rel := range view.Drafted() {
-		if !strings.HasPrefix(namefold.ModTree(rel), FilesDir+"/") {
+		if !strings.HasPrefix(namefold.ModTree(rel), FilesDir+"/") || keptPath(rel, false) {
 			continue
 		}
 		b, _ := view.Draft(rel)
@@ -260,7 +260,7 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 		if rel == FilesDir {
 			return nil
 		}
-		if strings.HasPrefix(d.Name(), ".") {
+		if strings.HasPrefix(d.Name(), ".") || Kept(rel, d.IsDir()) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}

@@ -32,6 +32,12 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For map makers and modders
 
 - [BASE] If a file is added, changed or removed while you unpack a mod over an existing folder, the editor names the file and asks again before replacing the folder.
+- [BASE] Editor copies beside a map or another mod file no longer prevent the mod from opening or starting. The mod report lists them and packing names the copies it leaves out.
+- [BASE] After reopening a map, undo and redo in another tab no longer bring back old saved files as unsaved edits.
+- [BASE] If Save As fails, the editor leaves files another program wrote in place and names the backup when there is one.
+- [BASE] Saving a mod without a game installed leaves files unchanged when only another program edited them.
+- [BASE] The second game editor now keeps unsaved maps and messages every five minutes and after a crash.
+- [BASE] The editor sees a new file or folder in a mod as soon as it is saved.
 
 ## 0.183.0
 

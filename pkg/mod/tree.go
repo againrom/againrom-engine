@@ -123,12 +123,27 @@ func (t Tree) host(name string) (string, error) {
 	if t.view != nil {
 		return t.hostIn(name, t.view.readDir)
 	}
-	return t.hostIn(name, listDir)
+	return t.hostIn(name, nil)
 }
 
-// hostIn is host over the listings list answers.
+func matchingEntry(entries []fs.DirEntry, name string) fs.DirEntry {
+	var folded fs.DirEntry
+	key := namefold.ModTree(name)
+	for _, e := range entries {
+		if e.Name() == name {
+			return e
+		}
+		if folded == nil && namefold.ModTree(e.Name()) == key {
+			folded = e
+		}
+	}
+	return folded
+}
+
+// A nil list selects the live folder cache.
 func (t Tree) hostIn(name string, list func(string) ([]fs.DirEntry, error)) (string, error) {
 	cur := t.path
+	parent := ""
 	if name == "." || name == "" {
 		return cur, nil
 	}
@@ -136,28 +151,20 @@ func (t Tree) hostIn(name string, list func(string) ([]fs.DirEntry, error)) (str
 		if c == "" || c == "." {
 			continue
 		}
-		entries, err := list(cur)
-		if err != nil {
+		var found fs.DirEntry
+		if list == nil {
+			found = liveEntry(cur, c)
+		} else if entries, err := list(cur); err == nil {
+			found = matchingEntry(entries, c)
+		}
+		if found == nil {
 			return "", &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 		}
-		found, fold := "", ""
-		key := namefold.ModTree(c)
-		for _, e := range entries {
-			if e.Name() == c {
-				found = c
-				break
-			}
-			if fold == "" && namefold.ModTree(e.Name()) == key {
-				fold = e.Name()
-			}
-		}
-		if found == "" {
-			found = fold
-		}
-		if found == "" {
+		parent = path.Join(parent, found.Name())
+		if Kept(parent, found.IsDir()) {
 			return "", &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 		}
-		cur = filepath.Join(cur, found)
+		cur = filepath.Join(cur, found.Name())
 	}
 	return cur, nil
 }
@@ -218,9 +225,16 @@ func (t Tree) ReadDir(name string) ([]fs.DirEntry, error) {
 		if err != nil {
 			return nil, err
 		}
-		return t.view.readDir(h)
+		entries, err := t.view.readDir(h)
+		rel, _ := filepath.Rel(t.path, h)
+		return withoutKept(filepath.ToSlash(rel), entries), err
 	}
-	return t.packed.readDir(name)
+	entries, err := t.packed.readDir(name)
+	if err != nil {
+		return nil, err
+	}
+	n, _ := t.packed.lookup(name)
+	return withoutKept(n.path, entries), nil
 }
 
 // FS is the tree as a file system rooted at the mod's top.
@@ -252,15 +266,21 @@ func (t Tree) WalkDir(fn fs.WalkDirFunc) error {
 	})
 }
 
-// WalkVisible walks the tree as WalkDir does and gives fn every entry but the
-// top and what a dotted name hides: a dotted folder is not entered and a dotted
-// file is passed by. It is the one walk of the files a mod holds.
+// WalkVisible skips the root, dotted names and editor copies with their contents.
 func (t Tree) WalkVisible(fn func(rel string, d fs.DirEntry) error) error {
+	return t.walkVisible(fn, nil)
+}
+
+func (t Tree) walkVisible(fn func(string, fs.DirEntry) error, left func(string)) error {
 	return t.WalkDir(func(rel string, d fs.DirEntry, err error) error {
 		if err != nil || rel == "." {
 			return err
 		}
-		if strings.HasPrefix(d.Name(), ".") {
+		kept := Kept(rel, d.IsDir())
+		if kept && left != nil {
+			left(rel)
+		}
+		if kept || strings.HasPrefix(d.Name(), ".") {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -365,7 +385,7 @@ func (t Tree) ReadListed(folder string) func(e fs.DirEntry) ([]byte, string, err
 		return slow
 	}
 	return func(e fs.DirEntry) ([]byte, string, error) {
-		if !hostfile.IsFileEntry(e) || strings.HasPrefix(e.Name(), ".") {
+		if !hostfile.IsFileEntry(e) || strings.HasPrefix(e.Name(), ".") || Kept(path.Join(rel, e.Name()), false) {
 			return slow(e)
 		}
 		if info, err := e.Info(); err != nil || info.Size() > MaxFileBytes {
@@ -519,7 +539,7 @@ func (t *packedTree) lookup(name string) (*packedNode, bool) {
 		return t.root, true
 	}
 	n, ok := t.byKey[namefold.ModTree(name)]
-	return n, ok
+	return n, ok && !keptPath(n.path, n.Dir)
 }
 
 func (t *packedTree) find(op, name string) (*packedNode, error) {

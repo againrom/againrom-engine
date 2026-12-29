@@ -261,17 +261,31 @@ func folderNames(dir string) ([]string, error) {
 	var names []string
 	for _, e := range entries {
 		switch {
+		case mod.Kept(e.Name(), e.IsDir()):
+			continue
 		case hostfile.IsFileEntry(e):
 			names = append(names, e.Name())
 		case e.IsDir() && mod.IsSideFolder(e.Name()):
 			root := filepath.Join(dir, e.Name())
 			err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
-				if err != nil || !hostfile.IsFileEntry(de) || strings.HasPrefix(de.Name(), ".") {
+				if err != nil {
 					return err
 				}
 				rel, err := filepath.Rel(dir, p)
-				names = append(names, filepath.ToSlash(rel))
-				return err
+				if err != nil {
+					return err
+				}
+				rel = filepath.ToSlash(rel)
+				if mod.Kept(rel, de.IsDir()) {
+					if de.IsDir() {
+						return fs.SkipDir
+					}
+					return nil
+				}
+				if hostfile.IsFileEntry(de) && !strings.HasPrefix(de.Name(), ".") {
+					names = append(names, rel)
+				}
+				return nil
 			})
 			if err != nil {
 				return nil, err

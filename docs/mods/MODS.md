@@ -1866,6 +1866,15 @@ againrom.exe -pack-mod C:\Mods\east-town -pack-out C:\Games\Againrom\mods
 `mod-<id>.res` there, prints `againrom: packed <folder> into <file>`, and
 exits. It needs no install and opens no window. The fixed-tree files and old paths
 named by rows are packed; unread files outside that description are left out.
+The mod report and the packer list editor copies by path. A listed folder
+includes everything under it. A file or folder ending in `.disk-YYYYMMDD-HHMMSS`
+is a copy when the date and 24-hour time are valid. A collision adds a hyphen
+and a positive decimal number without leading zeros, starting at 1 for files
+and 2 for folders. The spelling is exact. A later extension stays visible.
+The same exclusion applies to the two unfinished row files
+`data/missions.toml.unfinished` and `data/towns.toml.unfinished`, and to
+`recovery/YYYYMMDD-HHMMSS-<pid>` and `recovery/YYYYMMDD-HHMMSS-replaced-<number>`
+folders. A hand-made name matching the whole rule is also skipped.
 Dotted names (`.git`) are ignored, which no mod reader takes: a script or data path with a dotted component is refused naming the path, for a
 folder and for the packed file alike. Names match without case by one rule, for a folder and a pack alike
 and on every host: ASCII `A`-`Z` and the Cyrillic letters of CP866 (`Ё`, `Є`, `Ї`, `Ў` too) of another case name the same file. The case of any other

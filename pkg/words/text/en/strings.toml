@@ -3324,6 +3324,8 @@
 "editor.files.err.gone" = "the files page has no field %s"
 "editor.files.err.nofile" = "pick or type the replacement's file"
 "editor.files.err.file" = "%s is not a file"
+"editor.mod.kept" = "Editor copy kept outside the mod: %s"
+"editor.mod.omitted" = "Left out of the pack: %s"
 "editor.mod.published" = "Published:"
 "editor.mod.publishedimported" = "Warning: the mod holds pictures copied from a game install (%s); publish it only where the game's rights allow it."
 "editor.mod.publishfailed" = "Publish failed"

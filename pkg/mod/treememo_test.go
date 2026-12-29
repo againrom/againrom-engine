@@ -3,6 +3,7 @@ package mod
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,6 +29,43 @@ func TestTreeMemoFollowsTheFolder(t *testing.T) {
 	tree, err := OpenTree(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := os.Chtimes(dir, at, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tree.ReadFile(ManifestName); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "one")
+	if err := os.WriteFile(file, []byte("page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := tree.ReadFile("one"); err != nil || string(b) != "page" {
+		t.Fatalf("new page %q, %v", b, err)
+	}
+	if err := os.Chtimes(dir, at.Add(time.Minute), at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tree.ReadFile("one"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tree.ReadFile("one"); !os.IsNotExist(err) {
+		t.Fatalf("read removed file: %v", err)
+	}
+	if _, err := tree.ReadDir("one"); !os.IsNotExist(err) {
+		t.Fatalf("list removed path: %v", err)
+	}
+	if _, err := tree.Stat("one"); !os.IsNotExist(err) {
+		t.Fatalf("stat removed file: %v", err)
+	}
+	if _, err := tree.Lstat("one"); !os.IsNotExist(err) {
+		t.Fatalf("lstat removed file: %v", err)
+	}
+	if _, _, err := tree.ReadInside("one"); err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Fatalf("resolve removed file: %v", err)
 	}
 	first, err := tree.Digest()
 	if err != nil {

@@ -255,8 +255,9 @@ func (v *treeView) capture(dir string, top bool) {
 	v.mu.Lock()
 	v.dirs[key] = dirResult{entries: captured}
 	v.mu.Unlock()
+	rel, _ := filepath.Rel(v.root, dir)
 	for i, e := range entries {
-		if strings.HasPrefix(e.Name(), ".") {
+		if strings.HasPrefix(e.Name(), ".") || Kept(filepath.ToSlash(filepath.Join(rel, e.Name())), e.IsDir()) {
 			continue
 		}
 		child := filepath.Join(dir, e.Name())

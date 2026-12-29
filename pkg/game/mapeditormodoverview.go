@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -98,6 +99,10 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+x.modRefusal(m.refusal, m.refusalCause))
 	}
 	var logs []string
+	for _, name := range m.kept {
+		st.Warnings = append(st.Warnings, ui.ModStatusLine{Text: fmt.Sprintf(x.word("editor.mod.kept"), name)})
+		logs = append(logs, name)
+	}
 	graphWarnings := map[string]bool{}
 	if len(m.report.warnings) != 0 && s.campaignLocked() == nil {
 		_, _, _ = m.description().WithMissions(nil).ListedWithOffers(x.missionAnswer(), func(_ mod.Mission, line string) {

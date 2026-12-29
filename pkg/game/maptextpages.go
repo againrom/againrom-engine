@@ -154,6 +154,7 @@ func readPageTree(dir, root string, files map[string][]byte, strict bool, lang s
 		if err != nil {
 			return nil, err
 		}
+		entries = slices.DeleteFunc(entries, func(e os.DirEntry) bool { return mod.Kept(relative+"/"+e.Name(), e.IsDir()) })
 		count := 0
 		for _, e := range entries {
 			if e.IsDir() {

@@ -124,7 +124,7 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 		return recoveryJob{}, wordErr("editor.save.nomapsfolder")
 	}
 	if x.recovery == "" {
-		x.recovery = filepath.Join(folder, editorRecoveryFolder, fmt.Sprintf("%s-%d", time.Now().Format("20060102-150405"), os.Getpid()))
+		x.recovery = filepath.Join(folder, editorRecoveryFolder, mod.RecoveryRun(time.Now(), os.Getpid()))
 	}
 	id, files, unread, err := s.recoveryFiles()
 	if err != nil {
@@ -240,11 +240,22 @@ func (s *mapInspectionEdits) DropClockCopy() {
 	}
 }
 
-// newestChange is the latest change of the file at path, or of any file under
-// the folder there; zero when there is none.
+// newestChange ignores editor copies inside the target folder.
 func newestChange(path string) (at time.Time) {
-	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	_ = filepath.WalkDir(path, func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if file != path {
+			rel, _ := filepath.Rel(path, file)
+			if mod.Kept(filepath.ToSlash(rel), d.IsDir()) {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+		}
+		if d.IsDir() {
 			return nil
 		}
 		if info, err := d.Info(); err == nil && info.ModTime().After(at) {
@@ -394,22 +405,16 @@ func (x *MapInspector) seeAfresh(source string, b []byte, inside bool, store mes
 	}
 	drafted := map[string]bool{}
 	for _, t := range x.openMaps {
-		if t.workspace == nil || t.workspace.Project == nil {
-			continue
-		}
-		var saved []string
-		for name, held := range t.workspace.Project.Files {
-			if !read(name) {
-				continue
-			}
-			prior, known := m.snapshot[namefold.ModTree(name)]
-			if sameProjectFile(prior, known, held) {
-				saved = append(saved, name)
-			} else {
-				drafted[namefold.ModTree(name)] = true
+		if t.workspace != nil && t.workspace.Project != nil {
+			for name, held := range t.workspace.Project.Files {
+				key := namefold.ModTree(name)
+				prior, known := m.snapshot[key]
+				if read(name) && !sameProjectFile(prior, known, held) {
+					drafted[key] = true
+				}
 			}
 		}
-		t.dropSavedCopies(saved)
+		t.dropSavedCopies(read, m.snapshot)
 	}
 	beside := func(name string) bool { return !drafted[namefold.ModTree(name)] && read(name) }
 	if m.snapshot == nil {
@@ -427,22 +432,48 @@ func (x *MapInspector) seeAfresh(source string, b []byte, inside bool, store mes
 	})
 }
 
-// dropSavedCopies takes the files names, which the project holds as they were
-// saved, out of the workspace and its saved state.
-func (s *mapInspectionEdits) dropSavedCopies(names []string) {
-	if len(names) == 0 {
-		return
+// dropSavedCopies forgets saved bytes in each state that undo can restore.
+func (s *mapInspectionEdits) dropSavedCopies(read func(string) bool, snapshot map[string][32]byte) {
+	clean := func(w *editorWorkspaceState) *editorWorkspaceState {
+		if w == nil || w.Project == nil {
+			return w
+		}
+		next := w
+		for name, held := range w.Project.Files {
+			if !read(name) {
+				continue
+			}
+			prior, known := snapshot[namefold.ModTree(name)]
+			if sameProjectFile(prior, known, held) {
+				if next == w {
+					copy, project := *w, *w.Project
+					project.Files = maps.Clone(project.Files)
+					copy.Project = &project
+					next = &copy
+				}
+				delete(next.Project.Files, name)
+			}
+		}
+		return next
 	}
-	w := cloneWorkspace(s.workspace)
+	if w := clean(s.workspace); w != s.workspace {
+		s.workspace, s.workspaceImage = w, workspaceBytes(w)
+	}
 	var saved editorWorkspaceState
 	decodeWorkspace(s.savedWorkspace, &saved)
-	for _, name := range names {
-		delete(w.Project.Files, name)
-		if saved.Project != nil {
-			delete(saved.Project.Files, name)
+	if w := clean(&saved); w != &saved {
+		s.savedWorkspace = workspaceBytes(w)
+	}
+	for _, steps := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
+		for i := range steps {
+			step := &steps[i]
+			step.workspace, step.departed = clean(step.workspace), clean(step.departed)
+			for j := range step.linked {
+				link := &step.linked[j]
+				link.workspace = clean(link.workspace)
+			}
 		}
 	}
-	s.workspace, s.workspaceImage, s.savedWorkspace = w, workspaceBytes(w), workspaceBytes(&saved)
 }
 
 // readHere reports that b is what the editor last read or wrote at path.

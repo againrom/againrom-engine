@@ -73,9 +73,7 @@ type mapInspectionEdits struct {
 	left          []ui.LeftPart          // the parts the last save did not write
 	leftCopy      string                 // the recovery copy that holds them
 	copied        string                 // the copy outside the mod the last save wrote
-	over          string                 // the other map's file the running Save As writes over
-	overWas       *hostfile.State        // that file as its copy holds it
-	overWrote     []byte                 // what that Save As last tried to write there
+	over          *replacedMap           // the map this save replaces
 	replaced      string                 // the folder that keeps the one the last save wrote over
 	folderKept    string                 // the copy of a mod folder a packed mod is saved over, until a save told of it
 	folderNote    string                 // what that save says of the folder
@@ -1529,7 +1527,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	s.startSave()
 	formNote := ""
 	if to := s.savePath(path); to != path {
-		path, overwrite = to, s.over == to
+		path, overwrite = to, s.over != nil
 		formNote = fmt.Sprintf(s.inspector.word("editor.save.almx"), filepath.Base(path))
 	}
 	if refusal := originalRefusal(nil, s.model); refusal != nil {
@@ -1593,7 +1591,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 		s.followFile(target)
 	}
 	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
-	s.labelsUnread = s.labelsUnread && overwrite && s.over == "" && c.labels != nil && len(c.labels) == 0
+	s.labelsUnread = s.labelsUnread && overwrite && s.over == nil && c.labels != nil && len(c.labels) == 0
 	if s.saveNote == "" {
 		s.checkpointPages()
 	}
@@ -1616,8 +1614,29 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	drop := func() {}
 	var beside keptBeside
 	switch {
-	case s.over != "": // keepReplaced has seen to the file
-		mapWas, s.overWrote = s.overWas, b
+	case s.over != nil:
+		k := s.over
+		k.wrote = b
+		if original, held := k.files[filepath.Base(k.target)]; held {
+			mapWas = hostfile.StateOf(original)
+		}
+		if c != nil && !sameSaveName(mapTextFolder(path), mapTextFolder(s.source)) {
+			c.earlier = s.keepEarlierTexts(mapTextFolder(path), c.pages, &editorWorkspaceState{})
+			if k.cleared(mod.MapLabelFile(k.target)) {
+				c.labelsWas = hostfile.NoFile()
+			} else if c.labels == nil {
+				c.labels = []byte{}
+			}
+			c.dialoguesWas = map[string]*hostfile.State{}
+			c.dialogues = maps.Clone(c.dialogues)
+			for name, data := range c.dialogues {
+				if k.cleared(dialogueFile(k.target, name)) {
+					c.dialoguesWas[name] = hostfile.NoFile()
+				} else if data == nil {
+					delete(c.dialogues, name)
+				}
+			}
+		}
 	case overwrite:
 		var err error
 		if copies, mapWas, drop, err = x.keepLooseFile(path, b); err != nil {

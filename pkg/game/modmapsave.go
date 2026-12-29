@@ -29,6 +29,7 @@ type modWarned struct {
 }
 
 type editorMod struct {
+	kept             []string
 	source, manifest []byte
 	scriptEntry      string
 	digest           string
@@ -119,6 +120,7 @@ func (x *MapInspector) SetMod(dir string) error {
 		owned = true
 	}
 	m.owned = owned
+	m.kept = tree.KeptFiles()
 	m.manifest, _, err = mod.ReadInside(dir, mod.ManifestName)
 	if err != nil {
 		x.setEditorMod(nil)
@@ -298,9 +300,13 @@ func (s *mapInspectionEdits) saveOverMission(alone, shown bool) (string, error) 
 	if err != nil {
 		return "", err
 	}
+	s.over = over
+	defer func() { s.over = nil }()
 	target, err := s.saveIntoMod(alone)
 	if over != nil && err != nil {
-		over.putBack()
+		if failed := over.putBack(); failed != "" && over.at != "" {
+			return "", wordErr("editor.save.notputback", err, failed, over.at)
+		}
 	} else {
 		s.noteReplaced(over)
 	}
@@ -363,7 +369,11 @@ func (s *mapInspectionEdits) keepModMission(shown bool) (*replacedMap, error) {
 		defer func() { x.openMaps = open }()
 		x.openMaps = slices.DeleteFunc(slices.Clone(open), func(t *mapInspectionEdits) bool { return t != s && !t.MapDirty() })
 	}
-	return s.keepReplaced(filepath.Join(x.mod.dir, filepath.FromSlash(rel)), x.modWriteGrants()...)
+	over, err := s.keepReplaced(filepath.Join(x.mod.dir, filepath.FromSlash(rel)), x.modWriteGrants()...)
+	if over != nil {
+		over.modPath = rel
+	}
+	return over, err
 }
 
 // saveMapAlone ends a save into the open mod that cause stopped: the open map
@@ -422,6 +432,7 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 		drop()
 		return "", err
 	}
+	s.over.recordWrite(files)
 	for _, name := range slices.Sorted(maps.Keys(copies)) {
 		s.saveProblems = append(s.saveProblems, s.noteDiskCopy(name, copies[name]))
 	}
@@ -569,6 +580,7 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 		}
 	}
 	plan := missionPackagePlan{Source: m.dir, Owned: true, Unchecked: true}
+	plan.Wrote = s.over.recordWrite
 	plan.Kept = func(rel, copy string) {
 		problems = append(problems, s.noteDiskCopy(rel, copy))
 	}

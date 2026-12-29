@@ -169,7 +169,7 @@ func (s *mapInspectionEdits) copyPacked(folder string, replace bool, kept *strin
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace || was != nil, FolderWas: was}
 	if kept != nil && replace {
 		plan.Unchecked = true
-		plan.KeepFolder, err = hostfile.NewStage(filepath.Dir(folder), ".replaced-*")
+		plan.KeepFolder, err = hostfile.NewStage(filepath.Dir(folder), mod.ReplacedTemp)
 		if err != nil {
 			return err
 		}

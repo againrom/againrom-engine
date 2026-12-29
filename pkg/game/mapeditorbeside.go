@@ -20,15 +20,13 @@ import (
 	"againrom/pkg/ui"
 )
 
-var asideSuffix = namefold.Suffix{Join: "-", First: 2}
-
 func asideStem(path string) string {
-	return path + ".disk-" + time.Now().Format("20060102-150405")
+	return mod.DiskCopy(path, time.Now(), 0)
 }
 
 // freeAside is a free name beside path for the version a save sets aside.
 func freeAside(path string) string {
-	return asideSuffix.Free(asideStem(path), func(name string) bool {
+	return mod.FreeDiskFolder(asideStem(path), func(name string) bool {
 		_, err := os.Lstat(name)
 		return err == nil
 	})
@@ -36,7 +34,7 @@ func freeAside(path string) string {
 
 func copyPagesAside(stem string, pages map[string][]byte, grants ...*runtimeProfileAccess) (string, error) {
 	var err error
-	aside := asideSuffix.Free(stem, func(name string) bool {
+	aside := mod.FreeDiskFolder(stem, func(name string) bool {
 		err = os.Mkdir(name, 0o755)
 		return hostfile.IsCollision(err)
 	})
@@ -134,7 +132,7 @@ func textsOnDisk(folder string) map[string][]byte {
 	out := map[string][]byte{}
 	take := func(prefix string, entries []os.DirEntry) {
 		for _, e := range entries {
-			if rel := prefix + e.Name(); !e.IsDir() && pageTreeName(rel) {
+			if rel := prefix + e.Name(); !e.IsDir() && !mod.Kept(rel, false) && pageTreeName(rel) {
 				b, _, err := mod.ReadInside(filepath.Dir(folder), filepath.Base(folder)+"/"+rel)
 				if err != nil {
 					b = nil
@@ -147,7 +145,7 @@ func textsOnDisk(folder string) map[string][]byte {
 	}
 	take("", entries)
 	for _, e := range entries {
-		if e.IsDir() {
+		if e.IsDir() && !mod.Kept(e.Name(), true) {
 			inside, _ := os.ReadDir(filepath.Join(folder, e.Name()))
 			take(e.Name()+"/", inside)
 		}

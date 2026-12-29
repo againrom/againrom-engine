@@ -115,7 +115,7 @@ func AssembleModMission(root, lang string, mission int, out string) ([]string, e
 		rels = append(rels, rel)
 		rows = append(rows, hostfile.File{Path: path, Data: b, Perm: 0o644, Overwrite: hostfile.Replace, Was: was})
 	}
-	done, err := hostfile.Commit(hostfile.Set{Files: rows, Temp: ".mod-save-"})
+	done, err := hostfile.Commit(hostfile.Set{Files: rows, Temp: mod.ModSaveTemp})
 	if err != nil && done.Done == 0 {
 		return nil, err
 	} else if err != nil {

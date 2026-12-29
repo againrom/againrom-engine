@@ -22,7 +22,10 @@ import (
 // non-regular file, a file over MaxInstallFileBytes, or an invalid component
 // is refused naming the file. Names the RES cannot hold use a name table.
 // The packed tree is read back and its digest must equal the folder's.
-func Pack(dir string) (Manifest, []byte, error) {
+func Pack(dir string) (Manifest, []byte, error) { return PackReporting(dir, nil) }
+
+// PackReporting calls skipped for each editor copy the pack walk passes over.
+func PackReporting(dir string, skipped func(string)) (Manifest, []byte, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
 		return Manifest{}, nil, err
@@ -43,7 +46,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		return Manifest{}, nil, err
 	}
 	var entries []res.WriteEntry
-	err = t.WalkVisible(func(rel string, d fs.DirEntry) error {
+	err = t.walkVisible(func(rel string, d fs.DirEntry) error {
 		bad := func(word, format string, args ...any) error {
 			return refuseSource(Source{Mod: id, File: rel}, word, format, args...)
 		}
@@ -73,7 +76,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		}
 		entries = append(entries, res.WriteEntry{Path: rel, Data: b})
 		return nil
-	})
+	}, skipped)
 	if err != nil {
 		return Manifest{}, nil, err
 	}

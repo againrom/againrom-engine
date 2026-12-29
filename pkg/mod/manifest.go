@@ -438,6 +438,9 @@ func Scan(modsDir string) ([]Entry, error) {
 	}
 	var out, packed []Entry
 	for _, d := range entries {
+		if Kept(d.Name(), d.IsDir()) {
+			continue
+		}
 		p := filepath.Join(modsDir, d.Name())
 		switch {
 		case d.IsDir():

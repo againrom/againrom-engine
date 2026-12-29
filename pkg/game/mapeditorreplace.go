@@ -2,9 +2,9 @@ package game
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,13 +21,15 @@ import (
 // replacedMap is a map file a Save As writes over, with all that belongs to
 // it: its texts, its dialogues and its labels.
 type replacedMap struct {
-	target string            // the map file
-	at     string            // the folder of the copy; empty when none was made
-	why    error             // why the copy lacks a file, or was not made
-	files  map[string][]byte // by slash path from the target's folder
-	taken  []string          // the names clear removed
-	beside bool              // no map lies at target; files are those beside it
-	grants []*runtimeProfileAccess
+	target  string            // the map file
+	at      string            // the folder of the copy; empty when none was made
+	why     error             // why the copy lacks a file, or was not made
+	files   map[string][]byte // by slash path from the target's folder
+	taken   []string          // the names clear removed
+	beside  bool              // no map lies at target; files are those beside it
+	grants  []*runtimeProfileAccess
+	modPath string
+	wrote   []byte
 }
 
 // keepReplaced copies the map file at to, and all that belongs to it, into a
@@ -74,7 +76,7 @@ func (s *mapInspectionEdits) keepReplaced(to string, grants ...*runtimeProfileAc
 			k.files[name] = b
 		}
 	}
-	// A copy that cannot be made does not stop the save: the note says why.
+	// The save still goes ahead without a copy.
 	if len(k.files) > 0 {
 		if k.at, err = x.keepCopy(k.files); err != nil {
 			k.why = err
@@ -131,7 +133,7 @@ func (x *MapInspector) keepCopy(files map[string][]byte) (string, error) {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return "", err
 	}
-	at, err := os.MkdirTemp(folder, time.Now().Format("20060102-150405")+"-replaced-*")
+	at, err := os.MkdirTemp(folder, mod.ReplacedRun(time.Now()))
 	if err != nil {
 		return "", err
 	}
@@ -160,15 +162,21 @@ func (k *replacedMap) clear() error {
 		return nil
 	}
 	dir := filepath.Dir(k.target)
-	for _, name := range slices.Sorted(maps.Keys(k.files)) {
+	remove := map[string][]byte{}
+	seen := map[string][32]byte{}
+	for name, b := range k.files {
+		if !sameSaveName(k.path(name), k.target) {
+			remove[name] = nil
+			seen[namefold.ModTree(name)] = sha256.Sum256(b)
+		}
+	}
+	taken, err := commitProjectFiles(dir, remove, seen, k.grants...)
+	if err != nil {
+		return err
+	}
+	k.taken = taken
+	for _, name := range k.taken {
 		file := k.path(name)
-		if sameSaveName(file, k.target) {
-			continue
-		}
-		if err := os.Remove(file); err != nil {
-			return err
-		}
-		k.taken = append(k.taken, name)
 		for up := filepath.Dir(file); !sameSaveName(up, dir) && os.Remove(up) == nil; {
 			up = filepath.Dir(up)
 		}
@@ -176,33 +184,60 @@ func (k *replacedMap) clear() error {
 	return nil
 }
 
-// putBack writes again what clear removed, and the map file when a save that
-// failed left another there. The copy goes only when all of it is back. wrote,
-// where it is given, is what the save tried to write: any other version there
-// is another program's, and it stays. The answer is false for that.
-func (k *replacedMap) putBack(wrote ...[]byte) bool {
-	newer := false
-	files := map[string][]byte{}
+func (k *replacedMap) cleared(file string) bool {
+	return slices.ContainsFunc(k.taken, func(name string) bool {
+		return sameSaveName(k.path(name), file)
+	})
+}
+
+func (k *replacedMap) recordWrite(files map[string][]byte) {
+	if k == nil {
+		return
+	}
+	if b, ok := files[k.modPath]; ok {
+		k.wrote = b
+	}
+}
+
+// putBack restores missing files and the map the save wrote.
+func (k *replacedMap) putBack() string {
+	failed := ""
+	restore := func(name string, expected []byte) {
+		seen := map[string][32]byte{}
+		if expected != nil {
+			seen[namefold.ModTree(name)] = sha256.Sum256(expected)
+		}
+		files := map[string][]byte{name: k.files[name]}
+		err := writeProjectOver(filepath.Dir(k.target), files, seen, k.grants...)
+		if failed == "" && (err != nil || checkWritten(k.path(name), k.files[name]) != nil) {
+			failed = k.path(name)
+		}
+	}
 	for _, name := range k.taken {
-		files[name] = k.files[name]
+		restore(name, nil)
 	}
 	for name, b := range k.files {
-		if !sameSaveName(k.path(name), k.target) || checkWritten(k.target, b) == nil {
+		if !sameSaveName(k.path(name), k.target) {
 			continue
 		}
-		now, err := os.ReadFile(k.target)
-		if newer = err == nil && len(wrote) != 0 && !bytes.Equal(now, wrote[0]); !newer {
-			files[name] = b
+		err := checkWritten(k.target, b)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			restore(name, nil)
+		case err != nil && k.wrote != nil:
+			restore(name, k.wrote)
+		case err != nil:
+			failed = k.target
 		}
 	}
-	if err := writeProjectCopy(filepath.Dir(k.target), files, k.grants...); err == nil && !newer {
+	if failed == "" {
 		k.forget()
 	}
-	return !newer
+	return failed
 }
 
 func (k *replacedMap) forget() {
-	if k != nil {
+	if k != nil && k.at != "" {
 		_ = os.RemoveAll(k.at)
 	}
 }
@@ -285,25 +320,19 @@ func (s *mapInspectionEdits) saveOver(path string) (string, error) {
 		}
 		return target, err
 	}
-	s.over = to
-	if b, held := k.files[filepath.Base(k.target)]; held {
-		s.overWas = hostfile.StateOf(b)
-	}
-	defer func() { s.over, s.overWas, s.overWrote = "", nil, nil }()
+	s.over = k
+	defer func() { s.over = nil }()
 	// A map of the same name but another extension shares its texts folder
 	// with the open one's file: the save writes that folder as its own.
 	if !sameSaveName(mapTextFolder(k.target), mapTextFolder(s.source)) {
-		err = k.clear()
+		if err := k.clear(); err != nil {
+			return "", err
+		}
 	}
-	target := ""
-	if err == nil {
-		target, err = s.save(path, true)
-	}
+	target, err := s.save(path, true)
 	if err != nil {
-		if s.overWrote == nil {
-			k.putBack()
-		} else if !k.putBack(s.overWrote) {
-			return "", wordErr("editor.save.notputback", err, k.target, k.at)
+		if failed := k.putBack(); failed != "" && k.at != "" {
+			return "", wordErr("editor.save.notputback", err, failed, k.at)
 		}
 		return "", err
 	}

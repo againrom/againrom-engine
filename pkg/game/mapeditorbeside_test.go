@@ -302,12 +302,6 @@ func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 					t.Fatalf("copies %q, note %q", kept, formHost(e).SaveNote())
 				}
 				holds(kept[0], "North")
-				if inMod {
-					// The mod readers refuse the kept copy as a mission text file.
-					if err := os.Remove(kept[0]); err != nil {
-						t.Fatal(err)
-					}
-				}
 			}
 			before := len(copies())
 			away()
@@ -354,11 +348,23 @@ func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 			}
 			old.workspace.Project.Files[rel] = held
 			old.savedWorkspace = workspaceBytes(old.workspace)
+			draft := cloneWorkspace(old.workspace)
+			draft.Project.Files[rel] = []byte("unsaved")
+			old.undoWorkspace = []editorWorkspaceSnapshot{{workspace: draft}, {workspace: old.workspace}}
+			old.redoWorkspace = []editorWorkspaceSnapshot{{workspace: old.workspace}}
 			x.openMaps = []*mapInspectionEdits{old}
 			writeFileAll(t, text, []byte("#event5\r\nSouth\r\n"))
 			open()
 			_, holds := old.workspace.Project.Files[rel]
 			sum := x.mod.snapshot[namefold.ModTree(rel)]
+			for _, step := range []editorWorkspaceSnapshot{old.undoWorkspace[1], old.redoWorkspace[0]} {
+				if _, ok := step.workspace.Project.Files[rel]; ok != c.drafted {
+					t.Fatal("history lost a draft or kept saved bytes")
+				}
+			}
+			if string(old.undoWorkspace[0].workspace.Project.Files[rel]) != "unsaved" {
+				t.Fatal("undo lost an edit")
+			}
 			if c.drafted {
 				if !holds || sum != sha256.Sum256(north) {
 					t.Fatalf("an unsaved draft: held %v, its digest retaken %v", holds, sum != sha256.Sum256(north))
@@ -374,5 +380,98 @@ func TestReopenedMapForgetsWhatItRememberedBesideIt(t *testing.T) {
 				t.Fatalf("a version put back is written over with no copy: %q, %v", kept, err)
 			}
 		})
+	}
+}
+
+func TestFailedSaveKeepsOutsideChanges(t *testing.T) {
+	dir := writeEditorMod(t, t.TempDir(), "")
+	x := &MapInspector{}
+	if err := x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "main.star")
+	writeFileAll(t, name, []byte("outside"))
+	if err := x.writeEditorProject(dir, x.mod.id, nil, map[string][]byte{"main.star": []byte("draft")}, missionPackagePlan{}, true); err == nil || !strings.Contains(err.Error(), "main.star") {
+		t.Fatalf("unguarded write: %v", err)
+	}
+	root := t.TempDir()
+	_, e := workspaceFixture(t)
+	s := formHost(e)
+	s.inspector.testPlay = nil
+	target := s.savePath(filepath.Join(root, "without-copy.alm"))
+	writeFileAll(t, target, []byte("old"))
+	labels := mod.MapLabelFile(target)
+	writeFileAll(t, labels, []byte("names"))
+	if _, err := s.saveOver(target); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || len(got) == 0 || string(got) == "old" {
+		t.Fatalf("replacement without a copy %d bytes: %v", len(got), err)
+	}
+	if s.ReplacedCopy() != "" || !strings.Contains(s.SaveNote(), s.inspector.word("editor.save.nomapsfolder")) {
+		t.Fatalf("missing copy note: %q", s.SaveNote())
+	}
+	if err := checkWritten(labels, []byte("names")); err != nil {
+		t.Fatal(err)
+	}
+	k := &replacedMap{
+		target: filepath.Join(root, "a.alm"), at: t.TempDir(),
+		files: map[string][]byte{"a.alm": []byte("original"), "a.variables": []byte("names")},
+	}
+	for rel, b := range k.files {
+		writeFileAll(t, k.path(rel), b)
+		writeFileAll(t, filepath.Join(k.at, rel), b)
+	}
+	side := k.path("a.variables")
+	writeFileAll(t, side, []byte("outside"))
+	if err := k.clear(); err == nil || !strings.Contains(err.Error(), "a.variables") || len(k.taken) != 0 {
+		t.Fatalf("clear changed file: %v, removed %v", err, k.taken)
+	}
+	if err := checkWritten(side, []byte("outside")); err != nil {
+		t.Fatal(err)
+	}
+	writeFileAll(t, side, []byte("names"))
+	k.files["a.dialogs/gone.toml"] = []byte("gone")
+	writeFileAll(t, filepath.Join(k.at, "a.dialogs", "gone.toml"), []byte("gone"))
+	if err := k.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.taken) != 1 || !k.cleared(side) {
+		t.Fatalf("cleared %v", k.taken)
+	}
+	k.wrote = []byte("attempt")
+	writeFileAll(t, k.target, k.wrote)
+	writeFileAll(t, side, []byte("outside"))
+	if got := k.putBack(); got != side {
+		t.Fatalf("restore refusal %q", got)
+	}
+	for path, want := range map[string]string{name: "outside", k.target: "original", side: "outside", filepath.Join(k.at, "a.variables"): "names"} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("%s: %q, %v", path, got, err)
+		}
+	}
+	for _, current := range []string{"original", "attempt", "", "third"} {
+		modMap := &replacedMap{
+			target: filepath.Join(t.TempDir(), "maps", "old.alm"), modPath: "maps/old.alm",
+			files: map[string][]byte{"old.alm": []byte("original")}, at: t.TempDir(),
+		}
+		writeFileAll(t, filepath.Join(modMap.at, "old.alm"), []byte("original"))
+		modMap.recordWrite(map[string][]byte{"maps/old.alm": []byte("attempt")})
+		writeFileAll(t, modMap.target, []byte(current))
+		if current == "" {
+			if err := os.Remove(modMap.target); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, conflict := "original", ""
+		if current == "third" {
+			want, conflict = current, modMap.target
+		}
+		if got := modMap.putBack(); got != conflict {
+			t.Fatalf("map %q: conflict %q, want %q", current, got, conflict)
+		}
+		if err := checkWritten(modMap.target, []byte(want)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

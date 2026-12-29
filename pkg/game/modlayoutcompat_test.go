@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"image/color"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -376,5 +378,125 @@ func TestATreeLayoutModSavedWithoutAnEditKeepsItsBytes(t *testing.T) {
 	delete(after, editorPackageRecord)
 	if !reflect.DeepEqual(after, before) {
 		t.Fatalf("an unedited save changed the mod:\n%q\nwant\n%q", after, before)
+	}
+}
+
+func TestEditorCopiesStayOutOfFolderAndPack(t *testing.T) {
+	when := time.Date(2024, time.February, 29, 23, 59, 59, 0, time.UTC)
+	for _, name := range []string{
+		"page.disk-20240230-235959", "page.disk-20240229-246000", "page.disk-20240229-235959-0",
+		"page.disk-20240229-235959-02", "page.disk-20240229-235959.txt", "page.disk-notes",
+		"data/own.toml.unfinished", ".map-save-old",
+	} {
+		if mod.Kept(name, false) {
+			t.Errorf("hid %s", name)
+		}
+	}
+	for _, base := range []string{"rom1-en", "rom2-en"} {
+		t.Run(base, func(t *testing.T) {
+			var x *MapInspector
+			var dir, opened, page string
+			if base == "rom1-en" {
+				f, e := workspaceFixture(t)
+				x = f.x
+				opened, page = "maps/map.alm", "maps/map.text/en/event01.txt"
+				dir = writeEditorMod(t, t.TempDir(), oldLayoutForms[0].rows)
+				writeFileAll(t, filepath.Join(dir, opened), e.Document().SourceBytes)
+				writeFileAll(t, filepath.Join(dir, page), []byte("North"))
+			} else {
+				x, dir = secondProjectMod(t)
+				opened, page = "map1.alm", "files/en/main/text/mission5.txt"
+				writeFileAll(t, filepath.Join(dir, mod.ManifestName), []byte(strings.ReplaceAll(editorModManifest, "rom1", "rom2")))
+				writeFileAll(t, filepath.Join(dir, page), []byte(secondProjectText))
+			}
+			const picture = "speakers/karl.png"
+			writeFileAll(t, filepath.Join(dir, picture), nil)
+			speakerPNG(t, filepath.Join(dir, picture), color.RGBA{R: 1, A: 255})
+			writeFileAll(t, filepath.Join(dir, mod.SpeakersFile), []byte("[[speaker]]\nid = 20001\nname = 'Karl'\npicture = 'speakers/karl.png'\n"))
+			tree, err := mod.OpenTree(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const own = "notes.disk-20240229-235959.txt"
+			writeFileAll(t, filepath.Join(dir, own), []byte("notes"))
+			before, err := tree.Digest()
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept := []string{}
+			for i, name := range []string{page, opened, "main.star", mod.MissionsFile, picture} {
+				kept = append(kept, mod.DiskCopy(name, when, i))
+			}
+			parent := filepath.ToSlash(filepath.Dir(page)) + "/"
+			kept = append(kept, parent+mod.MapSaveTemp+"32", parent+mod.ModSaveTemp+"33", parent+strings.Replace(mod.PackTemp("ambush"), "*", "34", 1), mod.Unfinished(mod.MissionsFile))
+			for _, name := range kept {
+				writeFileAll(t, filepath.Join(dir, name), []byte("outside"))
+			}
+			for _, folder := range []string{mod.DiskCopy("maps/map.text", when, 2), mod.RecoveryFolder + "/" + mod.RecoveryRun(when, 87), mod.RecoveryFolder + "/" + strings.Replace(mod.ReplacedRun(when), "*", "12", 1)} {
+				kept = append(kept, folder)
+				writeFileAll(t, filepath.Join(dir, folder, "extra"), []byte("held"))
+			}
+			if got, err := tree.ReadFile(own); err != nil || string(got) != "notes" {
+				t.Fatalf("author file %q: %v", got, err)
+			}
+			if got, err := tree.Digest(); err != nil || got != before {
+				t.Fatalf("copies changed the digest: %v", err)
+			}
+			load := func(folder string) {
+				t.Helper()
+				entry := mod.Load(folder)
+				if entry.Err != nil {
+					t.Fatal(entry.Err)
+				}
+				result, err := modrt.Load([]mod.Entry{entry}, base, nil, modrt.Options{})
+				if err != nil || len(result.Missions.Missions) == 0 {
+					t.Fatalf("activate %s: %v", folder, err)
+				}
+				if base == "rom1-en" && string(result.Missions.Missions[0].TextFiles["event01.txt"]) != "North" {
+					t.Fatal("missing mission page")
+				}
+				if base == "rom2-en" && (len(result.Files.Files) != 1 || string(result.Files.Files[0].Bytes) != secondProjectText) {
+					t.Fatal("missing section file")
+				}
+			}
+			load(dir)
+			if err := x.SetMod(dir); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := x.Open(filepath.Join(dir, opened))
+			if err != nil {
+				t.Fatal(err)
+			}
+			status := doc.Edits.(*mapInspectionEdits).ModStatus()
+			var notes []string
+			file, err := PackModReport(dir, t.TempDir(), false, func(line string) { notes = append(notes, line) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			packed, err := mod.OpenTree(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := packed.WalkDir(func(rel string, d fs.DirEntry, err error) error {
+				if slices.Contains(kept, rel) {
+					t.Errorf("packed %s", rel)
+				}
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range kept {
+				if !slices.ContainsFunc(status.Warnings, func(w ui.ModStatusLine) bool { return strings.Contains(w.Text, name) }) || !strings.Contains(strings.Join(notes, "\n"), name) {
+					t.Errorf("missing notice for %s", name)
+				}
+				if _, err := tree.Stat(name); err == nil {
+					t.Errorf("read %s", name)
+				}
+				if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			load(file)
+		})
 	}
 }

@@ -118,7 +118,8 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		}
 		return &ui.WorkspaceConfirmation{Action: "publish-replace", Message: message, Confirm: x.word("editor.mod.replacefile")}
 	}
-	file, err := packMod(x.mod.dir, out, now.Present, now, grants...)
+	var skipped []string
+	file, err := packMod(x.mod.dir, out, now.Present, now, &skipped, grants...)
 	if errors.Is(err, hostfile.ErrChanged) {
 		return wordCause(err, "editor.err.changedsince", target)
 	}
@@ -126,6 +127,9 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		return err
 	}
 	s.saveNote = fmt.Sprintf("%s %s (%d)", x.word("editor.mod.published"), file, len(s.workspace.Project.Missions))
+	for _, name := range skipped {
+		s.addSaveNote(fmt.Sprintf(x.word("editor.mod.omitted"), name))
+	}
 	// Pictures copied from a game install warn and do not refuse.
 	if imported := importedNames(result.Data, x.mod.id); len(imported) > 0 {
 		s.saveNote += " " + fmt.Sprintf(x.word("editor.mod.publishedimported"), strings.Join(imported, ", "))

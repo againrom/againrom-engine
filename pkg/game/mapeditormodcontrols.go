@@ -32,7 +32,7 @@ func (s *mapInspectionEdits) newModDocument(w *editorWorkspaceState) error {
 	}
 	// A draft keeps a mission the reader refuses; the save reports it.
 	files, _ := w.Package.missionPackageFiles(m, s.inspector.pageLanguage(), s.labelsForSave(), pages)
-	delete(files, mod.MissionsFile+".unfinished")
+	delete(files, mod.Unfinished(mod.MissionsFile))
 	w.Project = &editorModDocument{Source: bytes.Clone(files[mod.MissionsFile]), Manifest: bytes.Clone(files[mod.ManifestName]), Original: []mod.Mission{mod.CloneMission(m)}, Missions: []mod.Mission{m}, Files: files}
 	return nil
 }

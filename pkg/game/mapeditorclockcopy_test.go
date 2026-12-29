@@ -147,3 +147,64 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 		}
 	}
 }
+
+func TestSecondRecoveryOpensWithTheEditedMessage(t *testing.T) {
+	s, _ := secondEventTextHost(t, eventTextFixture)
+	x := s.inspector
+	x.testPlay = newTestPlayFixture(t).x.testPlay
+	t.Cleanup(x.leaveRecovery)
+	for _, field := range [][2]string{{"page", "event5"}, {"body", "Stop."}} {
+		if _, err := s.SetWorkspaceField("pages", field[0], field[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clock, ok := ui.Seam[ui.InspectionClockCopy](s)
+	if !ok {
+		t.Fatal("no clock copy")
+	}
+	rescue, ok := ui.Seam[ui.InspectionRecovery](s)
+	if !ok {
+		t.Fatal("no crash copy")
+	}
+	clock.ClockCopy()
+	x.awaitCopy()
+	if err := clock.ClockCopyError(); err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		x.leaveRecovery()
+		left := x.leftWork()
+		if left == nil {
+			t.Fatal("missing recovery record")
+		}
+		if b, err := os.ReadFile(left.Open); err != nil || !bytes.Equal(b, mustSaveBytes(t, s)) {
+			t.Fatalf("recovered map %q: %v", left.Open, err)
+		}
+		next := secondTestInspector(t)
+		next.archives, next.testPlay = x.archives, x.testPlay
+		d, err := next.Open(left.Open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back := d.Edits.(*mapInspectionEdits)
+		if err := back.prepareWorkspace(); err != nil {
+			t.Fatal(err)
+		}
+		if got := back.workspace.Pages[s.workspace.Sections]; !bytes.Equal(got, s.workspace.Pages[s.workspace.Sections]) {
+			t.Fatalf("restored text %q, note %q", got, d.OpenNote)
+		}
+		left.Forget()
+	}
+	check()
+	clock.ClockCopy()
+	run := x.recovery
+	clock.DropClockCopy()
+	if _, err := os.Stat(run); run == "" || !os.IsNotExist(err) {
+		t.Fatalf("discard left %q: %v", run, err)
+	}
+	if _, err := rescue.WriteRecovery(); err != nil {
+		t.Fatal(err)
+	}
+	check()
+}
