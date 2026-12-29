@@ -31,7 +31,7 @@ func midStrikeCastFront(t *testing.T) *FrontEnd {
 	return f
 }
 
-func midStrikeSAVControl(t *testing.T, f *FrontEnd, doc sav.DocumentData, change func(*sim.ActorContinuation)) *FrontEnd {
+func midStrikeSAVControl(t *testing.T, f *FrontEnd, doc sav.DocumentData, change func(*sim.ActorContinuation), records ...func(*sav.DocumentData)) *FrontEnd {
 	t.Helper()
 	return midStrikeSAVActionsControl(t, f, doc, func(a *currentActionData) {
 		for i := range a.Actions.Actors {
@@ -39,10 +39,10 @@ func midStrikeSAVControl(t *testing.T, f *FrontEnd, doc sav.DocumentData, change
 				change(&a.Actions.Actors[i])
 			}
 		}
-	})
+	}, records...)
 }
 
-func midStrikeSAVActionsControl(t *testing.T, f *FrontEnd, doc sav.DocumentData, change func(*currentActionData)) *FrontEnd {
+func midStrikeSAVActionsControl(t *testing.T, f *FrontEnd, doc sav.DocumentData, change func(*currentActionData), records ...func(*sav.DocumentData)) *FrontEnd {
 	t.Helper()
 	loss, err := sav.CloneDocumentData(doc)
 	if err != nil {
@@ -53,6 +53,9 @@ func midStrikeSAVActionsControl(t *testing.T, f *FrontEnd, doc sav.DocumentData,
 		t.Fatal(err)
 	}
 	change(a)
+	for _, edit := range records {
+		edit(&loss)
+	}
 	payload, err := json.Marshal(a)
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +205,8 @@ func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *t
 		if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *r, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
 			t.Fatal("physical Ready bypassed logical scroll progress")
 		}
-		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
+		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false },
+			func(d *sav.DocumentData) { savedObjectSetValue(generatedActorRecord(t, d, 1), "U136", 0) })
 		for n := 0; n < 18 && !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted; n++ {
 			sim.Step(w, nil)
 			sim.Step(cold.live.world, nil)
@@ -545,7 +549,8 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 		if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *actor, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
 			t.Fatal("physical Ready bypassed known nonzero logical progress on SAVE")
 		}
-		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
+		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false },
+			func(d *sav.DocumentData) { savedObjectSetValue(generatedActorRecord(t, d, 1), "U136", 0) })
 		for n := 0; n < 18 && !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted; n++ {
 			sim.Step(w, nil)
 			sim.Step(cold.live.world, nil)

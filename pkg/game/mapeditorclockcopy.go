@@ -412,6 +412,9 @@ func (x *MapInspector) seeAfresh(source string, b []byte, inside bool, store mes
 		t.dropSavedCopies(saved)
 	}
 	beside := func(name string) bool { return !drafted[namefold.ModTree(name)] && read(name) }
+	if m.snapshot == nil {
+		m.snapshot = map[string][sha256.Size]byte{}
+	}
 	maps.DeleteFunc(m.snapshot, func(k string, _ [sha256.Size]byte) bool { return beside(k) })
 	_ = tree.WalkVisible(func(name string, d fs.DirEntry) error {
 		if !d.IsDir() && beside(name) {
