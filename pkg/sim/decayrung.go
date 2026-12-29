@@ -63,33 +63,9 @@ func (w *World) settleDecay(c decayCall) decayOutcome {
 }
 
 func (w *World) decayTeardown(c decayCall, t decayTeardown) {
-	i := c.Index
-	if i < 0 {
+	if c.Index < 0 {
 		return
 	}
-	if t.Release && c.Fresh {
-		w.releaseAtTeardown(i)
-	}
-	if t.Detach {
-		w.detachSavedMember(w.entities[i].ID)
-	}
-	if t.Rank && (!t.RankNew || w.entities[i].deadRank == 0) {
-		w.joinDeadList(i)
-	}
-}
-
-// closeDecay ends a pass: expiry may copy the world, so it runs after the walk.
-func (w *World) closeDecay(gone, expiring []EntityID) {
-	for _, id := range expiring {
-		w.expireBodyAttachments(id)
-	}
-	if len(gone) > 0 {
-		for _, id := range gone {
-			w.expireBodyAttachments(id)
-		}
-		w.remove(gone)
-		for _, id := range gone {
-			w.expireBodyAttachments(id)
-		}
-	}
+	x := unitLeave{way: corpseTorn, i: c.Index, id: w.entities[c.Index].ID, fresh: c.Fresh, teardown: t}
+	x.apply(w, leaveActor)
 }

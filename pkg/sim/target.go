@@ -86,11 +86,19 @@ func (w *World) standDownFromBodies() {
 // own cast (handCast) and a paid wind-up run to their release (MAGIC-949,
 // MAGIC-540, DIV-3161). Control Spirit retains its separate corpse route.
 func (w *World) clearInvalidTargetReferences(target EntityID) {
+	if len(w.bookCasts) == 0 && len(w.casts) == 0 {
+		return
+	}
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 {
 		return
 	}
-	targetState := w.entities[ti]
+	x := unitLeave{way: targetLost, i: ti, id: target}
+	x.apply(w, leaveActor)
+}
+
+func loseCastTarget(w *World, x *unitLeave) {
+	target, targetState := x.id, w.entities[x.i]
 
 	books, walkers := w.bookCasts[:0], []bookCast(nil)
 	for _, cast := range w.bookCasts {

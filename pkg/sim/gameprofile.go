@@ -236,6 +236,8 @@ type gameProfile struct {
 	// innKillsWait: a kill for an inn quest counts at the building pass, in
 	// the order of arrival (R2-ENGINE-6525).
 	innKillsWait bool
+	// A departing player releases taken quests, leaving the offers on their timer (R2-ENGINE-5079).
+	innContractEnd leaveWay
 }
 
 var dialectProfiles = [...]scriptprofile.Profile{
@@ -403,6 +405,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				mapRuntimeIDs:              0,
 				keepsEmptyShopPlaces:       false,
 				innKillsWait:               false,
+				innContractEnd:             seatReplaced,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -504,6 +507,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				mapRuntimeIDs:        0x6000,
 				keepsEmptyShopPlaces: true,
 				innKillsWait:         true,
+				innContractEnd:       playerLeaves,
 			}
 		}},
 	)

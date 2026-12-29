@@ -146,22 +146,16 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 	}
 	initialised, _ := w.raisedGhost(ci, ti, next, true)
 	corpse, caster := w.corpseAt(ti), w.entities[ci]
-	if ti >= len(w.entities) {
-		w.originalDead[ti-len(w.entities)].finishHeldBody()
-	} else {
-		w.entities[ti].setCurrentHealth(controlSpiritCorpseHP)
-		w.entities[ti].Decay = DecayStage(consumedCorpseStage)
-		if w.sessionHeroHeld(&corpse, true) && w.mainBody(corpse) {
-			w.entities[ti].Decay, w.entities[ti].CorpseDecayed = decayLast, true
-		} else if !w.remove([]EntityID{corpse.ID}) {
-			w.entities[ti] = corpse
-			return false, 0
-		}
+	leaving := unitLeave{way: corpseRaised, i: ti, id: corpse.ID}
+	leaving.apply(w, leaveStart)
+	if leaving.refused {
+		return false, 0
 	}
 	search := freeCellSearch(corpse.X, corpse.Y, placeExact, p.search)
 	creation := p.creation
 	if !minted {
-		creation = w.poolCreation(creation)
+		leaving.creation = &creation
+		leaving.apply(w, prepareCreation)
 	}
 	if creation.keepsID && creation.reuse == corpse.ID {
 		// The corpse was itself a unit of the reuse list, which the init rewrote

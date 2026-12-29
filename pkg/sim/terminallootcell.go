@@ -103,7 +103,8 @@ func (w *World) finishLegacyTeardown(i int) {
 		OnLeft: decayTeardown{Release: true, Detach: true, Rank: true, RankNew: true, Expire: true},
 	})
 	if out.Expire {
-		w.closeDecay(nil, []EntityID{w.entities[i].ID})
+		x := unitLeave{way: corpseExpiry, id: w.entities[i].ID}
+		x.apply(w, leaveActor)
 	}
 }
 

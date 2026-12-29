@@ -83,7 +83,8 @@ func (w *World) ClearSeat(slot uint32) {
 	}
 	w.leaves[slot], w.score.Ready[slot] = 0, false
 	w.savedDiaries = slices.DeleteFunc(cloneSavedDiaries(w.savedDiaries), func(d SavedDiary) bool { return d.Owner == SavedDiaryOwner{PlayerID: slot} })
-	w.inn.InnQuests = slices.DeleteFunc(slices.Clone(w.inn.InnQuests), func(q InnQuest) bool { return q.Owner == slot })
+	x := unitLeave{way: seatReplaced, player: slot}
+	x.apply(w, leaveStart)
 }
 
 // EnterMember puts a player's hero with the holdings of stock on a running

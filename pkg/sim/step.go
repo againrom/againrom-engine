@@ -1076,52 +1076,6 @@ func (w *World) restAt(s *routeScratch, i int) bool {
 	return true
 }
 
-// clearFelledActions clears native actions without advancing a death stage.
-// Group membership remains until teardown, including after a new death, and so
-// do the two cells of the step the unit falls in (MOVE-641).
-func (w *World) clearFelledActions(i int) {
-	step := w.stepAtFall(i)
-	w.dropFelledActions(i)
-	w.holdFelledStep(i, step)
-}
-
-func (w *World) dropFelledActions(i int) {
-	w.entities[i].Retreat = RetreatContinuation{}
-	w.cancelStructureUse(w.entities[i].ID)
-	w.invalidateActorMotion(w.entities[i].ID, "native death supersedes original movement")
-	w.entities[i].clearTurn()
-	w.clearOrder(i)
-	// And the crossing with it. It is dropped HERE and at no other site,
-	// because arriving does not end a crossing and neither does losing an
-	// order: only leaving the living does. A pair left on a unit the loop
-	// no longer advances would never fall to zero, and the byte form
-	// refuses one on a unit that is not alive for exactly that reason.
-	w.entities[i].clearTransit()
-	// Clear the native movement rate without changing the saved Group's byte.
-	w.entities[i].clearGroupSpeed()
-	// And the ATTACK ORDER, because a felled unit takes no order of either
-	// kind and holds neither. It goes here rather than beside the walk's own
-	// clearing for the same reason the crossing does: the three are one
-	// statement about leaving the living, made once.
-	w.entities[i].clearAttack()
-	// And the book action itself. stepBookCast runs before commands and
-	// physical attacks, so either can fell a caster after its record has
-	// already advanced for this tick. Leaving the record until the next tick
-	// makes the dead actor's action part of the intervening hash and save.
-	w.clearActorCast(i)
-	// And THE PATROL, on the group term's own ground: a felled actor holds no
-	// ring and runs no arm, so a state naming one is residue exactly as a stale
-	// victim is. clearPatrol is the entity's own half of leaving a patrol, so
-	// the state, the ring and the leg cannot come apart into a partial clear
-	// here any more than they can at the constructor.
-	w.entities[i].clearPatrol()
-	// AND THE ESCORT ORDER WITH IT (0166 D-13), on the same rule and in
-	// the same sentence: a felled actor holds no order of either layer,
-	// so a defend or a follow state on a body is residue exactly as a
-	// patrol state is. patrolFault refuses both.
-	w.clearEscort(i)
-}
-
 // fallScriptHealth falls a unit whose script health write left it not alive,
 // on its own actor pass, in either game.
 func (w *World) fallScriptHealth(i int) {
@@ -1142,7 +1096,8 @@ func (w *World) clearFelled(i int) {
 			w.clearInvalidTargetReferences(w.entities[i].ID)
 			return
 		}
-		w.clearFelledActions(i)
+		fall := unitLeave{way: fallNow, i: i, id: w.entities[i].ID}
+		fall.apply(w, leaveActor)
 		// The death itself: the stage, its dwell and the halved defence.
 		if w.entities[i].Decay == DecayNone {
 			if m := w.motionFor(w.entities[i].ID); m != nil {
@@ -1532,137 +1487,6 @@ func (w *World) markCorpseDecayed(i int) {
 		e.SuppressCorpseLoot = true
 		e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = 0, 0, spentTreasureMax, DeathItemRoll{}
 	}
-}
-
-// remove takes the named entities out of the world: their records, their
-// routes, their containers, and every attack order a survivor holds on one of
-// them.
-//
-// It is one compaction after the pass: deleting where a body is found would
-// shift the index the pass walks. entities, routes, carried and equipment are
-// parallel, so one loop rebuilds all four and ascending id survives.
-//
-// The attack orders are swept because the byte form refuses an order that
-// names an entity the world does not hold. The group word and the owner slot
-// are membership, not references, and purses is by roster slot, so none of
-// them is swept.
-func (w *World) remove(gone []EntityID) bool {
-	complete := true
-	held := make(map[EntityID]DeadBody, len(gone))
-	for _, id := range gone {
-		if at := indexOfEntity(w.entities, id); at >= 0 {
-			held[id] = w.bodyHoldings(at)
-		}
-	}
-	if w.savedObjects != nil {
-		gone = slices.Clone(gone)
-		gone = slices.DeleteFunc(gone, func(id EntityID) bool {
-			if w.retireRemovedActorObjects(id) {
-				return false
-			}
-			complete = false
-			return true
-		})
-	}
-	for _, id := range gone {
-		if at := indexOfEntity(w.entities, id); at >= 0 {
-			w.releaseFelledStep(at)
-			w.releaseFootprint(at)
-		}
-		w.unlinkActorTraversal(id)
-		w.detachSavedProjectileTargets(id)
-		w.invalidateActorMotion(id, "native actor removal supersedes original movement")
-		w.detachTerminalRegistry(id, true)
-		w.detachSavedMember(id)
-		if !w.holdsOriginalBody(id) {
-			w.dropSavedCommand(id)
-		}
-		w.savedGroups.Orders = slices.DeleteFunc(w.savedGroups.Orders, func(o SavedActorOrder) bool { return o.Entity == id })
-		for i := range w.savedGroups.Orders {
-			o := &w.savedGroups.Orders[i]
-			if o.Strike.Attacker == id {
-				o.Strike.Attacker = 0
-			}
-			if o.FallenSlot != 0 && o.FallenTarget == id {
-				o.FallenSlot, o.FallenTarget = 0, 0
-			}
-			if o.EscortBound && o.EscortTarget == id {
-				// Retain the source key; its materialized binding expired.
-				o.EscortTarget, o.EscortBound = 0, false
-			}
-		}
-	}
-	keep := make([]Entity, 0, len(w.entities))
-	routes := make([][]cell, 0, len(w.routes))
-	carried := make([][]ItemStack, 0, len(w.carried))
-	equipment := make([][EquipSlots]ItemInstance, 0, len(w.equipment))
-	for i := range w.entities {
-		if containsID(gone, w.entities[i].ID) {
-			w.entityIDFloor = max(w.entityIDFloor, uint64(w.entities[i].ID)+1)
-			w.retireOriginalDead(w.entities[i].ID)
-			w.retainRemovedNativeBasis(w.entities[i])
-			w.keepDeadBody(i, held[w.entities[i].ID])
-			w.SetPositions(w.entities[i].ID, nil)
-			continue
-		}
-		keep = append(keep, w.entities[i])
-		routes = append(routes, w.routes[i])
-		carried = append(carried, w.carried[i])
-		equipment = append(equipment, w.equipment[i])
-	}
-	w.entities, w.routes, w.carried, w.equipment = keep, routes, carried, equipment
-	// An actor's destruction deletes its Diary (SAV-846).
-	if gonesDiary := func(d SavedDiary) bool { return d.Owner.IsActor() && containsID(gone, d.Owner.Actor) }; slices.ContainsFunc(w.savedDiaries, gonesDiary) {
-		w.savedDiaries = slices.DeleteFunc(cloneSavedDiaries(w.savedDiaries), gonesDiary)
-	}
-	// A hero's settings leave with him.
-	if len(w.liveSettings) != 0 {
-		fields := w.rules.LiveFields()
-		gones := func(r LiveSetting) bool {
-			return r.Field >= 0 && int(r.Field) < len(fields) && fields[r.Field].Hero && containsID(gone, r.Actor)
-		}
-		if slices.ContainsFunc(w.liveSettings, gones) {
-			w.liveSettings = slices.DeleteFunc(slices.Clone(w.liveSettings), gones)
-		}
-	}
-	// A unit's mission doll leaves with it.
-	if len(w.missionDolls) != 0 {
-		gones := func(d MissionDoll) bool { return containsID(gone, d.Unit) }
-		if slices.ContainsFunc(w.missionDolls, gones) {
-			w.missionDolls = slices.DeleteFunc(slices.Clone(w.missionDolls), gones)
-			if len(w.missionDolls) == 0 {
-				w.missionDolls = nil
-			}
-		}
-	}
-	w.dropMovers()
-	for i := range w.entities {
-		if w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && indexOfEntity(w.entities, w.entities[i].PendingAttackTarget) < 0 {
-			w.entities[i].clearPendingAttack()
-		}
-		if w.entities[i].HasAttackTarget && w.entities[i].AttackTargetKind == AttackTargetUnit &&
-			indexOfEntity(w.entities, w.entities[i].AttackTarget) < 0 {
-			w.entities[i].clearActiveAttack()
-		}
-		// THE KILL CREDIT IS THE OTHER REFERENCE INTO THIS SLICE, and it was
-		// missing here (owner). A credit names the entity that dealt the killing
-		// damage, and that entity's own body decays away on the ordinary ladder
-		// like any other: kill a unit, let its killer fall and finish decaying,
-		// and a survivor holds a credit pointing at nothing.
-		//
-		// Nothing at run time notices — processKillCredit resolves the source by
-		// id and returns when it is absent — so the world plays on and the
-		// ENCODER writes the dangling pointer out. Five of the owner's seventeen
-		// current-format saves were unreadable for this.
-		//
-		// Normalised rather than refused, which is the constructor's own
-		// choice for the same shape, reached through the same clear.
-		if w.entities[i].HasKillCredit &&
-			indexOfEntity(w.entities, w.entities[i].KillCreditSource) < 0 {
-			w.entities[i].clearKillCredit()
-		}
-	}
-	return complete
 }
 
 // containsID is a linear search over a removal list, which is short: a tick

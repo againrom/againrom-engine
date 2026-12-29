@@ -8,30 +8,13 @@ package sim
 // AI-362: traversal unlink preserves survivor order; a return appends at the
 // tail. Identity-sorted entity storage remains independent of that sequence.
 
-// takeOffMap is instant 16's arm: it takes the entity at index i off the map
-// and does nothing else.
-//
-// IT IS IDEMPOTENT, and that is the decoded arm's own first three instructions:
-// an actor already carrying the bit returns immediately. So this reports whether
-// it changed anything, which is what lets a caller — and a test — tell a removal
-// from a re-removal without reading the world twice.
-//
-// WHAT IT DOES NOT TOUCH is the whole of the rest of the entity: group,
-// command group, owner, position, container, equipment, health, order and
-// attack target. A removal that reached into another entity's order — an
-// attacker's victim, say — would be a write the arm does not make; the
-// ATTACKER drops that victim between strikes (advanceAttack, combat.go), and a
-// strike already begun lands first.
+// Removing a unit twice has no effect. A pending strike still has a victim.
 func (w *World) takeOffMap(i int) bool {
 	if w.entities[i].OffMap {
 		return false
 	}
-	w.unlinkActorTraversal(w.entities[i].ID)
-	w.releaseFelledStep(i)
-	w.releaseFootprint(i)
-	w.leavePresenceCells(i)
-	w.entities[i].OffMap = true
-	w.invalidateActorMotion(w.entities[i].ID, "native removal supersedes original cell membership")
+	x := unitLeave{way: offMapKept, i: i, id: w.entities[i].ID}
+	x.apply(w, leaveActor)
 	return true
 }
 

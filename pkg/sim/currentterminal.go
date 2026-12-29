@@ -112,17 +112,12 @@ func (w *World) importCurrentTerminalActors(batch []CurrentTerminalActor, replac
 			}
 		}
 	}
-	if len(remove) != 0 && !next.remove(remove) {
-		return fmt.Errorf("current terminal actor import could not retire exact ordinary bodies")
-	}
+	leaving := unitLeave{way: loadTerminal}
 	if replaceConstruction {
-		ids := make(map[EntityID]bool, len(rows))
-		for _, row := range rows {
-			ids[row.ID] = true
-		}
-		next.currentTerminalActors = slices.DeleteFunc(next.currentTerminalActors, func(row CurrentTerminalActor) bool {
-			return ids[row.ID]
-		})
+		leaving.constructors = rows
+	}
+	if !next.remove(remove, &leaving) {
+		return fmt.Errorf("current terminal actor import could not retire exact ordinary bodies")
 	}
 	for _, row := range rows {
 		if !next.hasCurrentTerminalActor(row) {
@@ -207,12 +202,8 @@ func (w *World) RetireUnboundConstructors(ids []EntityID) error {
 		}
 		next.entities[i].NativeBasis = NativeActorBasis{}
 	}
-	if !next.remove(slices.Clone(ids)) {
+	if !next.remove(slices.Clone(ids), &unitLeave{way: loadUnbound}) {
 		return fmt.Errorf("sim: could not retire unbound constructors")
-	}
-	// A constructor is no dead actor: the body of a departed one is its record's.
-	for _, id := range ids {
-		next.dropDeadBody(id)
 	}
 	*w = *next
 	return nil

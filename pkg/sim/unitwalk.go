@@ -226,13 +226,14 @@ func (w *World) stepFallenBody(i int) {
 	id, torn := w.entities[i].ID, terminalRegistryActor(&w.entities[i])
 	out := w.decayEntity(row, i, decayClock{})
 	if out.Expire {
-		w.expireBodyAttachments(id)
+		x := unitLeave{way: corpseExpiry, id: id}
+		x.apply(w, leaveActor)
 	}
 	if !torn && w.entities[i].CorpseDecayed {
 		w.awardKill(i)
 	}
 	if out.Gone {
-		w.closeDecay([]EntityID{id}, nil)
+		w.remove([]EntityID{id}, &unitLeave{way: recordDecayed})
 	}
 }
 
@@ -263,9 +264,8 @@ func (w *World) settleAbsent(obs *castObs) {
 			w.fallUnit(i, obs)
 		}
 	}
-	for k := len(w.scrollCasts) - 1; k >= 0; k-- {
-		if indexOfEntity(w.entities, w.scrollCasts[k].Caster) < 0 {
-			w.destroyScroll(k)
-		}
+	if len(w.scrollCasts) != 0 {
+		x := unitLeave{way: absentWalk}
+		x.apply(w, leaveStart)
 	}
 }

@@ -42,6 +42,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The LOAD list now marks a save that another program holds even if it was listed before. It kept its old title and did not open.
 - [BASE] With a mod that chooses the weapon, the last of two attack orders given in one pause counts. A fighter with a sword forgot the flyer you ordered second instead of drawing his bow.
 - [ROM2] New Character of a campaign asks only the name, as the original does. In multiplayer the Name and Clan lines now sit inside the scroll instead of running off its lower edge.
+- [BASE] If a flying enemy disappears while a mage walks into spell range, you can still save the mission. If the target leaves with another player, a new guest can still join.
+- [ROM2] When a player leaves, their accepted Inn quests no longer stop other players from getting the same targets.
 
 ### For map makers and modders
 

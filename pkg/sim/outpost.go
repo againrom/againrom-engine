@@ -459,12 +459,14 @@ func (w *World) returnOutpostMembers(k int) {
 // list and keeps its id, around the Outpost at its radius, else on its start
 // cell at radius 0.
 func rebuildUnderOwnID(w *World, o Outpost, m OutpostMember) (EntityID, cell, int32, bool) {
+	leaving := unitLeave{way: outpostReturns, id: m.ID}
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
-		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {
+		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}, &leaving) {
 			return 0, cell{}, 0, false
 		}
+	} else {
+		leaving.apply(w, finishRemoval)
 	}
-	w.takePooledDead(m.ID)
 	if o.Radius != 0 {
 		return m.ID, cell{x: o.X, y: o.Y}, int32(o.Radius), true
 	}

@@ -116,7 +116,8 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 				return fmt.Errorf("sim: original actor ID %d missing", e.ID)
 			}
 			if !staged.entities[i].OffMap && e.OffMap {
-				staged.unlinkActorTraversal(e.ID)
+				x := unitLeave{way: offMapLoaded, i: i, id: e.ID}
+				x.apply(&staged, leaveActor)
 			} else if staged.entities[i].OffMap && !e.OffMap {
 				staged.appendActorTraversal(e.ID)
 			}

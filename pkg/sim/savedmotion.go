@@ -416,16 +416,14 @@ func (w *World) invalidateActorMotion(id EntityID, reason string) {
 	}
 }
 
-// clearRestoredFelledActions clears a loaded dying actor's actions. The load
-// ends the saved continuation without lowering the claim bit the file holds:
-// only play releases it.
+// LOAD keeps the claim bit and takes its stride from the saved mover.
 func (w *World) clearRestoredFelledActions(i int) {
-	step := w.restoredStepAtFall(i)
-	if m := w.motionFor(w.entities[i].ID); m != nil && m.Current {
+	x := unitLeave{way: fallLoaded, i: i, id: w.entities[i].ID, step: w.restoredStepAtFall(i)}
+	if m := w.motionFor(x.id); m != nil && m.Current {
 		m.Current, m.Active, m.Issue = false, false, "native death supersedes original movement"
 	}
-	w.dropFelledActions(i)
-	w.entities[i].Stride = step
+	x.apply(w, leaveActor)
+	w.entities[i].Stride = x.step
 }
 
 func (w *World) noteActorMotionOrder(id EntityID) {

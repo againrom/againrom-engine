@@ -240,11 +240,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		w.originalDead = append(w.originalDead, r)
 	}
 	if len(gone) != 0 {
-		w.remove(gone)
-		// The loaded record is the body's source, not the map's placement.
-		for _, id := range gone {
-			w.dropDeadBody(id)
-		}
+		w.remove(gone, &unitLeave{way: loadPlacement})
 	}
 	if held {
 		order := make([]EntityID, len(batch))

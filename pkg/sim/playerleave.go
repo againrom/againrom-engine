@@ -2,7 +2,6 @@ package sim
 
 import (
 	"math"
-	"slices"
 )
 
 // KindLeaveSession marks Player for removal from a network session's map.
@@ -111,35 +110,16 @@ func (w *World) leavePass() {
 
 // Detached corpses stay on the dead list (R2-ENGINE-5905).
 func (w *World) removePlayerUnits(player uint32) {
-	var gone []EntityID
-	var humanoid []bool
+	x := unitLeave{way: playerLeaves, player: player}
+	x.apply(w, leaveStart)
 	indices, _ := w.playerUnits(player)
+	var gone []EntityID
 	for _, i := range indices {
-		w.takeOffMap(i)
-		e := &w.entities[i]
-		gone, humanoid = append(gone, e.ID), append(humanoid, e.Humanoid)
-		e.Undying = false
-		e.setCurrentHealth(leftUnitHealth)
-		e.Decay = DecayStage(consumedCorpseStage)
-		w.clearFelledActions(i)
-		w.clearInvalidTargetReferences(e.ID)
+		x.i, x.id = i, w.entities[i].ID
+		x.apply(w, leaveActor)
+		gone = append(gone, x.id)
 	}
-	if len(gone) == 0 {
-		return
-	}
-	w.inn.InnGuests = slices.DeleteFunc(slices.Clone(w.inn.InnGuests), func(v BuildingVisit) bool { return containsID(gone, v.Entity) })
-	w.leaveShops(gone...)
-	w.remove(gone)
-	for i, id := range gone {
-		if indexOfEntity(w.entities, id) >= 0 {
-			continue
-		}
-		w.expireBodyAttachments(id)
-		if w.spellRow().armRows {
-			w.clearPoolBody(id)
-			w.joinReuseList(id, humanoid[i])
-		} else {
-			w.takePooledDead(id)
-		}
+	if len(gone) != 0 {
+		w.remove(gone, &x)
 	}
 }

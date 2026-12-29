@@ -240,7 +240,13 @@ func decayEntities(w *World, row *decayPassRow, clk decayClock) {
 			expiring = append(expiring, w.entities[i].ID)
 		}
 	}
-	w.closeDecay(gone, expiring)
+	for _, id := range expiring {
+		x := unitLeave{way: corpseExpiry, id: id}
+		x.apply(w, leaveActor)
+	}
+	if len(gone) != 0 {
+		w.remove(gone, &unitLeave{way: recordDecayed})
+	}
 }
 
 // decayEntity advances body i, which the row takes, by one call and settles its
