@@ -46,7 +46,8 @@ func TestGraphics1190PreferencesAndFailureKeepWorld(t *testing.T) {
 		t.Fatal("joint lighting and animation edit lost", f.graphics, mw.view.GraphicsOptions(), cold.graphics)
 	}
 	f.Options.Path = t.TempDir()
-	if err := f.setGameOption(true, ui.GameOptionAnimation, 0); err == nil || f.graphics != want || mw.view.GraphicsOptions() != want || mw.world.Hash() != hash {
+	draft[ui.GameOptionAnimation] = 0
+	if err := f.setGameOptions(true, []ui.GameOption{ui.GameOptionAnimation}, draft.Constrained()); err == nil || f.graphics != want || mw.view.GraphicsOptions() != want || mw.world.Hash() != hash {
 		t.Fatal("failed write reached renderer/world", err)
 	}
 }

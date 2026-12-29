@@ -48,7 +48,7 @@ func (f *FrontEnd) setSoundChannel(channel audio.Channel, volume int) error {
 	volumes := f.SoundChannels
 	volumes[channel] = volume
 	if f.Options.Path != "" {
-		if err := f.Options.SetSoundChannelVolumes(volumes); err != nil {
+		if err := f.Options.fromKey().SetSoundChannelVolumes(volumes); err != nil {
 			return err
 		}
 	}

@@ -7,8 +7,9 @@ import (
 	"againrom/pkg/words"
 )
 
-// autosaveQueue runs automatic saves off the frame thread, one at a time and in
-// submission order. The frame thread captures a Snapshot (a detached value) and
+// autosaveQueue runs automatic saves, and in a queue of its own the writes of
+// an options file, off the frame thread, one at a time and in submission
+// order. For a save the frame thread captures a Snapshot (a detached value) and
 // submits the export and file write; nothing a job reads is written again by
 // the frame thread.
 //

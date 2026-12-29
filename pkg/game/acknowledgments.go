@@ -9,7 +9,7 @@ func (s OptionsStore) Acknowledgments() (bool, error) {
 
 func (f *FrontEnd) setAcknowledgments(on bool) error {
 	if f.Options.Path != "" {
-		if err := f.Options.setSwitch(acknowledgmentKey, on); err != nil {
+		if err := f.Options.fromKey().setSwitch(acknowledgmentKey, on); err != nil {
 			return err
 		}
 	}

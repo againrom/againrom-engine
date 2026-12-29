@@ -28,6 +28,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the Drop Gold window, the first digit you type replaces the starting zero. Typing 12 gives 12.
 - [ROM2] F2 now explains why you cannot save during a conversation, behind a mission result, in a shop or inn, or on the world map.
 - [BASE] In town, drinking a potion of Body, Reaction, Mind or Spirit now raises that attribute permanently, up to its limit.
+- [BASE] A key that changes the game speed or another setting, and a volume slider, no longer stop the game for a moment. Before, each step waited until the settings file was on the disk.
 
 ### For map makers and modders
 

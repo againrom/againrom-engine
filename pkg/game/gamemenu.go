@@ -102,7 +102,7 @@ func (f *FrontEnd) setGameMenuSound(enabled bool, volume int) error {
 	}
 	sound := SoundOptions{Enabled: enabled, Volume: volume}
 	if f.Options.Path != "" {
-		if err := f.Options.SetSoundOptions(sound); err != nil {
+		if err := f.Options.fromKey().SetSoundOptions(sound); err != nil {
 			return err
 		}
 	}

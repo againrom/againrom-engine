@@ -63,8 +63,12 @@ func TestSoundPreferencesInvalidFieldsAndReadFailure(t *testing.T) {
 		t.Fatal("read failure lost defaults or its error", got, err)
 	}
 	f := &FrontEnd{RuntimeServices: RuntimeServices{Sound: defaults}, PersistenceContext: PersistenceContext{Options: store}}
-	if err := f.setGameMenuSound(false, 25); err == nil || f.Sound != defaults {
-		t.Fatal("failed persistence must retain prior settings and return the error", f.Sound, err)
+	f.Options.inline = func() bool { return true }
+	if err := f.setGameMenuSound(false, 25); err != nil || f.Sound != (SoundOptions{Volume: 25}) {
+		t.Fatal("the setting must act before its write ends", f.Sound, err)
+	}
+	if ended := f.Options.outcomes(); len(ended) != 1 || ended[0] == nil {
+		t.Fatal("failed persistence must be told", ended)
 	}
 	if err := store.SetSoundOptions(SoundOptions{Volume: 101}); err == nil {
 		t.Fatal("out-of-range write accepted")

@@ -38,8 +38,12 @@ func TestAcknowledgments1188PreferencesColdStartAndFailedWrite(t *testing.T) {
 		t.Fatal("unrelated preference lost")
 	}
 	cold.Options.Path = t.TempDir()
-	if err := cold.setAcknowledgments(true); err == nil || !cold.speech.acknowledgmentsOff {
-		t.Fatal("failed write changed live option")
+	cold.Options.inline = func() bool { return true }
+	if err := cold.setAcknowledgments(true); err != nil || cold.speech.acknowledgmentsOff {
+		t.Fatal("the option waited for its write", err)
+	}
+	if ended := cold.Options.outcomes(); len(ended) != 1 || ended[0] == nil {
+		t.Fatal("the failed write was not told", ended)
 	}
 }
 

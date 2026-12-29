@@ -16,7 +16,7 @@ func (*channelMoviePlayer) Push([]byte)                    {}
 func (*channelMoviePlayer) Stop()                          {}
 func (p *channelMoviePlayer) SetSettings(s audio.Settings) { p.settings = append(p.settings, s) }
 
-func TestSoundChannelsPersistRouteAndRejectFailedWrites(t *testing.T) {
+func TestSoundChannelsPersistRouteAndTellFailedWrites(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "options.txt")
 	if err := os.WriteFile(path, []byte("Other=kept\nMasterVolume=80\nGameSpeed=6\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -53,12 +53,19 @@ func TestSoundChannelsPersistRouteAndRejectFailedWrites(t *testing.T) {
 		}
 	}
 	f.Options.Path = t.TempDir()
-	priorSound, priorLevels, priorCalls := f.Sound, f.SoundChannels, len(speech.settings)
-	if err := f.setSoundChannel(audio.SpeechChannel, 0); err == nil || f.SoundChannels != priorLevels {
-		t.Fatal("failed channel write changed live values")
+	f.Options.inline = func() bool { return true }
+	priorLevels, priorCalls := f.SoundChannels, len(speech.settings)
+	if err := f.setSoundChannel(audio.SpeechChannel, 101); err == nil || f.SoundChannels != priorLevels || len(speech.settings) != priorCalls {
+		t.Fatal("a volume out of range was taken")
 	}
-	if err := f.setGameMenuSound(true, 100); err == nil || f.Sound != priorSound || len(speech.settings) != priorCalls {
-		t.Fatal("failed master write reached a device")
+	if err := f.setSoundChannel(audio.SpeechChannel, 0); err != nil || f.SoundChannels != (audio.ChannelVolumes{25, 50, 0}) {
+		t.Fatal("a channel step waited for its write", err, f.SoundChannels)
+	}
+	if err := f.setGameMenuSound(true, 100); err != nil || f.Sound != (SoundOptions{Enabled: true, Volume: 100}) || len(speech.settings) != priorCalls+2 {
+		t.Fatal("a master step waited for its write", err, f.Sound)
+	}
+	if ended := f.Options.outcomes(); len(ended) != 2 || ended[0] == nil || ended[1] == nil {
+		t.Fatal("the failed writes were not told", ended)
 	}
 }
 

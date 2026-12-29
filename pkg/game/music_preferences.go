@@ -36,7 +36,7 @@ func (f *FrontEnd) wireMusicPreferences(c *ui.SoundOptionControls) {
 	c.ReadPlayback = func() ui.MusicPreferences { return p }
 	c.WritePlayback = func(next ui.MusicPreferences) error {
 		if f.Options.Path != "" {
-			if err := f.Options.SetMusicPreferences(next); err != nil {
+			if err := f.Options.fromKey().SetMusicPreferences(next); err != nil {
 				return err
 			}
 		}

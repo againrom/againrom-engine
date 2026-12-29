@@ -40,6 +40,7 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 		},
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()
+			f.Options.settle()
 			kind := quickSlots.forGame(f.savedGame())
 			fallback = ""
 			slots := kind.scan(current.Dir)

@@ -38,7 +38,11 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	// automatic save finishes after a save the player made later.
 	queue := newAutosaveQueue()
 	queue.words = f.Words.Engine
-	app.SetBackgroundFlush(queue.wait)
+	settle := func() {
+		queue.wait()
+		f.Options.settle()
+	}
+	app.SetBackgroundFlush(settle)
 	app.SetMapEntryObserver(func(viewer *ui.Viewer) {
 		f.autosaveMissionStart(viewer, current, original, queue, observers...)
 	})
@@ -83,7 +87,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 		queue.wait()
 		return f.saveRows(current, original, false)
 	}, func(name string) (ui.MapOpener, bool, error) {
-		queue.wait()
+		settle()
 		_, _, load := f.SaveSeams(current, original, now)
 		return load(name)
 	})

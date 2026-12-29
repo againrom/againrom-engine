@@ -116,7 +116,9 @@ func TestGameOptions1186QueueAndFailureKeepStoppedWorld(t *testing.T) {
 	// contents with a partial option file, or apply the unpersisted setting.
 	f.Options.Path = t.TempDir()
 	for i := range (ui.GameOptionValues{}) {
-		if err := f.setGameOption(true, ui.GameOption(i), 1); err == nil {
+		var page ui.GameOptionValues
+		page[i] = 1
+		if err := f.setGameOptions(true, []ui.GameOption{ui.GameOption(i)}, page); err == nil {
 			t.Fatal("unreadable profile accepted")
 		}
 	}

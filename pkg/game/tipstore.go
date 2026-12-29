@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -31,13 +30,19 @@ type OptionsStore struct {
 	profile     *runtimeProfileAccess
 	// report is nil until a window is wired.
 	report func(error)
+	// inline tells whether a key's write runs before the key returns, as in
+	// deterministic runs. It is nil until a window is wired, and then nothing
+	// tells the end of a late write.
+	inline func() bool
+	// late is set by fromKey: update leaves the change to the writer.
+	late bool
 	// words says a refusal the player sees.
 	words words.Book
 }
 
-// keep reports a write; the value stays in force.
+// keep reports a key's change the store refused; the value stays in force.
 func (s OptionsStore) keep(err error) {
-	if s.report != nil {
+	if s.report != nil && err != nil {
 		s.report(err)
 	}
 }
@@ -58,7 +63,7 @@ func DefaultOptionsPath(saveDirOverride string) (string, error) {
 	return filepath.Join(filepath.Dir(dir), optionsFileName), nil
 }
 
-// optionsReadFile is the read seam of readAll.
+// optionsReadFile is the read seam of readFile.
 var optionsReadFile = os.ReadFile
 
 // errOptionsUnchanged is returned by an update callback that changed nothing,
@@ -69,33 +74,34 @@ var errOptionsUnchanged = errors.New("options unchanged")
 // starts from an empty map. A file that exists and cannot be read is left as
 // it is and the read error is returned: writing from an empty map would drop
 // every other preference. So is one another program wrote since it was read.
-func (s OptionsStore) update(change func(m map[string]string) error) error {
+// A change made in place comes after the changes of keys that wait.
+func (s OptionsStore) update(change optionsChange) error {
 	if s.Path == "" {
 		return errors.New("no options path configured")
 	}
-	was, lookErr := hostfile.Look(s.Path)
-	m, err := s.readAll()
-	if err = cmp.Or(err, lookErr); err != nil {
-		return err
+	w := s.writer()
+	if s.late {
+		w.later(s, change)
+		return nil
 	}
-	if err := change(m); err != nil {
-		if errors.Is(err, errOptionsUnchanged) {
-			return nil
-		}
-		return err
-	}
-	err = s.writeAll(m, was)
-	if errors.Is(err, hostfile.ErrChanged) {
-		return errors.New(s.words.Text("options.changed"))
-	}
-	return err
+	w.queue.wait()
+	return w.write(s, change)
 }
 
+// readAll is the options with every change made so far.
 func (s OptionsStore) readAll() (map[string]string, error) {
-	m := map[string]string{}
 	if s.Path == "" {
-		return m, nil
+		return map[string]string{}, nil
 	}
+	w := s.writer()
+	w.queue.wait()
+	w.disk.Lock()
+	defer w.disk.Unlock()
+	return s.readFile()
+}
+
+func (s OptionsStore) readFile() (map[string]string, error) {
+	m := map[string]string{}
 	b, err := optionsReadFile(s.Path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -402,5 +408,5 @@ func (f *FrontEnd) SetTipsOff(off bool) {
 
 func (p *PersistenceContext) setTipsOff(off bool) {
 	p.tipsOff = off
-	p.Options.keep(p.Options.SetTipsMode(!off))
+	p.Options.keep(p.Options.fromKey().SetTipsMode(!off))
 }

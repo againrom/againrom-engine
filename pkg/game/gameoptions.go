@@ -370,7 +370,8 @@ func boolOption(on bool) int {
 // application record, the session copy and the live map, in that order. A
 // graphics row is written with its group: every graphics row is stored with
 // the rows' needs applied, the session holds the group, and the live map
-// takes the whole group whether or not the page is on the map.
+// takes the whole group whether or not the page is on the map. A key turns
+// it, so the store's write leaves the frame and refuses nothing.
 func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	if !o.Offered(f.optionColumn(), value) {
 		return fmt.Errorf("invalid game option %d value %d", o, value)
@@ -378,10 +379,15 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	var values ui.GameOptionValues
 	f.graphicsValues(&values)
 	values[o] = value
-	return f.setGameOptions(onMap, []ui.GameOption{o}, values.Constrained())
+	return f.storeGameOptions(f.Options.fromKey(), onMap, []ui.GameOption{o}, values.Constrained())
 }
 
+// setGameOptions writes the confirmed page; a failed write applies nothing.
 func (f *FrontEnd) setGameOptions(onMap bool, order []ui.GameOption, values ui.GameOptionValues) error {
+	return f.storeGameOptions(f.Options, onMap, order, values)
+}
+
+func (f *FrontEnd) storeGameOptions(store OptionsStore, onMap bool, order []ui.GameOption, values ui.GameOptionValues) error {
 	live := f.live
 	if !onMap {
 		live = nil
@@ -413,8 +419,8 @@ func (f *FrontEnd) setGameOptions(onMap bool, order []ui.GameOption, values ui.G
 			}
 		}
 	}
-	if f.Options.Path != "" {
-		if err := f.Options.setInts(set...); err != nil {
+	if store.Path != "" {
+		if err := store.setInts(set...); err != nil {
 			return err
 		}
 	}
@@ -625,7 +631,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 }
 
 func (f *FrontEnd) wireGameOptions(a *ui.App) {
-	c := ui.GameOptionControls{Live: f.liveOptions, Kit: f.kitRow, Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, WriteDraft: f.setGameOptions, Words: f.gameOptionWords(),
+	c := ui.GameOptionControls{Live: f.liveOptions, Kit: f.kitRow, Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, WriteDraft: f.setGameOptions, Kept: func() []error { return f.Options.outcomes() }, Words: f.gameOptionWords(),
 		Current: func(o ui.GameOption) int { return gameOptionRows[o].sessionValue(f, f.optionColumn()) }}
 	if f.Archives != nil {
 		set, _ := loadScreen(f.Archives.artSource(), ScreensDescription(f.profile()), "game-options")

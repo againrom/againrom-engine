@@ -32,8 +32,12 @@ func TestMusic1189PreferencesColdStartAndFailedWrite(t *testing.T) {
 		t.Fatal("unrelated preference lost", err)
 	}
 	f.Options.Path = t.TempDir()
-	if err := c.WritePlayback(ui.MusicPreferences{}); err == nil || c.ReadPlayback() != on {
-		t.Fatal("failed write changed live preferences")
+	f.Options.inline = func() bool { return true }
+	if err := c.WritePlayback(ui.MusicPreferences{}); err != nil || c.ReadPlayback() != (ui.MusicPreferences{}) {
+		t.Fatal("the preferences waited for their write", err)
+	}
+	if ended := f.Options.outcomes(); len(ended) != 1 || ended[0] == nil {
+		t.Fatal("the failed write was not told", ended)
 	}
 	if got, err := (OptionsStore{}).MusicPreferences(); err != nil || got != ui.DefaultMusicPreferences() {
 		t.Fatal("missing profile", got, err)

@@ -130,7 +130,8 @@ func (f *flow) applySoundSlider(channel audio.Channel, percent int) {
 	}
 	if err := f.soundOptions.Write(channel, percent); err != nil {
 		f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
-	} else {
+	} else if !f.gameOptions.told {
+		// A drag does not wipe the failure its own steps were told of.
 		f.clearMessage()
 	}
 }

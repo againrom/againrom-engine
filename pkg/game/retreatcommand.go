@@ -12,7 +12,7 @@ func (p *PersistenceContext) cycleRetreat(mw *mapWorld) {
 		return
 	}
 	p.labels.retreat = mw.cycleOption(ui.GameOptionRetreat, p.labels.retreat)
-	p.Options.keep(p.Options.SetWimpyMode(p.labels.retreat))
+	p.Options.keep(p.Options.fromKey().SetWimpyMode(p.labels.retreat))
 }
 
 func (mw *mapWorld) enqueueRetreat(mode int) {

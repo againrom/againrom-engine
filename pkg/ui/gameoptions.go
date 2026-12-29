@@ -231,11 +231,14 @@ type GameOptionControls struct {
 	// Kit is a hero's hand set 1 or 2 for a page of the named mod.
 	Kit func(mod string, actor uint32, set int) (KitRow, bool)
 	// Column is the edition's Game Options column (base.Edition.Options).
-	Column     string
-	Autosave   TimedAutosaveControls
-	Read       func(onMap bool) GameOptionValues
-	Current    func(option GameOption) int
+	Column   string
+	Autosave TimedAutosaveControls
+	Read     func(onMap bool) GameOptionValues
+	Current  func(option GameOption) int
+	// Write takes a key's change. Its error is a refusal; Kept returns how the
+	// writes that left the frame ended since the last call, oldest first.
 	Write      func(onMap bool, option GameOption, value int) error
+	Kept       func() []error
 	WriteDraft func(onMap bool, order []GameOption, values GameOptionValues) error
 	Words      GameOptionWords
 	Checks     [2]image.Image
@@ -295,8 +298,22 @@ func (f *flow) setGameOption(o GameOption, value int) {
 	if f.gameOptions.Write == nil || !o.Offered(f.gameOptions.Column, value) {
 		return
 	}
-	err := f.gameOptions.Write(f.gameOptionsOnMap(), o, value)
-	f.keyOptionsWrite(err)
+	if err := f.gameOptions.Write(f.gameOptionsOnMap(), o, value); err != nil {
+		f.keyOptionsWrite(err)
+	}
+}
+
+// tellOptionWrites tells the failures of the key writes that ended, and
+// reports whether it told one the player had not seen.
+func (f *flow) tellOptionWrites() (told bool) {
+	if f.gameOptions.Kept == nil {
+		return false
+	}
+	for _, err := range f.gameOptions.Kept() {
+		told = told || err != nil && !f.gameOptions.told
+		f.keyOptionsWrite(err)
+	}
+	return told
 }
 
 // keyOptionsWrite tells a key's failed preference write once, until a write

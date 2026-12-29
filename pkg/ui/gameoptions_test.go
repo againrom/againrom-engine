@@ -227,6 +227,15 @@ func TestGameOptionsFailedWriteKeepsThePageOpen(t *testing.T) {
 	if !a.flow.viewer.NoticeOpen() {
 		t.Fatal("a failure after a kept write stayed silent")
 	}
+	ended := []error{nil, errors.New("disk full")}
+	a.flow.gameOptions.Kept = func() []error { out := ended; ended = nil; return out }
+	if !a.pollTimedAutosave(true, false) {
+		t.Fatal("the game left before the player saw that the last write failed")
+	}
+	ended = []error{errors.New("disk full")}
+	if a.pollTimedAutosave(true, false) {
+		t.Fatal("a failure told before held the exit again")
+	}
 }
 
 func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {

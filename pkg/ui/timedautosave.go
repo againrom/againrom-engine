@@ -50,8 +50,11 @@ func (f *flow) resetTimedAutosave() {
 	}
 }
 
+// pollTimedAutosave tells what ended off the frame and starts a timed save that
+// is due. failed holds an exit, so the player sees the failure.
 func (a *App) pollTimedAutosave(exit, unfocused bool) (failed bool) {
 	f := a.flow
+	failed = f.tellOptionWrites()
 	if notices := f.gameOptions.Autosave.Notices; notices != nil {
 		for _, message := range notices() {
 			a.postAutosaveMessage(message)
