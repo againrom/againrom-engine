@@ -125,6 +125,9 @@ func TestEditorPersonNativeTabFromEveryField(t *testing.T) {
 			seen := map[string]bool{}
 			for range len(e.obj.fields) * 2 {
 				seen[e.obj.fields[e.obj.focus].Section] = true
+				if len(seen) == 4 {
+					break
+				}
 				updateEditorKeys(t, e)
 				updateEditorKeys(t, e, ebiten.KeyTab)
 			}
@@ -163,6 +166,11 @@ func TestEditorPersonEveryFieldRemainsReachable(t *testing.T) {
 								t.Fatal("field has no usable control", e.obj.fields[i].Key)
 							}
 						}
+					}
+					if e.objectTop < top {
+						// Held below the top asked for: the list is on its
+						// last page and every top past it draws the same rows.
+						break
 					}
 				}
 				for i, field := range e.obj.fields {

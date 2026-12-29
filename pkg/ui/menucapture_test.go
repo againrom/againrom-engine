@@ -15,16 +15,40 @@ import (
 // silenced.
 
 // menuOutsideFrame is the frame pixels of a 640x480 town frame that lie outside
-// the town's Esc panel, on a grid of the given stride.
+// the town's Esc panel: a grid of the given stride, the frame's own four edges,
+// and one pixel outside each of the panel's four edges all along it, where a
+// press that leaks out of the panel shows first.
 func menuOutsideFrame(stride int) []image.Point {
 	panel := gameMenuPanelRect(gameMenuTown)
 	var out []image.Point
+	seen := map[image.Point]bool{}
+	add := func(p image.Point) {
+		if p.X < 0 || p.Y < 0 || p.X >= 640 || p.Y >= 480 || p.In(panel) || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
 	for y := stride / 2; y < 480; y += stride {
 		for x := stride / 2; x < 640; x += stride {
-			if p := image.Pt(x, y); !p.In(panel) {
-				out = append(out, p)
-			}
+			add(image.Pt(x, y))
 		}
+	}
+	for x := 0; x < 640; x++ {
+		add(image.Pt(x, 0))
+		add(image.Pt(x, 479))
+	}
+	for y := 0; y < 480; y++ {
+		add(image.Pt(0, y))
+		add(image.Pt(639, y))
+	}
+	for x := panel.Min.X; x < panel.Max.X; x++ {
+		add(image.Pt(x, panel.Min.Y-1))
+		add(image.Pt(x, panel.Max.Y))
+	}
+	for y := panel.Min.Y; y < panel.Max.Y; y++ {
+		add(image.Pt(panel.Min.X-1, y))
+		add(image.Pt(panel.Max.X, y))
 	}
 	return out
 }
@@ -47,7 +71,9 @@ func menuSweep(a *App, points []image.Point, now time.Time) {
 // surface's controls.
 func TestAClickOutsideTheEscMenuReachesNothingInTheTown(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
-	points := menuOutsideFrame(5)
+	// Every eighth pixel: the town's controls are far wider than that, so a
+	// press that reached one of them outside the panel is still landed on one.
+	points := menuOutsideFrame(8)
 	fresh := func() (*App, *fakeStatsSurfaceTown) {
 		town := &fakeStatsSurfaceTown{}
 		a := newTestApp(t, appRows(3), okLoader(t))

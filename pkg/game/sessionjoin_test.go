@@ -266,9 +266,12 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 		t.Fatalf("the host's session ended %d with players %v", host.lockstep.end, host.world.HumanOwners())
 	}
 
-	// Who never says that he has the map gives the door back after a time.
+	// Who never says that he has the map gives the door back after a time; the
+	// same wait bounds the silence of the real player who comes in, so it stays
+	// long enough for him on a loaded machine, and the host runs many turns in
+	// it.
 	wait := netGuestWait
-	netGuestWait = time.Second
+	netGuestWait = 300 * time.Millisecond
 	defer func() { netGuestWait = wait }()
 	slot := sessionSeats()[1]
 	knock := func(name string) (*netTransport, SessionStart) {

@@ -223,6 +223,23 @@ func TestMapEditor1092FractionalWheelOwnsTravelPerPopup(t *testing.T) {
 			e.ChromeImage()
 		}
 	}
+	// wheelEnd wheels the object window until its top stops moving: a row of
+	// the detail list takes four notches of a quarter, so eight notches that
+	// move nothing are the end of the list. Each notch is drawn, as a frame
+	// is drawn between two of them.
+	wheelEnd := func(p image.Point, delta float64, most int) {
+		still := 0
+		for i := 0; i < most && still < 8; i++ {
+			was := e.objectTop
+			e.Pointer(Input{CursorX: p.X, CursorY: p.Y, WheelY: delta}, time.Unix(1, 0))
+			e.ChromeImage()
+			if e.objectTop == was {
+				still++
+			} else {
+				still = 0
+			}
+		}
+	}
 	wheel(listAt, -0.25, 20)
 	if e.model.Selection() != 15 || e.objectTop != 0 {
 		t.Fatalf("list=%d object=%d", e.model.Selection(), e.objectTop)
@@ -235,12 +252,12 @@ func TestMapEditor1092FractionalWheelOwnsTravelPerPopup(t *testing.T) {
 	if e.objectTop != 15 || e.model.Selection() != 0 {
 		t.Fatalf("object=%d list=%d", e.objectTop, e.model.Selection())
 	}
-	wheel(objectAt, -0.25, 400)
+	wheelEnd(objectAt, -0.25, 400)
 	s, _ := objectLayout(t, e)
 	if e.objectTop+s.MaxRows != len(s.Rows) {
 		t.Fatal("cannot reach the last detail")
 	}
-	wheel(objectAt, 0.25, 400)
+	wheelEnd(objectAt, 0.25, 400)
 	if e.objectTop != 0 || e.model.Selection() != 0 || !reflect.DeepEqual(cameraBefore, *e.doc.Viewer.cam) {
 		t.Fatal("reverse detail traversal moved list/camera or failed")
 	}

@@ -84,10 +84,16 @@ func TestSavePointGateRows(t *testing.T) {
 			[saveKinds]string{n, n, o, n, n, n, n, n}},
 	}
 	for _, tc := range cases {
+		// One screen serves the eight kinds of a row until a kind asks: an
+		// asking kind posts the refusal on the screen, so the screen after it
+		// is built afresh.
+		var h *haltFix
 		for k := saveKind(0); k < saveKinds; k++ {
 			t.Run(fmt.Sprintf("%s/kind %d", tc.name, k), func(t *testing.T) {
-				h := newHaltFix(t, haltOpts{})
-				tc.setup(h)
+				if h == nil {
+					h = newHaltFix(t, haltOpts{})
+					tc.setup(h)
+				}
 				seams := &refusalSeams{reason: reason}
 				seams.install(h.a)
 				f := h.a.flow
@@ -121,6 +127,7 @@ func TestSavePointGateRows(t *testing.T) {
 					}
 					return
 				}
+				h = nil
 				if len(seams.asked) != 1 || !seams.asked[0].Admission || seams.asked[0].OnMap != (f.screen == ScreenMap) {
 					t.Fatalf("requests %+v, want one admission on map %v", seams.asked, f.screen == ScreenMap)
 				}

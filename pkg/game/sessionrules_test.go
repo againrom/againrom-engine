@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/a2c"
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -24,6 +25,23 @@ type rulesSession struct {
 	dir [2]string // each player's character folder
 	// address is where the host listens.
 	address string
+}
+
+// fastSessionClock gives f the player's own game speed preference one rung
+// above the game's nine speeds: 64 ticks a second, a 16 ms tick where a map
+// opens at 62 ms. A session runs on the wall clock, so it plays four times
+// faster; nothing else about it changes.
+//
+// No higher rung is taken: with shorter ticks no pace's line covers paceRoom,
+// the host stays at the slowest pace and a newcomer's default is right by
+// chance. At 64 the line covers it from {2,2} up (62.5 ms against 60 ms), so
+// the host still steps down the ladder and a player still takes his pace.
+func fastSessionClock(t *testing.T, f *FrontEnd) {
+	t.Helper()
+	f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
+	if err := f.Options.SetGameSpeed(terrain.CadenceShippedHi + 1); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // newRulesSession has both players of case c, under the Russian second game,
@@ -79,6 +97,7 @@ func openRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSess
 	made := c.front
 	c.front = func(t *testing.T) *FrontEnd {
 		f := made(t)
+		fastSessionClock(t, f)
 		if c.name == base.ROM1EN {
 			return f
 		}

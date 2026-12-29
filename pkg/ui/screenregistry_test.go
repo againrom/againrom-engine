@@ -189,10 +189,12 @@ func splitGeometryTestRef(ref string) (dir, name string) {
 func testFuncNames(t *testing.T, dir string) map[string]bool {
 	t.Helper()
 	fset := token.NewFileSet()
+	// The names are the file's top-level declarations: the parse resolves no
+	// identifier, which is most of the work of a whole package.
 	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool {
 		name := fi.Name()
 		return len(name) > 8 && name[len(name)-8:] == "_test.go"
-	}, 0)
+	}, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatalf("parsing package directory %q: %v", dir, err)
 	}

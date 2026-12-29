@@ -37,6 +37,8 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 				e := partyEditor(t, p, lang)
 				e.Layout(width, 768)
 				_ = e.Key("testplay")
+				// Five rounds: the kinds are four, so the fifth presses the
+				// first kind's boxes a second time and switches them back.
 				for round := 0; round < 5; round++ {
 					cards := e.prompt.party.cards
 					for row := range testPartyRows {

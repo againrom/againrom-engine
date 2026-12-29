@@ -132,15 +132,18 @@ func TestPainterPlansKeepEveryPixel(t *testing.T) {
 		image.Rect(500, 400, 800, 600),
 	}
 	// Widget kit frames, over an empty destination and over a picture.
+	blank := image.NewRGBA(screen)
 	for ai, sizes := range painterPlanPieceSizes {
 		art := painterPlanFrame(sizes, ai+1)
 		for _, kind := range []frameKind{frameWindow, frameTip, framePanel} {
 			for bi, body := range bodies {
 				for pi, pol := range policies {
 					for _, over := range []bool{false, true} {
-						dst := image.NewRGBA(screen)
+						dst := blank
 						if over {
 							dst = painterPlanPicture(screen, bi+pi)
+						} else {
+							clear(dst.Pix)
 						}
 						s := frameSpec{Kind: kind, Rect: image.Rect(body.Min.X, body.Min.Y, body.Max.X+8, body.Max.Y+8), Art: art, Policy: pol,
 							Fill: color.RGBA{10, 20, 30, 255}, Border: color.RGBA{200, 100, 50, 255}}

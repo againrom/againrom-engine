@@ -50,6 +50,7 @@ func TestMapViewportTerrainCoversFractionalSpansAndOrigins(t *testing.T) {
 		}
 		v := newViewer(t, g)
 		for _, view := range []image.Point{{864, 768}, {1205, 677}, {1760, 1024}} {
+			pixels := image.NewRGBA(image.Rect(0, 0, view.X, view.Y))
 			for _, zoom := range []float64{0.125, 0.75, 1, 1.2, 2, 8} {
 				for _, position := range []struct {
 					name   string
@@ -69,7 +70,10 @@ func TestMapViewportTerrainCoversFractionalSpansAndOrigins(t *testing.T) {
 						v.cam.SetZoom(zoom)
 						v.cam.X, v.cam.Y = 8000.75, 8000.25
 						v.cam.Pan(position.dx, position.dy)
-						r := &mapCoverageTarget{headlessShroudTarget{pixels: image.NewRGBA(image.Rect(0, 0, view.X, view.Y))}}
+						// The picture is the view's own size and cleared, so
+						// every pixel the terrain leaves out shows through.
+						clear(pixels.Pix)
+						r := &mapCoverageTarget{headlessShroudTarget{pixels: pixels}}
 						if relief.alt < 0 {
 							v.drawFlat(r)
 						} else {
@@ -78,11 +82,11 @@ func TestMapViewportTerrainCoversFractionalSpansAndOrigins(t *testing.T) {
 						if r.err != nil {
 							t.Fatal(r.err)
 						}
-						for y := 0; y < view.Y; y++ {
-							for x := 0; x < view.X; x++ {
-								if r.pixels.RGBAAt(x, y).A != 255 {
-									t.Fatalf("terrain leaves pixel (%d,%d) unpainted, camera (%g,%g), zoom %g", x, y, v.cam.X, v.cam.Y, zoom)
-								}
+						w := pixels.Rect.Dx()
+						for i := 3; i < len(pixels.Pix); i += 4 {
+							if pixels.Pix[i] != 255 {
+								n := i / 4
+								t.Fatalf("terrain leaves pixel (%d,%d) unpainted, camera (%g,%g), zoom %g", n%w, n/w, v.cam.X, v.cam.Y, zoom)
 							}
 						}
 					})

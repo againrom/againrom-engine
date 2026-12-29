@@ -28,27 +28,54 @@ func TestMapTabUsesNaturalWidthWhenBothFit(t *testing.T) {
 	}
 }
 
+// A caption is cut by height when it wraps to more lines than the height of
+// what holds it allows, not by anything about the tip: a drop-down row holds
+// as many lines as the room under its entry leaves, and a legend row as many
+// as the map area above the status strip leaves. Both captions below are grown
+// a few words at a time until the layout cuts them, so each carries the least
+// text that is cut — the editor clips a caption by measuring it once per
+// character dropped, so a long caption costs the square of its length.
 func TestSearchResultClippedByHeightShowsFullTip(t *testing.T) {
 	e, _, _ := menuEditor(t, "en")
 	f := wordsFont("en")
 	e.SetBodyFont(f)
-	label := strings.Repeat("Whitewall ", 2000) + "by the bridge"
-	e.doc.Records = []InspectionRecord{{Kind: KindStructure, Label: label}}
 	_ = e.Key("search")
 	e.TextInput("Whitewall")
 	entry, ok := e.openMenuEntry()
 	if !ok {
 		t.Fatal("no search menu")
 	}
-	d := e.menuDropdown(entry, true)
-	if !d.Open || d.List.Len() != 1 {
-		t.Fatal("expected one open search result")
-	}
-	l := d.listBox(f)
-	item := d.List.Rows()[0]
-	r := l.rowTextBox(l.Row(0), item)
-	if l.wrapPitch == 0 || len(editorTextLines(f, item.Text, r.Dx()))*f.Height()+listTextY <= r.Dy() {
-		t.Fatal("search result fits without height clipping")
+	var item PickerRow
+	var r image.Rectangle
+	label := ""
+	for reps := 64; ; reps += 64 {
+		label = strings.Repeat("Whitewall ", reps) + "by the bridge"
+		e.doc.Records = []InspectionRecord{{Kind: KindStructure, Label: label}}
+		// The tree keeps the member rows it built until the document they
+		// were built from changes or the record count does, and the search
+		// list is drawn from those rows: the document is the same object and
+		// holds as many records, so the kept rows are let go here, and the
+		// row's own text below states that the list shows this label.
+		e.tree.builtDoc = nil
+		d := e.menuDropdown(entry, true)
+		if !d.Open || d.List.Len() != 1 {
+			t.Fatal("expected one open search result")
+		}
+		l := d.listBox(f)
+		item = d.List.Rows()[0]
+		if !strings.HasSuffix(item.Text, label) {
+			t.Fatalf("the search row holds %d bytes, not this label of %d", len(item.Text), len(label))
+		}
+		r = l.rowTextBox(l.Row(0), item)
+		if l.wrapPitch == 0 {
+			t.Fatal("the search list does not wrap its rows")
+		}
+		if len(editorTextLines(f, item.Text, r.Dx()))*f.Height()+listTextY > r.Dy() {
+			break
+		}
+		if reps > 1<<13 {
+			t.Fatal("search result fits without height clipping")
+		}
 	}
 	requireFullEditorValueTip(t, e, center(r), item.Text)
 }
@@ -57,20 +84,27 @@ func TestLegendCaptionClippedByHeightShowsFullTip(t *testing.T) {
 	e, _, _ := menuEditor(t, "en")
 	f := wordsFont("en")
 	e.SetBodyFont(f)
-	label := strings.Repeat("Player of the valley ", 1100) + "at the ford"
-	e.doc.Records = []InspectionRecord{{Kind: KindPlayer, Label: label}}
 	_ = e.Key("playertint")
-	s, ok := e.legendSpec()
-	if !ok {
-		t.Fatal("no player legend")
-	}
-	l := layoutPopup(s, e.font, f)
-	if len(l.Rows) != 1 || !l.Rect.In(e.mapArea()) {
-		t.Fatalf("legend row is not inside the map, legend %v", l.Rect)
-	}
-	rr := l.Rows[0]
-	if len(rr.LabelLines) == 0 || len(strings.Join(rr.LabelLines, "")) >= len(label) {
-		t.Fatal("legend caption fits without height clipping")
+	var label string
+	var rr popupRowRect
+	for reps := 64; ; reps += 64 {
+		label = strings.Repeat("Player of the valley ", reps) + "at the ford"
+		e.doc.Records = []InspectionRecord{{Kind: KindPlayer, Label: label}}
+		s, ok := e.legendSpec()
+		if !ok {
+			t.Fatal("no player legend")
+		}
+		l := layoutPopup(s, e.font, f)
+		if len(l.Rows) != 1 || !l.Rect.In(e.mapArea()) {
+			t.Fatalf("legend row is not inside the map, legend %v", l.Rect)
+		}
+		rr = l.Rows[0]
+		if len(rr.LabelLines) > 0 && len(strings.Join(rr.LabelLines, "")) < len(label) {
+			break
+		}
+		if reps > 1<<13 {
+			t.Fatal("legend caption fits without height clipping")
+		}
 	}
 	requireFullEditorValueTip(t, e, center(rr.Label), label)
 }

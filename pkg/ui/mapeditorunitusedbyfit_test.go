@@ -44,26 +44,43 @@ func TestUnitWindowUsedByLinksFitAndOpenTheirOwnObject(t *testing.T) {
 				t.Fatalf("%s: the person window is not open", name)
 			}
 			done := map[int]bool{}
+			// Every top the fold scrolls to is tried once: ScrollDetails only
+			// adds and objectSpec clamps the top at the last page, so the
+			// top the window shows never falls, and two opens in a row that
+			// show the same top are the last page. A page that draws no link
+			// row is not the end: the rows may lie below it.
+			lastTop := -1
 			for top := 0; top < 100; top++ {
 				s, links, l := open(top)
-				for _, r := range l.Rows {
-					if s.Rows[r.Index].Kind != popupLink || r.Index >= len(links) || links[r.Index] >= 0 || done[r.Index] {
-						continue
+				if top > 0 && s.Top == lastTop {
+					break
+				}
+				lastTop = s.Top
+				for {
+					pressed := false
+					for _, r := range l.Rows {
+						if s.Rows[r.Index].Kind != popupLink || r.Index >= len(links) || links[r.Index] >= 0 || done[r.Index] {
+							continue
+						}
+						done[r.Index] = true
+						if w := e.bodyFont().Advance(s.Rows[r.Index].Label); w > r.Rect.Dx() {
+							t.Errorf("%s: row %d label is %d wide in a %d wide place", name, r.Index, w, r.Rect.Dx())
+						}
+						want := -links[r.Index] - 1
+						if !slices.Contains(records, want) {
+							t.Fatalf("%s: row %d names record %d, not a use", name, r.Index, want)
+						}
+						chromeClick(e, center(r.Rect))
+						if e.selected != want {
+							t.Errorf("%s: a press on row %d opened record %d, want %d", name, r.Index, e.selected, want)
+						}
+						pressed = true
+						break
 					}
-					done[r.Index] = true
-					if w := e.bodyFont().Advance(s.Rows[r.Index].Label); w > r.Rect.Dx() {
-						t.Errorf("%s: row %d label is %d wide in a %d wide place", name, r.Index, w, r.Rect.Dx())
-					}
-					want := -links[r.Index] - 1
-					if !slices.Contains(records, want) {
-						t.Fatalf("%s: row %d names record %d, not a use", name, r.Index, want)
-					}
-					chromeClick(e, center(r.Rect))
-					if e.selected != want {
-						t.Errorf("%s: a press on row %d opened record %d, want %d", name, r.Index, e.selected, want)
+					if !pressed {
+						break
 					}
 					s, links, l = open(top)
-					break
 				}
 			}
 			if len(done) < len(records) {

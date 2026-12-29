@@ -73,24 +73,32 @@ func TestEditorPersonWindowFitsAndPaintsBothLanguages(t *testing.T) {
 					// choose; the probe's stats the card does not draw stand
 					// under the card and scroll the columns with them.
 					if size.X == 1280 && section == 0 {
+						// The field index of every wear slot, taken by one walk
+						// over the tops the window scrolls to.
+						wear := map[int]string{}
 						for slot := 1; slot <= 12; slot++ {
 							key := fmt.Sprintf("wear%d", slot)
-							at := -1
 							for i, f := range e.obj.fields {
 								if f.Key == key {
-									at = i
+									wear[i] = key
 								}
 							}
-							found := false
-							for top := 0; top < len(s.Rows) && !found; top++ {
-								e.objectTop = top
-								r, ok := e.FindControl(ControlQuery{Role: ControlField, N: at})
-								found = ok && !r.Empty()
+						}
+						if len(wear) != 12 {
+							t.Fatalf("the wide window's fields hold %d of the 12 wear slots: %v", len(wear), wear)
+						}
+						for top := 0; top < len(s.Rows) && len(wear) > 0; top++ {
+							e.objectTop = top
+							st, _, _ := e.objectSpec()
+							for _, row := range layoutPopup(st, e.font, e.bodyFont()).Rows {
+								if i, ok := e.obj.rowField[row.Index]; ok && !row.Control.Empty() {
+									delete(wear, i)
+								}
 							}
-							e.objectTop = 0
-							if !found {
-								t.Fatal("wide setup hides slot", slot)
-							}
+						}
+						e.objectTop = 0
+						if len(wear) > 0 {
+							t.Fatal("wide setup hides slots", wear)
 						}
 					}
 					pic := e.ChromeImage()
@@ -99,13 +107,14 @@ func TestEditorPersonWindowFitsAndPaintsBothLanguages(t *testing.T) {
 					}
 					// The doll shows at some top of the window's one scroll.
 					painted := false
+					doll := image.NewRGBA(pic.Bounds())
 					for top := 0; top < len(s.Rows) && !painted; top++ {
 						e.objectTop = top
 						s, _, _ = e.objectSpec()
-						doll := image.NewRGBA(pic.Bounds())
+						clear(doll.Pix)
 						e.drawObjectFigure(doll, s)
-						for at := 0; at < len(doll.Pix); at += 4 {
-							painted = painted || doll.Pix[at+3] != 0
+						for at := 3; at < len(doll.Pix); at += 4 {
+							painted = painted || doll.Pix[at] != 0
 						}
 					}
 					e.objectTop = 0

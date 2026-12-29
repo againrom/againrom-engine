@@ -99,10 +99,18 @@ func TestMessageWindowLongTextsStayInsideAndScroll(t *testing.T) {
 						total += max(1, len(editorTextLines(body, part, rr.Control.Dx()-8)))
 					}
 					covered := visible
+					// A small notch still moves the field, a notch at a time,
+					// and larger ones carry it the rest of the way to the last
+					// line, which is the claim.
+					notch := []float64{-1, -3}
 					for step := 0; step < 4000 && covered < total; step++ {
+						delta := -12.0
+						if step < len(notch) {
+							delta = notch[step]
+						}
 						before := s.Rows[at].First
 						p := center(rr.Control)
-						e.Pointer(Input{CursorX: p.X, CursorY: p.Y, WheelY: -3}, time.Unix(1, 0))
+						e.Pointer(Input{CursorX: p.X, CursorY: p.Y, WheelY: delta}, time.Unix(1, 0))
 						s, _, _ = e.messageSpec()
 						if got := s.Rows[at].First; got == before {
 							break

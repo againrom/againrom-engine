@@ -269,9 +269,9 @@ func TestMapPanelCloseStates(t *testing.T) {
 						t.Fatal("close changed document or history")
 					}
 					_ = e.ChromeImage()
+					// The reopen runs from the state the route left behind.
 					e.openPanel()
 					e.cancelPopup(popList)
-					_ = e.ChromeImage()
 				})
 			}
 		}

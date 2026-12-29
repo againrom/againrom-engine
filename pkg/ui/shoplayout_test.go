@@ -34,8 +34,31 @@ func TestFirstShopLayoutIsTheConstants(t *testing.T) {
 	if string(a.Pix) != string(b.Pix) {
 		t.Fatal("the explicit first layout composes other pixels than the view's default")
 	}
-	for y := 0; y < shopScreenH; y += 3 {
-		for x := 0; x < shopScreenW; x += 3 {
+	// The two control lists whole, then a grid over the frame, then every
+	// control's four corners and one pixel outside each of its four edges:
+	// a rectangle wrong by a single pixel shows at its own edge.
+	first, second := firstShopLayout.controls(TownCharacterView{}), explicit.layout().controls(shopCharacterView(explicit))
+	if len(first.rows) != len(second.rows) {
+		t.Fatalf("the first layout answers %d controls, the explicit one %d", len(first.rows), len(second.rows))
+	}
+	for i, row := range first.rows {
+		if row.rect != second.rows[i].rect || row.Disabled != second.rows[i].Disabled || first.controls[i] != second.controls[i] {
+			t.Fatalf("control %d: first layout %+v at %v, explicit %+v at %v", i, first.controls[i], row.rect, second.controls[i], second.rows[i].rect)
+		}
+		r := row.rect
+		for _, p := range []image.Point{
+			{r.Min.X, r.Min.Y}, {r.Max.X - 1, r.Min.Y}, {r.Min.X, r.Max.Y - 1}, {r.Max.X - 1, r.Max.Y - 1},
+			{r.Min.X - 1, r.Min.Y}, {r.Max.X, r.Max.Y - 1}, {r.Min.X, r.Min.Y - 1}, {r.Max.X - 1, r.Max.Y},
+		} {
+			c1, ok1 := ShopControlAt(p)
+			c2, ok2 := shopScreenControlAt(explicit, p)
+			if c1 != c2 || ok1 != ok2 {
+				t.Fatalf("control %d at %v: %v %v, first layout %v %v", i, p, c1, ok1, c2, ok2)
+			}
+		}
+	}
+	for y := 0; y < shopScreenH; y += 8 {
+		for x := 0; x < shopScreenW; x += 8 {
 			p := image.Pt(x, y)
 			c1, ok1 := ShopControlAt(p)
 			c2, ok2 := shopScreenControlAt(explicit, p)

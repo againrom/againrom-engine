@@ -768,9 +768,10 @@ func TestTavernCandidateInspectionIsNotAnInputControl(t *testing.T) {
 		CandidateSlotMask: &SlotMask{W: 1, H: 1, Slot: []uint8{1}},
 		CandidateSlotInfo: [PanelWornSlots][]string{0: {"item"}},
 	}
+	page := firstTavernPage(v)
 	for y := 0; y < 480; y++ {
 		for x := 0; x < 160; x++ {
-			if got, ok := TownSurfaceControlAt(firstTavernPage(v), image.Pt(x, y)); ok {
+			if got, ok := TownSurfaceControlAt(page, image.Pt(x, y)); ok {
 				t.Fatalf("read-only candidate pane point (%d,%d) exposed control %+v", x, y, got)
 			}
 		}

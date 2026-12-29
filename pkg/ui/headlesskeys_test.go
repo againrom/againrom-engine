@@ -24,12 +24,12 @@ func TestHeadlessKeyRefusalListsTheAcceptedKeys(t *testing.T) {
 			t.Errorf("headlessKeyNames lacks %q", name)
 		}
 	}
+	a := newTestApp(t, appRows(1), nil)
 	for _, name := range headlessKeyNames {
-		if _, ok := newTestApp(t, appRows(1), nil).headlessKeyInput(name); !ok {
+		if _, ok := a.headlessKeyInput(name); !ok {
 			t.Errorf("listed key %q is refused", name)
 		}
 	}
-	a := newTestApp(t, appRows(1), nil)
 	err := a.HeadlessKey("zzz")
 	if err == nil || !strings.Contains(err.Error(), `unknown key "zzz"; accepted keys: enter, `) || !strings.Contains(err.Error(), "alt- followed by a letter") {
 		t.Fatalf("unknown key: %v", err)

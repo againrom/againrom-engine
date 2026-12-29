@@ -34,10 +34,16 @@ func TestAHostGoesOnPastABadLine(t *testing.T) {
 		end := time.Now().Add(long)
 		s.step(t, what, func() bool { return time.Now().After(end) })
 	}
+	// settle is longer than netGuestWait by a clear margin: that is how long a
+	// stranger who says nothing holds his place, so a window that ends after it
+	// sees the host once the silent one has been dropped and not while he still
+	// stands. The window a check that nothing happened needs is the whole of it,
+	// and the flood held and the line's wait are given the same one.
+	const settle = 500 * time.Millisecond
 	said := s.app[0].HeadlessMessage()
 	for _, b := range [][]byte{[]byte("GET / HTTP/1.1\r\n\r\n"), {0, 0}, {255, 255, 255, 255, 1}, {0, 0, 0, 1, '{'}, nil} {
 		dial(b)
-		pass("a stranger's bytes", 500*time.Millisecond)
+		pass("a stranger's bytes", settle)
 		if box, open := s.app[0].HeadlessConnection(); !open || !createLive(box) || s.app[0].HeadlessMessage() != said {
 			t.Fatalf("after %q the host's window is open %v, %+v, and reads %q", b, open, box, s.app[0].HeadlessMessage())
 		}
@@ -72,9 +78,12 @@ func TestAHostGoesOnPastABadLine(t *testing.T) {
 		_ = joined.lockstep.transport.Send(TurnPacket{Gen: joined.lockstep.gen, Turn: 1000 + i, Player: slot, HasHash: true, HashTurn: 1000 + i})
 	}
 	// He stands and his line lives: the host waits for him and reads so.
+	// netWaitLine is the line's own delay, and the window is that and a settle
+	// after it, which is still longer than netSilence: a peer that had stopped
+	// beating would have been given up before the line was read.
 	waits := s.f[0].Words.Engine.Text("session.net.waits")
 	read := false
-	for end := time.Now().Add(netWaitLine + 2*netSilence); time.Now().Before(end); time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(netWaitLine + settle); time.Now().Before(end); time.Sleep(time.Millisecond) {
 		if err := s.app[0].HeadlessStep(); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +130,7 @@ func TestAHostGoesOnPastABadLine(t *testing.T) {
 		return door.turns.size
 	}
 	s.step(t, "the flood", func() bool { return held() >= netQueueLimit })
-	pass("the flood held", 300*time.Millisecond)
+	pass("the flood held", settle)
 	if size := held(); size > netQueueLimit+len(frame) {
 		t.Fatalf("the door holds %d bytes, want at most %d", size, netQueueLimit)
 	}

@@ -16,6 +16,16 @@ var retiredAddRoutes = []string{"promptNewSack", "promptNewUnit", "promptNewUnit
 	"promptNewScript", "pickSack", "pickUnit", "pickStructure", "keyPlayer", "addScriptKey", "askUnitTier",
 	"openAdd", "openAddRun", "promptAdd", "addSpec", "AddStep", "newRecordField", "InspectionUnitTiers", "InspectionScriptAuthor", "InspectionPlayers"}
 
+// retiredRoutePatterns are the words of retiredAddRoutes as a whole word of
+// a Go source, compiled once for the whole scan.
+var retiredRoutePatterns = func() []*regexp.Regexp {
+	out := make([]*regexp.Regexp, len(retiredAddRoutes))
+	for i, name := range retiredAddRoutes {
+		out[i] = regexp.MustCompile(`(^|[^A-Za-z0-9_])` + name + `($|[^A-Za-z0-9_])`)
+	}
+	return out
+}()
+
 // retiredRoutesIn lists each non-test Go file of dir naming a retired route.
 func retiredRoutesIn(t *testing.T, dir string) []string {
 	t.Helper()
@@ -32,8 +42,8 @@ func retiredRoutesIn(t *testing.T, dir string) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range retiredAddRoutes {
-			if regexp.MustCompile(`(^|[^A-Za-z0-9_])` + name + `($|[^A-Za-z0-9_])`).Match(b) {
+		for i, name := range retiredAddRoutes {
+			if retiredRoutePatterns[i].Match(b) {
 				hits = append(hits, filepath.Base(f)+": "+name)
 			}
 		}

@@ -52,8 +52,17 @@ func TestMapEditor1093TriggerListLateLinkOpensItsTargetAt640(t *testing.T) {
 	beforeCamera := *e.doc.Viewer.cam
 	_, l := objectLayout(t, e)
 	at := center(l.Rows[0].Rect)
-	for i := 0; i < 400; i++ {
+	// The wheel down to the last detail: a row takes four notches of a
+	// quarter, and eight notches that move nothing are the end of the list.
+	still := 0
+	for i := 0; i < 400 && still < 8; i++ {
+		was := e.objectTop
 		e.Pointer(Input{CursorX: at.X, CursorY: at.Y, WheelY: -0.25}, time.Time{})
+		if e.objectTop == was {
+			still++
+		} else {
+			still = 0
+		}
 	}
 	if !reflect.DeepEqual(beforeCamera, *e.doc.Viewer.cam) {
 		t.Fatal("detail wheel touched camera")

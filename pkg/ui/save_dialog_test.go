@@ -518,9 +518,18 @@ func TestSaveDialogWrapPreservesWholePathsAndLocalizesMissionMeaning(t *testing.
 	if strings.Join(wrapped, "") != path || len(wrapped) < 18 {
 		t.Fatal("confirmation lost exact path characters")
 	}
-	for i := 0; i < 100; i++ {
+	// Down to the end of the confirmation: a press steps a line, so four
+	// presses in a row that move nothing are its last page.
+	still := 0
+	for i := 0; i < 100 && still < 4; i++ {
+		was := a.flow.saveScreen.confirmTop
 		if err := a.HeadlessKey("down"); err != nil {
 			t.Fatal(err)
+		}
+		if a.flow.saveScreen.confirmTop == was {
+			still++
+		} else {
+			still = 0
 		}
 	}
 	if a.flow.saveScreen.confirmTop <= 0 {
