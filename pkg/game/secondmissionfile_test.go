@@ -175,6 +175,10 @@ func TestSecondMissionSavePointsWriteTheSecondGameFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", point, err)
 		}
+		// The session leaf says that a town file states the game without the engine's own document.
+		if held := len(townLeaf(t, raw, sav.NativeSessionPath)) != 0; held != (point == "town leave autosave") {
+			t.Errorf("%s: a session leaf in the file: %t", point, held)
+		}
 		if point == "town leave autosave" {
 			if doc, err := sav.DecodeDocumentData(raw); err != nil || doc.Game != "rom2" || doc.Head.Mission == 10 {
 				t.Fatalf("%s: not the second game's save of the town left: %v", point, err)

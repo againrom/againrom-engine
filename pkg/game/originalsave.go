@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/sav"
@@ -791,12 +792,16 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 
 // originalSourceOf is saved decoded as the LOAD reads it.
 func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
-	// A town file in the second game's records carries the engine's own
-	// document, which the LOAD reads.
-	saved, err := sav.EngineDocument(saved)
+	// A file in the second game's records states the game itself or carries
+	// the engine's own document, which the LOAD then reads.
+	src, err := sav.LoadDocument(saved, townLeafValue)
 	if err != nil {
 		return nil, damagedSave(err)
 	}
+	for _, leaf := range src.Unread {
+		unreadTownLeaf(leaf.Name, leaf.Err)
+	}
+	saved = src.Saved
 	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs(), f.Table); err != nil {
 		return nil, err
 	}
@@ -901,6 +906,14 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 				currentActions, currentDocument = a, &doc
 			}
 		}
+	} else if n == 0 {
+		doc, a, session, recorded := townFileState(saved, stated.session, base.Game(sf.EnvelopeGame()))
+		if recorded != nil {
+			savedRandom = *recorded
+		}
+		if session != nil {
+			currentSession, currentActions, currentDocument = session, a, doc
+		}
 	}
 	if currentSession != nil && currentSession.Difficulty != nil {
 		difficulty = *currentSession.Difficulty
@@ -948,6 +961,9 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		}
 		restoredProgress = progress
 		restoredTown = newTownFromCampaignProgress(campaign, progress)
+	} else if currentActions != nil && currentActions.Town != nil {
+		// The bank is the campaign, as in the town a new game starts in.
+		restoredTown = NewTown(Campaign{})
 	}
 	if n == 0 {
 		restoredTown.lastMap = sf.Head.MapName
@@ -1008,11 +1024,11 @@ func healGuestChapter(p *sav.CampaignProjection, s *currentSessionData, n int) {
 		len(s.Guest.Stash) == 0 {
 		return
 	}
-	raw, err := sav.EngineDocument(s.Guest.Stash)
+	raw, err := sav.LoadDocument(s.Guest.Stash, townLeafValue)
 	if err != nil {
 		return
 	}
-	sf, err := sav.Open(raw)
+	sf, err := sav.Open(raw.Saved)
 	if err != nil {
 		return
 	}

@@ -91,6 +91,30 @@ does not read that digest. Other zero-mask saves need not share its loss shape.
 The control cannot weaken admission. This is a harness rule; it changes no
 original behaviour and needs no new divergence row.
 
+## Town files of the second game
+
+A `Bsg&` town file states the game in the original's records. Leaves in the
+`/CurrentState` of the file itself hold what the records have no place for:
+
+| Leaf | Content |
+| --- | --- |
+| `AgainromSeed` | the random session. Every town file has it, no mission file does |
+| `AgainromMods` | the mod mark, its object numbers those of this file |
+| `AgainromActions` | `Version` 1 with `Town`, and party, object and inventory rows where a mod names an item or a member differs |
+| `AgainromForm` | the engine's own document, as in a mission file |
+
+A row of `Town` stands only where the records give another value: `Session`,
+`Bag`, `Won`, `Place`, `Room`, `Shop`, `Tail`, `Diary`, `Kept`, `Loose`
+(`pkg/game/townleaves.go`). `sav.LoadDocument` alone chooses what LOAD reads.
+With `AgainromSeed`, and with every leaf readable, it is the records and the
+leaves, and `AgainromForm` stays unread. Without `AgainromSeed`, or where a leaf
+does not read (its frame, its JSON, its version), it is `AgainromForm`.
+
+Without `AgainromForm` a file that has no `AgainromSeed` is read by the records
+alone. One leaf that does not read then gives its fields to the records, with a
+line on stderr, but an unreadable `AgainromMods` refuses the file. A leaf of an
+unknown name is left out.
+
 ## Extended character file
 
 `.chrx` (first game) and `.a2cx` (second game) hold a network character who does

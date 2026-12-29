@@ -175,6 +175,7 @@ type currentActionData struct {
 	NativeAreas          []currentNativeArea              `json:",omitempty"`
 	NativeDeliveries     []currentNativeDelivery          `json:",omitempty"`
 	Session              *currentSessionData              `json:",omitempty"`
+	Town                 *currentTownRows                 `json:",omitempty"`
 	// Residue holds each keyed residue carrier's rows under its name.
 	Residue map[string]json.RawMessage `json:",omitempty"`
 }

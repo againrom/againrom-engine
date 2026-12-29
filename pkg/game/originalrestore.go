@@ -306,8 +306,20 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	clearRestoredMissionPosition(semanticBaseline)
 	var cityObjects *cityObjectTopology
 	current, currentChars, hasCurrent, err := restoreCurrentCityParty(currentDocument, currentActions, in.table, &cityObjects)
+	records := src.campaign.fileSession != nil
+	if err != nil && records {
+		unreadTownLeaf(sav.NativeActionsName, err)
+		current, currentChars, hasCurrent, cityObjects, err = nil, nil, false, nil, nil
+	}
 	if err != nil {
 		return report, modTownLoss{}, err
+	}
+	var loadedBag []sim.ItemInstance
+	if c := secondOf(s); records && c != nil && len(c.party) != 0 {
+		loadedBag = *c.heroBag()
+		for i := range loadedBag {
+			loadedBag[i] = mapload.SettleCapacity(loadedBag[i], in.table)
+		}
 	}
 	if hasCurrent {
 		// The current party replaces the reconstructed one and what it packed.
@@ -322,16 +334,11 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		// records of the first game's shapes: its town is built from the
 		// party, as a new campaign's is, and the hero's bag is the
 		// session's (secondFileSession).
-		if src.campaign.fileSession != nil {
-			if c := secondOf(s); c != nil && len(c.party) != 0 {
-				bag := *c.heroBag()
-				if err := secondPartyItems.takeLoadedPack(restored, in.table, len(bag)); err != nil {
-					return report, modTownLoss{}, err
-				}
-				for i := range bag {
-					bag[i] = mapload.SettleCapacity(bag[i], in.table)
-				}
+		if records {
+			if err := secondPartyItems.takeLoadedPack(restored, in.table, len(loadedBag)); err != nil {
+				return report, modTownLoss{}, err
 			}
+			femaleTownParty(restored, cityCharacters, in.table)
 			keepLoadedTownActors(restored, cityCharacters, in.table)
 		} else if !report.Fallback {
 			doc, err := sav.DecodeDocumentData(saved)
@@ -354,6 +361,18 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			keepLoadedTownActors(restored, cityCharacters, in.table)
 		}
 	}
+	if currentActions != nil && currentActions.Town != nil {
+		if hero := secondHeroIndex(restored); hasCurrent && hero >= 0 && len(loadedBag) != 0 {
+			// His record's load counts the bag, which his row left out.
+			whole := mapload.CloneParty(restored[hero : hero+1])[0]
+			whole.CarriedItems = append(whole.CarriedItems, loadedBag...)
+			if whole.Carry != nil {
+				whole.Carry.ItemInstances = append(whole.Carry.ItemInstances, loadedBag...)
+			}
+			takeBagLoad(whole, &restored[hero], in.table)
+		}
+		currentActions.Town.keepActors(restored)
+	}
 	cityObjects.publishSessionEntry()
 	s.Town.cityObjects = cityObjects
 	layersOff, err := applyModPositions(restored, src.mods.layers, tableModContext(in.table).Items, src.mods.changed)
@@ -369,6 +388,9 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	}
 	if err := s.forgetGoneSpells(src, in.table, cityObjects, &loss, restored, semanticBaseline); err != nil {
 		return report, modTownLoss{}, err
+	}
+	if a := currentActions; a != nil && a.Town != nil && a.Town.Loose && len(loss.items) == 0 {
+		s.Town.cityObjects = nil
 	}
 	s.Carried = restored
 	s.Town.camp = s.Town.campaign()
@@ -401,7 +423,11 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			break
 		}
 	}
-	if err := seatTownCarriers(townArchive, carrierTown{t: s.Town, player: src.diaryPlayerRec, table: in.table}); err != nil {
+	archived := carrierTown{t: s.Town, player: src.diaryPlayerRec, table: in.table}
+	if currentActions != nil {
+		archived.rows = currentActions.Town
+	}
+	if err := seatTownCarriers(townArchive, archived); err != nil {
 		return report, modTownLoss{}, err
 	}
 	// A current SAV binds its group actors through its document, an

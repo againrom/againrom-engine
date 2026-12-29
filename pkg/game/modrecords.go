@@ -341,7 +341,16 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 			r.member(&rows[i], true)
 		}
 	}
-	if s := a.Session; s != nil {
+	session := a.Session
+	if t := a.Town; t != nil {
+		session = t.Session
+		if t.Bag != nil {
+			for i := range *t.Bag {
+				r.member(&(*t.Bag)[i], false)
+			}
+		}
+	}
+	if s := session; s != nil {
 		for g := s.Guest; g != nil; g = g.Previous {
 			r.member(g.Start, false)
 			r.member(g.Member, false)
@@ -382,5 +391,8 @@ func recordsNamed(saved []byte) bool {
 		return true
 	}
 	a, err := readCurrentActions(&doc)
+	if a != nil && a.Town != nil {
+		return err == nil && a.Town.Bag == nil && (a.Town.Session == nil || a.Town.Session.Guest == nil)
+	}
 	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && !a.Session.statesCampaign())
 }

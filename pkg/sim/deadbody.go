@@ -41,8 +41,8 @@ type DeadBody struct {
 // BodyEntity is a departed actor without references into the World.
 type BodyEntity Entity
 
-func (e BodyEntity) MarshalJSON() ([]byte, error) { return sparseJSON(e) }
-func (b DeadBody) MarshalJSON() ([]byte, error)   { return sparseJSON(b) }
+func (e BodyEntity) MarshalJSON() ([]byte, error) { return SparseJSON(e) }
+func (b DeadBody) MarshalJSON() ([]byte, error)   { return SparseJSON(b) }
 
 // ItemChildren is the identity of the objects a kept item owns: the Token of
 // each of its effects, in order, and the key of its weapon's Spell. Place is

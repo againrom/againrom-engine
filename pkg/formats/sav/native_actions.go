@@ -21,6 +21,9 @@ func SetNativeActions(state *DocumentStateData, value []byte) error {
 	return nativeActionsLeaf.storePayload(state, value)
 }
 
+// ClearNativeActions removes the actions leaf.
+func ClearNativeActions(state *DocumentStateData) { nativeActionsLeaf.remove(state) }
+
 // Registry continuation addresses are part of the document graph. Relocate
 // only those addresses; action values and carrier-local labels are opaque.
 func remapNativeActionObjects(state *DocumentStateData, permutation []Index) error {

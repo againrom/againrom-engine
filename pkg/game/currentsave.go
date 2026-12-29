@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"os"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -108,6 +109,22 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	}
 	if !leaf {
 		return raw, nil
+	}
+	if s.Mission == 0 {
+		// The engine document alone states a town whose rows cannot be built:
+		// no row of it is written then, and the LOAD reads that document.
+		town, err := markTownFile(native, doc, s)
+		for i := 0; err == nil && i < len(townLeafSteps); i++ {
+			var written []byte
+			if written, err = sav.EncodeDocumentData(town.file); err == nil {
+				err = townLeafSteps[i](town, f, written)
+			}
+		}
+		if err == nil {
+			native = town.file
+		} else {
+			fmt.Fprintf(os.Stderr, "town save: only the engine document states this town: %v\n", err)
+		}
 	}
 	if native, err = sav.StoreEngineDocument(native, raw); err != nil {
 		return nil, err

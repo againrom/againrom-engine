@@ -278,11 +278,27 @@ func (p partyItemProfile) takeLoadedPack(party []mapload.PartyMember, table *map
 		*m = next
 		return nil
 	}
+	before := mapload.CloneParty([]mapload.PartyMember{*m})[0]
 	m.Carried, m.CarriedItems = nil, nil
 	if m.Carry != nil {
 		m.Carry.Items, m.Carry.ItemInstances, m.Carry.OrderedStacks = nil, nil, nil
 	}
+	takeBagLoad(before, m, table)
 	return nil
+}
+
+// takeBagLoad takes the weight of the units that went from before's pack to
+// the bag off m's load, which counts them again when they come back to the
+// pack (leaveLocation). A load that cannot be worked out stays as it was read.
+func takeBagLoad(before mapload.PartyMember, m *mapload.PartyMember, table *mapload.Table) {
+	next := mapload.CloneParty([]mapload.PartyMember{*m})[0]
+	if err := mapload.UpdatePartyLoad(before, &next, table, true, false); err != nil {
+		return
+	}
+	if next.Carry != nil && len(next.Carry.ItemInstances) == 0 {
+		next.Carry.OrderedStacks = nil
+	}
+	*m = next
 }
 
 // shopView is the units of member i's own pack the shop shows, each in its

@@ -39,7 +39,7 @@ func secondTownSave(t *testing.T) []byte {
 }
 
 // withoutEngineDocument is the file as the second game's original reads
-// it: its records alone, without the engine document leaf.
+// it: its records alone, without a leaf of the engine.
 func withoutEngineDocument(t *testing.T, raw []byte) []byte {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)
@@ -48,9 +48,9 @@ func withoutEngineDocument(t *testing.T, raw []byte) []byte {
 	}
 	n := len(doc.State.ValueRecords)
 	doc.State.ValueRecords = slices.DeleteFunc(slices.Clone(doc.State.ValueRecords), func(r sav.CityStateRecordData) bool {
-		return strings.EqualFold(r.Path, sav.NativeFormPath)
+		return strings.HasPrefix(r.Path, "/CurrentState/Againrom")
 	})
-	if len(doc.State.ValueRecords) != n-1 {
+	if len(doc.State.ValueRecords) == n {
 		t.Fatal("the town file holds no engine document leaf")
 	}
 	bare, err := sav.EncodeDocumentData(doc)
@@ -112,8 +112,13 @@ func TestSecondTownSaveWritesTheSecondGameRecords(t *testing.T) {
 		tail.Locations[0].ID != 1 || tail.Locations[0].Kind != 2 || tail.Locations[1].ID != 10 || tail.Locations[1].Kind != 1 {
 		t.Fatalf("game %q tail %+v", doc.Game, tail)
 	}
-	if _, found, _ := doc.State.ReadLeaf(sav.NativeActionsPath); found {
-		t.Fatal("the second game's records carry the engine's action leaf")
+	// Beside its records the file holds its session and only the rows of a
+	// town that those records do not give back.
+	if _, found, err := sav.ReadNativeSession(doc.State); err != nil || !found {
+		t.Fatalf("the session leaf: %t, %v", found, err)
+	}
+	if a, err := readCurrentActions(&doc); err != nil || a == nil || a.Town == nil || a.Session != nil || a.Town.Won != nil || a.Town.Place != nil {
+		t.Fatalf("the actions leaf holds %+v, %v", a, err)
 	}
 	hero, err := secondTownHeroRecord(doc)
 	if err != nil {

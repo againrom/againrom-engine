@@ -223,6 +223,8 @@ type carrierTown struct {
 	// table is the definition table an original city LOAD reads the second
 	// game's kill-grade block through.
 	table *mapload.Table
+	// rows are a second-game town file's rows beside its records.
+	rows *currentTownRows
 	// won is the mod mission whose map the won mission of townWin played.
 	won *mod.Mission
 	// roster is the person roster of the won mission of townWin.
@@ -400,9 +402,12 @@ func worldCarrierSet() []worldCarrier {
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture: func(c carrierTown) error { c.s.knowledge = slices.Clone(c.t.knowledge); return nil },
 				townRestore: func(c carrierTown) error { c.t.knowledge = slices.Clone(c.s.knowledge); return nil },
-				townArchive: func(c carrierTown) error { c.t.knowledge = savedPlayerDiary(c.player, c.table); return nil },
-				townCarry:   carryTownKnowledge,
-				townWrite:   func(c carrierTown) error { return projectTownKnowledge(c.doc, c.s.knowledge) }}},
+				townArchive: func(c carrierTown) error {
+					c.t.knowledge = c.rows.diary(savedPlayerDiary(c.player, c.table), c.table)
+					return nil
+				},
+				townCarry: carryTownKnowledge,
+				townWrite: func(c carrierTown) error { return projectTownKnowledge(c.doc, c.s.knowledge) }}},
 		{home: "the campaign's trace flags, on the town between missions", stage: lateStage,
 			writer: func(c carrierSave) error { c.s.trace.write(c.doc); return nil },
 			town: map[carrierTownPoint]func(carrierTown) error{

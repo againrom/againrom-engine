@@ -149,14 +149,14 @@ func carriesModMark(saved []byte) bool {
 	return ok && err == nil
 }
 
-// savedModMark reads the mod mark of a save file of either game. A second-game
-// file holds it in its engine document, not in its own.
+// savedModMark reads the mod mark of a save file of either game, from the
+// document its LOAD reads.
 func savedModMark(saved []byte) (modMark, bool, error) {
-	saved, err := sav.EngineDocument(saved)
-	if err != nil || !sav.MayCarryNativeMods(saved) {
+	src, err := sav.LoadDocument(saved, townLeafValue)
+	if err != nil || !sav.MayCarryNativeMods(src.Saved) {
 		return modMark{}, false, err
 	}
-	doc, err := sav.DecodeDocumentData(saved)
+	doc, err := sav.DecodeDocumentData(src.Saved)
 	if err != nil {
 		return modMark{}, false, err
 	}

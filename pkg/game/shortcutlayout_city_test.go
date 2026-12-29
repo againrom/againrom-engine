@@ -34,6 +34,8 @@ func TestShortcutLayoutSecondCityProvenanceRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Without its session leaf the file is read by the engine's document.
+	patched = withoutTownLeaf(t, patched, sav.NativeSessionPath)
 	cold := &FrontEnd{InstallResources: f.InstallResources}
 	cold.Campaign = resolved(Campaign{}, nil)
 	if _, town, err := cold.RestoreOriginal(patched); err != nil || !town {

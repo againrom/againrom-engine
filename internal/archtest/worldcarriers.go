@@ -73,6 +73,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.carryTownKnowledge":                              {worldCarrierSet},
 	"againrom/pkg/game.projectTownKnowledge":                            {worldCarrierSet},
 	"againrom/pkg/game.savedPlayerDiary":                                {worldCarrierSet},
+	"againrom/pkg/game.currentTownRows.diary":                           {worldCarrierSet},
 	"againrom/pkg/game.loadedTokenReferenceMisses":                      {worldCarrierSet},
 	"againrom/pkg/game.matchCurrentBookSelection":                       {worldCarrierSet},
 	"againrom/pkg/game.matchCurrentOrderSpellAbsence":                   {worldCarrierSet},

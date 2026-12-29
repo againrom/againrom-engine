@@ -139,9 +139,13 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 			}
 		}
 	}
-	graph, err := captureCurrentCityTopology(doc, a, actors)
-	if err != nil {
-		return nil, nil, false, err
+	var graph *cityObjectTopology
+	// A town file states the city's objects only where the town held them.
+	if a.Town == nil || a.Inventory != nil {
+		var err error
+		if graph, err = captureCurrentCityTopology(doc, a, actors); err != nil {
+			return nil, nil, false, err
+		}
 	}
 	items := map[archiveIndex]sim.ItemStack{}
 	for _, row := range a.Ownership {

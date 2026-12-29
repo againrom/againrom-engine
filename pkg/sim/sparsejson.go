@@ -8,10 +8,10 @@ import (
 
 var jsonMarshaler = reflect.TypeFor[json.Marshaler]()
 
-// sparseJSON is v's JSON without the struct fields that hold their zero value
+// SparseJSON is v's JSON without the struct fields that hold their zero value
 // or an empty list, and without the zero tail of a fixed array: the decoder
-// gives each of them back. A kept body holds hundreds of zero fields.
-func sparseJSON(v any) ([]byte, error) {
+// gives each of them back. v is asked for no MarshalJSON of its own.
+func SparseJSON(v any) ([]byte, error) {
 	return appendSparseJSON(nil, reflect.ValueOf(v), true)
 }
 

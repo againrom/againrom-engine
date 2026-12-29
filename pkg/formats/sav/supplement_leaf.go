@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"slices"
+	"strings"
 )
 
 // Supplement leaves: Againrom state as registry dword arrays under
@@ -19,16 +20,23 @@ const (
 	NativeSessionPath = "/" + supplementDirectory + "/" + nativeSessionName
 	// NativeFormPath: the original loads a file with the leaf and drops it.
 	NativeFormPath = "/" + supplementDirectory + "/" + nativeFormName
+
+	// NativeActionsName and NativeModsName name these leaves in LoadSource.
+	NativeActionsName = nativeActionsName
+	NativeModsName    = nativeModsName
 )
 
 const (
 	supplementDirectory = "CurrentState"
-	nativeActionsName   = "AgainromActions"
-	nativeModsName      = "AgainromMods"
-	nativeRandomName    = "AgainromRng"
-	nativeSessionName   = "AgainromSeed"
-	nativeFormName      = "AgainromForm"
-	nativeRowsName      = "AgainromRows"
+	// supplementPrefix opens the name of every leaf of the engine, also of one
+	// a later build adds.
+	supplementPrefix  = "Againrom"
+	nativeActionsName = "AgainromActions"
+	nativeModsName    = "AgainromMods"
+	nativeRandomName  = "AgainromRng"
+	nativeSessionName = "AgainromSeed"
+	nativeFormName    = "AgainromForm"
+	nativeRowsName    = "AgainromRows"
 )
 
 type leafFraming uint8
@@ -171,6 +179,148 @@ func (d *supplementLeaf) remove(state *DocumentStateData) {
 		return
 	}
 	removeStateRecord(state, d.path)
+}
+
+// dropAgainromState removes every supplement leaf.
+func (s *DocumentStateData) dropAgainromState() {
+	for _, d := range supplementLeaves {
+		d.remove(s)
+	}
+}
+
+// unread are the leaves of s that do not read, by table order.
+func (s DocumentStateData) unread() []*supplementLeaf {
+	var out []*supplementLeaf
+	for _, d := range supplementLeaves {
+		if _, _, err := d.lookup(s); err != nil {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// holds reports that s has the leaf d, readable or not.
+func (s DocumentStateData) holds(d *supplementLeaf) bool {
+	_, present, err := s.ReadLeaf(d.path)
+	return present || err != nil
+}
+
+// settleTownLeaves takes the leaves no reader has a form for out of a profile's
+// town store, so that one of them refuses no file: a leaf of an unknown name,
+// and a known one that does not read. LoadDocument looks at them in the whole
+// store. An engine document that does not read stays and refuses, but where the
+// session leaf and every other leaf read.
+func settleTownLeaves(s *cityState) {
+	const directory = "/" + supplementDirectory + "/"
+	known := func(name string) bool {
+		return slices.ContainsFunc(supplementLeaves, func(d *supplementLeaf) bool { return d.name == name })
+	}
+	for path := range s.values {
+		if name, ok := strings.CutPrefix(path, directory); ok && strings.HasPrefix(name, supplementPrefix) && !known(name) {
+			delete(s.values, path)
+		}
+	}
+	state := parsedStateData(s)
+	unread := state.unread()
+	for _, d := range unread {
+		if d != nativeFormLeaf || len(unread) == 1 && state.holds(nativeSessionLeaf) {
+			for _, at := range StateLeafRecords(state.RootKind, state.DirectoryRecords, state.ValueRecords, d.path) {
+				delete(s.values, state.ValueRecords[at].Path)
+			}
+		}
+	}
+}
+
+// LoadSource is the document a LOAD reads.
+type LoadSource struct {
+	Saved []byte
+	// Unread are the leaves of a town file that do not read and that no engine
+	// document stands in for. Their fields come from the records.
+	Unread []UnreadLeaf
+}
+
+// UnreadLeaf is one leaf by its name and why it does not read.
+type UnreadLeaf struct {
+	Name string
+	Err  error
+}
+
+// LoadDocument is the one choice of what a LOAD reads. A town file of a profile
+// with the session leaf is read by its records and leaves where every leaf
+// reads; value is the game's reading of one leaf's payload. Every other file
+// is read by the engine document it carries, else by its records: a town file
+// then keeps the leaves that read, but a mod mark that does not read refuses.
+func LoadDocument(saved []byte, value func(doc DocumentData, leaf string) error) (LoadSource, error) {
+	if p, ok := ProfileOf(saved); !ok || p.form == nil {
+		return LoadSource{Saved: saved}, nil
+	}
+	doc, err := DecodeDocumentData(saved)
+	if err != nil {
+		engine, _, err := engineBehind(saved, err)
+		return LoadSource{Saved: engine}, err
+	}
+	engine := func(state DocumentStateData) (LoadSource, error) {
+		engine, err := engineOf(saved, state)
+		return LoadSource{Saved: engine}, err
+	}
+	if doc.World != nil {
+		return engine(doc.State)
+	}
+	state, err := townFileState(saved)
+	if err != nil {
+		return LoadSource{}, err
+	}
+	copied := state.holds(nativeFormLeaf)
+	if !state.holds(nativeSessionLeaf) {
+		if copied || !doc.State.CarriesAgainromState() {
+			return engine(state)
+		}
+		doc.State.dropAgainromState()
+		raw, err := EncodeDocumentData(doc)
+		return LoadSource{Saved: raw}, err
+	}
+	var out LoadSource
+	for _, d := range supplementLeaves {
+		if d == nativeFormLeaf {
+			continue
+		}
+		_, present, err := d.lookup(state)
+		framed := err == nil
+		if framed && present {
+			err = value(doc, d.name)
+		}
+		if err == nil {
+			continue
+		}
+		if copied {
+			return engine(state)
+		}
+		if d == nativeModsLeaf {
+			if framed {
+				// The LOAD reads the mark itself and refuses it in its words.
+				continue
+			}
+			return LoadSource{}, err
+		}
+		out.Unread = append(out.Unread, UnreadLeaf{Name: d.name, Err: err})
+		d.remove(&doc.State)
+	}
+	nativeFormLeaf.remove(&doc.State)
+	out.Saved, err = EncodeDocumentData(doc)
+	return out, err
+}
+
+// townFileState is the whole state store of a profile's town file.
+func townFileState(saved []byte) (DocumentStateData, error) {
+	f, err := Open(saved)
+	if err != nil {
+		return DocumentStateData{}, err
+	}
+	store, err := parseStateStore(f.Store, f.profile().readsMarked, -1, -1, func(*cityState) error { return nil })
+	if err != nil {
+		return DocumentStateData{}, err
+	}
+	return parsedStateData(store), nil
 }
 
 // placeSupplementLeaves inserts each present leaf the form carries where its

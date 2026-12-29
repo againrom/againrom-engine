@@ -64,7 +64,12 @@ func parseCityState(raw []byte) (*cityState, error) { return parseCityStateFor(r
 
 // parseCityStateFor reads a town store with the profile's shortcut width.
 func parseCityStateFor(raw []byte, p *Profile) (*cityState, error) {
-	return parseStateStore(raw, p.readsMarked, len(cityStateShape), -1, func(s *cityState) error { return validateCityStateFor(s, p) })
+	return parseStateStore(raw, p.readsMarked, len(cityStateShape), -1, func(s *cityState) error {
+		if p.form != nil {
+			settleTownLeaves(s)
+		}
+		return validateCityStateFor(s, p)
+	})
 }
 
 // The shape check participates in the retry without marked records.

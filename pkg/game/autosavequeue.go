@@ -164,7 +164,10 @@ func (f *FrontEnd) queueSave(save queuedSave, onMap bool, q *autosaveQueue, obse
 // from the front end the install tables, the campaign definition, the mission's
 // decoded map and dead-body art, the world-map registry and the font; every
 // other input is in the Snapshot. The tables and the decoded map do not change
-// after launch and mission entry.
+// after launch and mission entry. A town of the second game is also loaded from
+// the file being written (townFile.draft), into a session of its own. That
+// reads the archives, the body list and the starting weapon too, all resolved
+// at launch, and gets neither the running session nor a random stream.
 func (f *FrontEnd) detachedExporter(s Snapshot) (*FrontEnd, Snapshot) {
 	s, live := f.detachedMission(s)
 	return &FrontEnd{InstallResources: f.InstallResources, Presentation: f.detachedWorldMap(),

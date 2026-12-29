@@ -889,9 +889,7 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	out.Game = p.Game
 	out.Campaign = CityCampaignData{}
 	out.Marker, out.GlobalDWord = p.form.marker, p.form.global
-	for _, d := range supplementLeaves {
-		d.remove(&out.State)
-	}
+	out.State.dropAgainromState()
 	for i, r := range out.State.ValueRecords {
 		for _, path := range p.form.emptyArrays {
 			if r.Value.Kind == 6 && StateRecordIs(out.State.RootKind, out.State.DirectoryRecords, r.Path, path) {
@@ -1228,20 +1226,36 @@ func EngineDocumentWithProfileWidth(saved []byte) ([]byte, bool, error) {
 	}
 	doc, err := DecodeDocumentData(saved)
 	if err != nil {
-		if f, openErr := Open(saved); openErr == nil && f.carriesLeaf(nativeFormLeaf) {
-			return nil, false, fmt.Errorf("sav: the engine document leaf does not decode: %w", err)
-		}
-		return saved, false, nil
+		return engineBehind(saved, err)
 	}
-	engine, found, err := nativeFormLeaf.lookupPayload(doc.State)
+	engine, err := engineOf(saved, doc.State)
 	if err != nil {
 		return nil, false, err
 	}
+	return engine, doc.State.holds(nativeFormLeaf) && doc.WideArchive(), nil
+}
+
+// engineBehind is the answer for a profile's file that does not decode with
+// refused: the file itself, for a reader that takes what is left of it, but no
+// answer where an engine document lies in it.
+func engineBehind(saved []byte, refused error) ([]byte, bool, error) {
+	if f, err := Open(saved); err == nil && f.carriesLeaf(nativeFormLeaf) {
+		return nil, false, fmt.Errorf("sav: the engine document leaf does not decode: %w", refused)
+	}
+	return saved, false, nil
+}
+
+// engineOf is the engine document state carries, else saved itself.
+func engineOf(saved []byte, state DocumentStateData) ([]byte, error) {
+	engine, found, err := nativeFormLeaf.lookupPayload(state)
+	if err != nil {
+		return nil, err
+	}
 	if !found {
-		return saved, false, nil
+		return saved, nil
 	}
 	if p, ok := ProfileOf(engine); !ok || p != FirstGame {
-		return nil, false, fmt.Errorf("sav: the engine document leaf holds no Asg& document")
+		return nil, fmt.Errorf("sav: the engine document leaf holds no Asg& document")
 	}
-	return bytes.Clone(engine), doc.WideArchive(), nil
+	return bytes.Clone(engine), nil
 }
