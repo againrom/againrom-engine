@@ -179,7 +179,9 @@ func humanPacks(t *testing.T, raw []byte) map[uint32][]uint16 {
 // A LOAD of an original town file puts each carried piece where the file
 // holds it: the hero's pack goes to the campaign's bag, and each companion
 // keeps his own pack in its order. The SAVE after it writes each member's
-// pack in his own Human again.
+// pack in his own Human again. A town LOAD without the engine's own document
+// gives the hero and a companion each empty place of their packs and the item
+// at price -1 where they were, and one more SAVE writes the same rows.
 func TestSecondTownFileLoadKeepsEachCompanionsPack(t *testing.T) {
 	cold := coldIdentityTown(t, druidsTownFile())
 	if got := carriedIdentities(cold.Carried, cold.Table); !slices.Equal(got, []int{21, 22, 23}) {
@@ -206,6 +208,25 @@ func TestSecondTownFileLoadKeepsEachCompanionsPack(t *testing.T) {
 	saved := humanPacks(t, exportTown(t, cold))
 	if !slices.Equal(saved[22], []uint16{0xf72d, 0x812d}) || len(saved[23]) != 0 || !slices.Equal(saved[21], []uint16{0x812d, 0xf72d}) {
 		t.Fatalf("the SAVE writes packs %v, want each member's own", saved)
+	}
+
+	f, _, _, _ := abandonBaseTown(t, true)
+	secondBagPotionTable(f)
+	townLeafPacks(t, f)
+	raw := withoutTownLeaf(t, currentTownSave(t, f), sav.NativeFormPath)
+	again, _, _, _ := abandonBaseTown(t, true)
+	again.Campaign = f.Campaign
+	secondBagPotionTable(again)
+	if _, town, err := again.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("LOAD of the packs with empty places", town, err)
+	}
+	for i, want := range [][]string{{"-", "0e4d*1", "-", "2104*1", "-"}, {"0e4d*1", "-", "0e01*2", "1402*1", "-"}} {
+		if got := townLeafPlaces(again.Carried[i], again.Table); !slices.Equal(got, want) {
+			t.Errorf("the LOAD gives member %d the pack %v, want %v", i, got, want)
+		}
+	}
+	if a, b := townLeaf(t, raw, sav.NativeActionsPath), townLeaf(t, currentTownSave(t, again), sav.NativeActionsPath); !bytes.Equal(a, b) {
+		t.Errorf("one more SAVE writes the rows %.300q, want %.300q", b, a)
 	}
 }
 

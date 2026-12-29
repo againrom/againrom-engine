@@ -80,6 +80,10 @@ func townLeafFront(t *testing.T, mods string) *FrontEnd {
 func townLeafFill(t *testing.T, f *FrontEnd, app *ui.App) {
 	t.Helper()
 	secondShopActivate(t, f, app, "SHOP", "EXIT")
+	if !f.CampaignSession.addPartyIdentity(f.townInstall(), 22) {
+		t.Fatal("a new game's party takes no companion")
+	}
+	townLeafPacks(t, f)
 	hero, second := &f.Carried[0], f.Town.second
 	hero.Hero.Body += 3
 	hero.Hero.Mind += 2
@@ -117,6 +121,35 @@ func townLeafFill(t *testing.T, f *FrontEnd, app *ui.App) {
 	f.beginRandomSession(random.Session{Seed: 77, Shared: 3, Reseeds: 2})
 }
 
+// townLeafPacks gives the hero and his companion packs with empty places, and
+// among them an item at price -1, which a SAVE moves behind the hero's bag.
+func townLeafPacks(t *testing.T, f *FrontEnd) {
+	t.Helper()
+	unsaleable := sim.StackItem(sim.ItemInstance{Code: 0x0e4d, Price: -1}, 1)
+	potions := sim.StackItem(mapload.ItemInstanceFromCode(secondBagPotion.Code, f.Table), 2)
+	for member, stacks := range [][]sim.ItemStack{
+		{{}, unsaleable, {}, sim.StackItem(secondBagWeapon, 1), {}},
+		{unsaleable, {}, potions, sim.StackItem(secondBagArmour, 1), {}},
+	} {
+		if err := f.partyItems(f.Table).writeShopStacks(member, stacks, true); err != nil {
+			t.Fatalf("the pack of member %d: %v", member, err)
+		}
+	}
+}
+
+// townLeafPlaces is a member's pack by place, "-" for an empty one.
+func townLeafPlaces(p mapload.PartyMember, table *mapload.Table) []string {
+	out := []string{}
+	for _, s := range cityMemberStacks(p, table) {
+		if s.Code == 0 {
+			out = append(out, "-")
+			continue
+		}
+		out = append(out, fmt.Sprintf("%04x*%d", s.Code, s.Count))
+	}
+	return out
+}
+
 // townLeafState is the town's state by the names of its fields.
 func townLeafState(t *testing.T, f *FrontEnd) map[string]string {
 	t.Helper()
@@ -136,8 +169,20 @@ func townLeafState(t *testing.T, f *FrontEnd) map[string]string {
 	for _, p := range s.Party {
 		kept := p.Kept
 		p.Kept = nil
+		if p.Carry != nil {
+			// The flat fields are copies of Carry that the game does not read beside it.
+			p.CarriedItems, p.WornItems = mapload.MemberCarriedItems(p, f.Table), mapload.MemberItemEquipment(p, f.Table)
+			p.Carried = make([]uint16, len(p.CarriedItems))
+			for i, item := range p.CarriedItems {
+				p.Carried[i] = item.Code
+			}
+			for slot, item := range sim.Worn(&p.WornItems) {
+				p.Worn[slot] = item.Code
+			}
+		}
 		fields["member "+p.ID] = captureCurrentParty(0, p)
 		fields["kept "+p.ID] = kept
+		fields["pack "+p.ID] = townLeafPlaces(p, f.Table)
 	}
 	out := make(map[string]string, len(fields))
 	for name, v := range fields {

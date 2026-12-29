@@ -35,6 +35,8 @@ type currentTownRows struct {
 	// Diary is the kinds whose kill grade is not their whole Diary entry.
 	Diary []sim.SavedDiaryEntry `json:",omitempty"`
 	Kept  []currentTownKept     `json:",omitempty"`
+	// Empty is the packs whose empty places the records hold elsewhere.
+	Empty []currentTownEmpty `json:",omitempty"`
 	// Loose is a town that held no list of its objects. The rows name them for
 	// a LOAD without a mod whose item one of them is, which takes it away.
 	Loose bool `json:",omitempty"`
@@ -50,6 +52,12 @@ type currentTownPlace struct {
 type currentTownKept struct {
 	Member int
 	Actor  *mapload.KeptActor
+}
+
+// currentTownEmpty is the empty places of a member's pack, in their order.
+type currentTownEmpty struct {
+	Member int
+	Places []int
 }
 
 // bankWins are the missions the bank records as won.
@@ -210,16 +218,68 @@ func takeTownBag(doc *sav.DocumentData, a *currentActionData) error {
 		}
 		r := &doc.Objects[b.Object-1]
 		refs, _ := savedObjectRefs(r, "Inventory")
-		own := slices.DeleteFunc(slices.Clone(refs), func(ref archiveIndex) bool { return owned[ref] == 0 })
+		own := slices.DeleteFunc(slices.Clone(refs), func(ref archiveIndex) bool { return ref != 0 && owned[ref] == 0 })
 		if len(refs) == 0 {
 			continue
 		}
-		slices.SortStableFunc(own, func(x, y archiveIndex) int { return owned[x] - owned[y] })
+		own = a.Town.packOrder(int(b.ID), own, owned)
 		r.RefSlots, r.Counts = slices.Clone(r.RefSlots), slices.Clone(r.Counts)
 		mustSetRefs(r, "Inventory", own)
 		mustSetCount(r, "Inventory", uint32(len(own)))
 	}
 	return nil
+}
+
+// packOrder is own, the references of a member's pack in his record, in the
+// order he carried them: the items by their rows, owned, and each empty place,
+// a null reference (R2-ENGINE-207), where the record holds it. A SAVE moves an
+// item that no shop buys behind the bag and leaves the empty places
+// (secondUnsaleableLast); a row of t then names them.
+func (t *currentTownRows) packOrder(member int, own []archiveIndex, owned map[archiveIndex]int) []archiveIndex {
+	empty := emptyPlaces(own, func(ref archiveIndex) bool { return ref == 0 })
+	for _, row := range t.Empty {
+		if row.Member == member && len(row.Places) == len(empty) && row.fits(len(own)) {
+			empty = row.Places
+		}
+	}
+	items := slices.DeleteFunc(slices.Clone(own), func(ref archiveIndex) bool { return ref == 0 })
+	slices.SortStableFunc(items, func(x, y archiveIndex) int { return owned[x] - owned[y] })
+	out := make([]archiveIndex, len(own))
+	for i := range out {
+		if len(empty) != 0 && empty[0] == i {
+			empty = empty[1:]
+			continue
+		}
+		out[i], items = items[0], items[1:]
+	}
+	return out
+}
+
+// fits reports that the places rise and lie in a pack of n.
+func (e currentTownEmpty) fits(n int) bool {
+	last := -1
+	for _, at := range e.Places {
+		if at <= last || at >= n {
+			return false
+		}
+		last = at
+	}
+	return true
+}
+
+func emptyPlaces[T any](pack []T, empty func(T) bool) []int {
+	var out []int
+	for i, v := range pack {
+		if empty(v) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// memberEmptyPlaces is the empty places of the pack a town SAVE writes for p.
+func memberEmptyPlaces(p mapload.PartyMember, table *mapload.Table) []int {
+	return emptyPlaces(cityMemberStacks(p, table), func(s sim.ItemStack) bool { return s.Code == 0 })
 }
 
 // townFile is a town file on the way to its leaves: SAVE writes it once for
@@ -294,7 +354,8 @@ func (w *townFile) stateTown(f *FrontEnd, written []byte) error {
 	return writeTownRows(&w.file, &w.actions)
 }
 
-// keepActors writes the rows of what the members keep of the last mission.
+// keepActors writes the rows of what the members keep of the last mission, and
+// of the empty places of a pack that the records do not give back.
 func (w *townFile) keepActors(f *FrontEnd, written []byte) error {
 	_, loaded, _, err := w.draft(f, written)
 	if err != nil {
@@ -308,8 +369,12 @@ func (w *townFile) keepActors(f *FrontEnd, written []byte) error {
 		if !sameKeptActor(p.Kept, loaded.Carried[i].Kept) {
 			t.Kept = append(t.Kept, currentTownKept{Member: i, Actor: p.Kept})
 		}
+		places := memberEmptyPlaces(p, f.Table)
+		if !slices.Equal(places, memberEmptyPlaces(currentCityMember(loaded.Carried[i], f.Table), f.Table)) {
+			t.Empty = append(t.Empty, currentTownEmpty{Member: i, Places: places})
+		}
 	}
-	if len(t.Kept) == 0 {
+	if len(t.Kept) == 0 && len(t.Empty) == 0 {
 		return nil
 	}
 	return writeTownRows(&w.file, &w.actions)
