@@ -3,6 +3,7 @@ package mod
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -174,6 +175,8 @@ const (
 	RefusedRequirementVersion
 	// RefusedCycle: the mods require or load after each other in a cycle.
 	RefusedCycle
+	// RefusedManifest: the mod's manifest was not read, so it has no id.
+	RefusedManifest
 )
 
 // Refusal is one reason Order refuses a mod set, as data: the mod it stands on
@@ -298,19 +301,35 @@ func WithRequired(m Entry, dir string, on func(id string) bool) ([]Entry, error)
 // group by id, except that a mod always follows the mods it requires and the
 // enabled mods it names in load-after. It checks every mod by id: Fit, then
 // each conflict, then each requirement; a cycle comes last, and its mods
-// follow the others by group and id. Every refusal names the mods involved,
-// and the set loads only when there is none.
+// follow the others by group and id. An entry whose manifest was not read, so
+// it has no id, is refused by name and left out of the order. Every refusal
+// names the mods involved, and the set loads only when there is none.
 func Order(mods []Entry, base string) Ordering {
 	byID := map[string]Entry{}
+	var unread []Entry
 	for _, m := range mods {
+		if m.Manifest.ID == "" {
+			unread = append(unread, m)
+			continue
+		}
 		byID[m.Manifest.ID] = m
+	}
+	sort.SliceStable(unread, func(i, j int) bool {
+		if unread[i].Folder != unread[j].Folder {
+			return unread[i].Folder < unread[j].Folder
+		}
+		return unread[i].Dir < unread[j].Dir
+	})
+	var refused []Refusal
+	for _, m := range unread {
+		folder, why := UnreadRefusal(m)
+		refused = append(refused, Refusal{Kind: RefusedManifest, Mod: folder, err: why})
 	}
 	ids := make([]string, 0, len(byID))
 	for id := range byID {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	var refused []Refusal
 	after := map[string][]string{}
 	for _, id := range ids {
 		m := byID[id].Manifest
@@ -361,8 +380,8 @@ func Order(mods []Entry, base string) Ordering {
 	cycle := false
 	out := make([]Entry, 0, len(ids))
 	for len(out) < len(ids) {
-		best := ""
-		for _, id := range ids {
+		best := -1
+		for i, id := range ids {
 			if placed[id] {
 				continue
 			}
@@ -376,26 +395,47 @@ func Order(mods []Entry, base string) Ordering {
 			if !ready {
 				continue
 			}
-			if best == "" || group(id) < group(best) || group(id) == group(best) && id < best {
-				best = id
+			if best < 0 || group(id) < group(ids[best]) || group(id) == group(ids[best]) && id < ids[best] {
+				best = i
 			}
 		}
-		if best == "" {
+		if best < 0 {
 			var left []string
 			for _, id := range ids {
 				if !placed[id] {
 					left = append(left, id)
 				}
 			}
+			if len(left) == 0 {
+				break
+			}
 			refused = append(refused, Refusal{Kind: RefusedCycle, Mod: left[0], Cycle: left,
 				err: Refuse("editor.mod.why.ord.cycle", fmt.Errorf("mods %s require or load after each other in a cycle", strings.Join(left, ", ")), strings.Join(left, ", "))})
 			cycle = true
 			continue
 		}
-		placed[best] = true
-		out = append(out, byID[best])
+		id := ids[best]
+		placed[id] = true
+		out = append(out, byID[id])
 	}
 	return Ordering{Mods: out, Refusals: refused}
+}
+
+// UnreadRefusal is the refusal of entry e whose manifest was not read: its
+// folder and the mod.toml it could not use, in the words Resolve wraps an
+// unread manifest in.
+func UnreadRefusal(e Entry) (string, *WordRefusal) {
+	folder := e.Folder
+	if folder == "" && e.Dir != "" {
+		folder = filepath.Base(e.Dir)
+	}
+	path := filepath.Join(e.Dir, ManifestName)
+	cause := e.Err
+	if cause == nil {
+		cause = errors.New("the manifest was not read")
+	}
+	why, _ := refuseIn("editor.mod.wrap.modfile", fmt.Errorf("mod %q: %s: %v", folder, path, cause), cause, folder, path).(*WordRefusal)
+	return folder, why
 }
 
 func containsString(list []string, s string) bool {

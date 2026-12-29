@@ -1,11 +1,13 @@
 package mod
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func entry(id, version string, mut func(*Manifest)) Entry {
@@ -165,6 +167,125 @@ func TestFitIsTheModsOwnRefusalsOnTheBase(t *testing.T) {
 	got := Fit(alone, "rom2-en")
 	if len(got) != 1 || got[0].Kind != RefusedBase || got[0].Mod != "a" || got[0].Error() != texts(Order([]Entry{{Manifest: alone}}, "rom2-en").Refusals)[0] {
 		t.Fatalf("a first-game mod on rom2-en: %v", got)
+	}
+}
+
+// boundedOrder is Order run in a goroutine, so a list it never returns from
+// fails the test in a few seconds instead of eating memory without end.
+func boundedOrder(what string, mods []Entry, base string) Ordering {
+	done := make(chan Ordering, 1)
+	go func() { done <- Order(mods, base) }()
+	select {
+	case o := <-done:
+		return o
+	case <-time.After(5 * time.Second):
+		panic(what + ": Order did not return in 5s")
+	}
+}
+
+// A mod whose manifest was not read has no id: Order refuses it by its folder,
+// its mod.toml and what is wrong, leaves it out of the load order and returns,
+// also beside a good mod and with a ring of requires.
+func TestOrderRefusesUnreadManifestsAndEnds(t *testing.T) {
+	root := t.TempDir()
+	emptyDir := filepath.Join(root, "empty-folder")
+	if err := os.MkdirAll(emptyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	foreignDir := filepath.Join(root, "foreign-folder")
+	if err := os.MkdirAll(foreignDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(foreignDir, "notes.txt"), []byte("not a mod"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	brokenDir := filepath.Join(root, "broken")
+	writeTree(t, brokenDir, map[string]string{ManifestName: "id = \"broken\"\ntitle = \"Broken\"\nversion = \"1\"\nunknown = 1\n"})
+	emptyTomlDir := filepath.Join(root, "empty-toml")
+	writeTree(t, emptyTomlDir, map[string]string{ManifestName: ""})
+	removedDir := filepath.Join(root, "removed")
+	writeTree(t, removedDir, map[string]string{ManifestName: good("removed")})
+	if err := os.Remove(filepath.Join(removedDir, ManifestName)); err != nil {
+		t.Fatal(err)
+	}
+	goodDir := filepath.Join(root, "good")
+	writeTree(t, goodDir, map[string]string{ManifestName: good("good")})
+
+	cases := []struct {
+		name   string
+		entry  Entry
+		folder string
+		want   string
+	}{
+		{"empty folder", Load(emptyDir), "empty-folder", "file does not exist"},
+		{"foreign file only", Load(foreignDir), "foreign-folder", "file does not exist"},
+		{"broken mod.toml", Load(brokenDir), "broken", "not a mod.toml key"},
+		{"empty mod.toml", Load(emptyTomlDir), "empty-toml", "id is missing"},
+		{"removed mod.toml", Load(removedDir), "removed", "file does not exist"},
+		{"zero entry", Entry{}, "", "the manifest was not read"},
+	}
+	for _, c := range cases {
+		if c.entry.Manifest.ID != "" {
+			t.Fatalf("%s: the entry was read as mod %q", c.name, c.entry.Manifest.ID)
+		}
+		o := boundedOrder(c.name, []Entry{c.entry}, "rom1-en")
+		if len(o.Mods) != 0 {
+			t.Errorf("%s: the unread entry stayed in the order: %v", c.name, ids(o.Mods))
+		}
+		if len(o.Refusals) != 1 || o.Refusals[0].Kind != RefusedManifest {
+			t.Fatalf("%s: refusals %+v", c.name, o.Refusals)
+		}
+		r := o.Refusals[0]
+		if r.Mod != c.folder {
+			t.Errorf("%s: refusal names mod %q, want %q", c.name, r.Mod, c.folder)
+		}
+		for _, part := range []string{c.folder, ManifestName, c.want} {
+			if part != "" && !strings.Contains(r.Error(), part) {
+				t.Errorf("%s: refusal %q does not name %q", c.name, r.Error(), part)
+			}
+		}
+	}
+
+	goodEntry := Load(goodDir)
+	if goodEntry.Err != nil || goodEntry.Manifest.ID != "good" {
+		t.Fatalf("the good mod did not load: %+v", goodEntry)
+	}
+	o := boundedOrder("two unread with a good mod", []Entry{Load(emptyDir), Load(brokenDir), goodEntry}, "rom1-en")
+	if got := ids(o.Mods); !reflect.DeepEqual(got, []string{"good"}) {
+		t.Fatalf("order beside unread mods: %v", got)
+	}
+	if len(o.Refusals) != 2 {
+		t.Fatalf("refusals beside a good mod: %+v", o.Refusals)
+	}
+	named := map[string]bool{}
+	for _, r := range o.Refusals {
+		if r.Kind != RefusedManifest || !strings.Contains(r.Error(), ManifestName) {
+			t.Errorf("refusal %+v", r)
+		}
+		named[r.Mod] = true
+	}
+	if !named["empty-folder"] || !named["broken"] {
+		t.Errorf("the unread mods are named %v", named)
+	}
+
+	withErr := entry("with-err", "1", nil)
+	withErr.Err = errors.New("a kind file that does not read")
+	o = boundedOrder("an entry with an id and an error", []Entry{withErr, goodEntry}, "rom1-en")
+	if len(o.Refusals) != 0 || !reflect.DeepEqual(ids(o.Mods), []string{"good", "with-err"}) {
+		t.Fatalf("an entry with an id and an error: %v, refusals %+v", ids(o.Mods), o.Refusals)
+	}
+
+	ring := []Entry{
+		entry("ring-a", "1", func(m *Manifest) { m.Requires = []string{"ring-b"} }),
+		entry("ring-b", "1", func(m *Manifest) { m.Requires = []string{"ring-a"} }),
+	}
+	o = boundedOrder("a ring of requires", ring, "rom1-en")
+	if len(o.Refusals) != 1 || o.Refusals[0].Kind != RefusedCycle ||
+		!strings.Contains(o.Refusals[0].Error(), "ring-a, ring-b require or load after each other in a cycle") {
+		t.Fatalf("ring refusals %+v", o.Refusals)
+	}
+	if len(o.Mods) != 2 {
+		t.Fatalf("ring order %v", ids(o.Mods))
 	}
 }
 

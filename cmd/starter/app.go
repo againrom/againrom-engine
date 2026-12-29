@@ -839,6 +839,8 @@ func (a *app) refusalText(id string, r mod.Refusal, unusable []string) string {
 			}
 		}
 		return a.t(cRefusedCycle, strings.Join(others, ", "))
+	case mod.RefusedManifest:
+		return a.t(cRefusedManifest, r.Error())
 	}
 	return a.t(cRefusedUnreadable, r.Requirement)
 }

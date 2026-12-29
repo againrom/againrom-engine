@@ -504,7 +504,8 @@ func Resolve(modsDir string, ids []string, at ...string) ([]Entry, error) {
 		}
 		e := Load(dir)
 		if e.Err != nil {
-			return nil, refuseIn("editor.mod.wrap.modfile", fmt.Errorf("mod %q: %s: %v", id, filepath.Join(dir, ManifestName), e.Err), e.Err, id, filepath.Join(dir, ManifestName))
+			_, why := UnreadRefusal(e)
+			return nil, why
 		}
 		out = append(out, e)
 	}

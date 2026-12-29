@@ -151,6 +151,109 @@ func TestModSpeakerWriteReadAndResolve(t *testing.T) {
 	if label, _ := cold.inspector.speakerLabel(firstHeroRoles, id); label != "Lady" {
 		t.Fatalf("name %q", label)
 	}
+	// An unsaved edit stays when mod.toml is broken or removed under the open
+	// mod, the next edit names the file, and the repaired file lets it pass.
+	t.Run("mod.toml broken and removed", func(t *testing.T) {
+		_, s, dir := modSpeakerEditor(t)
+		pngFile := filepath.Join(t.TempDir(), "face.png")
+		speakerPNG(t, pngFile, color.RGBA{R: 10, G: 200, B: 30, A: 255})
+		bounded := func(what string, call func() (int64, error)) (int64, error) {
+			type answer struct {
+				id  int64
+				err error
+			}
+			done := make(chan answer, 1)
+			go func() {
+				id, err := call()
+				done <- answer{id, err}
+			}()
+			select {
+			case a := <-done:
+				return a.id, a.err
+			case <-time.After(5 * time.Second):
+				panic(what + " did not return in 5s")
+			}
+		}
+		lady, err := bounded("the first speaker", func() (int64, error) { return s.AddSpeaker(speakerLady, "Lady", pngFile) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !s.Dirty() {
+			t.Fatal("the unsaved speaker left the document clean")
+		}
+		manifest := filepath.Join(dir, mod.ManifestName)
+		goodManifest, err := os.ReadFile(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		draft, open := workspaceBytes(s.workspace), s.inspector.mod
+		keep := func(what string) {
+			t.Helper()
+			if !bytes.Equal(workspaceBytes(s.workspace), draft) {
+				t.Errorf("%s: the unsaved edit changed", what)
+			}
+			if !s.Dirty() {
+				t.Errorf("%s: the document is no longer dirty", what)
+			}
+			if !s.CanUndo() {
+				t.Errorf("%s: the undo step is gone", what)
+			}
+			if s.inspector.mod != open || s.inspector.mod.dir != dir {
+				t.Errorf("%s: the open mod changed", what)
+			}
+			if got, miss := s.UnitSpeaker(speakerLady); got != lady || miss.Cause != ui.SpeakerShown {
+				t.Errorf("%s: the unsaved speaker answers %d %+v", what, got, miss)
+			}
+		}
+		if err := os.WriteFile(manifest, []byte("id = \n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bounded("the edit on a broken mod.toml", func() (int64, error) { return s.AddSpeaker(1, "Fighter", pngFile) }); err == nil || !strings.Contains(err.Error(), mod.ManifestName) {
+			t.Fatalf("a broken mod.toml answered %v", err)
+		}
+		keep("a broken mod.toml")
+		if _, err := bounded("undo on a broken mod.toml", func() (int64, error) {
+			_, err := s.Undo()
+			return 0, err
+		}); err == nil || !strings.Contains(err.Error(), mod.ManifestName) {
+			t.Fatalf("undo on a broken mod.toml answered %v", err)
+		}
+		keep("undo on a broken mod.toml")
+		if err := os.Remove(manifest); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bounded("the edit on a removed mod.toml", func() (int64, error) { return s.AddSpeaker(1, "Fighter", pngFile) }); err == nil || !strings.Contains(err.Error(), mod.ManifestName) {
+			t.Fatalf("a removed mod.toml answered %v", err)
+		}
+		keep("a removed mod.toml")
+		otherID := strings.Replace(string(goodManifest), `id = "ambush"`, `id = "other-mod"`, 1)
+		if otherID == string(goodManifest) {
+			t.Fatal("the fixture manifest has no ambush id")
+		}
+		if err := os.WriteFile(manifest, []byte(otherID), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bounded("the edit on a mod.toml of another id", func() (int64, error) { return s.AddSpeaker(1, "Fighter", pngFile) }); err == nil || !strings.Contains(err.Error(), mod.ManifestName) {
+			t.Fatalf("a mod.toml of another id answered %v", err)
+		}
+		keep("a mod.toml of another id")
+		if err := os.WriteFile(manifest, goodManifest, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		second, err := bounded("the edit after the repair", func() (int64, error) { return s.AddSpeaker(1, "Fighter", pngFile) })
+		if err != nil {
+			t.Fatalf("the repaired mod.toml answered %v", err)
+		}
+		if second == 0 || second == lady {
+			t.Fatalf("the repaired mod took record %d beside %d", second, lady)
+		}
+		if bytes.Equal(workspaceBytes(s.workspace), draft) {
+			t.Fatal("the edit after the repair changed nothing")
+		}
+		if got, miss := s.UnitSpeaker(speakerLady); got != lady || miss.Cause != ui.SpeakerShown {
+			t.Fatalf("the first speaker answers %d %+v", got, miss)
+		}
+	})
 }
 
 // modSpeakerProject is modSpeakerEditor with the workspace made as an editor

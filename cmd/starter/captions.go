@@ -39,6 +39,7 @@ const (
 	cRefusedUnreadable  captionID = "refused-unreadable"
 	cRefusedCycle       captionID = "refused-cycle"
 	cRefusedUnusable    captionID = "refused-unusable"
+	cRefusedManifest    captionID = "refused-manifest"
 
 	cSound                  captionID = "sound"
 	cVolume                 captionID = "volume"
@@ -310,6 +311,7 @@ var captionRows = []captionRow{
 	row(cRefusedUnreadable, "cannot check the requirement %q", "не удалось проверить требование %q", ""),
 	row(cRefusedUnusable, "needs %s, which cannot be used", "нужен %s, он непригоден", ""),
 	row(cRefusedCycle, "in a load order cycle with %s", "в цикле порядка загрузки с %s", ""),
+	row(cRefusedManifest, "mod.toml cannot be read: %s", "mod.toml не читается: %s", ""),
 
 	row(cSound, "Sound", "Звук", ""),
 	row(cVolume, "Volume 0-100", "Громкость 0-100", "dialogs.txt: Music volume"),

@@ -332,7 +332,12 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 	if x.archives != nil {
 		root = x.archives.Root
 	}
-	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files), w); issue != nil {
+	entry := mod.Load(next.dir)
+	if entry.Err != nil {
+		_, why := mod.UnreadRefusal(entry)
+		return errors.New(x.contextError(why))
+	}
+	if issue := x.openModContext(&next, entry, root, projectView(next.files, files), w); issue != nil {
 		if w == nil || s.workspace == nil || slices.Equal(w.Package.Manifest.Requires, s.workspace.Package.Manifest.Requires) {
 			return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), x.contextError(issue))
 		}
