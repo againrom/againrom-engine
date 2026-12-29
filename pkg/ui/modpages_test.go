@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,11 +15,14 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"againrom/pkg/formats/textinput"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
 	"againrom/pkg/render/frame"
+	"againrom/pkg/render/text"
 	"againrom/pkg/video"
+	"againrom/pkg/words"
 )
 
 func TestScriptAndFileShareRowsAndHits(t *testing.T) {
@@ -107,6 +111,11 @@ func pressHandSetRows(t *testing.T, base, lang string, size image.Point) {
 	a, v, _ := atOnMap(t)
 	a.Layout(size.X, size.Y)
 	a.flow.menuFont = gameMenuTestFont()
+	if lang == "ru" {
+		a.flow.words.Engine = words.For("russian")
+		a.flow.menuFont.Selector = text.SelectorConverting
+		a.flow.encodeMenuKey = func(r rune) (byte, bool) { return textinput.EncodeRune(r, text.SelectorConverting) }
+	}
 	v.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) {
 		return 5, modui.Snapshot{Hero: rules.Unit{ID: 1, HP: 5, MaxHP: 5}, HasHero: true}
 	})
@@ -129,12 +138,17 @@ func pressHandSetRows(t *testing.T, base, lang string, size image.Point) {
 	f.openModScreen(0, ScreenMap, 1)
 	// Every button that answers is pressed once, scrolling one line at a time.
 	labels := map[string]bool{}
+	captions := map[string]bool{}
 	seen := map[string]bool{}
 	for top := 0; top <= a.modMaxTop(); top++ {
 		f.modUI.top = top
 		page := f.modPage()
 		a.settingsPicture(page)
 		for _, c := range page.layout(a).controls {
+			if c.kind == settingsValue {
+				// A value is encoded when drawn.
+				captions[f.menuDisplayText(c.label)] = true
+			}
 			if c.kind != settingsPush || c.label == f.menuWord("menu.mod_close") {
 				continue
 			}
@@ -160,6 +174,11 @@ func pressHandSetRows(t *testing.T, base, lang string, size image.Point) {
 	for _, want := range []string{"record1", "record2", "clear2", "take2", "next2", "swap1"} {
 		if !slices.Contains(pressed, want) {
 			t.Fatal(lang, "no press reached", want, pressed, labels)
+		}
+	}
+	for _, n := range []string{" I", " II"} {
+		if want := f.menuWord("mods.set.name") + n; !captions[want] {
+			t.Fatalf("%s: no set caption %q as drawn in %q", lang, want, slices.Collect(maps.Keys(captions)))
 		}
 	}
 	if slices.Contains(pressed, "take1") || slices.Contains(pressed, "clear1") {

@@ -122,6 +122,12 @@ const settingsBarInset = 10
 
 // settingsControl is one control; its kind picks how it draws, what a press
 // does and which keys it takes.
+//
+// Its texts are in one of two forms, by kind. A heading and a value take label
+// and value as raw UTF-8 and encode them when drawn, as modMeasure and
+// fitModText take them; every other kind draws its texts as they are, so they
+// are built with menuText or menuWord. literal is no part of this: it only
+// turns off the accelerator mark.
 type settingsControl struct {
 	progress                     *modui.Row
 	tabHints                     []string

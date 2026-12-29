@@ -30,6 +30,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] F2 now explains why you cannot save during a conversation, behind a mission result, in a shop or inn, or on the world map.
 - [BASE] In town, drinking a potion of Body, Reaction, Mind or Spirit now raises that attribute permanently, up to its limit.
 - [BASE] A key that changes the game speed or another setting, and a volume slider, no longer stop the game for a moment. Before, each step waited until the settings file was on the disk.
+- [BASE] On a Russian install, the captions of the weapon sets show their words instead of question marks.
 
 ### For map makers and modders
 

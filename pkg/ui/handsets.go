@@ -30,7 +30,7 @@ const (
 func (a *App) kitWidth() int {
 	button := 0
 	for _, id := range []string{"mods.set.record", "mods.set.clear", "mods.set.take", "mods.set.held"} {
-		button = max(button, a.modMeasure(a.flow.menuWord(id))+24)
+		button = max(button, a.modMeasure(a.flow.word(id))+24)
 	}
 	return 2*(2*kitArrowWidth+itemCellSize+rowGap) + button
 }
@@ -67,7 +67,7 @@ func (a *App) kitControls(set int, r image.Rectangle) []settingsControl {
 	if !ok {
 		return nil
 	}
-	name := f.menuWord("mods.set.name") + " " + []string{"I", "II"}[set-1]
+	name := f.word("mods.set.name") + " " + []string{"I", "II"}[set-1]
 	heading := image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+a.modLineHeight())
 	out := []settingsControl{{kind: settingsValue, rect: heading, label: name, labelAt: image.Pt(r.Min.X+modIndent, r.Min.Y)}}
 	push := func(label string, at image.Rectangle, do func()) {
