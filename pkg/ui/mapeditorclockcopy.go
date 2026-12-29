@@ -42,7 +42,9 @@ func (e *MapEditor) SetClock(now func() time.Time) { e.saveClock = now }
 
 // Guarded is the editor's frame loop: a panic in it writes the recovery copy
 // and ends the run with its report.
-func (e *MapEditor) Guarded() ebiten.Game { return &frameGuard{game: e, rescue: e.rescueWork} }
+func (e *MapEditor) Guarded() ebiten.Game { return e.frameGuard() }
+
+func (e *MapEditor) frameGuard() *frameGuard { return &frameGuard{game: e, rescue: e.rescueWork} }
 
 // recoveryEdits is the edits that copy the unsaved work, and whether there is
 // any.

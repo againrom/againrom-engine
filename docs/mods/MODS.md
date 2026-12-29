@@ -6510,12 +6510,13 @@ and, for a mod's map, `-mod <folder>` as usual.
 | `-map <map> -check` | prints every record of the map and the findings |
 | `-map <map> -select <Kind>:<n> -check` | also prints the chosen record's details |
 | `-map <map> -snapshot <file>.png` | draws the editor to a picture |
+| `-mcp stdio -windowless` | runs the [map tools](MAPEDIT-MCP.md#without-a-window) until the client closes input |
 
 `-select` takes the kind and number a `-check` line starts with: `Unit #3` is
 `Unit:3`. Added to `-snapshot`, it selects that record and shows its window;
 `-triggers` shows the trigger list, and `-size 1280x800` sets the picture's
 size. `-snapshot` never writes over a file that exists. The typed map tools
-(`-mcp`) need the window.
+open the editor window unless `-mcp stdio` is paired with `-windowless`.
 
 The Traps and spells palette and tree branch list traps, unit spells and casting
 structures. Each has a named mark on the map. A trap joins its trigger cell to
@@ -7231,8 +7232,9 @@ holds, a folder that is gone, the installed game's folder) goes whole into a rec
 under the editor's maps folder, `recovery/<date>-<time>-<number>/<mod id>`, a mod
 folder that opens like any other. The message names it and the work still counts
 as unsaved. The right end of the top bar always shows the state: saved with its
-time and files, unsaved changes, or not saved. If the editor stops on an error
-of its own, it writes the same recovery copy first. The source-preserving manifest writer retains
+time and files, unsaved changes, or not saved. In both games, if the editor
+stops on an error of its own, it writes the same recovery copy first.
+The source-preserving manifest writer retains
 comments, order, unedited fields and an existing `entry`. New packages and base
 dumps need no entry script.
 

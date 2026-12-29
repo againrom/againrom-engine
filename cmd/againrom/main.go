@@ -265,6 +265,9 @@ func openCrashReport(args []string, stderr io.Writer) *crashreport.Report {
 	userConfigDir, _ := os.UserConfigDir()
 	paths, name := o.profileLaunch(), "game"
 	if o.editor {
+		if launchset.RequestsFlag(o.editorArgs, "windowless") {
+			return nil
+		}
 		paths, name = game.ProfileLaunch{}, "map editor"
 	}
 	profile, folder, err := paths.CrashFolder(executable, userConfigDir)

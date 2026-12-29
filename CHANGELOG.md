@@ -58,6 +58,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Documents page now lists maps it could not check for uses of a register or entry.
 - [BASE] Removing a record or tavern talk keeps pictures and sounds that other records or dialogues still use.
 - [BASE] A folder can now show the current pages of Valuable Documents or a register in the same mod or a required mod.
+- [BASE] Map makers can use the MCP tools without opening the editor window.
 
 ## 0.183.0
 

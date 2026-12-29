@@ -27,7 +27,7 @@ func TestEditorStartsEmptyOrOnThePathItIsGiven(t *testing.T) {
 	desktop.setIcon = func([]image.Image) {}
 	start := func(args ...string) (shown *ui.MapEditor) {
 		desktop.run = func(e *ui.MapEditor) error { shown = e; return nil }
-		if err := runAs(self, args, io.Discard); err != nil {
+		if err := runAs(self, args, io.Discard, io.Discard); err != nil {
 			t.Fatal(err)
 		}
 		return shown
@@ -49,7 +49,7 @@ func TestEditorStartsEmptyOrOnThePathItIsGiven(t *testing.T) {
 			t.Fatalf("%s: the mod is not open: %q", path, e.RecentListLines())
 		}
 	}
-	if err := runAs(self, []string{"-map", writeFile(t, filepath.Join(base, "old.map"), "no map")}, io.Discard); err == nil {
+	if err := runAs(self, []string{"-map", writeFile(t, filepath.Join(base, "old.map"), "no map")}, io.Discard, io.Discard); err == nil {
 		t.Fatal("a file of another ending is not read as a map")
 	}
 	if e := start(); e.RecentListOpen() || len(e.PopupLines()) != 0 || e.Document() != nil {

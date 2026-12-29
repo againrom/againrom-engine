@@ -63,6 +63,9 @@ func TestModeSwitchKeepsTheMapAndTheModPage(t *testing.T) {
 	if !e.modMode() || e.toolbarRect().Dy() != 0 {
 		t.Fatalf("the switch left the Map mode, toolbar %v", e.toolbarRect())
 	}
+	if pic, note, err := e.HeadlessFrame(); err != nil || note != "actual chrome; Mod mode" || pic.Bounds().Size() != e.window {
+		t.Fatalf("Mod mode frame over an open map: %q, %v", note, err)
+	}
 	if pop, _ := e.PopupRect(); pop != e.mapArea() {
 		t.Fatalf("the mod stands at %v of the work area %v", pop, e.mapArea())
 	}

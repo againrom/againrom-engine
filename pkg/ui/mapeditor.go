@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"io"
 	"math"
 	"runtime/debug"
 	"strings"
@@ -1169,7 +1170,9 @@ func (e *MapEditor) updateFrame() error {
 		canvas.PanLeft, canvas.PanRight, canvas.PanUp, canvas.PanDown = false, false, false, false
 	}
 	e.Pointer(canvas, time.Now())
-	e.windowCursor()
+	if e.nativeInput == nil {
+		e.windowCursor()
+	}
 	return nil
 }
 
@@ -1626,13 +1629,61 @@ func (e *MapEditor) Run() error {
 	return runWindow(g)
 }
 
-// frameGuard is the one frame loop's recover: a panic in the editor's Update,
-// Draw or Layout becomes the error RunGame returns, with its message and
-// stack, so the program's failure report shows it and the exit code is not 0.
-// A panic in Draw cannot return, so the next Update returns it.
-//
-// rescue, when set, writes a recovery copy of the unsaved work after a panic
-// and answers where it lies or why it was not written, for the report.
+// RunWindowless drives the editor until the stdio server sends its last reply.
+func (e *MapEditor) RunWindowless(w, h int, diagnostic io.Writer) (err error) {
+	q := e.mcp.queue
+	if q == nil {
+		return fmt.Errorf("windowless editor needs MCP stdio")
+	}
+	guard := e.frameGuard()
+	previous := e.nativeInput
+	defer func() {
+		e.nativeInput = previous
+		guard.catch(recover())
+		if guard.failure != nil {
+			err = guard.failure
+		}
+	}()
+	up := func(ebiten.Key) bool { return false }
+	e.nativeInput = func() editorNativeInput {
+		return editorNativeInput{pressed: up, justPressed: up, canvas: Input{Unfocused: true}}
+	}
+	read := func() (image.Image, error) {
+		pic, _, err := e.HeadlessFrame()
+		return pic, err
+	}
+	for {
+		e.Layout(w, h)
+		if err := e.Update(); err != nil {
+			if err == ebiten.Termination {
+				return nil
+			}
+			return err
+		}
+		e.CompleteMCPFrame(read)
+		if e.mcp.call != nil {
+			continue
+		}
+		if q.Disconnected() || q.Closed() {
+			line := e.rescueWork()
+			if e.windowDraft() {
+				line += e.plainWord("editor.rescue.draft")
+			}
+			if line != "" {
+				fmt.Fprintln(diagnostic, strings.NewReplacer("\r", " ", "\n", " ").Replace(strings.TrimSpace(line)))
+			} else {
+				e.clockEnd()
+			}
+			return nil
+		}
+		if q.Pending() == 0 || !reached(e.mcp.next, time.Now()) {
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+}
+
+// frameGuard reports a panic with the stack and any recovery copy.
+// A failed Draw returns its error through the next Update.
 type frameGuard struct {
 	game    ebiten.Game
 	rescue  func() string
@@ -1663,8 +1714,11 @@ func (g *frameGuard) catch(r any) {
 func (e *MapEditor) rescueWork() string {
 	edits, dirty := e.recoveryEdits()
 	h, ok := Seam[InspectionRecovery](edits)
-	if !ok || !dirty {
+	if !dirty {
 		return ""
+	}
+	if !ok {
+		return e.plainWord("editor.rescue.unavailable") + "\n"
 	}
 	at, err := h.WriteRecovery()
 	if err != nil {

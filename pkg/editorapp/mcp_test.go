@@ -13,9 +13,23 @@ import (
 )
 
 func TestMCPFlagValidationIsHeadless(t *testing.T) {
-	for _, args := range [][]string{{"-mcp", "bad"}, {"-mcp", "stdio", "-check"}, {"-mcp", "stdio", "-snapshot", "out.png"}, {"-mcp-pace", "-1s"}, {"-mcp-pace", "2m"}} {
-		if err := run(args, io.Discard); err == nil {
-			t.Fatal("invalid flags accepted", args)
+	for _, args := range [][]string{
+		{"-mcp", "bad"}, {"-mcp", "stdio", "-check"}, {"-mcp", "stdio", "-snapshot", "out.png"},
+		{"-mcp-pace", "-1s"}, {"-mcp-pace", "2m"},
+		{"-windowless"}, {"-windowless", "-mcp", "http"},
+		{"-windowless", "-mcp", "stdio", "-list"},
+		{"-windowless", "-mcp", "stdio", "-check"},
+		{"-windowless", "-mcp", "stdio", "-snapshot", "out.png"},
+		{"-windowless", "-mcp", "stdio", "-new", "32x32", "-out", "map.alm"},
+	} {
+		if err := run(args, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "-mcp") {
+			t.Fatalf("expected MCP refusal for %v, got %v", args, err)
+		}
+	}
+	for _, option := range []string{"-debug-log=frames.log", "-debug-slow=1s", "-debug-cpu", "-debug-log=", "-debug-slow=20ms", "-debug-cpu=false"} {
+		args := []string{"-windowless", "-mcp", "stdio", option}
+		if err := run(args, io.Discard, io.Discard); err == nil || err.Error() != "-windowless excludes -debug-log, -debug-slow and -debug-cpu" {
+			t.Fatalf("expected windowless refusal for %v, got %v", args, err)
 		}
 	}
 }

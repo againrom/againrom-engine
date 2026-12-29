@@ -42,7 +42,7 @@ func TestMapEditor1092ArgumentFailuresDoNotOpenWindow(t *testing.T) {
 		{[]string{"-new", "32x32", "-map", "scenario/10.alm"}, "exclude each other"},
 		{[]string{"-out", "x.alm"}, "-out requires -new"},
 	} {
-		if err := run(c.args, io.Discard); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := run(c.args, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Fatalf("%v: %v", c.args, err)
 		}
 	}
@@ -93,7 +93,7 @@ func rootChosen(t *testing.T, self string, args ...string) string {
 	t.Cleanup(func() { newInspector = saved })
 	var root string
 	newInspector = func(r string) (*game.MapInspector, error) { root = r; return nil, errStopped }
-	if err := runAs(self, args, io.Discard); !errors.Is(err, errStopped) {
+	if err := runAs(self, args, io.Discard, io.Discard); !errors.Is(err, errStopped) {
 		t.Fatalf("%v: %v", args, err)
 	}
 	return root
@@ -149,7 +149,7 @@ func TestRootComesFromTheStartersSelectedBase(t *testing.T) {
 	tools := filepath.Join(base, "tools")
 	self := filepath.Join(tools, "mapedit.exe")
 	m := writeFile(t, filepath.Join(base, "mods", "a.alm"), "x")
-	if err := runAs(self, []string{m}, io.Discard); err == nil || !strings.Contains(err.Error(), "no asset root") {
+	if err := runAs(self, []string{m}, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "no asset root") {
 		t.Fatalf("no starter: %v", err)
 	}
 	ini := "[starter]\nlast-base=ru\n[bases]\nen=" + en + "\nru=" + ru + "\n"
@@ -162,7 +162,7 @@ func TestRootComesFromTheStartersSelectedBase(t *testing.T) {
 		t.Errorf("root %q, want the first base %q", got, en)
 	}
 	writeFile(t, filepath.Join(tools, "starter.ini"), "[bases]\nen="+filepath.Join(base, "missing")+"\n")
-	if err := runAs(self, []string{m}, io.Discard); err == nil || !strings.Contains(err.Error(), "no asset root") {
+	if err := runAs(self, []string{m}, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "no asset root") {
 		t.Fatalf("base is no install: %v", err)
 	}
 }
@@ -289,7 +289,7 @@ func TestModsFolderIsTheOneTheStarterAndTheGameRead(t *testing.T) {
 	if err != nil || len(args) != 2 || args[0] != "-"+launch.EditorModsDir.Flag || args[1] != passed {
 		t.Fatalf("the mods folder row built %q, %v", args, err)
 	}
-	if err := runAs(self, append(args, "-size", "1x1"), io.Discard); err == nil || !strings.Contains(err.Error(), "invalid size") {
+	if err := runAs(self, append(args, "-size", "1x1"), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "invalid size") {
 		t.Fatalf("the editor's flags did not take %q: %v", args, err)
 	}
 }

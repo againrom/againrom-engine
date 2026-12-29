@@ -118,6 +118,10 @@ func TestEditorModeVersionLineIsTheGamesVersion(t *testing.T) {
 // A failure of the editor is the editor's message and exit status.
 func TestEditorModeFailureIsTheEditorsReport(t *testing.T) {
 	var stderr bytes.Buffer
+	if report := openCrashReport([]string{"--editor", "-mcp", "stdio", "-windowless"}, &stderr); report != nil {
+		report.Close()
+		t.Fatal("windowless start opened a report in the window profile")
+	}
 	if status := run([]string{"--editor", "-check"}, func(string) string { return "" }, &bytes.Buffer{}, &stderr); status != 1 {
 		t.Fatalf("exit %d", status)
 	}

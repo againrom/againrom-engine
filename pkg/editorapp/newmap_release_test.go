@@ -2,6 +2,7 @@ package editorapp
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "blank.alm")
 	var out bytes.Buffer
-	if err := run([]string{"-assets", root, "-new", "48x64", "-out", path}, &out); err != nil {
+	if err := run([]string{"-assets", root, "-new", "48x64", "-out", path}, &out, io.Discard); err != nil {
 		t.Fatalf("-new -out: %v", err)
 	}
 	want, err := mapedit.NewMap(alm.NewMapSpec{Width: 48, Height: 64, Tile: 0x11, Altitude: 64})
@@ -58,7 +59,7 @@ func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 
 	// The written file opens as any map and reports the same.
 	var again bytes.Buffer
-	if err := run([]string{"-assets", root, "-map", path, "-check"}, &again); err != nil {
+	if err := run([]string{"-assets", root, "-map", path, "-check"}, &again, io.Discard); err != nil {
 		t.Fatalf("-check of the written map: %v", err)
 	}
 	if !strings.Contains(again.String(), "report: 0 errors, 1 warnings") || !strings.Contains(again.String(), "48x64") {
@@ -67,7 +68,7 @@ func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 
 	// The same map checked without a file; its drop action is a record.
 	var fresh bytes.Buffer
-	if err := run([]string{"-assets", root, "-new", "48x64", "-check"}, &fresh); err != nil {
+	if err := run([]string{"-assets", root, "-new", "48x64", "-check"}, &fresh, io.Discard); err != nil {
 		t.Fatalf("-new -check: %v", err)
 	}
 	if !strings.Contains(fresh.String(), "new/48x64 48x64; 13 records") {
@@ -76,11 +77,11 @@ func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 
 	// A file that exists is not replaced, and a size the constructor refuses
 	// writes nothing.
-	if err := run([]string{"-assets", root, "-new", "48x64", "-out", path}, &out); err == nil {
+	if err := run([]string{"-assets", root, "-new", "48x64", "-out", path}, &out, io.Discard); err == nil {
 		t.Error("a second -out replaced the file")
 	}
 	other := filepath.Join(t.TempDir(), "bad.alm")
-	if err := run([]string{"-assets", root, "-new", "31x32", "-out", other}, &out); err == nil {
+	if err := run([]string{"-assets", root, "-new", "31x32", "-out", other}, &out, io.Discard); err == nil {
 		t.Error("a 31x32 map was written")
 	}
 	if _, err := os.Stat(other); err == nil {

@@ -2,6 +2,7 @@ package editorapp
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestReleaseCheckPrintsTheFindingsTheWindowLists(t *testing.T) {
 			want = append(want, f.Line())
 		}
 		var out bytes.Buffer
-		if err := run([]string{"-assets", root, "-map", key, "-check"}, &out); err != nil {
+		if err := run([]string{"-assets", root, "-map", key, "-check"}, &out, io.Discard); err != nil {
 			t.Fatalf("%s: %v", key, err)
 		}
 		var got []string

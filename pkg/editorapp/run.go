@@ -46,10 +46,10 @@ var newInspector = game.NewMapInspector
 // version, and returns the process exit status.
 func Run(version string, args []string, stdout, stderr io.Writer, tell func(string)) int {
 	program.Source = version
-	if err := run(args, stdout); err != nil {
+	if err := run(args, stdout, stderr); err != nil {
 		userConfigDir, _ := os.UserConfigDir()
 		reportFailure(stderr, userConfigDir, err)
-		if tell != nil && err != flag.ErrHelp && !launch.RequestsFlag(args, launch.EditorList.Flag, "check", "version", "snapshot", "out", "mcp") {
+		if tell != nil && err != flag.ErrHelp && !launch.RequestsFlag(args, launch.EditorList.Flag, "check", "version", "snapshot", "out", "mcp", "windowless") {
 			tell(err.Error())
 		}
 		return 1
@@ -94,14 +94,14 @@ func assetRoot(flagValue, envValue, mapPath, self string) string {
 	return root
 }
 
-func run(args []string, out io.Writer) error {
+func run(args []string, out, stderr io.Writer) error {
 	self, _ := os.Executable()
-	return runAs(self, args, out)
+	return runAs(self, args, out, stderr)
 }
 
 // runAs is the command as the program at self: its folders and the starter
 // beside it name the install when no flag or variable does.
-func runAs(self string, args []string, out io.Writer) error {
+func runAs(self string, args []string, out, stderr io.Writer) error {
 	flags := flag.NewFlagSet("mapedit", flag.ContinueOnError)
 	assets := flags.String(launch.EditorAssets.Flag, "", launch.EditorAssets.Usage)
 	path := flags.String("map", "", "explicit ALM path or catalogue key, e.g. scenario/10.alm")
@@ -111,7 +111,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	check := flags.Bool("check", false, "load and report every record/warning without opening a window")
 	snapshot := flags.String("snapshot", "", "write a headless diagnostic PNG and exit (not GPU readback)")
 	selectRecord := flags.String("select", "", "select and jump to Kind:index, e.g. Sack:0")
-	size := flags.String("size", "1280x800", "window dimensions for a diagnostic snapshot")
+	size := flags.String("size", "1280x800", "frame dimensions for -snapshot or -windowless")
 	detailScroll := flags.Int("scroll-details", 0, "wheel steps down the selected inspector in a diagnostic snapshot")
 	triggers := flags.Bool("triggers", false, "show the authored trigger filter")
 	focusRef := flags.Int("focus-reference", 0, "focus a selected record's 1-based map reference without changing selection")
@@ -119,6 +119,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	out2 := flags.String("out", "", "with -new: the new .alm file to write the blank map to; the report is printed and the program exits")
 	modDir := flags.String("mod", "", "mod folder Save writes into: Ctrl+S writes the map to the path its data/missions.toml entry names, and refuses a map no entry names")
 	mcp := flags.String("mcp", "", "optional editor MCP transport: stdio or http")
+	windowless := flags.Bool("windowless", false, "run -mcp stdio without a window")
 	mcpAddress := flags.String("mcp-address", "127.0.0.1:0", "MCP HTTP loopback address; port 0 tries the recorded port (8765 in a new record) and, when it is busy, takes a free one for that run")
 	mcpNewToken := flags.Bool("mcp-new-token", false, "make a new MCP bearer token and record it; without this the token in the profile's mapedit-mcp.json is reused")
 	mcpPace := flags.Duration("mcp-pace", 0, "pause between MCP tool calls (0..1m)")
@@ -129,6 +130,24 @@ func runAs(self string, args []string, out io.Writer) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	if *windowless {
+		if *mcp != "stdio" {
+			return fmt.Errorf("-windowless requires -mcp stdio")
+		}
+		var debug bool
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "debug-log", "debug-slow", "debug-cpu":
+				debug = true
+			}
+		})
+		if debug {
+			return fmt.Errorf("-windowless excludes -debug-log, -debug-slow and -debug-cpu")
+		}
+	}
+	if *mcp != "" && (*list || *check || *snapshot != "" || *out2 != "") {
+		return fmt.Errorf("-mcp excludes -list, -check, -snapshot and -out")
+	}
 	if *version {
 		fmt.Fprintln(out, versionLine())
 		return nil
@@ -138,9 +157,6 @@ func runAs(self string, args []string, out io.Writer) error {
 	}
 	if *mcpPace < 0 || *mcpPace > time.Minute {
 		return fmt.Errorf("-mcp-pace must be between 0 and 1m")
-	}
-	if *mcp != "" && (*list || *check || *snapshot != "" || *out2 != "") {
-		return fmt.Errorf("-mcp requires the editor window, excluding -list, -check, -snapshot and -out")
 	}
 	if flags.NArg() > 1 {
 		return fmt.Errorf("unexpected arguments: %v; give one map path, and flags before it", flags.Args())
@@ -188,8 +204,7 @@ func runAs(self string, args []string, out io.Writer) error {
 		return testPlayHost(self, userConfigDir, root, *modsDir, *starterDir, func(line string) { ended <- line })
 	}
 	x.SetTestPlay(testPlay(root))
-	// The window opens maps and mods of both games. A run that ends without it
-	// keeps the one install it was given.
+	// Both editor loops can switch games.
 	mapsFolder := x.MapsFolder
 	otherMod := false
 	if !*check && !*list && *snapshot == "" && *out2 == "" {
@@ -305,14 +320,19 @@ func runAs(self string, args []string, out io.Writer) error {
 		}
 		return reportFindings(out, d)
 	}
-	e.SetPathDialog(pathdialog.Show, root)
 	e.SetMapsFolder(mapsFolder)
 	e.SetProgramFailures(ended)
-	host := &mcpHost{editor: e, address: *mcpAddress, pace: *mcpPace, self: self, config: userConfigDir, root: root, diagnostic: os.Stderr}
+	host := &mcpHost{editor: e, address: *mcpAddress, pace: *mcpPace, self: self, config: userConfigDir, root: root, diagnostic: stderr}
 	defer host.close()
-	e.SetMCPSwitch(host.switchTo, *mcp == "stdio")
+	if !*windowless {
+		e.SetPathDialog(pathdialog.Show, root)
+		e.SetMCPSwitch(host.switchTo, *mcp == "stdio")
+	}
 	if err := host.startConfigured(*mcp, *mcpNewToken, os.Stdin, out); err != nil {
 		return err
+	}
+	if *windowless {
+		return e.RunWindowless(w, h, stderr)
 	}
 	loadPanelProfile(e, self, userConfigDir, root)
 	if *debugLog == "" {
@@ -324,7 +344,7 @@ func runAs(self string, args []string, out io.Writer) error {
 		}
 		cpu := *debugCPU || os.Getenv(ui.FrameLogCPUEnv) != ""
 		e.SetFrameLog(ui.FrameLogOptions{Path: *debugLog, Slow: *debugSlow, CPU: cpu})
-		fmt.Fprintf(out, "mapedit: debug log %s\n", *debugLog)
+		fmt.Fprintf(stderr, "mapedit: debug log %s\n", *debugLog)
 	} else if *debugCPU {
 		return fmt.Errorf("-debug-cpu requires -debug-log or %s", ui.FrameLogEnv)
 	}

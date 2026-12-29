@@ -1,10 +1,10 @@
 # Map editor MCP
 
-The map editor can accept MCP tool calls while its window remains visible.
+The map editor accepts MCP tool calls with or without a window.
 The editor remembers the MCP switch in the player profile. The `-mcp` flag
-overrides that choice for one run. Each tool runs through the editor's input
-doors on its window loop. The result follows the frame that applied it. Edits
-use the same undo history as local input. Besides the window's keys, pointer
+overrides that choice for one run. Each tool runs on the editor's frame loop.
+The reply follows the frame that applied the call. Edits use the same undo
+history as local input. Besides the window's keys, pointer
 and text, typed edit and read tools place records, paint, write triggers and
 read what an edit needs (see Typed edit tools).
 
@@ -34,7 +34,7 @@ Replace `TOKEN` with that window's token:
 claude mcp add --transport http againrom-editor http://127.0.0.1:8765/mcp --header "Authorization: Bearer TOKEN"
 ```
 
-The token and the port persist. Every start reads `mapedit-mcp.json` and reuses
+The token and the port persist. Each HTTP start reads `mapedit-mcp.json` and reuses
 its token, so a client configured once keeps working after the editor restarts.
 The record's `port` is the wanted port, 8765 in a new record, and `url` is the
 address on that port. The default address is `127.0.0.1:0`: the editor tries the
@@ -89,6 +89,33 @@ and ending a client leaves it open. When the editor sees its standard input end
 before it is terminated, the status strip shows "MCP client disconnected (stdio
 input ended)"; the editor cannot stop a termination that follows.
 
+## Without a window
+
+Add `-windowless` to a stdio start. Both games use the same tools as in the
+window. The editor reads no local input. Give file paths in the calls.
+
+```powershell
+& 'C:\Games\Againrom\againrom.exe' --editor -assets 'C:\Games\ROM' -mcp stdio -windowless -size 1280x800
+```
+
+For the desktop client configuration below, use this argument list.
+
+```json
+"args": ["--editor", "-assets", "C:\\Games\\ROM", "-mcp", "stdio", "-windowless"]
+```
+
+`frame` returns a PNG at the size set by `-size` (default `1280x800`). It uses
+the snapshot renderer, which omits projected shadows. The editor leaves the
+window's panels, recent maps and mods, and MCP settings alone. It refuses
+`-debug-log`, `-debug-slow` and `-debug-cpu` and ignores `AGAINROM_FRAMELOG`
+and `AGAINROM_FRAMELOG_CPU`. A test play still opens the game's own window.
+
+Apply field edits and save explicitly. The recovery copy omits text left
+unapplied in a field. When the client closes standard input, the editor
+finishes the last reply and exits. If work remains unsaved, the editor tries
+to write a recovery copy and reports its folder or the reason for failure on
+standard error. The map and mod files stay as last saved.
+
 ## Desktop client configuration
 
 A desktop MCP client with local stdio support can use this JSON configuration:
@@ -141,7 +168,7 @@ and the same questions. `at` is an address: a slash path such as `map`,
 | `state` | optional `actions` | Status, message, panel, popup, prompt, Help/report, dropdown, groups, tree (the left panel's rows, empty while it is minimized), selection, object fields, dirty flag, path and window size, plus `roots` (what an address can start from) and `keys` (the window keys heard now). With `"actions":true`, every window key instead: name, label, help and `heard`, the window input gate. |
 | `key` | `name` (optional `ctrl`, `shift`), or `text`, or `button` (optional `field`, `value`); optional `verbose` | `name` presses a window key that `state` with `actions` lists; `last_call` is `MCP: key <name>` (after modification, for example `MCP: key ctrl+left`). `ctrl` and `shift` use the window's native text-navigation policy. On a map with unsaved changes and nothing open to close, `escape` asks the unsaved-changes question of leaving the editor. `text` types into the focused field. `button` clicks a control of the shown popup: `state`'s `buttons` list `key` (`apply`, `cancel`, `delete`, `button.N`, a row's action such as `addreply`, W's button and row keys), `field`, `value`, `caption`, `disabled`. |
 | `pointer` | `action`, `x`, `y`; optional `button`, `shift`, `ctrl`, `alt`, `wheel`, `to_x`, `to_y`, `verbose` | The pointer at window pixels. |
-| `frame` | `{}` | The editor's drawn window after Draw, including the agent pointer. It does not call the diagnostic snapshot composer. |
+| `frame` | `{}` | The drawn window including the agent pointer, or the snapshot renderer's image with `-windowless`. |
 | `open` | `path` or `at`; with `at` `map` optional `x`, `y`; optional `discard`, `game`, `verbose` | Opens a map file, or shows what an address names. See [Window, mod and project](#window-mod-and-project). |
 | `save` | optional `at` (`mod`, `mod/package`), `path`, `output`, `confirmed`, `verbose` | See [Saving](#saving). |
 | `read` | `at`, optional `verbose`, `controls`, `filter`, `area`, `preview`, `new`, `values`, `x` and `y` by target | The form at an address, with the verbs it admits and what stands under it. See [Addresses and edits](#addresses-and-edits) and [Map addresses](#map-addresses). |
@@ -903,15 +930,15 @@ The unit settings window's Apply is `set` at the unit with `apply`; its preview 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-mcp` | empty | `stdio` or `http`; empty disables MCP. |
+| `-windowless` | off | Run `-mcp stdio` without the editor window. |
+| `-size` | `1280x800` | Image size for `-windowless` and `-snapshot`, from `640x480` to `3840x2160`. |
 | `-mcp-address` | `127.0.0.1:0` | HTTP bind address; any other host is refused. Port 0 tries the wanted port of the record and takes a free one when it is busy. |
 | `-mcp-new-token` | off | Make a new bearer token and record it in `mapedit-mcp.json`. |
 | `-mcp-pace` | `0` | Pause between tool calls, from zero to one minute. |
 
-MCP requires the window route. It cannot be combined with `-list`, `-check`,
-`-snapshot` or `-out`. Without a window those flags check, draw and make a map
-(see "The editor without a window" in [MODS.md](MODS.md)); there is no
-windowless form of the tools. The existing `-assets`, `-map`, `-new` and `-mod` flags
-retain their meanings.
+Both forms of MCP exclude `-list`, `-check`, `-snapshot` and `-out`. Those
+[one-shot commands](MODS.md#the-editor-without-a-window) exit after their
+task. The `-assets`, `-map`, `-new` and `-mod` flags retain their meanings.
 
 ## First visible check
 

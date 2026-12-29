@@ -13,16 +13,18 @@ import (
 // HeadlessFrame composes the editor's actual chrome and retained body placements
 // over the render tier's CPU terrain raster. It is a diagnostic, not GPU
 // readback: triangle edge sampling can differ and projected shadows are omitted.
-// No native window, input synthesis or simulation is needed. With no map open
-// it is the chrome over black, as the window shows it.
+// Mod mode and the empty editor show only the chrome.
 func (e *MapEditor) HeadlessFrame() (*image.RGBA, string, error) {
-	if e.doc == nil {
+	if e.doc == nil || e.modMode() {
 		if e.window.X <= 0 || e.window.Y <= 0 {
-			return nil, "", fmt.Errorf("no map open and no window size")
+			return nil, "", fmt.Errorf("no window size")
 		}
 		out := image.NewRGBA(image.Rect(0, 0, e.window.X, e.window.Y))
 		draw.Draw(out, out.Bounds(), image.NewUniform(color.RGBA{0, 0, 0, 255}), image.Point{}, draw.Src)
 		draw.Draw(out, out.Bounds(), e.ChromeImage(), image.Point{}, draw.Over)
+		if e.doc != nil {
+			return out, "actual chrome; Mod mode", nil
+		}
 		return out, "actual chrome; no map open", nil
 	}
 	v := e.doc.Viewer

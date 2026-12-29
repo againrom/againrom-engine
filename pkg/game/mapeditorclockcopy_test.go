@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/ui"
 )
 
@@ -86,13 +87,16 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	x.copies.promised = false
 
 	// The panic path, as the frame loop takes it.
-	edit("Third")
-	g := e.Guarded()
-	g.Draw(nil)
-	err := g.Update()
-	if err == nil || !strings.Contains(err.Error(), x.recovery) {
-		t.Fatalf("the panic answered %v", err)
+	crash := func(t *testing.T, e *ui.MapEditor, x *MapInspector) {
+		t.Helper()
+		g := e.Guarded()
+		g.Draw(nil)
+		if err := g.Update(); err == nil || x.recovery == "" || !strings.Contains(err.Error(), x.recovery) {
+			t.Fatalf("the panic answered %v", err)
+		}
 	}
+	edit("Third")
+	crash(t, e, x)
 	j, err := s.stageRecovery()
 	if err != nil {
 		t.Fatal(err)
@@ -123,6 +127,48 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	if _, err := os.Stat(run); !os.IsNotExist(err) || next().leftWork() != nil {
 		t.Fatalf("the copy stays after a whole save: %v", err)
 	}
+
+	t.Run("second format", func(t *testing.T) {
+		start := func() *MapInspector {
+			x := secondTestInspector(t)
+			x.SetTestPlay(TestPlayHost{Profile: f.x.testPlay.Profile})
+			t.Cleanup(x.leaveRecovery)
+			return x
+		}
+		x := start()
+		path := filepath.Join(t.TempDir(), "second.alm")
+		original := secondFixtureMap()
+		writeTestPlayInput(t, path, original)
+		e := x.Editor()
+		e.Layout(1280, 800)
+		if err := e.Open(path); err != nil {
+			t.Fatal(err)
+		}
+		s := e.Document().Edits.(*mapInspectionEdits)
+		if _, err := s.SetField(ui.KindUnit, 0, "owner", 2); err != nil {
+			t.Fatal(err)
+		}
+		want := mustSaveBytes(t, s)
+		crash(t, e, x)
+		run := x.recovery
+		x.leaveRecovery()
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+			t.Fatalf("the crash changed the original map: %v", err)
+		}
+		next := start()
+		left := next.leftWork()
+		if left == nil || !strings.HasPrefix(left.Open, run) {
+			t.Fatalf("the next start names %+v", left)
+		}
+		got, err := os.ReadFile(left.Open)
+		if err != nil || alm.FormatOf(got) != alm.SecondFormat || !bytes.Equal(got, want) || bytes.Equal(got, original) {
+			t.Fatalf("the recovery copy lacks the edited second-format map: %v", err)
+		}
+		later := next.Editor()
+		if err := later.Key("enter"); err != nil || later.Document() == nil || !bytes.Equal(later.Document().SourceBytes, want) {
+			t.Fatalf("the next start did not reopen the edited map: %v, %q", err, later.Message())
+		}
+	})
 
 	// A file the work lost between two copies leaves the copy, of any kind.
 	var c recoveryState

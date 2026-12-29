@@ -184,7 +184,7 @@ func modeFlag(arg string) (string, bool) {
 		return "", false
 	}
 	name, value, set := strings.Cut(strings.TrimPrefix(flag, "-"), "=")
-	if set && (name == Check.Flag || name == Version.Flag || name == EditorList.Flag || name == "media-check") {
+	if set && (name == Check.Flag || name == Version.Flag || name == EditorList.Flag || name == "windowless" || name == "media-check") {
 		if on, err := strconv.ParseBool(value); err == nil {
 			return name, on
 		}
