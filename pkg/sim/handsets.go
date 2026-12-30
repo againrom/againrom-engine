@@ -653,17 +653,12 @@ func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (t
 		return false, false
 	}
 	n.reclassAfterEquipment(i, false)
-	if check != nil {
-		// The unit and group passes still hold references into these slices.
-		copy(w.entities, n.entities)
-		n.entities = w.entities
-		g := w.savedGroups
-		copy(g.Orders, n.savedGroups.Orders)
-		copy(g.Groups, n.savedGroups.Groups)
-		n.savedGroups.Orders, n.savedGroups.Groups = g.Orders, g.Groups
-	}
 	n.fallHeld = w.fallHeld
-	*w = n
+	if check != nil {
+		w.publishHeld(n)
+	} else {
+		*w = n
+	}
 	if !w.equipment[i][0].Empty() {
 		w.spendStartingWeapon(id)
 	}

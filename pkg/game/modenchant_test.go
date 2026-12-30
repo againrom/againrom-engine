@@ -167,7 +167,7 @@ enchant_item(hero,x,"bad3",1)`)
 	ref := rules.ItemRef{Unit: 1, Worn: true, Change: wish}
 	act := s.ModAct()
 	seen := act.Units()
-	target := modui.Target{Recipient: rules.Recipient{ID: 1}, Member: f.Carried[0].ID}
+	target := rules.Target{Recipient: rules.Recipient{ID: 1}, Member: f.Carried[0].ID}
 	other := target
 	other.ID = 2
 	if act.EnchantItem(other, ref, seen) {

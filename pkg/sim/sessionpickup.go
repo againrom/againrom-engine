@@ -104,13 +104,8 @@ func (w *World) raiseSkills(i int, rise int32) {
 	e := &w.entities[i]
 	sum := uint32(0)
 	for slot := int32(1); slot < skillSlots; slot++ {
-		level := min(w.trainedSkill(i, slot)+rise, questMetaCap)
-		e.SkillXP[slot] = w.rules.SkillXP(level)
+		w.setTrainedLevel(i, slot, min(w.trainedSkill(i, slot)+rise, questMetaCap))
 		sum += uint32(e.SkillXP[slot])
-		if s := &e.ActorLoad.Source; s.Class == 2 {
-			s.SkillXP[slot] = uint32(e.SkillXP[slot])
-		}
-		w.writeTrainedSkill(i, e, slot, level)
 	}
 	if e.ActorLoad.Source.Class == 2 {
 		e.ActorLoad.Source.Experience = sum

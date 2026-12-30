@@ -204,8 +204,7 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 	for _, body := range []string{
 		"return 1", "return change('last', 1, None)", "give_experience(1,1)", "give_experience([e.hero],1)", "give_experience(e,1)",
 		"give_experience(e.hero,-1)", "give_experience(e.party,2147483648)", "give_experience(None,True)",
-		"give_experience(e.hero,1,skill=0)", "give_experience(e.hero,1,skill=6)", "give_experience(e.hero,1,skill=None)",
-		"for i in range(5):\n        give_experience(e.hero,1)",
+		"give_experience(e.hero,1,skill=0)", "give_experience(e.hero,1,skill=6)", "give_experience(e.hero,1,skill='sword')",
 		"ui.float_text(0, 'x')", "ui.float_text(e, 'x')", "ui.float_text([e.hero], 'x')",
 		"ui.float_text(e.hero, True)", "ui.float_text(e.hero, '')", "ui.float_text(e.hero, 'two\\nlines')",
 		"ui.float_text(e.hero, '12345678901234567890123456789012', 3)",
@@ -222,11 +221,7 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		var lines []rules.UnitText
 		d := r.Rules.Decision(rules.Experience)
 		d.Decide(rules.Event{Hero: rules.Unit{MaxHP: 1}, Give: func(rules.Recipient, int64, int32) []rules.Gain { given++; return nil }, Texts: &lines}, false)
-		wantGiven := 0
-		if strings.Contains(body, "range(5)") {
-			wantGiven = 4
-		}
-		if d.Calls != 64 || given != wantGiven || len(faults) != 1 || len(lines) != 0 {
+		if d.Calls != 64 || given != 0 || len(faults) != 1 || len(lines) != 0 {
 			t.Fatal(body, given, faults, lines)
 		}
 	}
@@ -432,14 +427,14 @@ def on_cast(e):
 			t.Fatal(script, err)
 		}
 	}
-	for _, call := range []string{"pay(0)", "ui.message('no')"} {
+	for call, want := range map[string]int{"pay(0)": 0, "ui.message('no')": 1} {
 		var faults []string
 		old, err := load("def on_kill(e): "+call+"\n", Options{Report: func(s string) { faults = append(faults, s) }})
 		if err != nil {
 			t.Fatal(err)
 		}
 		old.Rules.Decision(rules.Kill).Decide(rules.Event{}, false)
-		if len(faults) != 1 || !strings.Contains(faults[0], outsideAction) {
+		if len(faults) != want || want != 0 && !strings.Contains(faults[0], outsideAction) {
 			t.Fatal(call, faults)
 		}
 	}

@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 
+	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 	"againrom/pkg/shopstock"
 )
 
@@ -95,13 +97,7 @@ func (w *World) applyPermanentPotion(i int, kind uint8, amount int32) bool {
 	}
 	if row.Field == WornStat {
 		slot := row.Slot
-		if amount > e.PotionHeadroom[slot] {
-			amount = e.PotionHeadroom[slot]
-		}
-		if amount > 100-e.PotionStats[slot] {
-			amount = 100 - e.PotionStats[slot]
-		}
-		amount = max(amount, potionGainFloor-e.PotionStats[slot])
+		amount = max(min(amount, w.statRoom(i, slot)), potionGainFloor-e.PotionStats[slot])
 		e.PotionStats[slot] += amount
 		e.PotionHeadroom[slot] = min(100, e.PotionHeadroom[slot]-amount)
 		if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
@@ -109,6 +105,20 @@ func (w *World) applyPermanentPotion(i int, kind uint8, amount int32) bool {
 		}
 	}
 	return true
+}
+
+// statRoom is the most a permanent change can add to a statistic of entity i.
+func (w *World) statRoom(i, slot int) int32 {
+	e := &w.entities[i]
+	s := &e.ActorLoad.Source
+	if s.Class != 2 {
+		return min(e.PotionHeadroom[slot], 100-e.PotionStats[slot])
+	}
+	// The cap bounds his own value as it does a native hero's
+	// (mapload.PotionHeadroom), not the items above it.
+	own := intmath.Add32(s.Number(NumberBody+SourceNumber(slot)), -s.Number(NumberModBody+SourceNumber(slot)))
+	capBase := w.rules.StatCapBase(!s.Fighter, rules.FemaleHeroTypeID(int32(s.TypeID)))[slot]
+	return rules.PotionRoom(capBase, own)
 }
 
 func (w *World) applyUntimedPotionPool(i int, kind uint8, amount int32) bool {

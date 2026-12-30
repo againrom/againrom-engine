@@ -128,8 +128,34 @@ type LiveStore interface {
 	WriteLive(id uint32, field, value int32) bool
 }
 
+// Act is what a script changes in a town or in a running mission. Each
+// successful call takes effect before the next call, a refused one changes
+// nothing.
+type Act interface {
+	// Units is a picture of the units after the calls so far.
+	Units() UnitSource
+	Spend(int) (int64, bool)
+	Modify(unit Target, field Field, amount int64) (int64, bool)
+	EnchantItem(unit Target, ref ItemRef, seen UnitSource) bool
+	GiveItem(unit Target, name string) (bool, error)
+	GiveExperience(to Target, amount int64, slot int32) ([]Gain, error)
+}
+
+type Target struct {
+	Recipient
+	Member string
+}
+
+type Field struct {
+	Kind string
+	Slot int
+	Mage bool
+}
+
 type Event struct {
-	Store                          LiveStore
+	Store LiveStore
+	// Act is nil outside a step.
+	Act                            Act
 	Cause                          string
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64

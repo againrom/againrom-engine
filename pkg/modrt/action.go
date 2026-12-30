@@ -34,6 +34,15 @@ func (a *action) stop(text string) error {
 	return errors.New(text)
 }
 
+// decline stops a call the game refuses. Every machine of a network game
+// notes one plain word for it, a page shows the player his own language.
+func (a *action) decline(plain string, text func() string) error {
+	if a.event {
+		return a.stop(plain)
+	}
+	return a.stop(text())
+}
+
 type actionKind uint8
 
 const (
@@ -44,7 +53,7 @@ const (
 
 func acting(t *starlark.Thread, kind actionKind) (*action, error) {
 	a, _ := t.Local("action").(*action)
-	if a == nil || a.event && kind != liveAction {
+	if a == nil || a.event && kind == pageAction {
 		return nil, errors.New(outsideAction)
 	}
 	a.calls++
@@ -82,7 +91,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		}
 		gold, ok := a.State.Spend(int(sum))
 		if !ok {
-			return nil, a.stop(fmt.Sprintf(a.Word("mods.act.pay"), sum))
+			return nil, a.decline("gold", func() string { return fmt.Sprintf(a.Word("mods.act.pay"), sum) })
 		}
 		return starlark.MakeInt64(gold), nil
 	case "enchant_item":
@@ -103,7 +112,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 				return starlark.None, nil
 			}
 		}
-		return nil, a.stop(a.Word("mods.act.item"))
+		return nil, a.decline("item", func() string { return a.Word("mods.act.item") })
 	case "refuse":
 		var reason starlark.Value
 		if err := starlark.UnpackArgs("refuse", args, kw, "reason", &reason); err != nil {
@@ -119,10 +128,15 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 }
 
 func (a *action) experience(t *starlark.Thread, start rules.UnitSource) *experienceCall {
-	return &experienceCall{fields: a.fields, start: start, units: map[*unitRecord]bool{},
-		page: func() modui.Units { return a.State.Units() },
+	kind := townAction
+	if a.event {
+		// The event itself gives, outside a step too.
+		kind = liveAction
+	}
+	return &experienceCall{fields: a.fields, start: start,
+		page: func() modui.Units { return a.State.Units().(modui.Units) },
 		admit: func(skill starlark.Value) (int32, error) {
-			if _, err := acting(t, townAction); err != nil {
+			if _, err := acting(t, kind); err != nil {
 				return 0, err
 			}
 			if skill == starlark.None {
@@ -142,31 +156,35 @@ func (a *action) experience(t *starlark.Thread, start rules.UnitSource) *experie
 	}
 }
 
-func (a *action) target(id uint32) modui.Target {
-	return modui.Target{Recipient: rules.Recipient{ID: id}, Member: a.units.Member(id)}
+func (a *action) target(id uint32) rules.Target {
+	to := rules.Target{Recipient: rules.Recipient{ID: id}}
+	if a.units != nil {
+		to.Member = a.units.Member(id)
+	}
+	return to
 }
 
-func statField(name string) (modui.Field, error) {
+func statField(name string) (rules.Field, error) {
 	slot := slices.Index(mod.AdjustStats[:], name)
 	if slot < 0 {
-		return modui.Field{}, fmt.Errorf("unknown stat %q", name)
+		return rules.Field{}, fmt.Errorf("unknown stat %q", name)
 	}
-	return modui.Field{Kind: "stat", Slot: slot}, nil
+	return rules.Field{Kind: "stat", Slot: slot}, nil
 }
 
-func skillField(name string) (modui.Field, error) {
+func skillField(name string) (rules.Field, error) {
 	for i, names := range mod.AdjustSkills {
 		if class := slices.Index(names[:], name); class >= 0 {
-			return modui.Field{Kind: "skill", Slot: i + 1, Mage: class == 1}, nil
+			return rules.Field{Kind: "skill", Slot: i + 1, Mage: class == 1}, nil
 		}
 	}
-	return modui.Field{}, fmt.Errorf("unknown skill %q", name)
+	return rules.Field{}, fmt.Errorf("unknown skill %q", name)
 }
 
 func (a *action) modify(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	var unit, value starlark.Value
 	var name string
-	field := modui.Field{Kind: strings.TrimPrefix(call, "modify_")}
+	field := rules.Field{Kind: strings.TrimPrefix(call, "modify_")}
 	params := []any{"unit", &unit}
 	if field.Kind == "skill" || field.Kind == "stat" {
 		params = append(params, field.Kind, &name)
@@ -204,5 +222,7 @@ func (a *action) modify(call string, args starlark.Tuple, kw []starlark.Tuple) (
 			return starlark.MakeInt64(n), nil
 		}
 	}
-	return nil, a.stop(fmt.Sprintf(a.Word("mods.act.value"), a.Word(word)))
+	return nil, a.decline(strings.TrimPrefix(call, "modify_"), func() string {
+		return fmt.Sprintf(a.Word("mods.act.value"), a.Word(word))
+	})
 }

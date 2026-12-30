@@ -148,7 +148,6 @@ type experienceCall struct {
 	event  starlark.Value
 	fields starlark.StringDict
 	now    rules.UnitSource
-	units  map[*unitRecord]bool
 	start  rules.UnitSource
 	// page, in a press, gives the units as they are after a gift.
 	page         func() modui.Units
@@ -156,25 +155,6 @@ type experienceCall struct {
 	current      func() []rules.Gain
 	trace        func([]rules.Gain, int64)
 	called, paid bool
-}
-
-func (c *experienceCall) allows(u *unitRecord) bool {
-	if c.units[u] || c.page != nil && u.page != nil {
-		return true
-	}
-	for _, key := range []string{"hero", "enemy", "attacker", "target"} {
-		if c.fields[key] == u {
-			return true
-		}
-	}
-	if list, ok := c.fields["party"].(*starlark.List); ok {
-		for i := 0; i < list.Len(); i++ {
-			if list.Index(i) == u {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func experienceSlot(skill starlark.Value) (int32, error) {
@@ -220,7 +200,7 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 			rec.Party = true
 		default:
 			u, ok := to.(*unitRecord)
-			if !ok || !c.allows(u) {
+			if !ok {
 				if c.page != nil {
 					return nil, errors.New("give_experience: give experience to one hero at a time in a press")
 				}
@@ -253,7 +233,6 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 			source.UnitSource = u.from
 			u.from = source
 		}
-		c.units[u] = true
 		list[i] = record(starlark.StringDict{"unit": u, "amount": starlark.MakeInt64(g.Amount)})
 	}
 	return starlark.NewList(list), nil
@@ -641,47 +620,38 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
-		act := &action{event: true, store: e.Store, live: p.live, memory: p.memory}
+		act := &action{Press: modui.Press{State: e.Act, Unavailable: "no running mission"}, event: true, store: e.Store,
+			live: p.live, memory: p.memory, fields: fields}
 		t.SetLocal("action", act)
 		var texts eventTexts
 		t.SetLocal("items", seen.Units)
 		t.SetLocal("eventTexts", &texts)
-		var call experienceCall
-		if p.answer == nil {
-			call = experienceCall{event: input, fields: fields, now: e.Units, start: seen.Units, units: map[*unitRecord]bool{}}
-			calls := 0
-			call.admit = func(skill starlark.Value) (int32, error) {
-				calls++
-				if calls > 4 {
-					return 0, errors.New("at most four give_experience calls")
-				}
-				return experienceSlot(skill)
-			}
-			if e.Give != nil {
-				call.give = func(to rules.Recipient, n int64, slot int32) ([]rules.Gain, error) { return e.Give(to, n, slot), nil }
-			}
-			call.trace = func(gains []rules.Gain, asked int64) {
-				if opt.Trace != nil {
-					for _, g := range gains {
-						opt.Trace(fmt.Sprintf("tick %d %s %s payment receiver %d skill %d asked %d paid %d", e.Tick, p.Mod, p.name, g.Unit.ID, g.Skill, asked, g.Amount))
-					}
-				}
-			}
-			if p.kind == rules.Experience {
-				call.current = func() []rules.Gain {
-					if prior.Decide != nil {
-						return runPrior(prior, e)
-					}
-					if e.Current == nil {
-						return nil
-					}
-					gains := e.Current()
-					call.trace(gains, e.Amount)
-					return gains
-				}
-			}
-			t.SetLocal("experience", &call)
+		call := act.experience(t, seen.Units)
+		call.event, call.now, call.page, call.give = input, e.Units, nil, nil
+		if e.Give != nil {
+			call.give = func(to rules.Recipient, n int64, slot int32) ([]rules.Gain, error) { return e.Give(to, n, slot), nil }
 		}
+		call.trace = func(gains []rules.Gain, asked int64) {
+			if opt.Trace != nil {
+				for _, g := range gains {
+					opt.Trace(fmt.Sprintf("tick %d %s %s payment receiver %d skill %d asked %d paid %d", e.Tick, p.Mod, p.name, g.Unit.ID, g.Skill, asked, g.Amount))
+				}
+			}
+		}
+		if p.kind == rules.Experience {
+			call.current = func() []rules.Gain {
+				if prior.Decide != nil {
+					return runPrior(prior, e)
+				}
+				if e.Current == nil {
+					return nil
+				}
+				gains := e.Current()
+				call.trace(gains, e.Amount)
+				return gains
+			}
+		}
+		t.SetLocal("experience", call)
 		v, err := starlark.Call(t, p.fn, starlark.Tuple{input}, nil)
 		if p.answer == nil {
 			failed := err != nil || v != starlark.None

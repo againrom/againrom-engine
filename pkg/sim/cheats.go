@@ -153,7 +153,12 @@ func (w *World) creditMoney(owner uint32, count int64) bool {
 
 func (w *World) CheatAddItem(hero EntityID, stack ItemStack) bool {
 	i := indexOfEntity(w.entities, hero)
-	if i < 0 || stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || !w.hasActorContainer(i) || !w.sourceMutationReady(i) || !w.cheatHoldingCapacity([]ItemStack{stack}, nil, false) || stack.Instance().ValidateWeight() != nil {
+	return i >= 0 && w.giveCarried(i, stack)
+}
+
+// giveCarried puts a new stack into the pack of entity i, whole or not at all.
+func (w *World) giveCarried(i int, stack ItemStack) bool {
+	if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || !w.hasActorContainer(i) || !w.sourceMutationReady(i) || !w.cheatHoldingCapacity([]ItemStack{stack}, nil, false) || stack.Instance().ValidateWeight() != nil {
 		return false
 	}
 	n := w.sourceMutationCopy(i)
@@ -162,7 +167,8 @@ func (w *World) CheatAddItem(hero EntityID, stack ItemStack) bool {
 		return false
 	}
 	n.publishHumanActorItems(i, false)
-	*w = n
+	w.keepUnitView(i)
+	w.publishHeld(n)
 	return true
 }
 

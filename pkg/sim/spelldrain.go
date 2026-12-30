@@ -32,6 +32,7 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		if ti < 0 {
 			return
 		}
+		amount = min(amount, int64(w.entities[ti].HP)+10)
 		if ci >= 0 {
 			ci = indexOfEntity(w.entities, casterID)
 		}

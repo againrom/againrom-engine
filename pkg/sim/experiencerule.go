@@ -181,7 +181,7 @@ func (w *World) tellFact(kind rules.EventKind, ai, ti int, blow blowResult, cred
 		e.Value = credit.value
 	}
 	if !eligible {
-		e.Give = nil
+		e.Give = func(rules.Recipient, int64, int32) []rules.Gain { return nil }
 	}
 	if kind == rules.AttackFinished {
 		e.Hit, e.Damage, e.Felled = blow.hit, blow.damage, blow.alive && (ti < 0 || !w.entities[ti].Alive())

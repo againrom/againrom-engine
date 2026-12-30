@@ -23,14 +23,11 @@ func TestOrcHuntCampaign(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{Report: func(s string) { t.Error(s) }})
-	if err != nil || len(r.PageErrors) != 0 || len(r.Views) != 2 {
+	if err != nil || len(r.PageErrors) != 0 || len(r.Views) != 1 {
 		t.Fatal(err, r.PageErrors, len(r.Views))
 	}
-	line, page := r.Views[0], r.Views[1]
-	if line.Place != "hud" {
-		line, page = page, line
-	}
-	const hunts, orcs, unpaid = 0, 1, 2
+	line := r.Views[0]
+	const hunts, orcs = 0, 1
 	var units []synth.ALMUnit
 	for i := range 5 {
 		units = append(units, synth.ALMUnit{X: uint32(20+i*2)<<8 | 128, Y: 16<<8 | 128, ClassID: 70, UnitID: uint16(91 + i), Owner: 3})
@@ -52,16 +49,18 @@ func TestOrcHuntCampaign(t *testing.T) {
 	if err := f.App("Hunt").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
 		t.Fatal(err)
 	}
-	checkLine := func(n, won, due int32) {
+	checkLine := func(n, won int32) {
 		t.Helper()
 		_, snap := f.live.modSnapshot(0, false)
 		hud, err := line.Fill(modui.View{Snapshot: snap})
-		if err != nil || len(snap.Live) != 3 || snap.Live[orcs] != n || snap.Live[hunts] != won || snap.Live[unpaid] != due ||
-			n < 5 && (hud.Kind != "progress" || hud.Value != int(n) || hud.Max != 5) || n == 5 && hud.Kind != "" {
+		if err != nil || len(snap.Live) != 2 || snap.Live[orcs] != n || snap.Live[hunts] != won ||
+			n < 5 && (hud.Kind != "progress" || hud.Value != int(n) || hud.Max != 5) ||
+			n == 5 && (hud.Kind != "value" || strings.Join(hud.Labels, "") != fmt.Sprint(won)) {
 			t.Fatal(n, snap.Live, hud, err)
 		}
 	}
-	checkLine(0, 0, 0)
+	checkLine(0, 0)
+	purse := f.live.world.Balance(sim.SelfSlot)
 	for i := range 5 {
 		w, hero := f.live.world, f.live.mission.ids[0]
 		w.SetScriptWords(unitWordsFake{})
@@ -74,11 +73,16 @@ func TestOrcHuntCampaign(t *testing.T) {
 			if len(report.Texts) != 1 || report.Texts[0].Text.Words != "+500" {
 				t.Fatal("reward", report.Texts)
 			}
-			checkLine(5, 1, 1)
+			checkLine(5, 1)
+			purse += 500
 		} else {
-			checkLine(int32(i+1), 0, 0)
+			checkLine(int32(i+1), 0)
 		}
-		if i == 1 {
+		if got := f.live.world.Balance(sim.SelfSlot); got != purse {
+			t.Fatal("purse", i, got, purse)
+		}
+		if i == 1 || i == 4 {
+			hash := w.Hash()
 			raw, _, _ := saveCurrentEffect(t, f)
 			f = front()
 			open, town, err := f.RestoreOriginal(raw)
@@ -88,7 +92,10 @@ func TestOrcHuntCampaign(t *testing.T) {
 			if err := f.App("Load").OpenMission(open); err != nil {
 				t.Fatal(err)
 			}
-			checkLine(2, 0, 0)
+			checkLine(int32(i+1), int32(i/4))
+			if f.live.world.Hash() != hash || f.live.world.Balance(sim.SelfSlot) != purse {
+				t.Fatal("LOAD changed the World")
+			}
 		}
 	}
 	winMissionFlow(t, f, 0)
@@ -96,29 +103,19 @@ func TestOrcHuntCampaign(t *testing.T) {
 	if !f.Town.Open() {
 		t.Fatal("the win did not open the town")
 	}
-	room := f.TownScreen().(*townScreen)
 	gold := f.Town.Gold()
-	for i := range 2 {
-		_, snap := room.TownModSnapshot(true)
-		view := modui.View{Snapshot: snap}
-		row, err := page.Fill(view)
-		if err != nil || len(row.Children) != 3 || strings.Join(row.Children[0].Labels, "") != "1" || strings.Join(row.Children[1].Labels, "") != fmt.Sprint(1-i) {
-			t.Fatal(row, err)
-		}
-		answer, err := page.Press(view, row.Children[2], -1, modui.Press{State: room.ModAct(), Word: func(key string) string { return key }})
-		if err != nil || f.Town.Gold() != gold+500 || len(answer.Messages) != i {
-			t.Fatal(answer, err, f.Town.Gold())
-		}
+	if int64(gold) != purse {
+		t.Fatal("the reward did not reach the town", gold, purse)
 	}
 	raw := globalsSave(t, f, false)
 	f = front()
-	if _, town, err := f.RestoreOriginal(raw); err != nil || !town || f.Town.Gold() != gold+500 {
+	if _, town, err := f.RestoreOriginal(raw); err != nil || !town || f.Town.Gold() != gold {
 		t.Fatal("town LOAD", town, err)
 	}
 	if err := f.App("Next").OpenMission(f.MissionOpener(20)); err != nil {
 		t.Fatal(err)
 	}
-	checkLine(0, 1, 0)
+	checkLine(0, 1)
 }
 
 const practiceSettings = "[hunt]\nscope='mod'\ntype='bool'\ndefault=false\n"

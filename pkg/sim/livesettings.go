@@ -95,8 +95,13 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 	units := &ScriptUnits{w: w}
 	e.Units, e.Mission = units, w.scriptMission()
 	if w.scripted.inStep {
-		e.Store = eventStore{units}
+		act := eventAct{w: w, event: &e}
+		e.Store, e.Act = eventStore{units}, act
+		if e.Give == nil {
+			e.Give = act.give
+		}
 	}
+	w.scripted.acted = false
 	if len(w.rules.LiveFields()) > 0 {
 		e.Read = func(field int32) int32 { return w.LiveValue(EntityID(e.Hero.ID), field) }
 		e.Change = &change

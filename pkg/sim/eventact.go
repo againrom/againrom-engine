@@ -1,0 +1,187 @@
+package sim
+
+import (
+	"fmt"
+	"math"
+
+	"againrom/pkg/rules"
+)
+
+type (
+	eventTarget = rules.Target
+	eventField  = rules.Field
+)
+
+// eventAct is what a script may change while an event of a step runs.
+type eventAct struct {
+	w     *World
+	event *rules.Event
+}
+
+func (a eventAct) Units() rules.UnitSource { return a.event.Units }
+
+// begin readies a change of units: the offers of an attack show the start of
+// the function, so they are made before it.
+func (a eventAct) begin() {
+	if a.event.Attacks != nil {
+		a.event.Attacks()
+	}
+	a.w.scripted.acted = true
+}
+
+// standing is the index of a living unit on the map, or -1.
+func (a eventAct) standing(to eventTarget) int {
+	i := indexOfEntity(a.w.entities, EntityID(to.ID))
+	if i < 0 || to.Party || a.w.entities[i].OffMap || !a.w.entities[i].InLife(LifeStanding) {
+		return -1
+	}
+	return i
+}
+
+// payer is the player of the first unit of the event a person plays: the
+// attacker or the hero before the target or the enemy.
+func (a eventAct) payer() (uint32, bool) {
+	e := a.event
+	for _, u := range [2]struct {
+		id   uint32
+		none bool
+	}{{e.Hero.ID, e.NoHero}, {e.Enemy.ID, e.NoEnemy}} {
+		i := indexOfEntity(a.w.entities, EntityID(u.id))
+		if u.none || i < 0 {
+			continue
+		}
+		if owner := a.w.entities[i].Owner; owner < a.w.players() && a.w.HumanOwner(owner) && !a.w.PlayerLeft(owner) {
+			return owner, true
+		}
+	}
+	return 0, false
+}
+
+func (a eventAct) Spend(sum int) (int64, bool) {
+	owner, ok := a.payer()
+	gold := a.w.Balance(owner)
+	if !ok || sum < 0 || sum > 0 && gold < int64(sum) {
+		return gold, false
+	}
+	return gold - int64(sum), a.w.creditMoney(owner, -int64(sum))
+}
+
+func (a eventAct) Modify(to eventTarget, field eventField, amount int64) (int64, bool) {
+	w, i := a.w, a.standing(to)
+	if i < 0 {
+		return 0, false
+	}
+	e := &w.entities[i]
+	var value, low, high int64
+	switch field.Kind {
+	case "hp":
+		value, low, high = int64(e.HP), 1, int64(e.MaxHP)
+	case "mana":
+		value, high = int64(e.Mana), int64(e.MaxMana)
+	case "gold":
+		if e.Owner == 0 || e.Owner >= w.players() {
+			return 0, false
+		}
+		value, high = w.Balance(e.Owner), math.MaxInt32
+	case "stat", "skill":
+		r, ok := w.trainedRating(i, field)
+		if !ok {
+			return 0, false
+		}
+		value, low, high = int64(r.Value), 1, int64(r.Limit)
+	default:
+		return 0, false
+	}
+	if amount == 0 {
+		return value, true
+	}
+	if amount < math.MinInt32 || amount > math.MaxInt32 || value < low-amount || value > high-amount {
+		return 0, false
+	}
+	want := value + amount
+	if field.Kind == "gold" {
+		return want, w.creditMoney(e.Owner, amount)
+	}
+	a.begin()
+	w.keepUnitView(i)
+	switch field.Kind {
+	case "hp":
+		return want, e.ChangePool(6, int32(amount))
+	case "mana":
+		return want, e.ChangePool(9, int32(amount))
+	case "stat":
+		return want, w.changeStatNow(i, field.Slot, int32(amount))
+	}
+	return want, w.changeSkill(i, int32(field.Slot), int32(want))
+}
+
+// trainedRating is the value and the limit of a person's own statistic or
+// skill, a hired person's too. A creature has none, and nobody has the skill
+// of the other class.
+func (w *World) trainedRating(i int, field eventField) (rules.Rating, bool) {
+	e := &w.entities[i]
+	class := e.ActorLoad.Source.Class
+	if class != 2 && (class != 0 || !e.Humanoid || !InPersistBand(e.TypeID)) {
+		return rules.Rating{}, false
+	}
+	mage := skillMage(*e)
+	r := (&ScriptUnits{w: w}).ratings(w.viewOf(i), mage, nil)
+	if field.Kind == "skill" {
+		if field.Slot < 1 || field.Slot > len(r.Skills) || field.Mage != mage {
+			return rules.Rating{}, false
+		}
+		return r.Skills[field.Slot-1], true
+	}
+	if field.Slot < 0 || field.Slot >= len(r.Stats) || class == 0 && field.Slot == 0 && !e.NativeBasis.BodyKnown {
+		return rules.Rating{}, false
+	}
+	return r.Stats[field.Slot], true
+}
+
+// changeStatNow changes a statistic by the whole amount or not at all, and
+// lets it stand at once: the sheet of a native hero follows after the step.
+func (w *World) changeStatNow(i, slot int, amount int32) bool {
+	if amount > w.statRoom(i, slot) {
+		return false
+	}
+	e := &w.entities[i]
+	want := e.statValue(slot) + amount
+	if !w.ChangeStat(e.ID, slot, amount) {
+		return false
+	}
+	if e.ActorLoad.Source.Class == 0 {
+		e.setStatValue(slot, want)
+	}
+	return true
+}
+
+// EnchantItem refuses: a worn thing keeps its make while a mission runs.
+func (a eventAct) EnchantItem(eventTarget, rules.ItemRef, rules.UnitSource) bool { return false }
+
+func (a eventAct) GiveItem(to eventTarget, name string) (bool, error) {
+	words := a.w.scripted.words
+	if words == nil {
+		return false, nil
+	}
+	item, ok := words.Named(name)
+	if !ok {
+		return false, fmt.Errorf("unknown item %q", name)
+	}
+	i := a.standing(to)
+	if i < 0 || item.Empty() {
+		return false, nil
+	}
+	a.begin()
+	return a.w.giveCarried(i, StackItem(item, 1)), nil
+}
+
+func (a eventAct) GiveExperience(to eventTarget, amount int64, slot int32) ([]rules.Gain, error) {
+	return a.event.Give(to.Recipient, amount, slot), nil
+}
+
+// give is the award of an event that is no deed: nobody stands against the
+// receiver.
+func (a eventAct) give(to rules.Recipient, n int64, slot int32) []rules.Gain {
+	a.begin()
+	return a.w.GiveExperience(EntityID(to.ID), n, slot)
+}

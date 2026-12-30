@@ -235,6 +235,43 @@ func (w *World) writeTrainedSkill(i int, e *Entity, slot, level int32) {
 	e.Skill[slot] = w.rules.EffectiveSkill(level, w.wornSkillBonus(i, slot))
 }
 
+// setTrainedLevel gives entity i a trained level and the experience it starts at.
+func (w *World) setTrainedLevel(i int, slot, level int32) {
+	e := &w.entities[i]
+	e.SkillXP[slot] = w.rules.SkillXP(level)
+	if s := &e.ActorLoad.Source; s.Class == 2 {
+		s.SkillXP[slot] = uint32(e.SkillXP[slot])
+	}
+	w.writeTrainedSkill(i, e, slot, level)
+}
+
+// changeSkill sets one trained level of entity i and derives what follows from
+// it. A refused derive leaves him as he was.
+func (w *World) changeSkill(i int, slot, level int32) bool {
+	w.deriveAuthored(i)
+	e := &w.entities[i]
+	old := *e
+	w.setTrainedLevel(i, slot, level)
+	gain := uint32(e.SkillXP[slot] - old.SkillXP[slot])
+	if e.ActorLoad.Source.Class == 2 {
+		e.ActorLoad.Source.Experience += gain
+		if !w.deriveSource(i) {
+			*e = old
+			return false
+		}
+		return true
+	}
+	if e.NativeBasis.ScalarIsKnown(ScalarU130) {
+		e.NativeBasis.Scalars[ScalarU130] += gain
+	}
+	if slot == int32(e.XPSlot) && !skillMage(*e) {
+		e.adjustSkillAttack(old.Skill[slot], e.Skill[slot])
+	}
+	RefreshBook(w.rules, e, w.spells)
+	w.refreshSavedBookRoots(i)
+	return true
+}
+
 type skillCredit struct {
 	actor         int
 	slot, level   int32

@@ -228,7 +228,7 @@ type townAct struct {
 	screen *townScreen
 }
 
-func (t *townScreen) ModAct() modui.Act {
+func (t *townScreen) ModAct() rules.Act {
 	if t == nil || t.visit != nil || t.sess == nil || t.sess.Town == nil || t.in == nil {
 		return nil
 	}
@@ -252,9 +252,7 @@ func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) boo
 	return true, nil
 }
 
-func (a townAct) Units() modui.Units {
-	return a.screen.memberUnits().Open().(*memberUnits)
-}
+func (a townAct) Units() rules.UnitSource { return a.screen.memberUnits().Open() }
 
 func (a townAct) Spend(sum int) (int64, bool) {
 	town := a.screen.sess.Town
@@ -262,7 +260,7 @@ func (a townAct) Spend(sum int) (int64, bool) {
 	return int64(town.Gold()), ok
 }
 
-func (a townAct) member(unit modui.Target) (int, *mapload.PartyMember) {
+func (a townAct) member(unit rules.Target) (int, *mapload.PartyMember) {
 	party := a.screen.sess.Carried
 	i, err := shopOwnerMember(party, shopOwnerQuantity{PartyID: unit.Member, Member: int(unit.ID) - 1})
 	if err != nil || unit.Party {
@@ -271,7 +269,7 @@ func (a townAct) member(unit modui.Target) (int, *mapload.PartyMember) {
 	return i, &party[i]
 }
 
-func (a townAct) Modify(unit modui.Target, field modui.Field, amount int64) (int64, bool) {
+func (a townAct) Modify(unit rules.Target, field rules.Field, amount int64) (int64, bool) {
 	i, m := a.member(unit)
 	if m == nil {
 		return 0, false
@@ -361,7 +359,7 @@ func (t *townScreen) memberShop(i int) shopController {
 	return shop
 }
 
-func (a townAct) EnchantItem(unit modui.Target, ref rules.ItemRef, seen rules.UnitSource) bool {
+func (a townAct) EnchantItem(unit rules.Target, ref rules.ItemRef, seen rules.UnitSource) bool {
 	i, m := a.member(unit)
 	snapshot, ok := seen.(*memberUnits)
 	if !ok || m == nil || !m.MainHero() || ref.Unit != unit.ID || snapshot.Member(unit.ID) != m.ID || !ref.Worn || ref.Cell != 0 {
@@ -408,7 +406,7 @@ func (a townAct) EnchantItem(unit modui.Target, ref rules.ItemRef, seen rules.Un
 	return done.Info
 }
 
-func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
+func (a townAct) GiveItem(unit rules.Target, name string) (bool, error) {
 	t := a.screen
 	item, ok := mapload.ItemByWord(name, t.in.Table)
 	if !ok {
@@ -450,7 +448,7 @@ func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
 	return true, nil
 }
 
-func (a townAct) GiveExperience(to modui.Target, amount int64, slot int32) ([]rules.Gain, error) {
+func (a townAct) GiveExperience(to rules.Target, amount int64, slot int32) ([]rules.Gain, error) {
 	i, m := a.member(to)
 	if m == nil || amount == 0 {
 		return nil, nil

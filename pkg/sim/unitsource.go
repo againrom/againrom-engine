@@ -32,6 +32,8 @@ type scriptInputs struct {
 	mission  int32
 	pictures unitPictures
 	inStep   bool
+	// acted tells that the last function asked has changed a unit.
+	acted bool
 }
 
 var nothingWorn [EquipSlots]ItemInstance

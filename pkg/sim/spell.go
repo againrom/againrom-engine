@@ -1111,6 +1111,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		if ci < 0 || vi < 0 {
 			return false
 		}
+		healthBefore = w.entities[vi].HP
 	}
 	if castUnitHealRefusal(w.entities[vi], rule) != "" || w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) != "" {
 		return false

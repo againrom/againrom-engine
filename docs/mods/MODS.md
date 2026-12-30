@@ -854,13 +854,14 @@ def on_attack_finished(e):
 
 #### Methods
 
-Call `give_experience(to, amount)` in a fact or in `on_experience`.
+Call `give_experience(to, amount)` in any event. In a question there is no
+deed, so every receiver trains his own skill.
 Use a unit from the event or the party itself. `None` pays nobody.
 Give a final integer from 0 to 2147483647. Mind does not apply again.
 The actor trains the deed's skill, skipping a deed with no skill.
 Others train their weapon or main school. A missing main school uses
 the highest trained school, lowest slot on a tie. Add `skill=1` through
-`skill=5` to choose one slot for everyone, fighters included.
+`skill=5`, or a skill word, to choose one slot for everyone, fighters included.
 
 Session and enemy reward restrictions apply to each receiver. For the
 target, the attacker is the enemy. An ownerless target or dead killer
@@ -872,8 +873,8 @@ cap. Excess is lost. A skill at its limit gets nothing.
 
 Both forms return a list of actual gains in payment order. Each has
 `unit` after payment and positive `amount`. No gain gives an empty list.
-These payments trigger no events. Invalid arguments and a fifth call in
-one handler fail before payment. An error drops that handler's text and
+These payments trigger no events. Invalid arguments and a call past the
+limit of 64 commands fail before payment. An error drops that handler's text and
 keeps completed payments.
 
 #### Ordinary awards and current_action
@@ -903,7 +904,7 @@ def on_experience(e):
 ```
 
 `-trace-rules` shows facts, calls to `current_action`, requested and
-paid amounts and the reason `skill at its limit`. It also names `state` and `setting` refusals.
+paid amounts and the reason `skill at its limit`. It also names the reasons of refused commands.
 
 ### Rising text with `ui.float_text`
 
@@ -1422,7 +1423,7 @@ the system clock and access to the computer are unavailable.
 | Source | 64 KiB per file, 256 KiB together, 32 files deep |
 | Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Memory | 64 names per mod, with the same integer and choice limits as settings |
-| Acting calls | 64 per event handler or press, including messages. In events `give_experience` has its own limit of four |
+| Acting calls | 64 per event handler or press, including messages and `give_experience` |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | `on_experience` | 64 calls per tick, 512 steps each |
 | `on_attack_started` | 64 calls per tick, 512 steps each |
@@ -1811,8 +1812,8 @@ A later refusal leaves earlier payments in place.
 
 For `set_state`, `modify_state` and `set_setting` see [Mod memory](#mod-memory).
 Use a button or list handler in town for the commands below. Drawing, loading and mission pages
-(including shops on a mission) cannot run these commands. Combat events
-keep their own [experience rules](#methods).
+(including shops on a mission) cannot run these commands. Events of a mission
+run them too, see [Change something in an event](#change-something-in-an-event).
 
 | Command | Bounds and result | When it stops the handler |
 |---|---|---|
@@ -1882,6 +1883,38 @@ file and line, keeping earlier changes, messages and UI calls.
 `press.hero` and `press.view` show the moment of the press. The next press
 sees the changes. To buy every lesson the gold lasts for, `buy_lessons` uses the balance
 and level returned by the commands. Two calls per lesson allow up to 32 lessons per press.
+
+### Change something in an event
+
+Every command of the table above except `enchant_item` works in every [event](#rules-in-scripts) of a mission, in facts and in
+questions, in both games and in network play. Bounds and results are the same.
+
+```python
+def on_kill(e):
+    if e.party and e.target.kind == "orc":
+        modify_gold(e.attacker, 10)
+        modify_hp(e.attacker, min(5, e.attacker.max_hp - e.attacker.hp))
+```
+
+| Question | Answer |
+|---|---|
+| Whom | Any living unit on the map that the event gives you. A fallen one stops the function |
+| Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops |
+| Whose gold does `modify_gold` change | That of the player who owns the unit |
+| Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
+| How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it, even while `limit` shows more |
+| What about `enchant_item` | It stops the function and changes nothing. `enchant_choices` and `enchanted` do answer |
+| Can a command kill | No. `modify_hp` leaves at least 1, and no command starts another event |
+
+`e` shows the start of the function, a command returns the new value.
+A refusal stops the function without a word to the player. What was done
+above it stays, and a question gets the ordinary choice of the game.
+`-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,
+`stat`, `skill`, `enchant` or the text of `refuse`.
+
+The game tests the answer to a question after the commands. A spell does not
+start if the function has spent its mana, a set of hands must still reach the enemy, and
+a fighter must still see the fallen unit he is to strike.
 
 ### Count monsters
 
@@ -2044,7 +2077,9 @@ A town press shows a message. Use `-check` for undeclared names, wrong hero
 arguments, impossible values, mission writes confined to town and calls from drawing helpers.
 
 [Orc hunt](examples/orc-hunt/) counts kills with `modify_state("orcs", 1)`.
-At five the line disappears. The town button pays 500 gold per unpaid hunt.
+The fifth pays 500 gold on the spot with `modify_gold(e.attacker, 500)`, and
+the line then shows the hunts won in this campaign. Gold comes before the
+count, so after a refusal the next orc pays.
 Use a setting for a player option. Use memory for a count or a reward the game owes.
 
 ## Settings that change in play

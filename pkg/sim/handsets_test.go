@@ -159,13 +159,13 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 		var asked []RuleEvent
 		var refused []string
 		answer := int64(2)
-		onlyIfNeeded := false
+		onlyIfNeeded, tires := false, false
 		bind := func(w *World, heroes []EntityID) {
 			w.SetMainHeroes(heroes)
 			w.SetWearRule(func(_ bool, item ItemInstance) WearItem { return WearItem{Slot: 1, TwoHanded: item.Code == 3} })
-			w.SetHandCombat(func(_ Entity, items [EquipSlots]ItemInstance) (CombatBlock, bool) {
+			w.SetHandCombat(func(e Entity, items [EquipSlots]ItemInstance) (CombatBlock, bool) {
 				r := uint8(1)
-				if items[0].Code == 3 {
+				if items[0].Code == 3 && (!tires || e.HP == e.MaxHP) {
 					r = 6
 				}
 				return CombatBlock{Reach: r, AttackCharge: 3, AttackRelax: 3, DamageBase: 1}, true
@@ -180,6 +180,11 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 				if e.WeaponPhase == "attack" {
 					if onlyIfNeeded && (e.Held.Allowed || !e.Sets[1].Allowed) {
 						return 0
+					}
+					if tires {
+						if _, ok := e.Act.Modify(eventTarget{Recipient: RuleRecipient{ID: 1}}, eventField{Kind: "hp"}, -1); !ok {
+							t.Fatal("no health to spend")
+						}
 					}
 					return answer
 				}
@@ -250,6 +255,13 @@ func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
 			}
 			return loaded
 		}
+		tires = true
+		tired := makeWorld(true)
+		Step(tired, []Command{Attack(1, 3)})
+		if tired.HandSets(1)[1].Worn || !slices.Contains(refused, "set cannot hit this enemy") {
+			t.Fatal("the answer was not tested after the change", tired.HandSets(1), refused)
+		}
+		tires = false
 		onlyIfNeeded = true
 		for _, route := range []string{"single", "party", "script", "transfer", "pass"} {
 			for _, pair := range [][2]EntityID{{2, 3}, {3, 2}} {

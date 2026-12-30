@@ -1,0 +1,138 @@
+package game
+
+import (
+	"strings"
+	"testing"
+
+	"againrom/pkg/modrt"
+	"againrom/pkg/rules"
+	"againrom/pkg/sim"
+)
+
+func TestEventCallsReachTheWorld(t *testing.T) {
+	things := func(w *sim.World) int64 {
+		n, _ := sim.NewScriptUnits(w, nil).CountItem(1, "thing")
+		return n
+	}
+	for _, tc := range []struct {
+		body, reason, fault string
+		ok                  func(*sim.World) bool
+	}{
+		{"pay(500)", "gold", "", nil},
+		{"if pay(499) != 0: fail('left')\n    modify_gold(e.attacker, 1)", "", "", nil},
+		{"modify_gold(e.target, 7)", "", "", func(w *sim.World) bool { return w.Balance(3) == 7 }},
+		{"modify_gold(e.target, -1)", "gold", "", nil},
+		{"modify_hp(e.target, -e.target.hp)", "hp", "", nil},
+		{"if modify_hp(e.target, 1 - e.target.hp) != 1 or e.target.hp == 1: fail('health')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(9); return e.HP == 1 }},
+		{"modify_mana(e.attacker, 1)", "mana", "", nil},
+		{"modify_skill(e.attacker, 'fire', 1)", "skill", "", nil},
+		{"if modify_skill(e.attacker, 'axe', 7) != 7: fail('level')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(1); return e.Skill[2] == 7 }},
+		{"modify_stat(e.target, 'mind', 1)", "stat", "", nil},
+		{"modify_stat(e.attacker, 'mind', 1)", "stat", "", nil},
+		{"if modify_stat(e.attacker, 'mind', -1) != 23: fail('mind')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(1); return e.Mind == 23 }},
+		{"give_item(e.attacker, 'thing')\n    if count_item(e.attacker, 'thing') != 2: fail('the pack moved')", "", "",
+			func(w *sim.World) bool { return things(w) == 3 }},
+		{"enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "enchant", "", nil},
+		{"give_item(e.attacker, 'absent')", "", "unknown item", nil},
+		{"refuse(tr('stop', 'стой'))", "stop", "", nil},
+		{"for step in range(64): pay(0)", "", "64 acting calls", nil},
+		{"for step in range(20): give_experience(e.attacker, 1, 'pike')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(1); return e.SkillXP[4] == 20 }},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			w, blow := unitBlow(t, 2)
+			w.SetBalance(sim.SelfSlot, 500)
+			var faults, traces []string
+			opt := modrt.Options{Report: func(s string) { faults = append(faults, s) }, Trace: func(s string) { traces = append(traces, s) }}
+			var lines []rules.UnitText
+			blow.Texts = &lines
+			unitScripts(t, opt, "def on_kill(e):\n    ui.float_text(e.attacker, 'ok')\n    pay(1)\n    "+tc.body+"\n    pay(0)\n").
+				Decision(rules.Kill).Decide(blow, false)
+			trace := strings.Join(traces, "\n")
+			if tc.fault != "" {
+				if len(faults) != 1 || !strings.Contains(faults[0], "main.star:4") || !strings.Contains(faults[0], tc.fault) || len(lines) != 0 {
+					t.Fatal(faults, lines)
+				}
+			} else if len(faults) != 0 || len(lines) != 1 || strings.Contains(trace, "main.star:") != (tc.reason != "") ||
+				tc.reason != "" && !strings.Contains(trace, "main.star:4: "+tc.reason) {
+				t.Fatal(faults, lines, trace)
+			}
+			if strings.HasPrefix(tc.body, "if pay") {
+				if w.Balance(sim.SelfSlot) != 1 {
+					t.Fatal("purse", w.Balance(sim.SelfSlot))
+				}
+			} else if w.Balance(sim.SelfSlot) != 499 || tc.ok != nil && !tc.ok(w) {
+				t.Fatal("the world", w.Balance(sim.SelfSlot), trace)
+			}
+		})
+	}
+
+	const script = `def act(u, sum):
+    if u.id != 1: return
+    modify_gold(u, sum)
+    pay(1)
+    if modify_hp(u, -1) < 50: modify_hp(u, 50)
+    give_item(u, "thing")
+    give_experience(u, 1, "pike")
+    if modify_skill(u, "axe", 0) < 50: modify_skill(u, "axe", 1)
+
+def on_attack_started(e): act(e.attacker, 2)
+def on_attack_finished(e): act(e.attacker, 2)
+def on_experience(e): act(e.hero, 2)
+def on_kill(e): act(e.attacker, 100001)
+`
+	told := map[string]bool{}
+	set := unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }, Trace: func(s string) {
+		if strings.Contains(s, "main.star:") {
+			t.Error(s)
+		}
+		if words := strings.Fields(s); len(words) > 3 {
+			told[words[3]] = true
+		}
+	}}, script)
+	peer := func() *sim.World {
+		w, _ := unitBlow(t, 2)
+		w.SetRules(set)
+		return w
+	}
+	first, second := peer(), peer()
+	had := things(first)
+	for i := 0; i < 2000 && first.Balance(sim.SelfSlot) < 100000; i++ {
+		sim.StepReported(first, nil)
+		sim.Step(second, nil)
+		if first.Hash() != second.Hash() {
+			t.Fatal("peers at tick", first.Tick())
+		}
+		if i%16 != 5 {
+			continue
+		}
+		raw, err := first.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := peer()
+		if err := joined.RestoreSession(raw, first.SessionWords()); err != nil {
+			t.Fatal(err)
+		}
+		joined.SetRules(set)
+		joined.SetMainHeroes([]sim.EntityID{1, 2, 3, 4, 5, 6, 7, 8})
+		joined.SetScriptWords(unitWordsFake{})
+		joined.SetScriptMission(7)
+		if second = joined; second.Hash() != first.Hash() {
+			t.Fatal("join at tick", first.Tick())
+		}
+	}
+	hero, _ := first.Entity(1)
+	for _, name := range []string{"on_attack_started", "on_attack_finished", "on_experience", "on_kill"} {
+		if !told[name] {
+			t.Fatal("never told", name, told)
+		}
+	}
+	n := first.Balance(sim.SelfSlot) - 100000
+	if n < 3 || things(first) != had+n+1 || int64(hero.Skill[2]) != min(n+1, 50) || int64(hero.SkillXP[4]) != n+1 {
+		t.Fatal("events", n, things(first)-had, hero.Skill, hero.SkillXP)
+	}
+}

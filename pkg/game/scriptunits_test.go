@@ -18,6 +18,8 @@ import (
 
 type unitWordsFake struct{ rules.ItemCatalogue }
 
+func (unitWordsFake) EffectKind(word string) uint8 { return uint8(strings.Count(word, "body")) }
+
 func (unitWordsFake) Enchant(sim.ItemInstance, rules.Enchantment) (sim.ItemInstance, []rules.EnchantChoice) {
 	return sim.ItemInstance{}, nil
 }

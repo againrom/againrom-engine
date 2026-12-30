@@ -148,7 +148,7 @@ refuse("done")`, "done", ""},
 	}
 	f, s := shopRoom(t, nil)
 	townPotionMember(&f.Carried[0], f.Table)
-	var hero modui.Target
+	var hero rules.Target
 	hero.ID, hero.Member = 1, f.Carried[0].ID
 	gains, err := s.ModAct().GiveExperience(hero, 5000, data.SkillAxe)
 	width := mapload.TableRules(f.Table).SkillXP(1)

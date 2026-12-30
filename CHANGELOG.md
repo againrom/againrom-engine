@@ -154,6 +154,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] -check names a town picture of a wrong size, with the file, its size and the one wanted.
 - [BASE] A mod may let a computer fighter finish a fallen unit that blocks his way (on_clear_path, example `clearway`).
 - [BASE] A mod can bring ground and building pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
+- [BASE] In every event of a mission a mod can now pay or charge gold, give an item or experience, and change the health, mana, stats and skills of a unit at once. Orc hunt pays at the fifth kill.
 
 ## 0.183.0
 

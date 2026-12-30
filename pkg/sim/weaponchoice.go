@@ -183,11 +183,22 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), Enemy: ruleUnit(&w.entities[ti]),
 		Distance: int32(w.targetEdgeDistance(w.entities[i], w.entities[ti])), Casting: casting,
 		WeaponPhase: phase, Held: w.heldWeapon(i, ti)}
-	for k, o := range options {
-		o.set.Allowed = w.weaponAllowed(i, ti, o.item, o.set.Reach)
-		event.Sets[k] = o.set
+	offer := func() {
+		for k, o := range options {
+			o.set.Allowed = w.weaponAllowed(i, ti, o.item, o.set.Reach)
+			event.Sets[k] = o.set
+		}
 	}
+	offer()
 	return w.askRule(ruleWeapon, d, event, func(answer int64, change rules.Change) bool {
+		if w.scripted.acted {
+			refused := [2]bool{options[0].refused, options[1].refused}
+			options = w.weaponOptions(i)
+			for k := range options {
+				options[k].refused = refused[k]
+			}
+			offer()
+		}
 		named := phase == "attack"
 		if !named || answer == 0 {
 			w.applyRuleChange(id, change)
