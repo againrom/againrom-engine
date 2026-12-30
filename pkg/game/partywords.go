@@ -42,7 +42,8 @@ var partyWords = []struct {
 	{[]partyPoint{partyOpened}, func(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, _ bool) {
 		w.SetStartingHero(heroClassSubject(party, ids, w))
 	}},
-	{[]partyPoint{partyBuilt}, func(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, _ bool) {
+	// Seated too: an original LOAD makes the World anew after it is built.
+	{[]partyPoint{partyBuilt, partySeated}, func(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, _ bool) {
 		w.SetSackDocuments(questDocuments(party, ids))
 	}},
 }

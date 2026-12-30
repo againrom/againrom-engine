@@ -18,12 +18,17 @@ func TestReleaseSackDocumentsAreBoundByTheMissionBuild(t *testing.T) {
 	f := releaseFront(t)
 	doc := uint16(data.QuestDocumentCode)
 	m := releaseMissionMap(t, f, creatureWitnessMission)
-	carried := func(order bool) []uint16 {
+	carried := func(order, anew bool) []uint16 {
 		ms, err := StartMissionFrom(m, "sack.alm", creatureWitnessMission, f.Table, mapload.DifficultyNormal, creatureWitnessParty())
 		if err != nil {
 			t.Fatal(err)
 		}
 		hero := ms.Start.IDs[0]
+		if anew {
+			// A LOAD makes the World anew, without the binding, and seats it.
+			ms.World.SetSackDocuments(sim.SackDocuments{})
+			setPartyWords(partySeated, ms.World, ms.Party, ms.Start.IDs, false)
+		}
 		e, _ := ms.World.Entity(hero)
 		if err := ms.World.ReplaceGroundSacks([]sim.Sack{{X: e.X, Y: e.Y, Gold: 5, Items: []uint16{doc}}}); err != nil {
 			t.Fatal(err)
@@ -47,7 +52,10 @@ func TestReleaseSackDocumentsAreBoundByTheMissionBuild(t *testing.T) {
 		got, _ := ms.World.Carried(hero)
 		return got
 	}
-	key, step := carried(false), carried(true)
+	key, step := carried(false, false), carried(true, false)
+	if seated := carried(true, true); !reflect.DeepEqual(step, seated) {
+		t.Fatalf("built World carries %v, seated World %v", step, seated)
+	}
 	if !reflect.DeepEqual(key, step) {
 		t.Fatalf("key route carries %v, stepped order carries %v", key, step)
 	}

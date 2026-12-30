@@ -25,6 +25,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After you load a game, the shop now shows new goods on your next return to town and after your next rest. They used to repeat after every load of the same save.
 - [ROM2] Wooden bridges two cells wide are now drawn. In mission 53 and a few other maps the party walked across them over open water.
 - [ROM2] Loading and saving a game now keeps a unit's automatic-spell value even when it names no spell.
+- [BASE] After loading a saved mission, a quest document a companion picks up still goes to your hero, summoned creatures still count against their caster's limit, and a unit that was about to walk no longer stands still.
 - [BASE] A mage can now cast several support spells by himself. Ctrl+right click in the book adds a support spell or takes it out; he casts them in the order you added them, shown as A1, A2, A3. An attack spell still stands alone.
 - [ROM2] The town shop opens with its first shelf listed again. It opened with six empty cells until a shelf was clicked.
 - [BASE] When a higher maximum leaves you short of health or mana in town, a potion can now fill the gap.

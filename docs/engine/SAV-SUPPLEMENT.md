@@ -58,6 +58,16 @@ The known mask is `0x7ff`. Any bit outside that mask rejects the supplement;
 it cannot silently weaken admission. Future carriers may extend the mask with
 new stable bits. Reusing an existing bit for a different carrier is invalid.
 
+## Actor rows
+
+A row of `Actions.Actors` holds two fields a LOAD cannot read from the records.
+Both are absent when they hold nothing, and a file without them loads as before.
+
+| Field | Content |
+| --- | --- |
+| `Summoner` | the caster of a summoned actor, bound like every actor of the supplement; the actor counts against his summoned limit (`R2-ENGINE-776`) |
+| `Order.NotStoodDown` | true where the order's state word and Group would give the stand-down mark and the actor does not hold it |
+
 ## Milestone-2 admission
 
 An original save has no checked continuation supplement and retains every

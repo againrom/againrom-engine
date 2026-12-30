@@ -109,14 +109,17 @@ func TestReleaseSecondCampaignStoneCurseAndSummonSurviveSAVEAndColdLOAD(t *testi
 	secondMissionNamedSave(t, f, app, out, "Spell rows")
 	cold, coldApp := secondMissionColdAt(t, out, secondSaveFile(t, out, "Spell rows"), 10)
 	cold.live.stopped = true
-	// No SAV record holds the creature's caster key (R2-SESSION-326), so the
-	// cold LOAD equals the saved World in every actor field and holds the
-	// creature outside the summoned cap (R2-ENGINE-776); the two streams
-	// part at the next world pass, which draws for the saved World's key.
+	// No SAV record holds the creature's caster key (R2-SESSION-326); our
+	// document states its summoner, so the cold LOAD equals the saved World in
+	// every actor field and counts the creature against the summoned limit
+	// (R2-ENGINE-776).
 	// The LOAD gives the party's units, the creature too, the thresholds of the
 	// program's Retreat setting (R2-ENGINE-613, R2-ENGINE-1499).
 	mw.world.SetRetreatMode(mw.localSlot, int32(f.labels.retreat))
 	assertCurrentActorsEqual(t, mw.world, cold.live.world, "cold LOAD")
+	if got := cold.live.world.Actions(); !summonedBy(got, creature.ID, id) {
+		t.Fatal("cold LOAD lost the summoner of the creature")
+	}
 	// Beyond the actors, the saved World and its cold LOAD hold the same
 	// effect records (the curse's remaining time, caster, kind and magnitude
 	// included), the same stream and the same tick: at SAVE time no world
@@ -150,4 +153,14 @@ func TestReleaseSecondCampaignStoneCurseAndSummonSurviveSAVEAndColdLOAD(t *testi
 		assertCurrentWorldEqual(t, cold.live.world, again.live.world, "next tick")
 	}
 	t.Logf("SAV, cold LOAD, its SAV and cold LOAD and 8 next ticks equal; World hash %#x", cold.live.world.Hash())
+}
+
+// summonedBy reports whether a states caster as the summoner of creature.
+func summonedBy(a sim.ActionContinuations, creature, caster sim.EntityID) bool {
+	for _, v := range a.Actors {
+		if v.Entity == creature {
+			return v.Summoner != nil && *v.Summoner == caster
+		}
+	}
+	return false
 }

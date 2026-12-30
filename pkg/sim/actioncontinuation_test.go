@@ -334,3 +334,40 @@ func TestCurrentActionMotionAndClockCuts(t *testing.T) {
 		})
 	}
 }
+
+// The summoner and a withdrawn stand-down mark are words no SAV record holds:
+// the actor rows state both, over what a LOAD took from the records.
+func TestActionRowsStateTheSummonerAndTheWithdrawnStandDown(t *testing.T) {
+	w := refusedMove(t, 3)
+	for k := 0; k < 20*scriptCycle && !w.savedOrder(1).stoodDown; k++ {
+		Step(w, nil)
+	}
+	o, i := w.savedOrder(1), indexOfEntity(w.entities, 1)
+	if !o.stoodDown || !w.savedGroups.atStandDown(o) {
+		t.Fatal("the walker never stood down")
+	}
+	o.stoodDown, w.entities[i].summonKey = false, summonKeyOf(3)
+	a := actionCopy(t, w.Actions())
+	data, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cold World
+	if err = cold.UnmarshalBinary(data); err != nil {
+		t.Fatal(err)
+	}
+	cold.entities[i].summonKey, cold.savedOrder(1).stoodDown = 0, true
+	if err := cold.RestoreActions(a, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := cold.savedOrder(1); got.stoodDown || cold.entities[i].summonKey != summonKeyOf(3) {
+		t.Fatalf("stood down %v, summon key %d", got.stoodDown, cold.entities[i].summonKey)
+	}
+	b := actionCopy(t, a)
+	if err := b.RemapActors(func(id EntityID, _ bool) (EntityID, error) { return id + 100, nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Actors[i].Summoner; got == nil || *got != 103 || *a.Actors[i].Summoner != 3 {
+		t.Fatalf("remapped summoner %v, source %v", got, a.Actors[i].Summoner)
+	}
+}
