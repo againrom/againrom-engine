@@ -86,6 +86,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If saving a map or a mod fails because another program changed its files meanwhile, the editor leaves that program's files in place and names the copy of the earlier ones.
 - [ROM1] When two tavern offers of one NPC give the same mission, its report shows the speaker of the offer whose conditions hold. It always showed the first one.
 - [ROM2] In the map editor, pointers and outposts keep running their own action when actions are removed or added. An action one of them runs is no longer dropped as unused, and deleting it says which structure or group runs it.
+- [BASE] The editor shows which replies give document entries and blocks deletion of dialogues that replies start. Editing a line keeps comments, and the editor checks that each translation fits.
 
 ## 0.183.0
 

@@ -214,7 +214,7 @@ type mapReference struct {
 	loose     []globalNode
 	replies   []*mod.Dialogue
 	indexed   bool
-	documents []documentReference
+	documents map[uint32][2]int32
 }
 
 func (f *referenceFile) closedMap(x *MapInspector) *mapReference {

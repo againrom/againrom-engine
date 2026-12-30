@@ -851,12 +851,8 @@ func (p *textPass) dialogues(tab *mapInspectionEdits, scope, folder string, held
 		if err == nil {
 			var next ui.DialogueData
 			next, err = readDialogue(map[string][]byte{name: b}, name)
-			if err == nil && tab.inspector.font != nil {
-				for _, l := range textLanguages() {
-					if err = tab.dialogueFitIn(files, name, next, l); err != nil {
-						break
-					}
-				}
+			if err == nil {
+				err = tab.dialogueFit(files, name, next)
 			}
 		}
 		if err != nil {

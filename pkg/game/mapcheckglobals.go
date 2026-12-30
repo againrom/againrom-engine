@@ -31,10 +31,12 @@ func (x *MapInspector) modMapGlobals(m mod.Mission, w *editorWorkspaceState) *mo
 	return &modMapGlobals{mod: m.Mod, declared: declared, dialogues: m.DialogueFiles}
 }
 
-// globalUse is one place a script names a global: a trigger (Trigger >= 0)
-// or reply Reply of node Node in dialogue file File.
 type globalUse struct {
-	ID      int32
+	ID int32
+	scriptPlace
+}
+
+type scriptPlace struct {
 	Trigger int
 	File    string
 	Node    int
@@ -110,24 +112,34 @@ func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[
 		}
 		return id, ok
 	}
-	for i, t := range script.Triggers {
+	scriptNodeUsers(script, dialogues, func(place scriptPlace, conds, acts []uint32) {
 		var ids []int32
-		for k := range t.Pairs() {
-			left, right, _ := t.Pair(k)
-			for _, node := range []uint32{left, right} {
-				if id, ok := name(true, node); ok && !slices.Contains(ids, id) {
-					ids = append(ids, id)
-				}
+		for _, node := range conds {
+			if id, ok := name(true, node); ok && !slices.Contains(ids, id) {
+				ids = append(ids, id)
 			}
 		}
-		for _, node := range t.Acts {
+		for _, node := range acts {
 			if id, ok := name(false, node); ok && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
 		for _, id := range ids {
-			uses = append(uses, globalUse{ID: id, Trigger: i})
+			uses = append(uses, globalUse{ID: id, scriptPlace: place})
 		}
+	})
+	for _, n := range nodes {
+		if !named[nodeKey{n.Condition, n.Node}] {
+			loose = append(loose, n)
+		}
+	}
+	return uses, loose
+}
+
+// Each trigger and each reply can name nodes, even in a dialogue no trigger starts.
+func scriptNodeUsers(script alm.Script, dialogues map[string]*mod.Dialogue, visit func(scriptPlace, []uint32, []uint32)) {
+	for i, t := range script.Triggers {
+		visit(scriptPlace{Trigger: i}, conditionIDs(t), t.Acts)
 	}
 	files := make([]string, 0, len(dialogues))
 	for file := range dialogues {
@@ -135,37 +147,21 @@ func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[
 	}
 	slices.Sort(files)
 	for _, file := range files {
-		d := dialogues[file]
-		for _, n := range d.Nodes {
+		for _, n := range dialogues[file].Nodes {
 			for r, reply := range n.Replies {
-				var ids []int32
+				var conds, acts []uint32
 				for _, w := range reply.When {
-					if w.Hero != "" {
-						continue
-					}
-					for _, node := range []int{w.Left, w.Right} {
-						if id, ok := name(true, uint32(node)); ok && !slices.Contains(ids, id) {
-							ids = append(ids, id)
-						}
+					if w.Hero == "" {
+						conds = append(conds, uint32(w.Left), uint32(w.Right))
 					}
 				}
 				for _, node := range reply.Do {
-					if id, ok := name(false, uint32(node)); ok && !slices.Contains(ids, id) {
-						ids = append(ids, id)
-					}
+					acts = append(acts, uint32(node))
 				}
-				for _, id := range ids {
-					uses = append(uses, globalUse{ID: id, Trigger: -1, File: file, Node: n.ID, Reply: r + 1})
-				}
+				visit(scriptPlace{Trigger: -1, File: file, Node: n.ID, Reply: r + 1}, conds, acts)
 			}
 		}
 	}
-	for _, n := range nodes {
-		if !named[nodeKey{n.Condition, n.Node}] {
-			loose = append(loose, n)
-		}
-	}
-	return uses, loose
 }
 
 // globalUndeclared: DIV-5108. A node naming a global its mod does not

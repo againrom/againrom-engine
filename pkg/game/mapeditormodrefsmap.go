@@ -9,45 +9,27 @@ import (
 	"againrom/pkg/scriptprofile"
 )
 
-type documentReference struct {
-	id      [2]int32
-	trigger string
-}
 type documentUsage struct {
 	byID   map[[2]int32][]string
 	unread []error
 }
 
-func (one *mapReference) documentRefs() []documentReference {
-	if one.documents != nil {
-		return one.documents
-	}
-	one.documents = []documentReference{}
-	for _, t := range one.script.Triggers {
-		for _, id := range t.Acts {
-			i := slices.IndexFunc(one.script.Actions, func(n alm.ScriptNode) bool { return n.ID == id })
-			if i < 0 {
-				continue
-			}
-			n := one.script.Actions[i]
-			var key [2]int32
+func (one *mapReference) documentRefs() map[uint32][2]int32 {
+	if one.documents == nil {
+		one.documents = map[uint32][2]int32{}
+		for _, n := range one.script.Actions {
 			switch n.Opcode {
 			case scriptprofile.GiveFolderOp:
-				key = [2]int32{int32(n.Value[1]), 0}
+				one.documents[n.ID] = [2]int32{int32(n.Value[1]), 0}
 			case scriptprofile.AddEntryOp:
-				key = [2]int32{int32(n.Value[0]), int32(n.Value[1])}
-			default:
-				continue
+				one.documents[n.ID] = [2]int32{int32(n.Value[0]), int32(n.Value[1])}
 			}
-			one.documents = append(one.documents, documentReference{key, t.Name})
 		}
 	}
 	return one.documents
 }
 
-// documentUsers is where the open project gives each register's folder
-// (entry 0) and adds each entry: the triggers of the mod's maps and the
-// mission rows whose adjust gives them at the start. A place is named once.
+// documentUsers lists triggers, replies and starting gifts once per place.
 func (r *modRefs) documentUsers() documentUsage {
 	s, w := r.s, r.w
 	out := map[[2]int32][]string{}
@@ -61,6 +43,8 @@ func (r *modRefs) documentUsers() documentUsage {
 			out[at] = append(out[at], place)
 		}
 	}
+	folders, unread := r.dialogueFolders()
+	users.unread = unread
 	for _, one := range r.levels() {
 		if err := one.scriptError(); err != nil {
 			users.unread = append(users.unread, unreadRef(one.rel, err))
@@ -70,9 +54,17 @@ func (r *modRefs) documentUsers() documentUsage {
 		if name := s.warnedMission(one.rel); name != "" {
 			at = name + " (" + one.rel + ")"
 		}
-		for _, ref := range one.documentRefs() {
-			add(ref.id, fmt.Sprintf(x.word("editor.globals.use.trigger"), at, ref.trigger))
+		refs := one.documentRefs()
+		if len(refs) == 0 {
+			continue
 		}
+		scriptNodeUsers(one.script, one.replyFiles(one.repliesIn(folders)), func(place scriptPlace, _ []uint32, acts []uint32) {
+			for _, id := range acts {
+				if key, ok := refs[id]; ok {
+					add(key, one.useLabel(x, at, place))
+				}
+			}
+		})
 	}
 	for _, m := range w.Project.data().Missions.Missions {
 		for _, a := range m.Adjust {

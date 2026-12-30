@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
@@ -407,43 +406,8 @@ func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
 	return -1
 }
 
-// DialogueUsers are the names of the triggers whose actions start the
-// dialogue, a trigger with no name by its number.
 func (s *mapInspectionEdits) DialogueUsers(name string) []ui.DialogueUser {
-	if s.model == nil {
-		return nil
-	}
-	_, sc, err := wizardScript(s.model)
-	if err != nil {
-		return nil
-	}
-	return dialogueUsers(sc, name)
-}
-
-func dialogueUsers(sc alm.Script, name string) []ui.DialogueUser {
-	starts := map[uint32]bool{}
-	for _, a := range sc.Actions {
-		if a.InteractiveMessage() && a.Label == name {
-			starts[a.ID] = true
-		}
-	}
-	var out []ui.DialogueUser
-	for i, t := range sc.Triggers {
-		var acts []uint32
-		for _, id := range t.Acts {
-			if starts[id] && !slices.Contains(acts, id) {
-				acts = append(acts, id)
-			}
-		}
-		if len(acts) > 0 {
-			label := t.Name
-			if label == "" {
-				label = "#" + strconv.Itoa(i+1)
-			}
-			out = append(out, ui.DialogueUser{Trigger: label, Index: i, Actions: acts})
-		}
-	}
-	return out
+	return s.dialogueStarters().byName[name]
 }
 
 // WriteDialogue writes dialogue name and every node its replies name as one
@@ -500,16 +464,17 @@ func (s *mapInspectionEdits) admitDialogue(held map[string][]byte, name string, 
 	return s.dialogueFit(held, name, d)
 }
 
-// dialogueFit refuses d when a text of a node, in the editor's language, needs
-// more lines than the box the game draws that node in: the speaker's pane when
-// any node of the file has a speaker, and the node's replies under the text.
-// A node left as the stored file holds it, in a box that stands, is not the
-// author's change to refuse. held are the files of d's folder.
+// Check each written language, sparing unchanged text in an unchanged box.
 func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d ui.DialogueData) error {
 	if s.inspector == nil || s.inspector.font == nil {
 		return nil
 	}
-	return s.dialogueFitIn(held, name, d, words.For(s.inspector.pageLanguage()).Lang())
+	for _, lang := range textLanguages() {
+		if err := s.dialogueFitIn(held, name, d, lang); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *mapInspectionEdits) dialogueFitIn(held map[string][]byte, name string, d ui.DialogueData, lang string) error {
@@ -648,7 +613,10 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 			}
 		}
 	}
-	b, err := mod.WriteDialogue(f)
+	b, err := mod.WriteDialogue(f, st.Dialogues[name])
+	if err != nil && st.Dialogues[name] != nil {
+		b, err = mod.WriteDialogue(f)
+	}
 	if err != nil {
 		return err
 	}
@@ -659,12 +627,19 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 	return dropNodes(m, vars, gone)
 }
 
-// RemoveDialogue deletes dialogue name and the nodes only it names; a
-// dialogue a trigger starts is refused, naming the triggers.
+// RemoveDialogue deletes an unused dialogue and the nodes only it names.
 func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
-	if users := s.DialogueUsers(name); len(users) != 0 {
-		return nil, wordErr("editor.dialogue.err.used", name, ui.DialogueUsersText(users))
+	uses := s.dialogueStarters()
+	if uses.unread != nil {
+		return nil, uses.unread
+	}
+	if users := uses.byName[name]; len(users) != 0 {
+		key := "editor.dialogue.err.used"
+		if slices.ContainsFunc(users, func(u ui.DialogueUser) bool { return u.Index < 0 }) {
+			key = "editor.dialogue.err.replyused"
+		}
+		return nil, wordErr(key, name, ui.DialogueUsersText(users))
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		st, err := s.stage.workspace()

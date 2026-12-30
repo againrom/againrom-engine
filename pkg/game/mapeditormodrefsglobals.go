@@ -10,20 +10,45 @@ import (
 	"againrom/pkg/namefold"
 )
 
+func (r *modRefs) dialogueFolders() (map[string][]*mod.Dialogue, []error) {
+	dialogues, unread := r.dialogues(false)
+	folders := map[string][]*mod.Dialogue{}
+	for _, f := range dialogues {
+		key := namefold.ModTree(path.Dir(f.rel))
+		folders[key] = append(folders[key], f.dialogue)
+	}
+	return folders, unread
+}
+
+func (one *mapReference) repliesIn(folders map[string][]*mod.Dialogue) []*mod.Dialogue {
+	return folders[namefold.ModTree(mod.MissionPlace{Map: one.rel}.Dialogs())]
+}
+
+func (one *mapReference) replyFiles(replies []*mod.Dialogue) map[string]*mod.Dialogue {
+	held := map[string]*mod.Dialogue{}
+	for _, d := range replies {
+		name := d.File
+		if !one.open {
+			name = strings.TrimSuffix(name, ".toml")
+		}
+		held[name] = d
+	}
+	return held
+}
+
 func (one *mapReference) globalUses(replies []*mod.Dialogue) ([]globalUse, []globalNode) {
 	if one.replies == nil || !slices.Equal(one.replies, replies) {
-		held := map[string]*mod.Dialogue{}
-		for _, d := range replies {
-			name := d.File
-			if !one.open {
-				name = strings.TrimSuffix(name, ".toml")
-			}
-			held[name] = d
-		}
-		one.globals, one.loose = scriptGlobalUses(one.model.Profile(), one.script, held)
+		one.globals, one.loose = scriptGlobalUses(one.model.Profile(), one.script, one.replyFiles(replies))
 		one.replies = append([]*mod.Dialogue{}, replies...)
 	}
 	return one.globals, one.loose
+}
+
+func (one *mapReference) useLabel(x *MapInspector, at string, u scriptPlace) string {
+	if u.Trigger >= 0 {
+		return fmt.Sprintf(x.word("editor.globals.use.trigger"), at, one.script.Triggers[u.Trigger].Name)
+	}
+	return fmt.Sprintf(x.word("editor.globals.use.reply"), at, u.File, u.Node, u.Reply)
 }
 
 type globalUsage struct {
@@ -46,15 +71,10 @@ func (r *modRefs) globalUsers() globalUsage {
 		return scan
 	}
 	d := w.Project
-	dialogues, unread := r.dialogues(false)
+	folders, unread := r.dialogueFolders()
 	if len(unread) != 0 {
 		scan.err = unread[0]
 		return scan
-	}
-	folders := map[string][]*mod.Dialogue{}
-	for _, f := range dialogues {
-		key := namefold.ModTree(path.Dir(f.rel))
-		folders[key] = append(folders[key], f.dialogue)
 	}
 	for _, one := range scan.scripts {
 		err := one.scriptError()
@@ -62,13 +82,12 @@ func (r *modRefs) globalUsers() globalUsage {
 			scan.err = wordErr("editor.globals.err.unread", one.rel, err)
 			return scan
 		}
-		rel, script := one.rel, one.script
+		rel := one.rel
 		at := rel
 		if name := s.warnedMission(rel); name != "" {
 			at = name + " (" + rel + ")"
 		}
-		folder := namefold.ModTree(mod.MissionPlace{Map: rel}.Dialogs())
-		uses, loose := one.globalUses(folders[folder])
+		uses, loose := one.globalUses(one.repliesIn(folders))
 		for _, n := range loose {
 			key := "editor.globals.use.action"
 			if n.Condition {
@@ -79,12 +98,7 @@ func (r *modRefs) globalUsers() globalUsage {
 			}
 		}
 		for _, u := range uses {
-			var place string
-			if u.Trigger >= 0 {
-				place = fmt.Sprintf(x.word("editor.globals.use.trigger"), at, script.Triggers[u.Trigger].Name)
-			} else {
-				place = fmt.Sprintf(x.word("editor.globals.use.reply"), at, u.File, u.Node, u.Reply)
-			}
+			place := one.useLabel(x, at, u.scriptPlace)
 			if !slices.Contains(out[u.ID], place) {
 				out[u.ID] = append(out[u.ID], place)
 			}

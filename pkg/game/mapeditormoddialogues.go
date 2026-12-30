@@ -3,6 +3,8 @@ package game
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/mod"
@@ -21,29 +23,89 @@ func dialoguesPage(r workspaceScope) workspaceScope {
 	return r
 }
 
-// dialoguesFields is the Dialogues page: one row for each dialogue of the
-// open map with its nodes and the triggers that start it and an Open button,
-// then the New dialogue button.
+type dialogueUsage struct {
+	files  map[string]*mod.Dialogue
+	byName map[string][]ui.DialogueUser
+	unread error
+}
+
+func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
+	var uses dialogueUsage
+	if s.model == nil {
+		return uses
+	}
+	held := s.dialogueHeld()
+	refs := s.references(s.workspace)
+	uses.files = map[string]*mod.Dialogue{}
+	for _, name := range s.DialogueNames() {
+		file := refs.clipDialogue(held, name)
+		d, err := file.parseDialogue()
+		if err != nil {
+			if uses.unread == nil {
+				uses.unread = unreadRef(file.rel, err)
+			}
+			continue
+		}
+		uses.files[name] = d
+	}
+	_, sc, err := wizardScript(s.model)
+	if err != nil {
+		uses.unread = unreadRef(s.source, err)
+		return uses
+	}
+	starts := map[uint32]string{}
+	for _, a := range sc.Actions {
+		if a.InteractiveMessage() {
+			starts[a.ID] = a.Label
+		}
+	}
+	if len(starts) == 0 {
+		return uses
+	}
+	uses.byName = map[string][]ui.DialogueUser{}
+	scriptNodeUsers(sc, uses.files, func(place scriptPlace, _ []uint32, acts []uint32) {
+		group := map[string][]uint32{}
+		for _, id := range acts {
+			if name, ok := starts[id]; ok && !slices.Contains(group[name], id) {
+				group[name] = append(group[name], id)
+			}
+		}
+		for name, ids := range group {
+			var label string
+			if place.Trigger < 0 {
+				label = fmt.Sprintf(s.inspector.word("editor.dialogues.reply"), place.File, place.Node, place.Reply)
+			} else {
+				label = sc.Triggers[place.Trigger].Name
+				if label == "" {
+					label = "#" + strconv.Itoa(place.Trigger+1)
+				}
+			}
+			uses.byName[name] = append(uses.byName[name], ui.DialogueUser{Trigger: label, Index: place.Trigger, Actions: ids})
+		}
+	})
+	return uses
+}
+
 func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 	if !s.dialoguesHold() {
 		return nil
 	}
 	x := s.inspector
 	var out []ui.InspectionField
-	held := s.dialogueHeld()
-	refs := s.references(s.workspace)
+	uses := s.dialogueStarters()
 	for _, name := range s.DialogueNames() {
 		nodes, first := 0, ""
-		rel := mod.MissionPlace{Map: s.ownMap()}.Dialogs() + "/" + name + ".toml"
-		if f, err := refs.read(rel, held[name], true).parseDialogue(); err == nil {
+		if f := uses.files[name]; f != nil {
 			nodes = len(f.Nodes)
 			if nodes > 0 && f.Nodes[0].Speaks {
 				first = " " + fmt.Sprintf(x.word("editor.dialogues.speaker"), f.Nodes[0].Speaker)
 			}
 		}
-		users := s.DialogueUsers(name)
+		users := uses.byName[name]
 		used := x.word("editor.dialogues.unused")
-		if len(users) > 0 {
+		if uses.unread != nil {
+			used = x.inLanguage(uses.unread).Error()
+		} else if len(users) > 0 {
 			names := make([]string, len(users))
 			for i, u := range users {
 				names[i] = u.Trigger

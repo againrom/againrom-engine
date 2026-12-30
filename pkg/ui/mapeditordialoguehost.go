@@ -8,7 +8,7 @@ import (
 // InspectionDialogues is implemented by edits whose host holds the map's
 // interactive dialogues, one file each: it lists them, reads one, writes one
 // with every condition and action node its replies name as one edit, removes
-// one that no trigger uses, and says which triggers use one.
+// unused dialogues and lists their users.
 type InspectionDialogues interface {
 	DialogueNames() []string
 	ReadDialogue(name string) (DialogueData, error)
@@ -18,8 +18,7 @@ type InspectionDialogues interface {
 	// starts the dialogue, in the same edit.
 	WriteDialogueFor(owner InspectionMessageOwner, name string, d DialogueData) (*InspectionDocument, error)
 	RemoveDialogue(name string) (*InspectionDocument, error)
-	// DialogueUsers are the triggers that start the dialogue, in trigger
-	// order, each with its actions that start it.
+	// DialogueUsers lists triggers first, then replies. Town talks list offers.
 	DialogueUsers(name string) []DialogueUser
 	// DialogueIssues are the file checks of d, each as a plain phrase.
 	DialogueIssues(d DialogueData) []DialogueIssue
@@ -65,15 +64,14 @@ type InspectionDialogueFolders interface {
 	DialogueFolder(folder string) (InspectionDialogues, bool)
 }
 
-// DialogueUser is a trigger that starts a dialogue: its label (its name, else
-// #n), its index, and the node ids of its actions that start the dialogue.
+// DialogueUser names a starter and its actions. Replies and offers have index -1.
 type DialogueUser struct {
 	Trigger string   `json:"trigger"`
 	Index   int      `json:"index"`
 	Actions []uint32 `json:"actions"`
 }
 
-// String is the trigger's label and its starting actions, as "Mill (#5)".
+// String names the starter and its actions.
 func (u DialogueUser) String() string {
 	ids := make([]string, len(u.Actions))
 	for i, id := range u.Actions {
