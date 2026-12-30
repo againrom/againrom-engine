@@ -16,7 +16,7 @@ func wearRule(t *mapload.Table) sim.WearRule {
 		if !ok || !wearAdmits(t, mage, code) {
 			return sim.WearItem{}
 		}
-		return sim.WearItem{Slot: slot, TwoHanded: slot == 1 && !mapload.WeaponAllowsShield(code, t)}
+		return sim.WearItem{Slot: slot, TwoHanded: mapload.TwoHanded(slot, code, t)}
 	}
 }
 

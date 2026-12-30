@@ -24,6 +24,16 @@ func SchoolPrice(base int32) (int32, error) {
 	return schoolFTOL(intmath.Pow(1.1, float64(base)) * 200)
 }
 
+// SchoolAsks is SchoolPrice as it is shown: 0 for a level the rule refuses or
+// prices below 1.
+func SchoolAsks(level int32) int32 {
+	price, err := SchoolPrice(level)
+	if err != nil {
+		return 0
+	}
+	return max(0, price)
+}
+
 // SchoolTrainedXP is the experience a slot holds after the school raises it to
 // level: S(level) + 1, where S(n) = ftol((1.1^n - 1) * 1000) is the curve the
 // skill experience table holds. The sum wraps as the original's dword does.

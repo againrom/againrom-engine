@@ -153,6 +153,7 @@ type mapWorld struct {
 	sched          [][]sim.Command
 	units          *terrain.UnitSet
 	modGear        modGear
+	pageUnits      *scriptedMap
 	records        map[clientRecord]clientRecordState
 	view           *ui.Viewer
 	scene          int
@@ -2761,10 +2762,7 @@ func (mw *mapWorld) gearSubjectOf(member mapload.PartyMember, id sim.EntityID, h
 	occupied, _ := mapload.EquipmentOf(worn).Occupied(1)
 	subject.WeaponFallback = !occupied && start != nil && !history
 	if subject.WeaponFallback {
-		worn[0] = mapload.MemberItemEquipment(member, table)[0]
-		if worn[0].Empty() {
-			worn[0] = mapload.MakeItem(start.Code, table)
-		}
+		worn[0] = *memberStartingItem(member, table)
 	}
 	damage := func(code data.ItemCode) (uint16, int32, bool) {
 		return mw.weaponDamageOf(id, start, subject.WeaponFallback, code)

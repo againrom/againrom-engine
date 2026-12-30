@@ -1656,6 +1656,9 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 		bindSessionInputs(&build, m)
 	}
 	w.SetBuildRules(build)
+	if t != nil {
+		w.SetScriptWords(&scriptWords{table: t})
+	}
 }
 
 // bindSessionInputs adds the session map, team owners and start cells.
@@ -1709,6 +1712,9 @@ type ModContext struct {
 	HeldWeaponRows map[int]bool
 	// Things are the finished things the mods name; nil for none.
 	Things *Things
+	// Creatures are the scripts' words of the creatures the mods bring, by
+	// their Units row.
+	Creatures map[int]ModCreature
 	// Characters are the characters the mods edited, for the names the panels
 	// show.
 	Characters []ModCharacter

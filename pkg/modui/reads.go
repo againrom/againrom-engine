@@ -1,0 +1,245 @@
+package modui
+
+import (
+	"slices"
+
+	"againrom/pkg/rules"
+)
+
+// Units is what the scripts of a window ask: the units of a map, or the party
+// in a town. It answers as things are when it is asked.
+type Units interface {
+	rules.UnitSource
+	// Party is the player's permanent heroes, the leader first.
+	Party() []uint32
+	// Member is what the party of a town calls unit id, empty on a map.
+	Member(id uint32) string
+	// ItemName is a thing's shown name in UTF-8.
+	ItemName(ref rules.ItemRef) string
+	Spell(id uint32, spell int) rules.BookSpell
+}
+
+type readKind uint8
+
+const (
+	readUnit readKind = iota
+	readNumber
+	readFamily
+	readRatings
+	readEffects
+	readItems
+	readItem
+	readItemWord
+	readItemKind
+	readItemEffects
+	readItemName
+	readCount
+	readParty
+	readSpell
+)
+
+// readKey is one question to a Units.
+type readKey struct {
+	kind readKind
+	ref  rules.ItemRef
+	n    int
+	word string
+}
+
+type (
+	unitAnswer struct {
+		unit rules.Unit
+		ok   bool
+	}
+	wordAnswer struct {
+		word, more string
+		ok         bool
+	}
+	countAnswer struct {
+		n  int64
+		ok bool
+	}
+)
+
+func (k readKey) ask(u Units) any {
+	id := k.ref.Unit
+	switch k.kind {
+	case readUnit:
+		unit, ok := u.Unit(id)
+		return unitAnswer{unit, ok}
+	case readNumber:
+		return u.Number(id, rules.UnitField(k.n))
+	case readFamily:
+		kind, typ := u.Family(id)
+		return wordAnswer{word: kind, more: typ}
+	case readRatings:
+		return u.Ratings(id)
+	case readEffects:
+		return u.Effects(id)
+	case readItems:
+		return u.Items(id, k.ref.Worn)
+	case readItem:
+		return u.Item(k.ref)
+	case readItemWord:
+		return u.ItemWord(k.ref)
+	case readItemKind:
+		kind, both := u.ItemKind(k.ref)
+		return wordAnswer{word: kind, ok: both}
+	case readItemEffects:
+		return u.ItemEffects(k.ref)
+	case readItemName:
+		return u.ItemName(k.ref)
+	case readCount:
+		n, ok := u.CountItem(id, k.word)
+		return countAnswer{n, ok}
+	case readParty:
+		return u.Party()
+	}
+	return u.Spell(id, k.n)
+}
+
+func sameAnswer(a, b any) bool {
+	switch a := a.(type) {
+	case []uint32:
+		return slices.Equal(a, b.([]uint32))
+	case []rules.UnitEffect:
+		return slices.Equal(a, b.([]rules.UnitEffect))
+	case []rules.ItemEffect:
+		return slices.Equal(a, b.([]rules.ItemEffect))
+	}
+	return a == b
+}
+
+// Reads is a Units that keeps each question of one page and its answer, so
+// that the page is filled anew when an answer changes and for nothing else.
+type Reads struct {
+	Units
+	was   map[readKey]any
+	items map[uint32]func(Units) bool
+}
+
+// Kept is r, or nil when nothing was asked.
+func (r *Reads) Kept() *Reads {
+	if r == nil || len(r.was)+len(r.items) == 0 {
+		return nil
+	}
+	// Replace per-cell questions with one comparison per pack on a map.
+	if source, ok := r.Units.(interface{ WatchItems(uint32) func(Units) bool }); ok {
+		for k := range r.was {
+			if k.kind < readItems || k.kind > readItemName || k.ref.Worn && k.ref.Cell == 1 {
+				continue
+			}
+			if r.items == nil {
+				r.items = make(map[uint32]func(Units) bool)
+			}
+			if id := k.ref.Unit; r.items[id] == nil {
+				r.items[id] = source.WatchItems(id)
+			}
+			delete(r.was, k)
+		}
+		if len(r.items) > 0 {
+			rest := make(map[readKey]any, len(r.was))
+			for k, answer := range r.was {
+				if k.kind != readCount || r.items[k.ref.Unit] == nil {
+					rest[k] = answer
+				}
+			}
+			r.was = rest
+		}
+	}
+	r.Units = nil
+	return r
+}
+
+// Changed asks now every question again until one has another answer.
+func (r *Reads) Changed(now Units) bool {
+	if r == nil || len(r.was)+len(r.items) == 0 {
+		return false
+	}
+	if now == nil {
+		return true
+	}
+	for _, changed := range r.items {
+		if changed(now) {
+			return true
+		}
+	}
+	for k, was := range r.was {
+		if !sameAnswer(was, k.ask(now)) {
+			return true
+		}
+	}
+	return false
+}
+
+func readOf[T any](r *Reads, k readKey) T {
+	v, ok := r.was[k]
+	if !ok {
+		v = k.ask(r.Units)
+		if r.was == nil {
+			r.was = map[readKey]any{}
+		}
+		r.was[k] = v
+	}
+	return v.(T)
+}
+
+func ofUnit(id uint32) rules.ItemRef { return rules.ItemRef{Unit: id} }
+
+func (r *Reads) Unit(id uint32) (rules.Unit, bool) {
+	a := readOf[unitAnswer](r, readKey{kind: readUnit, ref: ofUnit(id)})
+	return a.unit, a.ok
+}
+
+func (r *Reads) Number(id uint32, field rules.UnitField) int64 {
+	return readOf[int64](r, readKey{kind: readNumber, ref: ofUnit(id), n: int(field)})
+}
+
+func (r *Reads) Family(id uint32) (kind, typ string) {
+	a := readOf[wordAnswer](r, readKey{kind: readFamily, ref: ofUnit(id)})
+	return a.word, a.more
+}
+
+func (r *Reads) Ratings(id uint32) rules.Ratings {
+	return readOf[rules.Ratings](r, readKey{kind: readRatings, ref: ofUnit(id)})
+}
+
+func (r *Reads) Effects(id uint32) []rules.UnitEffect {
+	return readOf[[]rules.UnitEffect](r, readKey{kind: readEffects, ref: ofUnit(id)})
+}
+
+func (r *Reads) Items(id uint32, worn bool) int {
+	return readOf[int](r, readKey{kind: readItems, ref: rules.ItemRef{Unit: id, Worn: worn}})
+}
+
+func (r *Reads) Item(ref rules.ItemRef) rules.ItemFacts {
+	return readOf[rules.ItemFacts](r, readKey{kind: readItem, ref: ref})
+}
+
+func (r *Reads) ItemWord(ref rules.ItemRef) string {
+	return readOf[string](r, readKey{kind: readItemWord, ref: ref})
+}
+
+func (r *Reads) ItemKind(ref rules.ItemRef) (string, bool) {
+	a := readOf[wordAnswer](r, readKey{kind: readItemKind, ref: ref})
+	return a.word, a.ok
+}
+
+func (r *Reads) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
+	return readOf[[]rules.ItemEffect](r, readKey{kind: readItemEffects, ref: ref})
+}
+
+func (r *Reads) ItemName(ref rules.ItemRef) string {
+	return readOf[string](r, readKey{kind: readItemName, ref: ref})
+}
+
+func (r *Reads) CountItem(id uint32, word string) (int64, bool) {
+	a := readOf[countAnswer](r, readKey{kind: readCount, ref: ofUnit(id), word: word})
+	return a.n, a.ok
+}
+
+func (r *Reads) Party() []uint32 { return readOf[[]uint32](r, readKey{kind: readParty}) }
+
+func (r *Reads) Spell(id uint32, spell int) rules.BookSpell {
+	return readOf[rules.BookSpell](r, readKey{kind: readSpell, ref: ofUnit(id), n: spell})
+}

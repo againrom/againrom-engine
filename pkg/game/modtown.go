@@ -84,7 +84,7 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 	}
 	i, _ := t.modMember()
 	if !hero || i < 0 {
-		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues("")}
+		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues(""), Units: t.memberUnits()}
 	}
 	snap, _ := t.memberSnapshot(i)
 	return 0, snap
@@ -93,7 +93,8 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject) {
 	m := t.sess.Carried[i]
 	in := t.in
-	snap := t.memberValues(m, i)
+	values := t.memberValues(m, i)
+	snap, units := values.Snapshot, values.units
 	unit := snap.Hero
 	shop := t.shopController
 	shop.shopMember = i
@@ -102,6 +103,7 @@ func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject)
 	subject.SlotInfo = in.wornItemLines(m, start)
 	subject.Extra = in.positionCells(m, shop.shopItemIcon)
 	stacks := t.modStacks(&shop, m)
+	units.packs = map[int][]sim.ItemStack{i: stacks}
 	var src entrySource
 	if in.Archives != nil {
 		src = in.Archives.Containers
@@ -117,16 +119,22 @@ func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject)
 	return snap, subject
 }
 
-func (t *townScreen) memberValues(m mapload.PartyMember, i int) modui.Snapshot {
-	in := t.in
-	card := partyPanelSubject(m, in.Table, in.Words)
-	unit := rules.Unit{ID: uint32(i + 1), HP: int32(card.HP), MaxHP: int32(card.MaxHP), Mana: int32(card.Mana)}
-	snap := modui.Snapshot{Member: m.ID, Gold: int64(t.sess.Town.Gold()), Hero: unit, HasHero: true, Mage: m.Mage}
-	h := m.Hero
-	h.Body, h.Reaction, h.Mind, h.Spirit = int32(card.Char.Body), int32(card.Char.Reaction), int32(card.Char.Mind), int32(card.Char.Spirit)
-	source, stored := trainingHumanState(m)
-	setRatings(&snap, mapload.TableRules(in.Table), in.Words.Engine, m, h, int32(card.MaxMana), source, stored)
-	return snap
+// memberValues is member i of the party when he is m.
+type memberValues struct {
+	modui.Snapshot
+	rules.Ratings
+	MaxMana int32
+	units   *memberUnits
+}
+
+func (t *townScreen) memberValues(m mapload.PartyMember, i int) memberValues {
+	units := t.memberUnits()
+	units.party = slices.Clone(units.party)
+	units.party[i] = m
+	id := uint32(i + 1)
+	unit, _ := units.Unit(id)
+	return memberValues{Ratings: units.Ratings(id), MaxMana: int32(units.Number(id, rules.UnitMaxMana)), units: units,
+		Snapshot: modui.Snapshot{Member: m.ID, Gold: int64(t.sess.Town.Gold()), Hero: unit, HasHero: true, Mage: m.Mage, Units: units}}
 }
 
 func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
@@ -232,6 +240,10 @@ func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) boo
 	return true, nil
 }
 
+func (a townAct) Units() modui.Units {
+	return a.screen.memberUnits().Open().(*memberUnits)
+}
+
 func (a townAct) Spend(sum int) (int64, bool) {
 	town := a.screen.sess.Town
 	ok := sum == 0 || town.spend(sum)
@@ -330,7 +342,7 @@ func (a townAct) Modify(unit modui.Target, field modui.Field, amount int64) (int
 
 func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
 	t := a.screen
-	item, ok := mapload.CheatItem(name, t.in.Table)
+	item, ok := mapload.ItemByWord(name, t.in.Table)
 	if !ok {
 		return false, fmt.Errorf("unknown item %q", name)
 	}

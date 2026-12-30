@@ -53,6 +53,9 @@ type CastSpell struct {
 	Level   int32
 	Attack  bool
 	Targets []Unit
+	// Word is the spell's name in the mod files, Range its reach in cells.
+	Word  string
+	Range int32
 }
 
 // CastAttack is one offer of an attack and what it would do: a listed pair,
@@ -127,10 +130,15 @@ type Event struct {
 	Read                           func(field int32) int32
 	Change                         *Change
 	Tick                           uint64
-	Hero, Enemy                    Unit
-	Miss                           bool
-	Amount                         int64
-	Spells                         []CastSpell
+	// Units answers for the units as they are now; nil in an event told
+	// outside a World.
+	Units UnitSource
+	// Mission is the number of the mission, 0 in a network game.
+	Mission     int32
+	Hero, Enemy Unit
+	Miss        bool
+	Amount      int64
+	Spells      []CastSpell
 	// Distance is the gap to Enemy in cells, touching 1; Casting says a visible
 	// enemy winds up a spell.
 	Distance    int32

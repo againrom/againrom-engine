@@ -86,6 +86,7 @@ var nstPinned = []struct {
 		{"rng", "sim.rng"},
 		{"rules", "rules.Rules"},
 		{"ruleCalls", "rules.Calls"},
+		{"scripted", "sim.scriptInputs"},
 		{"bounds", "sim.Bounds"},
 		{"mode", "sim.Mode"},
 		{"grid", "[]uint8"},

@@ -156,12 +156,14 @@ func (w *World) castOptions(ci int) []rules.CastSpell {
 			continue
 		}
 		s := &offers.rows[id]
-		*s = rules.CastSpell{ID: id, Cost: rule.ManaCost, School: rule.School, Attack: attacksFoes(rule)}
+		var level int32
 		if rule.School < skillSlots {
-			s.Level = caster.Skill[rule.School]
+			level = caster.Skill[rule.School]
 		}
+		row, cells := bookSpellAt(w.SpellGame(), w.rules, rule, level, p)
+		*s = rules.CastSpell{ID: id, Word: row.Word, Cost: row.Cost, School: rule.School, Level: level, Range: row.Range, Attack: attacksFoes(rule)}
 		offers.rules[id], power[id] = rule, p
-		reach = max(reach, spellRangeOf(w.rules, rule, p, rangeCast))
+		reach = max(reach, cells)
 	}
 	if b := w.walk.castBudget; b != nil && b.visit(len(w.entities)) {
 		for i := range w.entities {

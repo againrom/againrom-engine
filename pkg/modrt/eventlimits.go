@@ -33,17 +33,19 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range pageCalls {
 		fields[name] = true
 	}
-	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "gold", "max_mana", "mage", "stats", "skills", "limit", "level", "school_price", "name", "count", "worn"} {
+	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "gold", "seconds"} {
 		fields[name] = true
 	}
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
-	for _, name := range append(spellFields(rules.CastSpell{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()...) {
-		fields[name] = true
+	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, attackFields(rules.CastAttack{}).AttrNames()} {
+		for _, name := range names {
+			fields[name] = true
+		}
 	}
 	for _, spec := range events {
-		for name, v := range spec.fields(rules.Event{}) {
+		for name, v := range spec.input(rules.Event{}) {
 			fields[name] = true
 			if obj, ok := v.(starlark.HasAttrs); ok {
 				for _, n := range obj.AttrNames() {
@@ -99,7 +101,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			} else if len(x.Params) == 1 {
 				if spec, known := eventByName(x.Name.Name); known {
 					if id, ok := x.Params[0].(*syntax.Ident); ok {
-						handler, param, input = x, id.Name, spec.fields(rules.Event{})
+						handler, param, input = x, id.Name, spec.input(rules.Event{})
 						aliases = map[string]string{}
 					}
 				}
@@ -307,6 +309,7 @@ var eventEnv = func() starlark.StringDict {
 	}
 	env["give_experience"] = starlark.NewBuiltin("give_experience", experienceMethod)
 	env["current_action"] = starlark.NewBuiltin("current_action", experienceMethod)
+	env["count_item"] = starlark.NewBuiltin("count_item", countItem)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]
@@ -375,7 +378,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 			if a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
-		case *starlarkstruct.Struct, *unitRecord, *castEvent, *gameValue, *dataValue, *rulesValue, *gearValue:
+		case *starlarkstruct.Struct, fieldValue, *castEvent, *gameValue, *dataValue, *rulesValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
 			if err == nil && v == nil {

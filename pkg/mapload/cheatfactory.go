@@ -13,7 +13,15 @@ import (
 // CheatItem is the item name spells: a mod's thing by its key or shown name, a
 // magic item by its row, any item by its shown name, else an equipment name
 // with its braces.
-func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
+func CheatItem(name string, t *Table) (sim.ItemInstance, bool) { return readItem(name, t, true) }
+
+// ItemByWord omits displayed names. The same text can select different items
+// in English and Russian, so scripts and checks use only this reader.
+func ItemByWord(word string, t *Table) (sim.ItemInstance, bool) { return readItem(word, t, false) }
+
+// readItem is CheatItem; without shown it reads no shown name, which differs
+// by language.
+func readItem(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
 	if t == nil || name == "" || len(name) > 4096 {
 		return sim.ItemInstance{}, false
 	}
@@ -23,16 +31,26 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 		}
 		return item, true
 	}
-	if x, ok := thingByName(name, t); ok {
+	thing := thingByName
+	if !shown && t.Mods.Things != nil {
+		keys := t.Mods.Things
+		thing = func(name string, _ *Table) (Thing, bool) { return keys.Named(name) }
+	}
+	if x, ok := thing(name, t); ok {
 		return kept(SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t))
 	}
 	if row := MagicItemRowByName(t, name); row != 0 {
 		return kept(ItemInstanceFromCode(uint16(0x0e00|row), t))
 	}
-	if code, ok := ShippedItemCode(t, t.installText(name)); ok {
+	if code, ok := ShippedItemCode(t, t.installText(name)); shown && ok {
 		if _, face := t.Mods.Things.Faced(code); !face {
 			return kept(SourceConstructedItem(MakeItem(code, t), t))
 		}
+	}
+	if !shown && t.Mods.Things != nil {
+		plain := *t
+		plain.Mods.Things = nil
+		t = &plain
 	}
 	if _, _, rejected, err := ParseItemCell(name, t); err != nil || rejected != 0 {
 		return sim.ItemInstance{}, false

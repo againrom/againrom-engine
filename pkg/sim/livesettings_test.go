@@ -17,6 +17,71 @@ func init() {
 }
 
 func TestWhatAHeroWasGivenLeavesWithHim(t *testing.T) {
+	t.Run("entry limits", func(t *testing.T) {
+		var worn [EquipSlots]ItemInstance
+		w := &World{}
+		const id = 7
+		w.entities = []Entity{{ID: id, Owner: SelfSlot, Humanoid: true}}
+		w.mainHeroes = []EntityID{id}
+		w.equipment = append(w.equipment, worn)
+		source := NewScriptUnits(w, nil)
+		cap := w.rules.StatCapBase(false, false)[2]
+		for _, own := range []int32{cap - 6, cap, cap + 6, cap - 101} {
+			for _, add := range []int32{-3, 4} {
+				for _, gain := range []int32{0, 6} {
+					if gain > 0 && own >= cap {
+						continue
+					}
+					e := &w.entities[0]
+					e.Mind = own + gain + add + 2
+					e.PotionHeadroom[2] = min(100, max(0, cap-own-gain))
+					e.PotionStats[2] = gain
+					w.equipment[0][0] = ItemInstance{Code: 1, Effects: []ItemEffect{{Kind: 3, Operand: uint32(add)}}}
+					w.attached = []ActiveEffect{{Target: id, Kind: EffectMind, Magnitude: 2}, {Target: id + 1, Kind: EffectMind, Magnitude: 8}}
+					window := source.MemberRatings(id, MemberStats{Own: [4]int32{12, 0, own}})
+					event := source.Ratings(id)
+					if window.Stats[2].Limit != cap+e.Mind-own || event.Stats[2] != window.Stats[2] ||
+						window.Stats[0].Value != 12 || event.Stats[0].Value != 0 {
+						t.Fatal(own, add, gain, window.Stats, event.Stats)
+					}
+				}
+			}
+		}
+		e := &w.entities[0]
+		e.NativeBasis = e.NativeBasis.WithModifier([64]byte{2: 9})
+		e.Mind = cap + 9
+		e.PotionHeadroom[2], e.PotionStats[2] = 0, 0
+		if got := w.viewOf(0).ownStat(2, cap, true); got != cap {
+			t.Fatal("modifier counted twice", got)
+		}
+		e.NativeBasis = NativeActorBasis{}
+		w.attached = nil
+		w.equipment[0][0] = ItemInstance{}
+		w.entities[0].PotionStats = [4]int32{}
+		w.entities[0].PotionHeadroom = [4]int32{}
+		w.entities[0].Mind = 20
+		if got := w.viewOf(0).ownStat(2, cap, true); got != 20 {
+			t.Fatal("unset room", got)
+		}
+		changed := source.WatchHoldings(id)
+		if changed(source) {
+			t.Fatal("changed on read")
+		}
+		w.carried = [][]ItemStack{{{}, {ItemInstance: ItemInstance{Code: 2, Price: 17}, Count: 3}}}
+		if !changed(source) {
+			t.Fatal("missing pack")
+		}
+		changed = source.WatchHoldings(id)
+		w.carried[0][1].Price++
+		if !changed(source) {
+			t.Fatal("missing price")
+		}
+		changed = source.WatchHoldings(id)
+		w.equipment[0][2] = ItemInstance{Code: 3}
+		if !changed(source) {
+			t.Fatal("missing worn")
+		}
+	})
 	const (
 		sharedField int32 = 0
 		heroField   int32 = 1

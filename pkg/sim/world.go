@@ -2012,6 +2012,7 @@ type World struct {
 	rng            rng
 	rules          Rules
 	ruleCalls      rules.Calls
+	scripted       scriptInputs // in no byte form (unitsource.go)
 	bounds         Bounds
 	mode           Mode
 	grid           []byte

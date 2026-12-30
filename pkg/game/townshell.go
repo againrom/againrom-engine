@@ -492,15 +492,8 @@ func schoolPurseShown(purse, price int, chosen bool) int {
 	return purse
 }
 
-// schoolPrice is the school's price for a member without a Human state, 0 when
-// the rule refuses the level or prices it below 1.
-func schoolPrice(level int32) int {
-	price, err := rules.SchoolPrice(level)
-	if err != nil || price <= 0 {
-		return 0
-	}
-	return int(price)
-}
+// schoolPrice is the school's price for a member without a Human state.
+func schoolPrice(level int32) int { return int(rules.SchoolAsks(level)) }
 
 func (t *townScreen) trainHeroSkill(slot int) string {
 	return t.withCityBookMutation(func(n *townScreen) ui.TownAction {

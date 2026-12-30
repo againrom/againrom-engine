@@ -472,6 +472,42 @@ func TestTenPanelEntriesShareOneButton(t *testing.T) {
 	}
 }
 
+type pageParty struct {
+	modui.Units
+	hp, stat, x int32
+	worn, pack  int64
+}
+
+func (u *pageParty) Open() rules.UnitSource { return u }
+func (*pageParty) Close()                   {}
+func (*pageParty) Party() []uint32          { return []uint32{1, 2} }
+func (u *pageParty) Unit(id uint32) (rules.Unit, bool) {
+	return rules.Unit{ID: id, HP: u.hp}, id == 2
+}
+func (u *pageParty) Number(_ uint32, field rules.UnitField) int64 {
+	if field == rules.UnitX {
+		return int64(u.x)
+	}
+	return 0
+}
+func (u *pageParty) Ratings(id uint32) (r rules.Ratings) {
+	r.Known = id == 2
+	r.Stats[0].Value = u.stat
+	return r
+}
+func (*pageParty) Items(id uint32, _ bool) int {
+	if id == 2 {
+		return 1
+	}
+	return 0
+}
+func (u *pageParty) Item(ref rules.ItemRef) rules.ItemFacts {
+	if ref.Worn {
+		return rules.ItemFacts{Price: u.worn}
+	}
+	return rules.ItemFacts{Count: u.pack}
+}
+
 func TestFailedPageReleasesMapPress(t *testing.T) {
 	a, v, _ := atOnMap(t)
 	f := a.flow
@@ -490,6 +526,10 @@ version="1.0"
 api=2
 `,
 		"main.star": `def show(v):
+    if v.mission == 7:
+        other = v.party[1]
+        score = other.hp + other.stats[0].value + other.worn[0].price + other.pack[0].count
+        return ui.window("Watch",ui.value("Sum",score),ui.button("press","Press"))
     if v.kills == 3:
         fail("bad page")
     done = ui.button("done", "Done")
@@ -500,6 +540,9 @@ api=2
             ui.page("List", ui.list("members", ["Alex", "Sam"]))))
 
 def on_press(p):
+    if p.id == "press":
+        if p.hero.hp != 11 or p.view.hero.hp != 11 or p.view.party[1].hp != 14: fail("old press")
+        return ui.close()
     return ui.open(show)
 
 ui.entry("panel", "Hunt", show)
@@ -570,6 +613,48 @@ ui.entry("panel", "Hunt", show)
 	if a.Screen() != ScreenMap || f.msg != f.menuWord("mods.need.mage") {
 		t.Fatalf("no mage: %v %q", a.Screen(), f.msg)
 	}
+
+	other := &pageParty{}
+	bound := rules.Unit{ID: 1, HP: 10}
+	v.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) {
+		return tick, modui.Snapshot{Mission: 7, HasHero: true, Hero: bound, Units: other}
+	})
+	watch := res.Views[0]
+	watch.Hero = "any"
+	if err := a.SetModScreens(nil, watch); err != nil {
+		t.Fatal(err)
+	}
+	f.openModScreen(0, ScreenMap, 0)
+	if f.screen != ScreenMod || f.modUI.dynamic.page.Read == nil {
+		t.Fatal("no watched page", f.msg)
+	}
+	for i, change := range []func(){func() { other.hp++ }, func() { other.stat++ }, func() { other.worn++ }, func() { other.pack++ }} {
+		change()
+		tick++
+		if !f.refreshView() || f.modUI.dynamic.page.Children[0].Labels[0] != fmt.Sprint(i+1) {
+			t.Fatal("missed change", i, f.msg)
+		}
+	}
+	other.x++
+	tick++
+	if f.refreshView() {
+		t.Fatal("unread position refilled the page")
+	}
+	buttonRow := f.modUI.dynamic.page.Children[1]
+	bound.HP, other.hp = 11, 14
+	current, ok := f.pressedView(&watch)
+	if !ok {
+		t.Fatal("lost recipient")
+	}
+	if answer, err := watch.Press(current, buttonRow, -1, modui.Press{}); err != nil || len(answer.Children) != 1 || answer.Children[0].Kind != "close" {
+		t.Fatal(answer, err)
+	}
+	v.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) { return tick, modui.Snapshot{} })
+	if _, ok := f.pressedView(&watch); ok {
+		t.Fatal("pressed for a hero who left")
+	}
+	f.closeModScreen()
+	v.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) { return tick, modui.Snapshot{Kills: uint32(tick)} })
 
 	labels := []string{"Alex 3", "Sam 5", "Max 7"}
 	pick := modui.Entry{Mod: "hunt", Name: "pick", Place: "panel", Caption: "Pick", Fill: func(modui.View) (modui.Row, error) {

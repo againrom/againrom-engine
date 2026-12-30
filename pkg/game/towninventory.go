@@ -81,14 +81,19 @@ type townBookSource struct {
 	icon   func(uint16) *image.RGBA
 }
 
+// bookCaster is a member in a town as the rules of his book read him.
+func bookCaster(m *mapload.PartyMember, table *mapload.Table) sim.Entity {
+	d, _, _ := mapload.PartySpawnWithTable(*m, table)
+	return sim.Entity{KnownSpells: m.KnownSpells, Book: m.Book, Mind: d.Mind, Spirit: d.Spirit,
+		Skill: d.Skill, SkillXP: d.SkillXP}
+}
+
 func (b townBookSource) entries() ([]ui.SpellEntry, bool) {
 	member := b.member
 	if member == nil {
 		return nil, false
 	}
-	d, _, _ := mapload.PartySpawnWithTable(*member, b.in.Table)
-	e := sim.Entity{KnownSpells: member.KnownSpells, Book: member.Book, Mind: d.Mind, Spirit: d.Spirit,
-		Skill: d.Skill, SkillXP: d.SkillXP}
+	e := bookCaster(member, b.in.Table)
 	names := spellNamesFrom(b.in.Table, b.in.Words.SpellBookNames)
 	ground := spellBookRows(b.in.Table)
 	rows := spellBookOrder(b.in.Table, ground)

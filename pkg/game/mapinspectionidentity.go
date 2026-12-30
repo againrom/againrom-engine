@@ -64,26 +64,13 @@ var identityKindWords = map[mapload.UnitKind]struct{ kindWord, headingWord strin
 	mapload.UnitNamed:    {kindWord: "editor.unit.kind.named", headingWord: "editor.unit.identity.named"},
 }
 
-var creatureIdentityGroups = []struct {
-	word  string
-	types []string
-}{
-	{word: "editor.unit.groups.catapults", types: []string{"Catapult", "Ballista"}},
-	{word: "editor.unit.groups.goblins", types: []string{"Goblin_Pike", "Goblin_Sling"}},
-	{word: "editor.unit.groups.orcs", types: []string{"Orc_Sword", "Orc_Bow"}},
-	{word: "editor.unit.groups.ogres", types: []string{"Ogre", "Troll"}},
-	{word: "editor.unit.groups.bats", types: []string{"Bat_Sonic", "Ghost", "Bee"}},
-	{word: "editor.unit.groups.squirrels", types: []string{"Squirrel", "Foot_Animated", "Turtle"}},
-	{word: "editor.unit.groups.dragons", types: []string{"Dragon"}},
-	{word: "editor.unit.groups.daemon", types: []string{"Daemon"}},
-}
-
 func (x *MapInspector) identityGroups(choices []ui.InspectionChoice) []ui.InspectionChoiceGroup {
 	utf := plainText
 	creatures, people := utf(x.word("editor.unit.groups.creatures")), utf(x.word("editor.unit.groups.people"))
 	var groups []ui.InspectionChoiceGroup
-	for _, group := range creatureIdentityGroups {
-		groups = append(groups, ui.InspectionChoiceGroup{Block: creatures, Head: utf(x.word(group.word))})
+	kinds := mapload.CreatureGroups()
+	for _, group := range kinds {
+		groups = append(groups, ui.InspectionChoiceGroup{Block: creatures, Head: utf(x.word(group.Word))})
 	}
 	other := len(groups)
 	groups = append(groups, ui.InspectionChoiceGroup{Block: creatures, Head: utf(x.word("editor.unit.groups.othercreatures"))})
@@ -105,12 +92,8 @@ func (x *MapInspector) identityGroups(choices []ui.InspectionChoice) []ui.Inspec
 		switch id.Kind {
 		case mapload.UnitCreature:
 			name, _, _ := strings.Cut(x.table.Units.EntryName(id.Row), ".")
-			for i, rule := range creatureIdentityGroups {
-				for _, typ := range rule.types {
-					if name == typ {
-						group = i
-					}
-				}
+			if i := slices.IndexFunc(kinds, func(g mapload.CreatureGroup) bool { return slices.Contains(g.Rows, name) }); i >= 0 {
+				group = i
 			}
 		case mapload.UnitPerson, mapload.UnitNamed:
 			role, head, female := x.personRole(id)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
@@ -45,7 +46,7 @@ if pay(5) != 495:
 		{"hp", "modify_hp(hero, -hero.hp)", "limit mapdebug.health", ""},
 		{"mana", "modify_mana(hero, hero.max_mana + 1)", "limit mapdebug.mana", ""},
 		{"gold", "modify_gold(hero, 2147483647)", "limit mapdebug.gold", ""},
-		{"item", `give_item(hero, "Axe")`, "mods.act.item", ""},
+		{"item", `give_item(hero, "axe")`, "mods.act.item", ""},
 		{"author", `refuse(tr("stop", "стой"))`, "stop", ""},
 		{"error", `fail("broken")`, "", "broken"},
 		{"steps", "for outer in range(100):\n    for inner in range(100):\n        total = inner + outer", "", "step"},
@@ -66,13 +67,12 @@ refuse("done")`, "done", ""},
 			}
 			f, s := shopRoom(t, pack)
 			if tc.name == "item" {
-				f.Table.Names = data.ItemNames{0x0101: "Axe"}
 				s.row.packUnits = 1
 			}
 			townPotionMember(&f.Carried[0], f.Table)
 			before := f.cityBookCandidate()
 			entry := townCommandEntry(t, "rom1-en", prefix+tc.command+"\npay(1)")
-			view := modui.View{Snapshot: s.memberValues(f.Carried[0], 0)}
+			view := modui.View{Snapshot: s.memberValues(f.Carried[0], 0).Snapshot}
 			row, err := entry.Fill(view)
 			if err != nil {
 				t.Fatal(err)
@@ -102,7 +102,7 @@ refuse("done")`, "done", ""},
 				!reflect.DeepEqual(before.Shop, f.Shop) || !reflect.DeepEqual(before.originalCity, f.originalCity) {
 				t.Fatal("only the first payment should stand", f.Town.Gold())
 			}
-			view.Snapshot = s.memberValues(f.Carried[0], 0)
+			view.Snapshot = s.memberValues(f.Carried[0], 0).Snapshot
 			page, err := entry.Fill(view)
 			if err != nil || page.Children[0].Label != "495" {
 				t.Fatal(page, err)
@@ -114,7 +114,6 @@ refuse("done")`, "done", ""},
 	}
 	f, s := shopRoom(t, nil)
 	townPotionMember(&f.Carried[0], f.Table)
-	f.Table.Names = data.ItemNames{0x0101: "Axe"}
 	entry := townCommandEntry(t, "rom1-en", `if pay(5) != press.view.gold - 5 or modify_gold(hero, 2) != press.view.gold - 3:
     fail("gold")
 if modify_skill(hero, "fire", 1) != hero.skills[0].level + 1:
@@ -126,11 +125,12 @@ if modify_hp(hero, 1) != hero.hp + 1 or modify_mana(hero, 1) != hero.mana + 1:
 gains = give_experience(hero, 1, "water")
 if len(gains) != 1 or gains[0].amount != 1 or modify_hp(gains[0].unit, 0) != hero.hp + 1:
     fail("gain")
-if give_item(hero, "Axe") != None:
+if give_item(hero, "axe") != None:
     fail("item")
 refuse("end")
 pay(1)`)
-	view := modui.View{Snapshot: s.memberValues(f.Carried[0], 0)}
+	view := modui.View{Snapshot: s.memberValues(f.Carried[0], 0).Snapshot}
+	was := s.memberValues(f.Carried[0], 0)
 	page, err := entry.Fill(view)
 	if err != nil {
 		t.Fatal(err)
@@ -139,9 +139,46 @@ pay(1)`)
 	now := s.memberValues(f.Carried[0], 0)
 	if err != nil || strings.Join(answer.Messages, "") != "end" || now.Gold != 497 ||
 		now.Hero.HP != view.Hero.HP+1 || now.Hero.Mana != view.Hero.Mana+1 ||
-		now.Skills[0].Value != view.Skills[0].Value+1 || now.Stats[0].Value != view.Stats[0].Value+1 ||
+		now.Skills[0].Value != was.Skills[0].Value+1 || now.Stats[0].Value != was.Stats[0].Value+1 ||
 		len(s.shopPackStacks()) != 1 {
 		t.Fatal(answer, err, now)
+	}
+
+	f, s = shopRoom(t, nil)
+	townPotionMember(&f.Carried[0], f.Table)
+	friend := mapload.PartyMember{Carry: &mapload.Carry{}}
+	townPotionMember(&friend, f.Table)
+	friend.ID, friend.StartingHero = "friend", false
+	f.Carried = append(f.Carried, friend)
+	f.Table.Names = data.ItemNames{0x0101: "Shown"}
+	entry = townCommandEntry(t, "rom1-en", `friend = press.view.party[1]
+if len(press.view.party) != 2 or friend.id != 2:
+    fail("party")
+had = friend.hp
+level = modify_skill(friend, "fire", 1)
+body = modify_stat(friend, "body", 1)
+if modify_hp(friend, 1) != had + 1 or modify_hp(press.view.party[1], 0) != had + 1:
+    fail("pool")
+if friend.hp != had or friend.skills[0].level != level - 1 or friend.stats[0].value != body - 1:
+    fail("the start moved")
+gains = give_experience(friend, 1, "water")
+late = gains[0].unit
+if late.id != 2 or late.kind != "human" or late.hp != had + 1 or late.skills[0].level != level or late.stats[0].value != body or late.mage != True:
+    fail("a gain shows the new values")
+give_item(friend, "axe")
+if count_item(friend, "axe") != 0 or len(friend.pack) != 0:
+    fail("the pack moved")
+give_item(friend, "Shown")`)
+	view = modui.View{Snapshot: s.memberValues(f.Carried[0], 0).Snapshot}
+	if page, err = entry.Fill(view); err != nil {
+		t.Fatal(err)
+	}
+	answer, err = entry.Press(view, page.Children[0], -1, modui.Press{State: s.ModAct(), Word: func(key string) string { return key }})
+	if err == nil || !strings.Contains(err.Error(), `unknown item "Shown"`) {
+		t.Fatal(answer, err)
+	}
+	if n, known := s.memberUnits().CountItem(2, "axe"); n != 1 || !known {
+		t.Fatal(n, known)
 	}
 }
 
@@ -170,7 +207,7 @@ func TestTownSaveKeepsCommandsBeforeRefusal(t *testing.T) {
 			if i < 0 {
 				t.Fatal("missing hero")
 			}
-			view := modui.View{Snapshot: s.memberValues(f.Carried[i], i)}
+			view := modui.View{Snapshot: s.memberValues(f.Carried[i], i).Snapshot}
 			entry := townCommandEntry(t, base, `pay(7)
 modify_hp(hero, -1)
 refuse("stop")

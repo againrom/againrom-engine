@@ -89,6 +89,7 @@ no state), or **rides**.
 | `collectOrdered` | derivable | whether the collect key press being dispatched has ordered a member; the press's first member resets it, so no saved value is read |
 | `fog.explored` | **rides** | what has ever been seen is the player's own map memory and its loss is permanent and visible; `fog.visible` is NOT carried — it is recomputed from the world at open |
 | `sched` | derivable | the map's own schedule, indexed by ABSOLUTE tick, so a resume at tick T reads the same row it would have |
+| `pageUnits` | derivable | the first mod window or map line after LOAD binds its unit source to the restored World |
 | `units`, `view`, `clock`, `last`, `sounds`, `swingSound`, `spellSound` | derivable | install assets and the running viewer, handed in at open |
 | `records` | derivable | SAVE omits the client record cache. LOAD starts it empty, checks each type against the current unit and structure registries on first use and can report a missing type again |
 | `innTimeUS` | derivable | the real time not yet handed to the World's delivery limits, below one second; a LOAD counts from nothing |

@@ -1,0 +1,387 @@
+package game
+
+import (
+	"cmp"
+	"slices"
+
+	"againrom/pkg/mapload"
+	"againrom/pkg/modui"
+	"againrom/pkg/rules"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+	"againrom/pkg/words"
+)
+
+// scriptedMap is the World of a map as its windows read it.
+type scriptedMap struct {
+	*sim.ScriptUnits
+	mw     *mapWorld
+	world  *sim.World
+	labels *ui.Words
+}
+
+func (mw *mapWorld) scriptUnits() *scriptedMap {
+	if u := mw.pageUnits; u == nil || u.mw != mw || u.world != mw.world {
+		if u != nil {
+			mw.modGear = modGear{text: mw.modGear.text}
+		}
+		mw.pageUnits = &scriptedMap{ScriptUnits: sim.NewScriptUnits(mw.world, mw.startingItem), mw: mw, world: mw.world}
+	}
+	return mw.pageUnits
+}
+
+// Open is the picture of a press.
+func (u *scriptedMap) Open() rules.UnitSource {
+	p := *u
+	p.ScriptUnits = u.ScriptUnits.Open().(*sim.ScriptUnits)
+	return &p
+}
+
+func (*scriptedMap) Member(uint32) string { return "" }
+
+func (u *scriptedMap) words() *ui.Words {
+	if u.labels == nil {
+		u.labels = u.mw.skillRaiseWords()
+	}
+	return u.labels
+}
+
+func (u *scriptedMap) Party() []uint32 {
+	party, ids := u.mw.localParty()
+	return leaderFirst(party, func(i int) (uint32, bool) {
+		if i >= len(ids) {
+			return 0, false
+		}
+		e, ok := u.world.Entity(ids[i])
+		return uint32(ids[i]), ok && u.mw.showsHero(e)
+	})
+}
+
+// leaderFirst is the IDs of the permanent heroes of party that id gives, the
+// starting hero before the others.
+func leaderFirst(party []mapload.PartyMember, id func(int) (uint32, bool)) []uint32 {
+	var out []uint32
+	leader, _ := startingHeroIndex(party)
+	for i := range party {
+		n, ok := id(i)
+		switch {
+		case !ok || !party[i].MainHero():
+		case i == leader:
+			out = slices.Insert(out, 0, n)
+		default:
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func (u *scriptedMap) Number(id uint32, field rules.UnitField) int64 {
+	if field == rules.UnitMage {
+		if k := u.mw.managedMember(sim.EntityID(id)); k >= 0 {
+			if m := &u.mw.mission.party[k]; m.Mage && !m.UnitMember() {
+				return 1
+			}
+			return 0
+		}
+	}
+	return u.ScriptUnits.Number(id, field)
+}
+
+func (u *scriptedMap) Ratings(id uint32) rules.Ratings {
+	k := u.mw.managedMember(sim.EntityID(id))
+	if k < 0 {
+		return namedRatings(u.ScriptUnits.Ratings(id), u.words().Engine)
+	}
+	m := &u.mw.mission.party[k]
+	if m.UnitMember() {
+		return rules.Ratings{}
+	}
+	out := u.MemberRatings(id, sim.MemberStats{Mage: m.Mage, Female: m.Profile.Female, Own: memberStats(m), Bonus: u.mw.skillBonus[sim.EntityID(id)]})
+	return namedRatings(out, u.words().Engine)
+}
+
+func memberStats(m *mapload.PartyMember) [4]int32 {
+	return [4]int32{m.Hero.Body, m.Hero.Reaction, m.Hero.Mind, m.Hero.Spirit}
+}
+
+func namedRatings(r rules.Ratings, book words.Book) rules.Ratings {
+	if r.Known {
+		for i := range r.Stats {
+			r.Stats[i].Name = book.Text("mods.room." + r.Stats[i].ID)
+		}
+		for i := range r.Skills {
+			r.Skills[i].Name = book.Text("load.mods.skill." + r.Skills[i].ID)
+		}
+	}
+	return r
+}
+
+func (u *scriptedMap) WatchItems(id uint32) func(modui.Units) bool {
+	changed := u.WatchHoldings(id)
+	return func(now modui.Units) bool {
+		next, ok := now.(*scriptedMap)
+		return !ok || changed(next.ScriptUnits)
+	}
+}
+
+func (u *scriptedMap) ItemName(ref rules.ItemRef) string {
+	return shownItemName(u.Thing(ref), u.mw.invParty.table, *u.words(), u.mw.modGear.text)
+}
+
+// shownItemName is the first line of an item's hint, the name v.items has.
+func shownItemName(item sim.ItemInstance, table *mapload.Table, w ui.Words, text func(string) string) string {
+	if item.Empty() {
+		return ""
+	}
+	g := modGear{text: text}
+	return g.gameText(cmp.Or(itemInstanceInfoLines(item, table, w)...))
+}
+
+// startingItem is the weapon the figure of hero id holds before it is a thing
+// of his.
+func (mw *mapWorld) startingItem(id sim.EntityID) *sim.ItemInstance {
+	if k := mw.managedMember(id); k >= 0 {
+		return memberStartingItem(mw.mission.party[k], mw.invParty.table)
+	}
+	return nil
+}
+
+func memberStartingItem(m mapload.PartyMember, table *mapload.Table) *sim.ItemInstance {
+	item := mapload.MemberItemEquipment(m, table)[0]
+	if item.Empty() {
+		start := mapload.MemberWeapon(m, table)
+		if start == nil {
+			return nil
+		}
+		item = mapload.MakeItem(start.Code, table)
+	}
+	return &item
+}
+
+// memberUnits is the party in a town as its windows read it, as it was when
+// the window was filled. The ID of a member is his place in the party plus 1.
+type memberUnits struct {
+	in    *InstallResources
+	party []mapload.PartyMember
+	packs map[int][]sim.ItemStack
+	cards map[int]ui.PanelSubject
+	town  *townScreen
+	held  map[uint32]sim.Holdings
+}
+
+func (t *townScreen) memberUnits() *memberUnits {
+	return &memberUnits{town: t, in: t.in, party: t.sess.Carried}
+}
+
+// Open is a copy of the party that the calls of a press do not reach.
+func (u *memberUnits) Open() rules.UnitSource {
+	p := &memberUnits{town: u.town, in: u.in, party: mapload.CloneParty(u.party), packs: make(map[int][]sim.ItemStack)}
+	for i := range p.party {
+		p.packs[i] = slices.Clone(u.pack(i))
+	}
+	return p
+}
+
+func (u *memberUnits) Close() {}
+
+func (u *memberUnits) Member(id uint32) string {
+	if m, _ := u.member(id); m != nil {
+		return m.ID
+	}
+	return ""
+}
+
+func (u *memberUnits) pack(i int) []sim.ItemStack {
+	if pack, ok := u.packs[i]; ok {
+		return pack
+	}
+	shop := u.town.shopController
+	shop.shopMember = i
+	return u.town.modStacks(&shop, u.party[i])
+}
+
+func (u *memberUnits) member(id uint32) (*mapload.PartyMember, int) {
+	if id == 0 || uint64(id) > uint64(len(u.party)) {
+		return nil, 0
+	}
+	return &u.party[id-1], int(id - 1)
+}
+
+func (u *memberUnits) card(i int) ui.PanelSubject {
+	c, ok := u.cards[i]
+	if !ok {
+		if u.cards == nil {
+			u.cards = make(map[int]ui.PanelSubject)
+		}
+		c = partyPanelSubject(u.party[i], u.in.Table, u.in.Words)
+		u.cards[i] = c
+	}
+	return c
+}
+
+func (u *memberUnits) Party() []uint32 {
+	return leaderFirst(u.party, func(i int) (uint32, bool) { return uint32(i + 1), true })
+}
+
+func (u *memberUnits) Unit(id uint32) (rules.Unit, bool) {
+	m, i := u.member(id)
+	if m == nil {
+		return rules.Unit{}, false
+	}
+	c := u.card(i)
+	return rules.Unit{ID: id, HP: int32(c.HP), MaxHP: int32(c.MaxHP), Mana: int32(c.Mana)}, true
+}
+
+// A town has no owner or map cell.
+func (u *memberUnits) Number(id uint32, field rules.UnitField) int64 {
+	m, i := u.member(id)
+	if m == nil {
+		return 0
+	}
+	switch field {
+	case rules.UnitMage:
+		if m.Mage && !m.UnitMember() {
+			return 1
+		}
+	case rules.UnitTier:
+		_, _, tier := u.family(m)
+		return int64(tier)
+	case rules.UnitHired:
+		if !m.MainHero() {
+			return 1
+		}
+	case rules.UnitMaxMana:
+		return int64(u.card(i).MaxMana)
+	case rules.UnitDefence:
+		return int64(u.card(i).Combat.Defence)
+	case rules.UnitArmor:
+		return int64(u.card(i).Combat.Absorption)
+	case rules.UnitSpeed:
+		return int64(u.card(i).Speed)
+	case rules.UnitSight:
+		return int64(min(max(u.card(i).Char.Sight, 0), 255))
+	case rules.UnitExperience:
+		if m.MainHero() {
+			return int64(u.card(i).Char.Experience)
+		}
+	}
+	return 0
+}
+
+func (u *memberUnits) Family(id uint32) (kind, typ string) {
+	if m, _ := u.member(id); m != nil {
+		kind, typ, _ = u.family(m)
+	}
+	return kind, typ
+}
+
+func (u *memberUnits) family(m *mapload.PartyMember) (string, string, int32) {
+	return u.itemWords().Family(mapload.MemberUnitRow(*m, u.in.Table), !m.UnitMember())
+}
+
+func (u *memberUnits) itemWords() sim.ScriptWords {
+	t := u.town
+	if t.wordsForPages == nil || t.pageWords != u.in.Table {
+		t.pageWords, t.wordsForPages = u.in.Table, mapload.NewScriptWords(u.in.Table)
+	}
+	return t.wordsForPages
+}
+
+func (u *memberUnits) Ratings(id uint32) rules.Ratings {
+	m, i := u.member(id)
+	if m == nil || m.UnitMember() {
+		return rules.Ratings{}
+	}
+	r, c := mapload.TableRules(u.in.Table), u.card(i).Char
+	values := [4]int32{int32(c.Body), int32(c.Reaction), int32(c.Mind), int32(c.Spirit)}
+	own := memberStats(m)
+	levels, female := m.Hero.Skill, m.Profile.Female
+	source, stored := trainingHumanState(*m)
+	if stored {
+		female = rules.FemaleHeroTypeID(int32(source.TypeID))
+		values = [4]int32{source.Body, source.Reaction, source.Mind, source.Spirit}
+		for i := range levels {
+			levels[i] = source.TrainedSkill(i)
+		}
+	}
+	limits := r.StatCapBase(m.Mage, female)
+	for i := range limits {
+		if stored {
+			limits[i] += source.Modifier.StatCap[i]
+		} else {
+			limits[i] += values[i] - own[i]
+		}
+	}
+	return namedRatings(r.HeroRatings(m.Mage, values, limits, levels), u.in.Words.Engine)
+}
+
+func (u *memberUnits) Effects(uint32) []rules.UnitEffect { return nil }
+
+func (u *memberUnits) holdings(id uint32, cell bool) (h sim.Holdings) {
+	m, i := u.member(id)
+	if m == nil || !cell && !m.MainHero() {
+		return h
+	}
+	if cached, ok := u.held[id]; ok {
+		return cached
+	}
+	pack := u.pack(i)
+	worn := mapload.MemberItemEquipment(*m, u.in.Table)
+	h = sim.Holdings{Worn: &worn, Places: m.Positions, Pack: pack, Words: u.itemWords(), Spells: mapload.SpellGameOf(u.in.Table), Start: func() *sim.ItemInstance {
+		shop := u.town.shopController
+		code, ok := shop.shopWeaponFallbackCode(i)
+		if !ok {
+			return nil
+		}
+		item := mapload.MakeItem(code, u.in.Table)
+		return &item
+	}}
+	if u.held == nil {
+		u.held = make(map[uint32]sim.Holdings)
+	}
+	u.held[id] = h
+	return h
+}
+
+func (u *memberUnits) Items(id uint32, worn bool) int { return u.holdings(id, false).Items(worn) }
+
+func (u *memberUnits) Item(ref rules.ItemRef) rules.ItemFacts {
+	return u.holdings(ref.Unit, ref.Cell != 0).Item(ref)
+}
+
+func (u *memberUnits) ItemWord(ref rules.ItemRef) string {
+	return u.holdings(ref.Unit, ref.Cell != 0).ItemWord(ref)
+}
+
+func (u *memberUnits) ItemKind(ref rules.ItemRef) (string, bool) {
+	return u.holdings(ref.Unit, ref.Cell != 0).ItemKind(ref)
+}
+
+func (u *memberUnits) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
+	return u.holdings(ref.Unit, ref.Cell != 0).ItemEffects(ref)
+}
+
+func (u *memberUnits) ItemName(ref rules.ItemRef) string {
+	return shownItemName(u.holdings(ref.Unit, ref.Cell != 0).Thing(ref), u.in.Table, u.in.Words, headlessText(u.in.textSelector()))
+}
+
+func (u *memberUnits) CountItem(id uint32, word string) (int64, bool) {
+	h := u.holdings(id, false)
+	h.Words = u.itemWords()
+	return h.CountItem(word)
+}
+
+func (u *memberUnits) Spell(id uint32, spell int) rules.BookSpell {
+	m, _ := u.member(id)
+	if m == nil {
+		return rules.BookSpell{}
+	}
+	for _, rule := range mapload.SpellRules(u.in.Table) {
+		if int(rule.ID) == spell {
+			return sim.BookSpellFacts(mapload.SpellGameOf(u.in.Table), mapload.TableRules(u.in.Table), bookCaster(m, u.in.Table), rule)
+		}
+	}
+	return rules.BookSpell{}
+}
+
+var _ modui.Units = (*memberUnits)(nil)

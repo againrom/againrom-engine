@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
+	"againrom/pkg/mapload"
 	"againrom/pkg/render/text"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -58,6 +59,8 @@ func nonZeroTownScreen() *townScreen {
 	ts.worldTask = &image.Point{X: 30, Y: 40}
 	ts.detachedHolder = true
 	ts.hiresPending, ts.note = true, lossWaiting
+	ts.pageWords = &mapload.Table{}
+	ts.wordsForPages = mapload.NewScriptWords(ts.pageWords)
 	ts.adapter = chapterTownCampaign{ts}
 	ts.defaults = ROM1TownDescription()
 	ts.composed = newTownSceneState(nil)
@@ -99,6 +102,8 @@ func townScreenFields(rv reflect.Value) (names []string, values []reflect.Value)
 // Every field is classified as reset state or retained process presentation.
 func TestResetForNewGameDropsExactlyTheGamePopulation(t *testing.T) {
 	keepUnchanged := map[string]string{
+		"pageWords":           "installed tables shared across games",
+		"wordsForPages":       "script words cached for those installed tables",
 		"adapter":             "campaign state accessor reads the current session",
 		"defaults":            "profile description remains process data",
 		"composed":            "scene and art caches retain their process state",

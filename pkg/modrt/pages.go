@@ -43,55 +43,6 @@ type pageToken struct {
 	count, cells int
 }
 
-// gearValue is one entry of v.items or v.book.
-type gearValue struct {
-	cell  modui.Cell
-	spell bool
-}
-
-func (v *gearValue) String() string      { return "<" + v.Type() + ">" }
-func (*gearValue) Freeze()               {}
-func (*gearValue) Truth() starlark.Bool  { return true }
-func (*gearValue) Hash() (uint32, error) { return 0, errors.New("unhashable UI value") }
-func (v *gearValue) Type() string {
-	if v.spell {
-		return "spell"
-	}
-	return "item"
-}
-
-func (v *gearValue) AttrNames() []string {
-	if v.spell {
-		return []string{"id", "name"}
-	}
-	return []string{"count", "name", "worn"}
-}
-
-func (v *gearValue) Attr(name string) (starlark.Value, error) {
-	switch {
-	case name == "name":
-		return starlark.String(v.cell.Name), nil
-	case name == "id" && v.spell:
-		return starlark.MakeInt(v.cell.ID), nil
-	case name == "worn" && !v.spell:
-		return starlark.MakeInt(v.cell.Slot), nil
-	case name == "count" && !v.spell:
-		if v.cell.Purse {
-			return starlark.MakeInt64(v.cell.Balance), nil
-		}
-		return starlark.MakeUint64(uint64(max(v.cell.Count, 1))), nil
-	}
-	return nil, nil
-}
-
-func gearValues(cells []modui.Cell, spell bool) starlark.Tuple {
-	out := make(starlark.Tuple, len(cells))
-	for i := range cells {
-		out[i] = &gearValue{cells[i], spell}
-	}
-	return out
-}
-
 func (v *pageToken) String() string      { return "<" + v.Type() + ">" }
 func (v *pageToken) Type() string        { return "ui." + v.row.Kind }
 func (*pageToken) Freeze()               {}
@@ -385,11 +336,23 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		}
 		r.Value = n
 	case "item", "spell":
-		g, ok := a[0].(*gearValue)
-		if !ok || g.spell != (name == "spell") {
+		var cell *modui.Cell
+		switch v := a[0].(type) {
+		case *itemValue:
+			if name == "item" {
+				if cell, err = ctx.cellOf(v); err != nil {
+					return nil, err
+				}
+			}
+		case *spellValue:
+			if name == "spell" {
+				cell = v.cell
+			}
+		}
+		if cell == nil {
 			return nil, fmt.Errorf("%s: expected an entry of v.%s", name, map[string]string{"item": "items", "spell": "book"}[name])
 		}
-		r.Cells, tok.count, tok.cells = []modui.Cell{g.cell}, 0, 1
+		r.Cells, tok.count, tok.cells = []modui.Cell{*cell}, 0, 1
 	case "hero":
 		u, ok := unitFromValue(a[0])
 		if !ok || !ctx.hero || u.ID != ctx.unit {
@@ -655,9 +618,28 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 		}
 		call := func(view modui.View, fn starlark.Callable, id string, index int, act *action) (*pageToken, error) {
+			units := view.Units
+			if units == nil {
+				units = sampleUnits{s: &view.Snapshot}
+			}
+			// A line is filled by the clock and a press once; a page keeps what
+			// it reads.
+			var reads *modui.Reads
+			if act == nil && e.Place != "hud" {
+				reads = &modui.Reads{Units: units}
+				units = reads
+			}
+			if act != nil {
+				// A press reads its own start; what its calls return is new.
+				act.units = units
+				if picture, ok := units.Open().(modui.Units); ok {
+					units = picture
+					defer picture.Close()
+				}
+			}
 			var hero starlark.Value = starlark.None
 			if view.HasHero {
-				hero = pageHero(view.Snapshot)
+				hero = &unitRecord{unit: view.Hero, from: units, page: units}
 			}
 			local := starlark.NewDict(len(view.Local) + len(view.Texts))
 			for _, key := range slices.Sorted(maps.Keys(view.Local)) {
@@ -677,19 +659,18 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			live := *ctx
 			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod), view.HasHero, view.Hero.ID, view.Gear
-			var gear modui.Gear
-			if view.HasHero && view.Gear != nil {
-				gear = *view.Gear
-			}
 			settings := withLive(settings, live.live, read, live.hero)
-			input := record(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(e.Place), "hero": hero, "kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "items": gearValues(gear.Items, false), "book": gearValues(gear.Book, true)})
+			page := newView(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(e.Place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
+				"kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local}, &view, units)
+			var input starlark.Value = page
 			if act != nil {
 				var pos starlark.Value = starlark.None
 				if index >= 0 {
 					pos = starlark.MakeInt(index)
 				}
-				act.fields = starlark.StringDict{"hero": hero, "view": input, "id": starlark.String(id), "index": pos}
-				input = record(act.fields)
+				act.fields = starlark.StringDict{"hero": hero, "view": page, "id": starlark.String(id), "index": pos}
+				input = &viewValue{pressView: page, fields: record(starlark.StringDict{"hero": hero, "view": page, "id": starlark.String(id), "index": pos,
+					"party": noList, "mission": starlark.MakeInt64(int64(view.Mission))})}
 			}
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}
@@ -718,6 +699,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			if !ok {
 				return nil, errors.New("expected a UI result")
 			}
+			tok.row.Read = reads.Kept()
 			return tok, nil
 		}
 		e.Fill = func(v modui.View) (modui.Row, error) {
@@ -750,7 +732,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				}
 				return modui.Row{}, fmt.Errorf("%s/%s %q: %s", e.Mod, p.fn.Position(), row.ID, noPress)
 			}
-			act := &action{Press: caller, lang: ctx.lang, members: map[uint32]string{v.Hero.ID: v.Member}}
+			act := &action{Press: caller, lang: ctx.lang}
 			act.open = func(fn *starlark.Function) string {
 				for _, dest := range pages {
 					entry := dest.entry

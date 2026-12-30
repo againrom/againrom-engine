@@ -232,6 +232,10 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 	}
 	added := map[int][]byte{}
 	overlay := map[int]data.OverlayRow{}
+	words := maps.Clone(f.Table.Mods.Creatures)
+	if words == nil {
+		words = map[int]mapload.ModCreature{}
+	}
 	var books []mapload.CreatureBookRow
 	n := f.Table.Units.Len()
 	var regs []data.UnitClass
@@ -262,6 +266,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 			return err
 		}
 		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params, Strings: arms}
+		words[n+i] = mapload.NewModCreature(c.Key, c.Name, c.Origin, int32(c.Face))
 		if len(book.Spells) > 0 || len(c.Skills) > 0 {
 			books = append(books, book)
 		}
@@ -272,6 +277,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 		f.SoundBank = f.SoundBank.withSlots(added)
 	}
 	f.Table.Units = data.NewRowOverlay(f.Table.Units, overlay)
+	f.Table.Mods.Creatures = words
 	f.Table.AddCreatureBooks(books)
 	if in := f.Table.FlightInputs; in != nil {
 		classes, err := data.NewUnitClassesAt(regs, bases)

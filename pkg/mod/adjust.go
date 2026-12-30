@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/rules"
 )
 
 // Adjustment is one character a mission's fresh start changes: Character
@@ -52,11 +54,11 @@ type AdjustValue struct {
 }
 
 // AdjustStats are the keys of the four statistics, in the hero's order.
-var AdjustStats = [4]string{"body", "reaction", "mind", "spirit"}
+var AdjustStats = rules.StatWords
 
 // AdjustSkills are the keys of skill slots 1 to 5: the fighter's word and
 // the mage's word name the same slot.
-var AdjustSkills = [5][2]string{{"blade", "fire"}, {"axe", "water"}, {"bludgeon", "air"}, {"pike", "earth"}, {"shooting", "astral"}}
+var AdjustSkills = rules.SkillWords
 
 const (
 	// AdjustMost is the highest value a statistic or a skill is set to.

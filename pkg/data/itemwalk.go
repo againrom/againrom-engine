@@ -1,6 +1,9 @@
 package data
 
-import "iter"
+import (
+	"iter"
+	"strings"
+)
 
 // CatalogueRow is one named row of an armour, shield or weapon collection with
 // what the item walks read of it: its parameters, the class its codes compose
@@ -147,4 +150,25 @@ func MaterialDefence(materials ScaleTable, material int) float64 {
 // quality, material and row words, as an item cell spells it.
 func ComposedItemName(c ItemCode, shapes, materials ScaleTable, weapons, shields, armors Collection) string {
 	return codeItemName(c, shapes, ItemRows(c, weapons, shields, armors, materials))
+}
+
+// ShortItemName is ComposedItemName as the rows of the game write it: without
+// the default quality and material and the row word its material implies, and
+// with the word Shield behind a shield.
+func ShortItemName(c ItemCode, shapes, materials ScaleTable, weapons, shields, armors Collection) string {
+	rows := ItemRows(c, weapons, shields, armors, materials)
+	family := c.Family()
+	if material := BaseMaterial(c.A()); family != ItemWeapon && materials != nil && material < materials.Len() {
+		rows.Kind = strings.TrimPrefix(rows.Kind, impliedShapePrefix(materials.EntryName(material), ""))
+	}
+	if family == ItemShield && rows.Kind != "" && !strings.HasSuffix(rows.Kind, "Shield") {
+		rows.Kind += " Shield"
+	}
+	if c.A() == absentMaterial {
+		rows.Material = ""
+	}
+	if c.C() == 0 {
+		shapes = nil
+	}
+	return codeItemName(c, shapes, rows)
 }

@@ -85,7 +85,7 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 
 func (f *FrontEnd) checkPageItems(run modrt.Result) error {
 	issues := run.CheckPageItems(func(name string) bool {
-		_, ok := mapload.CheatItem(name, f.Table)
+		_, ok := mapload.ItemByWord(name, f.Table)
 		return ok
 	})
 	if len(issues) > 0 {

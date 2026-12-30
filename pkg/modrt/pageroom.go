@@ -105,26 +105,3 @@ func (ctx *pageContext) roomArgs(r *modui.Row, kw []starlark.Tuple) (starlark.Tu
 	}
 	return out, nil
 }
-
-func pageHero(s modui.Snapshot) *unitRecord {
-	fields := unitAttributes(s.Hero)
-	fields["mage"] = starlark.Bool(s.Mage)
-	fields["max_mana"] = starlark.MakeInt64(int64(s.MaxMana))
-	ratings := func(rows []modui.Rating, skill bool) starlark.Tuple {
-		out := make(starlark.Tuple, len(rows))
-		for i, r := range rows {
-			d := starlark.StringDict{"id": starlark.String(r.ID), "name": starlark.String(r.Name), "limit": starlark.MakeInt64(int64(r.Limit))}
-			n := starlark.MakeInt64(int64(r.Value))
-			if skill {
-				d["level"], d["school_price"] = n, starlark.MakeInt64(int64(r.Price))
-			} else {
-				d["value"] = n
-			}
-			out[i] = record(d)
-		}
-		return out
-	}
-	fields["stats"] = ratings(s.Stats[:], false)
-	fields["skills"] = ratings(s.Skills[:], true)
-	return &unitRecord{unit: s.Hero, Struct: record(fields)}
-}

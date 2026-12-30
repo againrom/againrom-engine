@@ -89,6 +89,7 @@ func (w *World) setLive(actor EntityID, field, v int32) {
 
 func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, accept func(int64, rules.Change) bool) int64 {
 	var change rules.Change
+	e.Units, e.Mission = &ScriptUnits{w: w}, w.scriptMission()
 	if len(w.rules.LiveFields()) > 0 {
 		e.Read = func(field int32) int32 { return w.LiveValue(EntityID(e.Hero.ID), field) }
 		e.Change = &change

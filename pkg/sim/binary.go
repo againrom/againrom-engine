@@ -2423,6 +2423,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.struck = src.struck
 	w.heldSpells = src.heldSpells
 	w.humanSlots = src.humanSlots
+	w.scripted = scriptInputs{words: src.scripted.words, mission: src.scripted.mission}
 }
 
 // UnmarshalBinary replaces the whole of w with the world encoded in data.

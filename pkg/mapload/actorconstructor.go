@@ -99,13 +99,8 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 		if row < 0 || row > maxTokenRow {
 			return e, "", fmt.Errorf("party actor %d definition is unavailable", e.ID)
 		}
-	} else if member.UnitMember() && member.Membership().Is(CampaignMember) {
-		row = int(member.DefinitionRow)
-	} else if member.UnitMember() && member.Membership().Is(TavernMember) {
-		// A hired siege engine is a fresh Unit on its Units row (SAV-1135).
-		if r := Resolve(alm.Unit{ClassID: int16(member.Class), ClassSubID: uint16(member.FigureFace)}, t); r.Index > 0 && r.Index <= maxTokenRow {
-			row = r.Index
-		}
+	} else if member.UnitMember() {
+		row = MemberUnitRow(member, t)
 	} else if member.ID == "" {
 		// A creature neither placed nor in the party was raised by Control
 		// Spirit (MAGIC-SING-019) or has lost its placement. SAV names its

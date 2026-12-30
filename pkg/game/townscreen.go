@@ -63,7 +63,9 @@ var townDoors = [...]struct {
 type townScreen struct {
 	// hiresPending says a squad was hired in the inn and waits for the party to
 	// leave it.
-	hiresPending bool
+	hiresPending  bool
+	pageWords     *mapload.Table
+	wordsForPages sim.ScriptWords
 	// note is what the last win could not bring here, told in the town's box
 	// until the player closes it.
 	note       winLoss

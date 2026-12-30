@@ -291,9 +291,13 @@ func (f *flow) closeModScreen() {
 		f.showModPage(len(m.screens))
 		return
 	}
-	if m.dynamic != nil && m.dynamic.room != nil {
-		m.dynamic.view, m.dynamic.page = modui.View{}, modui.Row{}
-		m.dynamic.room, m.dynamic.form = nil, nil
+	if m.dynamic != nil {
+		// A closed page asks no units again: their map can be over.
+		m.dynamic.view.Units, m.dynamic.page.Read = nil, nil
+		if m.dynamic.room != nil {
+			m.dynamic.view, m.dynamic.page = modui.View{}, modui.Row{}
+			m.dynamic.room, m.dynamic.form = nil, nil
+		}
 	}
 	m.live = nil
 	back := m.back
@@ -781,6 +785,9 @@ func init() {
 			}
 			if a.flow.modUI.back == ScreenGameMenu {
 				a.holdMapUnderMenu(*in, now)
+				if a.flow.screen != ScreenMod {
+					return false
+				}
 			}
 			if a.flow.modUI.back == ScreenMap {
 				a.holdModMap(*in, now)

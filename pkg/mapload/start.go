@@ -922,6 +922,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		return nil, Start{}, err
 	}
 	t.bindTableInputs(out, m)
+	out.SetScriptMission(int32(mission))
 	BindFlightInputs(out, t)
 	out.CopyDiaryUnits(base)
 	if err := out.DeclareCellTails(CapCellTails(m, out, base.CellTails())); err != nil {
@@ -1280,6 +1281,7 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 		return nil, Start{}, err
 	}
 	t.bindTableInputs(out, m)
+	out.SetScriptMission(int32(mission))
 	BindFlightInputs(out, t)
 	out.CopyDiaryUnits(base)
 	if err := out.DeclareCellTails(CapCellTails(m, out, base.CellTails())); err != nil {

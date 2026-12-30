@@ -24,17 +24,13 @@ func IsTownPlace(place string) bool {
 	return false
 }
 
-type Rating struct {
-	ID, Name            string
-	Value, Limit, Price int32
-}
-
 type Snapshot struct {
 	Member  string
 	Gold    int64
-	MaxMana int32
-	Stats   [4]Rating
-	Skills  [5]Rating
+	Mission int32
+	// Units answers for every unit a page reads, when it reads it. It is no
+	// part of Equal: the page keeps what it read in Row.Read.
+	Units Units
 	// HasHero, not a nonzero number, says Hero is there.
 	Hero          rules.Unit
 	HasHero, Mage bool
@@ -54,19 +50,21 @@ type Gear struct {
 }
 
 // Cell is an item or a spell of a book. Name is UTF-8 for scripts; Info is the
-// hint in the game font's bytes.
+// hint in the game font's bytes. Slot is the worn place, Pack the cell of the
+// pack from 1.
 type Cell struct {
 	Name     string
 	Info     []string
 	Icon     *image.RGBA
 	ID, Slot int
+	Pack     int
 	Count    uint32
 	Purse    bool
 	Balance  int64
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Member == t.Member && s.Gold == t.Gold && s.MaxMana == t.MaxMana && s.Stats == t.Stats && s.Skills == t.Skills && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
+	return s.Member == t.Member && s.Gold == t.Gold && s.Mission == t.Mission && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {
@@ -89,10 +87,14 @@ type Row struct {
 	Picture               *image.RGBA
 	// Cells are the one or two cells an item or a spell row shows side by side.
 	Cells []Cell
+	// Read, on a page, is what its script read of units; nil for nothing.
+	Read *Reads
 }
 
 // Each successful call takes effect before the next call.
 type Act interface {
+	// Units is a picture of the units after the calls so far.
+	Units() Units
 	Spend(int) (int64, bool)
 	Modify(unit Target, field Field, amount int64) (int64, bool)
 	GiveItem(unit Target, name string) (bool, error)

@@ -13,6 +13,7 @@ import (
 	"go.starlark.net/starlarkstruct"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -35,6 +36,13 @@ var events = []eventSpec{
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber},
 }
 
+// input is the record a function of the event is given, but for the settings.
+func (s eventSpec) input(e rules.Event) starlark.StringDict {
+	f := s.fields(e)
+	f["mission"] = starlark.MakeInt64(int64(e.Mission))
+	return f
+}
+
 func eventByName(name string) (eventSpec, bool) {
 	for _, spec := range events {
 		if name == spec.name {
@@ -55,39 +63,15 @@ func record(fields starlark.StringDict) *starlarkstruct.Struct {
 	return starlarkstruct.FromStringDict(starlarkstruct.Default, fields)
 }
 
-type unitRecord struct {
-	*starlarkstruct.Struct
-	unit rules.Unit
-}
-
-func unitFields(u rules.Unit) *unitRecord {
-	return &unitRecord{unit: u, Struct: record(unitAttributes(u))}
-}
-
-func unitAttributes(u rules.Unit) starlark.StringDict {
-	return starlark.StringDict{
-		"id": starlark.MakeUint64(uint64(u.ID)), "hp": starlark.MakeInt64(int64(u.HP)),
-		"max_hp": starlark.MakeInt64(int64(u.MaxHP)), "mana": starlark.MakeInt64(int64(u.Mana)),
-	}
-}
-
-func unitFromValue(v starlark.Value) (rules.Unit, bool) {
-	u, ok := v.(*unitRecord)
-	if !ok {
-		return rules.Unit{}, false
-	}
-	return u.unit, true
-}
-
 func trainingFields(e rules.Event) starlark.StringDict {
-	return starlark.StringDict{"hero": unitFields(e.Hero), "enemy": unitFields(e.Enemy), "miss": flagValue(e.Miss), "amount": starlark.MakeInt64(e.Amount)}
+	return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "enemy": unitFields(e.Units, e.Enemy), "miss": flagValue(e.Miss), "amount": starlark.MakeInt64(e.Amount)}
 }
 
-func participant(u rules.Unit, absent bool) starlark.Value {
+func participant(from rules.UnitSource, u rules.Unit, absent bool) starlark.Value {
 	if absent {
 		return starlark.None
 	}
-	return unitFields(u)
+	return unitFields(from, u)
 }
 
 func participants(e rules.Event, hero, enemy string) starlark.StringDict {
@@ -95,12 +79,12 @@ func participants(e rules.Event, hero, enemy string) starlark.StringDict {
 	if e.Party != nil {
 		units := make([]starlark.Value, len(e.Party))
 		for i, u := range e.Party {
-			units[i] = unitFields(u)
+			units[i] = unitFields(e.Units, u)
 		}
 		party = starlark.NewList(units)
 	}
 	return starlark.StringDict{
-		hero: participant(e.Hero, e.NoHero), enemy: participant(e.Enemy, e.NoEnemy),
+		hero: participant(e.Units, e.Hero, e.NoHero), enemy: participant(e.Units, e.Enemy, e.NoEnemy),
 		"party": party, "skill": starlark.MakeInt64(int64(e.Skill)),
 	}
 }
@@ -134,10 +118,13 @@ func experienceFields(e rules.Event) starlark.StringDict {
 }
 
 type experienceCall struct {
-	admit        func(starlark.Value) (int32, error)
-	event        *starlarkstruct.Struct
-	fields       starlark.StringDict
-	units        map[*unitRecord]bool
+	admit  func(starlark.Value) (int32, error)
+	event  *starlarkstruct.Struct
+	fields starlark.StringDict
+	now    rules.UnitSource
+	units  map[*unitRecord]bool
+	// page, in a press, gives the units as they are after a gift.
+	page         func() modui.Units
 	give         func(rules.Recipient, int64, int32) ([]rules.Gain, error)
 	current      func() []rules.Gain
 	trace        func([]rules.Gain, int64)
@@ -145,7 +132,7 @@ type experienceCall struct {
 }
 
 func (c *experienceCall) allows(u *unitRecord) bool {
-	if c.units[u] {
+	if c.units[u] || c.page != nil && u.page != nil {
 		return true
 	}
 	for _, key := range []string{"hero", "enemy", "attacker", "target"} {
@@ -223,8 +210,15 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 		}
 	}
 	list := make([]starlark.Value, len(gains))
+	var page modui.Units
+	if c.page != nil && len(gains) > 0 {
+		page = c.page()
+	}
 	for i, g := range gains {
-		u := unitFields(g.Unit)
+		u := unitFields(c.now, g.Unit)
+		if page != nil {
+			u = &unitRecord{unit: g.Unit, from: page, page: page}
+		}
 		c.units[u] = true
 		list[i] = record(starlark.StringDict{"unit": u, "amount": starlark.MakeInt64(g.Amount)})
 	}
@@ -304,25 +298,13 @@ func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starl
 	return starlark.None, nil
 }
 
-func spellFields(s rules.CastSpell) *starlarkstruct.Struct {
-	targets := make(starlark.Tuple, len(s.Targets))
-	for i, t := range s.Targets {
-		targets[i] = unitFields(t)
-	}
-	return record(starlark.StringDict{
-		"id": starlark.MakeInt(int(s.ID)), "cost": starlark.MakeInt64(int64(s.Cost)),
-		"school": starlark.MakeInt(int(s.School)), "level": starlark.MakeInt64(int64(s.Level)),
-		"attack": flagValue(s.Attack), "targets": targets,
-	})
-}
-
 func castFields(e rules.Event) starlark.StringDict {
 	spells := make(starlark.Tuple, len(e.Spells))
-	for i, s := range e.Spells {
-		spells[i] = spellFields(s)
+	for i := range e.Spells {
+		spells[i] = &spellValue{from: e.Units, spell: &e.Spells[i]}
 	}
 	// attacks stands for castEvent's offers, so that a script may name it.
-	return starlark.StringDict{"hero": unitFields(e.Hero), "spells": spells, "attacks": starlark.Tuple{},
+	return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "spells": spells, "attacks": starlark.Tuple{},
 		"heal_cost": starlark.MakeInt64(int64(e.HealCost))}
 }
 
@@ -404,7 +386,7 @@ func handSetFields(s rules.HandSet) *starlarkstruct.Struct {
 }
 
 func weaponFields(e rules.Event) starlark.StringDict {
-	return starlark.StringDict{"hero": unitFields(e.Hero), "enemy": unitFields(e.Enemy), "distance": starlark.MakeInt64(int64(e.Distance)),
+	return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "enemy": unitFields(e.Units, e.Enemy), "distance": starlark.MakeInt64(int64(e.Distance)),
 		"phase": starlark.String(e.WeaponPhase), "current": handSetFields(e.Held),
 		"casting": flagValue(e.Casting), "first": handSetFields(e.Sets[0]), "second": handSetFields(e.Sets[1])}
 }
@@ -573,7 +555,14 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		if over {
 			return refuse(e, "call limit", "call limit per tick exceeded")
 		}
-		fields := p.fields(e)
+		// The function reads the units as they are at its start; what it is paid
+		// it reads as it is then.
+		seen := e
+		if e.Units != nil {
+			seen.Units = e.Units.Open()
+			defer seen.Units.Close()
+		}
+		fields := p.input(seen)
 		settings := withLive(p.settings, p.live, e.Read, e.Read != nil && !e.NoHero)
 		if p.answer == nil && len(settings.AttrNames()) == 0 {
 			fields["settings"] = starlark.None
@@ -592,7 +581,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		t.SetLocal("eventTexts", &texts)
 		var call experienceCall
 		if p.answer == nil {
-			call = experienceCall{event: event, fields: fields, units: map[*unitRecord]bool{}}
+			call = experienceCall{event: event, fields: fields, now: e.Units, units: map[*unitRecord]bool{}}
 			calls := 0
 			call.admit = func(skill starlark.Value) (int32, error) {
 				calls++

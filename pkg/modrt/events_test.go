@@ -350,6 +350,32 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 	if _, err := load("def on_weapon(e): return e.second.can_hit\n", Options{}); err == nil {
 		t.Fatal("unknown set field")
 	}
+	// Every new field is there without a value, whatever the event leaves out.
+	bare, err := load(`def on_kill(e):
+    t = e.target
+    if t.kind != None or t.type != None or t.tier + t.owner + t.hired + t.summoned + t.flying + t.x + t.y != 0: fail("unit")
+    if t.max_mana + t.defence + t.armor + t.speed + t.sight + t.mage + t.experience + e.mission != 0: fail("numbers")
+    if len(t.effects) + len(t.stats) + len(t.skills) + len(t.worn) + len(t.pack) + count_item(t, "x") != 0: fail("lists")
+def on_cast(e):
+    s = e.spells[0]
+    if s.word != "Fire_Arrow" or s.range != 6 or s.targets[0].id != 4: fail("spell")
+    return s.name
+`, Options{Report: func(s string) { reports = append(reports, s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reports = nil
+	bare.Rules.Decision(rules.Kill).Decide(rules.Event{Hero: rules.Unit{ID: 1}}, false)
+	bare.Rules.Decision(rules.Casting).Decide(rules.Event{Spells: []rules.CastSpell{{ID: 1, Word: "Fire_Arrow", Range: 6, Targets: []rules.Unit{{ID: 4}}}}}, false)
+	if len(reports) != 1 || !strings.Contains(reports[0], "use word") {
+		t.Fatal(reports)
+	}
+	reports = nil
+	for _, script := range []string{"def on_kill(e): return e.target.state", "def on_kill(e): return e.time"} {
+		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), "unknown") {
+			t.Fatal(script, err)
+		}
+	}
 	const outside = "only in an event of a mission"
 	for _, script := range []string{"ui.float_text(0, 'x')\n", "def init(game, settings): ui.float_text(0, 'x')\n"} {
 		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), outside) {

@@ -92,9 +92,12 @@ func (w *World) wornSkillBonus(i int, slot int32) int32 {
 	if i >= len(w.equipment) || slot == 0 {
 		return 0
 	}
-	fighter := !skillMage(w.entities[i])
+	return skillBonusOf(&w.equipment[i], w.positions[w.entities[i].ID], !skillMage(w.entities[i]), slot)
+}
+
+func skillBonusOf(worn *[EquipSlots]ItemInstance, places []Position, fighter bool, slot int32) int32 {
 	var total int32
-	for _, item := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
+	for _, item := range Worn(worn, places...) {
 		for _, effect := range item.Effects {
 			row := WornEffectOf(effect.Kind)
 			if row.Field == WornSkill && row.Slot == int(slot) && row.Allows(fighter) {
@@ -339,6 +342,7 @@ func (w *World) awardExperience(ai int, named int32, amount int64, srcIdx int, c
 
 func (w *World) paySkill(c skillCredit, gain int64) bool {
 	ai, slot, level := c.actor, c.slot, c.level
+	w.keepUnitView(ai)
 	a := &w.entities[ai]
 	if a.ActorLoad.Source.Class == 2 {
 		return w.sourceSkillAward(ai, slot, int32(gain))

@@ -1,8 +1,6 @@
 package game
 
 import (
-	"againrom/pkg/data"
-	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
@@ -12,25 +10,14 @@ import (
 )
 
 func (mw *mapWorld) modSnapshot(id uint32, one bool) (uint64, modui.Snapshot) {
-	w := mw.world
-	snap := modui.Snapshot{Gold: w.Balance(mw.localSlot), Kills: w.PlayerTally(mw.localSlot).Monsters}
+	w, units := mw.world, mw.scriptUnits()
+	snap := modui.Snapshot{Gold: w.Balance(mw.localSlot), Kills: w.PlayerTally(mw.localSlot).Monsters, Units: units, Mission: units.Mission()}
 	if one {
 		k := mw.managedMember(sim.EntityID(id))
-		if e, ok := w.Entity(sim.EntityID(id)); ok && k >= 0 && !e.Dead() && e.Owner == mw.localSlot && sim.InPersistBand(e.TypeID) {
+		if e, ok := w.Entity(sim.EntityID(id)); ok && k >= 0 && mw.showsHero(e) {
 			snap.Hero = rules.Unit{ID: id, HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
 			snap.HasHero, snap.Mage = true, mw.mission.party[k].Mage
 			snap.Gear = mw.heroGear(e, k)
-			member := mw.mission.party[k]
-			h := data.Hero{Body: e.NativeBasis.Body, Reaction: e.Reaction, Mind: e.Mind, Spirit: e.Spirit, Skill: e.TrainedSkills(mw.skillBonus[e.ID])}
-			if !e.NativeBasis.BodyKnown {
-				h.Body = member.Hero.Body
-			}
-			src := e.SourceNow()
-			var source data.HumanState
-			if src.Class == 2 {
-				source = mapload.SourceHumanState(src, e.ActorLoad.Accumulator)
-			}
-			setRatings(&snap, w.Rules(), mw.skillRaiseWords().Engine, member, h, e.MaxMana, source, src.Class == 2)
 			unbind := mw.bindHandRule()
 			snap.Sets = w.HandSetFacts(sim.EntityID(id))
 			unbind()
@@ -45,35 +32,9 @@ func (mw *mapWorld) modSnapshot(id uint32, one bool) (uint64, modui.Snapshot) {
 	return w.Tick(), snap
 }
 
-func setRatings(s *modui.Snapshot, r rules.Rules, book words.Book, m mapload.PartyMember, h data.Hero, maxMana int32, source data.HumanState, stored bool) {
-	s.MaxMana = maxMana
-	female := m.Profile.Female
-	own := [4]int32{m.Hero.Body, m.Hero.Reaction, m.Hero.Mind, m.Hero.Spirit}
-	values := [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit}
-	if stored {
-		female = rules.FemaleHeroTypeID(int32(source.TypeID))
-		values = [4]int32{source.Body, source.Reaction, source.Mind, source.Spirit}
-	}
-	caps := r.StatCapBase(s.Mage, female)
-	for i, id := range mod.AdjustStats {
-		bonus := values[i] - own[i]
-		if stored {
-			bonus = source.Modifier.StatCap[i]
-		}
-		s.Stats[i] = modui.Rating{ID: id, Name: book.Text("mods.room." + id), Value: values[i], Limit: caps[i] + bonus}
-	}
-	class := 0
-	if s.Mage {
-		class = 1
-	}
-	for i, pair := range mod.AdjustSkills {
-		id := pair[class]
-		level := h.Skill[i+1]
-		if stored {
-			level = source.TrainedSkill(i + 1)
-		}
-		s.Skills[i] = modui.Rating{ID: id, Name: book.Text("load.mods.skill." + id), Value: level, Limit: r.SkillCap(), Price: int32(schoolPrice(level))}
-	}
+// showsHero reports that windows show e as a hero of this player.
+func (mw *mapWorld) showsHero(e sim.Entity) bool {
+	return !e.Dead() && e.Owner == mw.localSlot && sim.InPersistBand(e.TypeID)
 }
 
 var baseMenuActions = []struct {

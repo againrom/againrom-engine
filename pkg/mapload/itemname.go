@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/sim"
 )
 
 // ItemNameForm is what an item with neither a saved nor a shipped name is
@@ -198,4 +199,37 @@ func scaleName(c data.ScaleTable, i int) string {
 		return ""
 	}
 	return c.EntryName(i)
+}
+
+// carriedRowName is the row name of a carried item, English in every install.
+func carriedRowName(t *Table, code data.ItemCode) string {
+	row := int(uint8(code))
+	if code.Family() != data.ItemCarried || t == nil || t.MagicItems == nil || row == 0 || row >= t.MagicItems.Len() {
+		return ""
+	}
+	return t.MagicItems.EntryName(row)
+}
+
+// rowItemWords are the spellings of item from the mods' keys and the row names
+// alone, the best first; ItemWord takes the first that reads back.
+func rowItemWords(item *sim.ItemInstance, t *Table) []string {
+	code := CodeOf(*item)
+	if x, ok := t.Mods.Things.of(code, item.Effects); ok {
+		return []string{x.Key}
+	}
+	if !code.Family().Equipment() {
+		return []string{carriedRowName(t, code)}
+	}
+	words := []string{data.ShortItemName(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors), pieceCellName(t, code)}
+	if len(item.Effects) == 0 {
+		return words
+	}
+	cell, ok := effectsCell(item.Effects, t)
+	if !ok {
+		return nil
+	}
+	for i := range words {
+		words[i] += " " + cell
+	}
+	return words
 }

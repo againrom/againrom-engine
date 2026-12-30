@@ -21,6 +21,11 @@ func WeaponAllowsShield(code data.ItemCode, t *Table) bool {
 	return ok && sim.HandsLeaveShieldFree(hands)
 }
 
+// TwoHanded reports that an item worn in slot takes both hands.
+func TwoHanded(slot int, code data.ItemCode, t *Table) bool {
+	return slot == 1 && !WeaponAllowsShield(code, t)
+}
+
 func EquipmentDisplacement(slot int, code data.ItemCode, worn [sim.EquipSlots]sim.ItemInstance, t *Table) int {
 	if slot == 1 && !worn[1].Empty() && !WeaponAllowsShield(code, t) {
 		return 2

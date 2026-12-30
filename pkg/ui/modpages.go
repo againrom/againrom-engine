@@ -225,6 +225,49 @@ func (d *modPages) fill(e *modui.Entry, v modui.View) (modui.Row, error) {
 	return page, nil
 }
 
+// snapshotFor is what page e is given of snap: the hero only when it asks for
+// one.
+func snapshotFor(e *modui.Entry, snap modui.Snapshot) modui.Snapshot {
+	if e.Hero == "" {
+		snap.Hero, snap.HasHero, snap.Mage, snap.Gear = modui.Snapshot{}.Hero, false, false, nil
+	}
+	return snap
+}
+
+// Resolve every press against the current host, including a shop over a mission.
+func (f *flow) pressedView(e *modui.Entry) (modui.View, bool) {
+	d := f.modUI.dynamic
+	view := d.view
+	var now modui.Snapshot
+	switch {
+	case d.room != nil:
+		if !d.room.Pick(0) {
+			return modui.View{}, false
+		}
+		now = d.room.Snapshot()
+	case f.overMission():
+		if f.viewer == nil {
+			return modui.View{}, false
+		}
+		_, now = f.viewer.pageSnapshot(view.Hero.ID, view.HasHero)
+		now = snapshotFor(e, now)
+	case f.modUI.townPlace != "":
+		host := f.townModHost()
+		if host == nil || f.currentTownPlace() != f.modUI.townPlace {
+			return modui.View{}, false
+		}
+		_, now = host.TownModSnapshot(e.Hero != "")
+		now = snapshotFor(e, now)
+	default:
+		return view, true
+	}
+	if view.HasHero && (!now.HasHero || now.Hero.ID != view.Hero.ID || now.Mage != view.Mage) {
+		return modui.View{}, false
+	}
+	view.Snapshot = now
+	return view, true
+}
+
 func (f *flow) refreshView() bool {
 	m := &f.modUI
 	d := m.dynamic
@@ -286,9 +329,8 @@ func (f *flow) refreshView() bool {
 		return false
 	}
 	d.tick = tick
-	if d.room == nil && e.Hero == "" {
-		snap.Hero = modui.Snapshot{}.Hero
-		snap.HasHero, snap.Mage, snap.Gear = false, false, nil
+	if d.room == nil {
+		snap = snapshotFor(e, snap)
 	}
 	if host, ok := f.town.(modRoomHost); ok && d.room == nil && e.Place == "town" && e.Fill != nil {
 		ordinary := d.view
@@ -333,10 +375,11 @@ func (f *flow) refreshView() bool {
 		}
 		return false
 	}
-	if !d.changed && snap.Equal(d.view.Snapshot) {
+	if !d.changed && snap.Equal(d.view.Snapshot) && !d.page.Read.Changed(snap.Units) {
 		return false
 	}
 	d.view.Snapshot = snap
+	d.view.Units = nil
 	d.changed = false
 	if e.Live {
 		page.Kind, page.Label = "window", s.MenuLabel
@@ -348,7 +391,9 @@ func (f *flow) refreshView() bool {
 		}
 	} else if page.Kind == "" {
 		var err error
-		page, err = d.fill(e, d.view)
+		view := d.view
+		view.Units = snap.Units
+		page, err = d.fill(e, view)
 		if err != nil {
 			f.viewError(err)
 			return false
@@ -387,6 +432,12 @@ func (f *flow) pressView(row modui.Row, index int) {
 		return
 	}
 	f.clearMessage()
+	view, ok := f.pressedView(e)
+	if !ok {
+		m.list = nil
+		f.closeModScreen()
+		return
+	}
 	press := modui.Press{Word: f.word, Here: f.here}
 	if host := f.townModHost(); host != nil {
 		press.State = host.ModAct()
@@ -394,7 +445,7 @@ func (f *flow) pressView(row modui.Row, index int) {
 	if press.State == nil {
 		press.Unavailable = f.word("mods.act.unavailable")
 	}
-	answer, err := e.Press(d.view, row, index, press)
+	answer, err := e.Press(view, row, index, press)
 	town := press.State != nil || d.room != nil
 	if town {
 		d.changed = true

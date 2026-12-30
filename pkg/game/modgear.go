@@ -47,7 +47,7 @@ func (mw *mapWorld) heroGear(e sim.Entity, k int) *modui.Gear {
 }
 
 func sameCell(a, b modui.Cell) bool {
-	return a.Name == b.Name && a.Icon == b.Icon && a.ID == b.ID && a.Slot == b.Slot && a.Count == b.Count &&
+	return a.Name == b.Name && a.Icon == b.Icon && a.ID == b.ID && a.Slot == b.Slot && a.Pack == b.Pack && a.Count == b.Count &&
 		a.Purse == b.Purse && a.Balance == b.Balance && slices.Equal(a.Info, b.Info)
 }
 
@@ -96,7 +96,7 @@ func (g *modGear) gearItems(s ui.InventorySubject) []modui.Cell {
 		add(modui.Cell{Slot: c.Slot, Icon: c.Icon, Info: c.Info})
 	}
 	for i, pic := range s.Pack {
-		c := modui.Cell{Icon: pic}
+		c := modui.Cell{Icon: pic, Pack: i + 1}
 		if i < len(s.PackInfo) {
 			c.Info = s.PackInfo[i]
 		}
@@ -104,7 +104,7 @@ func (g *modGear) gearItems(s ui.InventorySubject) []modui.Cell {
 			c.Count = s.PackCount[i]
 		}
 		if i < len(s.PackPurse) && s.PackPurse[i] {
-			c.Purse, c.Balance = true, s.Balance
+			c.Pack, c.Purse, c.Balance = 0, true, s.Balance
 		}
 		add(c)
 	}

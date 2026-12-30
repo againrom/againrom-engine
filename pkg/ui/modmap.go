@@ -46,6 +46,9 @@ func modMapLayer() missionLayer {
 }
 
 func (a *App) updateModLines(v *Viewer) {
+	if v == nil || v != a.flow.viewer {
+		return
+	}
 	d := a.flow.modUI.dynamic
 	o := &d.overlay
 	if o.viewer != v {

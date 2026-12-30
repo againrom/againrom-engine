@@ -16,7 +16,7 @@ import (
 type action struct {
 	modui.Press
 	lang     string
-	members  map[uint32]string
+	units    modui.Units
 	calls    int
 	fields   starlark.StringDict
 	messages []string
@@ -98,6 +98,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 
 func (a *action) experience(t *starlark.Thread) *experienceCall {
 	return &experienceCall{fields: a.fields, units: map[*unitRecord]bool{},
+		page: func() modui.Units { return a.State.Units() },
 		admit: func(skill starlark.Value) (int32, error) {
 			if _, err := acting(t, true); err != nil {
 				return 0, err
@@ -120,7 +121,7 @@ func (a *action) experience(t *starlark.Thread) *experienceCall {
 }
 
 func (a *action) target(id uint32) modui.Target {
-	return modui.Target{Recipient: rules.Recipient{ID: id}, Member: a.members[id]}
+	return modui.Target{Recipient: rules.Recipient{ID: id}, Member: a.units.Member(id)}
 }
 
 func statField(name string) (modui.Field, error) {

@@ -1,0 +1,122 @@
+package rules
+
+// UnitField is a number of a unit that a script reads by name.
+type UnitField uint8
+
+const (
+	UnitMaxMana UnitField = iota
+	UnitTier
+	UnitOwner
+	UnitHired
+	UnitSummoned
+	UnitFlying
+	UnitX
+	UnitY
+	UnitDefence
+	UnitArmor
+	UnitSpeed
+	UnitSight
+	UnitMage
+	UnitExperience
+)
+
+// StatWords are the words of the four statistics, in the hero's order.
+var StatWords = [4]string{"body", "reaction", "mind", "spirit"}
+
+// SkillWords are the words of skill slots 1 to 5: the fighter's word and the
+// mage's word name the same slot.
+var SkillWords = [5][2]string{{"blade", "fire"}, {"axe", "water"}, {"bludgeon", "air"}, {"pike", "earth"}, {"shooting", "astral"}}
+
+// Rating is a statistic or a skill. Name is a shown name, which only a window
+// has; Price is what the school asks for the next level of a skill.
+type Rating struct {
+	ID, Name            string
+	Value, Limit, Price int32
+}
+
+// Ratings are a hero's statistics and skills. Known is false for a unit that
+// has none.
+type Ratings struct {
+	Stats  [4]Rating
+	Skills [5]Rating
+	Known  bool
+}
+
+// UnitEffect is a spell or a potion at work on a unit.
+type UnitEffect struct {
+	Word    string
+	Seconds int32
+}
+
+// ItemRef names one thing of a unit: number At of those he wears or of those
+// in his pack or, with a Cell, the thing in that worn place or pack cell,
+// counted from 1.
+type ItemRef struct {
+	Unit uint32
+	Worn bool
+	At   int
+	Cell int
+}
+
+// ItemFacts are what an item states by itself. Place is the worn place, 0 in
+// the pack; Cell is the pack cell from 1, 0 on the body.
+type ItemFacts struct {
+	Count, Price int64
+	Place, Cell  int32
+}
+
+// BookSpell is what scripts read of a spell of a unit's book.
+type BookSpell struct {
+	Word                       string
+	Cost, School, Level, Range int32
+}
+
+// HeroRatings is what scripts read of a hero, in an event and in a window: his
+// statistics with the limits they have now, and the levels of skill slots 1
+// to 5.
+func (r Rules) HeroRatings(mage bool, values, limits [4]int32, levels [6]int32) Ratings {
+	out, class := Ratings{Known: true}, 0
+	if mage {
+		class = 1
+	}
+	for i := range out.Stats {
+		out.Stats[i] = Rating{ID: StatWords[i], Value: values[i], Limit: limits[i]}
+	}
+	for i := range out.Skills {
+		level := levels[i+1]
+		out.Skills[i] = Rating{ID: SkillWords[i][class], Value: level, Limit: r.SkillCap(), Price: SchoolAsks(level)}
+	}
+	return out
+}
+
+// ItemEffect is what an item does. A range and a spell are Text, any other
+// value is Number.
+type ItemEffect struct {
+	Word, Text string
+	Number     int64
+}
+
+// UnitSource answers for the units a script reads, field by field, so that
+// nothing is made before it is read. A list it gives belongs to the caller.
+type UnitSource interface {
+	// Open starts the picture one run of a function reads: every unit as it is
+	// now, whatever the run changes. Close ends it.
+	Open() UnitSource
+	Close()
+
+	Unit(id uint32) (Unit, bool)
+	Number(id uint32, field UnitField) int64
+	// Family is the unit's kind and type, empty where he has none.
+	Family(id uint32) (kind, typ string)
+	Ratings(id uint32) Ratings
+	Effects(id uint32) []UnitEffect
+
+	Items(id uint32, worn bool) int
+	Item(ref ItemRef) ItemFacts
+	ItemWord(ref ItemRef) string
+	ItemKind(ref ItemRef) (kind string, twoHanded bool)
+	ItemEffects(ref ItemRef) []ItemEffect
+	// CountItem is how many things called word a unit wears and carries. It is
+	// false for a word that names no item.
+	CountItem(id uint32, word string) (int64, bool)
+}

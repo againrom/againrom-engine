@@ -15,6 +15,79 @@ import (
 	"againrom/pkg/rules"
 )
 
+type pageProbe struct {
+	noUnits
+	calls, comparisons, size int
+	pack                     int64
+}
+
+func (u *pageProbe) Open() rules.UnitSource { return u }
+func (u *pageProbe) Party() []uint32        { u.calls++; return []uint32{7, 9} }
+func (u *pageProbe) Unit(id uint32) (rules.Unit, bool) {
+	u.calls++
+	return rules.Unit{ID: id}, true
+}
+func (u *pageProbe) Number(id uint32, f rules.UnitField) int64 {
+	u.calls++
+	switch f {
+	case rules.UnitMage:
+		return 1
+	}
+	return 0
+}
+func (u *pageProbe) Family(uint32) (string, string) { u.calls++; return "human", "" }
+func (u *pageProbe) Ratings(uint32) (r rules.Ratings) {
+	u.calls++
+	r.Known = true
+	for i := range r.Skills {
+		r.Skills[i] = rules.Rating{ID: string(rune('a' + i)), Name: "Skill", Value: 1, Limit: 100, Price: 100}
+	}
+	return r
+}
+func (u *pageProbe) Effects(uint32) []rules.UnitEffect { u.calls++; return nil }
+func (u *pageProbe) Items(_ uint32, worn bool) int {
+	u.calls++
+	if worn {
+		return 2
+	}
+	return u.size
+}
+func (u *pageProbe) Item(ref rules.ItemRef) rules.ItemFacts {
+	u.calls++
+	if ref.Worn {
+		place := int32(2)
+		if ref.At == 1 || ref.Cell == 25 {
+			place = 25
+		}
+		return rules.ItemFacts{Count: 1, Place: place, Price: 1}
+	}
+	return rules.ItemFacts{Count: u.pack, Cell: int32(ref.At + 2), Price: 7}
+}
+func (u *pageProbe) ItemName(rules.ItemRef) string         { u.calls++; return "Blue" }
+func (u *pageProbe) ItemWord(rules.ItemRef) string         { u.calls++; return "rock" }
+func (u *pageProbe) ItemKind(rules.ItemRef) (string, bool) { u.calls++; return "weapon", true }
+func (u *pageProbe) ItemEffects(rules.ItemRef) []rules.ItemEffect {
+	u.calls++
+	return []rules.ItemEffect{{Word: "body", Number: 5}}
+}
+func (u *pageProbe) CountItem(_ uint32, word string) (int64, bool) {
+	u.calls++
+	return 2 + int64(u.size)*u.pack, word == "rock"
+}
+func (u *pageProbe) Spell(uint32, int) rules.BookSpell {
+	u.calls++
+	return rules.BookSpell{Word: "bolt", Cost: 1, School: 2, Level: 3, Range: 4}
+}
+func (u *pageProbe) WatchItems(_ uint32) func(modui.Units) bool {
+	u.calls++
+	pack, size := u.pack, u.size
+	return func(now modui.Units) bool {
+		p := now.(*pageProbe)
+		p.comparisons++
+		return p.pack != pack || p.size != size
+	}
+}
+
 func TestTheCardExampleShowsOnlyTheBoundHeroesGear(t *testing.T) {
 	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"card"})
 	if err != nil {
@@ -109,6 +182,122 @@ ui.entry("panel", "w", page)
 		_, err := res.Views[0].Fill(input)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", pick, err, want)
+		}
+	}
+
+	delete(dir, "settings.toml")
+	dir["main.star"] = `def total(v):
+    n = 0
+    for group in [v.hero.worn, v.hero.pack]:
+        for it in group:
+            if it.word == "rock":
+                n = n + it.count
+    if n != 5 or count_item(v.hero, "rock") != n: fail("count")
+    return n
+
+def card(v):
+    if v.gold == 0:
+        return ui.window("W",ui.button("go","Go"),ui.value("HP", v.hero.hp))
+    if v.gold == 2:
+        return ui.window("W",ui.item(v.party[1].pack[0]))
+    if v.gold == 4:
+        return ui.window("W",ui.value("Total", count_item(v.party[1],"rock")))
+    if v.gold == 3:
+        for it in v.hero.pack:
+            if it.name != "Blue" or it.word != "rock" or it.price != 7 or it.count != 3: fail("pack")
+        return ui.window("W")
+    if v.mission != 8 or v.hero.mage != True or v.hero.hired != False: fail("flags")
+    if v.party[0].id != 7 or v.party[1].id != 9: fail("party")
+    if len(v.items) != 4 or v.items[0].worn != 2 or v.items[1].worn != 25 or v.items[2].count != 17: fail("order")
+    it = v.items[3]
+    if it.name != "Blue" or it.count != 3 or it.worn != 0 or it.two_handed != True: fail("cell")
+    if it.kind != "weapon" or it.price != 7 or it.word != "rock" or it.effects[0].value != 5: fail("fields")
+    s = v.book[0]
+    if s.name != "Arrow" or s.word != "bolt" or s.cost != 1 or s.school != 2 or s.level != 3 or s.range != 4: fail("book")
+    return ui.window("W", ui.row(ui.item(v.items[3]),ui.item(v.hero.worn[1]),ui.item(v.hero.pack[0])),
+        ui.value("Total",total(v)),ui.button("go","Go"))
+
+def line(v):
+    if v.gold == 0: return ui.value("HP", v.hero.hp)
+    return ui.value("Total", total(v))
+
+def on_press(p):
+    if p.view.gold == 0: return ui.message("ok")
+    if p.mission != 8 or p.party[1].id != 9 or p.view.party[0].id != p.hero.id: fail("press")
+    if total(p.view) != count_item(p.hero,"rock"): fail("press count")
+    return ui.message("ok")
+
+ui.entry("panel","Card",card,hero="any")
+ui.hud(line)
+`
+	res, err = Load(makeMods(t, map[string]map[string]string{"m": dir}), "rom1-en", nil, Options{})
+	if err != nil || len(res.Views) != 2 || len(res.PageErrors) != 0 {
+		t.Fatal(err, res.PageErrors)
+	}
+	page, line := res.Views[0], res.Views[1]
+	probe := &pageProbe{pack: 3, size: 1}
+	view.Units, view.Mission = probe, 8
+	old, err := page.Fill(view)
+	if err != nil || old.Read != nil || probe.calls != 0 {
+		t.Fatal("unused page fields", err, probe.calls)
+	}
+	if _, err := line.Fill(view); err != nil || probe.calls != 0 {
+		t.Fatal("unused line fields", err, probe.calls)
+	}
+	if _, err := page.Press(view, old.Children[0], -1, modui.Press{}); err != nil || probe.calls != 0 {
+		t.Fatal("unused press fields", err, probe.calls)
+	}
+	extra, bag := image.NewRGBA(image.Rect(0, 0, 2, 2)), image.NewRGBA(image.Rect(0, 0, 3, 3))
+	gear.Items = []modui.Cell{{Slot: 2}, {Slot: 25, Icon: extra}, {Purse: true, Balance: 17}, {Name: "Blue", Pack: 2, Count: 3, Icon: bag}}
+	view.Gold = 1
+	got, err = page.Fill(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, icon := range []*image.RGBA{bag, extra, bag} {
+		if got.Children[0].Children[i].Cells[0].Icon != icon {
+			t.Fatal("wrong picture", i)
+		}
+	}
+	if answer, err := page.Press(view, got.Children[2], -1, modui.Press{}); err != nil || strings.Join(answer.Messages, "") != "ok" {
+		t.Fatal(answer, err)
+	}
+	if row, err := line.Fill(view); err != nil || row.Labels[0] != "5" {
+		t.Fatal(row, err)
+	}
+	view.Gold = 2
+	if _, err := page.Fill(view); err == nil || !strings.Contains(err.Error(), "another unit") {
+		t.Fatal("foreign picture", err)
+	}
+	view.Gold = 4
+	count, err := page.Fill(view)
+	if err != nil || count.Read == nil || count.Read.Changed(probe) {
+		t.Fatal("count only", err)
+	}
+	probe.pack++
+	if !count.Read.Changed(probe) {
+		t.Fatal("stale count")
+	}
+	probe.pack--
+	probe.calls = 0
+	view.Gold, probe.size = 3, 60
+	full, err := page.Fill(view)
+	if err != nil || full.Read == nil || probe.calls != 182 {
+		t.Fatal(err, probe.calls)
+	}
+	probe.calls, probe.comparisons = 0, 0
+	if full.Read.Changed(probe) || probe.calls != 0 || probe.comparisons != 1 {
+		t.Fatal("60 cells", probe.calls, probe.comparisons)
+	}
+	probe.pack++
+	if !full.Read.Changed(probe) {
+		t.Fatal("missed a changed stack")
+	}
+	v := newView(starlark.StringDict{}, &view, probe)
+	party, _ := v.Attr("party")
+	for i, id := range []uint32{7, 9} {
+		if unit, ok := unitFromValue(party.(starlark.Tuple)[i]); !ok || unit.ID != id {
+			t.Fatal("recipient", unit)
 		}
 	}
 }
@@ -318,8 +507,8 @@ def room(v):
 	}
 	for source, want := range map[string]string{
 		`def page(v):
-    return ui.window("W",ui.value("Lesson",v.hero.skills[0].price))
-ui.entry("town","W",page)`: "unknown field price",
+    return ui.window("W",ui.value("Lesson",v.hero.skills[0].fee))
+ui.entry("town","W",page)`: "unknown field fee",
 		`def page(v):
     return ui.window("W",ui.button("go","Go",style="stone"))
 ui.entry("town","W",page)`: "stone",
@@ -463,7 +652,7 @@ load("scripts/action.star","broken")
 		}
 	}
 	for _, id := range []uint32{1, 2} {
-		same, err := starlark.Call(&starlark.Thread{}, eventEnv[opName(syntax.EQL)], starlark.Tuple{unitFields(view.Hero), unitFields(rules.Unit{ID: id, HP: 2})}, nil)
+		same, err := starlark.Call(&starlark.Thread{}, eventEnv[opName(syntax.EQL)], starlark.Tuple{unitFields(nil, view.Hero), unitFields(nil, rules.Unit{ID: id, HP: 2})}, nil)
 		if err != nil || same != starlark.Bool(id == 1) {
 			t.Fatal(id, same, err)
 		}
@@ -506,9 +695,7 @@ def answer(p):
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range view.Skills {
-		view.Skills[i] = modui.Rating{ID: string(rune('a' + i)), Name: "Skill", Value: 1, Limit: 100, Price: 100}
-	}
+	view.Units = &pageProbe{}
 	for _, base := range []string{"rom1-en", "rom2-ru"} {
 		lessons, err := Load(school, base, nil, Options{})
 		if err != nil || len(lessons.PageErrors) != 0 || len(lessons.Views) != 2 {

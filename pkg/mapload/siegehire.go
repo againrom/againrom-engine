@@ -7,6 +7,23 @@ import (
 	"againrom/pkg/sim"
 )
 
+// MemberUnitRow resolves a hired creature as the actor constructor does.
+func MemberUnitRow(p PartyMember, t *Table) int {
+	if !p.UnitMember() {
+		return 0
+	}
+	if p.Membership().Is(CampaignMember) {
+		return int(p.DefinitionRow)
+	}
+	if t != nil {
+		r := Resolve(alm.Unit{ClassID: int16(p.Class), ClassSubID: uint16(p.FigureFace)}, t)
+		if r.Index > 0 && r.Index <= maxTokenRow {
+			return r.Index
+		}
+	}
+	return 0
+}
+
 // siegeDefinition is the definition a hired Catapult or Ballista (tavern type
 // 1 or 2) is built from. The two types are Units-table creatures
 // (MERC-LEVEL-005): the Units row supplies their combat, domain, footprint and

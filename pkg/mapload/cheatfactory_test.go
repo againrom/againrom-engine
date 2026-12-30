@@ -10,6 +10,12 @@ import (
 	"againrom/pkg/sim"
 )
 
+type wordScale []string
+
+func (s wordScale) Len() int                 { return len(s) }
+func (s wordScale) EntryName(i int) string   { return s[i] }
+func (wordScale) EntryDoubles(int) []float64 { return []float64{1, 1, 1, 1, 1, 1, 1, 1, 1} }
+
 func TestCheatItemKeepsFactoryEffectsAndExactInstalledNames(t *testing.T) {
 	table := sourceActorConstructorTable()
 	table.MagicItems = consumableRows{{}, {"Potion Custom", "health=+30", 47}}
@@ -37,6 +43,9 @@ func TestCheatItemKeepsFactoryEffectsAndExactInstalledNames(t *testing.T) {
 	if !ok || !reflect.DeepEqual(item.Effects, []sim.ItemEffect{{Kind: 15, Operand: 7}, {Kind: 15, Operand: 9}}) {
 		t.Fatalf("equipment effects: %+v present=%t", item, ok)
 	}
+	if kind, typ, tier := unitFamily(&Table{Units: ghostResistanceCollection{{}, {name: "Orc_Shaman.3"}, {name: "Odd_One"}}}, 1); kind != "orc" || typ != "orc_shaman" || tier != 3 {
+		t.Errorf("Orc_Shaman.3 is %q %q %d", kind, typ, tier)
+	}
 	potion, ok := CheatItem("Potion Custom", table)
 	if !ok || potion.Price != 47 || !reflect.DeepEqual(potion.Effects, []sim.ItemEffect{{Kind: 6, Operand: 30}}) {
 		t.Fatalf("potion payload: %+v present=%t", potion, ok)
@@ -44,6 +53,47 @@ func TestCheatItemKeepsFactoryEffectsAndExactInstalledNames(t *testing.T) {
 	for _, name := range []string{"", "potion custom", "unknown", "Common Iron Blade {unknown=7}", strings.Repeat("x", 4097)} {
 		if _, ok := CheatItem(name, table); ok {
 			t.Errorf("unsupported item name accepted: %q", name)
+		}
+	}
+	// The word of each item reads back as the item, whatever the install shows.
+	words := scriptWords{table: table}
+	for _, name := range []string{"Common Iron Blade", "Common Iron Shield", "Common Iron Coat", "Potion Custom", "Common Iron Blade {defence=7,defence=9}"} {
+		item, _ := CheatItem(name, table)
+		word := words.ItemWord(&item)
+		back, read := CheatItem(word, table)
+		named, known := words.Named(word)
+		if word == "" || !read || !known || !words.Same(&item, &back) || !words.Same(&item, &named) {
+			t.Errorf("%q has the word %q, read %t %+v", name, word, read, back)
+		}
+	}
+	if _, known := words.Named("Named Blade"); known {
+		t.Error("a script knows a shown name, which differs by language")
+	}
+	pieces := sourceActorConstructorTable()
+	pieces.Shapes, pieces.Materials = wordScale{"Common", "Uncommon"}, wordScale{"Iron", "Leather", "Wood", 15: "None"}
+	pieces.Shields = ghostResistanceCollection{{}, {name: "Small", params: []int32{0, 0, 0, 2, 0, 0, 0, 0, 0, 7, 3}}, {name: "Wooden Small", params: []int32{0, 0, 0, 2, 0, 0, 0, 0, 0, 7, 3}}}
+	pieces.Armors = ghostResistanceCollection{{}, {name: "Soft Helm", params: []int32{0, 0, 0, 2, 6, 0, 0, 0, 0, 7, 3}}}
+	pieces.MagicItems = consumableRows{{}, {"Potion Custom", "health=+30", 47}, {"Book Custom", "health=+5", 9}}
+	words = scriptWords{table: pieces}
+	defence := []sim.ItemEffect{{Kind: 15, Operand: 7}}
+	for _, tc := range []struct {
+		material, class, shape, row int
+		effects                     []sim.ItemEffect
+		word                        string
+	}{
+		{0, 1, 0, 1, nil, "Iron Blade"},
+		{0, 1, 1, 1, defence, "Uncommon Iron Blade {defence=7}"},
+		{15, 1, 0, 1, nil, "Blade"},
+		{0, 2, 0, 1, nil, "Iron Small Shield"},
+		{2, 2, 0, 2, nil, "Wood Small Shield"},
+		{1, 6, 0, 1, defence, "Leather Helm {defence=7}"},
+		{0, 14, 0, 2, []sim.ItemEffect{{Kind: sim.ItemEffectTeach, Operand: 5}}, "Book Custom"},
+		{0, 14, 0, 1, nil, "Potion Custom"},
+	} {
+		item := sim.ItemInstance{Code: uint16(data.ComposeItemCode(tc.material, tc.class, tc.shape, tc.row)), Effects: tc.effects}
+		named, known := words.Named(tc.word)
+		if word := words.ItemWord(&item); word != tc.word || !known || !words.Same(&item, &named) {
+			t.Errorf("%#x has the word %q, want %q; that names %+v, %t", item.Code, word, tc.word, named, known)
 		}
 	}
 	table.UnitKeys, table.SpellArms, table.FreshPlayers = ServerUnitKeys, SecondGameSpellArms, NoFreshPlayers

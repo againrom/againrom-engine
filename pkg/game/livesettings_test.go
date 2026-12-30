@@ -10,9 +10,11 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -227,6 +229,9 @@ ui.entry("panel", "Hunt", page, hero="any")
 	keys(3, 0, "tab", "enter")
 
 	_, snap := mw.modSnapshot(uint32(id), true)
+	if snap.Mission != 10 || !slices.Equal(snap.Units.Party(), []uint32{uint32(id)}) || !snap.Units.Ratings(uint32(id)).Known {
+		t.Fatal("mission party", snap.Mission, snap.Units.Party())
+	}
 	gear := snap.Gear
 	if gear == nil || len(gear.Items) < 2 || gear.Items[0].Slot != 1 || gear.Items[0].Name != "Iron Short Sword" || !gear.Items[len(gear.Items)-1].Purse {
 		t.Fatalf("the hero's gear: %+v", gear)
@@ -292,6 +297,11 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 				t.Fatal(base, name, room.ModPlace())
 			}
 			_, snap := room.TownModSnapshot(true)
+			ids := snap.Units.Party()
+			if snap.Mission != 0 || len(ids) == 0 || ids[0] != snap.Hero.ID || !snap.Units.Ratings(ids[0]).Known ||
+				(snap.Units.Number(ids[0], rules.UnitMage) != 0) != snap.Mage {
+				t.Fatal(base, name, "town hero", ids, snap.Hero.ID)
+			}
 			if !snap.HasHero || snap.Gear == nil || len(snap.Gear.Items) == 0 || len(snap.Live) != 1 || snap.Live[0] != int32(3+i) {
 				t.Fatal(base, name, snap)
 			}
@@ -320,6 +330,80 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 			}
 		}
 	}
+	t.Run("members", func(t *testing.T) {
+		w, _ := unitBlow(t, 6)
+		w.SetMainHeroes([]sim.EntityID{2, 3})
+		party := []mapload.PartyMember{{PlayerCharacter: true}, {Mage: true, MercenaryType: 3}, {PlayerCharacter: true, StartingHero: true}}
+		party[1].Hero.Body = 28
+		mw := &mapWorld{world: w, localSlot: sim.SelfSlot, mission: &missionNotices{party: party, ids: []sim.EntityID{2, 1, 3}}}
+		onMap := mw.scriptUnits()
+		if got := onMap.Party(); !slices.Equal(got, []uint32{3, 2}) {
+			t.Fatal("map order", got)
+		}
+		party[1].WornItems[1] = countedThing.Clone()
+		party[1].WornItems[1].Price = 13
+		party[0].WornItems[1] = countedThing.Clone()
+		party[0].Positions = []sim.Position{{Slot: 25, Key: "ring", Item: countedThing.Clone()}}
+		table := &mapload.Table{}
+		town := &townScreen{pageWords: table, wordsForPages: unitWordsFake{}}
+		inTown := &memberUnits{in: &InstallResources{Table: table, Words: ui.AuthoredWords()}, town: town, party: party,
+			cards: map[int]ui.PanelSubject{1: {MaxMana: 12}}, packs: map[int][]sim.ItemStack{
+				0: {{}, {ItemInstance: countedThing.Clone(), Count: 3}}, 1: nil}}
+		if got := inTown.Party(); !slices.Equal(got, []uint32{3, 1}) {
+			t.Fatal("town order", got)
+		}
+		if inTown.Number(2, rules.UnitMaxMana) != 12 {
+			t.Fatal("hire's mana")
+		}
+		for _, test := range []struct {
+			u    modui.Units
+			id   uint32
+			cell rules.ItemRef
+		}{
+			{onMap, 1, rules.ItemRef{Unit: 1, Cell: 1}},
+			{inTown, 2, rules.ItemRef{Unit: 2, Worn: true, Cell: 2}},
+		} {
+			u, id, cell := test.u, test.id, test.cell
+			n, known := u.CountItem(id, "thing")
+			kind, _ := u.ItemKind(cell)
+			if u.Number(id, rules.UnitMage) != 1 || !u.Ratings(id).Known || u.Items(id, false)+u.Items(id, true) != 0 ||
+				!known || n != 0 || u.ItemWord(cell) != "thing" || kind != "other" || len(u.ItemEffects(cell)) != 1 {
+				t.Fatal("hired person", id, n, known, u.Item(cell), u.ItemWord(cell), kind)
+			}
+		}
+		if price := inTown.Item(rules.ItemRef{Unit: 2, Worn: true, Cell: 2}).Price; price != 13 {
+			t.Fatal(price)
+		}
+		if inTown.held[2].Worn == nil || inTown.holdings(2, true).Worn != inTown.held[2].Worn {
+			t.Fatal("rebuilt equipment")
+		}
+		if n, ok := inTown.CountItem(1, "thing"); !ok || n != 5 || inTown.Items(1, true) != 2 || inTown.Items(1, false) != 1 ||
+			inTown.Item(rules.ItemRef{Unit: 1, Worn: true, At: 1}).Place != 25 || inTown.Item(rules.ItemRef{Unit: 1}).Cell != 2 {
+			t.Fatal("extra place and stack", n, ok)
+		}
+		table.Units = dbCollection{{}, {name: "Orc_Bow.3"}}
+		town.wordsForPages = nil
+		inTown.party = []mapload.PartyMember{{Temporary: true, CampaignUnit: true, DefinitionRow: 1, Mage: true}}
+		kind, typ := inTown.Family(1)
+		if kind != "orc" || typ != "orc_bow" || inTown.Number(1, rules.UnitTier) != 3 ||
+			inTown.Number(1, rules.UnitMage) != 0 || inTown.Ratings(1).Known {
+			t.Fatal("hired creature", kind, typ)
+		}
+		second := &memberUnits{in: inTown.in, town: town}
+		if second.itemWords() != inTown.itemWords() {
+			t.Fatal("rebuilt word table")
+		}
+		mw.mission.party, inTown.party = party[1:2], party[1:2]
+		if len(onMap.Party())+len(inTown.Party()) != 0 {
+			t.Fatal("a hire in the party of heroes")
+		}
+		replacement, _ := unitBlow(t, 2)
+		replacement.SetScriptMission(8)
+		mw.world = replacement
+		if next := mw.scriptUnits(); next == onMap || next.Mission() != 8 || next.Items(1, false) != 1 {
+			t.Fatal("retained old map")
+		}
+	})
 	if _, err := modrt.Load(liveMod(t, settings, script+"ui.entry('town','Card',card,key=True)\n"), "rom1-en", nil, modrt.Options{}); err == nil || !strings.Contains(err.Error(), "takes no key") {
 		t.Fatal("town key", err)
 	}
