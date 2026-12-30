@@ -27,17 +27,23 @@ func worldCarrierSave(t *testing.T, f *FrontEnd, dir string) (string, []byte) {
 	return filepath.Base(name), raw
 }
 
-// The SAV LOAD writes the World's loaded-record carrier: a mission file whose
-// document does not decode, then our SAVE of it, whose document does.
+// The SAV LOAD writes the World's loaded-record carrier. The records of a
+// second-game mission file are no complete document, in our SAVE as in the
+// original's file; the engine document, which LOAD reads where our SAVE has no
+// session leaf, is one.
 func TestTheLoadWritesTheWorldsLoadedRecord(t *testing.T) {
 	f, _, dir := secondMissionLoadFile(t, secondMissionFile(secondMissionFixtureHero(), secondMissionStore(4, 0, -1)))
 	if got := f.live.world.LoadedRecord(); got != sim.LoadedWithoutDocument {
 		t.Fatalf("the mission file's World holds loaded record %d", got)
 	}
-	name, _ := worldCarrierSave(t, f, dir)
+	name, raw := worldCarrierSave(t, f, dir)
 	cold, _ := secondMissionLoad(t, dir, name)
-	if got := cold.live.world.LoadedRecord(); got != sim.LoadedDocument {
-		t.Fatalf("our SAVE's cold World holds loaded record %d", got)
+	if got := cold.live.world.LoadedRecord(); got != sim.LoadedWithoutDocument {
+		t.Fatalf("our SAVE read by its records gives loaded record %d", got)
+	}
+	copied, _, _ := secondMissionLoadFile(t, withoutTownLeaf(t, raw, sav.NativeSessionPath))
+	if got := copied.live.world.LoadedRecord(); got != sim.LoadedDocument {
+		t.Fatalf("our SAVE read by its engine document gives loaded record %d", got)
 	}
 }
 

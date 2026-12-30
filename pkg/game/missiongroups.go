@@ -2,6 +2,7 @@ package game
 
 import (
 	"cmp"
+	"encoding/binary"
 	"fmt"
 	"slices"
 
@@ -252,6 +253,9 @@ func (r *currentMissionRows) stateWorld(w *sim.World, doc, file *sav.DocumentDat
 	r.Groups = missionGroupRows(held, groups)
 	r.Traversal = missionTraversalRow(w, doc, groups, keys)
 	r.Relations = missionRelationRows(w, file.World)
+	if ex, held := w.SessionExtras(); held && ex.DiplomacyOwner == 0 && file.World != nil {
+		r.MadeOwner = binary.LittleEndian.Uint32(file.World.Session.DiplomacyHeader[4:])
+	}
 	if held.Policy == nil {
 		return
 	}
@@ -267,7 +271,7 @@ func (r *currentMissionRows) stateWorld(w *sim.World, doc, file *sav.DocumentDat
 // has no actor for is left out.
 func (r *currentMissionRows) continuation(doc *sav.DocumentData, units missionUnits) sim.MissionContinuation {
 	c := sim.MissionContinuation{Relations: r.Relations, Activity: r.Activity, EntityIDFloor: r.EntityIDFloor, LeftOut: leftOutMissionRow,
-		Balances: r.Balances, SackGold: r.SackGold}
+		Balances: r.Balances, SackGold: r.SackGold, MadeOwner: r.MadeOwner}
 	for _, key := range r.Unclocked {
 		if units.records[key] == 0 {
 			leftOutMissionRow(fmt.Errorf("no unit has the key %#x", key))

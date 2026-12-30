@@ -2102,7 +2102,6 @@ engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].P
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.Face.Value = 1
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.FigureDir = "bWZpZ2h0ZXI="
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.MainSkill = 4
-engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.OwnName = true
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.PlayerCharacter = true
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.Saved = true
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.SpellbookRestored = true

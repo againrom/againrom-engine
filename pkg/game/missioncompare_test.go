@@ -41,7 +41,6 @@ var missionFields = []missionField{
 	{"World.struck", nil, "the victim of the last blow, a word of the next SAVE"},
 	{"World.heldSpells", nil, "a link of the loaded records, for the next SAVE"},
 	{"Entity.AdmittedBookSpell", nil, "a word of the record: the step writes it and SAVE alone reads it"},
-	{"SessionExtras.DiplomacyOwner", nil, "a word of the session's record, for the next SAVE"},
 	{"SavedDiaryEntry.Remaining", nil, "the rest of a kill count's record; the count itself is compared"},
 	{"SourceBinding.ArchiveIndex", nil, "the number of a record in its file"},
 	{"SavedGroupMember.Archive", nil, "the number of a record in its file"},

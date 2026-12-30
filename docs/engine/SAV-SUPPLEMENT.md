@@ -168,6 +168,7 @@ value:
 | `Traversal` | the order the units act in, by their Token Identity keys |
 | `Unlisted` | the Groups whose records are marked and which the World does not list |
 | `Relations` | the cells of the relation matrix the file states otherwise |
+| `MadeOwner` | the owner word of that matrix which SAVE made for a mission without one. LOAD leaves it out of the World; another word in the file stays (`restoreMissionContinuation`) |
 | `Activity` | the script marks of Groups whose records hold another |
 | `EntityIDFloor` | the lowest number a new actor may take |
 | `Random` | the state of the World's stream, of the session in `AgainromSeed` |
@@ -188,8 +189,9 @@ value:
 | `Unrecorded` | the cells whose record SAVE made for the file and the mission had none for (`restoreUnrecorded`) |
 | `Untailed` | the cells whose record has an empty trigger in the file and none in the mission: a unit of several cells stops at a cell with one |
 | `Recordless` | the cells with a trigger or slots and no record, which the file has one for |
+| `Unpriced` | in a loaded mission without cell planes, the cells without a building that the file has a record for and the World no price of (`restoreUnpriced`) |
 | `Bodies` | the units that fell in the mission and lie there past their fall, by the keys of their records: the stage of decay, the state, the post, the thresholds and the sight. LOAD makes a whole unit of each such record; a body an original's save brought is joined to the map's unit (`pkg/game/missionrecordrows.go`, `sim.MissionBody`) |
-| `Words` | the mana floor and the definition row of units whose records hold the value an original's save has there (`secondFormHolders`) |
+| `Words` | the mana floor, the definition row, the template word and the kind word of units whose records hold the value an original's save has there (`secondFormHolders`). The kind word stands only where SAVE made the low half of the template word; any other record gives the unit its own at LOAD |
 | `Weighed` | the codes of the item table of a World with cell planes, always: LOAD puts the things of all records in it |
 | `Scorched` | the burnt cells the map shows |
 | `Planes` | the cells whose block bytes LOAD would change: a layer taken where no unit stands, or a block the file has otherwise, and those behind the last block (`0xeded`) but for the rim (`sim.World.LoosePlanes`) |

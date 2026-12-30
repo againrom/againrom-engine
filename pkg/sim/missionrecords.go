@@ -6,11 +6,14 @@ import (
 )
 
 // MissionWords are the words of an actor whose record in a mission file holds
-// the fixed value a save of the original has there.
+// the value a save of the original has there. Template is the template word of
+// the actor's binding.
 type MissionWords struct {
 	Actor     EntityID
 	ManaFloor *uint16 `json:",omitempty"`
 	TokenRow  *uint16 `json:",omitempty"`
+	Template  *uint32 `json:",omitempty"`
+	KindWord  *uint16 `json:",omitempty"`
 }
 
 func (w *World) restoreMissionWords(row MissionWords) error {
@@ -24,6 +27,12 @@ func (w *World) restoreMissionWords(row MissionWords) error {
 	}
 	if row.TokenRow != nil {
 		e.SourceBinding.TokenRow = *row.TokenRow
+	}
+	if row.Template != nil {
+		e.SourceBinding.DisplayBacking = *row.Template
+	}
+	if row.KindWord != nil {
+		e.KindWord = *row.KindWord
 	}
 	return nil
 }

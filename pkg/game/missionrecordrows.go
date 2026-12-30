@@ -10,11 +10,15 @@ import (
 )
 
 // currentMissionWords are the words of the unit with the key Unit whose record
-// holds the fixed value a save of the original has there (secondFormHolders).
+// holds the value a save of the original has there (secondFormHolders). KindWord
+// stands where SAVE made the low half of the record's template word: a record
+// with a word of its own gives the unit that one.
 type currentMissionWords struct {
 	Unit      uint32
 	ManaFloor *uint16 `json:",omitempty"`
 	TokenRow  *uint16 `json:",omitempty"`
+	Template  *uint32 `json:",omitempty"`
+	KindWord  *uint16 `json:",omitempty"`
 }
 
 // currentMissionToken is one Token of the loaded effects: that of the effect
@@ -85,7 +89,16 @@ func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, 
 		if e.ActorLoad.Source.Class != 0 {
 			row.ManaFloor = other("UA0", e.ActorLoad.Source.ManaFloor)
 		}
-		if row.ManaFloor != nil || row.TokenRow != nil {
+		if v, err := savedStructureValue(&file.Objects[at-1], "U148"); err == nil {
+			if template := e.SourceBinding.DisplayBacking; template != v {
+				row.Template = &template
+			}
+			made := mapload.RecordKindWord(v) != mapload.RecordKindWord(e.SourceBinding.DisplayBacking)
+			if kind := e.KindWord; made && kind != mapload.RecordKindWord(v) {
+				row.KindWord = &kind
+			}
+		}
+		if row != (currentMissionWords{Unit: row.Unit}) {
 			r.Words = append(r.Words, row)
 		}
 	}
@@ -268,7 +281,7 @@ func (r *currentMissionRows) records(c *sim.MissionContinuation, units missionUn
 	}
 	for _, row := range r.Words {
 		if id, ok := units.actors[row.Unit]; ok {
-			c.Words = append(c.Words, sim.MissionWords{Actor: id, ManaFloor: row.ManaFloor, TokenRow: row.TokenRow})
+			c.Words = append(c.Words, sim.MissionWords{Actor: id, ManaFloor: row.ManaFloor, TokenRow: row.TokenRow, Template: row.Template, KindWord: row.KindWord})
 		}
 	}
 }

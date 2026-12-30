@@ -43,10 +43,13 @@ func TestMissionRecordRowsGiveTheWorldItsWords(t *testing.T) {
 		{ID: 2, X: 5, Y: 5, HP: 10, MaxHP: 10, Domain: DomainGround},
 	}, nil)
 	w.entities[0].ActorLoad.Source.Class, w.entities[0].ActorLoad.Source.ManaFloor = 1, 1500
-	floor, row := uint16(0), uint16(24)
-	if err := w.restoreMissionWords(MissionWords{Actor: 1, ManaFloor: &floor, TokenRow: &row}); err != nil ||
-		w.entities[0].ActorLoad.Source.ManaFloor != 0 || w.entities[0].SourceBinding.TokenRow != 24 {
-		t.Errorf("words %d and %d, %v", w.entities[0].ActorLoad.Source.ManaFloor, w.entities[0].SourceBinding.TokenRow, err)
+	w.entities[0].SourceBinding.DisplayBacking, w.entities[0].KindWord = 0x10015, 21
+	floor, row, template, kind := uint16(0), uint16(24), uint32(21), uint16(0)
+	if err := w.restoreMissionWords(MissionWords{Actor: 1, ManaFloor: &floor, TokenRow: &row, Template: &template, KindWord: &kind}); err != nil ||
+		w.entities[0].ActorLoad.Source.ManaFloor != 0 || w.entities[0].SourceBinding.TokenRow != 24 ||
+		w.entities[0].SourceBinding.DisplayBacking != 21 || w.entities[0].KindWord != 0 {
+		t.Errorf("words %d, %d, %#x and %d, %v", w.entities[0].ActorLoad.Source.ManaFloor, w.entities[0].SourceBinding.TokenRow,
+			w.entities[0].SourceBinding.DisplayBacking, w.entities[0].KindWord, err)
 	}
 	if w.restoreMissionWords(MissionWords{Actor: 2, TokenRow: &row}) == nil {
 		t.Error("an actor without a record takes the words of one")

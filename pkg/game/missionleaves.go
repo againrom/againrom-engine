@@ -69,6 +69,12 @@ type currentMissionRows struct {
 	// Recordless are the cells with a trigger or slots and no record, which the
 	// file has one for.
 	Recordless []uint16 `json:",omitempty"`
+	// Unpriced are the cells without a building which the file has a record for
+	// and a loaded mission without cell planes holds no price of.
+	Unpriced []uint16 `json:",omitempty"`
+	// MadeOwner is the owner word of the relation matrix SAVE made for a
+	// mission without one.
+	MadeOwner uint32 `json:",omitempty"`
 	// Bodies are the units that fell in the mission, by the keys of their
 	// records, which hold all they were (sim.MissionBody).
 	Bodies []sim.MissionBody `json:",omitempty"`
@@ -224,6 +230,11 @@ func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.Document
 	if rows.Form == nil {
 		rows.Unrecorded, rows.Untailed = unrecordedCells(held)
 		rows.Recordless = recordlessCells(held, rows.Unrecorded)
+	} else if rows.Form.Imported {
+		// The form of a mission of ours keeps the cells with a building alone.
+		for _, c := range absentStructureCells(out, w) {
+			rows.Unpriced = append(rows.Unpriced, c.Cell)
+		}
 	}
 	rows.stateRecords(w, out, records, keys)
 	rows.Casters, rows.Reserves = unownedBuildingCasters(w, out), missionReserves(held, keys)
@@ -513,6 +524,7 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 		if err := world.RestoreNativeForm(*rows.Form, mapload.Planes(l.ms.Map, l.in.table).Block); err != nil {
 			leftOutMissionRow(err)
 		}
+		restoreUnpriced(&world, rows.Unpriced)
 	}
 	if rows.Form == nil {
 		if err := restoreUnrecorded(&world, rows.Unrecorded, rows.Untailed, rows.Recordless); err != nil {
@@ -687,6 +699,17 @@ func restoreUnrecorded(w *sim.World, cells, untailed, recordless []uint16) error
 		}
 	}
 	return w.RestoreCurrentCarrierAbsence(tails, records, nil, slots)
+}
+
+// restoreUnpriced takes from w, a World without cell planes, the prices of
+// cells without a building.
+func restoreUnpriced(w *sim.World, cells []uint16) {
+	unpriced := make(map[uint16]bool, len(cells))
+	for _, c := range cells {
+		unpriced[c] = true
+	}
+	_, held, _ := w.SavedStructures()
+	w.RestoreAbsentStructureCells(slices.DeleteFunc(held, func(c sim.SavedStructureCell) bool { return c.HasStructure || !unpriced[c.Cell] }))
 }
 
 // restoreMissionCosts gives the cells of w the costs of rows. A World without

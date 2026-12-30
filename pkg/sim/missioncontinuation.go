@@ -15,6 +15,9 @@ type MissionContinuation struct {
 	// Traversal is the order the actors act in, nil for the one LOAD built.
 	Traversal []EntityID
 	Relations []RelationCell
+	// MadeOwner is the owner word of the relation matrix SAVE made for a World
+	// without one, 0 where it made none.
+	MadeOwner uint32
 	// Activity are the script marks other than the Group records hold.
 	Activity []CurrentROM2GroupActivity
 	// Unlisted are the marked Group records the World's list has not.
@@ -166,6 +169,9 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 				}
 			}
 		}
+	}
+	if next.sessionExtras.DiplomacyOwner == c.MadeOwner {
+		next.sessionExtras.DiplomacyOwner = 0
 	}
 	next.restoreGroupActivity(c.Activity, c.Unlisted)
 	next.restoreItemTable(c.Weighed)

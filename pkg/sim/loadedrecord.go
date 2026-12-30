@@ -13,9 +13,10 @@ const (
 	// LoadedDocument is a World restored from a record whose SAV document
 	// decoded.
 	LoadedDocument
-	// LoadedWithoutDocument is a World restored from a record whose SAV
-	// document did not decode: a partial legacy input or a second-game
-	// mission file.
+	// LoadedWithoutDocument is a World restored from a record without a
+	// complete SAV document: a partial legacy input or the records of a
+	// second-game mission file, ours too. The seat gives such a World its bank,
+	// and a SAVE leaves out the effects that nothing in it moves.
 	LoadedWithoutDocument
 )
 

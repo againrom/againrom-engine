@@ -258,14 +258,14 @@ func originalCharacterName(sf *sav.File, mission bool) (*string, error) {
 }
 
 // applyOriginalCharacterName gives the party's starting hero the name the
-// second game's REG Character/Name leaf names.
+// second game's REG Character/Name leaf names. OwnName is a companion's mark.
 func applyOriginalCharacterName(party []mapload.PartyMember, name *string) {
 	if name == nil {
 		return
 	}
 	for i := range party {
 		if party[i].StartingHero {
-			party[i].Name, party[i].OwnName = *name, true
+			party[i].Name = *name
 			return
 		}
 	}
