@@ -91,7 +91,10 @@ func (w *World) AtShop(id EntityID) bool {
 }
 
 func (w *World) StructureUsable(s Structure) bool {
-	return w.takesUse(s) || w.visitClass(s.Kind) != VisitNone
+	if w.game.buildings.class(s.Kind) != VisitNone {
+		return w.visitClass(s.Kind) != VisitNone
+	}
+	return w.takesUse(s)
 }
 
 // takesUse is Usable in this World's game: the second game admits every

@@ -21,6 +21,11 @@ func (v *Viewer) structureState(ref InspectionSubject) (MapStructure, bool) {
 	return MapStructure{}, false
 }
 
+func (v *Viewer) notableStructure(ref InspectionSubject) bool {
+	s, ok := v.structureState(ref)
+	return ok && (s.Notable || v.usableStructure(ref))
+}
+
 func (v *Viewer) usableStructure(ref InspectionSubject) bool {
 	s, ok := v.structureState(ref)
 	return ok && s.UseAdmission != nil && s.UseAdmission.Usable()

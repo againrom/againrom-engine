@@ -11,6 +11,7 @@ func TestZeroMaximumStructureApproachAndBoundedUse(t *testing.T) {
 			w := structureUseWorld(t, kind)
 			w.structures[0].Col, w.structures[0].Row = 12, 12
 			w.structures[0].Field42, w.structures[0].MaxHealth = 0, 0
+			w.SetBuildingVisits(kind != 66, nil)
 			Step(w, []Command{UseStructure(0, 0)})
 			if len(w.StructureUses()) != 1 {
 				t.Fatal("use did not retain approach")

@@ -20,6 +20,7 @@ func finishStructureUse(t *testing.T, w *World) {
 	t.Helper()
 	for range 400 {
 		cold := retreatRoundTrip(t, w)
+		cold.SetBuildingVisits(w.visits, w.visitors)
 		Step(w, nil)
 		Step(cold, nil)
 		if w.Hash() != cold.Hash() {

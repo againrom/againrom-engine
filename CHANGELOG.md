@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] In single player a shop on the map no longer shows the enter pointer, and a click on it is a click on an ordinary building. Network games are unchanged.
 - [ROM2] An added mission now pays the promised gold on the first win, including after a load.
 - [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.
 - [BASE] Ctrl-click the ground in either game or an enemy unit in the second game to move and fight along the way. Press A first to attack one target.

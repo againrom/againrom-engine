@@ -380,26 +380,41 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	}
 }
 
-// A click on a Shop of a campaign mission walks the hero there and ends the
-// use; no page opens and he stays on the map (SHOP-203). The Shop stays a
-// usable structure, so its cursor and readout stand.
-func TestCampaignShopClickWalksTheHeroThereAndOpensNoPage(t *testing.T) {
+// A campaign mission opens no Shop page (SHOP-203), and its units visit no
+// building: the World refuses a use of a Shop, so no walk starts and the
+// hero stays where he stood, pack and purse unchanged.
+func TestCampaignShopTakesNoUse(t *testing.T) {
 	for _, kind := range []uint32{34, 35} {
 		f := missionShopFront(t, kind)
-		m := missionShopUsed(t, f, false)
+		app := f.App("mission shop")
+		if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+			t.Fatal(err)
+		}
 		if f.live.mission.session() || f.live.world.VisitsBuildings() {
 			t.Fatal("a campaign map carries the session's building rule")
 		}
-		if m.app.Screen() != ui.ScreenMap || f.townUI != nil && f.townUI.MissionShopOpen() || f.live.shop.waiting {
-			t.Fatalf("kind %d: screen %v waiting %v, want the map and no page", kind, m.app.Screen(), f.live.shop.waiting)
+		hero := f.live.mission.ids[0]
+		before, _ := f.live.world.Entity(hero)
+		pack, purse := missionShopPack(f, hero)
+		f.live.useStructure(uint32(hero), 0)
+		for range 100 {
+			if err := app.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+			if len(f.live.world.StructureUses()) != 0 {
+				t.Fatalf("kind %d: a use started", kind)
+			}
 		}
-		e, _ := f.live.world.Entity(m.hero)
+		if app.Screen() != ui.ScreenMap || f.townUI != nil && f.townUI.MissionShopOpen() || f.live.shop.waiting {
+			t.Fatalf("kind %d: screen %v waiting %v, want the map and no page", kind, app.Screen(), f.live.shop.waiting)
+		}
+		e, _ := f.live.world.Entity(hero)
+		if e.OffMap || e.X != before.X || e.Y != before.Y {
+			t.Fatalf("kind %d: hero off the map %v at %d,%d, want him at %d,%d", kind, e.OffMap, e.X, e.Y, before.X, before.Y)
+		}
 		s := f.live.world.Structures()[0]
-		if e.OffMap || max(e.X-int32(s.Col), int32(s.Col)-e.X, e.Y-int32(s.Row), int32(s.Row)-e.Y) > 3 {
-			t.Fatalf("kind %d: hero off the map %v at %d,%d, want him beside the Shop at %d,%d", kind, e.OffMap, e.X, e.Y, s.Col, s.Row)
-		}
-		if codes, purse := missionShopPack(f, m.hero); !slices.Equal(codes, m.pack) || purse != m.purse || !f.live.world.StructureUsable(s) {
-			t.Fatalf("kind %d: pack %x purse %d usable %v", kind, codes, purse, f.live.world.StructureUsable(s))
+		if codes, held := missionShopPack(f, hero); !slices.Equal(codes, pack) || held != purse || f.live.world.StructureUsable(s) {
+			t.Fatalf("kind %d: pack %x purse %d usable %v", kind, codes, held, f.live.world.StructureUsable(s))
 		}
 	}
 }

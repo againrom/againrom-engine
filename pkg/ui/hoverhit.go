@@ -109,7 +109,7 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 				continue
 			}
 			bounds := p.StructureRectangle(c).Canon()
-			if bounds.Empty() && (!c.SelectionSet || v.usableStructure(ref)) {
+			if bounds.Empty() && (!c.SelectionSet || v.notableStructure(ref)) {
 				w, h := (cellSpace{}).corner(c.TileWidth, c.FullHeight)
 				bounds = image.Rect(0, 0, int(w), int(h))
 			}

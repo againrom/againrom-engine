@@ -211,7 +211,7 @@ func (v *Viewer) structureHoverHit(ref InspectionSubject) bool {
 		return false
 	}
 	c := v.structureInfo[ref.ID]
-	if c == nil || v.usableStructure(ref) || !c.Indestructible {
+	if c == nil || v.notableStructure(ref) || !c.Indestructible {
 		return true
 	}
 	s, ok := v.structureState(ref)

@@ -2326,6 +2326,7 @@ type MapStructure struct {
 	Size         image.Point
 	Hostile      bool // the local participant is hostile to Owner
 	UseAdmission interface{ Usable() bool }
+	Notable      bool
 }
 
 // PictureHealth applies the client fallback before the class gates ruins

@@ -124,6 +124,23 @@ func TestReleaseStructureUse1150(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tc.kind == 34 || tc.kind == 35 {
+				cursor, ok := a.HeadlessMapCursor()
+				if card, shown := live.view.InspectionPanel(); !ok || cursor == "town" || !shown || card.ID != uint32(target.ID) || world.StructureUsable(target) {
+					t.Fatalf("Shop class%d cursor=%q,%v card=%+v,%v", tc.kind, cursor, ok, card, shown)
+				}
+				for _, edge := range []string{"press", "release"} {
+					if err = a.HeadlessPointer(edge, x, y); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for _, c := range live.pending {
+					if c.Kind == sim.KindUseStructure {
+						t.Fatalf("a click on a Shop queued %+v", live.pending)
+					}
+				}
+				return
+			}
 			usableHoverProof(t, f, a, tc.kind, uint32(target.ID))
 			for _, edge := range []string{"press", "release"} {
 				if err = a.HeadlessPointer(edge, x, y); err != nil {

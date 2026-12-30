@@ -5350,6 +5350,13 @@ func (files *gameFiles) structurePicture(s sim.Structure, o alm.Object, placed b
 		SignAtZeroHealth: placed && sim.PointerKind(s.Kind) && o.Field0C == 0}
 }
 
+func (mw *mapWorld) setStructureUse(draw *ui.MapStructure, s sim.Structure) {
+	draw.UseAdmission, draw.Notable = s, s.Usable()
+	if mw.world.VisitsBuildings() || sim.PointerKind(s.Kind) || s.Usable() {
+		draw.UseAdmission = worldAdmission{mw.world, s}
+	}
+}
+
 func (mw *mapWorld) structureDraws() []ui.MapStructure {
 	structures, relations := mw.world.Structures(), mw.world.Relations()
 	files := mw.files()
@@ -5358,10 +5365,6 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 		if !mw.admitRecord(ui.InspectionStructure, int32(byte(s.Kind))) {
 			continue
 		}
-		admit := interface{ Usable() bool }(s)
-		if mw.world.VisitsBuildings() || sim.PointerKind(s.Kind) {
-			admit = worldAdmission{mw.world, s}
-		}
 		// The owner is the roster slot in the low word of the placement's
 		// +0x0e field; a structure bound to no placement has none.
 		placement, placed := mw.structurePlacement(s.ID)
@@ -5369,7 +5372,8 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 		draw := files.structurePicture(s, placement, placed)
 		draw.Name, draw.Kind, draw.Owner = mw.structureName(s.ID), s.Kind, owner
 		draw.Cell, draw.Size = image.Pt(int(s.Col), int(s.Row)), image.Pt(int(s.Width), int(s.Height))
-		draw.Hostile, draw.UseAdmission = owner != 0 && relations.Hostile(mw.localSlot, owner), admit
+		draw.Hostile = owner != 0 && relations.Hostile(mw.localSlot, owner)
+		mw.setStructureUse(&draw, s)
 		out = append(out, draw)
 	}
 	mw.structureStateScratch = out
