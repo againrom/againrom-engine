@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -12,9 +13,12 @@ import (
 // that a copy of an Entity shares nothing and == compares it.
 type AutoSpells [SpellIDLimit]uint8
 
-// AutoSpellsOf lists ids in their order, past zero, a number no spell has and
-// one listed before.
+// AutoSpellsOf lists ids in order, once, past zero. A lone id is kept;
+// a list drops a non-spell.
 func AutoSpellsOf(ids ...uint16) (s AutoSpells) {
+	if len(ids) == 1 && ids[0] <= math.MaxUint8 {
+		return AutoSpells{uint8(ids[0])}
+	}
 	for _, id := range ids {
 		s = s.with(id)
 	}

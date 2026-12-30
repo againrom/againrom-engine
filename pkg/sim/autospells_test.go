@@ -57,6 +57,7 @@ func TestASeriesOfSupportOnAutomaticCasting(t *testing.T) {
 		{"taken out and marked again", set(shield, heal, bless), []Command{AutocastLeave(1, shield), AutocastJoin(1, shield)}, set(heal, bless, shield)},
 		{"a join of one he has", set(shield, heal), []Command{AutocastJoin(1, shield)}, set(shield, heal)},
 		{"join a spell past the book", set(heal), []Command{AutocastJoin(1, SpellIDLimit)}, set(heal)},
+		{"a join over a number of no spell", set(0x81), []Command{AutocastJoin(1, shield)}, set(shield)},
 		{"another unit's order", set(heal), []Command{Autocast(2, 0)}, set(heal)},
 		{"a broken series keeps support", set(shield, arrow, manual, heal), nil, set(shield, heal)},
 		{"a broken series of attacks keeps the first", set(3, arrow), nil, set(3)},
@@ -164,7 +165,7 @@ func TestASeriesOfSupportOnAutomaticCasting(t *testing.T) {
 				t.Errorf("row %v was read", list)
 			}
 		}
-		for text, want := range map[string]AutoSpells{"0": set(), "6": set(heal), "[18,6]": set(shield, heal)} {
+		for text, want := range map[string]AutoSpells{"0": set(), "6": set(heal), "129": {0x81}, "[18,6]": set(shield, heal)} {
 			var got AutoSpells
 			err := json.Unmarshal([]byte(text), &got)
 			if again, _ := json.Marshal(want); err != nil || got != want || string(again) != text {
