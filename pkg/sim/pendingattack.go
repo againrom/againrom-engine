@@ -60,7 +60,7 @@ func (w *World) SetStruckVictims(v []ActorVictim) { w.struck = v }
 
 // ActiveVictim is the victim word actor+0x5c names, while the World holds it.
 func (w *World) ActiveVictim(e Entity) (EntityID, AttackTargetKind, bool) {
-	if e.HasAttackTarget && !w.BetweenStrikes(e) {
+	if e.HasAttackTarget && (e.clearingPath() || !w.BetweenStrikes(e)) {
 		return e.AttackTarget, e.AttackTargetKind, true
 	}
 	at, ok := w.struckAt(e.ID)
@@ -164,6 +164,9 @@ func (w *World) QueuedVictimWord(e Entity, o SavedActorOrder, requested uint32) 
 }
 
 func (e *Entity) clearPendingAttack() {
+	if e.clearingPath() {
+		e.clearActiveAttack()
+	}
 	e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = 0, AttackTargetUnit, false
 	e.PendingAttackRow = QueuedWalks
 }
@@ -190,6 +193,9 @@ func (w *World) pendingAttackValid(i int, waiting bool) bool {
 
 func (w *World) takePendingAttack(i int) {
 	e := &w.entities[i]
+	if e.clearingPath() {
+		return
+	}
 	if !e.HasPendingAttackTarget || e.PendingOrder.Stored || !e.Alive() || e.OffMap {
 		return
 	}

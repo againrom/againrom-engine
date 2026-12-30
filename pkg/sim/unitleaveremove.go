@@ -228,6 +228,10 @@ func forgetLeavingVictim(w *World, x *unitLeave) {
 		e.clearPendingAttack()
 	}
 	if e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && indexOfEntity(w.entities, e.AttackTarget) < 0 {
+		if e.clearingPath() {
+			w.endClearPath(x.i)
+			return
+		}
 		e.clearActiveAttack()
 	}
 }

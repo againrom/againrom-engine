@@ -1,0 +1,5 @@
+[allies]
+scope = "mod"
+type = "bool"
+label = { en = "Finish fallen allies", ru = "Добивать упавших союзников" }
+default = false

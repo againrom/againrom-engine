@@ -112,7 +112,9 @@ type routeScratch struct {
 	occ      []int32
 	cells    int
 	// claims is each entity's counted step claim (syncClaim).
-	claims []stepClaim
+	claims       []stepClaim
+	clearOffers  []EntityID
+	clearStrikes []EntityID
 	// bodies is each entity's counted cells (syncBody). stale tells that
 	// other units may have moved, fallen or joined since they were read.
 	bodies []planeBody
@@ -169,6 +171,8 @@ var tickScratches sync.Pool
 func tickRouteScratch(w *World) *routeScratch {
 	if s, _ := tickScratches.Get().(*routeScratch); s != nil && int64(s.cells) == gridCells(w.bounds) {
 		s.reset()
+		s.clearOffers = s.clearOffers[:0]
+		s.clearStrikes = s.clearStrikes[:0]
 		s.occupy(w)
 		return s
 	}
@@ -744,6 +748,10 @@ func (w *World) occupancyOpenFootprint(s *routeScratch, self int, x, y int32) bo
 
 // cellsOpen tests occupancy and, on a route, the dynamic plane at each probed cell.
 func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, route bool) bool {
+	return w.cellsOpenExcept(s, self, x, y, size, route, nil)
+}
+
+func (w *World) cellsOpenExcept(s *routeScratch, self int, x, y int32, size uint8, route bool, probe *clearProbe) bool {
 	e := &w.entities[self]
 	layer := e.Domain.layer()
 	m := w.motionFor(e.ID)
@@ -768,6 +776,18 @@ func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, rou
 			occupants--
 		}
 		own = own || loaded && claimed
+		if probe != nil {
+			if probe.body < 0 {
+				probe.at = cell{cx, cy}
+			} else {
+				count, bit, valid := w.clearDiscount(s, probe.body, layer, cx, cy)
+				if !valid {
+					return false
+				}
+				occupants -= count
+				own = own || bit
+			}
+		}
 		if route {
 			if key, ok := savedPlaneKey(cx, cy); ok && w.savedCellPlanes != nil {
 				mask := savedStaticMask(e.Domain)

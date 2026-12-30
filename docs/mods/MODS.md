@@ -569,6 +569,7 @@ A fact returns nothing, and a question returns an answer or `None` to leave the 
 | `on_training` | Question | `hero`, `enemy` | 0 to 100 percent | No extra experience |
 | `on_cast` | Question | `hero` | `(spell_id, target_id)` or `x.pick` | Allow ordinary support |
 | `on_walk_cast` | Question | `hero` | `(spell_id, target_id)` | Walk on |
+| `on_clear_path` | Question | `attacker`, `target`, `fallen` | `True` or `False` | Do not strike |
 | `on_weapon` | Question | `hero`, `enemy` | Set `1` or `2` | Keep the current set |
 
 ```python
@@ -628,6 +629,7 @@ The next mod sees the first mod's changes.
 | on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
 | on_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
 | on_walk_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
+| on_clear_path | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `fallen`, `ally` |
 | attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
 | on_weapon | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
 | hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
@@ -905,7 +907,7 @@ paid amounts and the reason `skill at its limit`. It also names `state` and `set
 ### Rising text with `ui.float_text`
 
 Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
-`on_training`, `on_cast`, `on_walk_cast`, `on_weapon` or their helpers. A page, HUD,
+`on_training`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` or their helpers. A page, HUD,
 `init` or top-level code cannot call it. It returns `None`.
 
 | Argument | Default | What to give |
@@ -1249,6 +1251,76 @@ def on_cast(e):
                     return (s.id, t.id)
 ```
 
+### Clear a passage with `on_clear_path(e)`
+
+A computer fighter chasing an enemy may find the next step blocked by a
+fallen unit that can still be healed. The game asks only when the fighter
+cannot find a step around it and removing that unit alone would open the
+whole step. The fighter must see it and be able to hit it in melee.
+
+The fighter `e.attacker` is chasing `e.target`. The unit in the way is
+`e.fallen`. If it belongs to the fighter's side or an ally, `e.ally` is 1.
+For a hostile unit it is 0. Neutral units are never offered.
+Read `e.mission` and shared settings as usual. Hero settings give `None`.
+
+Return `True` for one swing. `False`, `None` or an error leaves the chase
+alone. This question does not accept `change(...)`.
+Only one fighter gets the offer for a given body each tick.
+The game asks before each swing. The mod can allow up to ten attempts
+per fall. A swing can miss or deal no damage. Either counts as an attempt.
+Healing the unit in time cancels the strike. The fighter resumes chasing
+the same enemy if it is still a valid target.
+
+On the ground, a fallen unit at 0 health stays at 0 unless healed or hurt.
+From −1 to −9 it gradually loses health on its own. At −10 or below it can
+no longer be healed. The way opens only when the game removes the body
+from the cell.
+
+If a saved swing has lost its attempt count, the game still loads.
+The fighter cancels the swing on the next tick. If the save assigns two
+fighters to the same body, only the first in turn order may strike.
+
+Finishing an ally can prevent healing and affect quests. The blow keeps
+the previous attacker's credit and leaves relations alone.
+
+Copy [clearway](examples/clearway/) or create these three files.
+The example allows strikes against fallen enemies. To include allies,
+open **Clear a passage** on the panel and tick **Finish fallen allies**.
+In multiplayer only the host can change this shared setting.
+
+`mods/clearway/mod.toml`
+
+```toml
+id = "clearway"
+title = "Clear a passage"
+version = "1.0"
+api = 2
+```
+
+`mods/clearway/main.star`
+
+```python
+def on_clear_path(e):
+    return e.ally == 0 or e.settings.allies == 1
+
+title = tr("Clear a passage", "Расчистить проход")
+
+def passage(v):
+    return ui.window(title, ui.check("allies"))
+
+ui.entry("panel", title, passage, key=True)
+```
+
+`mods/clearway/settings.toml`
+
+```toml
+[allies]
+scope = "mod"
+type = "bool"
+label = { en = "Finish fallen allies", ru = "Добивать упавших союзников" }
+default = false
+```
+
 ### Two weapon sets with `on_weapon(e)`
 
 A hero of yours keeps two sets, I and II: a weapon and a shield each. The
@@ -1358,6 +1430,7 @@ the system clock and access to the computer are unavailable.
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
 | `on_walk_cast` | Up to 8 calls per tick in unit order, 8,192 steps and 16,384 extra unit or cell visits per call |
+| `on_clear_path` | Up to 8 calls per tick in unit order, 1,024 steps each |
 | Weapon sets | One call per fighter per tick, up to four idle calls, 512 steps each |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
@@ -1382,7 +1455,7 @@ and the units on them. By this count the largest shipped map, Horror with
 party there, or a map with well over 2,000 units, can pass the limit. The
 mod is then not asked and ordinary support goes on.
 
-When two mods both define `on_training`, `on_cast`, `on_walk_cast` or `on_weapon`, put `load-after = ["practice"]` in the
+When two mods both define `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path` or `on_weapon`, put `load-after = ["practice"]` in the
 manifest of the mod that should replace practice. An unordered pair
 stops launch. Only the winner runs, even if it returns `None`.
 Use the same mods, files, order and starter values for network play

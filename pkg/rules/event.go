@@ -11,6 +11,7 @@ const (
 	AttackFinished
 	Kill
 	WalkCasting
+	ClearingPath
 	eventCount
 )
 
@@ -145,11 +146,12 @@ type Event struct {
 	// outside a World.
 	Units UnitSource
 	// Mission is the number of the mission, 0 in a network game.
-	Mission     int32
-	Hero, Enemy Unit
-	Miss        bool
-	Amount      int64
-	Spells      []CastSpell
+	Mission             int32
+	Hero, Enemy, Fallen Unit
+	Ally                bool
+	Miss                bool
+	Amount              int64
+	Spells              []CastSpell
 	// Distance is the gap to Enemy in cells, touching 1; Casting says a visible
 	// enemy winds up a spell.
 	Distance    int32

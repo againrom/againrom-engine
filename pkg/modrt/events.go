@@ -38,6 +38,7 @@ var events = []eventSpec{
 	{"on_cast", rules.Casting, 1, 49152, castFields(false), castPair, true, castTrace, spellTrace},
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber, true, weaponTrace, setTrace},
 	{"on_walk_cast", rules.WalkCasting, 8, 8192, castFields(true), walkCastPair, true, castTrace, spellTrace},
+	{"on_clear_path", rules.ClearingPath, 8, 1024, clearPathFields, clearPathAnswer, false, clearPathTrace, clearPathAnswerTrace},
 }
 
 // input omits settings during source checks.
@@ -59,6 +60,22 @@ func eventByName(name string) (eventSpec, bool) {
 		}
 	}
 	return eventSpec{}, false
+}
+
+func clearPathFields(e rules.Event) starlark.StringDict {
+	return starlark.StringDict{"attacker": unitFields(e.Units, e.Hero), "target": unitFields(e.Units, e.Enemy),
+		"fallen": unitFields(e.Units, e.Fallen), "ally": flagValue(e.Ally)}
+}
+
+func clearPathAnswer(v starlark.Value) (int64, error) {
+	b, ok := v.(starlark.Bool)
+	if !ok {
+		return 0, errors.New("return True, False or None without change(...)")
+	}
+	if b {
+		return 1, nil
+	}
+	return 0, nil
 }
 
 func flagValue(b bool) starlark.Int {
@@ -533,6 +550,12 @@ func weaponTrace(e rules.Event, outcome string, _ int32) string {
 
 func setTrace(answer int64) string { return fmt.Sprintf("set %d", answer) }
 
+func clearPathTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("attacker %d target %d fallen %d ally %t -> %s", e.Hero.ID, e.Enemy.ID, e.Fallen.ID, e.Ally, outcome)
+}
+
+func clearPathAnswerTrace(answer int64) string { return starlark.Bool(answer == 1).String() }
+
 func castTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("hero %d -> %s", e.Hero.ID, outcome)
 }
@@ -697,16 +720,16 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			return refuse(e, reason, detail)
 		}
 		var write rules.Change
-		if wrapper, ok := v.(*changedAnswer); ok {
-			if !p.allowChange {
-				return refuse(e, "bad answer", p.name+" tells what happened: return nothing. Remove change(...)")
-			}
+		if wrapper, changed := v.(*changedAnswer); changed && p.allowChange {
 			write = p.change(wrapper)
 			if !write.Set || e.Change == nil || e.Read == nil {
 				return refuse(e, "bad change", "expected one declared live setting and an allowed value")
 			}
 			v = wrapper.answer
 		} else if p.answer == nil && v != starlark.None {
+			if changed {
+				return refuse(e, "bad answer", p.name+" tells what happened: return nothing. Remove change(...)")
+			}
 			return refuse(e, "bad answer", p.name+" tells what happened: return nothing")
 		}
 		var n int64

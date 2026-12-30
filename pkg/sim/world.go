@@ -362,6 +362,7 @@ type Entity struct {
 	PendingAttackTargetKind AttackTargetKind
 	HasPendingAttackTarget  bool
 	PendingAttackRow        QueuedRow
+	ClearPath               uint8
 	PendingOrder            PendingOrder
 	AdmittedBookSpell       uint16
 	AcquirePursuit          bool
@@ -1141,6 +1142,9 @@ func decayFault(e Entity) error {
 // own half of the pairing rule, written once so that "a living unit carries no
 // stage and no dwell" cannot come apart into two assignments.
 func (e *Entity) clearDecay() {
+	if !e.clearingPath() {
+		e.ClearPath = 0
+	}
 	e.Decay, e.Dwell, e.CorpseDecayed, e.deadRank = DecayNone, 0, false, 0
 	e.CheatKilled = false
 }

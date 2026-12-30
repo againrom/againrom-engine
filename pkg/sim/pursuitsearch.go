@@ -97,12 +97,20 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 	if !aimsAtEnd {
 		goal = route[goalAt]
 	}
+	var head cell
+	check := w.rules.Listens(ruleClearPath) && !entry.cast && len(route) > 0 && p.AimX == victim.x && p.AimY == victim.y
+	if check {
+		head = route[0]
+	}
 	next, listed := w.walkNext(i)
 	if !listed {
 		next, listed = w.nearStep(s, i, goal, settleVictim)
 		p.Passes++
 	}
 	if !listed {
+		if check && w.offerClearPath(s, i, entry.target, head) {
+			return
+		}
 		// A human participant's order takes the stall count and the whole-map
 		// check instead of the cancel, so a passing ally cannot end it, and
 		// forgets a route end that served nothing, so its next pass searches

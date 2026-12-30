@@ -101,6 +101,9 @@ func (e *Entity) clearAttack() {
 }
 
 func (e *Entity) clearActiveAttack() {
+	if e.clearingPath() {
+		e.ClearPath = 0
+	}
 	if e.HasAttackTarget {
 		e.clearTurn()
 	}
@@ -923,8 +926,10 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 		return
 	}
 	if !w.reachesUnit(t) {
-		w.flipOnResolvedBlow(ai, ti)
-		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		if !a.clearingAlly() {
+			w.flipOnResolvedBlow(ai, ti)
+			w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		}
 		w.reportPhysicalBlow(*t, ti)
 		return
 	}
@@ -943,8 +948,10 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	secondaryAdded := rollHit || physicalEmpty
 	if !primaryAdmitted && !secondPresent {
 		// A miss reaches the attacker store like any swing (AI-641).
-		w.flipOnResolvedBlow(ai, ti)
-		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		if !a.clearingAlly() {
+			w.flipOnResolvedBlow(ai, ti)
+			w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		}
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowMissed, obs)
 		if practice {
@@ -953,12 +960,16 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 		}
 		return
 	}
-	w.flipOnResolvedBlow(ai, ti)
+	if !a.clearingAlly() {
+		w.flipOnResolvedBlow(ai, ti)
+	}
 
 	result.hit = true
 	dmg = resolvedBlowDamage(a, t, dmg, primaryAdmitted, secondaryAdded, w.uniform)
 	if dmg <= 0 {
-		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		if !a.clearingAlly() {
+			w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+		}
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowStopped, obs)
 		return
@@ -973,7 +984,9 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	// The physical resolver writes attribution before an item rider can replace
 	// it. Fighter sources store zero; the point/area spell envelope then stores
 	// its actual id when that rider applies.
-	w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+	if !a.clearingAlly() {
+		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+	}
 	landing := blowWounded
 	if !w.entities[ti].Living() {
 		landing = blowOnBody

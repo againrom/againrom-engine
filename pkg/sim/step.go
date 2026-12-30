@@ -553,6 +553,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 // units do. It reports a unit held on its cell, which does not strike either.
 func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHeld bool) {
 	e := &w.entities[i]
+	if e.clearingPath() {
+		return false
+	}
 	if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
 		return true
 	}
@@ -1235,6 +1238,7 @@ func (w *World) restoreAfterHealthGain(i int, before int32) {
 	if LifeStanding.Holds(int64(before), 0, false) || e.InLife(LifeDecaying) || e.Decay == DecayNone {
 		return
 	}
+	w.resetClearPath(i)
 	w.releaseFelledStep(i)
 	e.clearDecay()
 	e.setCurrentDefence(doubledDefence(e.Defence))
@@ -1483,6 +1487,7 @@ func (e *Entity) ReachedTeardown() bool {
 // markCorpseDecayed ends the death teardown of body i. It keeps the existing
 // spent-loot columns for a body that remains fallen.
 func (w *World) markCorpseDecayed(i int) {
+	w.resetClearPath(i)
 	w.tallyDeath(w.entities[i])
 	e := &w.entities[i]
 	e.CorpseDecayed = true

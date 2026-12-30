@@ -95,6 +95,9 @@ func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
 		w.notePreparedCast(bookCast{Caster: e.ID, Target: p.Target, Spell: p.Spell})
 	}
 	step, hostile := w.withdrawalArm(i)
+	if step != withdrawNone && e.clearingPath() {
+		w.entities[i].clearAttack()
+	}
 	if prepare && step != withdrawNone && !p.RowAdmitted {
 		w.dropCastApproach(i)
 		p.Stored = true

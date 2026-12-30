@@ -137,6 +137,9 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 		}
 		u.done = true
 		e := &w.entities[i]
+		if e.clearingPath() {
+			w.endClearPath(i)
+		}
 		stage, torn, open := e.Decay, terminalRegistryActor(e), e.OrdinaryTargetable()
 		w.fallUnit(i, r.obs)
 		// A new stage, the teardown or a removal can move what the plane counts
@@ -192,6 +195,12 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 		}
 	case unitStrike:
 		e := &w.entities[i]
+		// Check the pair before any wait can hold the strike.
+		if e.clearingPath() && !w.keepClearPath(scratch, i) {
+			w.endClearPath(i)
+			w.takePendingAttack(i)
+			return
+		}
 		lands := e.swingBegun() && e.AttackCountdown <= 1
 		w.strikeUnit(i, u.still, r.obs)
 		scratch.stale = scratch.stale || lands
@@ -260,6 +269,9 @@ func (w *World) settleAbsent(obs *castObs) {
 	var fallen []EntityID
 	for i := range w.entities {
 		if w.entities[i].OffMap {
+			if w.entities[i].clearingPath() {
+				w.endClearPath(i)
+			}
 			w.stepSackPickup(i, nil, obs)
 			w.stepScrollCasts(w.entities[i].ID, obs)
 			if e := &w.entities[i]; !e.Alive() && !terminalRegistryActor(e) {

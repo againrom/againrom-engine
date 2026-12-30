@@ -468,6 +468,9 @@ def on_cast(e):
     fail("walking")
 def on_walk_cast(e):
     return on_cast(e)
+def on_clear_path(e):
+    if e.attacker.id != 3 or e.target.id != 9 or e.fallen.id != 5 or e.ally != 1: fail("clear path fields")
+    if e.mission: return e.mission == 1
 `, Options{Trace: func(s string) { traces = append(traces, s) }, Report: func(s string) { reports = append(reports, s) }})
 	if err != nil {
 		t.Fatal(err)
@@ -495,11 +498,15 @@ def on_walk_cast(e):
 		{rules.Weapon, 0, "on_weapon hero 3 enemy 9 distance 2 -> set 2"},
 		{rules.Casting, 0, "on_cast hero 3 -> spell 6 target 9 lead"},
 		{rules.WalkCasting, 0, "on_walk_cast hero 3 -> spell 6 target 3"},
+		{rules.ClearingPath, 0, "on_clear_path attacker 3 target 9 fallen 5 ally true -> pass"},
+		{rules.ClearingPath, 1, "on_clear_path attacker 3 target 9 fallen 5 ally true -> True"},
+		{rules.ClearingPath, 2, "on_clear_path attacker 3 target 9 fallen 5 ally true -> False"},
 	} {
 		covered[tc.kind] = true
 		traces = nil
 		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
-			NoHero: tc.kind == rules.Kill, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
+			NoHero: tc.kind == rules.Kill || tc.kind == rules.ClearingPath, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
+			Fallen: rules.Unit{ID: 5}, Ally: true,
 			Skill: 4, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
 			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
 				if tc.kind != rules.Casting {
@@ -532,6 +539,10 @@ def on_walk_cast(e):
 		switch spec.kind {
 		case rules.Training, rules.Casting, rules.WalkCasting, rules.Weapon:
 			if !change.Set || change.Value != 1 || len(reports) != 0 {
+				t.Fatal(spec.name, change, reports)
+			}
+		case rules.ClearingPath:
+			if change.Set || len(reports) != 1 || !strings.Contains(reports[0], "return True, False or None without change(...)") {
 				t.Fatal(spec.name, change, reports)
 			}
 		default:
@@ -654,10 +665,20 @@ def on_weapon(e):
 			t.Fatalf("answer %s staged %+v", answer, change)
 		}
 	}
+	for _, answer := range []string{"True", "False", "None", "1", "fail('stop')"} {
+		r, err := load("def on_clear_path(e): return "+answer+"\n", Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := r.Rules.Decision(rules.ClearingPath)
+		if d.Calls != 8 || (d.Decide(rules.Event{}, false) == 1) != (answer == "True") {
+			t.Fatal(answer)
+		}
+	}
 	for _, after := range []string{"", "load-after=['practice']\n"} {
-		other := files("def on_training(e): pass\ndef on_walk_cast(e): pass\n")
+		other := files("def on_training(e): pass\ndef on_walk_cast(e): pass\ndef on_clear_path(e): pass\n")
 		other[mod.ManifestName] = strings.Replace(practiceManifest, "practice", "other", 1) + after
-		mods := makeMods(t, map[string]map[string]string{"practice": files(code + "\ndef on_walk_cast(e): return (6, 1)\n"), "other": other})
+		mods := makeMods(t, map[string]map[string]string{"practice": files(code + "\ndef on_walk_cast(e): return (6, 1)\ndef on_clear_path(e): return True\n"), "other": other})
 		res, err := Load(mods, "rom1-en", nil, Options{})
 		if after == "" {
 			if err == nil || !strings.Contains(err.Error(), "load-after") {
@@ -665,12 +686,12 @@ def on_weapon(e):
 			}
 			continue
 		}
-		if err != nil || len(res.Overrides) != 2 || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 2 ||
-			!strings.Contains(res.Providers[0], "other/main.star") || !strings.Contains(res.Providers[1], "other/main.star") {
+		if err != nil || len(res.Overrides) != 3 || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 3 ||
+			!strings.Contains(res.Providers[0], "other/main.star") || !strings.Contains(res.Providers[1], "other/main.star") || !strings.Contains(res.Providers[2], "other/main.star") {
 			t.Fatal(res.Providers, err)
 		}
 		d := res.Rules.Decision(rules.Training)
-		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 0 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != 0 {
+		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 0 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != 0 || res.Rules.Decision(rules.ClearingPath).Decide(rules.Event{}, false) != 0 {
 			t.Fatal("pass delegated to shadowed rule")
 		}
 	}

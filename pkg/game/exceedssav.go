@@ -140,7 +140,11 @@ func outsideWord(v int64) bool { return v < math.MinInt16 || v > math.MaxInt16 }
 // the game's Unit records keep the damage pair in that code; the residues of
 // such a pair then only serve the engine's own document.
 func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
-	if len(a.LiveSettings) != 0 || len(a.State) != 0 || len(a.HandSets) != 0 || a.Inventory != nil && len(a.Inventory.PackTails) != 0 ||
+	marked := func(v sim.ActorContinuation) bool { return v.ClearPath != 0 }
+	if a.Mission != nil && a.Mission.Actions != nil && slices.ContainsFunc(a.Mission.Actions.Units, func(m sim.MissionAction) bool { return marked(m.Actor) }) {
+		return true
+	}
+	if slices.ContainsFunc(a.Actions.Actors, marked) || slices.ContainsFunc(a.Held, marked) || len(a.LiveSettings) != 0 || len(a.State) != 0 || len(a.HandSets) != 0 || a.Inventory != nil && len(a.Inventory.PackTails) != 0 ||
 		slices.ContainsFunc(a.Actions.Scrolls, func(c sim.ScrollCast) bool { return c.Index > math.MaxUint16 }) ||
 		a.Pending != nil && slices.ContainsFunc(a.Pending.Commands, func(p currentPendingCommand) bool {
 			return p.Command.PackHigh != 0 || p.Command.Kind == sim.KindModSetting || p.Command.Kind == sim.KindHeroSetting || p.Command.Kind == sim.KindHandSet

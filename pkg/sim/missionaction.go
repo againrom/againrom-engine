@@ -91,7 +91,7 @@ func (w *World) missionAction(v ActorContinuation, recorded func(EntityID) Saved
 	m := MissionAction{Actor: ActorContinuation{Entity: v.Entity, ActorState: v.ActorState,
 		AttackTarget: v.AttackTarget, AttackTargetKind: v.AttackTargetKind, HasAttackTarget: v.HasAttackTarget,
 		PendingAttackTarget: v.PendingAttackTarget, PendingAttackTargetKind: v.PendingAttackTargetKind, HasPendingAttackTarget: v.HasPendingAttackTarget,
-		PendingAttackRow: v.PendingAttackRow, PendingOrder: v.PendingOrder, AcquirePursuit: v.AcquirePursuit, PursuitIdle: v.PursuitIdle,
+		PendingAttackRow: v.PendingAttackRow, ClearPath: v.ClearPath, PendingOrder: v.PendingOrder, AcquirePursuit: v.AcquirePursuit, PursuitIdle: v.PursuitIdle,
 		AttackPhase: v.AttackPhase, AttackCountdown: v.AttackCountdown, CastWait: v.CastWait, Retreat: v.Retreat, FlightRun: v.FlightRun,
 		TeleportPrepared: v.TeleportPrepared, BlessPrepared: v.BlessPrepared, Summoner: v.Summoner,
 		PatrolHeadX: v.PatrolHeadX, PatrolHeadY: v.PatrolHeadY, PatrolTailX: v.PatrolTailX, PatrolTailY: v.PatrolTailY, PatrolLeg: v.PatrolLeg,

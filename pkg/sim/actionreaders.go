@@ -20,6 +20,10 @@ func (n *World) restoreAction(e *Entity, v ActorContinuation) error {
 	}
 	e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = v.PendingAttackTarget, v.PendingAttackTargetKind, v.HasPendingAttackTarget
 	e.PendingAttackRow, e.PendingOrder = v.PendingAttackRow, v.PendingOrder
+	e.ClearPath = v.ClearPath
+	if e.ClearPath >= clearLimit {
+		e.ClearPath = 0
+	}
 	e.AcquirePursuit, e.PursuitIdle = v.AcquirePursuit, v.PursuitIdle
 	e.AttackPhase, e.AttackCountdown, e.CastWait = v.AttackPhase, v.AttackCountdown, v.CastWait
 	if at := v.BlessPrepared; at != 0 && at-1 > n.tick {

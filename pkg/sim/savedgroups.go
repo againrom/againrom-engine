@@ -427,7 +427,7 @@ func (w *World) dropSavedMembers(ids map[EntityID]bool) {
 // sort substitutes for SAV-GRPMUTATE-569's local successor rule.
 func (w *World) walkSavedMembers(g *SavedGroup, dispatch func(int)) {
 	w.walkAllMembers(g, func(i int) {
-		if !w.motionActive(w.entities[i].ID) {
+		if !w.entities[i].clearingPath() && !w.motionActive(w.entities[i].ID) {
 			dispatch(i)
 		}
 	})
@@ -730,6 +730,9 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		members, complete := w.savedLiving(g)
 		if !complete {
 			w.walkAllMembers(g, func(i int) {
+				if w.entities[i].clearingPath() {
+					return
+				}
 				w.patrolArm(i)
 				w.computerSupportArm(i)
 				w.patrolWithdrawal(i, withdrawals)
@@ -741,11 +744,17 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 			// Refuse the whole primary operation before changing any member.
 			// The independently supported common tail still runs below.
 			w.walkAllMembers(g, func(i int) {
+				if w.entities[i].clearingPath() {
+					return
+				}
 				w.patrolArm(i)
 				w.computerSupportArm(i)
 			})
 		} else if order == 0 || order == 0xff {
 			w.walkAllMembers(g, func(i int) {
+				if w.entities[i].clearingPath() {
+					return
+				}
 				defer w.computerSupportArm(i)
 				if order == 0 && w.nativePatrol(i) {
 					w.patrolArm(i)

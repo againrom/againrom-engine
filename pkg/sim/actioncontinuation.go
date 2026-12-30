@@ -62,6 +62,7 @@ type ActorContinuation struct {
 	PendingAttackTargetKind                                     AttackTargetKind `json:",omitempty"`
 	HasPendingAttackTarget                                      bool             `json:",omitempty"`
 	PendingAttackRow                                            QueuedRow        `json:",omitempty"`
+	ClearPath                                                   uint8            `json:",omitempty"`
 	PendingOrder                                                PendingOrder     `json:",omitempty"`
 	AcquirePursuit                                              bool             `json:",omitempty"`
 	PursuitIdle                                                 bool             `json:",omitempty"`
@@ -255,7 +256,7 @@ func (w *World) Actions() ActionContinuations {
 			Route: w.Route(e.ID), ActorState: e.ActorState, AttackTarget: e.AttackTarget,
 			AttackTargetKind: e.AttackTargetKind, HasAttackTarget: e.HasAttackTarget,
 			PendingAttackTarget: e.PendingAttackTarget, PendingAttackTargetKind: e.PendingAttackTargetKind, HasPendingAttackTarget: e.HasPendingAttackTarget,
-			PendingAttackRow: e.PendingAttackRow, PendingOrder: e.PendingOrder,
+			PendingAttackRow: e.PendingAttackRow, ClearPath: e.ClearPath, PendingOrder: e.PendingOrder,
 			AcquirePursuit: e.AcquirePursuit, PursuitIdle: e.PursuitIdle,
 			AttackPhase: e.AttackPhase, AttackCountdown: e.AttackCountdown, ClientClassFixed: e.ClientClassFixed,
 			CastWait: e.CastWait, AutoSpells: e.AutoSpells, ActionClock: e.ActionClock,

@@ -315,6 +315,7 @@ var nstPinned = []struct {
 		{"PendingAttackTargetKind", "sim.AttackTargetKind"},
 		{"HasPendingAttackTarget", "bool"},
 		{"PendingAttackRow", "sim.QueuedRow"},
+		{"ClearPath", "uint8"},
 		{"PendingOrder", "sim.PendingOrder"},
 		{"AdmittedBookSpell", "uint16"},
 		{"AcquirePursuit", "bool"},
