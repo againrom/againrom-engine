@@ -219,17 +219,18 @@ type memberUnits struct {
 	cards map[int]ui.PanelSubject
 	town  *townScreen
 	held  map[uint32]sim.Holdings
+	entry modStore[partySetting]
 }
 
 func (t *townScreen) PageItems() modui.Units { return &memberUnits{town: t, in: t.in} }
 
 func (t *townScreen) memberUnits() *memberUnits {
-	return &memberUnits{town: t, in: t.in, party: t.sess.Carried}
+	return &memberUnits{town: t, in: t.in, party: t.sess.Carried, entry: liveKind.storeOf(t.sess.Town)}
 }
 
 // Open is a copy of the party that the calls of a press do not reach.
 func (u *memberUnits) Open() rules.UnitSource {
-	p := &memberUnits{town: u.town, in: u.in, party: mapload.CloneParty(u.party), packs: make(map[int][]sim.ItemStack)}
+	p := &memberUnits{town: u.town, entry: u.entry, in: u.in, party: mapload.CloneParty(u.party), packs: make(map[int][]sim.ItemStack)}
 	for i := range p.party {
 		p.packs[i] = slices.Clone(u.pack(i))
 	}

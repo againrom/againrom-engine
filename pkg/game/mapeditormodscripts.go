@@ -142,10 +142,12 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 		return lines, nil, err
 	}
 	files[mod.ManifestName] = source
-	if b, held := d.Files[mod.SettingsName]; held {
-		files[mod.SettingsName] = b
-	} else if _, held := saved.Files[mod.SettingsName]; held {
-		files[mod.SettingsName] = nil
+	for _, name := range []string{mod.SettingsName, mod.StateName} {
+		if b, held := d.Files[name]; held {
+			files[name] = b
+		} else if _, held := saved.Files[name]; held {
+			files[name] = nil
+		}
 	}
 	result, err := x.loadProject(project, m.base, false, &mod.FolderDraft{Dir: m.dir, Files: files})
 	if err != nil {

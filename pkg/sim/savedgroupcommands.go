@@ -60,6 +60,8 @@ func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
 // the party at mission entry, at LOAD and when a hero joins.
 func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
 
+func (w *World) IsMainHero(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }
+
 // StartingHero is the campaign's starting hero the hero class check reads:
 // its kind, with Held false where the party has no starting hero.
 type StartingHero struct {
@@ -89,7 +91,7 @@ func (w *World) heroOfClass(class int32) int32 {
 }
 
 func (w *World) liveMainHero(e *Entity) bool {
-	return e.Alive() && w.HumanOwner(e.Owner) && slices.Contains(w.mainHeroes, e.ID)
+	return e.Alive() && w.permanentHero(e)
 }
 
 // liveMainHeroes is the ascending ids of the living main heroes on the map

@@ -147,6 +147,10 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, mod.InMod(id, err)
 		}
+		memory, err := mod.LoadState(m.Dir, m.Manifest.API)
+		if err != nil {
+			return Result{}, mod.InMod(id, err)
+		}
 		start := len(live)
 		var lookup func(string) (string, bool)
 		for _, s := range decl {
@@ -163,6 +167,11 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			live = append(live, liveField(id, sh.lang, s, lookup))
 		}
 
+		for _, s := range memory {
+			f := liveField(id, sh.lang, s, nil)
+			f.State, f.Mission = true, s.Scope == "mission"
+			live = append(live, f)
+		}
 		values, err := mod.ResolveSettings(id, decl, byMod[id])
 		if err != nil {
 			return Result{}, err
@@ -182,11 +191,18 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		var script *scriptLimits
 		if m.Manifest.API >= 2 {
-			script = &scriptLimits{decl: decl}
+			script = &scriptLimits{decl: decl, memory: memory}
 		}
 		state, err := runMod(m, values, sh, opt, data, script)
 		if err != nil {
 			return Result{}, err
+		}
+		for _, global := range sh.data.Globals.Of(id) {
+			for _, s := range memory {
+				if global.Name == s.Key {
+					return Result{}, mod.InMod(id, fmt.Errorf("%s and %s both declare %q", mod.StateName, mod.GlobalsFile, s.Key))
+				}
+			}
 		}
 		state = state || start != len(live) || data.state || mod.FilesChangeState(files)
 		tree, err := mod.OpenTree(m.Dir)
@@ -225,7 +241,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)
-			pageErrors = append(pageErrors, script.draw.errors(id, script.pages, &pageItems)...)
+			pageErrors = append(pageErrors, script.draw.errors(id, script.pages, live[start:], &pageItems)...)
 		}
 		set.Mods = append(set.Mods, entry)
 	}
@@ -245,6 +261,12 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	if len(live) > 0 {
 		slices.SortFunc(live, func(a, b rules.LiveField) int {
+			if a.State != b.State {
+				if a.State {
+					return 1
+				}
+				return -1
+			}
 			if a.Mod != b.Mod {
 				return strings.Compare(a.Mod, b.Mod)
 			}
@@ -254,6 +276,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		shared, hero := false, false
 		for i, s := range live {
 			sh.live = append(sh.live, boundSetting{int32(i), s})
+			if s.State {
+				continue
+			}
 			shared, hero = shared || !s.Hero, hero || s.Hero
 		}
 		if shared {
@@ -264,7 +289,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 	}
 	for _, p := range append(events.Records, sh.listeners...) {
-		p.live = sh.liveOf(p.Mod)
+		p.live, p.memory = sh.liveOf(p.Mod, false), sh.liveOf(p.Mod, true)
 		r = r.WithDecision(p.kind, p.bind(opt, digest, r.Decision(p.kind)))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
 	}

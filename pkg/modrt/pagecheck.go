@@ -6,9 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/rules"
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
+
+	"againrom/pkg/modui"
+	"againrom/pkg/rules"
 )
 
 type drawName struct{ file, name string }
@@ -20,6 +22,7 @@ type drawCall struct {
 	handler  string
 	id       string
 	supplied bool
+	write    *liveWrite
 }
 
 // parameterPress is a handler the caller of a helper chooses.
@@ -80,7 +83,9 @@ type drawChecks struct {
 	calls        map[drawName][]drawCall
 	aliases      map[drawName]drawName
 	handlers     map[drawName]bool
-	common       bool
+	common       drawName
+	order        []drawName
+	events       []drawName
 	invalidPress map[syntax.Expr]bool
 }
 
@@ -234,6 +239,7 @@ func (d *drawChecks) read(f *syntax.File) error {
 		d.handlers = map[drawName]bool{}
 	}
 	constants := map[string]syntax.Expr{}
+	literals := map[string]starlark.Value{}
 	for _, s := range f.Stmts {
 		file := syntax.Start(s).Filename()
 		switch v := s.(type) {
@@ -244,6 +250,7 @@ func (d *drawChecks) read(f *syntax.File) error {
 		case *syntax.AssignStmt:
 			if id, ok := v.LHS.(*syntax.Ident); ok {
 				constants[id.Name] = v.RHS
+				literals[id.Name] = writeLiteral(v.RHS, literals)
 				if name := pageCallee(v.RHS); name != "" {
 					d.aliases[drawName{file, id.Name}] = drawName{file, name}
 				} else {
@@ -255,15 +262,18 @@ func (d *drawChecks) read(f *syntax.File) error {
 	for _, stmt := range f.Stmts {
 		if v, ok := stmt.(*syntax.DefStmt); ok {
 			key := drawName{v.Name.NamePos.Filename(), v.Name.Name}
+			d.order = append(d.order, key)
 			d.handlers[key] = false
 			if len(v.Params) == 1 {
 				_, d.handlers[key] = v.Params[0].(*syntax.Ident)
 			}
 			var invalid error
 			values := map[string]syntax.Expr{}
+			known := maps.Clone(literals)
 			for _, param := range v.Params {
 				if id, ok := param.(*syntax.Ident); ok {
 					values[id.Name] = id
+					delete(known, id.Name)
 				}
 			}
 			_, event := eventByName(key.name)
@@ -287,10 +297,16 @@ func (d *drawChecks) read(f *syntax.File) error {
 					for _, clause := range x.Clauses {
 						if loop, ok := clause.(*syntax.ForClause); ok {
 							sources.bind(loop.Vars, loop.X)
+							if id, ok := loop.Vars.(*syntax.Ident); ok {
+								delete(known, id.Name)
+							}
 						}
 					}
 				case *syntax.ForStmt:
 					sources.bind(x.Vars, x.X)
+					if id, ok := x.Vars.(*syntax.Ident); ok {
+						delete(known, id.Name)
+					}
 				case *syntax.BinaryExpr:
 					if x.Op == syntax.EQL || x.Op == syntax.NEQ {
 						d.comparison(sources, x.X, x.Y)
@@ -309,6 +325,11 @@ func (d *drawChecks) read(f *syntax.File) error {
 					sources.bind(x.LHS, x.RHS)
 					if id, ok := x.LHS.(*syntax.Ident); ok {
 						values[id.Name] = x.RHS
+						if depth == 2 {
+							known[id.Name] = writeLiteral(x.RHS, known)
+						} else {
+							delete(known, id.Name)
+						}
 					}
 				case *syntax.CallExpr:
 					call := drawCall{name: pageCallee(x.Fn), pos: syntax.Start(x)}
@@ -319,6 +340,8 @@ func (d *drawChecks) read(f *syntax.File) error {
 					}
 					var word syntax.Expr
 					switch target.name {
+					case "modify_state", "set_state", "set_setting":
+						call.write = readWrite(target.name, x, known)
 					case "modify_skill":
 						word = elementArgument(x, "skill", 1)
 					case "modify_stat":
@@ -414,7 +437,107 @@ func (d *drawChecks) target(key drawName) drawName {
 	return key
 }
 
-func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem) []string {
+type liveWrite struct {
+	name  string
+	value starlark.Value
+	hero  bool
+}
+
+func writeLiteral(expr syntax.Expr, known map[string]starlark.Value) starlark.Value {
+	switch x := expr.(type) {
+	case *syntax.Literal:
+		switch v := x.Value.(type) {
+		case int64:
+			return starlark.MakeInt64(v)
+		case string:
+			return starlark.String(v)
+		}
+	case *syntax.Ident:
+		switch x.Name {
+		case "True", "False":
+			return starlark.Bool(x.Name == "True")
+		case "None":
+			return starlark.None
+		}
+		return known[x.Name]
+	case *syntax.ParenExpr:
+		return writeLiteral(x.X, known)
+	case *syntax.UnaryExpr:
+		if n, ok := writeLiteral(x.X, known).(starlark.Int); ok && x.Op != syntax.NOT {
+			v, _ := starlark.Unary(x.Op, n)
+			return v
+		}
+	case *syntax.BinaryExpr:
+		switch x.Op {
+		case syntax.PLUS, syntax.MINUS, syntax.STAR, syntax.SLASHSLASH, syntax.PERCENT:
+			a, left := writeLiteral(x.X, known).(starlark.Int)
+			b, right := writeLiteral(x.Y, known).(starlark.Int)
+			if left && right {
+				if v, err := starlark.Binary(x.Op, a, b); err == nil {
+					if _, fits := v.(starlark.Int).Int64(); fits {
+						return v
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func readWrite(call string, x *syntax.CallExpr, known map[string]starlark.Value) *liveWrite {
+	name, ok := starlark.AsString(writeLiteral(elementArgument(x, "name", 0), known))
+	if !ok {
+		return nil
+	}
+	arg := "value"
+	if call == "modify_state" {
+		arg = "amount"
+	}
+	hero := elementArgument(x, "hero", 2)
+	return &liveWrite{name, writeLiteral(elementArgument(x, arg, 1), known), hero != nil && writeLiteral(hero, known) != starlark.None}
+}
+
+func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) string {
+	state := call != "set_setting"
+	i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return f.State == state && f.Key == w.name })
+	if i < 0 {
+		kind := "state"
+		if !state {
+			kind = "live setting"
+		}
+		return fmt.Sprintf("unknown %s %q", kind, w.name)
+	}
+	f := boundSetting{LiveField: fields[i]}
+	switch {
+	case f.Hero && !w.hero:
+		return fmt.Sprintf("%q needs hero=", w.name)
+	case !f.Hero && w.hero:
+		return fmt.Sprintf("%q takes no hero", w.name)
+	case f.Mission && townOnly:
+		return fmt.Sprintf("cannot write mission state %q in town", w.name)
+	case call == "modify_state":
+		if f.Boolean || len(f.Choices) != 0 {
+			return fmt.Sprintf("%q needs integer state", w.name)
+		}
+		if w.value != nil {
+			n, integer := w.value.(starlark.Int)
+			span := int64(f.Max) - int64(f.Min)
+			if integer {
+				if delta, fits := n.Int64(); fits && delta >= -span && delta <= span {
+					return ""
+				}
+			}
+			return fmt.Sprintf("invalid amount %s for %q", w.value, w.name)
+		}
+	case w.value != nil:
+		if _, ok := f.value(w.value); !ok {
+			return fmt.Sprintf("invalid value %s for %q", w.value, w.name)
+		}
+	}
+	return ""
+}
+
+func (d *drawChecks) errors(mod string, pages []registration, fields []rules.LiveField, items *[]pageItem) []string {
 	var out []string
 	for _, word := range d.words {
 		source := fmt.Sprintf("%s/%s", mod, word.pos)
@@ -431,23 +554,43 @@ func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem)
 			out = append(out, fmt.Sprintf("%s: %v", source, err))
 		}
 	}
-	seen := map[drawName]bool{}
-	var walk func(drawName)
-	walk = func(key drawName) {
-		if seen[key] {
+	const (
+		townFill = 1 << iota
+		mapFill
+		townPress
+		other
+		drawing = townFill | mapFill
+	)
+	seen := map[drawName]int{}
+	var walk func(drawName, int)
+	walk = func(key drawName, route int) {
+		if seen[key]&route != 0 {
 			return
 		}
-		seen[key] = true
+		checked := seen[key]&drawing != 0
+		seen[key] |= route
 		for _, c := range d.calls[key] {
 			callee := d.target(drawName{key.file, c.name})
+			if route&drawing == 0 {
+				walk(callee, route)
+				continue
+			}
 			if callee.name == "ui.button" || callee.name == "ui.list" {
+				handler := d.common
 				if c.supplied {
-					handler := d.target(drawName{key.file, c.handler})
+					handler = d.target(drawName{key.file, c.handler})
+				}
+				if route == townFill {
+					walk(handler, townPress)
+				} else {
+					walk(handler, other)
+				}
+				if c.supplied {
 					fits, known := d.handlers[handler]
 					if handler.name == "" || handler.name == "None" || handler.name == "True" || handler.name == "False" || known && !fits || handler.name != "ui.close" && strings.HasPrefix(handler.name, "ui.") {
 						c.fault = badPress
 					}
-				} else if callee.name == "ui.button" && !d.common && c.fault == "" {
+				} else if callee.name == "ui.button" && d.common.name == "" && c.fault == "" {
 					c.fault = noPress
 					if c.id != "" {
 						c.fault = fmt.Sprintf("%q: %s", c.id, noPress)
@@ -458,14 +601,32 @@ func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem)
 			if ui && actingPageCall(name) || slices.Contains(actionCalls, callee.name) || callee.name == "give_experience" {
 				c.fault = callee.name + ": " + outsideAction
 			}
-			if c.fault != "" {
+			if !checked && c.fault != "" {
 				out = append(out, fmt.Sprintf("%s/%s: %s", mod, c.pos, c.fault))
 			}
-			walk(callee)
+			walk(callee, route)
 		}
 	}
 	for _, p := range pages {
-		walk(drawName{p.fn.Position().Filename(), p.fn.Name()})
+		route := mapFill
+		if modui.IsTownPlace(p.entry.Place) {
+			route = townFill
+		}
+		walk(drawName{p.fn.Position().Filename(), p.fn.Name()}, route)
+	}
+	for _, key := range d.events {
+		walk(key, other)
+	}
+	for _, key := range d.order {
+		for _, c := range d.calls[key] {
+			if c.write == nil || seen[key]&drawing != 0 {
+				continue
+			}
+			call := d.target(drawName{key.file, c.name}).name
+			if fault := c.write.check(call, fields, seen[key] == townPress); fault != "" {
+				out = append(out, fmt.Sprintf("%s/%s: %s: %s", mod, c.pos, call, fault))
+			}
+		}
 	}
 	return out
 }

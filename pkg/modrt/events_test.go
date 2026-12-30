@@ -96,6 +96,59 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 			"lib.star": "BASE = 25\ndef share(n):\n    return min(100, n * BASE)\n",
 		}
 	}
+	for _, call := range []string{"set_state('x', 1)", "modify_state('x', 1)", "set_setting('x', 1)"} {
+		res, err := Load(makeMods(t, map[string]map[string]string{"practice": files("def page(v):\n    " + call + "\nui.entry('panel','Page',page)\n")}), "rom1-en", nil, Options{})
+		if err != nil || len(res.PageErrors) != 1 || !strings.Contains(res.PageErrors[0], outsideAction) {
+			t.Fatal(call, err, res.PageErrors)
+		}
+		if _, err := res.Views[0].Fill(modui.View{}); err == nil || !strings.Contains(err.Error(), outsideAction) {
+			t.Fatal(call, err)
+		}
+	}
+	checkWrite := func(script string) (Result, error) {
+		data := files(script)
+		data[mod.StateName] = "[n]\nscope='mission'\ntype='int'\ndefault=0\nmin=0\nmax=5\n[ready]\nscope='hero'\ntype='bool'\ndefault=false\n"
+		data[mod.SettingsName] = "[n]\nscope='mod'\ntype='choice'\nchoices=['low','high']\ndefault='low'\n"
+		data["lib.star"] = "def write():\n    modify_state('n', 1)\n"
+		return Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom1-en", nil, Options{})
+	}
+	for _, tc := range []struct{ call, reason string }{
+		{"set_state('missing', 0)", "unknown state"},
+		{"modify_state('missing', 1)", "unknown state"},
+		{"set_setting('missing', 1)", "unknown live setting"},
+		{"set_state('ready', True)", "needs hero="},
+		{"modify_state('n', 1, hero=e.hero)", "takes no hero"},
+		{"set_state('n', -1)", "invalid value"},
+		{"set_state(name='n', value=5+1)", "invalid value"},
+		{"modify_state('n', 6)", "invalid amount"},
+		{"set_setting('n', 'medium')", "invalid value"},
+	} {
+		res, err := checkWrite("def on_training(e):\n    " + tc.call + "\n")
+		if err != nil || len(res.PageErrors) != 1 || !strings.Contains(res.PageErrors[0], "practice/main.star:2:") || !strings.Contains(res.PageErrors[0], tc.reason) {
+			t.Fatal(tc.call, err, res.PageErrors)
+		}
+	}
+	if _, err := checkWrite("def on_training(e):\n    return e.state.miss\n"); err == nil || !strings.Contains(err.Error(), "practice") || !strings.Contains(err.Error(), "main.star:2:") {
+		t.Fatal("undeclared state", err)
+	}
+	if _, err := checkWrite("def page(v):\n    s = v.state\n    return s.gold\nui.entry('panel','X',page)\n"); err == nil || !strings.Contains(err.Error(), "main.star:3:") {
+		t.Fatal("undeclared state on view", err)
+	}
+	const helper = "load('lib.star', 'write')\n"
+	const town = "def press(p): write()\ndef page(v): return ui.window('X',ui.button('go','Go',on_press=press))\nui.entry('town','X',page)\n"
+	for _, tc := range []struct{ script, reason string }{
+		{town, "mission state"},
+		{"def on_press(p): write()\ndef room(v): return ui.room(commands=[ui.button('go','Go')])\nui.entry('town','X',room)\n", "mission state"},
+		{"def page(v): write()\nui.entry('panel','X',page)\n", outsideAction},
+	} {
+		res, err := checkWrite(helper + tc.script)
+		if err != nil || len(res.PageErrors) != 1 || !strings.Contains(res.PageErrors[0], "practice/lib.star:2:") || !strings.Contains(res.PageErrors[0], tc.reason) {
+			t.Fatal(tc.reason, err, res.PageErrors)
+		}
+	}
+	if res, err := checkWrite(helper + town + "def on_training(e): write()\n"); err != nil || len(res.PageErrors) != 0 {
+		t.Fatal("shared helper", err, res.PageErrors)
+	}
 	const code = "load('lib.star', 'share')\ndef on_training(e):\n    if e.miss:\n        return share(e.amount)\n"
 	load := func(script string, opt Options) (Result, error) {
 		return Load(makeMods(t, map[string]map[string]string{"practice": files(script)}), "rom2-ru", nil, opt)
@@ -355,6 +408,7 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 	// Every new field is there without a value, whatever the event leaves out.
 	bare, err := load(`def on_kill(e):
     t = e.target
+    if e.time != 2 or e.state != None or t.state != None: fail("time and state")
     if t.kind != None or t.type != None or t.tier + t.owner + t.hired + t.summoned + t.flying + t.x + t.y != 0: fail("unit")
     if t.max_mana + t.defence + t.armor + t.speed + t.sight + t.mage + t.experience + e.mission != 0: fail("numbers")
     if len(t.effects) + len(t.stats) + len(t.skills) + len(t.worn) + len(t.pack) + count_item(t, "x") != 0: fail("lists")
@@ -367,15 +421,26 @@ def on_cast(e):
 		t.Fatal(err)
 	}
 	reports = nil
-	bare.Rules.Decision(rules.Kill).Decide(rules.Event{Hero: rules.Unit{ID: 1}}, false)
+	bare.Rules.Decision(rules.Kill).Decide(rules.Event{Tick: 47, Hero: rules.Unit{ID: 1}}, false)
 	bare.Rules.Decision(rules.Casting).Decide(rules.Event{Spells: []rules.CastSpell{{ID: 1, Word: "Fire_Arrow", Range: 6, Targets: []rules.Unit{{ID: 4}}}}}, false)
 	if len(reports) != 1 || !strings.Contains(reports[0], "use word") {
 		t.Fatal(reports)
 	}
 	reports = nil
-	for _, script := range []string{"def on_kill(e): return e.target.state", "def on_kill(e): return e.time", "def on_walk_cast(e): return e.enemy"} {
+	for _, script := range []string{"def on_kill(e): return e.target.time", "def on_kill(e): return e.state.absent", "def on_walk_cast(e): return e.enemy"} {
 		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), "unknown") {
 			t.Fatal(script, err)
+		}
+	}
+	for _, call := range []string{"pay(0)", "ui.message('no')"} {
+		var faults []string
+		old, err := load("def on_kill(e): "+call+"\n", Options{Report: func(s string) { faults = append(faults, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		old.Rules.Decision(rules.Kill).Decide(rules.Event{}, false)
+		if len(faults) != 1 || !strings.Contains(faults[0], outsideAction) {
+			t.Fatal(call, faults)
 		}
 	}
 	const pairHint = "write a pair of values. In on_cast, return (spell_id, target_id) or an attack's pick unchanged. In on_walk_cast, return (spell_id, target_id) without lead"

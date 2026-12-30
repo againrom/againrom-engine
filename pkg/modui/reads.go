@@ -10,6 +10,7 @@ import (
 // in a town. It answers as things are when it is asked.
 type Units interface {
 	rules.UnitSource
+	Seconds() uint64
 	// Party is the player's permanent heroes, the leader first.
 	Party() []uint32
 	// Member is what the party of a town calls unit id, empty on a map.
@@ -40,6 +41,8 @@ const (
 	readCount
 	readParty
 	readSpell
+	readTime
+	readLive
 )
 
 // readKey is one question to a Units.
@@ -68,6 +71,11 @@ type (
 func (k readKey) ask(u Units) any {
 	id := k.ref.Unit
 	switch k.kind {
+	case readTime:
+		return u.Seconds()
+	case readLive:
+		n, ok := u.Live(id, int32(k.n))
+		return countAnswer{int64(n), ok}
 	case readUnit:
 		unit, ok := u.Unit(id)
 		return unitAnswer{unit, ok}
@@ -196,6 +204,21 @@ func readOf[T any](r *Reads, k readKey) T {
 }
 
 func ofUnit(id uint32) rules.ItemRef { return rules.ItemRef{Unit: id} }
+
+func (r *Reads) Seconds() uint64 { return readOf[uint64](r, readKey{kind: readTime}) }
+
+func (r *Reads) WatchesTime() bool {
+	if r == nil {
+		return false
+	}
+	_, ok := r.was[readKey{kind: readTime}]
+	return ok
+}
+
+func (r *Reads) Live(id uint32, field int32) (int32, bool) {
+	a := readOf[countAnswer](r, readKey{kind: readLive, ref: ofUnit(id), n: int(field)})
+	return int32(a.n), a.ok
+}
 
 func (r *Reads) Unit(id uint32) (rules.Unit, bool) {
 	a := readOf[unitAnswer](r, readKey{kind: readUnit, ref: ofUnit(id)})

@@ -197,7 +197,7 @@ var modPageTab = map[string]string{
 // whether it names one; a warning that names none of the pages' files opens
 // the Maps page and is shown as its own text.
 func warningPage(warning string) (string, bool) {
-	if mod.ScriptPath(warning) {
+	if mod.ScriptPath(warning) || strings.Contains(warning, mod.StateName) {
 		return ui.ModScriptsScope, true
 	}
 	for _, p := range []struct {

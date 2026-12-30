@@ -47,6 +47,8 @@ func (s eventSpec) input(e rules.Event, settings starlark.Value) starlark.String
 		f["settings"] = settings
 	}
 	f["mission"] = starlark.MakeInt64(int64(e.Mission))
+	f["time"] = starlark.MakeUint64(e.Tick / rules.ScriptSecond)
+	f["state"] = starlark.None
 	return f
 }
 
@@ -126,10 +128,11 @@ func experienceFields(e rules.Event) starlark.StringDict {
 
 type experienceCall struct {
 	admit  func(starlark.Value) (int32, error)
-	event  *starlarkstruct.Struct
+	event  starlark.Value
 	fields starlark.StringDict
 	now    rules.UnitSource
 	units  map[*unitRecord]bool
+	start  rules.UnitSource
 	// page, in a press, gives the units as they are after a gift.
 	page         func() modui.Units
 	give         func(rules.Recipient, int64, int32) ([]rules.Gain, error)
@@ -228,6 +231,10 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 		u := unitFields(c.now, g.Unit)
 		if page != nil {
 			u = &unitRecord{unit: g.Unit, from: page, page: page}
+		}
+		if source, ok := c.start.(stateSource); ok {
+			source.UnitSource = u.from
+			u.from = source
 		}
 		c.units[u] = true
 		list[i] = record(starlark.StringDict{"unit": u, "amount": starlark.MakeInt64(g.Amount)})
@@ -433,9 +440,9 @@ func percentage(v starlark.Value) (int64, error) {
 type provider struct {
 	eventSpec
 	mod.Source
-	fn       *starlark.Function
-	settings *starlarkstruct.Struct
-	live     []boundSetting
+	fn           *starlark.Function
+	settings     *starlarkstruct.Struct
+	live, memory []boundSetting
 }
 
 func requiredParams(fn *starlark.Function, arity int) bool {
@@ -473,6 +480,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if !known {
 			return false, at.Errorf("unknown event %s", name)
 		}
+		l.script.draw.events = append(l.script.draw.events, drawName{pos.Filename(), fn.Name()})
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
 		if spec.answer == nil {
 			sh.listeners = append(sh.listeners, p)
@@ -597,21 +605,27 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		if p.answer == nil && len(settings.AttrNames()) == 0 {
 			values = starlark.None
 		}
+		seen.Units = withMemory(seen.Units, p.memory)
 		fields := p.input(seen, values)
 		event := record(fields)
-		var input starlark.Value = event
+		var input starlark.HasAttrs = event
 		if p.kind == rules.Casting {
 			input = &castEvent{fields: event, offers: e.Attacks}
+		}
+		if len(p.memory) > 0 {
+			input = &eventState{HasAttrs: input, from: seen.Units}
 		}
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
+		act := &action{event: true, store: e.Store, live: p.live, memory: p.memory}
+		t.SetLocal("action", act)
 		var texts eventTexts
 		t.SetLocal("items", seen.Units)
 		t.SetLocal("eventTexts", &texts)
 		var call experienceCall
 		if p.answer == nil {
-			call = experienceCall{event: event, fields: fields, now: e.Units, units: map[*unitRecord]bool{}}
+			call = experienceCall{event: input, fields: fields, now: e.Units, start: seen.Units, units: map[*unitRecord]bool{}}
 			calls := 0
 			call.admit = func(skill starlark.Value) (int32, error) {
 				calls++
@@ -651,7 +665,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			if failed && call.current != nil && !call.called && !call.paid {
 				call.current()
 			}
-			if opt.Trace != nil {
+			if opt.Trace != nil && act.notice == "" {
 				result := fmt.Sprintf("steps %d", t.Steps)
 				if call.current != nil {
 					result += fmt.Sprintf(" current_action %t", call.called)
@@ -664,6 +678,15 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		}
 		if err != nil {
 			detail := where(err)
+			if act.notice != "" {
+				if opt.Trace != nil {
+					trace(e, detail, 0)
+				}
+				if e.Texts != nil {
+					*e.Texts = append(*e.Texts, texts.lines...)
+				}
+				return 0
+			}
 			reason := "script error"
 			if strings.Contains(detail, "too many steps") {
 				reason = "step limit"
@@ -747,10 +770,12 @@ func liveField(id, lang string, s mod.Setting, lookup func(string) (string, bool
 			f.Default = 1
 		}
 	case mod.KindChoice:
-		f.ChoiceLabels = slices.Clone(s.Choices)
-		for i, key := range s.Choices {
-			if label, ok := lookup(key); ok {
-				f.ChoiceLabels[i] = label
+		if lookup != nil {
+			f.ChoiceLabels = slices.Clone(s.Choices)
+			for i, key := range s.Choices {
+				if label, ok := lookup(key); ok {
+					f.ChoiceLabels[i] = label
+				}
 			}
 		}
 		f.Max = int32(len(s.Choices) - 1)
@@ -791,10 +816,10 @@ func (s boundSetting) value(v starlark.Value) (int32, bool) {
 	return n, n >= s.Min && n <= s.Max
 }
 
-func (sh *shared) liveOf(mod string) []boundSetting {
+func (sh *shared) liveOf(mod string, state bool) []boundSetting {
 	var out []boundSetting
 	for _, s := range sh.live {
-		if s.Mod == mod {
+		if s.Mod == mod && s.State == state {
 			out = append(out, s)
 		}
 	}
@@ -817,11 +842,7 @@ func withLive(starter *starlarkstruct.Struct, live []boundSetting, read func(int
 		if read != nil {
 			v = read(s.index)
 		}
-		if len(s.Choices) > 0 {
-			dict[s.Key] = starlark.String(s.Choices[v])
-		} else {
-			dict[s.Key] = starlark.MakeInt64(int64(v))
-		}
+		dict[s.Key] = s.scriptValue(v)
 	}
 	return record(dict)
 }

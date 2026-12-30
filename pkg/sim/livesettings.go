@@ -40,7 +40,7 @@ func (w *World) MaySetLive(c Command) bool {
 		return false
 	}
 	f := fields[c.X]
-	if f.RuleOnly || c.Y < f.Min || c.Y > f.Max {
+	if f.State || f.RuleOnly || c.Y < f.Min || c.Y > f.Max {
 		return false
 	}
 	if f.Hero {
@@ -57,13 +57,16 @@ func (w *World) MaySetLive(c Command) bool {
 func (w *World) LiveSettings() []LiveSetting { return slices.Clone(w.liveSettings) }
 
 func (w *World) LiveValue(actor EntityID, field int32) int32 {
-	f := w.rules.LiveFields()[field]
+	return liveValue(w.liveSettings, w.rules.LiveFields()[field], actor, field)
+}
+
+func liveValue(rows []LiveSetting, f rules.LiveField, actor EntityID, field int32) int32 {
 	if !f.Hero {
 		actor = 0
 	}
-	i, ok := slices.BinarySearchFunc(w.liveSettings, LiveSetting{Actor: actor, Field: field}, compareSetting)
+	i, ok := slices.BinarySearchFunc(rows, LiveSetting{Actor: actor, Field: field}, compareSetting)
 	if ok {
-		return w.liveSettings[i].Value
+		return rows[i].Value
 	}
 	return f.Default
 }
@@ -89,7 +92,11 @@ func (w *World) setLive(actor EntityID, field, v int32) {
 
 func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, accept func(int64, rules.Change) bool) int64 {
 	var change rules.Change
-	e.Units, e.Mission = &ScriptUnits{w: w}, w.scriptMission()
+	units := &ScriptUnits{w: w}
+	e.Units, e.Mission = units, w.scriptMission()
+	if w.scripted.inStep {
+		e.Store = eventStore{units}
+	}
 	if len(w.rules.LiveFields()) > 0 {
 		e.Read = func(field int32) int32 { return w.LiveValue(EntityID(e.Hero.ID), field) }
 		e.Change = &change
@@ -121,7 +128,8 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 }
 
 func (w *World) applyRuleChange(hero EntityID, change rules.Change) {
-	if change.Set {
+	fields := w.rules.LiveFields()
+	if change.Set && change.Field >= 0 && int(change.Field) < len(fields) && !fields[change.Field].State {
 		w.setLive(hero, change.Field, change.Value)
 	}
 }

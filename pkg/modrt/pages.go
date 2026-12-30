@@ -21,6 +21,7 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
+	"againrom/pkg/rules"
 )
 
 var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text", "room", "panel", "message"}
@@ -196,7 +197,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	var act *action
 	var err error
 	if actingPageCall(name) {
-		act, err = acting(t, false)
+		act, err = acting(t, pageAction)
 		if err != nil {
 			return nil, err
 		}
@@ -599,7 +600,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			ctx.pictures[fmt.Sprintf("%d.%d", reg.ID, item.ID)] = img
 		}
 	}
-	l.script.draw.common = press != nil
+	if press != nil {
+		l.script.draw.common = drawName{press.Position().Filename(), press.Name()}
+	}
 	pages := l.script.pages
 	sort.SliceStable(pages, func(i, j int) bool { return pages[i].entry.Name < pages[j].entry.Name })
 	for _, p := range pages {
@@ -622,10 +625,8 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			if units == nil {
 				units = sampleUnits{s: &view.Snapshot}
 			}
-			// A line is filled by the clock and a press once; a page keeps what
-			// it reads.
 			var reads *modui.Reads
-			if act == nil && e.Place != "hud" {
+			if act == nil {
 				reads = &modui.Reads{Units: units}
 				units = reads
 			}
@@ -654,10 +655,13 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				read = func(i int32) int32 { return view.Live[i] }
 			}
 			live := *ctx
-			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod), view.HasHero, view.Hero.ID, view.Gear
+			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod, false), view.HasHero, view.Hero.ID, view.Gear
 			settings := withLive(settings, live.live, read, live.hero)
-			input := newView(&view, units, e.Place, settings, local)
+			memory := sh.liveOf(e.Mod, true)
+			input := newView(&view, units, e.Place, settings, local, memory...)
 			if act != nil {
+				act.live, act.memory = live.live, memory
+				act.store, _ = act.State.(rules.LiveStore)
 				input = input.press(act, id, index)
 			}
 			input.Freeze()
@@ -675,7 +679,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			if act != nil {
 				t.SetLocal("action", act)
-				t.SetLocal("experience", act.experience(t))
+				t.SetLocal("experience", act.experience(t, input.pressView.from))
 			}
 			args := starlark.Tuple{input}
 			if _, closeButton := fn.(*starlark.Builtin); closeButton {
@@ -686,7 +690,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				return nil, errors.New(where(err))
 			}
 			if v == starlark.None {
-				return &pageToken{}, nil
+				return &pageToken{row: modui.Row{Read: reads.Kept()}}, nil
 			}
 			tok, ok := v.(*pageToken)
 			if !ok {

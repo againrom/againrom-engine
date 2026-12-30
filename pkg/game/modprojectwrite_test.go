@@ -80,7 +80,9 @@ func TestSaveModKeepsManifestAPI(t *testing.T) {
 				"entry = 'main.star'\nrequires = []\nconflicts = ['other']\nload-after = []\n[notes]\nextra = 'keep'\n"
 			writeModText(t, dir, mod.ManifestName, src)
 			writeModText(t, dir, mod.EntryName, "def init(game, settings):\n    pass\n")
+			const state = "[wins]\nscope='campaign'\ntype='int'\nmin=0\nmax=10\ndefault=0\n"
 			if tc.api == 2 {
+				writeModText(t, dir, mod.StateName, state)
 				writeModText(t, dir, mod.SettingsName, "[shared]\nscope = \"mod\"\ntype = \"bool\"\ndefault = false\n")
 			}
 			set := func(key, value string) {
@@ -106,6 +108,9 @@ func TestSaveModKeepsManifestAPI(t *testing.T) {
 				t.Fatalf("saved API = %d, want %d: %v", entry.Manifest.API, tc.api, entry.Err)
 			}
 			if tc.api == 2 {
+				if b, err := os.ReadFile(filepath.Join(dir, mod.StateName)); err != nil || string(b) != state || string(s.workspace.Project.Files[mod.StateName]) != state {
+					t.Fatal("state file", err, string(b))
+				}
 				settings, err := mod.LoadSettings(dir, entry.Manifest.API)
 				if err != nil || len(settings) != 1 || settings[0].Key != "shared" || settings[0].Scope != "mod" {
 					t.Fatalf("saved settings: %+v, %v", settings, err)

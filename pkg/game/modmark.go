@@ -38,6 +38,7 @@ type modMark struct {
 	// save, the values the mission entered with.
 	Globals map[string][]modMarkGlobal `json:"globals,omitempty"`
 	Live    map[string][]partySetting  `json:"live,omitempty"`
+	State   map[string][]partySetting  `json:"state,omitempty"`
 	// Documents are the campaign store of mod document registers by mod; in
 	// a mission save, the registers the mission entered with.
 	Documents map[string][]modMarkRegister `json:"documents,omitempty"`
@@ -419,7 +420,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		Coded: modMarkNames(items)}
 	if len(campaign) != 0 {
 		mark.Dead = slices.Clone(campaign[0].dead)
-		mark.Live = liveKind.mark(campaign[0].liveEntry)
+		mark.markEntries(campaign[0].liveEntry)
 	}
 	payload, err := json.Marshal(mark)
 	if err != nil {
@@ -455,7 +456,7 @@ func markHoldsOwnItems(doc sav.DocumentData) bool {
 	if err != nil || !ok {
 		return false
 	}
-	if len(mark.Live) != 0 || len(mark.Positions) != 0 || len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
+	if len(mark.Live) != 0 || len(mark.State) != 0 || len(mark.Positions) != 0 || len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
 		return true
 	}
 	if len(mark.Locations) != 0 {
@@ -580,7 +581,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	load.globals = admittedGlobals(globals, ctx)
-	if load.liveEntry, err = liveKind.unmark(mark.Live); err != nil {
+	if load.liveEntry, err = mark.entries(); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	if err = checkEntry(load.liveEntry, skills, changed); err != nil {

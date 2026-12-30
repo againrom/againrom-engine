@@ -15,14 +15,18 @@ import (
 
 type action struct {
 	modui.Press
-	lang     string
-	units    modui.Units
-	calls    int
-	fields   starlark.StringDict
-	messages []string
-	answers  []*pageToken
-	open     func(*starlark.Function) string
-	notice   string
+	event        bool
+	store        rules.LiveStore
+	live, memory []boundSetting
+	settings     map[string]string
+	lang         string
+	units        modui.Units
+	calls        int
+	fields       starlark.StringDict
+	messages     []string
+	answers      []*pageToken
+	open         func(*starlark.Function) string
+	notice       string
 }
 
 func (a *action) stop(text string) error {
@@ -30,25 +34,41 @@ func (a *action) stop(text string) error {
 	return errors.New(text)
 }
 
-func acting(t *starlark.Thread, needsState bool) (*action, error) {
+type actionKind uint8
+
+const (
+	pageAction actionKind = iota
+	townAction
+	liveAction
+)
+
+func acting(t *starlark.Thread, kind actionKind) (*action, error) {
 	a, _ := t.Local("action").(*action)
-	if a == nil {
+	if a == nil || a.event && kind != liveAction {
 		return nil, errors.New(outsideAction)
 	}
 	a.calls++
 	if a.calls > 64 {
 		return nil, errors.New("at most 64 acting calls")
 	}
-	if needsState && a.State == nil {
+	if kind == townAction && a.State == nil || kind == liveAction && !a.event && a.store == nil {
 		return nil, a.stop(a.Unavailable)
 	}
 	return a, nil
 }
 
 func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
-	a, err := acting(t, true)
+	kind := townAction
+	switch b.Name() {
+	case "modify_state", "set_state", "set_setting":
+		kind = liveAction
+	}
+	a, err := acting(t, kind)
 	if err != nil {
 		return nil, err
+	}
+	if kind == liveAction {
+		return a.writeValue(b.Name(), args, kw)
 	}
 	switch b.Name() {
 	case "pay":
@@ -96,11 +116,11 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 	return a.modify(b.Name(), args, kw)
 }
 
-func (a *action) experience(t *starlark.Thread) *experienceCall {
-	return &experienceCall{fields: a.fields, units: map[*unitRecord]bool{},
+func (a *action) experience(t *starlark.Thread, start rules.UnitSource) *experienceCall {
+	return &experienceCall{fields: a.fields, start: start, units: map[*unitRecord]bool{},
 		page: func() modui.Units { return a.State.Units() },
 		admit: func(skill starlark.Value) (int32, error) {
-			if _, err := acting(t, true); err != nil {
+			if _, err := acting(t, townAction); err != nil {
 				return 0, err
 			}
 			if skill == starlark.None {

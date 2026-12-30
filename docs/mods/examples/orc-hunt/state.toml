@@ -1,0 +1,20 @@
+[orcs]
+scope = "mission"
+type = "int"
+min = 0
+max = 5
+default = 0
+
+[hunts]
+scope = "campaign"
+type = "int"
+min = 0
+max = 1000
+default = 0
+
+[unpaid]
+scope = "campaign"
+type = "int"
+min = 0
+max = 1000
+default = 0

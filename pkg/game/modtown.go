@@ -50,24 +50,31 @@ func (t *townScreen) modMember() (int, string) {
 	return -1, ""
 }
 
-func (t *townScreen) campaignValues(member string) []int32 {
+func (t *townScreen) campaignValues(member mapload.PartyMember) []int32 {
 	r := mapload.TableRules(t.in.Table)
-	fields := r.LiveFields()
-	values := make([]int32, len(fields))
-	for i, field := range fields {
-		values[i] = field.Default
-	}
-	for mod, rows := range t.sess.Town.liveEntry {
-		for _, row := range rows {
-			if row.Member != "" && row.Member != member {
-				continue
-			}
-			if i, n, ok := entryField(r, mod, row); ok {
-				values[i] = n
-			}
-		}
+	values := make([]int32, len(r.LiveFields()))
+	for i, f := range r.LiveFields() {
+		values[i] = campaignValue(r, t.sess.Town.liveEntry, member, f)
 	}
 	return values
+}
+
+func campaignValue(r rules.Rules, entry modStore[partySetting], member mapload.PartyMember, f rules.LiveField) int32 {
+	key := partySetting{state: f.State}
+	key.Key = f.Key
+	if f.Hero {
+		key.Member = liveMember(member, f.State)
+		if key.Member == "" {
+			return f.Default
+		}
+	}
+	rows := entry[f.Mod]
+	if i, ok := slices.BinarySearchFunc(rows, key, compareEntry); ok {
+		if _, n, ok := entryField(r, f.Mod, rows[i]); ok {
+			return n
+		}
+	}
+	return f.Default
 }
 
 func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
@@ -84,7 +91,7 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 	}
 	i, _ := t.modMember()
 	if !hero || i < 0 {
-		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues(""), Units: t.memberUnits()}
+		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues(mapload.PartyMember{}), Units: t.memberUnits()}
 	}
 	snap, _ := t.memberSnapshot(i)
 	return 0, snap
@@ -115,7 +122,7 @@ func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject)
 	book, _ := shop.shownBook().entries()
 	g := modGear{text: headlessText(in.textSelector())}
 	gear := &modui.Gear{Figure: subject.Figure, Items: g.gearItems(subject), Book: g.bookCells(book)}
-	snap.Gear, snap.Live = gear, t.campaignValues(m.ID)
+	snap.Gear, snap.Live = gear, t.campaignValues(m)
 	return snap, subject
 }
 
@@ -145,19 +152,19 @@ func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
 	if v := t.visit; v != nil {
 		return v.live.liveOptions(hero, actor, func() bool { return t.visit == v && t.ModPlace() == place })
 	}
-	var member string
+	var member mapload.PartyMember
 	if hero {
 		i := int(actor) - 1
 		if i < 0 || i >= len(t.sess.Carried) || t.sess.Carried[i].Hired() || t.sess.Carried[i].ID == "" {
 			return nil
 		}
-		member = t.sess.Carried[i].ID
+		member = t.sess.Carried[i]
 	}
 	town := t.sess.Town
 	values := t.campaignValues(member)
 	var out []ui.LiveOption
 	for i, s := range mapload.TableRules(t.in.Table).LiveFields() {
-		if s.Hero != hero {
+		if s.State || s.Hero != hero {
 			continue
 		}
 		row := liveOption(s, values[i])
@@ -166,7 +173,7 @@ func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
 				if n < int(s.Min) || n > int(s.Max) || t.ModPlace() != place || t.sess.Town != town || t.visit != nil {
 					return
 				}
-				if hero && (int(actor) > len(t.sess.Carried) || t.sess.Carried[actor-1].ID != member) {
+				if hero && (int(actor) > len(t.sess.Carried) || t.sess.Carried[actor-1].ID != member.ID) {
 					return
 				}
 				town.setCampaignValue(member, s, int32(n))
@@ -177,13 +184,17 @@ func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
 	return out
 }
 
-func (t *Town) setCampaignValue(member string, s rules.LiveField, n int32) {
-	row := partySetting{Member: member, SettingRecord: liveRecord(s, n)}
+func (t *Town) setCampaignValue(p mapload.PartyMember, s rules.LiveField, n int32) bool {
+	member := liveMember(p, s.State)
+	if s.Mission || s.Hero != (member != "") || n < s.Min || n > s.Max {
+		return false
+	}
+	row := partySetting{state: s.State, Member: member, SettingRecord: liveRecord(s, n)}
 	rows := slices.Clone(t.liveEntry[s.Mod])
 	i, found := slices.BinarySearchFunc(rows, row, compareEntry)
 	switch {
 	case n == s.Default && !found:
-		return
+		return true
 	case n == s.Default:
 		rows = slices.Delete(rows, i, i+1)
 	case found:
@@ -200,6 +211,7 @@ func (t *Town) setCampaignValue(member string, s rules.LiveField, n int32) {
 			t.liveEntry = nil
 		}
 	}
+	return true
 }
 
 func (t *townScreen) modStacks(shop *shopController, m mapload.PartyMember) []sim.ItemStack {

@@ -73,6 +73,7 @@ const currentWriterCarriers = currentCarrierTerrainBlockPlane | currentCarrierSe
 
 type currentActionData struct {
 	LiveSettings         []sim.LiveSetting  `json:",omitempty"`
+	State                []currentState     `json:",omitempty"`
 	HandSets             []sim.SavedHandSet `json:",omitempty"`
 	structureGenerated   map[uint32]bool
 	StructureBindings    *[]currentStructureBinding   `json:",omitempty"`
@@ -206,7 +207,7 @@ func readCurrentActions(doc *sav.DocumentData) (*currentActionData, error) {
 	if a.Version > 1 || a.NativeHistoryVersion > 1 {
 		return nil, newerSave(fmt.Errorf("current action version %d/%d is newer than this build", a.Version, a.NativeHistoryVersion))
 	}
-	if a.Version != 1 || len(a.Bindings) > 131072 || len(a.Actions.Actors) > 32767 || len(a.CellCosts) > 65536 || len(a.SpellCasters) > 65534 || len(a.AbsentStructureCells) > 65536 || len(a.WorldEffectTokens) > 65534 {
+	if a.Version != 1 || len(a.State) > 1<<20 || len(a.Bindings) > 131072 || len(a.Actions.Actors) > 32767 || len(a.CellCosts) > 65536 || len(a.SpellCasters) > 65534 || len(a.AbsentStructureCells) > 65536 || len(a.WorldEffectTokens) > 65534 {
 		return nil, fmt.Errorf("current action version/population is invalid")
 	}
 	if a.WriterCarriers & ^currentCarrierAll != 0 {
@@ -389,7 +390,10 @@ func sourceActorDocumentClass(class uint8) string {
 // layer relocates these addresses with every reindex/retirement; final key
 // completion is independent. Constructor objects may still have a zero wire key.
 func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w *sim.World, s Snapshot, table *mapload.Table, captured ...sim.CurrentWorldPolicy) error {
-	a := currentActionData{LiveSettings: w.LiveSettings(), HandSets: w.SavedHandSets(), Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
+	a := currentActionData{HandSets: w.SavedHandSets(), Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
+	if err := a.captureLive(w); err != nil {
+		return err
+	}
 	captureDepartedBodies(w, &a)
 	if _, held := w.SavedCellPlanes(); held {
 		a.WriterCarriers = currentWriterCarriers
@@ -1171,27 +1175,6 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err != nil {
 		return err
 	}
-	if len(a.LiveSettings) != 0 {
-		fields := ms.World.Rules().LiveFields()
-		var rows []sim.LiveSetting
-		for _, r := range a.LiveSettings {
-			if r.Field < 0 || int(r.Field) >= len(fields) {
-				return fmt.Errorf("unknown live setting")
-			}
-			if fields[r.Field].Hero {
-				// The values of a hero whose body is gone go with him.
-				actor, ok := actorIDs[r.Actor]
-				if _, stands := ms.World.Entity(actor); !ok || !stands {
-					continue
-				}
-				r.Actor = actor
-			}
-			rows = append(rows, r)
-		}
-		if err := ms.World.SeatLiveSettings(rows); err != nil {
-			return err
-		}
-	}
 	terminalMotions, err := readCurrentTerminalMotions(ms, a, actorIDs)
 	if err != nil {
 		return err
@@ -1409,6 +1392,9 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	}
 	repairCurrentNativePacks(ms, a, actorIDs)
 	if err := restoreCurrentPartyMembers(ms, a, table); err != nil {
+		return err
+	}
+	if err := a.restoreLive(ms, actorIDs); err != nil {
 		return err
 	}
 	settleHeroTypes(ms)

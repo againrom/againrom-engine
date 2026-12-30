@@ -334,7 +334,15 @@ func worldCarrierSet() []worldCarrier {
 				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) },
 				lineSeat:  func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) }}},
 		{home: "Live mod settings and the values at campaign entry",
-			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatLiveEntry},
+			capture: func(live *sim.World, s *Snapshot) { s.liveFields = live.Rules().LiveFields() },
+			decode: map[carrierRecord]func(carrierDecode) error{
+				snapshotRecord: func(c carrierDecode) error {
+					if len(c.s.liveFields) != 0 {
+						c.w.SetRules(c.w.Rules().WithLiveFields(c.s.liveFields, ""))
+					}
+					return nil
+				}},
+			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatLiveEntry, driverSeat: seatLiveEntry, lineSeat: seatLiveEntry},
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture: func(c carrierTown) error { c.s.liveEntry = c.t.liveEntry; return nil },
 				townRestore: liveKind.restore, townMarked: liveKind.restore, townGuestReturn: liveKind.restore, townWinRefused: liveKind.restore, townWin: carryLiveEntry}},

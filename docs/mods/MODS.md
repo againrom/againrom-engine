@@ -41,6 +41,7 @@ mission number. Only the manifest is required.
 | objects | `data/objects.toml`, `assets/objects/*.png` | TOML subset; PNG | held file; row picture | shared |
 | creatures | `data/creatures.toml`, `assets/creatures/**/*.256`, `assets/creatures/**/*.pal`, `assets/creatures/**/*.bmp`, `assets/creatures/**/*.wav` | TOML subset; unit sheets, colour tables, BMP, WAV | held file; row sheet, info_picture and sounds | shared |
 | settings | `settings.toml` | TOML subset | held file | shared; labels per language |
+| state | `state.toml` | TOML subset | held file | shared |
 | manifest | `mod.toml` | TOML subset | required fixed path | shared |
 | entry script | `main.star` | Starlark | optional fixed path; existing manifest entry | shared |
 | script modules | `**/*.star` | Starlark | script load | shared |
@@ -58,9 +59,9 @@ mission number. Only the manifest is required.
 <!-- fixed-tree:end -->
 
 Every held catalog or configuration file loads without a script. Holding any of
-those files except settings marks the mod as changing state, including empty data
-files and speaker-only mods. Settings alone do not mark it. A script is optional;
-use it only for rules and settings. An existing manifest `entry` remains supported.
+the data files marks the mod as changing state, even for empty tables and speaker-only mods.
+A live setting or a memory declaration also marks it. Starter settings alone do not.
+A script can supply rules and windows. An existing manifest `entry` remains supported.
 Older mods call `game.data.add` on a held file: the call is accepted once without
 adding records again, a second call refuses, and a new mod does not need it.
 Settings resolve before the files load, so a conditional script does not prevent a
@@ -372,8 +373,8 @@ no duplicate pages.
 
 `mod.toml` holds top-level `key = value` lines. A `[table]` header ends the
 manifest keys. Duplicate and unknown top-level keys fail at their line.
-A list can span lines or be a single string. The limit for `mod.toml` and
-`settings.toml` is 64 KiB each. Data tables and strings files allow 1 MiB each.
+A list can span lines or be a single string. The limit is 64 KiB per file for
+`mod.toml`, `settings.toml` and `state.toml`. Data tables and strings files allow 1 MiB each.
 
 | key | value |
 |---|---|
@@ -610,7 +611,7 @@ The next mod sees the first mod's changes.
 
 | Object | Fields |
 |---|---|
-| Unit and hero | `id`, `hp`, `max_hp`, `mana`, `max_mana`, `kind`, `type`, `tier`, `owner`, `hired`, `summoned`, `flying`, `x`, `y`, `defence`, `armor`, `speed`, `sight`, `effects`, `mage`, `stats`, `skills`, `experience`, `worn`, `pack` |
+| Unit and hero | `id`, `hp`, `max_hp`, `mana`, `max_mana`, `kind`, `type`, `tier`, `owner`, `hired`, `summoned`, `flying`, `x`, `y`, `defence`, `armor`, `speed`, `sight`, `effects`, `mage`, `stats`, `skills`, `experience`, `worn`, `pack`, `state` |
 | stat | `id`, `name`, `value`, `limit` |
 | skill | `id`, `name`, `level`, `limit`, `school_price` |
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
@@ -619,22 +620,23 @@ The next mod sees the first mod's changes.
 | item effect | `word`, `value` |
 | spell in on_cast | `id`, `name`, `word`, `cost`, `school`, `level`, `range`, `attack`, `targets` |
 | spell in v.book | `id`, `name`, `word`, `cost`, `school`, `level`, `range` |
-| on_attack_started | `mission`, `settings`, `attacker`, `target`, `party`, `skill` |
-| on_attack_finished | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
-| on_kill | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
-| on_experience | `mission`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
-| on_training | `mission`, `settings`, `hero`, `enemy`, `amount`, `miss` |
-| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
-| on_walk_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
+| on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
+| on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
+| on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
+| on_experience | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
+| on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
+| on_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
+| on_walk_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
 | attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
-| on_weapon | `mission`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
+| on_weapon | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
 | hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
-| view | `mission`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
-| press | `mission`, `party`, `hero`, `view`, `id`, `index` |
+| view | `mission`, `time`, `state`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
+| press | `mission`, `time`, `state`, `party`, `hero`, `view`, `id`, `index` |
 
 `mission` is the mission number, zero in town and in network play. In a window or press,
 `party` lists the player's permanent heroes, leader first. `p.party` and `p.view.party` share that list.
-Flags are 1 or 0 in events and `True` or `False` in windows and presses.
+Unit flags are 1 or 0 in events and `True` or `False` in windows and presses.
+For `state`, `time` and the two forms of a boolean see [Mod memory](#mod-memory).
 
 `owner` is the player number, `x` and `y` the cell, `defence` the defence score and `armor` absorption.
 `hired` marks a human player's unit except a permanent hero or a summon.
@@ -800,7 +802,7 @@ def on_attack_started(e):
         ui.float_text(e.attacker, "Finish him")
 ```
 
-All three have `attacker`, `target`, `party` and this mod's `settings`.
+All three have `attacker`, `target`, `party`, `mission`, `time`, `state` and this mod's `settings`.
 If the mod has no settings, `settings` is `None`.
 A missing unit is `None`, including an uncredited killer. See [unit fields](#fields-in-scripts).
 The party lists the player's living
@@ -865,7 +867,7 @@ lets the next mod run. After either action the handler stops with the
 payments already made. Each tick allows 64 awards with 512 steps per
 mod per award. Further awards go straight to the game.
 
-Read `hero`, `enemy` (`None` for a book), `party`, `settings`, `skill`,
+Read `mission`, `time`, `state`, `hero`, `enemy` (`None` for a book), `party`, `settings`, `skill`,
 `value`, `amount` (ordinary gain), `worth` (before the personal cap)
 and `cause`. Causes are `"blow"`, `"spell"`, `"book"`, `"poison"`,
 `"kill"` and the extra awards `"miss"` and `"wound"` from `on_training`.
@@ -879,7 +881,7 @@ def on_experience(e):
 ```
 
 `-trace-rules` shows facts, calls to `current_action`, requested and
-paid amounts and the reason `skill at its limit`.
+paid amounts and the reason `skill at its limit`. It also names `state` and `setting` refusals.
 
 ### Rising text with `ui.float_text`
 
@@ -1321,12 +1323,14 @@ Keep range arguments between −536870912 and 536870912 inclusive.
 A failure message takes up to 256 bytes.
 Sorting and extrema take simple values. Use positional arguments.
 Tuples can be constructed as pairs. Collection methods, slices, recursion, floating point, randomness,
-clocks and access to the computer are unavailable.
+the system clock and access to the computer are unavailable.
 
 | Limit | Maximum |
 |---|---|
 | Source | 64 KiB per file, 256 KiB together, 32 files deep |
 | Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
+| Memory | 64 names per mod, with the same integer and choice limits as settings |
+| Acting calls | 64 per event handler or press, including messages. In events `give_experience` has its own limit of four |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | `on_experience` | 64 calls per tick, 512 steps each |
 | `on_attack_started` | 64 calls per tick, 512 steps each |
@@ -1371,8 +1375,8 @@ The game discards `print` output, in `-check` and in play. To see a value,
 use `ui.float_text` in an event or `ui.message` in a handler.
 
 `-check` runs the top level of the scripts. It names syntax errors, unknown names,
-event fields and settings, but calls no handler. A wrong number of arguments or a value out of
-bounds shows only when the handler runs.
+event fields, settings and memory. It checks literal writes and follows calls
+from drawing functions. It runs no handler. Computed values still need a test in play.
 
 Copy [practice](examples/practice/) to `mods/practice/`. Choose the two
 percentages in the starter. In a separate terminal launch, pass each
@@ -1395,8 +1399,8 @@ and sets the manifest to API 2 in the same undo step. With an entry already in p
 entry and API alone. Copy the desired lines into the entry to use them.
 Copy, cut and paste keep tab indentation.
 
-**Check** runs the script loader of `-check` with the draft manifest, settings and
-scripts, required mods and default settings. Only modules reached from the entry
+**Check** runs the script loader of `-check` with the draft manifest, settings,
+memory declarations and scripts, required mods and default settings. Only modules reached from the entry
 run. Click an error in this mod to edit its line. Errors in required mods
 stay in the report. **Preview** cycles through windows, town squares and rooms.
 It names rows cut off by a panel. It uses seven kills and a sample hero for windows that request
@@ -1460,7 +1464,8 @@ action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
 
 In ordinary windows in town and on the world map, `hero="any"`, `"fighter"` or `"mage"`
-binds the starting hero. The hero, items and book are read-only.
+binds the starting hero. Read the hero, items and book in the fill function.
+A button can run [town commands](#change-something-in-a-town).
 Changes to live settings take effect immediately and travel with the
 campaign save into the next mission. A shop or inn on a mission map uses
 the local player's first main hero and the mission's orders. Only the host
@@ -1487,6 +1492,7 @@ individual lines for this run. The lines take no clicks.
 | `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value in the mission or campaign. The main menu uses defaults for live values. A hero's setting is `None` while `v.hero` is |
 | `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
 | `v.hero` | Hero in the pane of a room, otherwise the bound hero or `None`. See [fields](#fields-in-scripts). |
+| `v.state`, `v.time` | [Mod memory](#mod-memory) and whole mission seconds |
 | `v.mission`, `v.party` | Mission number and permanent heroes, leader first |
 | `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero, or the committed text of a `ui.field` |
 | `v.items` | Worn items by slot, then the pack in order. The purse has the balance in `count`. Empty without a hero. See [item fields](#fields-in-scripts). |
@@ -1529,7 +1535,7 @@ An explicit `None` is invalid. The same rule applies to room commands.
 
 Define a common `on_press(p)` for the remaining controls if needed. Only one
 handler runs per press. Every button needs one. A list without a handler just
-changes the selection. Read `p.id`, `p.view`, `p.hero` (the same as `p.view.hero`)
+changes the selection. Read `p.state`, `p.time`, `p.mission`, `p.party`, `p.id`, `p.view`, `p.hero` (the same as `p.view.hero`)
 and `p.index` (list position starting at zero, otherwise `None`).
 
 ```python
@@ -1592,7 +1598,7 @@ setting, so use each once per window. In a window a hero's setting needs an entr
 with `hero`. In a mission these controls, `ui.set` and `ui.reset` send the same change
 as the page of settings: it waits with `...` for the next step of the
 game, only the host changes a shared value, and a setting with
-`editable = false` is refused. Pages change play in no other way.
+`editable = false` is refused. A press on a mission page cannot write memory yet.
 An order the game cannot apply when
 its step comes leaves the old value and says so.
 A map button adds no pause. A window opened in a menu keeps its pause.
@@ -1602,7 +1608,8 @@ when it fits. On the mission
 map, hover over a shortened Mods button to read the full caption.
 
 The game calls the fill function on opening, after local changes and
-on mission ticks when visible values change. Use at most 16 entries per
+on mission ticks when visible values change. Reading `v.time` also refreshes
+the page or line when the whole second changes. Use at most 16 entries per
 mod, 64 controls per window or room including tab pages, 256 item and spell
 cells, 256 labels per list,
 256 characters per label and unique control IDs of 1 to 64 bytes.
@@ -1690,7 +1697,8 @@ As with other commands, a later refusal does not undo a payment.
 
 ### Change something in a town
 
-Use a button or list handler in town. Drawing, loading and mission pages
+For memory and live settings see [Mod memory](#mod-memory).
+Use a button or list handler in town for the commands below. Drawing, loading and mission pages
 (including shops on a mission) cannot run these commands. Combat events
 keep their own [experience rules](#methods).
 
@@ -1865,7 +1873,70 @@ ui.entry("panel", title, card, hero="any", key=True)
 ui.hud(warning)
 ```
 
+## Mod memory
+
+`state.toml` describes the names, bounds and defaults. The save holds the values
+in the `.savx`, beside live settings in a separate record. The game never edits
+`state.toml` or writes a file beside the save. Only differences from defaults take space.
+
+Put the file beside `mod.toml` with `api = 2` in the manifest.
+
+```toml
+[orcs]
+scope = "mission"
+type = "int"
+min = 0
+max = 5
+default = 0
+```
+
+Give each of up to 64 names a scope. Use the same keys, types, defaults and bounds
+as [settings](#settings-and-scripts). Omit `label` and `editable`. A name can also
+be a setting of this mod. Keep it out of `data/globals.toml`.
+
+| When | `mission` | `campaign` | `hero` |
+|---|---|---|---|
+| Start | Default on each map, including a guest mission | Default in a new campaign | Default for each permanent hero |
+| Save and load | Current value | Current value | Current value |
+| Victory | Discarded | Carried forward | Carried with the hero |
+| Loss, quit or retry | Default | Value at entry | Value at entry |
+| Death or departure | Kept | Kept | Death clears it when the body goes. An absent companion keeps it until return |
+| Town after a mod update | Default, read only | Keep what still fits, find choices by key | Same |
+| Network map | Shared | Shared for this map only | Per hero for this map, kept on return after death |
+| Joining | Current value | Current value | Defaults for the new hero |
+
+Read this mod's shared values as `e.state.orcs`, `v.state.orcs` or `p.state.orcs`.
+With no shared names, `state` is `None`. Read a human player's permanent hero
+or companion through `u.state`, even while the body remains. Other units and
+heroes without declared names give `None`. A memory bool reads as `True` or
+`False`, a bool setting as 1 or 0. A choice reads as its key.
+`e.time`, `v.time` and `p.time` count whole mission seconds (16 ticks each), zero in town.
+
+| Call in an event or a campaign town press | Result |
+|---|---|
+| `modify_state(name, amount, hero=None)` | Add a signed 64-bit integer to integer memory. Return the new value |
+| `set_state(name, value, hero=None)` | Set a number, boolean or choice key. Return `None` |
+| `set_setting(name, value, hero=None)` | Set a live setting, even with `editable = false`. Return `None` |
+
+Pass `hero=u` for hero names. Omit it for all others. Reads show the start of the function.
+Writes stand immediately, even after a later error or rejected answer. The next
+handler sees them in the same tick. A press on a map page, including a shop
+on a running map, cannot write memory yet. Drawing and loading cannot write.
+
+A refusal leaves that value alone and stops the function. In events it is silent.
+`-trace-rules` names the mod, file, line and reason (`state` or `setting`).
+A town press shows a message. Use `-check` for undeclared names, wrong hero
+arguments, impossible values, mission writes confined to town and calls from drawing helpers.
+
+[Orc hunt](examples/orc-hunt/) counts kills with `modify_state("orcs", 1)`.
+At five the line disappears. The town button pays 500 gold per unpaid hunt.
+Use a setting for a player option. Use memory for a count or a reward the game owes.
+
 ## Settings that change in play
+
+For new mods use [Mod memory](#mod-memory) for private values.
+Use `set_setting` for an immediate write. Combining it with `change` on
+the same setting in one call is a script error.
 
 ```python
 def on_training(e):
@@ -1891,7 +1962,7 @@ default = 25
 | `scope = "mod"` | One value for the whole game |
 | `scope = "hero"` | One value for each permanent hero of a party |
 | no `scope` | A starter value, fixed at launch |
-| `editable = false` | Only rules change it. The page shows it, Defaults leaves it. Needs a `scope` |
+| `editable = false` | Only scripts change it. The page shows it, Defaults leaves it. Needs a `scope` |
 | `e.settings.name` | Read it. In a rule a hero's setting is that of the hero in the event |
 | `change("name", value, answer)` | As the whole return value, write one setting and give `answer`. Use `None` as the answer for ordinary play |
 
@@ -1907,7 +1978,7 @@ the selected hero. With pages of mods at the same place both buttons open a
 list, where this page is called Mod settings. Whole numbers are sliders, `bool` is a check box and
 `choice` a list. Give a choice key its own caption with a text of the same
 key in `text/<lang>/strings.toml`. Defaults returns every setting the
-player may change to its `default`. A change waits for the next step of the
+player may change to its `default`. A player edit waits for the next step of the
 game, marked with `...`, and rules read it from their next event on.
 
 `change` writes a setting of its own mod only, to the hero of the event
@@ -1915,9 +1986,9 @@ where the setting has one. The write takes effect at that event, so the next
 event already reads it. A wrong name, a value out of bounds or a bad answer
 drops both the write and the answer.
 
-In `on_cast` and `on_walk_cast`, the setting changes when the mage starts the chosen spell or
-when the rule passes with `None`. If the game refuses the choice or the
-mage cannot start the spell, the setting keeps its previous value.
+In `on_cast` and `on_walk_cast`, `change` takes effect when the mage starts the chosen spell or
+when the rule passes with `None`. A refused choice or a spell that cannot start
+drops the write from `change`. An earlier `set_setting` on another key stands.
 
 | Where | What happens to the values |
 |---|---|
@@ -3600,7 +3671,8 @@ and `"rom2-ru"`) in `applies-to`. `-check` prints `againrom: weapon bodies=N bod
 
 The map editor's Bodies page writes `data/bodies.toml` and `data/wpnbodies.toml`.
 
-The editor writes screens to `data/screens.toml`, settings to `settings.toml`
+The editor keeps `state.toml` with the mod files.
+It writes screens to `data/screens.toml`, settings to `settings.toml`
 in the mod root and speakers to `data/speakers.toml`. The Speakers page
 imports a portrait and keeps speakers named by messages, town offers and
 dialogues. A refusal names the users or the file the editor could not check.

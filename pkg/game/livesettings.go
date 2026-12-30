@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -14,6 +15,7 @@ import (
 // partySetting is a value of the campaign entry. The record names a choice by
 // its key, so the value outlives an edit of the mod.
 type partySetting struct {
+	state  bool
 	Member string `json:"member,omitempty"`
 	mod.SettingRecord
 }
@@ -29,6 +31,12 @@ func liveRecord(f rules.LiveField, n int32) mod.SettingRecord {
 }
 
 func compareEntry(a, b partySetting) int {
+	if a.state != b.state {
+		if a.state {
+			return 1
+		}
+		return -1
+	}
 	if a.Member != b.Member {
 		return cmp.Compare(a.Member, b.Member)
 	}
@@ -54,8 +62,12 @@ var liveKind = modKind[partySetting, partySetting]{
 // entryField is the field v is a value of and its number there; false where
 // the field, its type or the choice is gone or the value is the default.
 func entryField(r sim.Rules, id string, v partySetting) (int32, int32, bool) {
+	return recordField(r, id, v.SettingRecord, v.state, v.Member != "", false)
+}
+
+func recordField(r sim.Rules, id string, v mod.SettingRecord, state, hero, mission bool) (int32, int32, bool) {
 	for i, f := range r.LiveFields() {
-		if f.Mod != id || f.Key != v.Key || f.Hero != (v.Member != "") {
+		if f.Mod != id || f.Key != v.Key || f.State != state || f.Hero != hero || f.Mission != mission {
 			continue
 		}
 		val, err := v.Parse()
@@ -98,23 +110,41 @@ func checkEntry(store modStore[partySetting], r sim.Rules, changed bool) error {
 }
 
 func seatLiveEntry(c carrierSeat) error {
-	if !c.r.fresh() || c.r.town == nil || len(c.r.town.liveEntry) == 0 || c.r.fill.local == localHuman {
+	t := c.r.town
+	if t == nil || len(t.liveEntry) == 0 || c.r.fill.local == localHuman {
 		return nil
 	}
-	w := c.ms.World
+	if c.mw != nil {
+		m := c.mw.mission
+		m.liveTown = t
+		if c.r.fresh() {
+			m.seatJoinedState(c.ms.World, m.entryCount)
+		}
+		return nil
+	}
+	if !c.r.fresh() {
+		return nil
+	}
+	return c.ms.World.SeatLiveSettings(t.liveValues(c.ms.World.Rules(), c.ms.Party, c.ms.Start.IDs, false))
+}
+
+func (t *Town) liveValues(r sim.Rules, party []mapload.PartyMember, ids []sim.EntityID, joining bool) []sim.LiveSetting {
 	var values []sim.LiveSetting
-	for id, rows := range c.r.town.liveEntry {
+	for id, rows := range t.liveEntry {
 		for _, v := range rows {
-			field, n, ok := entryField(w.Rules(), id, v)
+			if joining && (!v.state || v.Member == "") {
+				continue
+			}
+			field, n, ok := entryField(r, id, v)
 			if !ok {
 				continue
 			}
 			var actor sim.EntityID
 			if v.Member != "" {
 				found := false
-				for j, m := range c.ms.Party {
-					if j < len(c.ms.Start.IDs) && m.ID == v.Member {
-						actor, found = c.ms.Start.IDs[j], true
+				for j, m := range party {
+					if j < len(ids) && liveMember(m, v.state) == v.Member {
+						actor, found = ids[j], true
 						break
 					}
 				}
@@ -125,7 +155,7 @@ func seatLiveEntry(c carrierSeat) error {
 			values = append(values, sim.LiveSetting{Actor: actor, Field: field, Value: n})
 		}
 	}
-	return w.SeatLiveSettings(values)
+	return values
 }
 
 func carryLiveEntry(c carrierTown) error {
@@ -136,34 +166,58 @@ func carryLiveEntry(c carrierTown) error {
 	if len(fields) == 0 {
 		return nil
 	}
-	members := map[sim.EntityID]string{}
+	values := c.w.LiveSettings()
+	type memberKeys struct{ id, registry string }
+	members := map[sim.EntityID]memberKeys{}
 	for id, p := range c.roster {
 		if p.MainHero() {
-			members[id] = p.ID
+			keys := memberKeys{id: p.ID}
+			if c.w.IsMainHero(id) || fellForGood(c.w, id) {
+				keys.registry = registryKey(p)
+			}
+			members[id] = keys
+		}
+	}
+	for _, row := range values {
+		if f := fields[row.Field]; f.State && f.Hero {
+			if p, ok := c.roster[row.Actor]; ok {
+				members[row.Actor] = memberKeys{p.ID, liveMember(p, true)}
+			}
 		}
 	}
 	for i, p := range c.party {
 		if i < len(c.ids) {
-			members[c.ids[i]] = p.ID
+			members[c.ids[i]] = memberKeys{p.ID, liveMember(p, true)}
 		}
 	}
 	present := map[string]bool{"": true}
-	for _, id := range members {
-		present[id] = true
+	active := map[string]bool{"": true}
+	for _, keys := range members {
+		present[keys.id], active[keys.registry] = true, true
 	}
 	store := modStore[partySetting]{}
 	for id, rows := range c.t.liveEntry {
 		for _, v := range rows {
-			if !present[v.Member] {
+			if v.state && !active[v.Member] || !v.state && !present[v.Member] {
 				store[id] = append(store[id], v)
 			}
 		}
 	}
-	for _, row := range c.w.LiveSettings() {
+	for _, row := range values {
 		f := fields[row.Field]
-		v := partySetting{SettingRecord: liveRecord(f, row.Value)}
+		if f.Mission {
+			continue
+		}
+		v := partySetting{state: f.State, SettingRecord: liveRecord(f, row.Value)}
 		if f.Hero {
-			v.Member = members[row.Actor]
+			keys := members[row.Actor]
+			v.Member = keys.id
+			if f.State {
+				v.Member = keys.registry
+				if fellForGood(c.w, row.Actor) {
+					continue
+				}
+			}
 			if v.Member == "" {
 				continue
 			}
@@ -198,7 +252,7 @@ func (mw *mapWorld) liveOptions(hero bool, actor uint32, active func() bool) []u
 	}
 	var out []ui.LiveOption
 	for i, s := range w.Rules().LiveFields() {
-		if s.Hero != hero {
+		if s.State || s.Hero != hero {
 			continue
 		}
 		field := int32(i)

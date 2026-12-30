@@ -24,6 +24,7 @@ const (
 	MissionsFile         = "data/missions.toml"
 	ScreensFile          = "data/screens.toml"
 	SettingsName         = "settings.toml"
+	StateName            = "state.toml"
 	SpeakersFile         = "data/speakers.toml"
 	StructuresFile       = "data/structures.toml"
 	ObjectsFile          = "data/objects.toml"
@@ -494,6 +495,8 @@ var dataKinds = []DataKind{
 		read:   readSettings, write: writeSettings,
 		Draft: Drafting{Context: DraftAlways, Held: true},
 	},
+	{Name: "state", Files: []string{StateName}, Format: "TOML subset", Language: "shared", Found: "held file", State: true,
+		Draft: Drafting{Context: DraftAlways, Held: true}},
 	{Name: "manifest", Files: []string{ManifestName}, Format: "TOML subset", Language: "shared", Found: "required fixed path"},
 	{Name: "entry script", Files: []string{EntryName}, Format: "Starlark", Language: "shared", Found: "optional fixed path; existing manifest entry"},
 	{Name: "script modules", Paths: []string{scriptPattern}, Format: "Starlark", Language: "shared", Found: "script load", Draft: Drafting{Held: true}},

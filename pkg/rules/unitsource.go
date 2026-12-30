@@ -121,6 +121,7 @@ type UnitSource interface {
 	// now, whatever the run changes. Close ends it.
 	Open() UnitSource
 	Close()
+	Live(id uint32, field int32) (int32, bool)
 
 	Unit(id uint32) (Unit, bool)
 	Number(id uint32, field UnitField) int64

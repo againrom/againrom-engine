@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/random"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -110,6 +111,7 @@ type Snapshot struct {
 	// struck is the live World's last struck victims, on the same terms.
 	struck     []sim.ActorVictim
 	heldSpells map[sim.EntityID]uint16
+	liveFields []rules.LiveField
 	idleMarks  sim.IdleMarks
 	// loadedDocument is the loaded document while the writer replaces
 	// SavedDocument with the World-built one; only unknown spans read it.

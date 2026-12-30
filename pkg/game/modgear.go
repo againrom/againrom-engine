@@ -168,7 +168,8 @@ func (mw *mapWorld) noteDroppedSettings(cmds []sim.Command) {
 		if c.Kind != sim.KindModSetting && c.Kind != sim.KindHeroSetting || c.Player != mw.localSlot || mw.view == nil {
 			continue
 		}
-		if c.X >= 0 && int(c.X) < len(mw.world.Rules().LiveFields()) && !mw.world.MaySetLive(c) && mw.world.LiveValue(c.Entity, c.X) != c.Y {
+		fields := mw.world.Rules().LiveFields()
+		if c.X >= 0 && int(c.X) < len(fields) && !fields[c.X].State && !mw.world.MaySetLive(c) && mw.world.LiveValue(c.Entity, c.X) != c.Y {
 			mw.view.PostEngineMessage(mw.view.Words().Engine.Text("mods.refused"), ui.MessageWhite, sessionNoticeLife)
 			mw.view.NoteSettingDropped()
 			return

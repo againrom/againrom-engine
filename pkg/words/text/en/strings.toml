@@ -142,6 +142,8 @@
 "mods.number" = "Type a number from %d to %d"
 "mods.act.pay" = "Not enough gold: %d needed."
 "mods.act.value" = "This cannot be changed so far: %s."
+"mods.act.state" = "The mod cannot store that value."
+"mods.act.setting" = "The mod cannot change that setting."
 "mods.act.item" = "There is no room for it."
 "mods.act.unavailable" = "This action is only available in town."
 "mods.failed" = "Mod error"

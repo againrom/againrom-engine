@@ -110,41 +110,55 @@ func (s Setting) Parse(text string) (Value, error) {
 // LoadSettings reads settings.toml of the mod at dir, its folder or its RES
 // file. A mod without the file declares no settings.
 func LoadSettings(dir string, api ...int) ([]Setting, error) {
+	return loadDeclarations(dir, SettingsName, api...)
+}
+
+func loadDeclarations(dir, file string, api ...int) ([]Setting, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, err
 	}
-	data, err := t.ReadFile(SettingsName)
+	data, err := t.ReadFile(file)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	out, err := ParseSettings(data, api...)
+	out, err := parseDeclarations(data, file == StateName, api...)
 	if err != nil {
-		return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", filepath.Join(dir, SettingsName), err), err, filepath.Join(dir, SettingsName))
+		return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", filepath.Join(dir, file), err), err, filepath.Join(dir, file))
 	}
 	return out, nil
 }
 
 // ParseSettings reads a settings.toml. The error names the line and the key.
 func ParseSettings(data []byte, api ...int) ([]Setting, error) {
+	return parseDeclarations(data, false, api...)
+}
+
+func parseDeclarations(data []byte, state bool, api ...int) ([]Setting, error) {
 	version := 0
 	if len(api) > 0 {
 		version = api[0]
 	}
-	return parseSettings(data, version)
+	if state && version != 2 {
+		return nil, errors.New("state needs api = 2")
+	}
+	return parseSettings(data, version, state)
 }
 
-func checkSetting(s Setting, index int, api int) error {
+func checkSetting(s Setting, index int, api int, state bool) error {
 	if s.Scope != "" && api == 1 {
 		return errors.New("live settings need api = 2")
 	}
 	if api < 2 && s.Scope == "" {
 		return nil
 	}
-	if index >= 32 {
+	if state && index >= 64 {
+		return errors.New("at most 64 state names")
+	}
+	if !state && index >= 32 {
 		return errors.New("at most 32 settings")
 	}
 
@@ -167,7 +181,7 @@ func checkSetting(s Setting, index int, api int) error {
 	return nil
 }
 
-func parseSettings(data []byte, api int) ([]Setting, error) {
+func parseSettings(data []byte, api int, state bool) ([]Setting, error) {
 	tables, err := parseTOML(data)
 	if err != nil {
 		return nil, err
@@ -177,9 +191,9 @@ func parseSettings(data []byte, api int) ([]Setting, error) {
 	}
 	var out []Setting
 	for _, t := range tables[1:] {
-		s, err := settingFrom(t)
+		s, err := settingFrom(t, state)
 		if err == nil {
-			err = checkSetting(s, len(out), api)
+			err = checkSetting(s, len(out), api, state)
 		}
 		if err != nil {
 			return nil, refuseIn("editor.mod.wrap.settingline", fmt.Errorf("setting %s (line %d): %w", t.name, t.line, err), err, t.name, t.line)
@@ -189,7 +203,7 @@ func parseSettings(data []byte, api int) ([]Setting, error) {
 	return out, nil
 }
 
-func settingFrom(t tomlTable) (Setting, error) {
+func settingFrom(t tomlTable, state bool) (Setting, error) {
 	if !ValidSettingKey(t.name) {
 		return Setting{}, Refuse("editor.mod.why.set.key", errors.New("the key must be 1 to 32 of a-z, 0-9 and '_', starting with a letter"))
 	}
@@ -200,9 +214,16 @@ func settingFrom(t tomlTable) (Setting, error) {
 	var choices []string
 	for i := range t.pairs {
 		p := &t.pairs[i]
+		if state && (p.key == "editable" || p.key == "label") {
+			return Setting{}, fmt.Errorf("line %d: state does not take %s", p.line, p.key)
+		}
 		switch p.key {
 		case "scope":
-			if p.val.kind != tomlString || (p.val.str != "mod" && p.val.str != "hero") {
+			if state {
+				if p.val.kind != tomlString || (p.val.str != "mission" && p.val.str != "campaign" && p.val.str != "hero") {
+					return Setting{}, fmt.Errorf("line %d: scope must be mission, campaign or hero", p.line)
+				}
+			} else if p.val.kind != tomlString || (p.val.str != "mod" && p.val.str != "hero") {
 				return Setting{}, fmt.Errorf("line %d: scope must be mod or hero", p.line)
 			}
 			s.Scope = p.val.str
@@ -257,6 +278,9 @@ func settingFrom(t tomlTable) (Setting, error) {
 		default:
 			return Setting{}, Refuse("editor.mod.why.set.unknownkey", fmt.Errorf("line %d: unknown key %q", p.line, p.key), p.line, p.key)
 		}
+	}
+	if state && s.Scope == "" {
+		return Setting{}, errors.New("scope is missing")
 	}
 	if editable && s.Scope == "" {
 		return Setting{}, errors.New("editable needs a live scope")

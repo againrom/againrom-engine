@@ -30,10 +30,8 @@ type scriptInputs struct {
 	words    ScriptWords
 	mission  int32
 	pictures unitPictures
+	inStep   bool
 }
-
-// effectSecond is the ticks a script calls one second.
-const effectSecond = 16
 
 var nothingWorn [EquipSlots]ItemInstance
 
@@ -92,6 +90,7 @@ type ScriptUnits struct {
 	picture bool
 	outer   *ScriptUnits
 	old     []unitView
+	live    []LiveSetting
 	start   func(EntityID) *ItemInstance
 }
 
@@ -106,7 +105,7 @@ func (u *ScriptUnits) Mission() int32 { return u.w.scriptMission() }
 
 func (u *ScriptUnits) Open() rules.UnitSource {
 	outer, _ := u.w.scripted.pictures.(*ScriptUnits)
-	p := &ScriptUnits{w: u.w, picture: true, outer: outer, start: u.start}
+	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start}
 	u.w.scripted.pictures = p
 	return p
 }
@@ -172,7 +171,7 @@ func (u *ScriptUnits) Unit(id uint32) (rules.Unit, bool) {
 
 // permanentHero reports a permanent hero of a human player, fallen or not.
 func (w *World) permanentHero(e *Entity) bool {
-	return w.HumanOwner(e.Owner) && slices.Contains(w.mainHeroes, e.ID)
+	return w.HumanOwner(e.Owner) && w.IsMainHero(e.ID)
 }
 
 // hero is the view of a permanent hero; other units show neither their things
@@ -370,7 +369,7 @@ func (u *ScriptUnits) Effects(id uint32) []rules.UnitEffect {
 			}
 			word = u.w.spellWord(int(r.Spell))
 		}
-		out = append(out, rules.UnitEffect{Word: word, Seconds: (ticks + effectSecond - 1) / effectSecond})
+		out = append(out, rules.UnitEffect{Word: word, Seconds: (ticks + rules.ScriptSecond - 1) / rules.ScriptSecond})
 	}
 	return out
 }

@@ -19,7 +19,7 @@ type scriptLimits struct {
 	pages        []registration
 	draw         drawChecks
 	depth, bytes int
-	decl         []mod.Setting
+	decl, memory []mod.Setting
 	files        []mod.ScriptFile
 	declarations map[string]int
 	writes       map[*syntax.DotExpr]bool
@@ -60,11 +60,21 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	var input starlark.StringDict
 	var aliases map[string]string
 	fieldOf := func(expr syntax.Expr) string {
+		for {
+			x, ok := expr.(*syntax.ParenExpr)
+			if !ok {
+				break
+			}
+			expr = x.X
+		}
 		switch x := expr.(type) {
 		case *syntax.Ident:
 			return aliases[x.Name]
 		case *syntax.DotExpr:
-			if id, ok := x.X.(*syntax.Ident); ok && id.Name == param {
+			if x.Name.Name == "state" {
+				return "state"
+			}
+			if id, ok := x.X.(*syntax.Ident); ok && handler != nil && id.Name == param {
 				return x.Name.Name
 			}
 		}
@@ -79,6 +89,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		if node == nil {
 			if depth == 2 {
 				handler = nil
+				aliases = nil
 			}
 			depth--
 			return false
@@ -96,13 +107,13 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		case *syntax.LambdaExpr:
 			bad("use a named function at the top level")
 		case *syntax.DefStmt:
+			aliases = map[string]string{}
 			if depth != 2 {
 				bad("define helpers at the top level")
 			} else if len(x.Params) == 1 {
 				if spec, known := eventByName(x.Name.Name); known {
 					if id, ok := x.Params[0].(*syntax.Ident); ok {
 						handler, param, input = x, id.Name, spec.input(rules.Event{}, nil)
-						aliases = map[string]string{}
 					}
 				}
 			}
@@ -135,7 +146,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 				if l.depth == 1 && depth == 2 {
 					l.declarations[dst.Name] = int(dst.NamePos.Line)
 				}
-				if handler != nil {
+				if aliases != nil {
 					if depth == 3 {
 						aliases[dst.Name] = fieldOf(x.RHS)
 					} else {
@@ -162,10 +173,14 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			}
 			setting := slices.ContainsFunc(l.decl, func(v mod.Setting) bool { return v.Key == name })
 			parent, _ := x.X.(*syntax.DotExpr)
-			if !setting && (parent != nil && parent.Name.Name == "settings" || !fields[name]) {
+			memory := slices.ContainsFunc(l.memory, func(v mod.Setting) bool { return v.Key == name })
+			field := fieldOf(x.X)
+			if field == "state" && !memory {
+				bad("unknown state " + name)
+			} else if parent != nil && parent.Name.Name == "settings" && !setting || !fields[name] && !setting && !memory {
 				bad("unknown field " + name)
 			}
-			if field := fieldOf(x.X); handler != nil && field != "" {
+			if handler != nil && field != "" && field != "state" {
 				obj, ok := input[field].(starlark.HasAttrs)
 				if field == "settings" {
 					if !setting {
@@ -295,7 +310,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "refuse"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
@@ -373,6 +388,13 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 	case "change":
 		if len(a) != 3 {
 			return nil, errors.New("change needs a key, a value and an answer")
+		}
+		if act, _ := t.Local("action").(*action); act != nil {
+			if key, ok := starlark.AsString(a[0]); ok {
+				if err := act.noteSetting(key, "change"); err != nil {
+					return nil, err
+				}
+			}
 		}
 		return &changedAnswer{answer: a[2], key: a[0], value: a[1]}, charge(t, 0, 64)
 	case "@field":

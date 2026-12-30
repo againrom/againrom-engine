@@ -22,6 +22,7 @@ type Unit struct {
 type LiveField struct {
 	Mod, Key, Label         string
 	Hero, RuleOnly, Boolean bool
+	State, Mission          bool
 	Choices, ChoiceLabels   []string
 	Min, Max, Default       int32
 }
@@ -118,7 +119,16 @@ type Gain struct {
 	Skill  int32
 }
 
+// ScriptSecond is the number of ticks per second in a script.
+const ScriptSecond = 16
+
+type LiveStore interface {
+	Live(id uint32, field int32) (int32, bool)
+	WriteLive(id uint32, field, value int32) bool
+}
+
 type Event struct {
+	Store                          LiveStore
 	Cause                          string
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64

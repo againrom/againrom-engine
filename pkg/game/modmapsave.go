@@ -211,7 +211,10 @@ func (m *editorMod) readInventory(tree mod.Tree, drafts map[string][]byte) error
 	files = projectView(files, drafts).names
 	slices.Sort(files)
 	m.files, m.kinds = files, nil
-	for _, k := range mod.DataKinds() {
+	for _, k := range mod.TreeKinds() {
+		if !k.Validates() && !k.Draft.Held {
+			continue
+		}
 		for _, name := range k.Files {
 			if slices.Contains(files, name) {
 				m.kinds = append(m.kinds, k.Name+": "+name)

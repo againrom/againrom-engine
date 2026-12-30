@@ -7,10 +7,11 @@ import (
 )
 
 func init() {
-	worldMethods = append(worldMethods, "LiveHero", "LiveSettings", "LiveValue", "MaySetLive", "SeatLiveSettings", "SetLiveHost")
+	worldMethods = append(worldMethods, "IsMainHero", "LiveHero", "LiveSettings", "LiveValue", "MaySetLive", "SeatLiveSettings", "SetLiveHost", "SetStateValue")
 	slices.Sort(worldMethods)
-	worldWriters = append(worldWriters, "SeatLiveSettings", "SetLiveHost")
+	worldWriters = append(worldWriters, "SeatLiveSettings", "SetLiveHost", "SetStateValue")
 	id, field := reflect.ValueOf(EntityID(7)), reflect.ValueOf(int32(0))
+	worldArgReaders["IsMainHero"] = []reflect.Value{id}
 	worldArgReaders["LiveHero"] = []reflect.Value{id}
 	worldArgReaders["LiveValue"] = []reflect.Value{id, field}
 	worldArgReaders["MaySetLive"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}

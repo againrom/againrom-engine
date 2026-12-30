@@ -68,7 +68,7 @@ var unitFlags = map[string]rules.UnitField{
 
 var (
 	unitNames = []string{"armor", "defence", "effects", "experience", "flying", "hired", "hp", "id", "kind", "mage", "mana", "max_hp", "max_mana",
-		"owner", "pack", "sight", "skills", "speed", "stats", "summoned", "tier", "type", "worn", "x", "y"}
+		"owner", "pack", "sight", "skills", "speed", "state", "stats", "summoned", "tier", "type", "worn", "x", "y"}
 	itemNames  = []string{"count", "effects", "kind", "name", "price", "two_handed", "word", "worn", "weight", "capacity", "free", "damage_min", "damage_max", "to_hit", "defence", "armor", "range", "slot", "wearer", "lines"}
 	spellNames = []string{"attack", "cost", "id", "level", "name", "range", "school", "targets", "word"}
 	bookNames  = []string{"cost", "id", "level", "name", "range", "school", "word"}
@@ -131,6 +131,8 @@ func (u *unitRecord) Attr(name string) (starlark.Value, error) {
 	switch name {
 	case "id":
 		return starlark.MakeUint64(uint64(u.unit.ID)), nil
+	case "state":
+		return stateOf(u.from, u.unit.ID, true), nil
 	case "hp":
 		return starlark.MakeInt64(int64(u.now().HP)), nil
 	case "max_hp":
@@ -559,6 +561,8 @@ func countItem(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []s
 type noUnits struct{}
 
 func (n noUnits) Open() rules.UnitSource                     { return n }
+func (noUnits) Seconds() uint64                              { return 0 }
+func (noUnits) Live(uint32, int32) (int32, bool)             { return 0, false }
 func (noUnits) Close()                                       {}
 func (noUnits) Unit(uint32) (rules.Unit, bool)               { return rules.Unit{}, false }
 func (noUnits) Number(uint32, rules.UnitField) int64         { return 0 }
@@ -589,6 +593,13 @@ type sampleUnits struct {
 }
 
 func (p sampleUnits) Open() rules.UnitSource { return p }
+
+func (p sampleUnits) Live(id uint32, field int32) (int32, bool) {
+	if field >= 0 && int(field) < len(p.s.Live) {
+		return p.s.Live[field], true
+	}
+	return 0, false
+}
 
 func (p sampleUnits) Member(id uint32) string {
 	if p.s.HasHero && p.s.Hero.ID == id {
@@ -625,6 +636,7 @@ type viewValue struct {
 	scriptValue
 	fields             *starlarkstruct.Struct
 	units              modui.Units
+	from               rules.UnitSource
 	unit               uint32
 	gear               *modui.Gear
 	party, items, book starlark.Value
@@ -633,14 +645,14 @@ type viewValue struct {
 
 var noList = starlark.Tuple{}
 
-func newView(view *modui.View, units modui.Units, place string, settings, local starlark.Value) *viewValue {
-	v := &viewValue{units: units}
+func newView(view *modui.View, units modui.Units, place string, settings, local starlark.Value, memory ...boundSetting) *viewValue {
+	v := &viewValue{units: units, from: withMemory(units, memory)}
 	var hero starlark.Value = starlark.None
 	if view.HasHero {
 		v.unit, v.gear = view.Hero.ID, view.Gear
-		hero = &unitRecord{unit: view.Hero, from: units, page: units}
+		hero = &unitRecord{unit: view.Hero, from: v.from, page: units}
 	}
-	v.fields = record(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
+	v.fields = record(starlark.StringDict{"state": starlark.None, "time": starlark.None, "gold": starlark.MakeInt64(view.Gold), "place": starlark.String(place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
 		"kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "party": noList, "items": noList, "book": noList})
 	v.fields.Freeze()
 	return v
@@ -654,7 +666,7 @@ func (v *viewValue) press(act *action, id string, index int) *viewValue {
 	hero, _ := v.fields.Attr("hero")
 	mission, _ := v.fields.Attr("mission")
 	act.fields = starlark.StringDict{"hero": hero, "view": v, "id": starlark.String(id), "index": pos}
-	return &viewValue{pressView: v, fields: record(starlark.StringDict{"hero": hero, "view": v, "id": starlark.String(id), "index": pos, "party": noList, "mission": mission})}
+	return &viewValue{pressView: v, fields: record(starlark.StringDict{"hero": hero, "view": v, "id": starlark.String(id), "index": pos, "party": noList, "mission": mission, "state": starlark.None, "time": starlark.None})}
 }
 
 func (v *viewValue) String() string      { return v.fields.String() }
@@ -663,15 +675,21 @@ func (v *viewValue) AttrNames() []string { return v.fields.AttrNames() }
 
 func (v *viewValue) Attr(name string) (starlark.Value, error) {
 	switch name {
-	case "party":
+	case "time", "state", "party":
 		if v.pressView != nil {
 			return v.pressView.Attr(name)
+		}
+		if name == "time" {
+			return starlark.MakeUint64(v.units.Seconds()), nil
+		}
+		if name == "state" {
+			return stateOf(v.from, 0, false), nil
 		}
 		if v.party == nil {
 			ids := v.units.Party()
 			out := make(starlark.Tuple, len(ids))
 			for i, id := range ids {
-				out[i] = &unitRecord{unit: rules.Unit{ID: id}, from: v.units, page: v.units, lookup: true}
+				out[i] = &unitRecord{unit: rules.Unit{ID: id}, from: v.from, page: v.units, lookup: true}
 			}
 			v.party = out
 		}

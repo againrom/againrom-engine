@@ -26,6 +26,7 @@ func TestModFileState(t *testing.T) {
 		"objects":                        {true, "map object definitions"},
 		"creatures":                      {true, "unit definitions"},
 		"settings":                       {false, "declarations alone apply no rules"},
+		"state":                          {true, "mission, campaign and hero values"},
 		"manifest":                       {false, "metadata alone defines no rules"},
 		"entry script":                   {false, "script effects are tracked on execution"},
 		"script modules":                 {false, "only loaded code can apply rules"},

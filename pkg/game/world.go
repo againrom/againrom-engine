@@ -896,10 +896,11 @@ func (m *missionNotices) dialogueOf(r dialogueRead, n int) ui.Dialogue {
 type missionNotices struct {
 	// number is the mission the world was built for, and src is what its event
 	// text is read out of. Both are fixed when the mission opens.
-	number int
-	src    entrySource
-	party  []mapload.PartyMember
-	ids    []sim.EntityID
+	number   int
+	src      entrySource
+	party    []mapload.PartyMember
+	ids      []sim.EntityID
+	liveTown *Town
 	// hero is who the mission's main hero is (speakerWorld).
 	hero missionHero
 	// entryCount is the prefix minted at mission entry. Joined map actors live
@@ -1379,6 +1380,7 @@ func (mw *mapWorld) takeParty(party []mapload.PartyMember, ids []sim.EntityID, f
 		at = partySessionJoined
 	}
 	setPartyWords(at, mw.world, party, ids, true)
+	mw.mission.seatJoinedState(mw.world, first)
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]
 		member := &mw.mission.party[i]

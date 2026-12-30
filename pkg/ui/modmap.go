@@ -14,6 +14,7 @@ type modHUDLine struct {
 	entry            *modui.Entry
 	hidden, reported bool
 	row              modui.Row
+	seen             modui.Snapshot
 }
 
 // modMapHost is narrow so that the flow does not reach itself through an App.
@@ -58,26 +59,35 @@ func (a *App) updateModLines(v *Viewer) {
 	if len(d.hud) == 0 || d.hidden {
 		return
 	}
-	var tick uint64
-	if v.modSnapshot != nil {
-		tick, _ = v.modSnapshot(0, false)
-	}
-	if !o.dirty && o.period == tick/5 {
-		return
-	}
+	tick, snap := v.pageSnapshot(0, false)
+	dirty, period := o.dirty, o.period != tick/5
 	o.period, o.dirty = tick/5, false
-	_, snap := v.pageSnapshot(0, false)
 	n := 0
 	for i := range d.hud {
 		l := &d.hud[i]
-		l.row = modui.Row{}
 		if l.hidden || n >= 3 {
+			l.row = modui.Row{}
+			l.seen = modui.Snapshot{}
 			continue
 		}
 		n++
+		if !dirty {
+			if l.row.Read.WatchesTime() {
+				if snap.Equal(l.seen) && !l.row.Read.Changed(snap.Units) {
+					continue
+				}
+			} else if !period {
+				continue
+			}
+		}
+		l.row = modui.Row{}
+		l.seen = modui.Snapshot{}
 		row, err := l.entry.Fill(modui.View{Snapshot: snap})
 		if err == nil {
 			l.row = row
+			if row.Read.WatchesTime() {
+				l.seen = snap
+			}
 		} else if !l.reported {
 			v.PostEngineMessage(a.flow.word("mods.failed")+": "+collapseGaps(err.Error()), MessageRed, 6*time.Second)
 			l.reported = true
