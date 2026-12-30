@@ -97,4 +97,25 @@ func TestWornAndPackPressesClearEachOthersCellIdentity(t *testing.T) {
 	if idx, ok := v.TakeInventoryEquip(); !ok || idx != 1 {
 		t.Fatalf("fresh pack pair = (%d,%v), want (1,true)", idx, ok)
 	}
+
+	v.SetEntities([]MapEntity{{ID: 7, Cell: image.Pt(1, 1)}, {ID: 8, Cell: image.Pt(2, 2)}})
+	for _, tc := range []struct {
+		x, y, cell int
+		hero       uint32
+		take       func() (int, bool)
+	}{{px, py, 1, 8, v.TakeInventoryEquip}, {wx, wy, 3, 7, v.TakeInventoryUnequip}} {
+		tapAt(v, tc.x, tc.y)
+		s.ID = tc.hero
+		v.sel = selection{s.ID}
+		v.SetInventorySubject(s)
+		classifiedInventoryTap(v, tc.x, tc.y)
+		if idx, ok := tc.take(); ok {
+			t.Fatalf("a click on each hero used cell %d", idx)
+		}
+		v.SetInventorySubject(s)
+		classifiedInventoryTap(v, tc.x, tc.y)
+		if idx, ok := tc.take(); !ok || idx != tc.cell {
+			t.Fatalf("same hero pair = (%d,%v), want cell %d", idx, ok, tc.cell)
+		}
+	}
 }

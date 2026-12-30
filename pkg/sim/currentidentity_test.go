@@ -156,6 +156,36 @@ func TestCurrentActorIdentitiesKeepFutureAndPendingCastOrder(t *testing.T) {
 	}
 }
 
+func TestProjectileTargetsReserveOnlyActorIdentities(t *testing.T) {
+	for _, tc := range []struct {
+		target    EntityID
+		structure bool
+		want      EntityID
+	}{{40, true, 3}, {DetachedProjectileTarget, false, 3}, {40, false, 41}} {
+		w := shotWorld(t, shotPair(4)...)
+		w.DeclareStructures([]Structure{{ID: 40, Col: 6, Row: 4, Width: 1, Height: 1, MaxHealth: 50}})
+		p := SavedProjectile{ID: 7, Picture: 10, Action: 1, ActionSegments: 3, ActionTarget: 40}
+		if err := w.ImportOriginalProjectiles(SavedProjectiles{FreeIndex: 8, IDs: []uint16{7}, Items: []SavedProjectile{p}}); err != nil {
+			t.Fatal(err)
+		}
+		d := SavedProjectileDriver{ID: 7, Phases: 4, HasTarget: true, Target: tc.target, TargetStructure: tc.structure, TargetDetached: !tc.structure}
+		if err := w.ImportOriginalWorldEffectDrivers(&SavedWorldEffects{Projectiles: []SavedProjectileDriver{d}}); err != nil {
+			t.Fatal(err)
+		}
+		w = reloadOperations(t, w)
+		ids := map[EntityID]EntityID{}
+		for _, id := range w.ActorIdentityReferences() {
+			ids[id] = id
+		}
+		if err := w.RestoreActorIdentities(ids, nil); err != nil {
+			t.Fatal(err)
+		}
+		if next, ok := w.NextEntityID(); !ok || next != tc.want {
+			t.Errorf("driver %+v: next actor %d, available %v, want %d", d, next, ok, tc.want)
+		}
+	}
+}
+
 func TestCurrentActorIdentitiesRejectInvalidMapsAtomically(t *testing.T) {
 	w := scrollFixtureWorld(t, 2, 1)
 	bindOperationsPack(t, w, 0)

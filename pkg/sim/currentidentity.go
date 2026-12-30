@@ -6,6 +6,9 @@ import (
 	"slices"
 )
 
+// DetachedProjectileTarget marks a shot with no matching unit.
+const DetachedProjectileTarget = EntityID(entityIDLimit - 1)
+
 // ActorIdentityReferences includes live, retired and absent endpoints. Source
 // archive keys, structure IDs and optional fields without presence are excluded.
 func (w *World) ActorIdentityReferences() []EntityID {
@@ -263,7 +266,7 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 	if w.savedWorldEffects != nil {
 		for i := range w.savedWorldEffects.Projectiles {
 			p := &w.savedWorldEffects.Projectiles[i]
-			optional(&p.Target, p.HasTarget)
+			optional(&p.Target, p.HasTarget && !p.TargetStructure && p.Target != DetachedProjectileTarget)
 		}
 	}
 	if w.savedSpellGraph != nil {

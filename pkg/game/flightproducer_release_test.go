@@ -281,7 +281,6 @@ func producerAssertCurrentSave(t *testing.T, raw []byte, source producerFrame, s
 		t.Fatal(err)
 	}
 	for _, p := range source.Records.Items {
-		expected := p
 		if source.Drivers != nil {
 			for _, d := range source.Drivers.Projectiles {
 				if d.ID != p.ID || !d.HasTarget || !d.TargetStructure {
@@ -294,12 +293,14 @@ func producerAssertCurrentSave(t *testing.T, raw []byte, source producerFrame, s
 					}
 					for _, building := range buildings {
 						if int32(building.Col) == structure.Col && int32(building.Row) == structure.Row && uint16(building.Kind) == structure.Kind {
-							expected.ActionTarget = int32(building.RuntimeID)
+							if p.ActionTarget != int32(building.RuntimeID) {
+								t.Fatalf("record %d target %d, saved building ID %d", p.ID, p.ActionTarget, building.RuntimeID)
+							}
 							matches++
 						}
 					}
 				}
-				if matches != 1 || expected.ActionTarget == 0 {
+				if matches != 1 || p.ActionTarget == 0 {
 					t.Fatalf("record %d target structure has %d saved identities", p.ID, matches)
 				}
 			}
@@ -309,10 +310,8 @@ func producerAssertCurrentSave(t *testing.T, raw []byte, source producerFrame, s
 			if written.ID != p.ID {
 				continue
 			}
-			got := savedProjectileFromSav(written)
-			got.ActionTarget = written.ActionTarget
-			if got != expected {
-				t.Fatalf("SAV record %+v, current record in SAV target namespace %+v", got, expected)
+			if got := savProjectileToSaved(written); got != p {
+				t.Fatalf("SAV record %+v, current record %+v", got, p)
 			}
 			found = true
 		}

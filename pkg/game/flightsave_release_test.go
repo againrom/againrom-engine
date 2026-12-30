@@ -69,12 +69,12 @@ func structureEffect(id sim.StructureID) flightEffect {
 
 // flightUninterrupted runs the live World on from the SAVE.
 func flightUninterrupted(mw *mapWorld, born sim.SavedProjectile, effect flightEffect) recordRun {
-	run := recordRun{id: born.ID, leaves: [][16]int32{shotLeaves(born)}, start: effect(mw)}
+	run := recordRun{id: born.ID, leaves: [][16]int32{projectileFields(born)}, start: effect(mw)}
 	flying := true
 	for range flightWindow {
 		mw.tick()
 		if p, ok := savedProjectileByID(mw.world, born.ID); ok && flying {
-			run.leaves = append(run.leaves, shotLeaves(p))
+			run.leaves = append(run.leaves, projectileFields(p))
 		} else {
 			flying = false
 		}
@@ -101,8 +101,8 @@ func flightContinuation(t *testing.T, raw []byte, want recordRun, effect flightE
 		switch {
 		case k < len(want.leaves) && !ok:
 			return fmt.Errorf("record retired at tick %d, want leaves %v", k, want.leaves[k])
-		case k < len(want.leaves) && shotLeaves(p) != want.leaves[k]:
-			return fmt.Errorf("tick %d leaves %v, want %v", k, shotLeaves(p), want.leaves[k])
+		case k < len(want.leaves) && projectileFields(p) != want.leaves[k]:
+			return fmt.Errorf("tick %d leaves %v, want %v", k, projectileFields(p), want.leaves[k])
 		case k >= len(want.leaves) && ok:
 			return fmt.Errorf("record outlived tick %d", len(want.leaves)-1)
 		}
@@ -137,7 +137,7 @@ func flightWitness(t *testing.T, app *ui.App, dir string, mw *mapWorld, born sim
 			written = w
 		}
 	}
-	if shotLeaves(savedProjectileFromSav(written)) != shotLeaves(born) {
+	if savProjectileToSaved(written) != born {
 		t.Fatalf("SAVE wrote %+v for the record %+v", written, born)
 	}
 	run := flightUninterrupted(mw, born, effect)
@@ -422,16 +422,22 @@ func TestReleaseStructureShotSurvivesSaveAndLoad(t *testing.T) {
 	born := flightAwait(t, f, app, func(p sim.SavedProjectile, d sim.SavedProjectileDriver) bool {
 		return d.TargetStructure && p.ActionSegments > 1
 	})
-	if born.ActionTarget != int32(sid) || born.ActionX != target.Col*256+int32(target.Width)*128 || born.ActionY != target.Row*256+int32(target.Height)*128 {
-		t.Fatalf("the structure shot %+v, want key %d aimed at the footprint's centre", born, sid)
+	key, ok := mw.world.StructureRuntimeID(sid)
+	if !ok || born.ActionTarget != int32(key) || born.ActionX != target.Col*256+int32(target.Width)*128 || born.ActionY != target.Row*256+int32(target.Height)*128 {
+		t.Fatalf("the structure shot %+v, want key %d aimed at the footprint's centre", born, key)
 	}
 	_, label := flightKit(f, true)
-	raw, run := flightWitness(t, app, dir, mw, born, structureEffect(sid), label)
-	flightKitWrite(t, f, raw, true)
-	for _, w := range kitProjectileStore(t, raw).Items {
-		if w.ID == born.ID && w.ActionTarget <= 0 {
-			t.Fatalf("SAVE wrote actiontarget %d for the structure shot", w.ActionTarget)
-		}
+	next, available := mw.world.NextEntityID()
+	if !available {
+		t.Fatal("no free actor ID before SAVE")
 	}
+	raw, run := flightWitness(t, app, dir, mw, born, structureEffect(sid), label)
+	cold := releaseFront(t)
+	loaded, _ := openOriginalSAVApp(t, cold, raw, "structure.sav")
+	t.Cleanup(loaded.StopAudio)
+	if got, ok := cold.live.world.NextEntityID(); !ok || got != next {
+		t.Fatalf("next actor after LOAD %d, available %v, want %d", got, ok, next)
+	}
+	flightKitWrite(t, f, raw, true)
 	t.Logf("record %d picture %d lived %d ticks from the SAVE; structure health %d changed on tick %d", born.ID, born.Picture, len(run.leaves), run.start, flightLanded(run))
 }

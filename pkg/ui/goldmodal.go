@@ -592,8 +592,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 // goldTooltip is the hint of a Drop Gold button under the pointer; the
 // dialog gives no other hover text.
 func (v *Viewer) goldTooltip() tooltipTarget {
-	fx, fy := v.windowToFrame(v.cursorX, v.cursorY)
-	c, hit := v.goldControlAt(image.Pt(fx, fy))
+	c, hit := v.goldControlAt(image.Pt(v.cursorX, v.cursorY))
 	if !hit || c == goldFocusEdit {
 		return tooltipTarget{}
 	}

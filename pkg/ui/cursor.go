@@ -66,7 +66,7 @@ func (v *Viewer) advanceCursorManager(now time.Time) {
 // rule true on a frame composed without a step having run before it. They
 // close different halves and each is one condition.
 func (v *Viewer) attackShown() bool {
-	if !v.attackMode() || v.popupOpen() || v.marqueeLive() || v.hasCursor && !v.gameAreaAt(v.cursorX, v.cursorY) {
+	if v.missionMode() != modeAttack || v.popupOpen() || v.marqueeLive() || v.hasCursor && !v.gameAreaAt(v.cursorX, v.cursorY) {
 		return false
 	}
 	_, edge := missionEdgeArrow(v.edgeScrollBands(v.primaryDown))

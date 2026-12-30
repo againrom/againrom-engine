@@ -15,7 +15,7 @@ func TestSavedStructures1114NativeSpatialStateAndNextAction(t *testing.T) {
 		grid[i] = blockAir
 	}
 	s := []Structure{{ID: 7, Col: 20, Row: 20, Width: 0, Height: 3, Attach: 5, Field42: 0xffff}}
-	meta := savedStructureSources1114(s)
+	meta := structureSourcesOf(s)
 	if err := w.ImportOriginalStructures(s, meta, []SavedStructureCell{{Cell: 0x0a0b, ID: 7, HasStructure: true}}, grid); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func widenedSavedStructurePin(old []byte) []byte {
 	return widenedSavedGroupPlayerPin(out)
 }
 
-func savedStructureSources1114(structures []Structure) []SavedStructure {
+func structureSourcesOf(structures []Structure) []SavedStructure {
 	out := make([]SavedStructure, len(structures))
 	for i, s := range structures {
 		out[i] = SavedStructure{ID: s.ID, Class: SavedBuilding, SourceKey: uint32(900 + i), ArchiveIndex: archiveIndex(3 + i),
@@ -107,7 +107,7 @@ func TestSavedStructures1114ExplicitLinksAndRealDamage(t *testing.T) {
 		{Cell: 0x0a0b, HasStructure: true, ID: 7}, // alias outside structure7's rectangle
 		{Cell: 0x0a0a}, // explicit null wins; no footprint reconstruction
 		{Cell: 0xffff, HasStructure: true, ID: 7}}
-	if err := w.ImportOriginalStructures(structures, savedStructureSources1114(structures), cells, w.grid); err != nil {
+	if err := w.ImportOriginalStructures(structures, structureSourcesOf(structures), cells, w.grid); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(w.structureSlots, map[uint16]int{0x0a0b: 1, 0xffff: 1}) {
@@ -167,7 +167,7 @@ func TestSavedStructures1114RealAreaCastUsesOnlySavedAliases(t *testing.T) {
 	}
 	s := []Structure{{ID: 0, Col: 10, Row: 10, Width: 3, Height: 3, Attach: 511, Field42: 100, MaxHealth: 100},
 		{ID: 7, Col: 20, Row: 20, Width: 2, Height: 2, Attach: 15, Field42: 80, MaxHealth: 80}}
-	if err := w.ImportOriginalStructures(s, savedStructureSources1114(s), []SavedStructureCell{{Cell: 0x0a0a, ID: 7, HasStructure: true}}, w.grid); err != nil {
+	if err := w.ImportOriginalStructures(s, structureSourcesOf(s), []SavedStructureCell{{Cell: 0x0a0a, ID: 7, HasStructure: true}}, w.grid); err != nil {
 		t.Fatal(err)
 	}
 	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, X: 10, Y: 10, Spell: 2}})
@@ -206,7 +206,7 @@ func TestSavedStructures1114ImportRefusalIsAtomic(t *testing.T) {
 	} {
 		w := structureAreaWorld(t, s)
 		before := w.Hash()
-		meta := savedStructureSources1114(s)
+		meta := structureSourcesOf(s)
 		cells := []SavedStructureCell{{Cell: 0x0a0a, ID: 7, HasStructure: true}, {Cell: 0x0a0b, ID: 7, HasStructure: true}}
 		mutate(meta, cells)
 		if err := w.ImportOriginalStructures(s, meta, cells, w.grid); err == nil {
@@ -221,7 +221,7 @@ func TestSavedStructures1114ImportRefusalIsAtomic(t *testing.T) {
 func TestSavedStructures1114FooterChecksEveryTruncationAndFlags(t *testing.T) {
 	s := []Structure{{ID: 7, Col: 10, Row: 10, Width: 1, Height: 1, Attach: 1}}
 	w := structureAreaWorld(t, s)
-	meta := savedStructureSources1114(s)
+	meta := structureSourcesOf(s)
 	meta[0].Class = SavedOutpost
 	meta[0].OutpostWords = [4]uint32{10, 20, 30, 40}
 	meta[0].OutpostRecords = [][8]byte{{1, 2, 3, 4, 5, 6, 7, 8}}

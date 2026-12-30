@@ -317,13 +317,29 @@ func TestMapCursorNamePrecedenceEdgeBeatsMinimapBeatsHover(t *testing.T) {
 		t.Fatalf("off the edge and the minimap, mode armed: mapCursorName = %q, want attack", got)
 	}
 
+	v.armed = false
+	v.setAttackHeld(true)
+	if got := shownCursor(v); got != "attack" {
+		t.Fatalf("Ctrl alone: pointer %q, want attack", got)
+	}
+	for _, tc := range []struct {
+		order uint8
+		want  string
+	}{{commandMove, "move"}, {commandDefend, "defend"}, {commandSwarm, "swarm"}} {
+		v.aimed = tc.order
+		if got := shownCursor(v); got != tc.want {
+			t.Errorf("Ctrl with %s: pointer %q", tc.want, got)
+		}
+	}
+	v.aimed = commandNone
+	v.setAttackHeld(false)
+
 	// None of the three: default. The mode comes down with the selection it
 	// was armed for, so the cascade runs, finds nothing selected and nothing
 	// under the pointer, and answers `default` (arm 1).
 	v.cursorX, v.cursorY = win.X/2, win.Y/2
 	v.winCursorX, v.winCursorY = win.X/2, win.Y/2
 	v.sel = nil
-	v.armed = false
 	if got := v.mapCursorName(); got != "default" {
 		t.Fatalf("nothing reachable: mapCursorName = %q, want default", got)
 	}

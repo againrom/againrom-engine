@@ -61,8 +61,7 @@ func TestTheControlsOfAModWindow(t *testing.T) {
 
 	button := a.modButtons(v).Controls[0].Rect
 	over := midOf(button)
-	x, y := atFrame(over.X, over.Y).CursorX, atFrame(over.X, over.Y).CursorY
-	if tip := a.modTip(v, image.Pt(x, y)); len(tip.lines) == 0 {
+	if tip := a.modTip(v, over); len(tip.lines) == 0 {
 		t.Fatal("a clipped caption has no hint")
 	}
 	atTapPoint(a, over.X, over.Y)
@@ -191,6 +190,38 @@ func TestTheControlsOfAModWindow(t *testing.T) {
 	a.step(appInput{Escape: true}, atAt)
 	if a.Screen() != ScreenMap {
 		t.Fatal("Escape does not close", a.Screen())
+	}
+
+	gold, purse, _ := openPurseEditor(t)
+	words := purse.Words()
+	words.GoldHints = [2]string{"drop", "cancel"}
+	purse.SetWords(words)
+	for _, size := range []image.Point{{1024, 768}, {1920, 1080}, {2560, 1440}} {
+		a.Layout(size.X, size.Y)
+		buttons := a.modButtons(v).Controls
+		if len(buttons) == 0 {
+			t.Fatalf("%v: missing mod button", size)
+		}
+		centre := midOf(buttons[0].Rect)
+		x, y, err := v.frameToWindow(centre, "mod button")
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.step(Input{CursorX: x, CursorY: y}, atAt)
+		if tip := a.modTip(v, image.Pt(v.cursorX, v.cursorY)); len(tip.lines) == 0 {
+			t.Errorf("%v: no caption hint", size)
+		}
+		gold.Layout(size.X, size.Y)
+		for _, name := range []string{"action", "cancel"} {
+			x, y, err := gold.HeadlessGoldControlPoint(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			purse.step(Input{CursorX: x, CursorY: y}, atAt)
+			if tip := purse.tooltipTarget(); tip.id != "gold/"+name || len(tip.lines) == 0 {
+				t.Errorf("%v: gold %s hint %q", size, name, tip.id)
+			}
+		}
 	}
 
 	for _, size := range []image.Point{{640, 480}, {1920, 1080}} {

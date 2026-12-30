@@ -440,7 +440,7 @@ func splitSavedObjects(data []byte) ([]byte, *savedObjectsSection, error) {
 	}
 	for i := uint32(0); i < counts[7] && r.err == nil; i++ {
 		v := savedScrollReservation{EntityID(r.u32()), uint64(r.id())}
-		if v.Handle == 0 || i != 0 && section.reservations[i-1].Caster >= v.Caster {
+		if v.Handle == 0 || i != 0 && section.reservations[i-1].Caster > v.Caster {
 			return nil, nil, fmt.Errorf("sim: invalid scroll reservation mapping")
 		}
 		section.reservations = append(section.reservations, v)

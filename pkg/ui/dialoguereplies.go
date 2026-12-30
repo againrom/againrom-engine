@@ -123,6 +123,7 @@ func (a *App) stepDialogueReplies(v replyPage, in *appInput) int {
 	case replyDigit(*in, rows) > 0:
 		if d := replyDigit(*in, rows); !v.off(d) {
 			chosen = d
+			in.GroupKey = false
 		}
 	case by != 0:
 		lit = window.walk(lit, by)

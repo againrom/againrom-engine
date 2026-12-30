@@ -11,43 +11,62 @@ import (
 // R2-ENGINE-5707).
 func TestReleaseUnitShotAtAStructureHomesOnItsFootprint(t *testing.T) {
 	for _, tc := range []struct {
-		second     bool
-		aimX, aimY int32
-	}{{false, 6*256 + 384, 4*256 + 256}, {true, 6*256 + 384, 4*256 + 256}} {
+		second bool
+		id     StructureID
+		key    int32
+	}{
+		{false, 40, 40}, {true, 40, 40},
+		{false, 0, 91}, {true, 0, 91},
+	} {
+		const aimX, aimY = 6*256 + 384, 4*256 + 256
 		w := shotWorld(t, shotPair(4)...)
 		if tc.second {
 			secondProfileOf(w)
 		}
-		w.DeclareStructures([]Structure{{ID: 40, Col: 6, Row: 4, Width: 3, Height: 2, MaxHealth: 50}})
-		w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = 40, AttackTargetStructure
+		buildings := []Structure{{ID: tc.id, Col: 6, Row: 4, Width: 3, Height: 2, MaxHealth: 50}}
+		w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = EntityID(tc.id), AttackTargetStructure
+		w.DeclareStructures(buildings)
+		if tc.id == 0 {
+			if w.ReleaseUnitShot(UnitShot{Shooter: 1, Picture: 13, Phases: 1}) {
+				t.Fatal("a building without a target key got a shot")
+			}
+			rows := structureSourcesOf(buildings)
+			rows[0].RuntimeID = uint32(tc.key)
+			if err := w.ImportOriginalStructures(buildings, rows, nil, w.grid); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if !w.ReleaseUnitShot(UnitShot{Shooter: 1, Picture: 13, Phases: 1}) {
 			t.Fatal("no record built for a structure target")
 		}
 		p, ok := savedProjectileOf(w, 0)
-		if !ok || p.ActionTarget != 40 || p.ActionX != tc.aimX || p.ActionY != tc.aimY || p.Picture != 13 {
-			t.Fatalf("second=%v record %+v, want picture 13 keyed 40 aimed at %d,%d", tc.second, p, tc.aimX, tc.aimY)
+		if !ok || p.ActionTarget != tc.key || p.ActionX != aimX || p.ActionY != aimY || p.Picture != 13 || p.ActionSegments <= 0 {
+			t.Fatalf("second=%v record %+v, want picture 13 keyed %d aimed at %d,%d", tc.second, p, tc.key, aimX, aimY)
 		}
 		d := w.SavedWorldEffectDrivers().Projectiles[0]
-		if !d.TargetStructure || !d.HasTarget || d.Target != 40 {
-			t.Fatalf("driver %+v, want a structure target 40", d)
+		if !d.TargetStructure || !d.HasTarget || d.Target != EntityID(tc.id) {
+			t.Fatalf("driver %+v, want a structure target %d", d, tc.id)
+		}
+		if !tc.second {
+			// The driver row's structure flag survives the World's binary form.
+			var cold World
+			if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil {
+				t.Fatal(err)
+			}
+			if got := cold.SavedWorldEffectDrivers().Projectiles[0]; got != d {
+				t.Fatalf("restored driver %+v, want %+v", got, d)
+			}
+			if got, ok := savedProjectileOf(&cold, 0); !ok || got != p {
+				t.Fatalf("restored shot %+v, want %+v", got, p)
+			}
+			w = &cold
 		}
 		for p.ActionSegments > 0 {
 			Step(w, nil)
 			p, _ = savedProjectileOf(w, 0)
 		}
-		if p.X != tc.aimX || p.Y != tc.aimY {
+		if p.X != aimX || p.Y != aimY {
 			t.Fatalf("second=%v the last segment ends at %d,%d, not on the aim", tc.second, p.X, p.Y)
-		}
-		if tc.second {
-			continue
-		}
-		// The driver row's structure flag survives the World's binary form.
-		var cold World
-		if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil {
-			t.Fatal(err)
-		}
-		if got := cold.SavedWorldEffectDrivers().Projectiles[0]; got != d {
-			t.Fatalf("restored driver %+v, want %+v", got, d)
 		}
 	}
 }

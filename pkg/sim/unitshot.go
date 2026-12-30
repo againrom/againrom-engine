@@ -80,8 +80,12 @@ func (w *World) ReleaseUnitShot(s UnitShot) bool {
 		if to < 0 {
 			return false
 		}
-		key = int32(shooter.AttackTarget)
-		tx, ty = structureTargetPoint(w.structures[to])
+		target := w.structures[to]
+		key = int32(target.ID)
+		if id, ok := w.StructureRuntimeID(target.ID); ok {
+			key = int32(id)
+		}
+		tx, ty = structureTargetPoint(target)
 		driver.TargetStructure = true
 	default:
 		return false

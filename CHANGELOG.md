@@ -65,6 +65,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] The modules page shows eight rows at a time. Click a title to read the full description and any reason for refusal, or use the checkbox to turn the module on or off.
 - [Starter] The mission list now shows only the map that will start and hides missions switched off by a later module.
 - [BASE] When you rejoin a running map, your hero keeps the gold, items and experience earned with another host.
+- [ROM1] You can save while a hero walks into range to cast two scrolls. Both spells still go off in order after loading.
+- [BASE] Loading with an arrow flying at a building or a missing target no longer stops you from raising the dead.
+- [BASE] Shots at some buildings showed no arrow. Now every building gets one.
+- [BASE] Choosing a reply by number in a mission keeps your units selected.
+- [BASE] Holding Ctrl after choosing Move, Defend or Swarm keeps the pointer for that order.
+- [BASE] The Drop Gold buttons show their hints at any window size.
+- [BASE] A mod button on the map shows its full caption on hover at any window scale.
+- [BASE] Clicking the same slot on two different heroes no longer uses an item or takes it off.
 
 ### For map makers and modders
 

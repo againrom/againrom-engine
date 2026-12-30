@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"bytes"
 	"reflect"
 	"testing"
 )
@@ -96,6 +97,52 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 			t.Fatalf("spent %v, mana paid %d", spent, paid)
 		}
 	})
+}
+
+func TestTwoReservedScrollsCastInOrderAfterLoad(t *testing.T) {
+	w := scrollQueueWorld(t, false, 2)
+	w.carried[0][0] = StackItem(scrollItemAt(26, 1), 2)
+	bindOperationsPack(t, w, 0)
+	first, next := CellPoint{X: 14, Y: 6}, CellPoint{X: 14, Y: 9}
+	Step(w, []Command{UseScrollAt(1, 0, first), UseScrollAt(1, 0, next)})
+	casts := w.ScrollCasts()
+	if len(casts) != 2 || casts[0].Started || !casts[1].Queued ||
+		casts[0].Reservation == 0 || casts[1].Reservation == 0 || casts[0].Reservation == casts[1].Reservation {
+		t.Fatalf("waiting scrolls: %+v", casts)
+	}
+	w = reloadOperations(t, w)
+	if !reflect.DeepEqual(w.ScrollCasts(), casts) {
+		t.Fatalf("loaded scrolls: %+v", w.ScrollCasts())
+	}
+	raw, section := mustMarshal(t, w), w.appendSavedObjects(nil)
+	at := bytes.Index(raw, section)
+	if at < 0 || len(w.savedObjects.BookRoots) != 0 {
+		t.Fatal("expected the two reservations at the end of the object section")
+	}
+	for _, crossed := range []bool{false, true} {
+		bad := bytes.Clone(raw)
+		end := at + len(section) - savedObjectsSpanLen
+		left, right := bad[end-24:end-12], bad[end-12:end]
+		if crossed {
+			copy(left, right)
+		}
+		copy(right, raw[end-24:end-12])
+		var rejected World
+		if rejected.UnmarshalBinary(bad) == nil {
+			t.Fatalf("accepted invalid reservations, crossed=%v", crossed)
+		}
+	}
+	var seen []CellPoint
+	for n := 0; n < 400 && len(w.scrollCasts) > 0; n++ {
+		Step(w, nil)
+		at := CellPoint{X: w.entities[0].X, Y: w.entities[0].Y}
+		if (at == first || at == next) && (len(seen) == 0 || seen[len(seen)-1] != at) {
+			seen = append(seen, at)
+		}
+	}
+	if !reflect.DeepEqual(seen, []CellPoint{first, next}) || teleportStack(w) != 0 || len(w.scrollCasts) != 0 {
+		t.Fatalf("relocations %v, pack %+v, casts %+v", seen, w.carried[0], w.scrollCasts)
+	}
 }
 
 // Two scrolls read before the first cast starts: the second game casts once,

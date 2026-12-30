@@ -36,8 +36,20 @@ func rowCentre(v *Viewer, i int) image.Point {
 
 func TestReplyKeyChoosesThatReply(t *testing.T) {
 	a, seam := replyApp(t, replyTexts(3))
+	v := seam.v
+	v.SetEntities(atEntities())
+	v.sel, v.groups[2] = selection{atLoID}, selection{atHiID}
 	if err := a.HeadlessKey("2"); err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(v.sel, selection{atLoID}) {
+		t.Errorf("reply 2 changed selection to %v", v.sel)
+	}
+	if err := a.HeadlessKey("2"); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(v.sel, selection{atHiID}) {
+		t.Errorf("group 2 after the talk selected %v", v.sel)
 	}
 	if want := []NoticeAction{NoticeReply2}; !reflect.DeepEqual(seam.actions, want) {
 		t.Errorf("actions = %v, want %v", seam.actions, want)

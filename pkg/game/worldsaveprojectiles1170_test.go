@@ -9,6 +9,32 @@ import (
 )
 
 func TestWorld1170ProjectileConstructorAndRetirement(t *testing.T) {
+	t.Run("structure target keys", func(t *testing.T) {
+		doc, w, buildings := structureProjectionFixture(t)
+		target := buildings[4]
+		d := sim.SavedProjectileDriver{ID: 7, HasTarget: true, TargetStructure: true, Target: sim.EntityID(target.ID), Phases: 1}
+		state := &SnapshotSAVDocument{Document: &doc, WorldEffects: &SnapshotSAVWorldEffects{Projectiles: true, ProjectileIDs: []uint16{d.ID}}}
+		for _, tc := range []struct {
+			key   int32
+			valid bool
+		}{{int32(target.ID), true}, {int32(target.RuntimeID), true}, {int32(buildings[0].RuntimeID), false}, {int32(buildings[1].ID), false}} {
+			p := sim.SavedProjectile{ID: d.ID, Action: 1, Picture: 3, ActionSegments: 4, ActionTarget: tc.key}
+			store := sim.SavedProjectiles{FreeIndex: 8, IDs: []uint16{d.ID}, Items: []sim.SavedProjectile{p}}
+			if err := w.ImportOriginalProjectiles(store); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.ImportOriginalWorldEffectDrivers(&sim.SavedWorldEffects{Projectiles: []sim.SavedProjectileDriver{d}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := projectSavedProjectiles(&doc, store, store.IDs); err != nil {
+				t.Fatal(err)
+			}
+			if err := validateSavedWorldEffectsWorld(state, w); (err == nil) != tc.valid {
+				t.Errorf("structure %d key %d, want valid=%v, got %v", target.ID, tc.key, tc.valid, err)
+			}
+		}
+	})
+
 	f := worldSpellFixtureFront(t)
 	doc, err := sav.DecodeDocumentData(completeDocumentFixture1115(t, f))
 	if err != nil {

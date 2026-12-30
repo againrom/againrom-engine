@@ -4,7 +4,6 @@ import (
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
@@ -31,8 +30,6 @@ type SnapshotSAVArea struct {
 	ID                      uint32
 	ObjectIndex, ChildIndex archiveIndex
 }
-
-const detachedProjectileTarget = sim.EntityID(math.MaxUint32)
 
 // importOriginalWorldEffects binds the loaded file's world effects and
 // projectiles to the World's drivers. A partial state binds them through the
@@ -302,7 +299,7 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 					continue
 				}
 				if !found {
-					id = detachedProjectileTarget
+					id = sim.DetachedProjectileTarget
 				}
 				d.Target, d.HasTarget = id, true
 				_, materialized := ms.World.Entity(id)
@@ -623,13 +620,17 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		}
 		found := false
 		if d.TargetStructure {
-			// A structure keeps its World id as the key until the writer
-			// gives the leaf the structure's runtime identity.
+			// Accept the building's index or its runtime ID.
 			if structures == nil {
 				structures = world.Structures()
 			}
 			for _, s := range structures {
-				found = found || sim.EntityID(s.ID) == d.Target && int32(s.ID) == target.ActionTarget
+				if sim.EntityID(s.ID) != d.Target {
+					continue
+				}
+				id, ok := world.StructureRuntimeID(s.ID)
+				found = int32(s.ID) == target.ActionTarget || ok && int32(id) == target.ActionTarget
+				break
 			}
 			if !found {
 				return fmt.Errorf("native projectile structure target differs")
