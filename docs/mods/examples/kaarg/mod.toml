@@ -1,0 +1,6 @@
+id = "kaarg"
+title = "Lantern Port"
+version = "1.0"
+author = "Againrom"
+description = "A new name on the map and an inn talk for Iglez."
+applies-to = ["rom2"]

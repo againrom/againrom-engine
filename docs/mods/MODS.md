@@ -182,7 +182,7 @@ the other mod mandatory.
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/story/1901_2000/1941/story.md` |
 | dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/story/1901_2000/1996/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `DIV-4001` |
-| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
+| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row or an inn row | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/story/1601_1700/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/story/1901_2000/1985/story.md` |
 | objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
@@ -3813,14 +3813,16 @@ classes); a new start of the mission gets the translated numbers.
 
 ### What works only in the first game
 
-"Missions in the second game" states how a mission row works there. These do
-not work in the second game:
+In the second game, use these forms instead.
 
-- `[[town]]` and `[[tavern]]` tables refuse launch. An `[[inn]]` row adds a
-  talk to an inn and hands a mission out; it takes no `mission` key.
+- To change a town, keep its ID and edit its map text. Only the first game
+  can add or remove a town, move it or replace its picture or rooms.
+- Use `[[inn]]` in place of `[[tavern]]`. Give the mission number as
+  `topic` with `kind = 3`. Leave out `mission`, `order`, `lasts` and `once`.
+  Only the first game takes shop and school jobs or `[[join]]`.
 - `briefing-screen` draws nothing.
-- "Tavern quests" have no second-game form.
-- `party` and `guest` do not choose who plays: the main party does.
+- Leave out guest parties. See "Missions in the second game" for the
+  warning on a replacement and the refusal on other rows.
 
 ### Campaign flow
 
@@ -3970,11 +3972,11 @@ such a place. The rows hold with these differences:
 - `AutoGetMission` opens its target at once, also where the win opens a town.
   The places the game opens itself stay on the map. `-1` leaves the game's
   own places as they are.
-- The main party plays the mission. A row with `after` or of kind `campaign`
-  that has a `party` or `guest` refuses launch.
-- `adjust` can change the main hero, Iglez (`npc22`) and Dina (`npc23`).
-- A `replace` row with a `party` or `guest` opens as an added mission does:
-  the main party plays it, its `gold` is not used, and `-check` says so
+- The main party plays the mission. Omit `party` and `guest`, or write
+  `party = "main"`. A guest party on a row with `after` or of kind
+  `campaign` stops launch. See Character adjustments for `adjust`.
+- On a `replace` row the main party still plays. The game ignores a guest
+  party and its `gold`, and `-check` reports the change
   (`DIV-7212`).
 - `map-point` takes the `{ point, rect }` form, or `{ record = true }` for a
   mission the map already holds. Without it the mission stands beside the
@@ -3982,10 +3984,10 @@ such a place. The rows hold with these differences:
   point each.
 - The map card shows the row's `title` and `briefing`. A `title.txt` and
   `briefmap.txt` in the row's `texts` folder serve while the row has no key.
-- An `[[inn]]` row of kind 3 whose `topic` is an added campaign row hands that
-  mission out, as a tavern row does in the first game. The town text must hold
-  its talk.
-- `Payment` is paid at the first win.
+- A kind 3 `[[inn]]` row hands out the added campaign mission numbered
+  by `topic`. Give it a `talk` dialogue or supply its town text section.
+- A mod dialogue quotes the mission's `Payment`. The first win pays it
+  once, including after loading a town save. A repeat win pays nothing.
 - A win that ends the campaign opens no mission.
 
 A mission a mod added may be abandoned as any other. While one stands on the
@@ -4376,10 +4378,9 @@ gear, `hero = true` and the rows below). The older `guest = 22`, with
 MCP tools no longer write it, and a row of it that is not edited stays as
 written.
 
-A party member names a character of the one character catalog: `npc<n>` is
-record `n` of the install's `npc.reg`, and any other key is a `[[character]]`
-a mod adds in `data/characters.toml`. The first member leads the party. Every
-member uses the same party builder as a town companion (DIV-4002).
+In the first game a guest party can name record `n` of `npc.reg` as `npc<n>`
+or a mod's `[[character]]` by its key in `data/characters.toml`. The first
+member leads. Each member uses the town companion builder (DIV-4002).
 
 Every installed catalog record can be named, including `npc1`, `npc31` and
 `npc100`. A record without `DataBinID` has no installed party template. It
@@ -4491,6 +4492,21 @@ key  = "sellsword"
 row  = "NPC06"
 name = "character.sellsword"
 ```
+
+### Campaign companions in the second game
+
+An `[[inn]]` talk can wait for Iglez or Dina. The English game shows
+Iglez as Igles. This talk appears while he is in the party.
+
+```toml
+when = [{ companion = "npc22", in = "party" }]
+```
+
+Use `in = "met"` to check the registry of met characters instead.
+See Character adjustments for the companion keys. A hire gets no key
+from joining. Conditions do not recruit anyone. The campaign sets the
+joins, so omit `[[join]]`. The inn seat takes a number such as `npc = 22`.
+For `speaker`, use a mod speaker number. See [Lantern Port](examples/kaarg/).
 
 ### Joining at a tavern
 
@@ -4635,12 +4651,8 @@ earn experience gains none.
 The load check refuses a character or an item the game does not hold.
 In the second game the only original characters `adjust` can name are the
 main hero (`hero = true`), Iglez (`npc22`) and Dina (`npc23`). The two
-companion keys come from the campaign, outside `npc.reg`.
-
-The map sets a placed character's health and mana even if he was met before.
-Each full pool stays full at his own maximum after the adjustment.
-A lower value stays as placed, capped at his maximum. The prisoner in
-mission 100 lies at zero health until raised, wearing the adjusted gear.
+companion keys come from the campaign even when `npc.reg` has no numbered
+records. A matching record keeps its key.
 
 The map sets a placed character's health and mana even if he was met before.
 Each full pool stays full at his own maximum after the adjustment.
@@ -5540,13 +5552,26 @@ editable row has a label and a (?) help line in the editor's language.
 
 The mod window's Towns page writes `data/towns.toml`.
 
-`data/towns.toml` holds `[[town]]` tables. Each is a layer record over the
-first game's town catalog, keyed by `id`, in the catalog's entry format
-(`docs/story/1401_1500/1485/story.md`). The install's catalog is layer 0; each mod's file is
-applied in load order. A table adds a town when no earlier layer holds its
-`id`, changes only the fields it names when one does, or switches the town
-off with `off = true`. The second game's catalog takes no `[[town]]` or
-`[[tavern]]` layer; its inn rows take one (see "Inn rows").
+Both games read `[[town]]` by `id` in load order. Each mod changes the
+fields it names. Two mods that set the same field of one town need
+`load-after` or `requires`.
+
+In the second game use 1 (`plagat`), 2 (`kaarg`) or 3 (`druids`). The
+Towns page edits the world map name and description in both languages.
+Use `name`, `name-key`, `brief` and `brief-key` as below. The map uses the
+install's text for each missing value. It shows a description only with
+a name. Town 1 has no stock text. No town changes its square heading.
+The new name appears in the map text, while the painted lettering stays the same.
+
+Keep the original `key`, `hooks = "destinations"`, `offers = "scenario-bank"`
+and `off = false` or leave them out. Other fields are refused. Remove
+the table to undo a change. Use `off = true` on an `[[inn]]` row to
+remove a talk. The save keeps the mod mark. The map reads the text anew.
+
+With `applies-to = ["rom1", "rom2"]`, a table with `id = 1` and `name`
+renames the first game's home and the second game's first destination.
+The first game also takes new towns and can switch off a town other
+than the starting town. Its full field list follows.
 
 | key | value |
 |---|---|
@@ -5814,9 +5839,9 @@ to four on a page) with these keys in place of a map's `do`, `once` and
   is in the campaign at once, so a SAVE made in the tavern holds it.
   In both games the reply gives nothing if an earlier reply in the same talk
   made a global or companion condition of the row false.
-- A companion who joins at the talk joins at the `take` reply too, in both
-  games; after any other reply he waits. In a talk with no `take` reply he
-  joins as in a talk without replies.
+- A companion due to join at the end of a talk joins at its `take` reply
+  if it has one. This includes Iglez at NPC 22, topic 30. A reply cannot
+  delay a join on entering the inn or leaving a mission.
 - `set = [ ... ]` changes globals of the mod, in order: `{ global = 1,
   value = 9 }` sets the value, `{ global = 1, add = 1 }` adds to it. The
   missions, the offer rows and the replies read them (see "Global
@@ -6022,7 +6047,8 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
 | `town` | the town whose inn shows the row; 0 or absent shows it in every town |
 | `stages` | the stages the row shows at, each from 1. Omit for every stage. A job gets a warning if none allows a visit to that inn |
-| `from` | first stage at which the row shows, inclusive. Replaces `stages`. A mission talk closes after its own win |
+| `from` | first stage at which the row shows, inclusive. Replaces `stages`. A mission talk with this floor closes after its own win |
+| `when` | conditions including `{ companion = "npc22", in = "party" }` or `in = "met"`. See Campaign companions in the second game |
 | `won` | missions that must all be won before the row shows, also after a town save and load |
 | `after` | from 1, the row shows only at a stage above it |
 | `zero` | bank slots (0 to 1023) that must hold 0 |
@@ -6036,9 +6062,9 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 In the editor, the Towns page edits inn rows (character, town, stage, conditions, talk dialogue, speaker) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
 Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
-A list a table sets replaces the row's list. The talk speaks the section
-`npc<npc>talk<topic>` of the install's town text, `main/text/town.txt`, as a
-row of layer 0 does. A merged row is refused at launch, naming the mod, the
+A list a table sets replaces the row's list. Without `talk` the row uses
+section `npc<npc>talk<topic>` of `main/text/town.txt`.
+A merged row is refused at launch, naming the mod, the
 file, the line and the row, when its kind is not 0 or 3, its town is not a
 town of the catalog, a stage is not positive or a slot is outside the bank.
 A row a mod adds or changes is also refused, as a tavern row is, when:
@@ -6046,7 +6072,7 @@ A row a mod adds or changes is also refused, as a tavern row is, when:
 - its kind is 3 and `topic` is neither a mission record of the world map nor a
   mission a mod adds;
 - its NPC record is not in the install's NPC table;
-- its talk section is in neither the install's town text nor a town text a
+- it has no `talk` and its section is in neither the install's town text nor a town text a
   loaded mod carries (`files/<language>/main/text/town.txt`, see "Install
   files"). The English and the Russian town texts do not hold the same
   sections: `npc520talk7` and `npc2006talk110` are in the English text
@@ -6672,9 +6698,9 @@ The first game's dump contains these files.
 | file | what it holds |
 |---|---|
 | `mod.toml` | the manifest: `id` (the folder's name), a title, version `1.0.0`, `applies-to` naming the install it was taken from; no `entry` key is written |
-| `data/towns.toml` | every town of the install as a `[[town]]` table with every key of the Towns section: `id`, `key`, `description`, `hooks`, `offers`, `map-point`, `name`, `opens-after`, `missions`, `cite`, and `off = false`; on the first game, then every tavern row of the scenario as a `[[tavern]]` table: `town`, `chapter`, `npc`, `mission` and `off = false` |
+| `data/towns.toml` | In the first game, full `[[town]]` tables followed by the scenario's `[[tavern]]` rows. In the second game, three `[[town]]` tables with `id` and `key`. |
 
-Values are the game's own. `description` names the installed description
+In the first game, `description` names the installed description
 (`rom1`) and `map-point` the world-map object (`{ object = 1 }`); no picture
 or text is copied out of the install. `name` is the title the world map
 draws for the town, written in UTF-8, so the Russian game's dump holds it in
@@ -6690,19 +6716,14 @@ To make a mod from the dump:
    delete the others: each key a table names counts as set by your mod, and
    two mods that set one key of one town need `load-after` or `requires`.
    Keep a `[[tavern]]` table you change with `town`, `chapter` and `npc`.
-3. Change the values, and add tables for new towns as the Towns section
-   shows.
+3. Change the values. Only the first game accepts additional towns.
 4. Run `againrom.exe -check -mods <name> -mods-dir <folder holding it>`; a
    refusal names the file and the line.
 
-The second game reads no towns layer of `[[town]]` tables. Its dump still
-lists its three towns in `data/towns.toml`, as comment lines for reading, and
-says so in the file and in the printed lines; the dump loads as a mod that
-changes nothing. A second-game
-town has no `name` key: the second game draws no name from its catalog. The
-dump writes no `[[inn]]` table; a second-game mod that changes an inn row
-writes its own `data/towns.toml` holding only `[[inn]]` tables (see "Inn
-rows"); the held file loads without a script.
+The second game's dump loads unchanged. Add `name` or `name-key` and
+`brief` or `brief-key` to an existing town to change its world map text.
+Add any `[[inn]]` rows to the same file. The dump includes no talks.
+[Lantern Port](examples/kaarg/) shows both edits without a script.
 
 The dump refuses, writes nothing and names the reason when the folder:
 

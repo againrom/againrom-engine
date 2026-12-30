@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] An added mission now pays the promised gold on the first win, including after a load.
 - [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.
 - [BASE] Ctrl-click the ground in either game or an enemy unit in the second game to move and fight along the way. Press A first to attack one target.
 - [BASE] After you load a game, the shop now shows new goods on your next return to town and after your next rest. They used to repeat after every load of the same save.
@@ -85,6 +86,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] Mods may rename and describe the towns on the world map, and an inn talk may depend on whether you have met Iglez or Dina or have them in your party (example kaarg).
 - [BASE] A mod can let a walking mage stop, heal or strengthen his own and go on to the same destination (example march); the modding guide has one table of all events.
 - [BASE] Mission adjustments can grant skill experience and set a minimum such as `">=45"`. In ROM2 they also work for Iglez and Dina.
 - [BASE] Adding `"+N"` to a skill now respects the mod's skill limit above 100 and leaves higher skills alone.

@@ -1166,6 +1166,7 @@ pkg/game.TestReleaseSecondTownInnHireSaveAndFire
 pkg/game.TestReleaseSecondTownInnHireRejectsKindTwo
 pkg/game.TestReleaseSecondKaargTalkJoinsIglez
 pkg/game.TestReleaseSecondKaargIglezKeepsThroughTownSave touched
+pkg/game.TestReleaseSecondKaargMod
 pkg/game.TestReleaseSecondKaargShopPaneStepsToIglez
 pkg/game.TestReleaseSecondMissionThirtyStartsWithIglez touched
 pkg/game.TestReleaseSecondMissionThirtyWithoutTheTalk

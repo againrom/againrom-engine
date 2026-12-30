@@ -144,7 +144,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 	}
 	c.Towns = book
 	f.Campaign = resolved(c, scenario)
-	f.Town = NewTown(c)
+	f.Town = NewTown(c.townData(f.campaign().continuations.bank))
 	f.bindAudience()
 	return list, nil
 }
@@ -160,10 +160,8 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	if base == nil {
 		return nil, nil, first.Errorf("this base has no town catalog to layer")
 	}
-	if !townCatalogTakesLayer(base.catalog) {
-		if len(d.Records) > 0 {
-			return nil, nil, first.Errorf("town layers apply to the first game's catalog; catalog %s takes [[%s]] offer rows only", base.catalog.Catalog, base.catalog.OfferTable)
-		}
+	chapters := townCatalogTakesLayer(base.catalog)
+	if !chapters && len(d.Records) == 0 {
 		book := *base
 		overrides, err := layerOffers(&book, d, c, in)
 		if err != nil {
@@ -179,13 +177,16 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	pictures := map[string]image.Image{}
 	keys := map[string]int{}
 	for _, r := range d.Records {
-		// A first-game town is a chapter town; the catalog's other hook
-		// set and offer source would add a town that never shows.
+		if !chapters {
+			if err := checkDestinationTown(base.catalog, r); err != nil {
+				return nil, nil, err
+			}
+		}
 		encoded := false
 		for _, field := range r.Fields {
 			at := mod.Source{Mod: r.Mod, File: r.File, Line: field.Line}
 			switch {
-			case field.Name == "key":
+			case chapters && field.Name == "key":
 				key := r.Entry.Key
 				original, shipped := base.catalog.Town(r.Entry.ID)
 				if !mod.ValidTownKey(key) || shipped && original.Key != key || !shipped && shippedTownKey(key) {
@@ -195,9 +196,9 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 					return nil, nil, at.Errorf("town key %q already belongs to town %d", key, id)
 				}
 				keys[key] = r.Entry.ID
-			case field.Name == "hooks" && r.Entry.Hooks != townHooksChapters:
+			case chapters && field.Name == "hooks" && r.Entry.Hooks != townHooksChapters:
 				return nil, nil, at.Errorf("town %d takes hooks %q; a first-game town takes hooks = %q", r.Entry.ID, r.Entry.Hooks, townHooksChapters)
-			case field.Name == "offers" && r.Entry.Offers != townOffersChapterKeys:
+			case chapters && field.Name == "offers" && r.Entry.Offers != townOffersChapterKeys:
 				return nil, nil, at.Errorf("town %d takes offers %q; a first-game town takes offers = %q", r.Entry.ID, r.Entry.Offers, townOffersChapterKeys)
 			case (field.Name == "name" || field.Name == "name-key") && !encoded && r.Entry.Name != "":
 				shown, err := encode(r.Entry.Name)
@@ -317,33 +318,72 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	return book, overrides, nil
 }
 
-// townCatalogTakesLayer reports whether a mod's towns layer applies over c:
-// only a catalog of chapter towns, the first game's, takes one.
+func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
+	bad := func(key, reason string, args ...any) error {
+		src := r.Source
+		src.Line = r.LineOf(key)
+		return src.Errorf("town %d: %s %s", r.Entry.ID, key, fmt.Sprintf(reason, args...))
+	}
+	base, ok := c.Town(r.Entry.ID)
+	if !ok {
+		return bad("id", "must name an existing town. Use one of %v.", c.IDs())
+	}
+	for _, f := range r.Fields {
+		switch f.Name {
+		case "name", "name-key", "brief", "brief-key":
+		case "key":
+			if r.Entry.Key != base.Key {
+				return bad(f.Name, "cannot change. Omit it or use %q.", base.Key)
+			}
+		case "hooks":
+			if r.Entry.Hooks != base.Hooks {
+				return bad(f.Name, "cannot change. Omit it or use %q.", base.Hooks)
+			}
+		case "offers":
+			if r.Entry.Offers != base.Offers {
+				return bad(f.Name, "cannot change. Omit it and write conversations in [[inn]].")
+			}
+		case mod.OffField:
+			if r.Off {
+				return bad(f.Name, "cannot remove a destination. Remove the patch to restore the town. Use off on [[inn]] to remove a talk.")
+			}
+		case "opens-after":
+			return bad(f.Name, "cannot open a destination. Use stages or won on [[inn]] to gate a talk.")
+		case "missions":
+			return bad(f.Name, "cannot assign jobs. Use [[inn]] with town, npc, kind = 3 and topic.")
+		default:
+			return bad(f.Name, "is not supported for a town of the second game. Omit it and use name or brief for map text.")
+		}
+	}
+	return nil
+}
+
+// Only chapter towns take a full layer and scenario offers.
 func townCatalogTakesLayer(c *town.Catalog) bool {
 	return !slices.ContainsFunc(c.Towns, func(e town.Entry) bool { return e.Offers != townOffersChapterKeys })
 }
 
-// baseTownLayer is layer 0 of the town catalog as the towns file a mod
-// carries: the install's catalog, every town with every key. A first-game
-// town with no name of its own is drawn with the install's home title, so
-// its name is that title as UTF-8 that encodes back to the same bytes; a
-// title that does not is left out with a note. The second game's catalog
-// takes no layer: its towns are comments.
+// The dump lists fixed destinations by identity and chapter towns in full.
 func (f *FrontEnd) baseTownLayer(baseID string) (baseDumpLayer, error) {
 	book := townBookOf(f.Base().Profile)
 	if book == nil {
 		return baseDumpLayer{}, fmt.Errorf("%s has no town catalog", baseID)
 	}
-	layer := baseDumpLayer{file: mod.TownsFile, read: townCatalogTakesLayer(book.catalog)}
-	head := []string{fmt.Sprintf("Layer 0 of the town catalog of %s: every town with every key, at its value.", baseID)}
-	if layer.read {
-		head = append(head, "Keep the [[town]] tables you change and, in each, id and the keys you change.")
+	layer := baseDumpLayer{file: mod.TownsFile, read: true}
+	if !townCatalogTakesLayer(book.catalog) {
+		var d mod.TownData
+		for _, e := range book.catalog.Towns {
+			d.Records = append(d.Records, mod.TownRecord{Entry: e, Fields: []mod.PatchField{{Name: "key"}}})
+		}
+		head := []byte("# Keep the towns you change. Add name or name-key and brief or brief-key.\n")
+		data, err := mod.WriteTownData(head, mod.TownData{}, d)
+		layer.data = data
+		return layer, err
 	}
+	head := []string{fmt.Sprintf("Layer 0 of the town catalog of %s: every town with every key, at its value.", baseID),
+		"Keep the [[town]] tables you change and, in each, id and the keys you change."}
 	entries := slices.Clone(book.catalog.Towns)
-	if !layer.read {
-		layer.note = mod.TownsFile + ": the second game reads no towns layer; its towns stand below as comments, for reading"
-		head = append(head, layer.note+".")
-	} else if name, ok := decodeSaveLabel(f.Words.WorldHomeTitle, f.textSelector()); ok && strings.TrimSpace(name) != "" {
+	if name, ok := decodeSaveLabel(f.Words.WorldHomeTitle, f.textSelector()); ok && strings.TrimSpace(name) != "" {
 		for i := range entries {
 			if entries[i].Name == "" {
 				entries[i].Name = name
@@ -354,18 +394,10 @@ func (f *FrontEnd) baseTownLayer(baseID string) (baseDumpLayer, error) {
 		head = append(head, layer.note+".")
 	}
 	var rows []town.OfferRow
-	if c := f.Campaign.Value(); layer.read && f.Campaign.Err() == nil {
+	if c := f.Campaign.Value(); f.Campaign.Err() == nil {
 		rows = scenarioTavern(c, book.chapterTowns())
 		head = append(head, "Each [[tavern]] table is a tavern row of the scenario; keep town, chapter and npc of a row you change.",
 			"Each [[shop]] and [[school]] table is a mission the building hands out; keep town, chapter and mission.")
-	}
-	if !layer.read {
-		tables, err := mod.WriteTowns(nil, entries)
-		if err != nil {
-			return baseDumpLayer{}, err
-		}
-		head = append(append(head, ""), strings.Split(strings.TrimSuffix(string(tables), "\n"), "\n")...)
-		entries = nil
 	}
 	data, err := mod.WriteTowns(head, entries, rows...)
 	if err != nil {

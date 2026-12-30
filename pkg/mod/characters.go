@@ -171,7 +171,7 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			switch {
 			case err != nil:
 			case installCharacterKey.MatchString(r.Key):
-				err = bad(p.line, "chr.keyisaninstall", "key %q is an install character's (npc.reg); a mod's character takes a key of its own", r.Key)
+				err = bad(p.line, "chr.keyisaninstall", "key %q is reserved for install characters; give the mod character a different key", r.Key)
 			case r.Key == PartyMain || r.Key == PartyHero:
 				err = bad(p.line, "chr.keyisaword", "key %q is a word of a mission's party; a mod's character takes a key of its own", r.Key)
 			case !itemKeyPattern.MatchString(r.Key):

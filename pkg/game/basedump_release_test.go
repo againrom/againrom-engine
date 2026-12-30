@@ -290,9 +290,6 @@ func TestReleaseBaseDumpAsAModChangesNothing(t *testing.T) {
 	}
 }
 
-// The second game's base dump lists its three towns, says in its report and
-// its towns file that the second game reads no towns layer, and loads as a
-// mod that layers nothing.
 func TestReleaseSecondTownBaseDumpListsItsThreeTowns(t *testing.T) {
 	f := secondGameFront(t)
 	mods := t.TempDir()
@@ -300,25 +297,20 @@ func TestReleaseSecondTownBaseDumpListsItsThreeTowns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Notes) != 1 || !strings.Contains(report.Notes[0], "the second game reads no towns layer") {
+	if len(report.Notes) != 0 {
 		t.Fatalf("notes %q", report.Notes)
 	}
 	towns, err := os.ReadFile(filepath.Join(mods, "base-dump", filepath.FromSlash(mod.TownsFile)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []string
-	for _, line := range strings.Split(string(towns), "\n") {
-		if id, ok := strings.CutPrefix(line, "# id"); ok {
-			ids = append(ids, strings.TrimSpace(strings.TrimLeft(id, " =")))
-		}
-	}
-	if !slices.Equal(ids, []string{"1", "2", "3"}) || !strings.Contains(string(towns), "# "+report.Notes[0]) {
-		t.Fatalf("towns %v:\n%s", ids, towns)
-	}
 	res := runTownModsFor(t, report.Base, mods, "base-dump")
-	if !res.Towns.Empty() {
-		t.Fatalf("the second game's dump layers %d towns", len(res.Towns.Records))
+	var ids []int
+	for _, r := range res.Towns.Records {
+		ids = append(ids, r.Entry.ID)
+	}
+	if !slices.Equal(ids, []int{1, 2, 3}) || len(res.Towns.Offers) != 0 {
+		t.Fatalf("towns %v:\n%s", ids, towns)
 	}
 	if _, err := f.SetModTowns(res.Towns); err != nil {
 		t.Fatalf("the second game refuses its own dump: %v", err)

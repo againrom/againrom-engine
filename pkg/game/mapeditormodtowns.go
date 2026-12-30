@@ -56,10 +56,10 @@ func townValues(book *townBook, d *editorModDocument, id int) (base, merged town
 
 // townIDs are the game's towns and the mod's own, in order.
 func townIDs(book *townBook, d *editorModDocument) []int {
-	if !townCatalogTakesLayer(book.catalog) {
-		return nil
-	}
 	ids := book.catalog.IDs()
+	if !townCatalogTakesLayer(book.catalog) {
+		return ids
+	}
 	for _, r := range d.TownRecords {
 		if !slices.Contains(ids, r.Entry.ID) {
 			ids = append(ids, r.Entry.ID)
@@ -253,10 +253,7 @@ func townsOfferName(k town.OfferKey) string { return offerRowOf(k.Table).Name(k)
 // townsListed are the towns the Towns page lists: the game's and the mod's,
 // then any town only an offer names.
 func (s *mapInspectionEdits) townsListed(book *townBook, d *editorModDocument, shown, off []town.OfferRow) []int {
-	ids := book.catalog.IDs()
-	if townCatalogTakesLayer(book.catalog) {
-		ids = townIDs(book, d)
-	}
+	ids := townIDs(book, d)
 	for _, r := range append(slices.Clone(shown), off...) {
 		if !slices.Contains(ids, r.Town) {
 			ids = append(ids, r.Town)
@@ -375,17 +372,7 @@ func (s *mapInspectionEdits) offerTowns(table town.OfferTable, r town.OfferRow) 
 			_, dflt, _, _ := townValues(book, d, mod.TavernTownDefault)
 			choices = append(choices, x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), x.townShown(dflt))))
 		}
-		ids := townIDs(book, d)
-		if ids == nil {
-			// A catalog that takes no layer (the second game's) still lists its towns.
-			ids = book.catalog.IDs()
-			for _, rec := range d.TownRecords {
-				if !slices.Contains(ids, rec.Entry.ID) {
-					ids = append(ids, rec.Entry.ID)
-				}
-			}
-		}
-		for _, id := range ids {
+		for _, id := range townIDs(book, d) {
 			_, entry, _, _ := townValues(book, d, id)
 			choices = append(choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
 		}
@@ -598,7 +585,10 @@ var townsRows = pageRows{files: heldFiles(), arrange: townsArranged,
 			}
 			return at.s.addOffer(at.k.w, npc, 0)
 		}},
-		{key: "addtown", show: func(at *pageAt) shown { return at.only(at.s.townsBook() != nil, func() shown { return at.typed("") }) }, set: addTown},
+		{key: "addtown", show: func(at *pageAt) shown {
+			book := at.s.townsBook()
+			return at.only(book != nil && townCatalogTakesLayer(book.catalog), func() shown { return at.typed("") })
+		}, set: addTown},
 	}}, townRecords}}
 
 func init() {
@@ -900,7 +890,8 @@ func townFieldRows() []fieldRow[townRow] {
 	}}})
 	for i := range part {
 		part[i].when = layer
-		if part[i].key == "key" {
+		switch part[i].key {
+		case "key", "name", "name.", "brief.", "reset":
 			part[i].when = func(r *townRow) bool { return r.game || r.layer }
 		}
 		if set := part[i].set; set != nil {
@@ -1389,7 +1380,7 @@ const maxTownBrief = 400
 // as any town's.
 func addTown(at *pageAt) error {
 	name, book := at.value, at.s.townsBook()
-	if book == nil {
+	if book == nil || !townCatalogTakesLayer(book.catalog) {
 		return at.gone
 	}
 	if name == "" {

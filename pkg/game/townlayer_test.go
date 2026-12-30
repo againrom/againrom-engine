@@ -420,7 +420,7 @@ func TestTwoModsOnOneTown(t *testing.T) {
 // Every refusal of a merged catalog names the mod, the file and the line:
 // a mission two towns list, an opening mission the campaign does not hold,
 // a map point off the map, a description that is not shipped and art the
-// mod does not carry. The second game's catalog takes no layer.
+// mod does not carry.
 func TestTownLayerRefusals(t *testing.T) {
 	for _, c := range []struct{ towns, want string }{
 		{"[[town]]\nid = 2\nkey = \"plagat\"\n", "town 2 cannot take key"},
@@ -452,8 +452,8 @@ func TestTownLayerRefusals(t *testing.T) {
 		t.Fatalf("missing art: %v", err)
 	}
 	res := runTownMods(t, eastTownMods(t), "east-town")
-	if _, _, err := layerTownBook(townBooks["rom2"], res.Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "first game's catalog") {
-		t.Fatalf("the second game's catalog took a layer: %v", err)
+	if _, _, err := layerTownBook(townBooks["rom2"], res.Towns, Campaign{}, nil, func(s string) (string, error) { return s, nil }, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "data/towns.toml:11: town 2: description") {
+		t.Fatalf("destination description: %v", err)
 	}
 	res.Towns.Records[1].Entry.Key = "east"
 	for _, word := range []string{"plagat", "kaarg", "druids", "east", "missing"} {

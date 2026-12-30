@@ -92,6 +92,23 @@ func init() {
 // recordProfile is the row's part of the campaign record.
 func (c *campaignService) recordProfile() campaignRecordProfile { return c.record }
 
+// A scenario bank owns progression. Its map numbers are not town chapters.
+func (camp Campaign) townData(bank bool) Campaign {
+	if !bank {
+		return camp
+	}
+	out := Campaign{Towns: camp.Towns}
+	for n, ch := range camp.Chapters {
+		if ch.Payment != 0 {
+			if out.Chapters == nil {
+				out.Chapters = make(map[int]Chapter)
+			}
+			out.Chapters[n] = Chapter{Mission: n, Payment: ch.Payment}
+		}
+	}
+	return out
+}
+
 // ownsGame refuses a save whose engine record names a game other than this
 // campaign's.
 func (c *campaignService) ownsGame(g base.Game) error {

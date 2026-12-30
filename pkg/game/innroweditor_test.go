@@ -72,6 +72,7 @@ func TestInnConditionsThroughTownSave(t *testing.T) {
 func innEditor(t *testing.T, dir string) *mapInspectionEdits {
 	t.Helper()
 	x := contextInspector(t)
+	x.font = alphabetFont()
 	for _, name := range base.RequiredArchives() {
 		path := filepath.Join(x.archives.Root, name)
 		if _, err := os.Stat(path); os.IsNotExist(err) {
@@ -111,6 +112,8 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 	if got := townsField(t, s, prefix+"talk.en").TextValue; got != "Old words." {
 		t.Fatal(got)
 	}
+	setTowns(t, s, "town.2.name.en", "Harbor")
+	setTowns(t, s, "town.2.brief.en", "A quiet port.")
 	setTowns(t, s, prefix+"talk.en", "The new words.")
 	setTowns(t, s, prefix+"drop", "")
 	setTowns(t, s, "add", "4321")
@@ -121,6 +124,9 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := innEditor(t, dir)
+	if name, brief := townsField(t, again, "town.2.name.en").TextValue, townsField(t, again, "town.2.brief.en").TextValue; name != "Harbor" || brief != "A quiet port." {
+		t.Fatalf("reopened town 2: %q, %q", name, brief)
+	}
 	if got := townsField(t, again, newKey+"talk.en").TextValue; got != "Added words." {
 		t.Fatal(got)
 	}

@@ -5361,7 +5361,7 @@
 "editor.mod.why.bod.heroesmustbeboth" = "heroes и heroes_l должны быть оба картинками PNG или оба листами %s"
 "editor.mod.why.bod.classonlyfor256" = "class только для тела %s; тело PNG задает раскладку через frame, origin, directions и действия"
 "editor.mod.why.bod.pngkeyonlyforpng" = "%s только для тела PNG; тело %s задает раскладку через class"
-"editor.mod.why.chr.keyisaninstall" = "ключ %q принадлежит персонажу установки (npc.reg); персонаж мода берет собственный ключ"
+"editor.mod.why.chr.keyisaninstall" = "Игра оставляет ключ %q за своими персонажами. Дайте персонажу мода другой ключ."
 "editor.mod.why.chr.keyisaword" = "ключ %q — слово отряда миссии; персонаж мода берет собственный ключ"
 "editor.mod.why.chr.keymustbeto" = "ключ %q должен состоять из 1–32 знаков a-z, 0-9 и «_», первая буква"
 "editor.mod.why.chr.facemustbean" = "face должно быть целым числом"

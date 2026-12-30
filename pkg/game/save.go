@@ -404,6 +404,7 @@ func snapshotWorldSelectedOnce(t *townScreen, s *Snapshot) {
 // own represented fields; legacy inputs recover native identity from history.
 // A town record the campaign cannot restore is an error.
 func restoreTown(c Campaign, s Snapshot) (*Town, error) {
+	c = c.townData(campaignOf(s.game).continuations.bank)
 	t := NewTown(c)
 	t.second = s.second.restore()
 	restoredCampaign := false

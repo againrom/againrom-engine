@@ -20,6 +20,9 @@ func (f *FrontEnd) setModCompanions(d mod.CompanionData) ([]mod.Override, error)
 		bad := func(format string, args ...any) error {
 			return itemFileError(j.Mod, j.File, j.Line, format, args...)
 		}
+		if bankMissions(tableCampaign(f.Table)) > 0 {
+			return nil, bad("[[join]]: this campaign fixes when companions join; use [[inn]] with a companion condition to change a talk")
+		}
 		ch, ok := c.Chapters[j.Chapter]
 		if !ok {
 			return nil, bad("chapter %d is not a chapter of this install's campaign", j.Chapter)

@@ -235,7 +235,7 @@ var dataKinds = []DataKind{
 
 		Name: "characters", Files: []string{CharactersFile}, Key: "`key` (a character of the catalog); `target` (an edit of a definition row or a family of tier rows)",
 		Class: CatalogData, Layer: LayerMerged,
-		Base:   "the install's npc.reg records, read once, keyed `npc<n>`; `target` edits existing definition rows",
+		Base:   "the install's npc.reg records and campaign companions, keyed `npc<n>`; `target` edits existing definition rows",
 		Shared: "catalog keys: " + mergedShared + "; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after",
 		read:   readCharacters, write: writeCharacters, text: true,
 		order: func(d *Data) (bool, *Precedence) { return d.Characters.Empty(), &d.Characters.Order },
@@ -416,7 +416,7 @@ var dataKinds = []DataKind{
 		Name: "towns", Files: []string{TownsFile}, Key: "`id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`",
 		Class: CatalogData, Layer: LayerMerged, Dump: true,
 		Base:   "the install's town catalog; its tavern rows are the scenario's, its inn rows the catalog's",
-		Shared: mergedShared + "; `off` switches a town, a tavern row or an inn row off",
+		Shared: mergedShared + "; `off` removes an extra chapter town, a tavern row or an inn row",
 		read:   readTowns, text: true, write: writeTownRows,
 		order: func(d *Data) (bool, *Precedence) { return d.Towns.Empty(), &d.Towns.Order },
 		summary: func(d Data) string {

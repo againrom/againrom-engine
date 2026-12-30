@@ -226,10 +226,7 @@ npc   = 2110
 off   = true
 `
 
-// A second-game mod edits an inn talk: it adds a talk, gates a shipped
-// one and switches one off, and the inn's options follow; the first game
-// refuses an [[inn]] table, the second a [[town]] table, and a gate outside
-// the bank is refused at its line.
+// Inn rows can change alongside a town's name.
 func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 	t.Run("a map sets the stage", func(t *testing.T) {
 		f, _, _ := secondModFront(t, 2108)
@@ -313,11 +310,20 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 	if _, _, err := layerTownBook(townBooks["rom2"], goods.Towns, Campaign{}, nil, nil, modTownInstall{NPC: func(npc int) bool { return npc != 0 }}); err != nil {
 		t.Fatalf("the second game's shop goods row: %v", err)
 	}
+	named := t.TempDir()
+	writeInnMod(t, named, "named", "[[town]]\nid = 2\nname = \"East\"\n"+innProbeFixture)
+	f, _, _ := secondModFront(t, 4321)
+	f.Font = resolved(alphabetFont(), nil)
+	if _, err := f.SetModTowns(runTownModsFor(t, "rom2-en", named, "named").Towns); err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := f.townEntry(2); e.Name != "East" {
+		t.Fatalf("town 2 name %q", e.Name)
+	}
 	for _, bad := range []struct{ base, towns, want string }{
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\nzero = [1024]\n", "data/towns.toml:1: inn row topic 40 npc 22: bank slot 1024 is outside the bank"},
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\nkind = 1\n", "kind 1 is neither a talk"},
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\ntown = 9\n", "town 9 is not a town of the catalog"},
-		{"rom2-en", "[[town]]\nid = 2\nname = \"East\"\n", "catalog rom2 takes [[inn]] offer rows only"},
 		{"rom2-en", "[[tavern]]\ntown = 2\nchapter = 30\nnpc = 22\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[tavern]] ones"},
 		{"rom2-en", "[[shop]]\ntown = 2\nchapter = 30\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[shop]] ones"},
 	} {

@@ -1,0 +1,56 @@
+# New town names and companion talks in the second game
+
+## Result
+
+A mod can rename a town and describe it on the world map in two languages.
+An innkeeper can wait for Iglez or Dina before offering a job.
+The first victory pays the gold the player saw in the offer, even after loading a town save.
+
+## Authority
+
+- Owner: towns, taverns and companions in mods of the second game stand on the list of mod work he began.
+- R2-ENGINE-434 gives the map text sections for destinations. Town 1 has no stock text.
+- DIV-4186 places the first join of Iglez at the end of his talk in Kaarg.
+- DIV-5434 covers conditions on inn offers. DIV-7123 covers taking a job in a dialogue.
+- DIV-7126 covers missions added to the second campaign.
+
+## Rules
+
+1. An inn talk can require Iglez or Dina in the party or in the registry of met characters.
+2. A condition controls the talk. The campaign still decides when a companion joins.
+3. An added job quotes its payment in the mod dialogue and pays once on victory, including after a load.
+4. An existing town takes a map name and description. Each missing text keeps its own fallback.
+5. The game refuses a new destination, a change to fixed fields or an undrawable name at its source.
+6. Both games apply a common name to town 1 and require an order for conflicting edits.
+7. The Towns page saves the texts and can still switch off an inn talk.
+8. The base dump gives three reusable town tables. An unmodified game keeps its save bytes.
+9. A bank town keeps mission payments without chapter labels. Its actions leaf survives a cold load unchanged.
+
+## Code
+
+| kind | its one builder | change |
+|---|---|---|
+| inn conditions | `pkg/game/taverncatalog.go` layerOffers | Resolve companion keys from the shared character catalog for party and meeting conditions. |
+| campaign | `pkg/game/campaignservice.go` townData and `pkg/game/town.go` NewTown | Give bank towns the town catalog and mission payments on start and load. |
+| town layer | `pkg/game/townlayer.go` layerTownBook | Check destination fields before the shared merge. |
+| map text | `pkg/game/worldmapstate.go` worldMapRecordText | Read each field from the merged catalog first. |
+| Towns page | `pkg/game/mapeditormodtowns.go` townFieldRows | Expose name and brief on existing towns. |
+| town file | `pkg/mod/towns.go` WriteTownData | Write just the destination IDs and keys in the dump. |
+
+## Proof
+
+| test | rules |
+|---|---|
+| `TestDestinationTownLayers` | 2, 4, 5, 6 |
+| `TestSecondGameModEditsAnInnTalk` | 4, 7 |
+| `TestTownLayerRefusals` | 5 |
+| `TestInnTownsPageEditsTalkAndSwitchesOff` | 7 |
+| `TestBaseDumpOfTheSecondGame` | 8 |
+| `TestReleaseSecondKaargMod` | 1, 2, 3, 4, 8, 9 |
+| `TestReleaseSecondTownBaseDumpListsItsThreeTowns` | 8 |
+
+Release tests at the release: `TestReleaseSecondKaargMod`, `TestReleaseSecondTownBaseDumpListsItsThreeTowns`.
+
+## Open debt
+
+none

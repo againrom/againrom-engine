@@ -1242,7 +1242,7 @@ func (f *FrontEnd) resetSessionForNewGame() {
 	if f == nil {
 		return
 	}
-	f.CampaignSession.clear(f.Campaign.Value())
+	f.CampaignSession.clear(f.Campaign.Value().townData(f.campaign().continuations.bank))
 }
 
 // loadMap turns the picker's row index into a viewer, the tick that advances the

@@ -937,7 +937,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	if currentSession != nil && currentSession.Difficulty != nil {
 		difficulty = *currentSession.Difficulty
 	}
-	restoredTown := NewTown(campaign)
+	restoredTown := NewTown(campaign.townData(currentSession.statesCampaign()))
 	var restoredProgress *campaignProgress
 	var dropped []int
 	projection, ok, err := sf.Campaign()
@@ -964,7 +964,6 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		}
 	}
 	if ok && currentSession.statesCampaign() {
-		restoredTown = NewTown(Campaign{})
 		if projection.Main.Mission != uint32(n) || projection.SelectedMission != uint32(n) {
 			return nil, fmt.Errorf("current second campaign document does not match its mission")
 		}
@@ -980,9 +979,6 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		}
 		restoredProgress = progress
 		restoredTown = newTownFromCampaignProgress(campaign, progress)
-	} else if currentActions != nil && currentActions.Town != nil {
-		// The bank is the campaign, as in the town a new game starts in.
-		restoredTown = NewTown(Campaign{})
 	}
 	if n == 0 {
 		restoredTown.lastMap = sf.Head.MapName

@@ -275,7 +275,7 @@ func (f *FrontEnd) startSecondCampaign() error {
 // does.
 func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	releaseWorldAudio(f.runtimeAudio(), f.endLive())
-	f.CampaignSession.clear(Campaign{})
+	f.CampaignSession.clear(f.Campaign.Value().townData(true))
 	f.fame = begunFame()
 	// The local Player joins here, before any map: he takes the first free
 	// colour number (R2-ENGINE-773) and the New Game's counter as his raw 8

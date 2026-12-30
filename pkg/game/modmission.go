@@ -368,7 +368,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 	f.Table.Mods.Missions = d
 	f.Campaign = resolved(c, nil)
 	if f.Town != nil {
-		f.Town.camp = c
+		f.Town.camp = c.townData(c.BankMissions > 0)
 	}
 	return missionSet{overrides: overrides, listing: unmatched, companions: met, merged: d}, nil
 }

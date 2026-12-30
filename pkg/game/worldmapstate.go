@@ -512,6 +512,20 @@ func (a *worldMapAssets) worldMapRecordText(in *InstallResources, kind string, i
 		}
 		return installText(nil, heldSectionSource.holding([]byte(a.recordText)), TextCode{}).sectionCut(fmt.Sprintf(format, id), t.Trim)
 	}
+	if in != nil && kind == fmt.Sprint(placeTown) {
+		if e, ok := in.Campaign.Value().Towns.entries().Town(id); ok {
+			name, brief := e.Name, e.Brief
+			if name == "" {
+				name = find(t.Name)
+			}
+			if brief == "" {
+				brief = find(t.Description)
+			} else {
+				brief = EncodeModLines(brief, in.textSelector())
+			}
+			return name, brief
+		}
+	}
 	b := worldMapEntryBuilder{assets: a, in: in}
 	if kind != fmt.Sprint(placeMission) || b.missionRow(id) == nil || in.Archives == nil || in.Archives.Containers == nil {
 		return find(t.Name), find(t.Description)

@@ -384,11 +384,19 @@ def word():
 		if err != nil {
 			t.Fatal(dir.Name(), err)
 		}
+		loaded := false
 		for _, base := range []string{"rom1-en", "rom2-ru"} {
+			if !mod.Applies(mods[0].Manifest.AppliesTo, base) {
+				continue
+			}
 			res, err := Load(mods, base, nil, Options{})
 			if err != nil || len(res.PageErrors) > 0 {
 				t.Fatal(dir.Name(), base, err, res.PageErrors)
 			}
+			loaded = true
+		}
+		if !loaded {
+			t.Fatalf("%s admits neither rom1-en nor rom2-ru", dir.Name())
 		}
 	}
 }

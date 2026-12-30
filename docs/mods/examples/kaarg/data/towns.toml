@@ -1,0 +1,10 @@
+[[town]]
+id = 2
+name-key = "port.name"
+brief-key = "port.brief"
+
+[[inn]]
+topic = 39
+npc = 2110
+talk = "lantern"
+when = [{ companion = "npc22", in = "party" }]

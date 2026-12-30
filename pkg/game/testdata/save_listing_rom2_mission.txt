@@ -806,7 +806,6 @@ State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.EntryTown.Kind
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.BookOrder = 1
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.DocumentMission = 10
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.MissionGold = 44
-State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.OfferLabels.Chapter = 10
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.View.Panels.DollOpen = true
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.View.Panels.WornOpen = true
 State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Town.Session.View.PeriodUS = 62000
@@ -2206,7 +2205,6 @@ engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.Fame
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.Game = "rom2"
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.MissionGold = 44
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.OfferLabels.Buildings len = 3
-engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.OfferLabels.Chapter = 10
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.Second.Available len = 1
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.Second.Available[0x0].ID = 10
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Session.Second.Available[0x0].Kind = 1
