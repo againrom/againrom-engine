@@ -113,14 +113,9 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 		return int32(EffectsPrice(int64(b.Price), effects, b.Class, e.Effects, e.Spells, e.Row))
 	}
 	add := func(g EffectDraw) {
-		mask := e.usableBy(g.Effect.Kind)
-		if mask != 3 {
-			for _, held := range effects {
-				if e.usableBy(held.Kind)&mask == 0 {
-					reprice()
-					return
-				}
-			}
+		if !e.Compatible(g.Effect.Kind, effects) {
+			reprice()
+			return
 		}
 		if i := Held(effects, func(x Effect) uint8 { return x.Kind }, g.Effect.Kind, e.Repeat); i >= 0 {
 			effects[i].Operand = g.Effect.Operand
@@ -190,6 +185,56 @@ func (e Enchant) usableBy(kind uint8) int32 {
 	return p[3]
 }
 
+func (e Enchant) InnRow(kind uint8) (EffectRow, bool) {
+	return EffectRowOf(e.Effects, InnTagRules, kind)
+}
+
+func (e Enchant) Compatible(kind uint8, effects []Effect) bool {
+	mask := e.usableBy(kind)
+	if mask != 3 {
+		for _, held := range effects {
+			if e.usableBy(held.Kind)&mask == 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (e Enchant) weights(fighter bool, slot int) func(func(int, int32) bool) {
+	return func(yield func(int, int32) bool) {
+		if e.Effects == nil || slot < 1 || slot > 12 {
+			return
+		}
+		column := slot - 1
+		if !fighter {
+			column += 12
+		}
+		for kind := 1; kind < e.Effects.Len(); kind++ {
+			if p := e.Effects.EntryParams(kind); len(p) > 4+column && !yield(kind, p[4+column]) {
+				return
+			}
+		}
+	}
+}
+
+func (e Enchant) named(kind int) bool {
+	names, _ := e.Effects.(interface{ EntryName(int) string })
+	return names == nil || names.EntryName(kind) != ""
+}
+
+func (e Enchant) Offers(fighter bool, slot int) [256]bool {
+	var offered [256]bool
+	var previous int32
+	for kind, end := range e.weights(fighter, slot) {
+		if kind < len(offered) && end > previous && e.named(kind) {
+			offered[kind] = true
+		}
+		previous = end
+	}
+	return offered
+}
+
 // pick draws an effect kind by the cumulative weights of the slot's column:
 // slot−1, plus 12 for an item no fighter wears. A budget or capacity below 1
 // takes no draw (R2-ENGINE-711).
@@ -197,20 +242,13 @@ func (e Enchant) pick(fighter bool, slot int, budget int64, capacity int32, src 
 	if budget < 1 || capacity < 1 || e.Effects == nil || slot < 1 || slot > 12 {
 		return 0, false
 	}
-	column := slot - 1
-	if !fighter {
-		column += 12
-	}
-	final := int32(0)
-	for kind := 1; kind < e.Effects.Len(); kind++ {
-		if p := e.Effects.EntryParams(kind); len(p) > 4+column {
-			final = p[4+column]
-		}
+	var final int32
+	for _, end := range e.weights(fighter, slot) {
+		final = end
 	}
 	if final < 0 {
 		return 0, false
 	}
-	names, _ := e.Effects.(interface{ EntryName(int) string })
 	for attempt := 1; attempt <= tries; attempt++ {
 		if final == 0 {
 			const rawDrawRange = 1 << 15
@@ -222,13 +260,9 @@ func (e Enchant) pick(fighter bool, slot int, budget int64, capacity int32, src 
 			return 0, false
 		}
 		previous := int32(0)
-		for kind := 1; kind < e.Effects.Len(); kind++ {
-			endpoint := previous
-			if p := e.Effects.EntryParams(kind); len(p) > 4+column {
-				endpoint = p[4+column]
-			}
+		for kind, endpoint := range e.weights(fighter, slot) {
 			if int32(draw) > previous && int32(draw) <= endpoint {
-				if names != nil && names.EntryName(kind) == "" {
+				if !e.named(kind) {
 					break
 				}
 				return uint8(kind), true

@@ -14,6 +14,7 @@ type Holdings struct {
 	Worn   *[EquipSlots]ItemInstance
 	Places []Position
 	Pack   []ItemStack
+	Single func(int, ItemInstance) bool
 	// Start is the starting weapon a hero's figure holds before it is a thing
 	// of his. Only its cell in a window names it.
 	Start  func() *ItemInstance
@@ -92,6 +93,16 @@ func (h Holdings) find(ref rules.ItemRef) (item *ItemInstance, facts rules.ItemF
 		return nil, facts
 	}
 	worn := func(item *ItemInstance, place int) (*ItemInstance, rules.ItemFacts) {
+		if ref.Change.Effect != 0 {
+			if h.Words == nil || h.Single != nil && !h.Single(place, *item) {
+				return nil, facts
+			}
+			made, _ := h.Words.Enchant(*item, ref.Change)
+			if made.Empty() {
+				return nil, facts
+			}
+			item = &made
+		}
 		return item, rules.ItemFacts{Count: 1, Price: int64(item.Price), Place: int32(place)}
 	}
 	if h.Worn != nil {
@@ -150,6 +161,15 @@ func (h Holdings) ItemKind(ref rules.ItemRef) (string, bool) {
 	return h.Words.ItemKind(item)
 }
 
+func (h Holdings) EnchantChoices(ref rules.ItemRef, replace uint8) []rules.EnchantChoice {
+	item, facts := h.find(ref)
+	if item == nil || facts.Place == 0 || h.Words == nil || h.Single != nil && !h.Single(int(facts.Place), *item) {
+		return nil
+	}
+	_, choices := h.Words.Enchant(*item, rules.Enchantment{Replace: replace})
+	return choices
+}
+
 func (h Holdings) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
 	item, _ := h.find(ref)
 	if item == nil || len(item.Effects) == 0 {
@@ -161,7 +181,7 @@ func (h Holdings) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
 		if row.Word == "" {
 			continue
 		}
-		e := rules.ItemEffect{Word: row.Word}
+		e := rules.ItemEffect{Kind: effect.Kind, Word: row.Word}
 		switch {
 		case row.Field == WornCast:
 			spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))

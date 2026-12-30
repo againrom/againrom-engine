@@ -352,6 +352,62 @@ func (a townAct) Modify(unit modui.Target, field modui.Field, amount int64) (int
 	return want, true
 }
 
+func (t *townScreen) memberShop(i int) shopController {
+	shop := t.shopController
+	if shop.row.goods == nil {
+		shop.row = t.hostShopRow()
+	}
+	shop.shopMember, shop.detachedHolder = i, true
+	return shop
+}
+
+func (a townAct) EnchantItem(unit modui.Target, ref rules.ItemRef, seen rules.UnitSource) bool {
+	i, m := a.member(unit)
+	snapshot, ok := seen.(*memberUnits)
+	if !ok || m == nil || !m.MainHero() || ref.Unit != unit.ID || snapshot.Member(unit.ID) != m.ID || !ref.Worn || ref.Cell != 0 {
+		return false
+	}
+	t := a.screen
+	before := t.memberValues(*m, i)
+	if !sim.LifeStanding.Holds(int64(before.Hero.HP), 0, false) {
+		return false
+	}
+	wish := ref.Change
+	ref.Change = rules.Enchantment{}
+	held := snapshot.holdings(ref)
+	slot := int(held.Item(ref).Place)
+	if slot <= 0 || wish.Effect == 0 {
+		return false
+	}
+	was := held.Thing(ref)
+	shop := t.memberShop(i)
+	done := shop.goods().act(func(n *shopController) (ui.TownAction, error) {
+		now, ok := n.shopEquippedItem(i, slot)
+		if !ok || mapload.CodeOf(now) != mapload.CodeOf(was) || !slices.Equal(now.Effects, was.Effects) {
+			return ui.TownAction{}, shopRefusal("equipment changed")
+		}
+		made, _ := held.Words.Enchant(now, wish)
+		if made.Empty() {
+			return ui.TownAction{}, shopRefusal("cannot enchant this item")
+		}
+		g := n.goods()
+		item, err := n.takeOffOver(g, slot, false)
+		if err != nil {
+			return ui.TownAction{}, err
+		}
+		if item.Count != 1 {
+			return ui.TownAction{}, shopRefusal("cannot enchant a stack")
+		}
+		item.Effects, item.Price, item.LoadedWord = made.Effects, made.Price, made.LoadedWord
+		if err := n.wearOver(g, slot, -1, func() (ShopItem, error) { return item, nil }); err != nil {
+			return ui.TownAction{}, err
+		}
+		n.shopPartyMember(i).KeepTownPools(n.in.Table, before.Hero.HP, before.Hero.Mana)
+		return ui.TownAction{Info: true}, nil
+	})
+	return done.Info
+}
+
 func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
 	t := a.screen
 	item, ok := mapload.ItemByWord(name, t.in.Table)
@@ -366,11 +422,7 @@ func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
 	if !sim.LifeStanding.Holds(int64(before.Hero.HP), 0, false) {
 		return false, nil
 	}
-	shop := t.shopController
-	if shop.row.goods == nil {
-		shop.row = t.hostShopRow()
-	}
-	shop.shopMember, shop.detachedHolder = i, true
+	shop := t.memberShop(i)
 	home := t.sess.partyItems(t.in.Table)
 	if home.profile.kept != nil {
 		item, ok = home.profile.keptForm(item, t.in.Table)

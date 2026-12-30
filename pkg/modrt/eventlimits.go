@@ -39,7 +39,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
-	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, attackFields(rules.CastAttack{}).AttrNames()} {
+	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, (&enchantValue{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()} {
 		for _, name := range names {
 			fields[name] = true
 		}
@@ -310,7 +310,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
@@ -326,6 +326,9 @@ var eventEnv = func() starlark.StringDict {
 	env["current_action"] = starlark.NewBuiltin("current_action", experienceMethod)
 	for _, name := range []string{"find_item", "item_rows", "item_tiers", "item_materials"} {
 		env[name] = starlark.NewBuiltin(name, catalogueCall)
+	}
+	for _, name := range []string{"enchant_choices", "enchanted"} {
+		env[name] = starlark.NewBuiltin(name, enchantCall)
 	}
 	env["count_item"] = starlark.NewBuiltin("count_item", countItem)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)

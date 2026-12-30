@@ -1,16 +1,11 @@
 package sim
 
 import (
-	"slices"
-
 	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 )
 
-// InnEnchantData is what the map's tables give the Inn's enchant reward
-// (R2-ENGINE-3890): the capacity a worn piece's code starts with, and the
-// effect row of a tag, whose weight C is element 0 and whose maximum M
-// element 2.
+// InnEnchantData supplies fresh capacity and effect costs and ceilings (R2-ENGINE-3890).
 type InnEnchantData struct {
 	Capacity func(item ItemInstance) int32
 	Row      func(tag uint8) (weight, maximum int32, ok bool)
@@ -23,11 +18,26 @@ func (d InnEnchantData) row(tag uint8) (shopstock.EffectRow, bool) {
 	return shopstock.InnTagRules.Row(tag, weight, 0, maximum), ok
 }
 
-// innEnchantCopy is the one copy of a worn piece with its first effect
-// raised that the reward list ends in, and the slot it was copied from
-// (R2-ENGINE-3890). reward is the clamped R. It returns false when the gate
-// fails or no worn piece qualifies. The draw among the copies is the last
-// event, as in the original.
+func EnchantLeft(fresh int32, effects []ItemEffect, rowOf func(uint8) (shopstock.EffectRow, bool)) int64 {
+	left := int64(fresh)
+	for _, e := range effects {
+		row, _ := rowOf(e.Kind)
+		left -= row.Points(e.Operand)
+	}
+	return left
+}
+
+func (piece *ItemInstance) RaiseEffect(at int, row shopstock.EffectRow, amount, left int64, fresh int32, overshoot bool) {
+	e := &piece.Effects[at]
+	e.Operand = row.Raise(e.Operand, uint32(amount))
+	if !overshoot {
+		left -= amount * int64(row.Cost)
+		piece.LoadedWord = piece.LoadedWord.WithCapacity(intmath.Clamp32(left)).Settled(fresh)
+	}
+}
+
+// innEnchantCopy raises the first effect of each eligible piece, then draws
+// one copy and returns its slot (R2-ENGINE-3890). reward is the clamped R.
 func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInstance, uint8, bool) {
 	data := w.innMap.Enchant
 	if data.Capacity == nil || data.Row == nil {
@@ -70,14 +80,8 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		if own, held := worn.LoadedWord.Capacity(); held && w.build.InnEnchantOvershoot {
 			level = int64(own)
 		}
-		for _, e := range worn.Effects {
-			if w.build.InnEnchantOvershoot {
-				break
-			}
-			row, _ := data.row(e.Kind)
-			level -= row.Points(e.Operand)
-		}
 		if !w.build.InnEnchantOvershoot {
+			level = EnchantLeft(fresh, worn.Effects, data.row)
 			worn.LoadedWord = worn.LoadedWord.WithCapacity(intmath.Clamp32(level)).Settled(fresh)
 			update()
 		}
@@ -101,11 +105,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		piece := worn.Clone()
 		piece.ObjectID = 0
 		piece.innMarked = false
-		piece.Effects = slices.Clone(piece.Effects)
-		piece.Effects[0].Operand = row.Raise(piece.Effects[0].Operand, uint32(a))
-		if !w.build.InnEnchantOvershoot {
-			piece.LoadedWord = piece.LoadedWord.WithCapacity(intmath.Clamp32(level - a*weight)).Settled(fresh)
-		}
+		piece.RaiseEffect(0, row, a, level, fresh, w.build.InnEnchantOvershoot)
 		if w.innEnchantMarks() {
 			worn.innMarked = true
 			update()

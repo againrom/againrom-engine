@@ -91,7 +91,7 @@ func (s *scriptWords) ItemDetails(item *sim.ItemInstance, out *rules.ItemFacts) 
 	if t.Magic != nil {
 		shop.Effects = t.Magic
 	}
-	out.Free = out.Capacity - shop.Points(itemClass(code), item.Effects)
+	out.Free = out.Capacity - shop.Points(itemClass(code), ItemBonuses(*item))
 	out.Slot = slotWord(t, code)
 	suit, known := data.SuitabilityFromCode(code, t.Weapons, t.Shields, t.Armors)
 	switch {

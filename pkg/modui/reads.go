@@ -36,6 +36,7 @@ const (
 	readItemWord
 	readItemKind
 	readItemEffects
+	readEnchant
 	readItemLines
 	readItemName
 	readCount
@@ -97,6 +98,8 @@ func (k readKey) ask(u Units) any {
 	case readItemKind:
 		kind, both := u.ItemKind(k.ref)
 		return wordAnswer{word: kind, ok: both}
+	case readEnchant:
+		return u.EnchantChoices(k.ref, uint8(k.n))
 	case readItemEffects:
 		return u.ItemEffects(k.ref)
 	case readItemLines:
@@ -120,6 +123,8 @@ func sameAnswer(a, b any) bool {
 		return slices.Equal(a, b.([]uint32))
 	case []rules.UnitEffect:
 		return slices.Equal(a, b.([]rules.UnitEffect))
+	case []rules.EnchantChoice:
+		return slices.Equal(a, b.([]rules.EnchantChoice))
 	case []rules.ItemEffect:
 		return slices.Equal(a, b.([]rules.ItemEffect))
 	}
@@ -257,6 +262,10 @@ func (r *Reads) ItemWord(ref rules.ItemRef) string {
 func (r *Reads) ItemKind(ref rules.ItemRef) (string, bool) {
 	a := readOf[wordAnswer](r, readKey{kind: readItemKind, ref: ref})
 	return a.word, a.ok
+}
+
+func (r *Reads) EnchantChoices(ref rules.ItemRef, replace uint8) []rules.EnchantChoice {
+	return readOf[[]rules.EnchantChoice](r, readKey{kind: readEnchant, ref: ref, n: int(replace)})
 }
 
 func (r *Reads) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {

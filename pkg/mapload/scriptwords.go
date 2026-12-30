@@ -20,7 +20,7 @@ type scriptWords struct {
 	catalogueOnce sync.Once
 	catalogue     itemCatalogue
 	// items holds itemWords by itemKey, named an item by its word.
-	items, named sync.Map
+	items, named, offers sync.Map
 }
 
 type itemWords struct {

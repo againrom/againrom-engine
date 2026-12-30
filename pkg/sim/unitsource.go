@@ -12,6 +12,7 @@ import (
 // a World, the same in every language. The loader makes them from its tables.
 type ScriptWords interface {
 	rules.ItemCatalogue
+	Enchant(ItemInstance, rules.Enchantment) (ItemInstance, []rules.EnchantChoice)
 	ItemDetails(*ItemInstance, *rules.ItemFacts)
 	// Family is the kind, type and tier of the creature of a Units row, or of a
 	// person.
@@ -426,6 +427,19 @@ func (u *ScriptUnits) holdings(ref rules.ItemRef) (h Holdings) {
 		return h
 	}
 	h = Holdings{Worn: v.worn, Places: v.places, Pack: v.pack, Words: u.w.scripted.words, Spells: u.w.SpellGame()}
+	if objects := u.w.savedObjects; objects != nil {
+		h.Single = func(slot int, item ItemInstance) bool {
+			if slot > EquipSlots {
+				for _, p := range h.Places {
+					if p.Slot == slot {
+						item.ObjectID = p.Reference
+						break
+					}
+				}
+			}
+			return objects.stackForItem(item).Count == 1
+		}
+	}
 	if u.start != nil {
 		h.Start = func() *ItemInstance { return u.start(v.e.ID) }
 	}
@@ -448,6 +462,10 @@ func (u *ScriptUnits) ItemWord(ref rules.ItemRef) string {
 
 func (u *ScriptUnits) ItemKind(ref rules.ItemRef) (string, bool) {
 	return u.holdings(ref).ItemKind(ref)
+}
+
+func (u *ScriptUnits) EnchantChoices(ref rules.ItemRef, replace uint8) []rules.EnchantChoice {
+	return u.holdings(ref).EnchantChoices(ref, replace)
 }
 
 func (u *ScriptUnits) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {

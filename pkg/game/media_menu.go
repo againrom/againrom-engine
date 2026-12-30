@@ -99,6 +99,11 @@ func (f *FrontEnd) wireMediaMenu(a *ui.App) {
 	if layout, ok := ScreensDescription(f.profile()).CutsceneLibrary(); ok {
 		a.SetCutsceneLibraryLayout(layout)
 	}
+	f.wireMenuArt(a)
+	a.SetCredits(f.creditsView)
+}
+
+func (f *FrontEnd) wireMenuArt(a *ui.App) {
 	if f.Archives != nil && f.Archives.Containers != nil {
 		scroll, ball := loadMenuMediaArt(f.Archives.artSource(), ScreensDescription(f.profile()))
 		a.SetCutsceneScrollArt(scroll)
@@ -106,7 +111,6 @@ func (f *FrontEnd) wireMediaMenu(a *ui.App) {
 			a.SetHoverArt(ball)
 		}
 	}
-	a.SetCredits(f.creditsView)
 }
 
 func loadMenuMediaArt(src terrain.EntrySource, d *Screens) ([]*image.RGBA, image.Image) {

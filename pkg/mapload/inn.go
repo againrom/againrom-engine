@@ -205,7 +205,7 @@ func innEnchantData(t *Table) sim.InnEnchantData {
 			if t.Magic == nil || tag == 0 {
 				return 0, 0, false
 			}
-			row, ok := shopstock.EffectRowOf(t.Magic, shopstock.InnTagRules, tag)
+			row, ok := (shopstock.Enchant{Effects: t.Magic}).InnRow(tag)
 			if !ok {
 				return 0, 0, false
 			}

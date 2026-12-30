@@ -85,6 +85,8 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 			return nil, a.stop(fmt.Sprintf(a.Word("mods.act.pay"), sum))
 		}
 		return starlark.MakeInt64(gold), nil
+	case "enchant_item":
+		return enchant(t, b.Name(), args, kw, a)
 	case "give_item":
 		var unit starlark.Value
 		var name string

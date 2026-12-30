@@ -447,7 +447,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 					}
 					item = pair[0]
 				}
-				label, err := pageLabel(item, ctx.lang)
+				label, err := buttonLabel(item, ctx.lang)
 				if err != nil {
 					return nil, err
 				}

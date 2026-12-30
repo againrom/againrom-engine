@@ -98,6 +98,7 @@ type Act interface {
 	Units() Units
 	Spend(int) (int64, bool)
 	Modify(unit Target, field Field, amount int64) (int64, bool)
+	EnchantItem(unit Target, ref rules.ItemRef, seen rules.UnitSource) bool
 	GiveItem(unit Target, name string) (bool, error)
 	GiveExperience(to Target, amount int64, slot int32) ([]rules.Gain, error)
 }

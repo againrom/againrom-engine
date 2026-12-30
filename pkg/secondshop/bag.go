@@ -97,10 +97,10 @@ func unit(it Item, part int, kind uint8) (sim.ItemInstance, bool) {
 		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > data.OwnMaterial(data.MaxOwnMaterial, 0xf) {
 			return sim.ItemInstance{}, false
 		}
-		if !enchantForm(it.Effects) {
+		out.Code, out.Own = itemID(it.Material, part, it.Class, it.Row), data.OwnNumber(it.Material)
+		if !enchantForm(out.Code, it.Effects) {
 			return sim.ItemInstance{}, false
 		}
-		out.Code, out.Own = itemID(it.Material, part, it.Class, it.Row), data.OwnNumber(it.Material)
 		out.Effects = slices.Clone(it.Effects)
 	case Magic:
 		if it.Row < 0 || it.Row >= bookRow {
@@ -236,7 +236,8 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	if it.Table != Magic && it.Table != Book {
 		// An item casts its first spell; a second one is not kept.
 		_, _, cast := in.CastSpell()
-		for _, e := range in.Effects {
+		effects, _ := data.ItemCode(in.Code).SplitThingMark(in.Effects)
+		for _, e := range effects {
 			switch {
 			case e.Mode != 0 || e.Kind == sim.ItemEffectEmpty || e.Kind == tagTeach:
 			case e.Kind != tagCastSpell:
@@ -248,6 +249,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 				}
 			}
 		}
+		it.Effects = append(it.Effects, in.Effects[len(effects):]...)
 	}
 	kind := typeOf(it.Table)
 	if it.Table == Magic && magicPayloadKind(in) != 0 {
@@ -364,7 +366,7 @@ func FromInstance(in sim.ItemInstance) (Item, bool) {
 	case Magic:
 		return it, len(in.Effects) == 0
 	}
-	if !enchantForm(in.Effects) {
+	if !enchantForm(in.Code, in.Effects) {
 		return Item{}, false
 	}
 	it.Effects = slices.Clone(in.Effects)
@@ -376,7 +378,8 @@ func FromInstance(in sim.ItemInstance) (Item, bool) {
 // one to three (R2-ENGINE-711); the bag is the Unit's item list and an Item
 // holds its whole Effect list (R2-ENGINE-402, R2-ENGINE-403), so a unit a map
 // or a mod gave more, such as the Gold Crown 0x46c6's five, is a bag unit too.
-func enchantForm(effects []sim.ItemEffect) bool {
+func enchantForm(code uint16, effects []sim.ItemEffect) bool {
+	effects, _ = data.ItemCode(code).SplitThingMark(effects)
 	casts := 0
 	for _, e := range effects {
 		if e.Kind == tagCastSpell {

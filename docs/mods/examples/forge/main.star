@@ -1,4 +1,4 @@
-ui.entry("town", tr("Smithy", "Кузница"), smithy, hero="any", at=(530, 440))
+ui.entry("town", tr("Smithy", "Кузница"), smithy, hero="any", at=(226, 443))
 
 
 # Each place has a word for the tables and a name for the list.

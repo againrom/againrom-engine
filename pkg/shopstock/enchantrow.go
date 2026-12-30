@@ -115,11 +115,15 @@ func (r EffectRow) Limit(op uint32) int64 {
 	if r.Cap == 0 {
 		return 0
 	}
+	return min(r.Room(op), r.Cap)
+}
+
+func (r EffectRow) Room(op uint32) int64 {
 	ceiling := int64(r.Maximum)
 	if r.Ceiling > 0 {
 		ceiling = r.Ceiling
 	}
-	return min(ceiling-r.Form.Value(op), r.Cap)
+	return ceiling - r.Form.Value(op)
 }
 
 // StepLimit is the limit of one Inn enchant step on an effect of operand op

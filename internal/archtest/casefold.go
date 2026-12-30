@@ -85,7 +85,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/ini/ini.go#Bool":                                         "reads a settings spelling of a switch",
 	"pkg/launch/settings.go#Setting.Load":                         "reads an ini value",
 	"pkg/launch/starterini.go#SameBaseKey":                        "compares ini keys of the starter's bases",
-	"pkg/mapload/itemeffects.go#ParseItemCell":                    "matches a data token of the item effect table",
+	"pkg/mapload/itemeffects.go#effectKind":                       "matches a data token of the item effect table",
 	"pkg/mapload/party.go#stablePartyName":                        "derives a party member key from a name",
 	"pkg/mapload/things.go#ThingEffects":                          "matches a bonus name of a mod's items file",
 	"pkg/modrt/scriptmission.go#ScriptNamesMission":               "matches mission operands in script syntax",

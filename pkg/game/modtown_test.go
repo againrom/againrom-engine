@@ -83,6 +83,9 @@ if pay(5) != 495:
 		{"calls", "for step in range(62):\n    pay(0)", "", "64 acting calls"},
 		{"negative", "pay(-1)", "", "pay needs"},
 		{"word", `give_item(hero, "missing")`, "", "unknown item"},
+		{"effect", `enchant_item(hero, find_item("axe"), "missing", 1)`, "", "enchant_item"},
+		{"amount", `enchant_item(hero, find_item("axe"), "body", 0)`, "", "enchant_item"},
+		{"keyword", `enchant_item(hero, find_item("axe"), "body", 1, bad=2)`, "", "enchant_item"},
 		{"experience", "give_experience(hero, -1)", "", "expected experience"},
 		{"party", "give_experience(press.view.party, 1)", "", "one hero at a time"},
 		{"zero", `if pay(0) != 495 or modify_gold(hero, 0) != 495 or modify_hp(hero, 0) != hero.hp or modify_mana(hero, 0) != hero.mana:
@@ -224,26 +227,32 @@ give_item(friend, "Shown")`)
 	}
 }
 
+func townSaveFixture(t *testing.T, base string) *FrontEnd {
+	t.Helper()
+	var f *FrontEnd
+	if base == "rom1-en" {
+		f = currentTrainingCity(t)
+	} else {
+		hero := secondFixtureHero()
+		hero.identity = 21
+		raw := secondFixtureTown("town", hero, 44)
+		f, _, _ = secondCampaignFixtureFiles(t, false)
+		f.Table = secondDollTable()
+		humans := make(dbCollection, 30)
+		humans[28] = actorRegistryTable().Humans.(dbCollection)[1]
+		humans[28].name = "Start_Gildarius"
+		f.Table.Humans = humans
+		if _, town, err := f.RestoreOriginal(raw); err != nil || !town {
+			t.Fatal(town, err)
+		}
+	}
+	return f
+}
+
 func TestTownSaveKeepsCommandsBeforeRefusal(t *testing.T) {
 	for _, base := range []string{"rom1-en", "rom2-en"} {
 		t.Run(base, func(t *testing.T) {
-			var f *FrontEnd
-			if base == "rom1-en" {
-				f = currentTrainingCity(t)
-			} else {
-				hero := secondFixtureHero()
-				hero.identity = 21
-				raw := secondFixtureTown("town", hero, 44)
-				f, _, _ = secondCampaignFixtureFiles(t, false)
-				f.Table = secondDollTable()
-				humans := make(dbCollection, 30)
-				humans[28] = actorRegistryTable().Humans.(dbCollection)[1]
-				humans[28].name = "Start_Gildarius"
-				f.Table.Humans = humans
-				if _, town, err := f.RestoreOriginal(raw); err != nil || !town {
-					t.Fatal(town, err)
-				}
-			}
+			f := townSaveFixture(t, base)
 			s := f.TownScreen().(*townScreen)
 			i, _ := s.modMember()
 			if i < 0 {
@@ -394,6 +403,24 @@ give_item(hero,"Leather Dagger")`)
 	}
 }
 
+func roomControls(page modui.Row) map[string]modui.Row {
+	out := map[string]modui.Row{}
+	var walk func(modui.Row)
+	walk = func(r modui.Row) {
+		if r.ID != "" {
+			out[r.ID] = r
+		}
+		if r.Kind == "item" || r.Kind == "value" {
+			out[r.Kind] = r
+		}
+		for _, child := range r.Children {
+			walk(child)
+		}
+	}
+	walk(page)
+	return out
+}
+
 func TestForgeExample(t *testing.T) {
 	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"forge"})
 	if err != nil {
@@ -405,7 +432,7 @@ func TestForgeExample(t *testing.T) {
 			t.Fatal(base, err, run.PageErrors)
 		}
 		entry := run.Views[0]
-		if entry.Town != "" || entry.Place != "town" || entry.At == nil || entry.At.X != 530 || entry.At.Y != 440 {
+		if entry.Town != "" || entry.Place != "town" || entry.At == nil || entry.At.X != 226 || entry.At.Y != 443 {
 			t.Fatal(entry.Name)
 		}
 		f, town := shopRoom(t, nil)
@@ -423,39 +450,22 @@ func TestForgeExample(t *testing.T) {
 			}
 			return page
 		}
-		controls := func(page modui.Row) map[string]modui.Row {
-			out := map[string]modui.Row{}
-			var walk func(modui.Row)
-			walk = func(r modui.Row) {
-				if r.ID != "" {
-					out[r.ID] = r
-				}
-				if r.Kind == "item" || r.Kind == "value" {
-					out[r.Kind] = r
-				}
-				for _, child := range r.Children {
-					walk(child)
-				}
-			}
-			walk(page)
-			return out
-		}
-		first := controls(fill())
+		first := roomControls(fill())
 		if len(first["row"].Labels) != 1 || len(first["tier"].Labels) != 2 || len(first["material"].Labels) != 1 {
 			t.Fatal(first)
 		}
 		local["place"] = 3
 		local["row"] = 1
-		if body := controls(fill()); len(body["row"].Labels) != 2 || len(body["tier"].Labels) != 1 || len(body["material"].Labels) != 1 {
+		if body := roomControls(fill()); len(body["row"].Labels) != 2 || len(body["tier"].Labels) != 1 || len(body["material"].Labels) != 1 {
 			t.Fatal(body)
 		}
 		local["place"] = 10
-		if empty := controls(fill()); len(empty["row"].Labels) != 0 || len(empty["tier"].Labels) != 0 || len(empty["material"].Labels) != 0 || empty["item"].Kind != "" {
+		if empty := roomControls(fill()); len(empty["row"].Labels) != 0 || len(empty["tier"].Labels) != 0 || len(empty["material"].Labels) != 0 || empty["item"].Kind != "" {
 			t.Fatal(empty)
 		}
 		local["place"], local["row"], local["tier"] = 0, 0, 1
 		page := fill()
-		chosen := controls(page)
+		chosen := roomControls(page)
 		cells := chosen["item"].Cells
 		if len(cells) != 1 || cells[0].Count != 0 || len(cells[0].Info) != 5 || cells[0].Name == "" || chosen["value"].Labels[0] != "100" || chosen["material"].Labels[0] == first["material"].Labels[0] {
 			t.Fatal(chosen)

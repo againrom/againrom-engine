@@ -145,6 +145,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod may replace a picture of the game by a PNG of the same size at the same path, also through the map editor's Files page; the example is picture.
 - [BASE] A mission's gifts, statistics and party may depend on the main hero's class and sex (main_class, main_sex); in the editor the party can include the main hero.
 - [BASE] A map trigger can ask for the starting hero's sex.
+- [BASE] A mod may open an enchanter in town, where an effect of a worn thing is bought, raised or replaced within its magic capacity (example `enchant`).
 
 ## 0.183.0
 

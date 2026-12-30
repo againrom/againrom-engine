@@ -51,11 +51,22 @@ type UnitEffect struct {
 // ItemRef names a table item by Word, otherwise a unit item by zero-based
 // At or by a worn place or pack Cell counted from one.
 type ItemRef struct {
-	Word string
-	Unit uint32
-	Worn bool
-	At   int
-	Cell int
+	Word   string
+	Unit   uint32
+	Worn   bool
+	At     int
+	Cell   int
+	Change Enchantment
+}
+
+type Enchantment struct {
+	Effect, Replace uint8
+	Amount          int64
+}
+
+type EnchantChoice struct {
+	ItemChoice
+	Value, Minimum, Limit int64
 }
 
 // ItemFacts are what an item states by itself. Place is the worn place, 0 in
@@ -77,6 +88,7 @@ type ItemChoice struct {
 
 // ItemCatalogue reads the loaded tables. The lists belong to the catalogue.
 type ItemCatalogue interface {
+	EffectKind(word string) uint8
 	FindItem(name, tier, material string) string
 	KnownChoice(axis, word string) bool
 	MissingPair(word string) (missing, bare bool)
@@ -110,6 +122,7 @@ func (r Rules) HeroRatings(mage bool, values, limits [4]int32, levels [6]int32) 
 // ItemEffect is what an item does. A range and a spell are Text, any other
 // value is Number.
 type ItemEffect struct {
+	Kind       uint8
 	Word, Text string
 	Number     int64
 }
@@ -135,6 +148,7 @@ type UnitSource interface {
 	Item(ref ItemRef) ItemFacts
 	ItemWord(ref ItemRef) string
 	ItemKind(ref ItemRef) (kind string, twoHanded bool)
+	EnchantChoices(ref ItemRef, replace uint8) []EnchantChoice
 	ItemEffects(ref ItemRef) []ItemEffect
 	// CountItem is how many things called word a unit wears and carries. It is
 	// false for a word that names no item.

@@ -192,6 +192,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 				Gear: &modui.Gear{Items: []modui.Cell{{Slot: 2, Count: 1, Name: "Blue"}}, Book: []modui.Cell{{ID: 7, Name: "Shown"}}}}}
 			v := newView(&view, g, "game", record(starlark.StringDict{}), starlark.NewDict(0))
 			p := v.press(&action{}, "buy", 2)
+			compare("enchantment", &enchantValue{}, &enchantValue{choiceValue: choiceValue{page: g}})
 			compare("choice", &choiceValue{choice: rules.ItemChoice{Word: "Iron"}}, &choiceValue{choice: rules.ItemChoice{Word: "Iron"}, page: g})
 			check("view", v, false)
 			check("press", p, false)

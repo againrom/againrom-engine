@@ -214,6 +214,13 @@ func carriedRowName(t *Table, code data.ItemCode) string {
 // alone, the best first; ItemWord takes the first that reads back.
 func rowItemWords(item *sim.ItemInstance, t *Table) []string {
 	code := CodeOf(*item)
+	if x, ok := markedThing(t, *item); ok {
+		cell, ok := effectsCell(ItemBonuses(*item), t)
+		if !ok {
+			return nil
+		}
+		return []string{x.Key + " " + cell}
+	}
 	if x, ok := t.Mods.Things.of(code, item.Effects); ok {
 		return []string{x.Key}
 	}

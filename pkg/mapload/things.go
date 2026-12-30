@@ -179,9 +179,31 @@ func itemHead(cell string, t *Table) (head string, code data.ItemCode, effects [
 	return head, 0, effects, err
 }
 
+func markThing(item sim.ItemInstance, face data.ItemCode) sim.ItemInstance {
+	item.Effects = append(item.Effects, sim.ItemEffect{Kind: sim.ItemEffectEmpty, Operand: uint32(face)})
+	return item
+}
+
+func markedThing(t *Table, item sim.ItemInstance) (Thing, bool) {
+	code := CodeOf(item)
+	if _, face := code.SplitThingMark(item.Effects); t != nil && face != 0 {
+		x, ok := t.Mods.Things.Faced(face)
+		return x, ok && x.Code == code
+	}
+	return Thing{}, false
+}
+
+func ItemBonuses(item sim.ItemInstance) []sim.ItemEffect {
+	effects, _ := CodeOf(item).SplitThingMark(item.Effects)
+	return effects
+}
+
 // ItemFace is the code an item's name and pictures lie under: its thing's
 // face, else its own code.
 func ItemFace(t *Table, item sim.ItemInstance) data.ItemCode {
+	if x, ok := markedThing(t, item); ok {
+		return x.Face
+	}
 	if t != nil {
 		if x, ok := t.Mods.Things.of(CodeOf(item), item.Effects); ok {
 			return x.Face

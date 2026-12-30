@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -160,7 +161,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	lines = append(lines, basePairLines(mapload.WeaponBasePairs(code, w, table), words)...)
 	lines = append(lines, labels.Hover[189])
 	rules := mapload.SpellRules(table)
-	for _, effect := range item.Effects {
+	for _, effect := range mapload.ItemBonuses(item) {
 		switch sim.WornEffectOf(effect.Kind).Field {
 		case sim.WornCast:
 			spell, onStruck := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
@@ -223,7 +224,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 	if _, _, ok := item.CastSpell(); !ok && resolve != nil {
 		if spell, power, ok := resolve(mapload.CodeOf(item)); ok {
 			item = item.Clone()
-			item.Effects = append(item.Effects, castSpellEffect(spell, power))
+			item.Effects = slices.Insert(item.Effects, len(mapload.ItemBonuses(item)), castSpellEffect(spell, power))
 		}
 	}
 	if lines, ok := castWeaponInfoLines(item, table, words); ok {
@@ -237,7 +238,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 	// R2-ENGINE-712).
 	book := data.ItemCode(item.Code).Family() == data.ItemCarried
 	magic := false
-	for index, effect := range item.Effects {
+	for index, effect := range mapload.ItemBonuses(item) {
 		if !book && !magic {
 			lines = append(lines, words.ItemMagic)
 			magic = true

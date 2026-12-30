@@ -30,8 +30,8 @@ type fieldValue interface {
 func shownName(source string) error {
 	what, use := "a "+source, "word"
 	switch source {
-	case "item":
-		what = "an item"
+	case "item", "item effect":
+		what = "an " + source
 	case "choice", "spell":
 	case "stat", "skill":
 		use = "id"
@@ -302,8 +302,11 @@ func (c *pageContext) cellOf(v *itemValue) (*modui.Cell, error) {
 	if v.cell != nil {
 		return v.cell, nil
 	}
-	if v.ref.Word != "" && v.page != nil {
+	if (v.ref.Word != "" || v.ref.Change.Effect != 0) && v.page != nil {
 		cell := v.page.ItemCell(v.ref)
+		if v.ref.Change.Effect != 0 {
+			cell.Slot = int(v.numbers().Place)
+		}
 		v.cell = &cell
 		return v.cell, nil
 	}
@@ -417,7 +420,7 @@ func (v *itemValue) Attr(name string) (starlark.Value, error) {
 				if e.Text != "" {
 					value = starlark.String(e.Text)
 				}
-				out[i] = &effectValue{word: e.Word, field: "value", value: value}
+				out[i] = &effectValue{word: e.Word, field: "value", value: value, kind: e.Kind, page: v.page}
 			}
 			v.effects = out
 		}
@@ -432,11 +435,18 @@ type effectValue struct {
 	scriptValue
 	word, field string
 	value       starlark.Value
+	kind        uint8
+	page        modui.Units
 }
 
-func (v *effectValue) String() string      { return "<effect " + v.word + ">" }
-func (*effectValue) Type() string          { return "effect" }
-func (v *effectValue) AttrNames() []string { return []string{v.field, "word"} }
+func (v *effectValue) String() string { return "<effect " + v.word + ">" }
+func (*effectValue) Type() string     { return "effect" }
+func (v *effectValue) AttrNames() []string {
+	if v.field == "value" {
+		return []string{"word", "name", "value"}
+	}
+	return []string{v.field, "word"}
+}
 
 func (v *effectValue) Attr(name string) (starlark.Value, error) {
 	switch name {
@@ -444,6 +454,14 @@ func (v *effectValue) Attr(name string) (starlark.Value, error) {
 		return textValue(v.word), nil
 	case v.field:
 		return v.value, nil
+	case "name":
+		if v.field == "value" {
+			if v.page == nil {
+				return nil, shownName("item effect")
+			}
+			c := rules.ItemChoice{Axis: "effect", Word: v.word, Place: int(v.kind)}
+			return starlark.String(v.page.ChoiceName(c)), nil
+		}
 	}
 	return nil, nil
 }
@@ -560,22 +578,23 @@ func countItem(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []s
 // noUnits is the source of a unit that nothing answers for.
 type noUnits struct{}
 
-func (n noUnits) Open() rules.UnitSource                     { return n }
-func (noUnits) Seconds() uint64                              { return 0 }
-func (noUnits) Live(uint32, int32) (int32, bool)             { return 0, false }
-func (noUnits) Close()                                       {}
-func (noUnits) Unit(uint32) (rules.Unit, bool)               { return rules.Unit{}, false }
-func (noUnits) Number(uint32, rules.UnitField) int64         { return 0 }
-func (noUnits) Family(uint32) (kind, typ string)             { return "", "" }
-func (noUnits) Ratings(uint32) rules.Ratings                 { return rules.Ratings{} }
-func (noUnits) Effects(uint32) []rules.UnitEffect            { return nil }
-func (noUnits) Catalogue() rules.ItemCatalogue               { return nil }
-func (noUnits) Items(uint32, bool) int                       { return 0 }
-func (noUnits) Item(rules.ItemRef) rules.ItemFacts           { return rules.ItemFacts{} }
-func (noUnits) ItemWord(rules.ItemRef) string                { return "" }
-func (noUnits) ItemKind(rules.ItemRef) (string, bool)        { return "", false }
-func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect { return nil }
-func (noUnits) CountItem(uint32, string) (int64, bool)       { return 0, true }
+func (n noUnits) Open() rules.UnitSource                                  { return n }
+func (noUnits) Seconds() uint64                                           { return 0 }
+func (noUnits) Live(uint32, int32) (int32, bool)                          { return 0, false }
+func (noUnits) Close()                                                    {}
+func (noUnits) Unit(uint32) (rules.Unit, bool)                            { return rules.Unit{}, false }
+func (noUnits) Number(uint32, rules.UnitField) int64                      { return 0 }
+func (noUnits) Family(uint32) (kind, typ string)                          { return "", "" }
+func (noUnits) Ratings(uint32) rules.Ratings                              { return rules.Ratings{} }
+func (noUnits) Effects(uint32) []rules.UnitEffect                         { return nil }
+func (noUnits) Catalogue() rules.ItemCatalogue                            { return nil }
+func (noUnits) Items(uint32, bool) int                                    { return 0 }
+func (noUnits) Item(rules.ItemRef) rules.ItemFacts                        { return rules.ItemFacts{} }
+func (noUnits) ItemWord(rules.ItemRef) string                             { return "" }
+func (noUnits) ItemKind(rules.ItemRef) (string, bool)                     { return "", false }
+func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect              { return nil }
+func (noUnits) CountItem(uint32, string) (int64, bool)                    { return 0, true }
+func (noUnits) EnchantChoices(rules.ItemRef, uint8) []rules.EnchantChoice { return nil }
 
 func (noUnits) Party() []uint32                               { return nil }
 func (noUnits) Member(uint32) string                          { return "" }

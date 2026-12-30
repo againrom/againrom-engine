@@ -617,7 +617,8 @@ The next mod sees the first mod's changes.
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
 | choice | `word`, `name` |
 | unit effect | `word`, `seconds` |
-| item effect | `word`, `value` |
+| enchantment | `word`, `name`, `value`, `minimum`, `limit` |
+| item effect | `word`, `name`, `value` |
 | spell in on_cast | `id`, `name`, `word`, `cost`, `school`, `level`, `range`, `attack`, `targets` |
 | spell in v.book | `id`, `name`, `word`, `cost`, `school`, `level`, `range` |
 | on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
@@ -649,6 +650,7 @@ the mod files. An item without a word gives `None`. Spell words are in the
 [table](#spell-names), for example `Fire_Arrow`. Spell `range` counts cells.
 A unit effect rounds `seconds` up (16 ticks per second). A potion effect has
 `word` equal to `"Potion"`. An item effect gives a number, spell word or range as text in `value`.
+In a window or press, show its `name` and pass its `word` to the enchanter.
 
 Item kinds are `weapon`, `shield`, `armor`, `potion`, `scroll`, `book` and `other`.
 An item's `worn` is its slot number, zero in the pack. The purse stays out of `pack`.
@@ -679,6 +681,23 @@ Only weapons, shields and armour have capacity. For every other item, `capacity`
 A missing line gives zero. `slot` is a slot word such as `weapon` or `ring`, or a wear position key.
 `wearer` is `fighter`, `mage` or `any`. A thing nobody can wear has `wearer` set to `None`.
 A thing without a place has `slot` set to `None` too.
+
+Pick a single weapon, shield or piece of armour from the `worn` list of a living hero. Extra wear positions work too.
+
+| Call | Result |
+|---|---|
+| `enchant_choices(item, replace=None)` | Effects that fit after removing `replace`, if given |
+| `enchanted(item, effect, amount, replace=None)` | The resulting item, or `None` if the change cannot be made |
+
+Use effect words for `effect` and `replace`. Each choice gives its `word` and current `value` (0 if absent).
+Choose an amount from `minimum` to `limit`, inclusive. For an existing effect, `minimum` is 1.
+Only a window or press can read `name`. Each call costs 16 steps plus one per choice.
+Neither changes the item. Unknown words and amounts below 1 are errors.
+
+New effects must suit the piece and its other effects and meet the table minimum. A cast can only be raised.
+A range grows at the low end and keeps its spread. The enchanter counts cast power even on a weapon,
+where `free` ignores it. A changed `[[thing]]` keeps its name and picture. Its word is its key followed by
+the new effects in braces when they have a written form.
 
 `-check` warns about unknown words in quotes and missing pairs in `find_item` and `give_item`.
 An unknown gift still stops the check.
@@ -1506,7 +1525,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.value(label, n)` | Label and value in two columns |
 | `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
 | `ui.picture(ui.art("2.3"))` | The picture of entry 3 in document register 2 of this mod, fitted to the row |
-| `ui.list("choice", ["One", "Two"])` | Select locally. Enter or double-click sends a press. |
+| `ui.list("choice", ["One", "Two"])` | List text or integers. Select locally. Enter or double-click sends a press. |
 | `ui.list("skill", [(s.name, s.level) for s in v.hero.skills])` | A pair puts text on the left and a value (text or integer) on the right. Only lists take pairs. `rows=5` shows five rows at once, 1 to 12, 4 without it. |
 | `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
 | `ui.check("show")` | Check box of a live `bool` setting |
@@ -1679,7 +1698,7 @@ with target `mod:trainer/room`, then `frame`, then `activate` with target
 
 ### A smithy
 
-Copy [forge](examples/forge/) to `mods/forge/`. The Smithy button appears at the lower right of every town square.
+Copy [forge](examples/forge/) to `mods/forge/`. The Smithy button appears near the bottom of every town square.
 Choose a place, shape, quality and material. Each list follows the previous pick.
 The heading shows the gold you have. The card shows the price and warns if this hero cannot wear the piece.
 The room supplies Exit. Buy looks up the same three words again.
@@ -1695,9 +1714,28 @@ give_item(press.hero, item.word)
 Here `row`, `tier` and `material` are the selected entries. A failed payment stops the press before the gift.
 As with other commands, a later refusal does not undo a payment.
 
+### An enchanter
+
+Copy [enchant](examples/enchant/) to `mods/enchant/`. Pick a worn item, keep its effects or choose one to
+replace, then select an effect and an amount. The list starts at `effect.minimum`.
+The card shows the result before you buy.
+The mod sets the fee. Here `item` comes from `press.hero.worn`, `effect` is a choice from the list
+and `old` is the word to remove, or `None`.
+
+```python
+made = enchanted(item, effect.word, amount, replace=old)
+if not made or made.price <= item.price:
+    refuse("Not for sale")
+pay(made.price - item.price)
+enchant_item(press.hero, item, effect.word, amount, replace=old)
+```
+
+Ask first, then pay and change the item in the same press. A failed payment stops the press.
+A later refusal leaves earlier payments in place.
+
 ### Change something in a town
 
-For memory and live settings see [Mod memory](#mod-memory).
+For `set_state`, `modify_state` and `set_setting` see [Mod memory](#mod-memory).
 Use a button or list handler in town for the commands below. Drawing, loading and mission pages
 (including shops on a mission) cannot run these commands. Combat events
 keep their own [experience rules](#methods).
@@ -1710,6 +1748,7 @@ keep their own [experience rules](#methods).
 | `modify_hp(unit, amount)` | Adds to current health, from 1 to `unit.max_hp`. Returns health. | Would kill the unit or exceed the maximum. |
 | `modify_mana(unit, amount)` | Adds to current mana, from 0 to `unit.max_mana`. Returns mana. | Would go below zero or above the maximum. |
 | `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
+| `enchant_item(unit, item, effect, amount, replace=None)` | Changes the worn piece in place and returns `None`. Takes no gold. | The hero, place or piece changed, or the effect does not fit. |
 | `give_item(unit, name)` | Puts one item in the pack. Pass its `word`. The shown `name` depends on language. Returns `None`. | The pack cannot take it. |
 | `give_experience(to, amount, skill=None)` | 0 to 2147483647 for a unit. Returns a list of gains with `unit` and `amount`. | Caps reduce the award. An empty list is a valid result. |
 | `refuse(reason)` | Text or `tr`, 1 to 256 characters. | Always stops and shows the reason. |
@@ -1723,6 +1762,7 @@ are `blade`, `axe`, `bludgeon`, `pike`, `shooting` for fighters and `fire`, `wat
 `air`, `earth`, `astral` for mages. Experience takes a skill word or slot 1 to 5.
 Omit it for the unit's own skill. Use `-check` to find commands reached from
 a fill and unknown skill, stat and item names written as string literals.
+An unknown effect in quotes is an error in `enchant_item` and a warning in `enchanted` or `enchant_choices`.
 
 Check the limit, pay first, then make the change. The [school](examples/school/)
 in Plagat computes its own price of 200 times 1.1 to the power of the level,

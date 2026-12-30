@@ -51,13 +51,21 @@ func itemBeforeMasks(name string, t *Table, shown bool) (sim.ItemInstance, bool)
 			}
 		}
 	}
+	head, effects, rejected, err := ParseItemCell(name, t)
+	if err != nil || rejected != 0 {
+		return sim.ItemInstance{}, false
+	}
 	if !shown && t.Mods.Things != nil {
+		if x, ok := t.Mods.Things.Named(head); ok && x.Code.Family().Equipment() && len(effects) > 0 {
+			item := ItemInstanceFromCode(x.Face.Word(), t)
+			item.Effects = effects
+			item = markThing(item, x.Face)
+			item.Price = RepriceItemInstance(item, t)
+			return SourceConstructedItem(item, t), true
+		}
 		plain := *t
 		plain.Mods.Things = nil
 		t = &plain
-	}
-	if _, _, rejected, err := ParseItemCell(name, t); err != nil || rejected != 0 {
-		return sim.ItemInstance{}, false
 	}
 	if _, item, err := resolveWeaponCell(name, t); err == nil {
 		return item, true

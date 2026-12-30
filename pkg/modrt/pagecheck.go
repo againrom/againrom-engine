@@ -52,6 +52,16 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				warnings = append(warnings, fmt.Sprintf("%s: no %s in tier %s and material %s", item.source, item.name, p.tier, p.material))
 			}
 			continue
+		case "enchant_item", "enchanted", "enchant_choices":
+			if book != nil && book.EffectKind(item.name) == 0 {
+				message := fmt.Sprintf("%s: %s: unknown effect %q", item.source, field, item.name)
+				if field == "enchant_item" {
+					issues = append(issues, message)
+				} else {
+					warnings = append(warnings, message)
+				}
+			}
+			continue
 		case "count_item", "give_item", "find_item":
 			field = "item"
 		}
@@ -178,9 +188,9 @@ func (s wordSources) of(expr syntax.Expr) string {
 		return s[x.Name]
 	case *syntax.CallExpr:
 		switch pageCallee(x.Fn) {
-		case "find_item":
+		case "find_item", "enchanted":
 			return "item"
-		case "item_rows", "item_tiers", "item_materials":
+		case "enchant_choices", "item_rows", "item_tiers", "item_materials":
 			return "choice"
 		}
 	case *syntax.IndexExpr:
@@ -192,6 +202,10 @@ func (s wordSources) of(expr syntax.Expr) string {
 		switch x.Name.Name {
 		case "items", "pack", "worn":
 			return "item"
+		case "effects":
+			if s.of(x.X) == "item" {
+				return "item effect"
+			}
 		case "spells", "book":
 			return "spell"
 		case "stats":
@@ -357,6 +371,15 @@ func (d *drawChecks) read(f *syntax.File) error {
 						}
 					case "find_item":
 						d.findLiteral(x)
+					case "enchant_choices":
+						word = elementArgument(x, "replace", 1)
+					case "enchanted", "enchant_item":
+						at := 1
+						if target.name == "enchant_item" {
+							at++
+						}
+						word = elementArgument(x, "effect", at)
+						d.literal(target.name, elementArgument(x, "replace", at+2))
 					case "give_item", "count_item":
 						word = elementArgument(x, "name", 1)
 					}
@@ -545,7 +568,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		switch word.name {
 		case "modify_stat":
 			_, err = statField(word.id)
-		case "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
+		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 		default:
 			_, err = skillField(word.id)

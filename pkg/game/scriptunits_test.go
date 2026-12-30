@@ -18,6 +18,10 @@ import (
 
 type unitWordsFake struct{ rules.ItemCatalogue }
 
+func (unitWordsFake) Enchant(sim.ItemInstance, rules.Enchantment) (sim.ItemInstance, []rules.EnchantChoice) {
+	return sim.ItemInstance{}, nil
+}
+
 func (unitWordsFake) ItemDetails(*sim.ItemInstance, *rules.ItemFacts) {}
 
 var countedThing = sim.ItemInstance{Code: 0x0e01, Effects: []sim.ItemEffect{{Kind: 15, Operand: 7}}}

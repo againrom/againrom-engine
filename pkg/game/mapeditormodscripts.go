@@ -194,6 +194,7 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			lines = append(lines, a.ModEntryWarnings()...)
 			if preview {
 				a.SetGameMenuArt(f.gameMenuArt())
+				f.wireMenuArt(a)
 				windows = append(windows, a.TownScriptPreviews(m.id, f.InstallResources.previewTown(&f.CampaignSession))...)
 			}
 		}

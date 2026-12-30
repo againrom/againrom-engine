@@ -13,6 +13,8 @@ import (
 	"againrom/pkg/sim"
 )
 
+func effectKind(word string) uint8 { return effectKinds[strings.ToLower(word)] }
+
 var effectKinds = func() map[string]uint8 {
 	kinds := make(map[string]uint8, sim.ItemEffectCount-1)
 	for key := range sim.ItemEffectCount {
@@ -44,8 +46,8 @@ func ParseItemCell(cell string, table *Table) (head string, effects []sim.ItemEf
 			rejected++
 			continue
 		}
-		kind, ok := effectKinds[strings.ToLower(strings.TrimSpace(raw[:eq]))]
-		if !ok || kind == sim.ItemEffectEmpty {
+		kind := effectKind(strings.TrimSpace(raw[:eq]))
+		if kind == sim.ItemEffectEmpty {
 			rejected++
 			continue
 		}
@@ -339,7 +341,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 		}
 		return base
 	}
-	return storedItemPrice(base, item.Effects, itemClass(CodeOf(item)), table)
+	return storedItemPrice(base, ItemBonuses(item), itemClass(CodeOf(item)), table)
 }
 
 func itemEquipmentCodes(items [sim.EquipSlots]sim.ItemInstance) (codes [sim.EquipSlots]uint16) {

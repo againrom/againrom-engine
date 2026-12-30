@@ -3,6 +3,8 @@ package data
 import (
 	"fmt"
 	"strconv"
+
+	"againrom/pkg/sim"
 )
 
 // ItemCode is the sixteen-bit word an item carries as its appearance (spec
@@ -165,6 +167,19 @@ func ComposeItemCode(material, class, shape, row int) ItemCode {
 func (c ItemCode) Unused(at int) ItemCode {
 	const shapes = 8 - ShopShapes
 	return ComposeItemCode(at/shapes, c.B(), ShopShapes+at%shapes, c.D())
+}
+
+// SplitThingMark reads the face in the last empty effect.
+func (c ItemCode) SplitThingMark(effects []sim.ItemEffect) ([]sim.ItemEffect, ItemCode) {
+	if len(effects) > 1 && c.Family().Equipment() {
+		last := effects[len(effects)-1]
+		face := ItemCode(last.Operand)
+		if last.Kind == sim.ItemEffectEmpty && last.Mode == 0 && face.Own() == 0 &&
+			face.C() >= ShopShapes && face.B() == c.B() && face.D() == c.D() {
+			return effects[:len(effects)-1], face
+		}
+	}
+	return effects, 0
 }
 
 // Name is a code's seven-digit name, by the original's own two rules (AC-2,

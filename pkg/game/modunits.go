@@ -126,11 +126,30 @@ func (u *scriptedMap) WatchItems(id uint32) func(modui.Units) bool {
 }
 
 func (u *scriptedMap) ChoiceName(c rules.ItemChoice) string {
+	if c.Axis == "effect" {
+		return effectName(c, u.words(), u.mw.modGear.gameText)
+	}
 	return choiceName(c, u.mw.invParty.table, u.words().Engine, u.mw.modGear.gameText)
 }
 func (u *memberUnits) ChoiceName(c rules.ItemChoice) string {
+	if c.Axis == "effect" {
+		return effectName(c, &u.in.Words, headlessText(u.in.textSelector()))
+	}
 	return choiceName(c, u.in.Table, u.in.Words.Engine, headlessText(u.in.textSelector()))
 }
+func effectName(c rules.ItemChoice, w *ui.Words, decode func(string) string) string {
+	if w != nil {
+		labels := itemWords([]ui.Words{*w})
+		if c.Place == sim.ItemEffectCast && labels.ItemCasts != "" {
+			return decode(labels.ItemCasts)
+		}
+		if c.Place < len(labels.ItemStats) && labels.ItemStats[c.Place] != "" {
+			return decode(labels.ItemStats[c.Place])
+		}
+	}
+	return c.Word
+}
+
 func choiceName(c rules.ItemChoice, t *mapload.Table, book words.Book, decode func(string) string) string {
 	switch c.Axis {
 	case "tier":
@@ -395,6 +414,7 @@ func (u *memberUnits) holdings(ref rules.ItemRef) (h sim.Holdings) {
 		item := mapload.MakeItem(code, u.in.Table)
 		return &item
 	}}
+	h.Single = func(slot int, _ sim.ItemInstance) bool { return u.singleWorn(id, slot) }
 	if u.held == nil {
 		u.held = make(map[uint32]sim.Holdings)
 	}
@@ -412,12 +432,51 @@ func (u *memberUnits) Item(ref rules.ItemRef) rules.ItemFacts {
 	return u.holdings(ref).Item(ref)
 }
 
+func (u *memberUnits) singleWorn(id uint32, slot int) bool {
+	m, _ := u.member(id)
+	if slot <= 0 || m == nil || !m.MainHero() {
+		return false
+	}
+	if u.town == nil || u.town.sess == nil || u.town.sess.Town == nil || u.town.sess.Town.cityObjects == nil {
+		return true
+	}
+	root, err := cityMutationParty(u.town.sess.Town.cityObjects, m.ID)
+	if err != nil {
+		return true
+	}
+	var node sim.SavedObjectID
+	if slot <= sim.EquipSlots {
+		node = root.Worn[slot-1]
+	} else {
+		for _, p := range m.Positions {
+			if p.Slot == slot {
+				node = p.Reference
+			}
+		}
+	}
+	if node == 0 {
+		return true
+	}
+	g := u.town.sess.Town.cityObjects
+	for _, owner := range g.Roots {
+		if slices.Contains(owner.Pack, node) {
+			count, err := u.town.cityShopNodeCount(node)
+			return err == nil && count == 1
+		}
+	}
+	return g.wornQuantity(node) == 1
+}
+
 func (u *memberUnits) ItemWord(ref rules.ItemRef) string {
 	return u.holdings(ref).ItemWord(ref)
 }
 
 func (u *memberUnits) ItemKind(ref rules.ItemRef) (string, bool) {
 	return u.holdings(ref).ItemKind(ref)
+}
+
+func (u *memberUnits) EnchantChoices(ref rules.ItemRef, replace uint8) []rules.EnchantChoice {
+	return u.holdings(ref).EnchantChoices(ref, replace)
 }
 
 func (u *memberUnits) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {

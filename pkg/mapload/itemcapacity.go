@@ -43,24 +43,18 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if !code.Family().Equipment() {
 		return item
 	}
-	rowOf := func(tag uint8) shopstock.EffectRow {
-		row, _ := shopstock.EffectRowOf(t.Magic, shopstock.InnTagRules, tag)
-		return row
-	}
+	shop := shopstock.Enchant{Effects: t.Magic}
+	fresh := NewItemCapacity(code, t)
 	capacity := func(effects []sim.ItemEffect) int64 {
-		left := int64(data.CodeMagCap(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors))
-		for _, e := range effects {
-			left -= rowOf(e.Kind).Points(e.Operand)
-		}
-		return left
+		return sim.EnchantLeft(fresh, effects, shop.InnRow)
 	}
 	counted := func(effects []sim.ItemEffect) sim.ItemInstance {
 		item.Effects = effects
-		item.LoadedWord = item.LoadedWord.WithCapacity(intmath.Clamp32(capacity(effects))).Settled(NewItemCapacity(code, t))
+		item.LoadedWord = item.LoadedWord.WithCapacity(intmath.Clamp32(capacity(effects))).Settled(fresh)
 		return item
 	}
 	effects := append([]sim.ItemEffect(nil), item.Effects...)
-	first := rowOf(effects[0].Kind)
+	first, _ := shop.InnRow(effects[0].Kind)
 	floor, exempt := int64(2), false
 	if item.Price == 2 {
 		// L2.17845 is 1 for an item with an effect list (+0x2c) and price
