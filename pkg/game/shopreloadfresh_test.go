@@ -2,9 +2,12 @@ package game
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/random"
+	"againrom/pkg/ui"
 )
 
 // Each LOAD in a second-game town draws the shop stock from a fresh seed, so
@@ -63,4 +66,66 @@ func TestSecondGameArrivalStillDrawsTheStockStream(t *testing.T) {
 		t.Fatal("equal sessions drew different arrival stock")
 	}
 	sameStockStream(t, f, control)
+}
+
+// A save holds no shop stock: after the same save is loaded again, the goods
+// found at home after a mission LOAD, and after a rest in a loaded town, are
+// others.
+func TestLoadedSaveRestocksFromAFreshSeed(t *testing.T) {
+	saved := random.Session{Seed: 71}
+	load := func(f *FrontEnd, townOnly bool) {
+		f.installCandidate(&restoreCandidate{town: f.Town, carried: f.Carried, townOnly: townOnly,
+			randomSession: &saved, activate: func() {}})
+	}
+
+	second, _ := sleepTown(2)
+	tables, _ := secondShopTables(second.Table)
+	var homes []any
+	for i := 0; i < 4; i++ {
+		load(second, false)
+		second.Town.second.refillShop(shopArrival{tables: tables, draw: second.shopDraw(arrivedFromWorldMap)})
+		homes = append(homes, second.Town.second.shop.stock())
+	}
+	if !slices.ContainsFunc(homes[1:], func(s any) bool { return !reflect.DeepEqual(s, homes[0]) }) {
+		t.Fatal("the second game came home to the same goods after four loads")
+	}
+
+	first := &FrontEnd{CampaignSession: CampaignSession{Town: NewTown(Campaign{})},
+		RuntimeServices: RuntimeServices{Random: random.NewService(random.Session{Seed: 5})}}
+	home := func() int64 {
+		load(first, false)
+		first.arriveInTown()
+		return first.Shop.drawSeed
+	}
+	if a, b := home(), home(); a == b {
+		t.Fatal("the first game came home to the same seed after two loads", a)
+	}
+
+	// A loaded mission abandoned from the menu reaches the town with no
+	// economic arrival; each front is equal but for the shared service.
+	svc := random.NewService(random.Session{Seed: 5})
+	abandon := func() int64 {
+		f := continuityFront(t)
+		f.Town.Arrive()
+		f.Random = svc
+		load(f, false)
+		f.live = &mapWorld{mission: &missionNotices{resumed: true}}
+		if dest, line, _ := f.leaveMission(10, continuityMission(t, 10, 0), ui.NoticeAbandon); dest != ui.NoticeToTown {
+			t.Fatalf("abandon: destination %v, message %q", dest, line)
+		}
+		return f.Shop.drawSeed
+	}
+	if a, b := abandon(), abandon(); a == b {
+		t.Fatal("two loads abandoned to the same shop seed", a)
+	}
+	rest := func() int64 {
+		load(first, true)
+		if !first.Shop.restock(restockInput{table: &mapload.Table{}, town: first.Town, draws: runtimeTownDraws{&first.RuntimeServices}}) {
+			t.Fatal("the rest drew no stock")
+		}
+		return first.Shop.drawSeed
+	}
+	if a, b := rest(), rest(); a == b {
+		t.Fatal("a rest after two loads of a town drew from the same seed", a)
+	}
 }

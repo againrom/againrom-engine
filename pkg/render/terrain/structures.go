@@ -334,7 +334,7 @@ func StructurePlacements(g Grid, set *StructureSet, corner func(c, r int) int, o
 			counts.Placements.NoClass++
 			continue
 		case c.VariableSize:
-			if !c.drawable() || rec.VariableWidth < 3 || rec.VariableHeight < 2 {
+			if !c.drawable() || rec.VariableWidth < 1 || rec.VariableHeight < 1 {
 				counts.Placements.VariableSize++
 				continue
 			}

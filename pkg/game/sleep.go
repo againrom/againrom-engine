@@ -79,6 +79,7 @@ func (s *Shop) restock(in restockInput) bool {
 	if s.records[in.location] != nil {
 		s.location = in.location
 	}
-	seed := shopSeed(in.town.Chapter(), in.town.finishedCount(), s.Ceiling())
-	return s.RestockWith(in.table, seed, in.draws.stream(random.ShopStock))
+	stream := in.draws.stream(random.ShopStock)
+	seed := stream.Reloaded(shopSeed(in.town.Chapter(), in.town.finishedCount(), s.Ceiling()))
+	return s.RestockWith(in.table, seed, stream)
 }

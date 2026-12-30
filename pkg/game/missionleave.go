@@ -47,7 +47,10 @@ func (f *FrontEnd) leaveMission(n int, ms *Mission, action ui.NoticeAction) (ui.
 		return ui.NoticeStay, "a guest's mission ends in victory or defeat; it cannot be abandoned", nil
 	}
 	f.keepMissionView(ms.World)
-	if refused := f.CampaignSession.leaveLive(f.townInstall(), n, ms, action == ui.NoticeRestart); refused != "" {
+	// Leaving a loaded mission stocks the town's shop, drawn as an arrival does.
+	in := f.townInstall()
+	in.draw = f.shopDraw(arrivedFromMap)
+	if refused := f.CampaignSession.leaveLive(in, n, ms, action == ui.NoticeRestart); refused != "" {
 		return ui.NoticeStay, refused, nil
 	}
 	if action == ui.NoticeRestart {

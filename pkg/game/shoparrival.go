@@ -48,12 +48,13 @@ func (f *FrontEnd) shopDraw(o shopOccasion) shopDraw {
 }
 
 // seeded is the seed and shared stream a campaign-seeded draw takes: the held
-// seed with no stream, or the campaign's own seed and the stream.
+// seed with no stream, or the campaign's own seed, after a LOAD with its fresh
+// seed folded in, and the stream.
 func (d shopDraw) seeded(campaign int64) (int64, *random.Stream) {
 	if d.own {
 		return d.seed, nil
 	}
-	return campaign, d.stream
+	return d.stream.Reloaded(campaign), d.stream
 }
 
 // raw is the raw draw a record-filled stock reads.

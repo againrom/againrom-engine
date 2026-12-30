@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -301,6 +302,28 @@ func TestVerticalWoodenBridgeExpandsTheAuthorSizedNinePatch(t *testing.T) {
 					frameIndex, frames[frameIndex])
 			}
 			n++
+		}
+	}
+
+	// A rectangle narrower than the patch takes its first column and row before
+	// its last ones.
+	for _, narrow := range []struct {
+		width, height int
+		grid          []int
+	}{
+		{2, 3, []int{2, 0, 5, 3, 8, 6}},
+		{2, 2, []int{2, 0, 8, 6}},
+		{1, 1, []int{0}},
+	} {
+		rec.VariableWidth, rec.VariableHeight = narrow.width, narrow.height
+		places, counts, _ := terrain.StructurePlacements(structGrid(10, 12, rec), set, nil, 0)
+		var grid []int
+		for _, p := range places {
+			grid = append(grid, p.GridIndex)
+		}
+		if !slices.Equal(grid, narrow.grid) || counts.Placements.Drawn != 1 {
+			t.Errorf("%dx%d: grid %v drawn %d, want %v drawn 1",
+				narrow.width, narrow.height, grid, counts.Placements.Drawn, narrow.grid)
 		}
 	}
 }

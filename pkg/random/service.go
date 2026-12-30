@@ -73,8 +73,10 @@ type Service struct {
 	stale     Shared
 	streams   map[Name]*Stream
 	overrides map[Name]int64
-	launch    Launch
-	pending   *Session
+	// reloaded holds the fresh seeds Reload gave the running session.
+	reloaded map[Name]int64
+	launch   Launch
+	pending  *Session
 	// process is the seed of the session the process began: SetLaunch's, or
 	// NewService's for a service whose launch was never set.
 	process uint64
@@ -88,6 +90,22 @@ type Service struct {
 func (s *Service) FreshSeed(name Name) int64 {
 	s.fresh++
 	return int64(mix64(DeriveSeed(s.process, string(name)) ^ s.fresh))
+}
+
+// Reload gives name a fresh seed for the session a LOAD has just begun and
+// restarts its stream in place; the next Begin drops it. A seed a test fixed
+// and original mode, whose shared stream the World holds, stay as they are.
+func (s *Service) Reload(name Name) {
+	if _, fixed := s.overrides[name]; fixed || s.Mode() == Original {
+		return
+	}
+	if s.reloaded == nil {
+		s.reloaded = map[Name]int64{}
+	}
+	s.reloaded[name] = s.FreshSeed(name)
+	if st := s.streams[name]; st != nil {
+		st.g = NewGo(s.StreamSeed(name))
+	}
 }
 
 // Launch is what the launch settings choose: a fixed session seed, or none so
@@ -240,6 +258,7 @@ func (s *Service) Begin(session Session) {
 	s.session = session
 	s.shared = MSVC{State: session.Shared}
 	s.last, s.stale = nil, s.holder()
+	s.reloaded = nil
 	for name, st := range s.streams {
 		st.g = NewGo(s.StreamSeed(name))
 	}
@@ -264,9 +283,13 @@ func (s *Service) Mode() Mode {
 }
 
 // StreamSeed is the seed a seeded stream starts from: an override when a test
-// set one, otherwise the mix of the session seed and the stream's name.
+// set one, the fresh seed Reload gave the session, otherwise the mix of the
+// session seed and the stream's name.
 func (s *Service) StreamSeed(name Name) int64 {
 	if v, ok := s.overrides[name]; ok {
+		return v
+	}
+	if v, ok := s.reloaded[name]; ok {
 		return v
 	}
 	return int64(DeriveSeed(s.session.Seed, string(name)))
@@ -420,6 +443,19 @@ type Stream struct {
 	svc  *Service
 	name Name
 	g    *Go
+}
+
+// Reloaded folds the fresh seed Reload gave the stream into seed, a seed a
+// caller derived from campaign state. A nil stream, or a session no LOAD
+// began, answers seed unchanged.
+func (st *Stream) Reloaded(seed int64) int64 {
+	if st == nil {
+		return seed
+	}
+	if v, ok := st.svc.reloaded[st.name]; ok {
+		return int64(uint64(seed^v) >> 1)
+	}
+	return seed
 }
 
 // Shared reports whether the stream draws from the shared stream now.

@@ -288,6 +288,10 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	if c.randomSession != nil {
 		f.beginRandomSession(*c.randomSession)
 	}
+	if !c.newGame {
+		// A save holds no shop stock: each LOAD draws other goods.
+		f.randomService().Reload(random.ShopStock)
+	}
 	keeps := !c.newGame && !c.townOnly && f.campaign().loadKeepsProgramOptions
 	var held programOptions
 	if keeps {
