@@ -84,6 +84,23 @@ func validateCurrentStructureBindings(doc *sav.DocumentData, a *currentActionDat
 	for _, row := range a.ArchiveCoordinates {
 		coordinates[row.Object] = row
 	}
+	// holders is the object that names a row's key, -1 for several.
+	holders := make(map[uint32]int, len(*a.StructureBindings))
+	for _, row := range *a.StructureBindings {
+		holders[row.SourceKey] = 0
+	}
+	for i := range doc.Objects {
+		for _, v := range doc.Objects[i].Values {
+			if v.Name != "Identity" && v.Name != "This" {
+				continue
+			}
+			if at, bound := holders[v.Value]; bound && at == 0 {
+				holders[v.Value] = i + 1
+			} else if bound && at != i+1 {
+				holders[v.Value] = -1
+			}
+		}
+	}
 	for i, row := range *a.StructureBindings {
 		if row.Object == 0 || int(row.Object) > len(doc.Objects) || !roots[row.Object] || used[row.Object] ||
 			row.SourceKey == 0 || keys[row.SourceKey] || row.Ordinal != uint16(i) || i > 0 && row.ID <= (*a.StructureBindings)[i-1].ID ||
@@ -99,12 +116,8 @@ func validateCurrentStructureBindings(doc *sav.DocumentData, a *currentActionDat
 		if err != nil || record.Class != savedStructureClass(row.Class) || key != row.SourceKey {
 			return fmt.Errorf("current structures: record/class/key differs")
 		}
-		for j, other := range doc.Objects {
-			for _, v := range other.Values {
-				if j != int(row.Object)-1 && (v.Name == "Identity" || v.Name == "This") && v.Value == row.SourceKey {
-					return fmt.Errorf("current structures: cross-object identity collision")
-				}
-			}
+		if holders[row.SourceKey] != int(row.Object) {
+			return fmt.Errorf("current structures: cross-object identity collision")
 		}
 		coordinate, ok := coordinates[row.Object]
 		if !ok || coordinate.Generated != row.Class.Generated() || row.Class.Generated() &&

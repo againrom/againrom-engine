@@ -81,7 +81,10 @@ func loadedBodyReference(state, loaded *SnapshotSAVDocument, r *sav.DocumentReco
 	var source *sav.DocumentRecordData
 	for i := range loaded.Document.Objects {
 		o := &loaded.Document.Objects[i]
-		if id, err := savedStructureValue(o, "Identity"); err != nil || id != key || o.Class != r.Class {
+		if o.Class != r.Class {
+			continue
+		}
+		if id, err := savedStructureValue(o, "Identity"); err != nil || id != key {
 			continue
 		}
 		if source != nil {

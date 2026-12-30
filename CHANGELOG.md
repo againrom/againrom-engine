@@ -86,6 +86,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The scroll bar of a list in a mod window no longer covers the next column.
 - [BASE] Long walks over the largest maps no longer fill the memory with map pictures.
 - [BASE] A long stay on a large map no longer fills memory with pictures of the map at every hour of the day.
+- [BASE] Saving the game in a large mission takes less time, most of all in the second game.
 
 ### For map makers and modders
 

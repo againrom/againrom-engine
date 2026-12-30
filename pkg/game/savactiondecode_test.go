@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -158,5 +159,83 @@ func TestDecodeCurrentActionsReadersDoNotShare(t *testing.T) {
 	}
 	if _, err := decodeCurrentActions(append(append([]byte(nil), raw...), []byte(` {}`)...)); err == nil {
 		t.Fatal("trailing data decoded")
+	}
+}
+
+// A supplement that shares members with a kept one reads as the strict decode
+// of its own bytes, with every member filled, empty and nil in turn.
+func TestDecodeCurrentActionsByMember(t *testing.T) {
+	entry := func(raw []byte) *currentActionDecoded {
+		value, err := decodeCurrentActionsStrict(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		members, _ := splitCurrentActions(string(raw), nil)
+		if members == nil {
+			t.Fatalf("a written supplement does not split: %.200s", raw)
+		}
+		return &currentActionDecoded{raw: string(raw), value: value, members: members}
+	}
+	base := func() currentActionData {
+		return currentActionData{Version: 1, WriterCarriers: currentWriterCarriers,
+			Bindings: []currentActionBinding{{ID: 3, Object: 7}}, Bolts: []SnapshotSpellBolt{},
+			Residue: map[string]json.RawMessage{"rows": json.RawMessage(`{"s":"]},\\\"{[","n":[1,{}],"f":-0.5e3}`)}}
+	}
+	raw, err := json.Marshal(base())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := entry(raw)
+	filled := map[string]bool{}
+	for name, i := range currentActionFields {
+		for _, form := range []string{"filled", "empty", "nil"} {
+			a := base()
+			field := reflect.ValueOf(&a).Elem().Field(i)
+			field.SetZero()
+			switch {
+			case form == "filled":
+				fillCloneSource(field, 1)
+			case form == "empty" && field.Kind() == reflect.Slice:
+				field.Set(reflect.MakeSlice(field.Type(), 0, 0))
+			case form == "empty" && field.Kind() == reflect.Map:
+				field.Set(reflect.MakeMap(field.Type()))
+			case form == "empty" && field.Kind() == reflect.Pointer:
+				field.Set(reflect.New(field.Type().Elem()))
+			}
+			raw, err := json.Marshal(a)
+			if err != nil {
+				continue // the writer refuses this value
+			}
+			want, err := decodeCurrentActionsStrict(raw)
+			if err != nil {
+				continue // the reader refuses it
+			}
+			got, _ := mergeCurrentActions(string(raw), []*currentActionDecoded{first})
+			if got == nil || !reflect.DeepEqual(want, got) {
+				t.Fatalf("%s %s: read by member %+v, whole %+v", name, form, got, want)
+			}
+			// Back again, with the changed supplement the kept one.
+			if got, _ := mergeCurrentActions(first.raw, []*currentActionDecoded{entry(raw)}); got == nil || !reflect.DeepEqual(first.value, got) {
+				t.Fatalf("%s %s: the first supplement reads differently after it", name, form)
+			}
+			if form == "filled" {
+				filled[name] = true
+			}
+		}
+	}
+	for _, name := range []string{"Bindings", "StructureBindings", "Groups", "RuntimeOrphans", "BuildingCasters", "CellCosts", "SpellCasters"} {
+		if !filled[name] {
+			t.Errorf("no filled %s was compared", name)
+		}
+	}
+	for _, bad := range []string{
+		first.raw[:len(first.raw)-1], first.raw + "{}", " " + first.raw,
+		`{"Version":1,"Version":1}`, `{"Version":1,"version":1}`, `{"Version":1,"Unknown":1}`, `{"Version":1,"":1}`, `{"Version":1,}`,
+		`{"Version":1,"Held":}`, `{"Version":1,"Held":[}`, `{"Version":1,"Held":[]]}`, `{"Version":1,"Held":[]1}`,
+		`{"Version":1,"Held":"}`, `{"Version":1,"WriterCarriers":null}`, `{"Version":1`, `{`, ``,
+	} {
+		if got, _ := mergeCurrentActions(bad, []*currentActionDecoded{first}); got != nil {
+			t.Errorf("%.80q was read by member", bad)
+		}
 	}
 }
