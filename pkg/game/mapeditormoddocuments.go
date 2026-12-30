@@ -244,9 +244,9 @@ func (s *mapInspectionEdits) documentText(d *editorModDocument) (func(key string
 
 // modRegisterList are the registers the open mod declares, as the project w
 // holds them; none without an open mod or a readable documents file.
-func (x *MapInspector) modRegisterList(w *editorWorkspaceState) []mod.DocumentRegister {
+func (x *MapInspector) modRegisterList(w *editorWorkspaceState) (mod.DocumentData, bool) {
 	if x.mod == nil {
-		return nil
+		return mod.DocumentData{}, false
 	}
 	var d *editorModDocument
 	if w != nil {
@@ -254,9 +254,9 @@ func (x *MapInspector) modRegisterList(w *editorWorkspaceState) []mod.DocumentRe
 	}
 	held, err := x.heldRows(d, (&mapInspectionEdits{inspector: x}).documentText, mod.DocumentsFile)
 	if err != nil {
-		return nil
+		return mod.DocumentData{}, false
 	}
-	return held.Documents.Registers
+	return held.Documents, true
 }
 
 // documentFiles are the files a Documents page step writes.

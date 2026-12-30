@@ -122,7 +122,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).globalUndeclared},
 	{ID: "document-copy", Error: false,
 		Authority: "data/documents.toml of the mission mod",
-		Meaning:   "a copy has no entries to add or mark read",
+		Meaning:   "a script names a missing register or entry, or adds or reads an entry of a copy",
 		run:       (*mapCheck).documentCopy},
 	{ID: "doll-value", Error: false,
 		Authority: "DIV-6673; pkg/mod/dolls.go DollValue, DollOfValue; data/dolls.toml of the open mod",
@@ -168,6 +168,10 @@ var mapRules = []mapRule{
 		Authority: "TERR-PLACE-208, ALM-TERR-016; mapload.Playable",
 		Meaning:   "a structure's footprint meets the border ring, the closed cells round the map where the editor places no unit or structure",
 		run:       (*mapCheck).structureBorder},
+	{ID: "sack-unreadable", Error: false,
+		Authority: "alm.Map.LinkedLoot",
+		Meaning:   "the map has a damaged sack section",
+		run:       (*mapCheck).sackUnreadable},
 	{ID: "sack-duplicate", Error: false,
 		Authority: "ALM-SACK-065",
 		Meaning:   "two ground sacks share a cell and the world merges them into one",
@@ -194,7 +198,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).modMessageText},
 	{ID: ruleDialogueFile, Error: false,
 		Authority: "DIV-4998; mapload.ScriptReport.Dialogues, readInteractive",
-		Meaning:   "an interactive message action of an extended script starts a dialogue that has no file: in play it opens DIALOG NOT FOUND",
+		Meaning:   "a dialogue file is missing or a reply names an action or condition missing from the map script",
 		run:       (*mapCheck).dialogueFile},
 	{ID: "outside-campaign", Error: false,
 		Authority: "R2-ENGINE-5588; the map's text file",
@@ -677,44 +681,75 @@ func (c *mapCheck) documentCopy() []mapHit {
 	if c.scriptErr != nil {
 		return nil
 	}
-	var registers []mod.DocumentRegister
+	var owner string
+	if c.pages != nil {
+		owner = c.pages.Entry.Mod
+	}
+	copyOnly := owner == ""
+	if copyOnly {
+		if c.x.mod == nil {
+			return nil
+		}
+		owner = c.x.mod.id
+	}
+	var documents mod.DocumentData
+	loaded := false
 	var out []mapHit
 	for _, side := range []struct {
 		nodes     []alm.ScriptNode
 		op        uint32
 		condition bool
+		slot      int
+		entry     bool
 	}{
-		{c.script.Actions, scriptprofile.AddEntryOp, false},
-		{c.script.Conditions, scriptprofile.EntryReadOp, true},
+		{c.script.Actions, scriptprofile.AddEntryOp, false, 0, true},
+		{c.script.Actions, scriptprofile.GiveFolderOp, false, 1, false},
+		{c.script.Conditions, scriptprofile.EntryReadOp, true, 0, true},
+		{c.script.Conditions, scriptprofile.RegisterOpenedOp, true, 0, false},
 	} {
 		for i, n := range side.nodes {
 			if n.Opcode != side.op {
 				continue
 			}
 			slots := scriptprofile.SlotTypes(c.model.Profile(), side.condition, n.Opcode, n.Type)
-			if !plainScriptID(slots[0]) {
+			if !plainScriptID(slots[side.slot]) || side.slot == 1 && slots[0] != mapload.ScriptUnit {
 				continue
 			}
-			if registers == nil {
-				if c.x.mod != nil && (c.pages == nil || c.pages.Entry.Mod == "" || c.pages.Entry.Mod == c.x.mod.id) {
-					registers = c.x.modRegisterList(c.project)
-				} else if c.pages != nil && c.x.table != nil {
-					registers = c.x.table.Mods.Documents.Of(c.pages.Entry.Mod)
+			if !loaded {
+				if c.x.mod != nil && c.x.mod.id == owner {
+					documents, loaded = c.x.modRegisterList(c.project)
+				} else if c.x.table != nil {
+					documents = c.x.table.Mods.Documents
+					set := c.x.table.Mods.Set
+					loaded = slices.ContainsFunc(set.Mods, func(e mod.SetEntry) bool { return e.ID == owner })
 				}
-				if len(registers) == 0 {
+				if !loaded {
 					return nil
 				}
 			}
-			id := int32(n.Value[0])
-			if slices.ContainsFunc(registers, func(r mod.DocumentRegister) bool { return r.ID == id && r.Source != "" }) {
-				hit := mapHit{Kind: ui.ScriptNodeKind(side.condition), Index: i}
-				if side.condition {
-					hit.Text = c.say("editor.check.copyread", n.ID, id)
-				} else {
-					hit.Text = c.say("editor.check.copyadd", n.ID, id)
-				}
-				out = append(out, hit)
+			id := int32(n.Value[side.slot])
+			register, ok := documents.Register(owner, id)
+			if copyOnly && (!ok || register.Source == "") {
+				continue
 			}
+			hit := mapHit{Kind: ui.ScriptNodeKind(side.condition), Index: i}
+			switch {
+			case !ok:
+				hit.Text = c.say("editor.check.register.missing", c.nodeKind(hit.Kind), n.ID, id)
+			case !side.entry:
+				continue
+			case register.Source != "" && side.condition:
+				hit.Text = c.say("editor.check.copyread", n.ID, id)
+			case register.Source != "":
+				hit.Text = c.say("editor.check.copyadd", n.ID, id)
+			default:
+				entry := int32(n.Value[1])
+				if _, ok := register.Entry(entry); ok || !plainScriptID(slots[1]) {
+					continue
+				}
+				hit.Text = c.say("editor.check.entry.missing", c.nodeKind(hit.Kind), n.ID, id, entry)
+			}
+			out = append(out, hit)
 		}
 	}
 	return out
@@ -1137,6 +1172,34 @@ func (c *mapCheck) dialogueFile() []mapHit {
 			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: c.say("editor.check.dialogue.nofile", a.Label)})
 		}
 	}
+	if len(held) == 0 {
+		return out
+	}
+	report, err := c.compiledScript()
+	if err != nil {
+		return out
+	}
+	type reference struct {
+		file string
+		node int
+		kind ui.RecordKind
+		id   uint32
+	}
+	missing := map[reference]bool{}
+	scriptNodeUsers(alm.Script{}, parsedDialogues(held), func(p scriptPlace, conds, acts []uint32) {
+		check := func(kind ui.RecordKind, ids []uint32, lookup map[uint32]int32, omitted []uint32) {
+			for _, id := range ids {
+				ref := reference{p.File, p.Node, kind, id}
+				if _, ok := lookup[id]; ok || missing[ref] || slices.Contains(omitted, id) {
+					continue
+				}
+				missing[ref] = true
+				out = append(out, mapHit{Text: c.say("editor.check.dialogue.node", p.File, p.Node, c.nodeKind(kind), id)})
+			}
+		}
+		check(ui.KindAction, acts, report.ActionOf, report.OmittedActions)
+		check(ui.KindCondition, conds, report.CheckOf, report.OmittedChecks)
+	})
 	return out
 }
 
@@ -1163,6 +1226,13 @@ func (c *mapCheck) structureOverlap() []mapHit {
 		prev = refused
 	}
 	return out
+}
+
+func (c *mapCheck) sackUnreadable() []mapHit {
+	if c.lootErr != nil {
+		return []mapHit{{Text: c.x.word("editor.check.sack.unreadable")}}
+	}
+	return nil
 }
 
 func (c *mapCheck) sackDuplicate() []mapHit {

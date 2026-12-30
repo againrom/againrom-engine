@@ -84,6 +84,12 @@ func TestOriginalMapRegistryReadsSpeedMultiplierAndScanShift(t *testing.T) {
 }
 
 func TestOriginalMapRegistryRefusesValuesThatBreakTheArithmetic(t *testing.T) {
+	for _, cost := range []int32{0, 256, -256} {
+		raw := synth.Reg(0, []synth.RegNode{{Name: "Terrain", Kind: 1, Children: []synth.RegNode{{Name: "CostRoad", Kind: 2, Int: cost}}}})
+		if _, err := data.OriginalMapRegistry(raw); err == nil || !strings.Contains(err.Error(), "[Terrain] CostRoad") {
+			t.Errorf("cost %d: %v, want a refusal naming CostRoad", cost, err)
+		}
+	}
 	for _, tc := range []struct {
 		speed, shift int32
 		want         string

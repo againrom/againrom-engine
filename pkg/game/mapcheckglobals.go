@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -151,7 +152,7 @@ func scriptNodeUsers(script alm.Script, dialogues map[string]*mod.Dialogue, visi
 			for r, reply := range n.Replies {
 				var conds, acts []uint32
 				for _, w := range reply.When {
-					if w.Hero == "" {
+					if w.OfferCondition() == (town.OfferCondition{}) {
 						conds = append(conds, uint32(w.Left), uint32(w.Right))
 					}
 				}
@@ -164,6 +165,16 @@ func scriptNodeUsers(script alm.Script, dialogues map[string]*mod.Dialogue, visi
 	}
 }
 
+func parsedDialogues(files map[string][]byte) map[string]*mod.Dialogue {
+	dialogues := map[string]*mod.Dialogue{}
+	for file, b := range files {
+		if d, err := mod.ParseDialogue(file, b); err == nil {
+			dialogues[file] = &d
+		}
+	}
+	return dialogues
+}
+
 // globalUndeclared: DIV-5108. A node naming a global its mod does not
 // declare reads 0 and writes nothing; the check refuses it at each trigger
 // and reply that names the node, and at the node when none does.
@@ -172,13 +183,7 @@ func (c *mapCheck) globalUndeclared() []mapHit {
 	if g == nil || c.scriptErr != nil {
 		return nil
 	}
-	dialogues := map[string]*mod.Dialogue{}
-	for file, b := range g.dialogues {
-		if d, err := mod.ParseDialogue(file, b); err == nil {
-			dialogues[file] = &d
-		}
-	}
-	uses, loose := scriptGlobalUses(c.model.Profile(), c.script, dialogues)
+	uses, loose := scriptGlobalUses(c.model.Profile(), c.script, parsedDialogues(g.dialogues))
 	var out []mapHit
 	for _, u := range uses {
 		switch {

@@ -228,6 +228,9 @@ func TestSaveOfAMapWithDamagedSacksKeepsTheEditAndTheOldFile(t *testing.T) {
 		t.Fatalf("the open says %q", e.Message())
 	}
 	s := formHost(e)
+	if rows := ofRule(s.Report(), "sack-unreadable"); len(rows) != 0 {
+		t.Errorf("repeated the open note after repair: %+v", rows)
+	}
 	for _, name := range []string{"First", "Second"} {
 		if _, err := s.SetWorkspaceField("metadata", "name", name); err != nil {
 			t.Fatal(err)

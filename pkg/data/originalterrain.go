@@ -48,6 +48,9 @@ func OriginalMapRegistry(raw []byte) (MapRegistry, error) {
 	for i, key := range [...]string{"CostLand", "CostGrass", "CostFlowers", "CostSand", "CostCracked", "CostStones", "CostSavanna", "CostMountain", "CostWater", "CostRoad"} {
 		if value, found := r.GetInt("Terrain", key); found {
 			out.Costs[i+1] = byte(value)
+			if out.Costs[i+1] == 0 {
+				return out, fmt.Errorf("[Terrain] %s %d: the engine takes 1 to 255", key, value)
+			}
 		}
 	}
 	for key, into := range map[string]*int32{

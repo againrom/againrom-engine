@@ -96,6 +96,7 @@ func TestModMapRegistryRefusals(t *testing.T) {
 		want  string
 	}{
 		{"garbage", "files/common/world/data/map.reg", []byte("not a registry"), "cannot read this registry"},
+		{"zero cost byte", "files/common/world/data/map.reg", synth.Reg(0, []synth.RegNode{{Name: "Terrain", Kind: 1, Children: []synth.RegNode{{Name: "CostRoad", Kind: 2, Int: 256}}}}), "[Terrain] CostRoad 256"},
 		{"zero multiplier", "files/common/world/data/map.reg", synth.Reg(0, []synth.RegNode{{Name: "Path Finding", Kind: 1, Children: []synth.RegNode{{Name: "SpeedMultiplier", Kind: 2, Int: 0}}}}), "SpeedMultiplier 0"},
 		{"shift past the tables", "files/common/world/data/map.reg", synth.Reg(0, []synth.RegNode{{Name: "Scanning", Kind: 1, Children: []synth.RegNode{{Name: "ScanShift", Kind: 2, Int: 12}}}}), "ScanShift 12"},
 		{"elsewhere", "files/common/main/data/map.reg", pathFindingReg(5), "holds no file"},

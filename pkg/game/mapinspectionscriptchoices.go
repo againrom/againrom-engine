@@ -139,7 +139,8 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.word("editor.param.newglobal"), NewChoice: ui.NewGlobalChoice})
 	}
 	// The document operations offer the open mod's registers and entries.
-	for _, r := range x.modRegisterList(w) {
+	documents, _ := x.modRegisterList(w)
+	for _, r := range documents.Registers {
 		id := uint32(r.ID)
 		add(ui.ScriptRegisterParameter, id, -1, r.Name, fmt.Sprintf("%d: %s", id, r.Name), 0)
 		for _, e := range r.Entries {

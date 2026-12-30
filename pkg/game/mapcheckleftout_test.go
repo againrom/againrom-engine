@@ -194,6 +194,42 @@ func TestMapCheckScriptSlotsDialoguesAndCastingIdentity(t *testing.T) {
 		if got := ofRule(findings(t, x, m, "x"), ruleDialogueFile); len(got) != 0 {
 			t.Fatalf("synthetic source gave false dialogue findings: %+v", got)
 		}
+		s.workspace.Dialogues["mill"] = []byte("[[node]]\nid = 7\nen = \"Hi\"\n[[reply]]\nen = \"Yes\"\ndo = [555]\n")
+		s.reported = nil
+		if got := ofRule(s.Report(), ruleDialogueFile); len(got) != 1 || got[0].Error || got[0].Kind != "" {
+			t.Fatalf("missing reply action: %+v", got)
+		}
+		if err := s.dialoguesGate(); err != nil {
+			t.Fatalf("reply warning blocked saving: %v", err)
+		}
+	})
+
+	t.Run("reply node IDs", func(t *testing.T) {
+		x := secondTestInspector(t)
+		talk := []byte(`[[node]]
+id = 7
+en = "Hello"
+[[reply]]
+en = "Yes"
+do = [21, 555]
+when = [{ left = 2, right = 555 }, { hero = "mage" }]
+[[reply]]
+en = "Again"
+do = [555]
+when = [{ left = 555, right = 555 }]
+`)
+		m := mod.Mission{Map: "maps/quest.almx", MapBytes: secondMillMap(t, 1),
+			DialogueFiles: map[string][]byte{"mill": talk, "broken": []byte("[[node]")}}
+		rows := ofRule(x.CheckModMap(m, "mod/x"), ruleDialogueFile)
+		if len(rows) != 2 {
+			t.Fatalf("reply findings %+v", rows)
+		}
+		for i, word := range []string{"editor.check.kind.action", "editor.check.kind.condition"} {
+			want := fmt.Sprintf(x.word("editor.check.dialogue.node"), "mill", 7, x.word(word), 555)
+			if rows[i].Error || rows[i].Text != want {
+				t.Errorf("reply finding %+v, want warning %q", rows[i], want)
+			}
+		}
 	})
 
 	t.Run("structure identity keeps casting records", func(t *testing.T) {

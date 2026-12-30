@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -229,6 +231,60 @@ off   = true
 // refuses an [[inn]] table, the second a [[town]] table, and a gate outside
 // the bank is refused at its line.
 func TestSecondGameModEditsAnInnTalk(t *testing.T) {
+	t.Run("a map sets the stage", func(t *testing.T) {
+		f, _, _ := secondModFront(t, 2108)
+		f.Table = secondTestInspector(t).table
+		dir := t.TempDir()
+		writeInnMod(t, dir, "job", "[[inn]]\ntopic = 31\nnpc = 2108\nkind = 3\ntown = 2\nstages = [35]\n")
+		rows := runTownModsFor(t, "rom2-en", dir, "job").Towns
+		for _, slot := range []uint32{772, 768} {
+			action := secondGlobalNode("Set", uint32(sim.ScriptInstantSetScenario), 1, slot, 35)
+			content := secondMillContent(1)
+			content.actions = append(content.actions, action)
+			f.Table.Mods.Missions.Missions = []mod.Mission{{Kind: mod.MissionReplace, Number: 31, MapBytes: secondGlobalsMap(t, content)}}
+			var warnings []error
+			_, err := f.setModTowns(rows, func(err error) { warnings = append(warnings, err) })
+			if err != nil || (len(warnings) == 0) != (slot == 768) {
+				t.Fatalf("slot %d: %v, warnings %v", slot, err, warnings)
+			}
+		}
+	})
+	t.Run("an added mission advances the stage", func(t *testing.T) {
+		f, _, _ := secondModFront(t, 2108)
+		f.Table = secondTestInspector(t).table
+		f.Table.Mods.Missions.Missions = []mod.Mission{{Kind: mod.MissionCampaign, Number: 120, MapBytes: secondMillMap(t, 1)}}
+		dir := t.TempDir()
+		writeInnMod(t, dir, "job", "[[inn]]\ntopic = 31\nnpc = 2108\nkind = 3\ntown = 1\nstages = [20]\n")
+		rows := runTownModsFor(t, "rom2-en", dir, "job").Towns
+		if _, err := f.setModTowns(rows, func(err error) { t.Error(err) }); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, tc := range []struct {
+		town   int
+		stages string
+		warn   bool
+	}{
+		{2, "30", false}, {2, "35", true}, {2, "20", true}, {2, "20, 110", false},
+		{1, "10", false}, {1, "30", true}, {3, "50", true}, {3, "60", false},
+		{0, "20", true}, {0, "10, 35", false}, {0, "120", true},
+	} {
+		dir := t.TempDir()
+		writeInnMod(t, dir, "job", fmt.Sprintf("[[inn]]\ntopic = 33\nnpc = 2108\nkind = 3\ntown = %d\nstages = [%s]\n", tc.town, tc.stages))
+		rows := runTownModsFor(t, "rom2-en", dir, "job").Towns
+		var warnings []error
+		in := modTownInstall{Warn: func(err error) { warnings = append(warnings, err) }}
+		_, _, err := layerTownBook(secondBook(), rows, Campaign{}, nil, nil, in)
+		if err != nil || len(warnings) > 1 || (len(warnings) == 1) != tc.warn {
+			t.Fatalf("town %d stages %s: %v, warnings %v", tc.town, tc.stages, err, warnings)
+		}
+		if tc.warn {
+			var w *mod.WordRefusal
+			if !errors.As(warnings[0], &w) || w.ID != "editor.mod.warn.innstages" || !strings.Contains(w.Error(), tc.stages) {
+				t.Fatalf("inn warning %v", warnings)
+			}
+		}
+	}
 	dir := t.TempDir()
 	writeInnMod(t, dir, "inn", innRowsFixture)
 	res := runTownModsFor(t, "rom2-en", dir, "inn")

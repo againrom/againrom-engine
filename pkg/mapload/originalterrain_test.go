@@ -27,12 +27,12 @@ func TestOriginalTerrainCostTable1115DefaultsAndNarrowing(t *testing.T) {
 		{"empty Terrain section", originalTerrainREG1115(nil), defaults},
 		{"missing keys retain executable defaults", originalTerrainREG1115([]synth.RegNode{
 			{Name: "CostLand", Kind: 2, Int: 37},
-			{Name: "CostWater", Kind: 2, Int: 0},
+			{Name: "CostWater", Kind: 2, Int: 1},
 			{Name: "PassFlowers", Kind: 2, Int: 99},
-		}), [11]byte{255, 37, 8, 9, 14, 6, 12, 11, 16, 0, 6}},
+		}), [11]byte{255, 37, 8, 9, 14, 6, 12, 11, 16, 1, 6}},
 		{"integer values narrow to their low byte", originalTerrainREG1115([]synth.RegNode{
 			{Name: "CostLand", Kind: 2, Int: -1},
-			{Name: "CostGrass", Kind: 2, Int: 256},
+			{Name: "CostGrass", Kind: 2, Int: 258},
 			{Name: "CostFlowers", Kind: 2, Int: 257},
 			{Name: "CostSand", Kind: 2, Int: -242},
 			{Name: "CostCracked", Kind: 2, Int: 262},
@@ -41,7 +41,7 @@ func TestOriginalTerrainCostTable1115DefaultsAndNarrowing(t *testing.T) {
 			{Name: "CostMountain", Kind: 2, Int: 272},
 			{Name: "CostWater", Kind: 2, Int: 511},
 			{Name: "CostRoad", Kind: 2, Int: -250},
-		}), [11]byte{255, 255, 0, 1, 14, 6, 12, 11, 16, 255, 6}},
+		}), [11]byte{255, 255, 2, 1, 14, 6, 12, 11, 16, 255, 6}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := slices.Clone(tc.raw)

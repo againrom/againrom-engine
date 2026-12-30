@@ -261,7 +261,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "document-copy", "doll-value", "wear-item", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
+	warnings := []string{"owner-slot", "document-copy", "doll-value", "wear-item", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-unreadable", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -287,9 +287,61 @@ func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	options.Type7Payload = scriptPayloadWithDrop([]scriptNode{node(scriptprofile.AddEntryOp, 33)}, []scriptNode{node(scriptprofile.EntryReadOp, 34)})
 	model := built(t, options, nil, nil)
 	pages := mod.Mission{Mod: "letters"}.HeldPages()
+	if got := ofRule(docs.report(model, "letters", pages, nil), "document-copy"); len(got) != 0 {
+		t.Errorf("no loaded mod set: %+v", got)
+	}
+	docs.table.Mods.Set.Mods = []mod.SetEntry{{ID: "letters"}}
 	rows := ofRule(docs.report(model, "letters", pages, nil), "document-copy")
 	if len(rows) != 2 || rows[0].Error || rows[1].Error || rows[0].Kind != ui.KindAction || rows[1].Kind != ui.KindCondition {
 		t.Fatalf("copy script warnings %+v", rows)
+	}
+	give := node(scriptprofile.GiveFolderOp, 35)
+	give.tags[0], give.values[0], give.values[1] = mapload.ScriptUnit, 10, 5
+	open := node(scriptprofile.RegisterOpenedOp, 36)
+	open.values[0] = 5
+	add, read := node(scriptprofile.AddEntryOp, 37), node(scriptprofile.EntryReadOp, 38)
+	add.values[1], read.values[1] = 9, 9
+	variable := node(scriptprofile.EntryReadOp, 39)
+	variable.tags[0], variable.values[0] = scriptprofile.ParamVariable, 5
+	dynamic := node(scriptprofile.AddEntryOp, 40)
+	dynamic.tags[1], dynamic.values[1] = scriptprofile.ParamVariable, 9
+	options.Type7Payload = scriptPayloadWithDrop([]scriptNode{give, add, dynamic, node(scriptprofile.AddEntryOp, 41)}, []scriptNode{open, read, variable})
+	model = built(t, options, nil, nil)
+	docs.table.Mods.Documents.Registers = nil
+	if got := ofRule(docs.report(model, "letters", pages, nil), "document-copy"); len(got) != 6 {
+		t.Fatalf("no registers: %+v", got)
+	}
+	docs.table.Mods.Documents.Registers = []mod.DocumentRegister{
+		{Mod: "letters", ID: 1, Entries: []mod.DocumentEntry{{ID: 1}}},
+		{Mod: "other", ID: 5},
+	}
+	rows = ofRule(docs.report(model, "letters", pages, nil), "document-copy")
+	if len(rows) != 4 {
+		t.Fatalf("missing registers and entries: %+v", rows)
+	}
+	for _, row := range rows {
+		want := map[int]string{0: "5", 1: "9"}[row.Index]
+		if row.Error || want == "" || !strings.Contains(row.Text, want) {
+			t.Errorf("document warning %+v", row)
+		}
+	}
+	if got := ofRule(findings(t, docs, model, "loose.alm"), "document-copy"); len(got) != 0 {
+		t.Errorf("loose map: %+v", got)
+	}
+	foreign := mod.Mission{Mod: "unloaded"}.HeldPages()
+	if got := ofRule(docs.report(model, "other", foreign, nil), "document-copy"); len(got) != 0 {
+		t.Errorf("pages of an unloaded mod: %+v", got)
+	}
+	dir := t.TempDir()
+	writeModText(t, dir, mod.DocumentsFile, "[[register]]\nid = 1\nname = \"copy\"\nsource = \"game\"\n[[register]]\nid = 2\nname = \"book\"\n")
+	writeModText(t, dir, mod.StringsFile("en"), "\"copy\" = \"Copy\"\n\"book\" = \"Book\"\n")
+	docs.mod = &editorMod{dir: dir, id: "letters"}
+	missing := node(scriptprofile.AddEntryOp, 42)
+	missing.values[0] = 2
+	options.Type7Payload = scriptPayloadWithDrop([]scriptNode{give, add, missing}, []scriptNode{open, read})
+	rows = ofRule(findings(t, docs, built(t, options, nil, nil), "loose.alm"), "document-copy")
+	if len(rows) != 2 || rows[0].Kind != ui.KindAction || rows[1].Kind != ui.KindCondition || rows[0].Index != 1 || rows[1].Index != 1 {
+		t.Fatalf("undeclared map in an open mod: %+v", rows)
 	}
 	// A rule moves between kinds by its row alone.
 	x := checkInspector()
@@ -317,6 +369,10 @@ func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 
 func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 	x := checkInspector()
+	damaged := mod.Mission{Map: "maps/old.alm", MapBytes: damagedSacksMap()}
+	if rows := ofRule(x.CheckModMap(damaged, "old.alm"), "sack-unreadable"); len(rows) != 1 || rows[0].Error || rows[0].Text != x.word("editor.check.sack.unreadable") {
+		t.Fatalf("damaged sacks: %+v", rows)
+	}
 	if rows := findings(t, x, built(t, cleanOptions(), nil, nil), "x"); len(rows) != 0 {
 		t.Fatalf("the clean map reports %+v", rows)
 	}

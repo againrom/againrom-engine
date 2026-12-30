@@ -432,6 +432,21 @@ func (b *townBook) baseOffers(c Campaign) []town.OfferRow {
 	return scenarioTavern(c, b.chapterTowns())
 }
 
+func innVisits() []innState {
+	var visits []innState
+	for c := newSecondCampaign(); !c.ended(); {
+		stage := int(c.bank[768])
+		for _, p := range c.available {
+			if p.kind == placeTown {
+				visits = append(visits, innState{town: p.id, stage: stage})
+			}
+		}
+		next := stage + mainMissionStride
+		c = secondCampaignAt(next, next)
+	}
+	return visits
+}
+
 // layerOffers merges the mods' offer records over book's rows, or the
 // scenario's when it states none, judging each mod's result: the catalog's
 // row bounds, the bank and offerRules for each added or changed row.
@@ -515,6 +530,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	book.catalog = &cat
 	book.dialogues, book.member = d.Dialogues, rules.member
 	book.addedOffers = map[town.OfferKey]bool{}
+	var visits []innState
 	for _, r := range l.Records {
 		k := key(r)
 		if prior, ok := layer0[k]; !ok {
@@ -522,8 +538,24 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		} else if prior.Equal(r) {
 			continue
 		}
+		if r.Kind != town.OfferMission || in.Warn == nil {
+			continue
+		}
+		if table == town.InnTable && len(r.Stages) != 0 {
+			if visits == nil {
+				visits = innVisits()
+			}
+			_, known := secondBook().catalog.Town(r.Town)
+			possible := slices.ContainsFunc(visits, func(v innState) bool {
+				return (r.Town == 0 || v.town == r.Town) && r.StandsAt(v.stage, mainMissionStride)
+			})
+			if !possible && (known || r.Town == 0) && (in.CustomInnStages == nil || !in.CustomInnStages()) {
+				err := l.Named[k].Errorf("inn mission %d, NPC %d: no visit to the inn at stages %v", r.Topic, r.NPC, r.Stages)
+				in.Warn(mod.Refuse("editor.mod.warn.innstages", err, r.Topic, r.NPC, r.Stages))
+			}
+		}
 		b, ok := offerBuildings[r.Place]
-		if !ok || r.Kind != town.OfferMission || in.Warn == nil || in.Text == nil {
+		if !ok || in.Text == nil {
 			continue
 		}
 		if path, ok := TownBuildingTextPath(b, r.Topic); ok && !in.Text(path) {

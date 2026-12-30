@@ -100,6 +100,8 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 		name, rule, kind, note string
 		patch                  func(b []byte, payload func(uint32) int)
 	}{
+		{"damaged sacks", "sack-unreadable", "", x.word("editor.check.sack.unreadable"),
+			func(b []byte, p func(uint32) int) { le.PutUint32(b[p(0)+alm.MetaLootCount:], 2) }},
 		{"a unit of an unresolved owner", "unit-owner", "Unit", "skips the unit and still loads the map",
 			func(b []byte, p func(uint32) int) { le.PutUint32(b[p(6)+alm.SecondUnitSize+alm.SecondUnitOwner:], 9) }},
 		{"a structure of an unresolved owner", "owner-slot", "Structure", "keeps the structure",
@@ -149,7 +151,7 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 	if !strings.Contains(skipped[0].Text, "message-overlap") {
 		t.Errorf("rule message-overlap is not named as off: %q", skipped[0].Text)
 	}
-	for _, id := range []string{"mod-message-text", "sack-duplicate", "drop-cell", "script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory", ruleExtendedName} {
+	for _, id := range []string{"mod-message-text", "sack-unreadable", "sack-duplicate", "drop-cell", "script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory", ruleExtendedName} {
 		if strings.Contains(skipped[0].Text, id) {
 			t.Errorf("rule %s is named as off: %q", id, skipped[0].Text)
 		}

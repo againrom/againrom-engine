@@ -1956,8 +1956,9 @@ original's values stay inside that range. `SpeedMultiplier` multiplies a ground
 unit's speed in its step rate; `ScanShift` is the fixed-point precision of the
 computer units' sight, not of the player's fog. A `SpeedMultiplier` outside 1 to
 255 or a `ScanShift` outside 1 to 8 is refused when the registry loads (the mod
-is refused by name, the install fails to open), never clamped. A mod without
-the file changes nothing.
+is refused by name, the install fails to open), never clamped. A terrain cost
+is 1 to 255. A cost of 0, or 256, which is stored as 0, is refused when the
+registry loads. A mod without the file changes nothing.
 
 The mark names each mod item the save holds, worn in a wear position or not, by its mod's
 id and its key (`"mod"` and `"key"`), and an item of an added material by the
@@ -4506,7 +4507,9 @@ follows, unless the row overrides them. The rules:
   file, the line, the rule and its message. A rule at warning level refuses
   nothing; its finding prints as a `warning:` line on standard error, which the
   starter's check shows. The rule for message texts reads the mission's own
-  `texts` folder.
+  `texts` folder. The report warns about unreadable sacks, script references
+  to missing registers or entries, and dialogue replies that name missing
+  action or condition IDs in the map script.
 - A later mod may replace a whole mission row when `load-after` orders the
   two mods. Without that order a second use of one number is refused. A guest
   mission never uses a campaign number, so the two kinds cannot collide; a
@@ -5801,7 +5804,7 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `npc` | part of the key; the NPC record that speaks, from 1 |
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
 | `town` | the town whose inn shows the row; 0 or absent shows it in every town |
-| `stages` | the stages the row shows at, each from 1; absent shows it at every stage |
+| `stages` | the stages the row shows at, each from 1. Omit for every stage. A job gets a warning if none allows a visit to that inn |
 | `from` | first stage at which the row shows, inclusive. Replaces `stages`. A mission talk closes after its own win |
 | `won` | missions that must all be won before the row shows, also after a town save and load |
 | `after` | from 1, the row shows only at a stage above it |

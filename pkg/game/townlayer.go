@@ -8,11 +8,13 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 )
 
@@ -84,6 +86,31 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 		}
 	}
 	if desc := WorldMapDescriptionFor(profile); desc != nil && desc.Records == "catalog" {
+		in.CustomInnStages = sync.OnceValue(func() bool {
+			open := MapOpener(f.Archives.Game())
+			for _, row := range tableMissions(f.Table).Missions {
+				if row.Kind != mod.MissionReplace && row.Number > 0 && row.Number%mainMissionStride == 0 {
+					return true
+				}
+				if len(row.MapBytes) == 0 {
+					continue
+				}
+				m, err := open(row.MapBytes)
+				if err != nil {
+					return true
+				}
+				sc, err := m.Script()
+				if err != nil {
+					return true
+				}
+				for _, a := range sc.Actions {
+					if int32(a.Opcode) == sim.ScriptInstantSetScenario && (!plainScriptID(a.Type[0]) || a.Value[0] == 768 || a.Value[0] == 775) {
+						return true
+					}
+				}
+			}
+			return false
+		})
 		in.Mission = func(n int) bool {
 			_, ok := desc.point(placeMission, n)
 			return ok || newMissionIdentity(n, nil, tableMissions(f.Table)).row() != nil
@@ -404,7 +431,8 @@ func (s modTownArtSource) ReadFile(key string) ([]byte, error) {
 // names. A nil function skips its check: the install has no such archive, or
 // the caller is a test over a bare filesystem.
 type modTownInstall struct {
-	Warn func(error)
+	Warn            func(error)
+	CustomInnStages func() bool
 	// Entry reports whether the install holds an art address.
 	Entry func(key string) bool
 	// Track reports whether the install's music names a track.

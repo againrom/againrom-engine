@@ -59,6 +59,9 @@ func TestSetModMissionsRunsTheMapRuleTable(t *testing.T) {
 			if warnings, err := load(ruleMapBytes(t, cleanOptions(), nil)); err != nil || len(warnings) != 0 {
 				t.Fatalf("clean map: %v %v", warnings, err)
 			}
+			if warnings, err := load(damagedSacksMap()); err != nil || strings.Count(strings.Join(warnings, "\n"), "warning sack-unreadable ") != 1 {
+				t.Fatalf("damaged sacks: %q %v", warnings, err)
+			}
 			// A warning refuses nothing and comes back as a line of the mod.
 			warnings, err := load(ruleMapBytes(t, cleanOptions(), twoSacks))
 			if err != nil || len(warnings) != 1 || !strings.Contains(warnings[0], `mod "`+want.Mod+`": data/missions.toml:`) ||

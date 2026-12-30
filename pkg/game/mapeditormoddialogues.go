@@ -150,11 +150,9 @@ func (s *mapInspectionEdits) dialoguesGate() error {
 		return nil
 	}
 	for _, f := range s.Report() {
-		if f.Rule == ruleDialogueFile {
-			if f.Kind == ui.KindAction {
-				if _, sc, err := wizardScript(s.model); err == nil && f.Index >= 0 && f.Index < len(sc.Actions) {
-					return wordErr("editor.dialogue.err.nofile", sc.Actions[f.Index].Label)
-				}
+		if f.Rule == ruleDialogueFile && f.Kind == ui.KindAction {
+			if _, sc, err := wizardScript(s.model); err == nil && f.Index >= 0 && f.Index < len(sc.Actions) {
+				return wordErr("editor.dialogue.err.nofile", sc.Actions[f.Index].Label)
 			}
 			return errors.New(f.Text)
 		}

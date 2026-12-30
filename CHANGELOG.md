@@ -111,6 +111,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A broken dialogue file or a dialogue started only by itself can now be removed, and tavern talks keep their comments when edited.
 - [BASE] `give_item` takes an item by the word the mod files use for it, no longer by the name the game shows.
 - [BASE] After a crash, the editor reopens the map you were editing even when another map in the project has identical contents.
+- [BASE] Check Map warns when a reply names an action or condition the map lacks, when a script names a register or entry the mod lacks, and when sacks cannot be read. A `map.reg` with a terrain cost of 0 is refused by name; before, units did not enter such ground.
+- [ROM2] The mod check warns when a job appears only at stages when the party cannot visit that inn.
 
 ## 0.183.0
 
