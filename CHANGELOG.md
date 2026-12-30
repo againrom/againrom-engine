@@ -141,6 +141,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The town check now rejects repeated actor names in a scene and school columns set to start moving outside the transition animation.
 - [BASE] A mod can ask about any item by name (price, weight, damage, who can wear it), list item rows, quality tiers and materials, and open a smithy in a town; the example is forge.
 - [BASE] A mod may replace a picture of the game by a PNG of the same size at the same path, also through the map editor's Files page; the example is picture.
+- [BASE] A mission's gifts, statistics and party may depend on the main hero's class and sex (main_class, main_sex); in the editor the party can include the main hero.
+- [BASE] A map trigger can ask for the starting hero's sex.
 
 ## 0.183.0
 

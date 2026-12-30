@@ -467,7 +467,7 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 						if local && (k == 0 || params[k-1].kind != mapload.ScriptX) {
 							p.block(fmt.Sprintf("trigger %d %s: unpaired Y %d", i, t.Name, ref.value))
 						}
-					case mapload.ScriptNone, mapload.ScriptInt, mapload.ScriptConst, ui.ScriptObjectiveStateParameter, ui.ScriptPropertyParameter, ui.ScriptHeroClassParameter:
+					case mapload.ScriptNone, mapload.ScriptInt, mapload.ScriptConst, ui.ScriptObjectiveStateParameter, ui.ScriptPropertyParameter, ui.ScriptHeroClassParameter, ui.ScriptHeroSexParameter:
 					default:
 						if local && !(ref.kind == ui.ScriptMessageParameter && n.InteractiveMessage()) {
 							p.refs[ref] = ref.value

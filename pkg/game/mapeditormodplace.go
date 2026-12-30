@@ -31,10 +31,10 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			p.Links = append(p.Links, ui.ModHeroLink(l))
 		}
 		for _, g := range m.Party {
-			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, Hero: g.Hero, Level: g.Level})
+			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, MainClass: g.MainClass, MainSex: g.MainSex, Hero: g.Hero, Level: g.Level})
 		}
 		for _, a := range m.Adjust {
-			r := ui.ModAdjustment{Character: a.Character, Hero: a.Character == mod.PartyHero, Wear: slices.Clone(a.Wear), Pack: slices.Clone(a.Pack)}
+			r := ui.ModAdjustment{Character: a.Character, MainClass: a.MainClass, MainSex: a.MainSex, Hero: a.Character == mod.PartyHero, Wear: slices.Clone(a.Wear), Pack: slices.Clone(a.Pack)}
 			if r.Hero {
 				r.Character = ""
 			}

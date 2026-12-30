@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -458,6 +459,58 @@ func adjustedMapCompanion(t *testing.T) {
 }
 
 func TestGuestLeaderAndWaitingHeroTakeTheirOwnAdjustments(t *testing.T) {
+	for _, tc := range []struct {
+		k    herokind.Kind
+		want int32
+	}{
+		{herokind.MaleFighter, 25}, {herokind.FemaleFighter, 28},
+		{herokind.MaleMage, 17}, {herokind.FemaleMage, 20},
+	} {
+		t.Run(tc.k.Word(), func(t *testing.T) {
+			d := campaignFlowRows(t, campaignFlowRow(10, `party = "npc22"
+adjust = [
+ {hero=true,body=15},
+ {hero=true,main_class="fighter",body="+10"},
+ {hero=true,main_class="mage",body="+2"},
+ {hero=true,main_sex="female",body="+3"},
+ {character="npc22",body=15},
+ {character="npc22",main_class="fighter",body="+10"},
+ {character="npc22",main_class="mage",body="+2"},
+ {character="npc22",main_sex="female",body="+3"}
+]`))
+			front := func() *FrontEnd { return campaignFlowFront(t, d) }
+			f := front()
+			h := heroParty(tc.k)[0]
+			f.Carried[0].Mage, f.Carried[0].FigureDir = h.Mage, h.FigureDir
+			party := mapload.CloneParty(f.Carried)
+			openMissionFlow(t, f, 10)
+			for _, game := range []*FrontEnd{f, loadedFront(t, front, guestMissionSave(t, f), false)} {
+				if lead, ok := registryCompanion(game.liveParty); !ok || lead.Hero.Body != tc.want {
+					t.Fatalf("guest body %d, want %d", lead.Hero.Body, tc.want)
+				}
+				winMissionFlow(t, game, 20)
+				if body := mapload.StartingHero(game.Carried).Hero.Body; body != tc.want {
+					t.Fatalf("waiting hero body %d, want %d", body, tc.want)
+				}
+			}
+			address, _ := MissionMap(10)
+			f.Archives.Containers.Overlay(address, func() ([]byte, error) { return handingMap(22), nil })
+			ms, err := StartMission(f.Archives.Containers, 10, f.Table, openDifficulty, party)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var body int32
+			for _, member := range ms.Start.Roster {
+				if member.CompanionNPC == 22 {
+					body = member.Hero.Body
+				}
+			}
+			if body != tc.want {
+				t.Fatalf("placed body %d, want %d", body, tc.want)
+			}
+		})
+	}
+
 	d := registryRows(t, afterRow(25, 20, `party = "npc22"`)+afterRow(26, 25, `party = "npc22"
 adjust = [{hero = true, body = "+4"}, {character = "npc22", body = 12}]`))
 	front := func() *FrontEnd { return registryFront(t, d, false, false) }
@@ -486,7 +539,8 @@ func TestWaitingRecordsShareOneFolderAcrossGuestChains(t *testing.T) {
 	for _, tc := range waitingPlacementCases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := registryRows(t, afterRow(25, 20, `party = "npc22"`)+afterRow(35, 30, `party = "scout"
-adjust = [{hero = true, documents = ["1"]}, {character = "npc22", body = "+3", documents = ["1"]}]`)+
+adjust = [{hero = true, documents = ["1"]}, {character = "npc22", body = "+3", documents = ["1"]},
+ {hero = true, main_sex = "female", documents = ["1"]}, {hero = true, main_sex = "male", documents = ["1"]}]`)+
 				afterRow(36, 35, `party = "npc22"`))
 			f := registryFront(t, registryRows(t, ""), false, tc.party)
 			mods := &f.Table.Mods
@@ -526,10 +580,13 @@ adjust = [{hero = true, documents = ["1"]}, {character = "npc22", body = "+3", d
 }
 
 // A headless start plays the row's adjust as the door: the placed companion's
-// statistic, and at the hero's cell the item his zero capacity refuses.
+// statistic, and at the hero's cell both items his zero capacity refuses.
 func TestAdjustHeadlessStartPlaysAsTheDoor(t *testing.T) {
 	d := campaignFlowRows(t, campaignFlowRow(10,
-		`adjust = [{ hero = true, pack = ["Uncommon Dress"] }, { character = "npc22", body = "+7" }]`))
+		`adjust = [{ hero = true, pack = ["Uncommon Dress"] },
+{ hero = true, main_class = "fighter", pack = ["Uncommon Cloak"] },
+{ hero = true, main_class = "mage", pack = ["Uncommon Cloak"] },
+{ character = "npc22", body = "+7" }]`))
 	f := campaignFlowFront(t, d)
 	address, _ := MissionMap(10)
 	f.Archives.Containers.Overlay(address, func() ([]byte, error) { return handingMap(22), nil })
@@ -542,6 +599,7 @@ func TestAdjustHeadlessStartPlaysAsTheDoor(t *testing.T) {
 		t.Fatal(err)
 	}
 	dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
+	cloak, _ := mapload.CheatItem("Uncommon Cloak", f.Table)
 	var bodies []int32
 	for _, s := range []struct {
 		name string
@@ -549,8 +607,8 @@ func TestAdjustHeadlessStartPlaysAsTheDoor(t *testing.T) {
 	}{{"the door", f.live.mission.state}, {"the headless start", headless}} {
 		at := s.ms.Start.Cells[0]
 		sacks := slices.DeleteFunc(s.ms.World.Sacks(), func(k sim.Sack) bool { return k.X != at.X || k.Y != at.Y })
-		if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || sacks[0].ItemInstances[0].Code != dress.Code {
-			t.Fatalf("%s: sacks %+v at the hero's cell %v, want one holding the dress", s.name, sacks, at)
+		if len(sacks) != 1 || len(sacks[0].ItemInstances) != 2 || !slices.ContainsFunc(sacks[0].ItemInstances, func(i sim.ItemInstance) bool { return i.Code == dress.Code }) || !slices.ContainsFunc(sacks[0].ItemInstances, func(i sim.ItemInstance) bool { return i.Code == cloak.Code }) {
+			t.Fatalf("%s: sacks %+v at the hero's cell %v, want one holding the dress and cloak", s.name, sacks, at)
 		}
 		for _, p := range s.ms.Start.Roster {
 			if p.CompanionNPC == 22 {

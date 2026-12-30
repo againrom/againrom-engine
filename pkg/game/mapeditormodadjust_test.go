@@ -85,6 +85,11 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 			t.Fatalf("field %s TextValue = %q, want %q", want.key, f.TextValue, want.text)
 		}
 	}
+	for _, key := range []string{"adjust.0.main_class", "adjust.0.main_sex", "party.0.main_class", "party.0.main_sex"} {
+		if f, ok := addField(fields, key); !ok || len(f.Choices) != 3 || f.Choices[0].Value != 0 || f.Meaning == "" {
+			t.Fatalf("%s choices: %+v", key, f)
+		}
+	}
 	for _, bad := range [][2]string{
 		{"adjust.1.character", "npc23"},
 		{"adjust.0.body", "0"},
@@ -159,6 +164,8 @@ func TestModPageAdjustRoutesThroughWriteMissionAndWindowKeys(t *testing.T) {
 	if _, err := s.WriteModMission(s.workspace.Project.Missions[s.workspace.Project.Selected].Key, []ui.ModField{
 		{Key: "adjust.0.add", Value: ""},
 		{Key: "adjust.1.mind", Value: "40"},
+		{Key: "adjust.1.main_class", Value: "fighter"},
+		{Key: "adjust.1.main_sex", Value: "female"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +185,7 @@ func TestModPageAdjustRoutesThroughWriteMissionAndWindowKeys(t *testing.T) {
 	if err := e.Key("undo"); err != nil {
 		t.Fatal(err)
 	}
-	if s.workspace.Package.Adjust[0].Character != mod.PartyHero {
+	if s.workspace.Package.Adjust[0].Character != mod.PartyHero || s.workspace.Package.Adjust[1].MainClass != "fighter" || s.workspace.Package.Adjust[1].MainSex != "female" {
 		t.Fatalf("undo after carddown left %+v", s.workspace.Package.Adjust)
 	}
 	for _, lang := range []string{"english", "russian"} {

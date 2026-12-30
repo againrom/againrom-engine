@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/rules"
 )
 
@@ -19,6 +20,8 @@ import (
 // entry into its register. Mod is the mod whose row the game reads it from;
 // a file does not write it.
 type Adjustment struct {
+	MainClass  string `json:",omitempty"`
+	MainSex    string `json:",omitempty"`
 	Character  string
 	Stats      [4]AdjustValue `json:",omitempty"`
 	Skills     [5]AdjustValue `json:",omitempty"`
@@ -92,6 +95,8 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 			has[f.key] = true
 			var err error
 			switch f.key {
+			case "main_class", "main_sex", "class", "sex":
+				err = readMainHero(file, p.line, f, &a.MainClass, &a.MainSex)
 			case "character":
 				if f.val.kind != tomlString || f.val.str == "" {
 					err = bad("adj.adjustentrycharactermust", "adjust entry %d: character must be a catalog key", i+1)
@@ -130,7 +135,7 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 							words = append(words, key+AdjustExperienceSuffix)
 						}
 					}
-					err = bad("adj.adjustentryunknownkey", "adjust entry %d: unknown key %q (character, hero, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
+					err = bad("adj.adjustentryunknownkey", "adjust entry %d: unknown key %q (character, hero, main_class, main_sex, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
 				case has[other]:
 					err = bad("adj.adjustentryandname", "adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
 				default:
@@ -146,8 +151,10 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 		if has["character"] == has["hero"] {
 			return nil, bad("adj.adjustentrynamesone", "adjust entry %d names one character: character = \"...\" or hero = true", i+1)
 		}
-		if slices.ContainsFunc(out, func(o Adjustment) bool { return o.Character == a.Character }) {
-			return nil, bad("adj.adjustnamestwice", "adjust names %q twice", a.Character)
+		if slices.ContainsFunc(out, func(o Adjustment) bool {
+			return o.Character == a.Character && o.MainClass == a.MainClass && o.MainSex == a.MainSex
+		}) {
+			return nil, bad("adj.adjustnamestwice", "adjust names %q twice%s", a.Character, mainHeroLabel(a.MainClass, a.MainSex))
 		}
 		out = append(out, a)
 	}
@@ -258,6 +265,7 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 		if a.Character == PartyHero {
 			fields = []string{"hero = true"}
 		}
+		fields = append(fields, mainHeroFields(a.MainClass, a.MainSex)...)
 		number := func(key string, v AdjustValue) {
 			switch {
 			case !v.On:
@@ -304,4 +312,64 @@ func CloneAdjust(list []Adjustment) []Adjustment {
 		out[i].Documents = slices.Clone(out[i].Documents)
 	}
 	return out
+}
+
+func readMainHero(file string, line int, f tomlPair, class, sex *string) error {
+	switch f.key {
+	case "class", "sex":
+		return badAt(file, line, "mainkey", "use main_%s for the starting hero", f.key)
+	}
+	if f.val.kind != tomlString || f.val.str == "" {
+		return badAt(file, line, "mainword", "%s must be a nonempty string", f.key)
+	}
+	if f.key == "main_class" {
+		*class = f.val.str
+	} else {
+		*sex = f.val.str
+	}
+	if _, err := herokind.Parse(*class, *sex); err != nil {
+		return badAt(file, line, "field", "%s: %v", f.key, err)
+	}
+	return nil
+}
+
+func mainHeroFields(class, sex string) (fields []string) {
+	if class != "" {
+		fields = append(fields, "main_class = "+quoteText(class))
+	}
+	if sex != "" {
+		fields = append(fields, "main_sex = "+quoteText(sex))
+	}
+	return fields
+}
+
+func mainHeroLabel(class, sex string) string {
+	if fields := mainHeroFields(class, sex); len(fields) > 0 {
+		return " (" + strings.Join(fields, ", ") + ")"
+	}
+	return ""
+}
+
+func (a Adjustment) Heroes() herokind.Set  { return herokind.Named(a.MainClass, a.MainSex) }
+func (g GuestMember) Heroes() herokind.Set { return herokind.Named(g.MainClass, g.MainSex) }
+
+func forMainHero[T interface{ Heroes() herokind.Set }](rows []T, k herokind.Kind) []T {
+	for i, r := range rows {
+		if !r.Heroes().Holds(k) {
+			out := slices.Clone(rows[:i])
+			for _, v := range rows[i+1:] {
+				if v.Heroes().Holds(k) {
+					out = append(out, v)
+				}
+			}
+			return out
+		}
+	}
+	return rows
+}
+
+func (m Mission) ForHero(k herokind.Kind) Mission {
+	m.Party = forMainHero(m.Party, k)
+	m.Adjust = forMainHero(m.Adjust, k)
+	return m
 }

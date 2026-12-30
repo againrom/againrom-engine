@@ -32,6 +32,7 @@ const (
 	// reads as either.
 	ParamRegister
 	ParamEntry
+	ParamHeroSex
 )
 
 // objectiveKind is the kind action 36's slot has: its first number names
@@ -104,8 +105,13 @@ func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot i
 	if !condition && opcode == MissionDollOp && slot == 1 && plainNumber(types[slot]) {
 		return ParamDoll
 	}
-	if condition && opcode == HeroClassOp && slot == 0 && plainNumber(types[slot]) {
-		return ParamHeroClass
+	if condition && slot == 0 && plainNumber(types[slot]) {
+		switch opcode {
+		case HeroClassOp:
+			return ParamHeroClass
+		case HeroSexOp:
+			return ParamHeroSex
+		}
 	}
 	if VocabularyOf(p.Ops).Kinds == FirstKinds {
 		return firstKind(condition, opcode, types, slot)

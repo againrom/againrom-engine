@@ -43,6 +43,7 @@ const (
 	wpGlobal    // a choice of the mod's global variables and a new one
 	wpDoll      // a choice of the mod's dolls and the reset to the unit's own
 	wpHero      // a choice of the starting hero condition's four hero words
+	wpHeroSex
 	wpHeroClass // a choice of the hero class check's two class words
 	wpRegister  // a choice of the mod's document registers, else a number
 	wpEntry     // a choice of the chosen register's entries, else a number
@@ -141,6 +142,7 @@ var presetFields = map[string]wizParam{
 	"global":         {kind: wpGlobal, labelWord: "editor.wizard.p.global"},
 	"doll":           {kind: wpDoll, labelWord: "editor.wizard.p.doll"},
 	"heroclass":      {kind: wpHeroClass, labelWord: "editor.wizard.p.heroclass"},
+	"herosex":        {kind: wpHeroSex, labelWord: "editor.wizard.p.herosex"},
 	"register":       {kind: wpRegister, labelWord: "editor.wizard.p.register", def: 1},
 	"entry":          {kind: wpEntry, labelWord: "editor.wizard.p.entry", def: 1},
 	"property":       {kind: wpProperty, labelWord: "editor.wizard.p.property", def: 6},
@@ -695,7 +697,7 @@ func (e *MapEditor) readParams(it wizItem, n InspectionScriptNode, right bool, o
 			out[k] = fmt.Sprintf("%d,%d", int32(v[0]), int32(v[1]))
 		case wpBox:
 			out[k] = fmt.Sprintf("%d,%d,%d,%d", int32(v[0]), int32(v[1]), int32(v[2]), int32(v[3]))
-		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass, wpRegister, wpEntry:
+		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass, wpHeroSex, wpRegister, wpEntry:
 			out[k] = strconv.FormatInt(int64(int32(v[0])), 10)
 		case wpCommand:
 			if !slices.Contains(e.itemCommands(it), v[0]) {
@@ -1148,9 +1150,9 @@ func (e *MapEditor) paramField(condition bool, i, k int, value, register string)
 	case wpHero:
 		f.Value = n
 		f.Choices = e.dialogueHeroChoices()
-	case wpHeroClass:
+	case wpHeroClass, wpHeroSex:
 		f.Value = n
-		f.Choices = e.heroClassChoices()
+		f.Choices = e.heroCheckChoices(p.kind == wpHeroSex)
 	case wpCommand:
 		f.Value = n
 		for _, c := range e.orderCommands(it.opcode) {
@@ -1880,8 +1882,8 @@ func (e *MapEditor) wizardParam(it wizItem, k int, text string) ([]int64, error)
 		if nums[0] < 0 || nums[0] >= int64(len(dialogueHeroWords)) {
 			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.object.number"))
 		}
-	case wpHeroClass:
-		if nums[0] < 0 || nums[0] >= scriptprofile.HeroClassCount {
+	case wpHeroClass, wpHeroSex:
+		if nums[0] < 0 || nums[0] >= int64(len(e.heroCheckChoices(p.kind == wpHeroSex))) {
 			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.object.number"))
 		}
 	}

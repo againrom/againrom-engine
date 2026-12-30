@@ -3,7 +3,6 @@ package game
 import (
 	"slices"
 
-	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
@@ -77,18 +76,19 @@ func (s *mapInspectionEdits) trialStart(m mod.Mission, b []byte) (*Mission, []al
 	shapes, materials, weapons := missionTableWeapons(x.table)
 	weapon, _ := resolveWeaponForSlot(false, false, shapes, materials, weapons, PartySkillSlot())
 	party := MissionPartyOf(kind, weapon, in.bodies, x.table)
+	waiting := party
 	if m.GuestParty() || m.MainParty {
-		waiting := party
+		m = m.ForHero(kind)
 		if party, err = in.guestParty(town, m, x.testPlayNumber(s.testPlayOfferWorkspace()), waiting, nil, true, x.textSelector()); err != nil {
 			return nil, nil, err
 		}
 		g := &guestMission{mission: m, stash: []byte{}, start: party[0], rest: party[1:], direct: true}
-		if g.leavesHeroOut() {
-			g.hero = &guestHero{Mage: kind.Mage(), FigureDir: string(data.FigureDirFor(kind.Mage(), kind.Female()))}
+		if m.GuestParty() {
+			g.hero = heroOfKind(kind)
 		}
 		town.guest, town.gold = g, m.Gold
 	}
-	session := &CampaignSession{Carried: party, Town: town}
+	session := &CampaignSession{Carried: waiting, Town: town}
 	r := missionRequest{n: m.Number, party: party, town: town, fill: campaignEntry(noGuests{})}
 	ms, _, err := startSeated(&r, &MapView{Map: am}, s.source, openDifficulty, missionPorts{
 		install:  trialInstall{installMission{in: &InstallResources{Table: &table, Archives: x.archives}}},

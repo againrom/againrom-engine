@@ -70,7 +70,7 @@ func (r *modRefs) documentUsers() documentUsage {
 		for _, a := range m.Adjust {
 			for _, g := range a.Documents {
 				if register, entry, ok := mod.DocumentGift(g); ok {
-					add([2]int32{register, entry}, fmt.Sprintf(x.word("editor.documents.use.start"), m.Key, a.Character))
+					add([2]int32{register, entry}, fmt.Sprintf(x.word("editor.documents.use.start"), m.Key, a.Character+x.mainHeroSuffix(a.MainClass, a.MainSex)))
 				}
 			}
 		}

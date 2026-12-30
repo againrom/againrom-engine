@@ -77,7 +77,10 @@ type guestHero struct {
 }
 
 func guestHeroOf(party []mapload.PartyMember) *guestHero {
-	k := mapload.StartingHeroKind(mapload.HeroHold{Party: party})
+	return heroOfKind(campaignHero(nil, party))
+}
+
+func heroOfKind(k herokind.Kind) *guestHero {
 	return &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}
 }
 
@@ -281,10 +284,22 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 		if err := checkBankMission(c, WorldMapDescriptionFor(f.Archives.Base.Profile), m); err != nil {
 			return missionSet{}, bad("%v", err)
 		}
-		if line, err := f.companionWarning(c, d, m); err != nil {
-			return missionSet{}, bad("%v", err)
-		} else if line != nil {
-			met = append(met, line)
+		seen := map[int]bool{}
+		for _, k := range herokind.PictureOrder {
+			if !m.Heroes().Holds(k) {
+				continue
+			}
+			row := m.ForHero(k)
+			npc := row.Companion()
+			if npc == 0 || seen[npc] {
+				continue
+			}
+			seen[npc] = true
+			if line, err := f.companionWarning(c, d, row); err != nil {
+				return missionSet{}, bad("%v", err)
+			} else if line != nil {
+				met = append(met, line)
+			}
 		}
 		address, _ := MissionMap(m.Number)
 		if m.Campaign() {
@@ -295,7 +310,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 				return missionSet{}, bad("%v", err)
 			}
 			if err := f.checkGuestParty(m, m.Number); err != nil {
-				return missionSet{}, mod.WithWords(bad("%v", err), err)
+				return missionSet{}, mod.WithWords(itemFileError(m.Mod, m.File, m.PartyLine, "%v", err), err)
 			}
 			continue
 		}
@@ -523,13 +538,18 @@ func (f *FrontEnd) companionWarning(c Campaign, d mod.MissionData, m mod.Mission
 // that the one builder cannot build: a level the character has no row for,
 // an item no cell of its kind holds, a name the install cannot draw.
 func (f *FrontEnd) checkGuestParty(m mod.Mission, town int) error {
-	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true}}
-	for _, g := range m.Party {
-		if g.Hero {
+	for _, k := range herokind.PictureOrder {
+		if !m.Heroes().Holds(k) {
 			continue
 		}
-		if _, err := f.guestMember(g, town, ref); err != nil {
-			return err
+		ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}}
+		for _, g := range m.ForHero(k).Party {
+			if g.Hero {
+				continue
+			}
+			if _, err := f.guestMember(g, town, ref); err != nil {
+				return mod.WithWords(fmt.Errorf("%v for %s", err, k), err)
+			}
 		}
 	}
 	return nil
@@ -973,17 +993,21 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		return 0, ""
 	}
 	missions := f.Table.Mods.Missions
-	m, ok := missions.AfterWin(n, mapload.StartingHeroKind(mapload.HeroHold{Party: f.Carried}))
+	if assigned == nil {
+		waiting = f.Carried
+	}
+	kind := campaignHero(nil, waiting)
+	m, ok := missions.AfterWin(n, kind)
 	if assigned != nil {
-		m, ok = *assigned, true
+		m, ok = assigned.ForHero(kind), true
 	}
 	if !ok {
 		return 0, ""
 	}
 	// A mission started by its number plays for the heroes it names.
 	direct := directGuest(assigned)
-	if hero := mapload.StartingHeroKind(mapload.HeroHold{Party: waiting}); direct && !m.Heroes().Holds(hero) {
-		return 0, fmt.Sprintf("mod %q: mission %d plays for %s, and this hero is a %s", m.Mod, m.Number, m.Heroes(), hero)
+	if direct && !m.Heroes().Holds(kind) {
+		return 0, fmt.Sprintf("mod %q: mission %d plays for %s, and this hero is a %s", m.Mod, m.Number, m.Heroes(), kind)
 	}
 	for pending, count := f.missionIdentity(n).record, 0; pending != nil; pending, count = pending.previous, count+1 {
 		if count >= maxWaitingGuests-1 {
@@ -994,16 +1018,14 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	// The chain ends in the town the win before its first link opens, also
 	// when a link the main party played starts this one.
 	town := landingTown(in.campaign, missions, m)
-	if assigned == nil {
-		waiting = f.Carried
-	} else {
+	if assigned != nil {
 		town = m.Number
 	}
 	party, err := f.guestParty(m, town, waiting, nil, candidate != nil)
 	if err != nil {
 		return 0, fmt.Sprintf("mod %q: %v", m.Mod, err)
 	}
-	g := &guestMission{mission: m, start: party[0], rest: party[1:], chain: missions.Chain(m),
+	g := &guestMission{mission: m, start: party[0], rest: party[1:], chain: missions.ForHero(kind).Chain(m),
 		direct: direct}
 	if g.main() {
 		g.rest = nil
@@ -1011,10 +1033,8 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	if missions.Follows(m.Number) {
 		p := mapload.StartingHero(waiting)
 		g.hero = &guestHero{Mage: p.Mage, FigureDir: p.FigureDir}
-	} else if g.leavesHeroOut() {
-		// The hero is in no member of the party, and the waiting party keeps
-		// his kind for the speakers whose face depends on it.
-		g.hero = guestHeroOf(waiting)
+	} else if m.GuestParty() {
+		g.hero = heroOfKind(kind)
 	}
 	// Only a campaign mission's party waits where the campaign stands.
 	waits := assigned != nil && m.Campaign()
@@ -1158,6 +1178,11 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	if r.Hero != nil {
 		h := *r.Hero
 		g.hero = &h
+	}
+	if r.Stash != nil {
+		kind := campaignHero(g, g.party())
+		m = m.ForHero(kind)
+		g.mission, g.chain = m, mods.Missions.ForHero(kind).Chain(m)
 	}
 	if r.Stash != nil && len(r.Fallen) < maxReadGuests {
 		g.fallen = slices.Clone(r.Fallen)

@@ -81,6 +81,7 @@ type campaignGraph struct {
 
 // heroPlay is the campaign as the starting heroes given play it.
 type heroPlay struct {
+	kind   herokind.Kind
 	c      Campaign
 	heroes ui.HeroAudience
 }
@@ -96,11 +97,11 @@ type graphWalk struct {
 // The graph splits guests in toTown. The map needs their separate wins too.
 func heroPlays(c Campaign, splitGuests bool) []heroPlay {
 	if len(c.Links) == 0 && !splitGuests {
-		return []heroPlay{{c, ui.EveryHero}}
+		return []heroPlay{{c: c, heroes: ui.EveryHero}}
 	}
 	var out []heroPlay
 	for _, k := range herokind.PictureOrder {
-		out = append(out, heroPlay{c.forHero(k), ui.HeroOf(k.Mage(), k.Female())})
+		out = append(out, heroPlay{kind: k, c: c.forHero(k), heroes: ui.HeroOf(k.Mage(), k.Female())})
 	}
 	return out
 }

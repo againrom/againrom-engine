@@ -19,12 +19,14 @@ func (r *modRefs) characterUse(key string) error {
 		return nil
 	}
 	for _, m := range r.w.Project.Missions {
-		if slices.ContainsFunc(m.Party, func(g mod.GuestMember) bool { return g.Character == key }) {
-			return wordErr("editor.characters.err.used", cmp.Or(m.Title, m.Key), m.Number)
+		for _, g := range m.Party {
+			if g.Character == key {
+				return wordErr("editor.characters.err.used", cmp.Or(m.Title, m.Key)+r.s.inspector.mainHeroSuffix(g.MainClass, g.MainSex), m.Number)
+			}
 		}
 		for _, a := range m.Adjust {
 			if a.Character == key {
-				return wordErr("editor.refs.adjust", cmp.Or(m.Title, m.Key), m.Number)
+				return wordErr("editor.refs.adjust", cmp.Or(m.Title, m.Key)+r.s.inspector.mainHeroSuffix(a.MainClass, a.MainSex), m.Number)
 			}
 		}
 	}

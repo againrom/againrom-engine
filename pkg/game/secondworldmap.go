@@ -269,7 +269,8 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 	} else {
 		a = t.art.worldMap()
 	}
-	builder := worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown()}
+	missions := tableMissions(t.in.Table).ForHero(t.sess.startingHero())
+	builder := worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown(), rows: &missions}
 	s := builder.open(from, records)
 	name := row.Mode
 	if row.RouteMode != "" && t.state().mapOpen.route {

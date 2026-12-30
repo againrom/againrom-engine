@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -23,10 +24,10 @@ import (
 
 // adjust is the adjust list of the mission's row: a mod's own mission, a
 // replacing row, else a campaign row.
-func (id missionIdentity) adjust() []mod.Adjustment {
+func (id missionIdentity) adjust(k herokind.Kind) []mod.Adjustment {
 	for _, m := range []*mod.Mission{id.own, id.replaced, id.campaign} {
 		if m != nil {
-			out := mod.CloneAdjust(m.Adjust)
+			out := mod.CloneAdjust(m.ForHero(k).Adjust)
 			for i := range out {
 				out[i].Mod = m.Mod
 			}
@@ -39,12 +40,20 @@ func (id missionIdentity) adjust() []mod.Adjustment {
 func givesDocuments(a mod.Adjustment) bool { return len(a.Documents) != 0 }
 
 // Each accepted folder counts before the next grant, even on an unlinked record.
-func (row *rowAdjust) give(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table) ([]sim.ItemInstance, error) {
-	items, err := adjustMember(p, a, table, row.held...)
-	if err == nil && givesDocuments(a) {
-		row.held = append(row.held, mapload.MemberCarriedItems(*p, table)...)
+func (row *rowAdjust) give(p *mapload.PartyMember, list []mod.Adjustment, table *mapload.Table) ([]sim.ItemInstance, error) {
+	var spill []sim.ItemInstance
+	for _, a := range list {
+		items, err := adjustMember(p, a, table, row.held...)
+		if err != nil {
+			return nil, fmt.Errorf("adjust %s: %v", a.Character, err)
+		}
+		spill = append(spill, items...)
+		row.held = append(row.held, items...)
+		if givesDocuments(a) {
+			row.held = append(row.held, mapload.MemberCarriedItems(*p, table)...)
+		}
 	}
-	return items, err
+	return spill, nil
 }
 
 // adjustFolders are the folder items of the registers adjustment a gives,
@@ -94,21 +103,17 @@ func heroKey(party []mapload.PartyMember) string {
 	return mod.PartyHero
 }
 
-// adjustFor is the adjustment of list that names the person of registry key
-// key, hero being the main hero's key; false for none.
-func adjustFor(table *mapload.Table, list []mod.Adjustment, key, hero string) (mod.Adjustment, bool) {
+func adjustFor(table *mapload.Table, list []mod.Adjustment, key, hero string) (out []mod.Adjustment) {
 	for _, a := range list {
 		if a.Character == mod.PartyHero {
 			if key == hero {
-				return a, true
+				out = append(out, a)
 			}
-			continue
-		}
-		if c, ok := catalogCharacter(table, a.Character); ok && guestMemberID(c) == key {
-			return a, true
+		} else if c, ok := catalogCharacter(table, a.Character); ok && guestMemberID(c) == key {
+			out = append(out, a)
 		}
 	}
-	return mod.Adjustment{}, false
+	return out
 }
 
 func adjustCaps(table *mapload.Table) (stat, skill int32) {
@@ -368,7 +373,7 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 // waiting record his party takes when it comes back (rejoinWaiting).
 func (f *FrontEnd) adjustRegistry(in winInput) error {
 	id := f.missionIdentity(in.n)
-	list := id.adjust()
+	list := id.adjust(f.startingHero())
 	if len(list) == 0 || f.Town == nil {
 		return nil
 	}
@@ -413,8 +418,8 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in w
 		if h.where == withPlayer || slices.Contains(g.placedKeys(), h.key) || slices.Contains(heroes.fallen, h.key) {
 			continue
 		}
-		a, ok := adjustFor(f.Table, row.list, h.key, row.hero)
-		if !ok {
+		a := adjustFor(f.Table, row.list, h.key, row.hero)
+		if len(a) == 0 {
 			continue
 		}
 		var p *mapload.PartyMember

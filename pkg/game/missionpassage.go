@@ -125,7 +125,8 @@ func (t *townScreen) missionPassage(n, successor int) passage {
 	if t.sess != nil && t.sess.Town != nil {
 		locations = t.sess.Town.locations
 	}
-	return passageOf(tableMissions(t.in.Table), t.sess.heroCampaign(t.in.Campaign.Value()), t.sess.Town.Done, n, successor, point, locations)
+	k := t.sess.startingHero()
+	return passageOf(tableMissions(t.in.Table).ForHero(k), t.in.Campaign.Value().forHero(k), t.sess.Town.Done, n, successor, point, locations)
 }
 
 // passageOf is the one decision of the passage from won mission n into

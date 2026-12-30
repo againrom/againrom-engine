@@ -162,11 +162,16 @@ func (e *MapEditor) dialogueHeroChoices() []InspectionChoice {
 	return out
 }
 
-// heroClassChoices are the choices of the hero class check's class: the
-// class words of a hero condition by their place, which is the class's number
-// (warrior HeroClassFighter, mage HeroClassMage).
-func (e *MapEditor) heroClassChoices() []InspectionChoice {
-	return e.dialogueHeroChoices()[:scriptprofile.HeroClassCount]
+func (e *MapEditor) heroCheckChoices(sex bool) []InspectionChoice {
+	all := e.dialogueHeroChoices()
+	if !sex {
+		return all[:scriptprofile.HeroClassCount]
+	}
+	out := all[scriptprofile.HeroClassCount:][:scriptprofile.HeroSexCount]
+	for i := range out {
+		out[i].Value = int64(i)
+	}
+	return out
 }
 
 // snippetRunes is the most letters of a line's text its list entry shows.

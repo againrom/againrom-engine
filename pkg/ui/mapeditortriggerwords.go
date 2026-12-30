@@ -118,6 +118,7 @@ var signatureRoleWords = map[string]string{
 	"doll": "editor.role.doll",
 	// The role of the hero class check's class.
 	"heroclass": "editor.role.heroclass",
+	"herosex":   "editor.role.herosex",
 }
 
 // roleWord is the word of a signature role.

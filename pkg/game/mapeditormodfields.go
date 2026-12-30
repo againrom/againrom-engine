@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -238,8 +239,20 @@ func missionRows() []fieldRow[editorPackageSpec] {
 		hero("class", func(p *editorPackageSpec) *string { return &p.Class }),
 		hero("sex", func(p *editorPackageSpec) *string { return &p.Sex }),
 		row(groupWin, nil, fieldRow[editorPackageSpec]{key: "carry", show: func(at *specAt) shown {
-			npc := at.r.mission(nil, nil, mod.MissionPlace{}).Companion()
-			return at.only(npc != 0, func() shown { return shown{at.x.modLine(at.key, at.s.joinPlace(npc))} })
+			m := at.r.mission(nil, nil, mod.MissionPlace{})
+			if npc := m.Companion(); npc != 0 {
+				return shown{at.x.modLine(at.key, at.s.joinPlace(npc))}
+			}
+			var places []string
+			for _, k := range herokind.PictureOrder {
+				if npc := m.ForHero(k).Companion(); m.Heroes().Holds(k) && npc != 0 {
+					places = append(places, fmt.Sprintf("%s / %s", ui.HeroNames(ui.HeroOf(k.Mage(), k.Female()), at.x.word), at.s.joinPlace(npc)))
+				}
+			}
+			if len(places) == 0 {
+				return nil
+			}
+			return shown{at.x.modLine(at.key, strings.Join(places, ", "))}
 		}}),
 		row(groupWin, nil, missionPick("report", "report", "editor.mod.reportnone", func(at *specAt) []string { return at.s.reportNames(at.k.w) },
 			func(at *specAt, name string) string { return name }, func(p *editorPackageSpec, name string) {

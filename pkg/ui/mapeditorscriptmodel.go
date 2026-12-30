@@ -135,6 +135,7 @@ const (
 	ScriptDollParameter = scriptprofile.ParamDoll
 	// The class the hero class check names.
 	ScriptHeroClassParameter = scriptprofile.ParamHeroClass
+	ScriptHeroSexParameter   = scriptprofile.ParamHeroSex
 	// A register of the open mod's documents and an entry of one.
 	ScriptRegisterParameter = scriptprofile.ParamRegister
 	ScriptEntryParameter    = scriptprofile.ParamEntry

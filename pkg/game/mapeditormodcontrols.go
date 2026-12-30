@@ -240,7 +240,9 @@ func (s *mapInspectionEdits) modCharacters() []mod.Character {
 	}
 	var named []string
 	for _, g := range s.workspace.Package.Party {
-		named = append(named, g.Character)
+		if !g.Hero {
+			named = append(named, g.Character)
+		}
 	}
 	for _, a := range s.workspace.Package.Adjust {
 		if a.Character != mod.PartyHero {

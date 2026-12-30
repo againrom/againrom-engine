@@ -742,19 +742,21 @@ type ModMapPoint struct {
 // ModPartyMember is a member of a guest party: its character key, whether it
 // is the waiting party's own hero, and its level (0 the character's own).
 type ModPartyMember struct {
-	Character string
-	Hero      bool
-	Level     int
+	MainClass, MainSex string
+	Character          string
+	Hero               bool
+	Level              int
 }
 
 // ModAdjustment is one character a row's adjust changes: his catalog key, or
 // Hero; each number it changes by its key, as the page shows it ("45" sets,
 // "+10" adds); and the items he wears and takes into his pack.
 type ModAdjustment struct {
-	Character  string
-	Hero       bool
-	Numbers    []ModAdjustNumber
-	Wear, Pack []string
+	MainClass, MainSex string
+	Character          string
+	Hero               bool
+	Numbers            []ModAdjustNumber
+	Wear, Pack         []string
 }
 
 // ModAdjustNumber is one number of an adjustment: its key and value.
@@ -837,6 +839,14 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 			row[k] = v
 		}
 	}
+	mainHero := func(m map[string]any, class, sex string) {
+		if class != "" {
+			m["main_class"] = class
+		}
+		if sex != "" {
+			m["main_sex"] = sex
+		}
+	}
 	if len(p.Party) > 0 {
 		party := []map[string]any{}
 		for _, g := range p.Party {
@@ -847,6 +857,7 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 			if g.Level != 0 {
 				m["level"] = g.Level
 			}
+			mainHero(m, g.MainClass, g.MainSex)
 			party = append(party, m)
 		}
 		row["party"] = party
@@ -866,6 +877,7 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 					m[k] = items
 				}
 			}
+			mainHero(m, a.MainClass, a.MainSex)
 			adjust = append(adjust, m)
 		}
 		row["adjust"] = adjust

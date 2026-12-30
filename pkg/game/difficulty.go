@@ -116,5 +116,6 @@ func (f *FrontEnd) newGamePassage(c *restoreCandidate, n int) passage {
 	}
 	b := worldMapEntryBuilder{assets: a, in: &f.InstallResources}
 	point := func(p partyPlace) bool { return b.placePoint(p).Enabled }
-	return passageOf(tableMissions(f.Table), f.Campaign.Value(), c.town.Done, 0, n, point, c.town.locations)
+	k := campaignHero(c.guest, c.carried)
+	return passageOf(tableMissions(f.Table).ForHero(k), f.Campaign.Value().forHero(k), c.town.Done, 0, n, point, c.town.locations)
 }

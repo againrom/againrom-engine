@@ -666,8 +666,8 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 			for _, c := range e.orderCommands(opcode) {
 				f.Choices = append(f.Choices, InspectionChoice{Value: int64(c), Label: e.commandName(c)})
 			}
-		case kind == ScriptHeroClassParameter:
-			f.Choices = e.heroClassChoices()
+		case kind == ScriptHeroClassParameter, kind == ScriptHeroSexParameter:
+			f.Choices = e.heroCheckChoices(kind == ScriptHeroSexParameter)
 		case objectParameter(kind), kind >= ScriptSpellParameter && kind <= ScriptPropertyParameter,
 			kind == ScriptObjectiveParameter, kind == ScriptObjectiveStateParameter, kind == ScriptDollParameter:
 			f.Choices = e.parameterChoices(kind, f.Value)

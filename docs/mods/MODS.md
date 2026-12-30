@@ -3787,12 +3787,12 @@ add a mission; see Campaign flow below.
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 4096) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, `units.txt`, the names of the map's placed units, and `structures.txt`, the names of its placed buildings. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were; `units.txt` and `structures.txt` on a Russian second-game install follow the rule under "A building's window". A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in either language; a row's key text always wins over it. In the first game the world map card gives the title 149 pixels, about 15 letters; a longer title is cut there and `-check` warns. The second game's map does not cut it |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town (in the second game, any mission of the campaign), or a guest mission of the active mods |
-| `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
+| `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables with optional `main_class` and `main_sex`, 1 to 8 members per starting hero (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link; or a list of variants `[{ mission = 13, class = "fighter" }, { mission = 14, class = "mage" }]`, each `mission` with optional `class` and `sex`, the successor of the starting hero the variant admits (see Missions by starting hero) |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
-| `adjust` | Optional on any row. One table per character in an array, for example `[{ character = "npc23", body = ">=45", fire = "+5", fire_experience = "+5000", pack = ["..."], wear = ["..."] }]`. A fresh start applies statistics, skills, then skill experience up to the skill limit, then gear and documents. See Character adjustments and Row gear. |
+| `adjust` | Optional on any row. An array of changes in order, each optionally limited by `main_class` and `main_sex`, for example `[{ character = "npc23", body = ">=45", fire = "+5", fire_experience = "+5000", pack = ["..."], wear = ["..."] }]`. A fresh start applies statistics, skills, then skill experience up to the skill limit, then gear and documents. See Character adjustments and Row gear. |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
 | `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
 | `class` | optional, a guest mission or a replacing mission; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
@@ -4434,22 +4434,19 @@ AutoGetMission = [
 ]
 ```
 
-A map's trigger tests the starting hero's class through one check:
+Both games offer these checks on extended maps (`.almx`).
 
 | node | kind | slots | effect |
 |---|---|---|---|
-| Starting hero class | check | class | writes 1 where the starting hero is of the class, else 0 |
+| Starting hero class | check | class | writes 1 for the chosen class, else 0 |
+| Starting hero sex | check | sex | writes 1 for the chosen sex, else 0 |
 
-The class slot is 0 for a fighter and 1 for a mage. The hero is the one
-the campaign started with, marked in the party: a joined companion, a prisoner
-or a hireling is never read. A mission with no starting hero (a map played
-with no campaign hero) writes 0, so the condition is false. The trigger
-wizard offers the check under Hero as "The starting hero is of a class", with the
-guest rows' words Warrior and Mage to choose from; MCP's `add` at
-`Trigger` takes it as the item `c.heroclass`, and `read` there lists the two classes
-under the parameter's `choices`. The check runs only on an extended map
-(`.almx`), and the same check and rules hold on a map of the second game, which
-reads the class from the campaign bank's hero slots.
+Class takes 0 for fighter and 1 for mage. Sex takes 0 for male and 1 for
+female. Both checks read the starting hero marked in the party. In the
+second game the campaign bank supplies the hero's class and sex. Without
+a starting hero both checks write 0. The trigger wizard offers both under
+Hero. In MCP, `add` at `Trigger` takes `c.heroclass` or `c.herosex` and
+`read` lists the parameter's `choices`.
 
 ### Guest parties
 
@@ -4469,6 +4466,23 @@ plays as he stands in the registry of met characters (see below); one met
 nowhere yet is built as the array of tables below builds him, with the
 character's own level and gear. A row without `party` or `guest` plays the
 main party, and the map editor's new row after a win starts with it.
+
+Each member table can specify `main_class = "fighter"` or `"mage"` and
+`main_sex = "male"` or `"female"`. Both refer to the campaign's starting
+hero, even while that hero waits. Omit either key to allow both values.
+The first matching member leads and the others follow in file order.
+For example, `party = [{ character = "npc22", main_class = "mage" }, { hero = true }]`
+puts the companion first for a mage. A fighter plays alone.
+
+At launch and with `-check`, each starting hero allowed by the mission's
+`class` and `sex` must have one to eight distinct members. A character can
+appear in several tables if at most one matches each allowed hero. The
+rule that the hero enters a chain at its first link applies separately
+to each starting hero. On Maps, Main hero class and Main hero sex start
+with Any. The editor writes plain keys when all members need only a key.
+
+Network sessions start a loose map without a campaign mission row, so
+neither `party` nor `adjust` applies.
 
 The array of tables takes more per member (`level`, the gear keys of Row
 gear, `hero = true` and the rows below). The older `guest = 22`, with
@@ -4708,6 +4722,23 @@ page lists the names to choose from.
 
 ### Character adjustments
 
+A character can have several tables. Each may specify `main_class` and
+`main_sex` with the same meanings as in a party member table. The game
+applies every matching table in file order to the result of the previous
+one. Two bonuses of `"+5"` and `"+10"` give 15 more within the limit, and
+both packs contribute their items. A character with no match keeps
+everything unchanged. A character may have only one table for the same
+pair of conditions, including omitted conditions.
+
+```toml
+adjust = [
+  { character = "npc24", mind = "+1" },
+  { character = "npc24", main_class = "fighter", fire = "+25", wear = ["Rare Mithrill Ring"] },
+  { character = "npc24", main_class = "mage", blade = "+28", wear = ["Adamantium Plate Cuirass"] },
+  { hero = true, main_sex = "female", pack = ["Rare Mithrill Amulet"] },
+]
+```
+
 A row's `adjust` changes characters when the mission starts fresh: once at
 the start, never again when a save of the mission loads. The change is
 permanent: he leaves the mission with it. Each table names one character,
@@ -4774,12 +4805,12 @@ In the map editor the Maps page shows each adjustment as rows
 `mod/missions/KEY` writes the same `adjust.N.*` fields and `read` at
 `mod/missions` reads `adjust` back.
 
-The mod window's Character adjustments page lists every adjustment of the
-mod's missions as one block each (`adjust.KEY.N`), headed by its mission and
-character: its character (the main hero included), the four statistics, the
-five skills, each followed by its experience, and the gear fields of Row gear. The page edits them in the
-missions file; it adds, removes and moves no block, which the Maps page
-does.
+The Character adjustments page lists each adjustment as `adjust.KEY.N`.
+Its heading gives the mission, character and selected conditions. Both
+this page and Maps offer Main hero class and Main hero sex with Any first.
+Another adjustment for this character appends a table with an unused
+combination. Choose the conditions and changes, then use Maps to reorder
+or remove tables.
 
 ### Row gear
 
@@ -5118,6 +5149,7 @@ and 10002 for the companion.
 | 16653 | 0x410d | Starting hero class | check | number (0 fighter, 1 mage) | 1 when the campaign's starting hero is of the class, else 0 | both |
 | 16654 | 0x410e | Undress unit | action | unit | everything worn goes into the unit's pack | both |
 | 16655 | 0x410f | Wear item | action | unit, item | put on one matching item from the pack | both |
+| 16656 | 0x4110 | Starting hero sex | check | number (0 male, 1 female) | 1 when the starting hero has the selected sex, 0 otherwise or without a starting hero | both |
 
 The orders of 0x410b, and the slots after the unit, are: 0 Stop (none), 1 Guard
 (a number), 2 Swarm as a crowd (a cell), 3 Stand Ground (none), 4 Move (a

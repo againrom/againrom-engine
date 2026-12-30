@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 )
 
 // A trigger whose condition is "the main hero is a mage" sets variable 120
@@ -48,6 +49,51 @@ func TestHeroClassConditionHoldsForTheStartingHerosClass(t *testing.T) {
 		}
 		if got := f.live.world.ScriptRegister(120); got != c.want {
 			t.Fatalf("%s: variable 120 is %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestStartingHeroSexInBothGames(t *testing.T) {
+	checks := []sim.ScriptCheck{
+		{Op: scriptprofile.HeroSexOp, Register: 0, Args: [10]int32{0}},
+		{Op: scriptprofile.HeroSexOp, Register: 1, Args: [10]int32{1}},
+		{Op: scriptprofile.HeroSexOp, Register: 2, Args: [10]int32{2}},
+	}
+	for _, dialect := range []sim.ScriptDialect{sim.ScriptROM1, sim.ScriptROM2} {
+		script, err := sim.NewExtendedScript(dialect, 100, checks, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			hero sim.StartingHero
+			want [3]int32
+		}{
+			{sim.StartingHero{Held: true, Kind: herokind.MaleFighter}, [3]int32{1, 0, 0}},
+			{sim.StartingHero{Held: true, Kind: herokind.MaleMage}, [3]int32{1, 0, 0}},
+			{sim.StartingHero{Held: true, Kind: herokind.FemaleFighter}, [3]int32{0, 1, 0}},
+			{sim.StartingHero{Held: true, Kind: herokind.FemaleMage}, [3]int32{0, 1, 0}},
+			{},
+		} {
+			w, err := sim.NewScriptedWorld(7, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, nil, nil, script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.SetStartingHero(tc.hero)
+			var tr sim.ScriptTrace
+			for range 40 {
+				tr = sim.StepTraced(w, nil)
+				if len(tr.Checks) > 0 {
+					break
+				}
+			}
+			if len(tr.Checks) != len(checks) {
+				t.Fatalf("%v: %d checks", dialect, len(tr.Checks))
+			}
+			for i, check := range tr.Checks {
+				if !check.Wrote || check.Value != tc.want[i] {
+					t.Errorf("%v hero %+v sex %d: %+v, want %d", dialect, tc.hero, i, check, tc.want[i])
+				}
+			}
 		}
 	}
 }

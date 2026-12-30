@@ -71,7 +71,8 @@ type originalSource struct {
 	// currentRandom is the random session the LOAD begins.
 	currentRandom random.Session
 	// guest is the mod mission or waiting guest the save records.
-	guest *guestMission
+	guest            *guestMission
+	missingLocations func([]mapload.PartyMember) characterLocations
 	// mission is what a mission file states beside its records, nil for any
 	// other file; startRoster is the map's persons as its start made them.
 	mission     *currentMissionRows
@@ -125,12 +126,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		return nil, err
 	}
 	if decoded.town != nil {
-		locations := marked.locations
-		if locations == nil && pointed != nil {
-			// Done includes skipped main missions. Only recorded wins place companions on the map.
-			locations = deriveLocations(mods.Missions, func(n int) bool { return decoded.town.won[n] }, pointed)
-		}
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: marked.locations}})
 	}
 	if marked.changed && decoded.mission == 0 {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)
@@ -155,6 +151,12 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		spellEffects: spellEffects, hasSpellEffects: hasSpellEffects, diaryChars: diaryChars, diaryPlayerRec: diaryPlayerRec,
 		session: session, hasSession: hasSession, guest: identity.record, fileView: stated.fileView,
 		characterName: characterName, leaves: leaves}
+	if decoded.town != nil && marked.locations == nil && pointed != nil {
+		src.missingLocations = func(party []mapload.PartyMember) characterLocations {
+			rows := mods.Missions.ForHero(campaignHero(identity.record, party))
+			return deriveLocations(rows, func(n int) bool { return decoded.town.won[n] }, pointed)
+		}
+	}
 	if n != 0 {
 		if leaves != nil {
 			leaves.stateMission(src)
@@ -412,6 +414,9 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		s.Town.cityObjects = nil
 	}
 	s.Carried = restored
+	if src.missingLocations != nil {
+		s.Town.locations = src.missingLocations(restored)
+	}
 	s.Town.camp = s.Town.campaign()
 	// Bind before rebuilding hires: the overlay mutates this party slice,
 	// and the hired roster then copies those overlaid values.
@@ -527,6 +532,9 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	}
 	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown)
 	src.mission.seatParty(restored, report.SourceOffsets, src.graph)
+	if src.missingLocations != nil {
+		restoredTown.locations = src.missingLocations(restored)
+	}
 	applyOriginalCharacterName(restored, src.characterName)
 	mapload.NameParty(restored)
 	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {

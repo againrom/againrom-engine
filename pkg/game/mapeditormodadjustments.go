@@ -14,7 +14,7 @@ import (
 var adjustmentsRows = pageRows{files: heldFiles(), records: []pageRecords{adjustmentRecords()}}
 
 // adjustmentRecords are the rows of the Maps page's adjust table taken by
-// the mission's key; a row shows no button that adds, removes or moves it.
+// the mission's key. A row can add another adjustment of its character.
 func adjustmentRecords() *recordKind[mod.Adjustment] {
 	k := adjustTable.records("editor.adjustments.character")
 	k.rows = slices.DeleteFunc(k.rows, func(f fieldRow[mod.Adjustment]) bool {
@@ -57,7 +57,7 @@ func adjustmentRecords() *recordKind[mod.Adjustment] {
 		return adjustments(w, at.project, i)
 	}
 	k.head = func(at *recordAt[mod.Adjustment]) string {
-		return fmt.Sprintf(at.x.word("editor.adjustments.head"), at.s.missionLabel(at.project, at.project.Missions[at.adjustedMission()].Number), at.s.adjustmentCharacter(at.r.Character))
+		return fmt.Sprintf(at.x.word("editor.adjustments.head"), at.s.missionLabel(at.project, at.project.Missions[at.adjustedMission()].Number), at.s.adjustmentCharacter(at.r.Character)+at.x.mainHeroSuffix(at.r.MainClass, at.r.MainSex))
 	}
 	return k
 }

@@ -1414,7 +1414,10 @@ var sharedCheckOps = map[int32]checkArm{
 	},
 
 	scriptprofile.HeroClassOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
-		out.write(w.heroOfClass(c.Args[0]))
+		out.write(w.heroMatches(heroClasses[:], c.Args[0]))
+	},
+	scriptprofile.HeroSexOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		out.write(w.heroMatches(heroSexes[:], c.Args[0]))
 	},
 
 	ScriptCheckSackAt: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {

@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/random"
 	"againrom/pkg/render/terrain"
@@ -36,7 +37,8 @@ type missionRequest struct {
 	// shown is the party ID of the hero a town room showed last, "" for none.
 	shown string
 	// hero is who the mission's main hero is, built once at entry.
-	hero missionHero
+	hero   missionHero
+	adjust []mod.Adjustment
 	// loaded reads the settled driver of a loaded save.
 	loaded func(*mapWorld)
 	// fill is what whoever filled the request supplies: the campaign for a
@@ -516,7 +518,11 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		town = ports.session.Town
 	}
 	table := ports.install.missionTable()
-	r.hero = newMissionHero(table, town.missionIdentity(r.n, tableMissions(table)))
+	id := town.missionIdentity(r.n, tableMissions(table))
+	r.hero = newMissionHero(table, id)
+	if r.fresh() {
+		r.adjust = id.adjust(campaignHero(id.record, r.party))
+	}
 	ms, fog, err := startMission(*r, mv, addr, diff, ports)
 	if err != nil {
 		return nil, nil, err
@@ -758,11 +764,14 @@ func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.Party
 // waitingRecords are the records a fresh start of mission n mints a placed
 // companion from: the town's waiting records; while a guest party plays, the
 // companions and the records of the party that waits, and stash is true.
-func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMember, stash bool, row rowAdjust, err error) {
+func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []mapload.PartyMember, stash bool, row rowAdjust, err error) {
 	table := p.install.missionTable()
-	id := t.missionIdentity(n, tableMissions(table))
+	id := t.missionIdentity(r.n, tableMissions(table))
 	g := id.record
 	members := p.session.Carried
+	if len(members) == 0 {
+		members = r.party
+	}
 	stash = id.guest && len(g.stash) != 0 && p.waiting != nil
 	if stash {
 		members, records, err = p.waiting(g.stash, g.previous, g.fallen)
@@ -772,7 +781,7 @@ func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMem
 	} else {
 		_, records = t.heroes(nil).parties()
 	}
-	row.list, row.hero = id.adjust(), heroKey(members)
+	row.list, row.hero = r.adjust, heroKey(members)
 	if slices.ContainsFunc(row.list, givesDocuments) {
 		row.held = membersItems(table, campaignHeroes{party: records})
 		if stash {
@@ -829,7 +838,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		if town == nil {
 			town = ports.session.Town
 		}
-		if met, fromStash, carry.row, err = ports.waitingRecords(town, r.n); err != nil {
+		if met, fromStash, carry.row, err = ports.waitingRecords(town, r); err != nil {
 			return nil, nil, err
 		}
 		// A fresh start drops the placements the original loader refuses.

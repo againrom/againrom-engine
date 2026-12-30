@@ -68,7 +68,7 @@ func TestPartyMemberKeysAreChecked(t *testing.T) {
 		{"hero with a character", `[{ hero = true, character = "npc22" }]`, `data/missions.toml:6: party member 1 is the hero and takes no character`},
 		{"hero with a level", `[{ hero = true, level = 2 }]`, `data/missions.toml:6: party member 1 is the hero and takes no level`},
 		{"two heroes", `[{ hero = true }, { hero = true }]`, `data/missions.toml:6: party names the hero twice`},
-		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, level, weapon, shield, armour, pack, wear, skills, spells, gear)`},
+		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, main_class, main_sex, level, weapon, shield, armour, pack, wear, skills, spells, gear)`},
 	} {
 		_, err := ParseMissions("m", MissionsFile, []byte(memberMission+"party = "+c.party+"\n"), nil, "en")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -96,5 +96,17 @@ func TestPartyHeroEntersAChainAtItsFirstLink(t *testing.T) {
 	}
 	if _, _, err = MergeMissions(d); err != nil {
 		t.Fatalf("a hero in both links: %v", err)
+	}
+	first = strings.Replace(strings.TrimSuffix(both, second), `hero = true`, `hero = true, main_class = "fighter"`, 1)
+	for _, class := range []string{"fighter", "mage"} {
+		link := strings.Replace(second, `hero = true`, `character = "npc22" }, { hero = true, main_class = "`+class+`"`, 1)
+		d, err = ParseMissions("m", MissionsFile, []byte(first+link), nil, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = MergeMissions(d)
+		if class == "fighter" && err != nil || class == "mage" && (err == nil || !strings.Contains(err.Error(), "mage") || !strings.Contains(err.Error(), "data/missions.toml:12")) {
+			t.Errorf("hero enters for %s: %v", class, err)
+		}
 	}
 }

@@ -191,7 +191,7 @@ func (s Snapshot) startingHero() herokind.Kind { return campaignHero(s.guest, s.
 // campaignHero is the kind of party's starting hero, or, while a guest party
 // plays, of the hero who waits for it.
 func campaignHero(guest *guestMission, party []mapload.PartyMember) herokind.Kind {
-	if guest != nil && len(guest.stash) != 0 {
+	if guest != nil && guest.stash != nil {
 		party = guest.heroParty(party)
 	}
 	return mapload.StartingHeroKind(mapload.HeroHold{Party: party})

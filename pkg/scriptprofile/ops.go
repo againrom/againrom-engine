@@ -607,6 +607,7 @@ var firstChecks = []Op{
 	registerOpenedRow(OpsFirst),
 	entryReadRow(OpsFirst),
 	heroClassRow(OpsFirst),
+	heroSexRow(OpsFirst),
 }
 
 // The document register operations are rows of both games' tables, built
@@ -623,13 +624,27 @@ func entryReadRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 27, Word: "editor.wizard.c.entryread", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}, Right: 1}}}
 }
 
-// heroClassRow is the check of the campaign's starting hero's class, 1 where
-// the hero is of the class its slot names (HeroClassFighter or
-// HeroClassMage), else 0, and 0 with
-// no starting hero: a row of both games' tables, under the wizard's heroes.
 func heroClassRow(ops Ops) Op {
-	return Op{Ops: ops, Condition: true, ID: HeroClassOp, Name: "Starting hero class (Againrom)", Word: "editor.check.op16653", Decoded: true, Offered: true, Again: true, Signature: sig(number("heroclass")),
-		Presets: []WizardPreset{{Order: 28, Word: "editor.wizard.c.heroclass", SubjectWord: "editor.towns.when.hero", Fields: map[string]string{"heroclass": "heroclass"}, Right: 1}}}
+	return heroCheckRow(ops, "class", Op{ID: HeroClassOp, Word: "editor.check.op16653"},
+		WizardPreset{Order: 28, Word: "editor.wizard.c.heroclass"})
+}
+
+func heroSexRow(ops Ops) Op {
+	return heroCheckRow(ops, "sex", Op{ID: HeroSexOp, Word: "editor.check.op16656"},
+		WizardPreset{Order: 29, Word: "editor.wizard.c.herosex"})
+}
+
+func heroCheckRow(ops Ops, axis string, row Op, preset WizardPreset) Op {
+	role := "hero" + axis
+	row.Ops = ops
+	row.Condition, row.Decoded, row.Offered, row.Again = true, true, true, true
+	row.Name = "Starting hero " + axis + " (Againrom)"
+	row.Signature = sig(number(role))
+	preset.SubjectWord = "editor.towns.when.hero"
+	preset.Fields = map[string]string{role: role}
+	preset.Right = 1
+	row.Presets = []WizardPreset{preset}
+	return row
 }
 
 func giveFolderRow(ops Ops) Op {
@@ -695,7 +710,7 @@ func setGlobalRow(ops Ops) Op {
 func playerStructuresRow(ops Ops) Op {
 	return Op{Ops: ops, Condition: true, ID: 20, Name: "Player's standing buildings", Word: "editor.check.op20",
 		Decoded: true, Offered: true, Signature: sig(player("player")),
-		Presets: []WizardPreset{{Order: 29, ChooseCmp: true, Compared: "value", Right: 1}}}
+		Presets: []WizardPreset{{Order: 30, ChooseCmp: true, Compared: "value", Right: 1}}}
 }
 
 // cellMoveCheckRow is check 22: it moves the ground unit of a cell to another
@@ -703,7 +718,7 @@ func playerStructuresRow(ops Ops) Op {
 func cellMoveCheckRow(ops Ops) Op {
 	return Op{Ops: ops, Condition: true, ID: 22, Name: "Move unit from cell", Word: "editor.check.op22",
 		Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2")),
-		Presets: []WizardPreset{{Order: 30, ChooseCmp: true, Compared: "value", Right: 1}}}
+		Presets: []WizardPreset{{Order: 31, ChooseCmp: true, Compared: "value", Right: 1}}}
 }
 
 // counterActionRow is action 1: it adds 1 to the game's counter register, a
@@ -902,6 +917,7 @@ var secondChecks = []Op{
 	registerOpenedRow(OpsSecond),
 	entryReadRow(OpsSecond),
 	heroClassRow(OpsSecond),
+	heroSexRow(OpsSecond),
 	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Number", Word: "editor.second.check.65538", Decoded: true, Offered: true,
 		WizardSignature: number("value"), Presets: firstReadings(constantOp)},
 }

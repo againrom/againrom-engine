@@ -304,7 +304,8 @@ func bankGuest(f *FrontEnd, _ winInput, s *winState) string {
 // session's hero: link, the successor n's row names, and the mod mission
 // that plays after n.
 func (f *FrontEnd) modExits(n int) (link int, exits []partyPlace) {
-	return f.CampaignSession.heroCampaign(f.Campaign.Value()).modExits(n, tableMissions(f.Table), mapload.StartingHeroKind(mapload.HeroHold{Party: f.Carried}))
+	k := f.startingHero()
+	return f.Campaign.Value().forHero(k).modExits(n, tableMissions(f.Table), k)
 }
 
 func (c Campaign) modExits(n int, d mod.MissionData, hero herokind.Kind) (link int, exits []partyPlace) {
@@ -434,7 +435,7 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 // the waiting party's starting hero.
 func guestFollows(f *FrontEnd, in winInput, s *winState) bool {
 	g := s.id.record
-	next, ok := tableMissions(f.Table).AfterWin(in.n, mapload.StartingHeroKind(mapload.HeroHold{Party: g.heroParty(f.Carried)}))
+	next, ok := tableMissions(f.Table).AfterWin(in.n, campaignHero(g, f.Carried))
 	s.next = next
 	return ok
 }
@@ -490,7 +491,7 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
 	f.Town.guest = &guestMission{mission: next, stash: g.stash, start: start[0], rest: start[1:],
-		previous: won, chain: tableMissions(f.Table).Chain(next), hero: g.hero, fallen: fallen}
+		previous: won, chain: tableMissions(f.Table).ForHero(campaignHero(g, ref)).Chain(next), hero: g.hero, fallen: fallen}
 	return next.Number, fmt.Sprintf("mission %d won - the guest party goes on to mission %d", in.n, next.Number)
 }
 

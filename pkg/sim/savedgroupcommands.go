@@ -73,18 +73,17 @@ type StartingHero struct {
 // at mission entry and at LOAD.
 func (w *World) SetStartingHero(h StartingHero) { w.startingHero = h }
 
-// heroClassWords are the herokind class words of the hero class check's
-// class numbers.
-var heroClassWords = [scriptprofile.HeroClassCount]string{scriptprofile.HeroClassFighter: herokind.Fighter, scriptprofile.HeroClassMage: herokind.Mage}
+var heroClasses = [scriptprofile.HeroClassCount]herokind.Set{
+	scriptprofile.HeroClassFighter: herokind.Named(herokind.Fighter, ""),
+	scriptprofile.HeroClassMage:    herokind.Named(herokind.Mage, ""),
+}
+var heroSexes = [scriptprofile.HeroSexCount]herokind.Set{
+	scriptprofile.HeroSexMale:   herokind.Named("", herokind.Male),
+	scriptprofile.HeroSexFemale: herokind.Named("", herokind.Female),
+}
 
-// heroOfClass is the hero class check's result: 1 where the starting hero is
-// of the class numbered class, else 0, and 0 with no starting hero or a
-// number that names no class.
-func (w *World) heroOfClass(class int32) int32 {
-	if !w.startingHero.Held || class < 0 || class >= scriptprofile.HeroClassCount {
-		return 0
-	}
-	if herokind.Named(heroClassWords[class], "").Holds(w.startingHero.Kind) {
+func (w *World) heroMatches(choices []herokind.Set, index int32) int32 {
+	if w.startingHero.Held && index >= 0 && int(index) < len(choices) && choices[index].Holds(w.startingHero.Kind) {
 		return 1
 	}
 	return 0

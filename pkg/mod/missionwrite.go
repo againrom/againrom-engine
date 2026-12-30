@@ -117,6 +117,7 @@ func missionPairs(m Mission) ([]missionPair, error) {
 				} else {
 					fields = []string{"character = " + str("party.character", g.Character)}
 				}
+				fields = append(fields, mainHeroFields(g.MainClass, g.MainSex)...)
 				if g.Level != 0 {
 					fields = append(fields, "level = "+strconv.Itoa(g.Level))
 				}

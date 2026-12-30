@@ -17,18 +17,19 @@ import (
 // the word of a row's character field, which leader adds to on the first row
 // ("" for none); add, of its Add button; full, last, none and field, of its
 // refusals (no room, the last row, no such row, no such field). rows are its
-// own field rows between the character and the gear; character and gear, nil
-// for both in a table that names no character, are a row's two; hero, that
-// its character choice offers the main hero (-1); most, the rows Add stops at
+// own field rows between the character and the gear; character and
+// setCharacter use PartyHero for the hero; most, the rows Add stops at
 // (0 none); least, the rows Remove keeps; adds, whether Add shows over n rows
 // (nil: always); newRow, what Add does in place of naming a character; and
 // campaign shows the table on campaign and replacing rows only.
 type missionTable[E any] struct {
 	name                    string
 	list                    func(p *editorPackageSpec) *[]E
-	character               func(e *E) *string
+	character               func(e *E) string
+	setCharacter            func(e *E, key string)
 	gear                    func(e *E) *mod.RowGear
-	hero                    bool
+	mainClass, mainSex      func(*E) *string
+	fullParty               func(*editorPackageSpec) bool
 	most, least             int
 	label, leader, add      string
 	adds                    func(n int) bool
@@ -46,8 +47,27 @@ type specAt = recordAt[editorPackageSpec]
 var (
 	partyTable = missionTable[mod.GuestMember]{
 		name: "party", list: func(p *editorPackageSpec) *[]mod.GuestMember { return &p.Party },
-		character: func(g *mod.GuestMember) *string { return &g.Character }, gear: func(g *mod.GuestMember) *mod.RowGear { return &g.RowGear },
+		character: (*mod.GuestMember).ID,
+		setCharacter: func(g *mod.GuestMember, key string) {
+			g.Hero = key == mod.PartyHero
+			if g.Hero {
+				g.Character, g.Level, g.RowGear = "", 0, mod.RowGear{}
+			} else {
+				g.Character = key
+			}
+		},
+		gear: func(g *mod.GuestMember) *mod.RowGear { return &g.RowGear },
 		most: mod.MaxGuestParty, least: 1,
+		mainClass: func(g *mod.GuestMember) *string { return &g.MainClass }, mainSex: func(g *mod.GuestMember) *string { return &g.MainSex },
+		fullParty: func(p *editorPackageSpec) bool {
+			m := mod.Mission{Class: p.Class, Sex: p.Sex, Party: p.Party}
+			for _, k := range herokind.PictureOrder {
+				if m.Heroes().Holds(k) && len(m.ForHero(k).Party) < mod.MaxGuestParty {
+					return false
+				}
+			}
+			return true
+		},
 		label: "editor.mod.member", leader: "editor.mod.leader", add: "editor.mod.addmember",
 		adds: func(n int) bool { return n > 0 },
 		full: "editor.mod.err.partyfull", last: "editor.mod.err.lastmember", none: "editor.mod.err.nomember", field: "editor.mod.err.partykey",
@@ -67,8 +87,11 @@ var (
 	}
 	adjustTable = missionTable[mod.Adjustment]{
 		name: "adjust", list: func(p *editorPackageSpec) *[]mod.Adjustment { return &p.Adjust },
-		character: func(a *mod.Adjustment) *string { return &a.Character }, gear: func(a *mod.Adjustment) *mod.RowGear { return &a.RowGear },
-		hero: true, label: "editor.mod.adjust", add: "editor.mod.addadjust",
+		character:    func(a *mod.Adjustment) string { return a.Character },
+		setCharacter: func(a *mod.Adjustment, key string) { a.Character = key },
+		gear:         func(a *mod.Adjustment) *mod.RowGear { return &a.RowGear },
+		mainClass:    func(a *mod.Adjustment) *string { return &a.MainClass }, mainSex: func(a *mod.Adjustment) *string { return &a.MainSex },
+		label: "editor.mod.adjust", add: "editor.mod.addadjust",
 		none: "editor.mod.err.noadjust", field: "editor.mod.err.adjustfield", rows: adjustRows(),
 	}
 	linksTable = missionTable[mod.AutoLink]{
@@ -88,8 +111,8 @@ var (
 				}
 				return err
 			}},
-			linkHeroRow("class", func(l *mod.AutoLink) *string { return &l.Class }),
-			linkHeroRow("sex", func(l *mod.AutoLink) *string { return &l.Sex }),
+			missionHeroRow("class", func(l *mod.AutoLink) *string { return &l.Class }),
+			missionHeroRow("sex", func(l *mod.AutoLink) *string { return &l.Sex }),
 		},
 		// The first Add makes the number one variant for each class; a later
 		// one adds a variant to the same mission for the modder to narrow.
@@ -114,14 +137,19 @@ func (at *fieldAt) cell(f ui.InspectionField) shown {
 	return shown{f}
 }
 
-// linkHeroRow is a variant's hero choice.
-func linkHeroRow(key string, of func(l *mod.AutoLink) *string) fieldRow[mod.AutoLink] {
-	return fieldRow[mod.AutoLink]{key: key, show: func(at *recordAt[mod.AutoLink]) shown {
-		f := at.x.heroField(key, *of(at.r))
+// Mission tables share the starting hero choices.
+func missionHeroRow[E any](key string, of func(*E) *string) fieldRow[E] {
+	axis := strings.TrimPrefix(key, "main_")
+	return fieldRow[E]{key: key, show: func(at *recordAt[E]) shown {
+		f := at.x.heroField(axis, *of(at.r))
+		if axis != key {
+			f.Label = at.x.modFieldLabel(key)
+			f.Meaning = at.x.modFieldHelp(key)
+		}
 		f.Key, f.Parent = at.key, at.prefix
 		return shown{f}
-	}, set: func(at *recordAt[mod.AutoLink]) error {
-		word, ok := heroWord(key, at.value)
+	}, set: func(at *recordAt[E]) error {
+		word, ok := heroWord(axis, at.value)
 		if !ok {
 			return wordErr("editor.mod.err.linkfield", key)
 		}
@@ -163,17 +191,44 @@ func adjustRows() []fieldRow[mod.Adjustment] {
 		mage.show = nil
 		out = append(out, number(key, "editor.unit.override.skill."+key), mage)
 	}
+	out = append(out, fieldRow[mod.Adjustment]{key: "another", show: func(at *recordAt[mod.Adjustment]) shown {
+		return at.cell(ui.InspectionField{Label: at.x.word("editor.mod.another"), Meaning: at.x.modFieldHelp("adjust.add"), Action: true})
+	}, set: func(at *recordAt[mod.Adjustment]) error {
+		for _, sex := range modHeroChoices["sex"] {
+			for _, class := range modHeroChoices["class"] {
+				a := mod.Adjustment{Character: at.r.Character, MainClass: class[0], MainSex: sex[0]}
+				if !slices.ContainsFunc(*at.list, func(old mod.Adjustment) bool { return old.Character == a.Character && old.Heroes() == a.Heroes() }) {
+					*at.list = append(*at.list, a)
+					return nil
+				}
+			}
+		}
+		return wordErr("editor.mod.err.named", at.r.Character)
+	}})
 	return append(out, fieldRow[mod.Adjustment]{key: "documents", show: showAdjustDocuments, set: addAdjustDocument},
 		fieldRow[mod.Adjustment]{key: "documents#", set: setAdjustDocument})
 }
 
 // records are the fields of the table's rows, the character headed label.
 func (t *missionTable[E]) records(label string) *recordKind[E] {
-	named := func(at *recordAt[E], skip int) func(key string) bool {
+	named := func(at *recordAt[E]) func(key string) bool {
 		return func(key string) bool {
 			for i := range *at.list {
-				if i != skip && *t.character(&(*at.list)[i]) == key {
-					return true
+				e := &(*at.list)[i]
+				if i != at.i && t.character(e) == key {
+					if t.name == "adjust" {
+						if *t.mainClass(e) == *t.mainClass(at.r) && *t.mainSex(e) == *t.mainSex(at.r) {
+							return true
+						}
+					} else {
+						both := herokind.Named(*t.mainClass(e), *t.mainSex(e)) & herokind.Named(*t.mainClass(at.r), *t.mainSex(at.r))
+						if p, ok := at.owner.(*editorPackageSpec); ok {
+							both &= herokind.Named(p.Class, p.Sex)
+						}
+						if both != 0 {
+							return true
+						}
+					}
 				}
 			}
 			return false
@@ -195,31 +250,54 @@ func (t *missionTable[E]) records(label string) *recordKind[E] {
 	var rows []fieldRow[E]
 	if t.character != nil {
 		rows = append(rows, fieldRow[E]{key: "character", show: func(at *recordAt[E]) shown {
-			key := *t.character(at.r)
+			key := t.character(at.r)
 			choices, value := at.s.catalogChoices(key)
-			if t.hero {
-				if key == mod.PartyHero {
-					value = -1
-				}
-				choices = append([]ui.InspectionChoice{at.x.wordChoice(-1, "editor.testparty.hero")}, choices...)
+			if key == mod.PartyHero {
+				value = -1
 			}
+			choices = append([]ui.InspectionChoice{at.x.wordChoice(-1, "editor.testparty.hero")}, choices...)
 			text := fmt.Sprintf("%s %d", at.x.word(label), at.i+1)
-			if at.i == 0 && t.leader != "" {
+			text += at.x.mainHeroSuffix(*t.mainClass(at.r), *t.mainSex(at.r))
+			if t.leader != "" && !slices.ContainsFunc((*at.list)[:at.i], func(e E) bool {
+				return herokind.Named(*t.mainClass(&e), *t.mainSex(&e))&herokind.Named(*t.mainClass(at.r), *t.mainSex(at.r)) != 0
+			}) {
 				text += " / " + at.x.word(t.leader)
 			}
 			return shown{{Key: at.key, Label: text, Value: value, Choices: choices, Column: 1}}
 		}, set: func(at *recordAt[E]) error {
-			key, err := at.s.catalogKey(at.value, t.hero, named(at, at.i))
+			key, err := at.s.catalogKey(at.value, true, named(at))
 			if err == nil {
-				*t.character(at.r) = key
+				t.setCharacter(at.r, key)
 			}
 			return err
 		}})
 	}
+	conditions := len(rows)
+	if t.mainClass != nil {
+		rows = append(rows, missionHeroRow("main_class", t.mainClass), missionHeroRow("main_sex", t.mainSex))
+	}
+	details := len(rows)
 	rows = append(rows, t.rows...)
 	if t.gear != nil {
 		rows = append(rows, lift(t.gear, slices.Concat(gearRows(), gearListRows("wear", "editor.mod.adjustwear", func(g *mod.RowGear) *[]string { return &g.Wear }),
 			gearListRows("pack", "editor.mod.adjustpack", func(g *mod.RowGear) *[]string { return &g.Pack })))...)
+	}
+	if t.name == "party" {
+		for i := conditions; i < details; i++ {
+			set := rows[i].set
+			rows[i].set = func(at *recordAt[E]) error {
+				if err := set(at); err != nil {
+					return err
+				}
+				if key := t.character(at.r); named(at)(key) {
+					return wordErr("editor.mod.err.named", key)
+				}
+				return nil
+			}
+		}
+		for i := details; i < len(rows); i++ {
+			rows[i].when = func(e *E) bool { return t.character(e) != mod.PartyHero }
+		}
 	}
 	return &recordKind[E]{pageKind: pageKind{name: t.name}, none: t.none, lacks: t.field, rows: append(rows,
 		button("up", move(-1)), button("down", move(1)), button("remove", func(at *recordAt[E]) error {
@@ -234,31 +312,35 @@ func (t *missionTable[E]) records(label string) *recordKind[E] {
 		}))}
 }
 
-// fields are the table's rows and its Add button, which names the main hero
-// (where the table offers him), else the first catalog character no row
-// names.
+// Add prefers the hero for adjustments and a catalog character for the party.
 func (t *missionTable[E]) fields() []fieldRow[editorPackageSpec] {
 	rows := under(0, t.list, t.records(t.label))
+	full := func(p *editorPackageSpec) bool {
+		if t.fullParty != nil {
+			return t.fullParty(p)
+		}
+		return t.most > 0 && len(*t.list(p)) >= t.most
+	}
 	add := fieldRow[editorPackageSpec]{key: t.name + ".0.add", show: func(at *specAt) shown {
 		n := len(*t.list(at.r))
-		return at.only((t.adds == nil || t.adds(n)) && (t.most == 0 || n < t.most), func() shown {
+		return at.only((t.adds == nil || t.adds(n)) && !full(at.r), func() shown {
 			return shown{{Key: at.key, Label: at.x.word(t.add), Column: 1, Action: true}}
 		})
 	}, set: func(at *specAt) error {
 		list := t.list(at.r)
-		if t.most > 0 && len(*list) >= t.most {
+		if full(at.r) {
 			return wordErr(t.full, t.most)
 		}
 		if t.newRow != nil {
 			t.newRow(at.r)
 			return nil
 		}
-		key, err := at.s.firstFreeKey(t.hero, func(key string) bool {
-			return slices.ContainsFunc(*list, func(e E) bool { return *t.character(&e) == key })
+		key, err := at.s.firstFreeKey(t.name == "adjust", func(key string) bool {
+			return slices.ContainsFunc(*list, func(e E) bool { return t.character(&e) == key })
 		})
 		if err == nil {
 			var e E
-			*t.character(&e) = key
+			t.setCharacter(&e, key)
 			*list = append(*list, e)
 		}
 		return err
@@ -685,4 +767,18 @@ func gearListRows(key, label string, of func(g *mod.RowGear) *[]string) []fieldR
 		}
 		return err
 	}}}
+}
+
+func (x *MapInspector) mainHeroSuffix(class, sex string) string {
+	var labels []string
+	if class != "" {
+		labels = append(labels, fieldLabel(x.heroField("class", class)))
+	}
+	if sex != "" {
+		labels = append(labels, fieldLabel(x.heroField("sex", sex)))
+	}
+	if len(labels) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(labels, ", ") + ")"
 }

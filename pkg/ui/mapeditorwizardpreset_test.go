@@ -32,6 +32,11 @@ func TestWizardReadsOperationWordAndSlots(t *testing.T) {
 
 func TestWizardPresetsJoinOperationRows(t *testing.T) {
 	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
+		checks := wizardTables[ops][1]
+		i := slices.IndexFunc(checks, func(it wizItem) bool { return it.opcode == scriptprofile.HeroClassOp })
+		if i < 0 || i+1 >= len(checks) || checks[i+1].opcode != scriptprofile.HeroSexOp || len(checks[i+1].params) != 1 || checks[i+1].params[0].kind != wpHeroSex {
+			t.Fatalf("ops %v: starting hero sex must follow class", ops)
+		}
 		rows := wizardTables[ops][0]
 		for i, row := range rows {
 			if row.opcode == scriptprofile.UndressOp && (i+1 == len(rows) || rows[i+1].opcode != scriptprofile.WearOp || rows[i+1].labelWord != "editor.wizard.a.wear") {
@@ -41,7 +46,7 @@ func TestWizardPresetsJoinOperationRows(t *testing.T) {
 	}
 	for k, condition := range []bool{false, true} {
 		items := wizardTables[scriptprofile.OpsFirst][k]
-		if want := [2]int{50, 30}[k]; len(items) != want {
+		if want := [2]int{50, 31}[k]; len(items) != want {
 			t.Fatalf("condition %t: got %d items, want %d", condition, len(items), want)
 		}
 		for _, op := range scriptprofile.OpRows(scriptprofile.OpsFirst, condition) {

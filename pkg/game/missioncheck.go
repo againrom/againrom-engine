@@ -145,6 +145,7 @@ func (c Campaign) globalName(g town.OfferGlobal) string {
 
 func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 	w.openWay(first, k)
+	rows := w.rows.ForHero(k)
 	queue := []missionStop{{number: first, main: first}}
 	seen := map[missionStop]bool{}
 	for len(queue) != 0 {
@@ -169,7 +170,7 @@ func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 			return m.Number, ""
 		}
 		var next int
-		id := newMissionIdentity(n, nil, w.rows)
+		id := newMissionIdentity(n, nil, rows)
 		if id.own != nil {
 			next, _ = guest(n)
 		} else {
@@ -210,7 +211,7 @@ func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 			r.direct = directGuest(id.declared())
 			if route == winTravel && w.points.assets.data != nil {
 				point := func(p partyPlace) bool { return w.points.placePoint(p).Enabled }
-				r.brief = passageOf(w.rows, c, t.Done, n, next, point, nil).missingPoint
+				r.brief = passageOf(rows, c, t.Done, n, next, point, nil).missingPoint
 			}
 			if next > 0 && next != n {
 				w.openWay(next, k)

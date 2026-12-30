@@ -2,10 +2,12 @@ package game
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -282,6 +284,50 @@ func TestModMissionFlowGuestCampaignSAVCompletesForMainParty(t *testing.T) {
 }
 
 func TestModMissionFlowGuestSideAndArraySAV(t *testing.T) {
+	for _, tc := range []struct {
+		k    herokind.Kind
+		want []int
+	}{
+		{herokind.MaleFighter, []int{22, 0}},
+		{herokind.FemaleFighter, []int{0}},
+		{herokind.MaleMage, []int{22}},
+		{herokind.FemaleMage, []int{0, 22}},
+	} {
+		t.Run(tc.k.Word(), func(t *testing.T) {
+			d := campaignFlowRows(t, campaignFlowRow(10, `party=[
+    {character="npc22",main_sex="male"},
+    {hero=true,main_class="fighter"},
+    {hero=true,main_class="mage",main_sex="female"},
+    {character="npc22",main_class="mage",main_sex="female"}
+   ]`))
+			front := func() *FrontEnd { return campaignFlowFront(t, d) }
+			f := front()
+			h := heroParty(tc.k)[0]
+			f.Carried[0].Mage, f.Carried[0].FigureDir = h.Mage, h.FigureDir
+			openMissionFlow(t, f, 10)
+			for _, game := range []*FrontEnd{f, loadedFront(t, front, guestMissionSave(t, f), false)} {
+				g := game.missionIdentity(10).record
+				if g == nil || len(g.mission.Party) != len(tc.want) || len(game.liveParty) != len(tc.want) || game.startingHero() != tc.k {
+					t.Fatalf("selected party %+v for %v", game.liveParty, game.startingHero())
+				}
+				for i, p := range game.liveParty {
+					if p.CompanionNPC != tc.want[i] || p.StartingHero != (i == 0) || g.mission.Party[i].Hero != (tc.want[i] == 0) {
+						t.Fatalf("member %d: NPC %d leader %t, want %v", i, p.CompanionNPC, p.StartingHero, tc.want)
+					}
+				}
+			}
+		})
+	}
+	for _, tc := range []struct{ party, want string }{
+		{`[{character="npc22",main_class="fighter"},{hero=true,main_sex="male"}]`, "0 members"},
+		{`[{character="npc22"},{character="npc22",main_class="mage",main_sex="female"}]`, "twice"},
+	} {
+		_, err := mod.ParseMissions("flow", mod.MissionsFile, []byte(campaignFlowRow(10, "party = "+tc.party)), nil, "en")
+		if err == nil || !strings.Contains(err.Error(), "female mage") || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("%s: %v", tc.party, err)
+		}
+	}
+
 	for _, number := range []int{11, 20} {
 		d := missionFlowData(t, number == 20)
 		if number == 11 {

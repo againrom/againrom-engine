@@ -86,17 +86,24 @@ func TestEditorPartyRowsPreserveTemplateAndEmptyOnSaveAndReopen(t *testing.T) {
 	if !named {
 		t.Fatal("declared character is absent from named picker")
 	}
-	for _, edit := range [][2]string{{"party.0.character", "sellsword"}, {"party.0.level", "2"}, {"party.0.weapon", "0"}, {"party.0.shield", "-1"}, {"party.0.armour", "1"}, {"party.0.add", ""}} {
-		if _, err := s.SetWorkspaceField("package", edit[0], edit[1]); err != nil {
-			t.Fatal(edit, err)
+	set := func(key, value string) {
+		t.Helper()
+		if _, err := s.SetWorkspaceField("package", key, value); err != nil {
+			t.Fatal(key, value, err)
 		}
 	}
+	set("party.0.character", "sellsword")
+	set("party.0.level", "2")
+	set("party.0.weapon", "0")
+	set("party.0.shield", "-1")
+	set("party.0.armour", "1")
+	set("party.0.add", "")
 	if _, err := s.SetWorkspaceField("package", "party.1.character", "sellsword"); err == nil {
 		t.Fatal("duplicate character accepted")
 	}
-	if _, err := s.SetWorkspaceField("package", "party.1.up", ""); err != nil {
-		t.Fatal(err)
-	}
+	set("party.0.main_class", "mage")
+	set("party.0.main_sex", "female")
+	set("party.1.up", "")
 	if s.workspace.Package.Party[1].Character != "sellsword" {
 		t.Fatal("member move lost equipment row")
 	}
@@ -105,16 +112,60 @@ func TestEditorPartyRowsPreserveTemplateAndEmptyOnSaveAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := loadWorkspaceMod(t, f.root, copyDir, 0)
+	if len(m.Party) != 2 {
+		t.Fatal(m.Party)
+	}
 	g := m.Party[1]
-	if len(m.Party) != 2 || g.Character != "sellsword" || g.Level != 2 || g.Weapon == nil || *g.Weapon != "" || g.Shield != nil || g.Armour == nil || len(g.Armour) != 0 {
+	if g.Character != "sellsword" || g.MainClass != "mage" || g.MainSex != "female" || g.Level != 2 || g.Weapon == nil || *g.Weapon != "" || g.Shield != nil || g.Armour == nil || len(g.Armour) != 0 {
 		t.Fatal("optional equipment changed", m.Party)
 	}
+	set("party.1.character", "-1")
+	if _, err := s.SetWorkspaceField("package", "party.0.character", "-1"); err == nil {
+		t.Fatal("two hero rows for a female mage accepted")
+	}
+	if _, err := s.SetWorkspaceField("package", "party.1.level", "3"); err == nil {
+		t.Fatal("hero level accepted")
+	}
+	if _, err := s.saveWorkspacePackage(copyDir); err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.ReadFile(filepath.Join(copyDir, mod.MissionsFile))
+	if err != nil || !bytes.Contains(written, []byte(`hero = true, main_class = "mage", main_sex = "female"`)) {
+		t.Fatalf("hero conditions: %v\n%s", err, written)
+	}
+	m = loadWorkspaceMod(t, f.root, copyDir, 0)
+	if len(m.Party) != 2 || !reflect.DeepEqual(m.Party[1], mod.GuestMember{Hero: true, MainClass: "mage", MainSex: "female"}) {
+		t.Fatalf("reopened hero: %+v", m.Party)
+	}
+	var selected bool
+	for _, field := range s.WorkspaceFields("package") {
+		switch field.Key {
+		case "party.1.character":
+			selected = field.Value == -1 && fieldLabel(field) == f.x.wordChoice(-1, "editor.testparty.hero").Label
+		case "party.1.level", "party.1.weapon", "party.1.shield", "party.1.armour", "party.1.pack", "party.1.wear":
+			t.Errorf("hero offers %s", field.Key)
+		}
+	}
+	if !selected {
+		t.Fatal("main hero missing from the reopened picker")
+	}
+	set("party.1.main_sex", "0")
+	set("party.0.main_class", "fighter")
+	set("party.0.character", "-1")
+	if _, err := s.SetWorkspaceField("package", "party.0.main_class", "0"); err == nil {
+		t.Fatal("widening a hero row to overlap the other accepted")
+	}
+	set("party.0.character", "npc22")
+	set("party.0.main_class", "0")
+	set("party.1.character", "sellsword")
+	if g := s.workspace.Package.Party[1]; g.Hero || g.Character != "sellsword" {
+		t.Fatalf("changing back to a character left %+v", g)
+	}
+	set("party.1.main_class", "0")
 	for len(s.workspace.Package.Party) < mod.MaxGuestParty {
 		n := len(s.workspace.Package.Party)
 		s.inspector.mod.catalog = append(s.inspector.mod.catalog, mod.Character{Key: fmt.Sprintf("extra%d", n)})
-		if _, err := s.SetWorkspaceField("package", "party.0.add", ""); err != nil {
-			t.Fatal(err)
-		}
+		set("party.0.add", "")
 	}
 	if _, err := s.SetWorkspaceField("package", "party.0.add", ""); err == nil {
 		t.Fatal("ninth party member accepted")

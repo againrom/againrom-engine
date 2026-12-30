@@ -583,7 +583,7 @@ func seatModDocuments(c carrierSeat) error {
 	// A fresh start adds the entries the row's adjust gives.
 	var gifts [][2]int32
 	if c.r.fresh() {
-		for _, a := range c.r.town.missionIdentity(c.r.n, tableMissions(c.table)).adjust() {
+		for _, a := range c.r.adjust {
 			for _, g := range a.Documents {
 				if register, entry, ok := mod.DocumentGift(g); ok && entry != 0 {
 					gifts = append(gifts, [2]int32{register, entry})

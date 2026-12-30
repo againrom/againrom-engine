@@ -27,6 +27,52 @@ func partyRow(t *testing.T, extra string) Mission {
 // Each party form reads to the value of its older equivalent: one installed
 // character plays as the party of one, as guest = N lands the same companion.
 func TestPartyFormsReadAsTheirOlderEquivalents(t *testing.T) {
+	t.Run("main hero conditions", func(t *testing.T) {
+		source := memberMission + `party = [{hero=true,main_class="mage"},{character="npc22",main_sex="female",main_class="fighter"},{character="npc22",main_class="fighter",main_sex="male"}]
+adjust = [{character="npc22",body="+5"},{character="npc22",main_class="mage",mind="+3"},{hero=true,main_sex="female",main_class="fighter",pack=["Ring"]}]
+`
+		rows, err := readPartyRows(t, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := WriteMissions(nil, nil, rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, err := readPartyRows(t, string(b))
+		if err != nil || !reflect.DeepEqual(rows[0].Party, back[0].Party) || !reflect.DeepEqual(rows[0].Adjust, back[0].Adjust) {
+			t.Fatalf("round trip: %s: %v", b, err)
+		}
+		for _, extra := range []string{
+			`party=[{hero=true,main_class="mage"}]
+class="mage"`,
+			`party=[{hero=true,main_class="mage"},{hero=true,main_class="fighter"},{character="a"},{character="b"},{character="c"},{character="d"},{character="e"},{character="f"},{character="g"}]`,
+		} {
+			if _, err := readPartyRows(t, memberMission+extra+"\n"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, tc := range []struct{ field, want string }{
+			{`party=[]`, "0 members"},
+			{`party=["a","b","c","d","e","f","g","h","i"]`, "9 members"},
+			{`adjust=[{hero=true,class="mage"}]`, "main_class"},
+			{`adjust=[{hero=true,sex="male"}]`, "main_sex"},
+			{`party=[{hero=true,class="mage"}]`, "main_class"},
+			{`party=[{hero=true,sex="male"}]`, "main_sex"},
+			{`party=[{hero=true,main_sex="woman"}]`, "main_sex"},
+			{`adjust=[{hero=true,main_class="warrior"}]`, "main_class"},
+			{`party=[{hero=true,main_class=1}]`, "main_class"},
+			{`adjust=[{hero=true,main_sex=""}]`, "main_sex"},
+			{`adjust=[{hero=true,main_class="mage",main_sex="male"},{hero=true,main_sex="male",main_class="mage"}]`, `twice (main_class = "mage", main_sex = "male")`},
+			{`party=[{hero=true,main_class="fighter"},{character="npc22",main_sex="male"}]`, "female mage"},
+			{`party=[{hero=true,main_class="mage"},{hero=true,main_sex="female"},{character="npc22"}]`, "twice for female mage"},
+		} {
+			if _, err := readPartyRows(t, memberMission+tc.field+"\n"); err == nil || !strings.Contains(err.Error(), "data/missions.toml:6:") || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%s: %v, want %s at line 6", tc.field, err, tc.want)
+			}
+		}
+	})
+
 	older := partyRow(t, "guest = 22")
 	table := partyRow(t, "party = [{ character = \"npc22\" }]")
 	str := partyRow(t, "party = \"npc22\"")

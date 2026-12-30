@@ -195,7 +195,7 @@ func startMissionAt(fsys entrySource, addr string, n int, t *mapload.Table, diff
 func StartMissionFrom(m *alm.Map, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
 	party []mapload.PartyMember) (*Mission, error) {
 	ms, _, err := startCarriedMission(m, addr, n, t, diff, party, missionCarry{place: true,
-		row: rowAdjust{list: newMissionIdentity(n, nil, tableMissions(t)).adjust(), hero: heroKey(party)}})
+		row: rowAdjust{list: newMissionIdentity(n, nil, tableMissions(t)).adjust(campaignHero(nil, party)), hero: heroKey(party)}})
 	return ms, err
 }
 
@@ -270,17 +270,16 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 	}
 	table := t
 	give := func(key string, p *mapload.PartyMember) ([]sim.ItemInstance, bool, error) {
-		a, ok := adjustFor(table, row.list, key, row.hero)
-		if !ok {
+		a := adjustFor(table, row.list, key, row.hero)
+		if len(a) == 0 {
 			return nil, false, nil
 		}
 		next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
 		items, err := row.give(&next, a, table)
 		if err != nil {
-			return nil, false, fmt.Errorf("adjust %s: %v", a.Character, err)
+			return nil, false, err
 		}
 		*p = next
-		row.held = append(row.held, items...)
 		return items, true, nil
 	}
 	for h := range (campaignHeroes{party: placed}).walk() {

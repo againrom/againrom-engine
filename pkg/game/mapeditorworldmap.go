@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -130,12 +131,12 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	} else if slices.ContainsFunc(marks, func(m ui.WorldMapMark) bool { return m.Number == chosen && m.Placed }) {
 		out = append(out, ui.InspectionField{Key: worldMapClearKey, Label: x.word("editor.worldmap.clear"), Meaning: x.word("editor.worldmap.clear.hint"), Action: true})
 	}
-	walker := missionWalker(flow.missions, chosen)
+	trip := s.worldMapRoad(flow, b, chosen)
+	walker := trip.passage.walker
 	if walker == mod.PartyMain {
 		walker = x.word("editor.worldmap.party.main")
 	}
 	out = append(out, x.pageLine(ui.NoteInfo, "party", "", fmt.Sprintf(x.word("editor.worldmap.party"), walker)))
-	trip := s.worldMapRoad(flow, b, chosen)
 	if trip.chosen {
 		out = append(out, x.passageFields(b, chosen, numbers, marks, trip)...)
 	}
@@ -258,6 +259,7 @@ func (b worldMapEntryBuilder) briefingHeld(n int) bool {
 // false; chosen says n's row chooses its passage, and start that a new game
 // opens n.
 type worldMapTrip struct {
+	rows                       *mod.MissionData
 	play, cross, chosen, start bool
 	passage                    passage
 	from                       worldMapEntry
@@ -295,15 +297,29 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		heroes ui.HeroAudience
 	}
 	var routes []route
+	for _, m := range flow.missions.Missions {
+		if slices.ContainsFunc(m.Party, func(g mod.GuestMember) bool { return g.Heroes() != herokind.Every }) {
+			splitGuests = true
+			break
+		}
+	}
 	for _, play := range heroPlays(flow.campaign, splitGuests) {
-		path := worldMapPath{play, page, flow.missions, reach}
+		rows := flow.missions
+		if splitGuests {
+			rows = rows.ForHero(play.kind)
+		}
+		path := worldMapPath{play, page, rows, reach}
 		if !path.canWin(n) {
 			continue
 		}
 		t := s.worldMapTripFor(path, b, n)
+		t.rows = &path.missions
+		if t.passage.walker == "" {
+			t.passage.walker = missionWalker(path.missions, n)
+		}
 		i := slices.IndexFunc(routes, func(r route) bool {
 			p, q := r.trip.passage, t.passage
-			return p.won == q.won && p.kind == q.kind && p.crossOnly == q.crossOnly && p.scroll == q.scroll &&
+			return p.won == q.won && p.walker == q.walker && p.kind == q.kind && p.crossOnly == q.crossOnly && p.scroll == q.scroll &&
 				(p.kind != passageMap || p.crossOnly || slices.Equal(p.origins, q.origins))
 		})
 		if i < 0 {
@@ -320,6 +336,7 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 	}
 	word := s.inspector.word
 	placed := b.missionPoint(n).Enabled
+	differentParties := slices.ContainsFunc(routes, func(other route) bool { return other.trip.passage.walker != first.passage.walker })
 	var lines []string
 	for _, r := range routes {
 		first.chosen = first.chosen || r.trip.chosen
@@ -330,6 +347,9 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 				source = fmt.Sprintf("%s %d", word("editor.mod.play.after"), r.trip.passage.won)
 			}
 			line = source + ". " + line
+		}
+		if differentParties {
+			line = fmt.Sprintf(word("editor.worldmap.party"), r.trip.passage.walker) + " " + line
 		}
 		lines = append(lines, ui.HeroNames(r.heroes, word)+": "+line)
 	}
@@ -533,6 +553,9 @@ func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen int, trip wor
 	from := trip.from
 	if trip.cross && !trip.start {
 		from = worldMapEntry{point: "registry"}
+	}
+	if trip.rows != nil {
+		b.rows = trip.rows
 	}
 	st := b.open(from, records)
 	if trip.start {

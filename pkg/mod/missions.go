@@ -192,6 +192,8 @@ type Mission struct {
 // in place of the row's (Armour replaces all eight armour cells, an empty
 // name empties the cell), then wearing its Wear and taking its Pack.
 type GuestMember struct {
+	MainClass string `json:",omitempty"`
+	MainSex   string `json:",omitempty"`
 	// Character is the catalog key: npc<n> for a record of the install's
 	// npc.reg, or the key of a mod's [[character]].
 	Character string
@@ -486,7 +488,7 @@ func (d MissionData) AfterWin(n int, k herokind.Kind) (Mission, bool) {
 		sets[i] = m.Heroes()
 	}
 	if i := herokind.Choose(k, sets, -1); i >= 0 {
-		return missions[i], true
+		return missions[i].ForHero(k), true
 	}
 	return Mission{}, false
 }
@@ -604,13 +606,19 @@ func (d MissionData) checkChains() error {
 		}
 	}
 	for _, m := range d.Missions {
+		if err := m.checkParty(); err != nil {
+			return err
+		}
 		if m.Campaign() {
 			continue
 		}
 		hero := func(m Mission) bool { return slices.ContainsFunc(m.Party, func(g GuestMember) bool { return g.Hero }) }
-		if prev, ok := d.ByNumber(m.After); ok && hero(m) && !hero(prev) {
-			return refuseSource(Source{Mod: m.Mod, File: m.File, Line: m.PartyLine}, "chainhero", "mission %d names the hero, and mission %d before it in the chain does not; the hero enters a chain at its first link",
-				m.Number, prev.Number)
+		if prev, ok := d.ByNumber(m.After); ok {
+			for _, k := range herokind.PictureOrder {
+				if (m.Heroes() & prev.Heroes()).Holds(k) && hero(m.ForHero(k)) && !hero(prev.ForHero(k)) {
+					return refuseSource(Source{Mod: m.Mod, File: m.File, Line: m.PartyLine}, "chainhero", "mission %d names the hero, and mission %d before it in the chain does not; the hero enters a chain at its first link (%s)", m.Number, prev.Number, k.String())
+				}
+			}
 		}
 		seen := []int{m.Number}
 		for cur := m; ; {
@@ -862,6 +870,9 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		if m.Report != "" && !have["map"] {
 			return MissionData{}, bad(m.ReportLine, "reportnomap", "report names a dialogue of the mission's map folder; the row names no map")
 		}
+		if err := m.checkParty(); err != nil {
+			return MissionData{}, err
+		}
 		need := []string{"key", "number", "map", "after"}
 		if m.Campaign() {
 			need = need[:3]
@@ -1037,9 +1048,6 @@ func (m *Mission) setPartyKeys(file string, p tomlPair, keys []string) error {
 	bad := func(id, format string, args ...any) error {
 		return badAt(file, p.line, id, format, args...)
 	}
-	if len(keys) > MaxGuestParty {
-		return bad("partysize", "party has %d members; a guest party has 1 to %d", len(keys), MaxGuestParty)
-	}
 	for i, k := range keys {
 		if k == "" {
 			return bad("memberempty", "party member %d: character is empty", i+1)
@@ -1047,14 +1055,6 @@ func (m *Mission) setPartyKeys(file string, p tomlPair, keys []string) error {
 		if k == PartyMain {
 			return bad("partywhole", "party member %d: %q is the whole main party and stands alone as party = %[2]q", i+1, k)
 		}
-		if slices.Contains(keys[:i], k) {
-			if k == PartyHero {
-				return bad("partyherotwice", "party names the hero twice")
-			}
-			return bad("partychartwice", "party names character %q twice", k)
-		}
-	}
-	for _, k := range keys {
 		if k == PartyHero {
 			m.Party = append(m.Party, GuestMember{Hero: true})
 			continue
@@ -1073,10 +1073,7 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 	if p.val.kind != tomlArray {
 		return nil, bad("partyarray", "party must be an array of { character = ... } tables, not %s", p.val.kind)
 	}
-	if n := len(p.val.list); n == 0 || n > MaxGuestParty {
-		return nil, bad("partysize", "party has %d members; a guest party has 1 to %d", n, MaxGuestParty)
-	}
-	var out []GuestMember
+	out := make([]GuestMember, 0, len(p.val.list))
 	for i, v := range p.val.list {
 		if v.kind != tomlInline {
 			return nil, bad("membertable", "party member %d is %s; write { character = \"...\" }", i+1, v.kind)
@@ -1084,6 +1081,9 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 		var g GuestMember
 		has := map[string]bool{}
 		for _, f := range v.tbl {
+			if has[f.key] && (f.key == "main_class" || f.key == "main_sex") {
+				return nil, bad("membertwice", "party member %d sets %s twice", i+1, f.key)
+			}
 			has[f.key] = true
 			str := func() (string, error) {
 				if f.val.kind != tomlString {
@@ -1093,6 +1093,8 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 			}
 			var err error
 			switch f.key {
+			case "main_class", "main_sex", "class", "sex":
+				err = readMainHero(file, p.line, f, &g.MainClass, &g.MainSex)
 			case "character":
 				if g.Character, err = str(); err == nil && g.Character == "" {
 					err = bad("memberempty", "party member %d: character is empty", i+1)
@@ -1120,7 +1122,7 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 				}
 				row, ok := guestRow(f.key)
 				if !ok {
-					keys := "character, hero, level, " + strings.Join(GearKeys, ", ")
+					keys := "character, hero, main_class, main_sex, level, " + strings.Join(GearKeys, ", ")
 					for _, r := range GuestRows {
 						keys += ", " + r.Key
 					}
@@ -1144,12 +1146,6 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 			}
 		} else if !has["character"] {
 			return nil, bad("membernochar", "party member %d has no character", i+1)
-		}
-		if slices.ContainsFunc(out, func(o GuestMember) bool { return o.ID() == g.ID() && o.Hero == g.Hero }) {
-			if g.Hero {
-				return nil, bad("partyherotwice", "party names the hero twice")
-			}
-			return nil, bad("partychartwice", "party names character %q twice", g.Character)
 		}
 		out = append(out, g)
 	}
@@ -1558,4 +1554,36 @@ func (d MissionData) HeroReplacing(n int) (Mission, bool) {
 // its map at, beside the install's map at address that the other heroes play.
 func HeroMapAddress(address string) string {
 	return strings.TrimSuffix(address, ".alm") + ".hero.alm"
+}
+
+func (m Mission) checkParty() error {
+	if m.Party == nil {
+		return nil
+	}
+	for _, k := range herokind.PictureOrder {
+		if !m.Heroes().Holds(k) {
+			continue
+		}
+		party := m.ForHero(k).Party
+		if len(party) == 0 || len(party) > MaxGuestParty {
+			return badAt(m.File, m.PartyLine, "partysize", "party has %d members, expected 1 to %d for %s", len(party), MaxGuestParty, k.String())
+		}
+		for i, g := range party {
+			if slices.ContainsFunc(party[:i], func(o GuestMember) bool { return o.ID() == g.ID() && o.Hero == g.Hero }) {
+				if g.Hero {
+					return badAt(m.File, m.PartyLine, "partyherotwice", "party names the hero twice for %s", k.String())
+				}
+				return badAt(m.File, m.PartyLine, "partychartwice", "party names character %q twice for %s", g.Character, k.String())
+			}
+		}
+	}
+	return nil
+}
+
+func (d MissionData) ForHero(k herokind.Kind) MissionData {
+	d.Missions = slices.Clone(d.Missions)
+	for i, m := range d.Missions {
+		d.Missions[i] = m.ForHero(k)
+	}
+	return d
 }

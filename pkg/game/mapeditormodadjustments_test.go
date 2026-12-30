@@ -69,7 +69,7 @@ func TestAdjustmentsPageRoundTripsAMissionsFileUnchanged(t *testing.T) {
 	at := map[string]int{}
 	for _, f := range fields {
 		r, ok := ui.ModRowOf(f.Key, kinds)
-		if !ok || r.Field == "" {
+		if !ok || r.Field == "" || f.Action {
 			continue
 		}
 		i, found := at[r.Row]
@@ -118,13 +118,31 @@ func TestAdjustmentsPageWritesTheChosenStrengthAndSword(t *testing.T) {
 	if _, err := n.SetWorkspaceField(ui.ModAdjustmentsScope, "adjust.monk.0.pack", strconv.FormatInt(code, 10)); err != nil {
 		t.Fatalf("the sword edit: %v", err)
 	}
+	for _, edit := range [][2]string{{"0.another", ""}, {"1.main_class", "2"}, {"1.main_sex", "1"}} {
+		if _, err := n.SetWorkspaceField(ui.ModAdjustmentsScope, "adjust.monk."+edit[0], edit[1]); err != nil {
+			t.Fatal(edit, err)
+		}
+	}
+	fields, _ = n.ModPageFields(ui.ModAdjustmentsScope)
+	heads := map[string]bool{}
+	for _, f := range fields {
+		if f.Key == "adjust.monk.0.character" || f.Key == "adjust.monk.1.character" {
+			heads[f.Group] = true
+		}
+	}
+	if len(heads) != 2 {
+		t.Fatalf("adjustment headings: %v", heads)
+	}
 	copyDir := filepath.Join(t.TempDir(), "ambush")
 	if _, err := n.saveWorkspacePackage(copyDir); err != nil {
 		t.Fatal(err)
 	}
 	got := parseMissionsFile(t, copyDir)
-	if len(got.Missions) != 1 || len(got.Missions[0].Adjust) != 1 {
+	if len(got.Missions) != 1 || len(got.Missions[0].Adjust) != 2 {
 		t.Fatalf("saved missions %+v", got.Missions)
+	}
+	if b := got.Missions[0].Adjust[1]; b.Character != "sellsword" || b.MainClass != "mage" || b.MainSex != "male" {
+		t.Fatalf("second adjustment %+v", b)
 	}
 	a := got.Missions[0].Adjust[0]
 	if a.Character != "sellsword" || a.Stats[0] != (mod.AdjustValue{On: true, Add: true, N: 10}) {

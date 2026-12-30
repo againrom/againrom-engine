@@ -20,6 +20,7 @@ const (
 	MissionDollOp = 0x410c // DIV-6673
 	// HeroClassOp checks the class of the campaign's starting hero.
 	HeroClassOp = 0x410d
+	HeroSexOp   = 0x4110
 	// UndressOp takes off everything a unit wears into its pack.
 	UndressOp = 0x410e // DIV-6908
 	WearOp    = 0x410f // DIV-7965
@@ -30,6 +31,12 @@ const (
 	HeroClassFighter = iota
 	HeroClassMage
 	HeroClassCount
+)
+
+const (
+	HeroSexMale = iota
+	HeroSexFemale
+	HeroSexCount
 )
 
 // messageOp is the original's message action. One that asks for an
@@ -85,6 +92,7 @@ func ExtendedRows[T any](a ExtendedArms[T]) []ExtendedRow[T] {
 		{Name: "unitorder", Ops: []Opcode[T]{action(UnitOrderOp, a.UnitOrder)}, Word: "editor.script.limit.unitorder", Original: true},
 		{Name: "doll", Ops: []Opcode[T]{action(MissionDollOp, a.MissionDoll)}, Word: "editor.script.limit.doll", Counted: true, Original: true},
 		{Name: "heroclass", Ops: []Opcode[T]{check(HeroClassOp)}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
+		{Name: "herosex", Ops: []Opcode[T]{check(HeroSexOp)}, Word: "editor.script.limit.herosex", Counted: true, Original: true},
 		{Name: "undress", Ops: []Opcode[T]{action(UndressOp, a.Undress)}, Word: "editor.script.limit.undress", Counted: true, Original: true},
 		{Name: "wear", Ops: []Opcode[T]{action(WearOp, a.Wear)}, Word: "editor.script.limit.wear", Counted: true, Original: false},
 	}
