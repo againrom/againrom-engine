@@ -290,11 +290,15 @@ type Viewer struct {
 	// game front-end never touches it, mirroring unshaded.
 	flat bool
 
-	// All eight maps share one budget. The placeholder stays outside it.
-	textures    mapTextures
-	cache       map[cacheKey]*mapTexture
-	denseCells  map[denseCellKey]*mapTexture
-	densityHold densityHold
+	// All nine maps share one budget. The placeholder stays outside it.
+	// pictureDensity is the highest density of the ground and the buildings
+	// the viewer was built with.
+	textures       mapTextures
+	cache          map[cacheKey]*mapTexture
+	denseCells     map[denseCellKey]*mapTexture
+	denseSprites   map[denseSpriteKey]*mapTexture
+	densityHold    densityHold
+	pictureDensity int
 
 	placeholder *ebiten.Image
 
@@ -1565,6 +1569,7 @@ func NewViewerWithStatics(title string, g terrain.Grid, set *terrain.Tileset, st
 		title:                title,
 		grid:                 g,
 		set:                  set,
+		pictureDensity:       max(set.MaxDensity(), structures.MaxDensity()),
 		cam: camera.New(g.Width, g.Height,
 			MissionViewportSize().X, MissionViewportSize().Y),
 		// A viewer that is never laid out still has a usable placement, so the

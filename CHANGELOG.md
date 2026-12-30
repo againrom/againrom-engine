@@ -153,7 +153,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod may open an enchanter in town, where an effect of a worn thing is bought, raised or replaced within its magic capacity (example `enchant`).
 - [ROM1] -check names a town picture of a wrong size, with the file, its size and the one wanted.
 - [BASE] A mod may let a computer fighter finish a fallen unit that blocks his way (on_clear_path, example `clearway`).
-- [BASE] A mod can bring ground pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
+- [BASE] A mod can bring ground and building pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 
 ## 0.183.0
 

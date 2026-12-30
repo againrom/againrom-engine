@@ -61,14 +61,30 @@ type Sprite struct {
 	Frames     []Frame
 }
 
-// Decode parses a .256 sprite stream and returns its frames and palette. It
-// reads the 4-byte trailer, takes frameCount = trailer & 0x7FFFFFFF and
-// hasPalette = trailer & 0x80000000, reads the leading 1024-byte palette iff
-// hasPalette, and reads exactly frameCount frame records from the frame region
-// (offset 1024 with a palette, else 0), decoding each RLE block onto its
-// width x height grid. Malformed input yields a non-nil error and a nil *Sprite,
-// never a panic or a partial result.
-func Decode(data []byte) (*Sprite, error) {
+// Sheet is a .256 stream whose frames are found but not decoded: the palette
+// and the place of each frame, read from the headers alone.
+type Sheet struct {
+	HasPalette bool
+	Palette    []Color
+
+	data   []byte
+	places []place
+}
+
+// place is one frame's header and where its RLE block stands in the stream.
+type place struct {
+	width, height uint32
+	start, size   int
+}
+
+const placeBytes = 24 // what one place takes in memory
+
+// Open finds the frames of a .256 sprite stream. It reads the 4-byte trailer,
+// takes frameCount = trailer & 0x7FFFFFFF and hasPalette = trailer &
+// 0x80000000, reads the leading 1024-byte palette iff hasPalette, and reads
+// exactly frameCount frame headers from the frame region (offset 1024 with a
+// palette, else 0). The sheet keeps data, which must not change after.
+func Open(data []byte) (*Sheet, error) {
 	if len(data) < trailerSize {
 		return nil, fmt.Errorf("spr256: stream too small: %d bytes", len(data))
 	}
@@ -77,18 +93,17 @@ func Decode(data []byte) (*Sprite, error) {
 	// bits are the frame count; bit 31 is the has-palette flag.
 	trailer := binary.LittleEndian.Uint32(data[len(data)-trailerSize:])
 	frameCount := int(trailer & frameCountMask)
-	hasPalette := trailer&hasPaletteBit != 0
+	s := &Sheet{HasPalette: trailer&hasPaletteBit != 0, data: data}
 
-	// Frame region: [framesStart, trailerStart). The palette, when present,
-	// occupies the leading 1024 bytes.
-	framesStart := 0
-	var palette []Color
-	if hasPalette {
+	// Frame region: [cursor, trailerStart). The palette, when present, occupies
+	// the leading 1024 bytes.
+	cursor := 0
+	if s.HasPalette {
 		if len(data) < paletteSize+trailerSize {
 			return nil, fmt.Errorf("spr256: has-palette stream too small: %d bytes", len(data))
 		}
-		palette = pal.Entries(data[:paletteSize])
-		framesStart = paletteSize
+		s.Palette = pal.Entries(data[:paletteSize])
+		cursor = paletteSize
 	}
 	trailerStart := len(data) - trailerSize
 
@@ -97,34 +112,61 @@ func Decode(data []byte) (*Sprite, error) {
 	// frame and the trailer, which is intentionally left unread. Every record
 	// holds a header, so a count the frame region cannot seat is refused before
 	// any slice is sized from it.
-	if frameCount > (trailerStart-framesStart)/frameHeaderSize {
-		return nil, fmt.Errorf("spr256: %d frames do not fit the %d-byte frame region", frameCount, trailerStart-framesStart)
+	if frameCount > (trailerStart-cursor)/frameHeaderSize {
+		return nil, fmt.Errorf("spr256: %d frames do not fit the %d-byte frame region", frameCount, trailerStart-cursor)
 	}
-	frames := make([]Frame, 0, frameCount)
-	cursor := framesStart
+	s.places = make([]place, 0, frameCount)
 	for i := 0; i < frameCount; i++ {
 		if int64(cursor)+frameHeaderSize > int64(trailerStart) {
 			return nil, fmt.Errorf("spr256: frame %d header does not fit before the trailer", i)
 		}
-		width := binary.LittleEndian.Uint32(data[cursor : cursor+4])
-		height := binary.LittleEndian.Uint32(data[cursor+4 : cursor+8])
-		dataSize := binary.LittleEndian.Uint32(data[cursor+8 : cursor+12])
-
-		blockStart := cursor + frameHeaderSize
-		if int64(blockStart)+int64(dataSize) > int64(trailerStart) {
+		p := place{width: binary.LittleEndian.Uint32(data[cursor:]), height: binary.LittleEndian.Uint32(data[cursor+4:]), start: cursor + frameHeaderSize}
+		dataSize := binary.LittleEndian.Uint32(data[cursor+8:])
+		if int64(p.start)+int64(dataSize) > int64(trailerStart) {
 			return nil, fmt.Errorf("spr256: frame %d block (%d bytes) does not fit before the trailer", i, dataSize)
 		}
-		block := data[blockStart : blockStart+int(dataSize)]
-
-		frame, err := decodeFrame(width, height, block)
-		if err != nil {
-			return nil, fmt.Errorf("spr256: frame %d: %w", i, err)
-		}
-		frames = append(frames, frame)
-		cursor = blockStart + int(dataSize)
+		p.size = int(dataSize)
+		s.places = append(s.places, p)
+		cursor = p.start + p.size
 	}
+	return s, nil
+}
 
-	return &Sprite{HasPalette: hasPalette, Palette: palette, Frames: frames}, nil
+// Len is the number of frames.
+func (s *Sheet) Len() int { return len(s.places) }
+
+// Size is the width and height frame i's header states.
+func (s *Sheet) Size(i int) (width, height int) {
+	return int(s.places[i].width), int(s.places[i].height)
+}
+
+// Bytes is the memory the sheet keeps: the stream and the frames' places.
+func (s *Sheet) Bytes() int { return len(s.data) + len(s.places)*placeBytes }
+
+// Frame decodes frame i onto its width x height grid.
+func (s *Sheet) Frame(i int) (Frame, error) {
+	p := s.places[i]
+	frame, err := decodeFrame(p.width, p.height, s.data[p.start:p.start+p.size])
+	if err != nil {
+		return Frame{}, fmt.Errorf("spr256: frame %d: %w", i, err)
+	}
+	return frame, nil
+}
+
+// Decode opens a .256 sprite stream and decodes every frame. Malformed input
+// yields a non-nil error and a nil *Sprite, never a panic or a partial result.
+func Decode(data []byte) (*Sprite, error) {
+	s, err := Open(data)
+	if err != nil {
+		return nil, err
+	}
+	frames := make([]Frame, s.Len())
+	for i := range frames {
+		if frames[i], err = s.Frame(i); err != nil {
+			return nil, err
+		}
+	}
+	return &Sprite{HasPalette: s.HasPalette, Palette: s.Palette, Frames: frames}, nil
 }
 
 // decodeFrame decodes one RLE block onto a width x height grid. The cursor moves

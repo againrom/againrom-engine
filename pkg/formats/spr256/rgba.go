@@ -22,6 +22,11 @@ func (s *Sprite) Table() (*[pal.EntryCount]color.RGBA, bool) {
 	return &out, true
 }
 
+// Table is Sprite.Table of the sheet's palette.
+func (s *Sheet) Table() (*[pal.EntryCount]color.RGBA, bool) {
+	return (&Sprite{HasPalette: s.HasPalette, Palette: s.Palette}).Table()
+}
+
 // Colors resolves every pixel through table: an opaque pixel takes the entry
 // its index names, a transparent one stays the zero colour. The table is a
 // caller option because a sheet without a palette is drawn through a shared

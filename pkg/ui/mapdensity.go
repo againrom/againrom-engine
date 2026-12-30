@@ -37,10 +37,10 @@ func (v *Viewer) windowScale() float64 {
 
 // mapDensity is how many pixels a side the map's composition has for one
 // world pixel: 1, or 2 or 4 where the window shows a world pixel that large
-// and a mod brought ground pictures for it (DIV-8011).
+// and a mod brought ground or building pictures for it (DIV-8011).
 func (v *Viewer) mapDensity() int {
-	d := v.set.MaxDensity()
-	if d == 1 || v.editorView {
+	d := v.pictureDensity
+	if d <= 1 || v.editorView {
 		return 1
 	}
 	z := v.cam.DrawnZoom()
@@ -78,7 +78,7 @@ func (v *Viewer) composedDensity() int {
 func (v *Viewer) beginMapFrame() {
 	v.textures.frame++
 	pressed := v.textures.trim()
-	if v.cam == nil || v.set.MaxDensity() == 1 {
+	if v.cam == nil || v.pictureDensity <= 1 {
 		return
 	}
 	h := &v.densityHold
@@ -134,10 +134,23 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	return mix(top, bottom, f.y) * colour
 }`
 
-type densePrograms struct{ ground, picture *ebiten.Shader }
+// denseSpriteShader draws a building's frame stored without light as
+// terrain.SpriteRGBA lights it: custom holds the tint and the gain in eighths,
+// the same at every corner, so buildings of any row stay in one batch.
+const denseSpriteShader = `//kage:unit pixels
+package main
 
-// denseShaders are the two shaders of a composition above density 1, nil
-// when the graphics card takes neither.
+func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
+	c := imageSrc0At(src)
+	light := floor(custom + 0.5)
+	lit := min(floor((floor(c.rgb*255.0+0.5)+light.xyz)*light.w/8.0), vec3(255.0)) / 255.0
+	return vec4(lit, 1.0) * c.a * colour
+}`
+
+type densePrograms struct{ ground, picture, sprite *ebiten.Shader }
+
+// denseShaders are the shaders of a composition above density 1, nil when the
+// graphics card does not take them all.
 var denseShaders = sync.OnceValue(func() *densePrograms {
 	ground, err := ebiten.NewShader([]byte(denseGroundShader))
 	if err != nil {
@@ -147,7 +160,11 @@ var denseShaders = sync.OnceValue(func() *densePrograms {
 	if err != nil {
 		return nil
 	}
-	return &densePrograms{ground, picture}
+	sprite, err := ebiten.NewShader([]byte(denseSpriteShader))
+	if err != nil {
+		return nil
+	}
+	return &densePrograms{ground, picture, sprite}
 })
 
 // blockUniforms are densePictureShader's uniforms by block side.
@@ -244,6 +261,86 @@ func (g *denseGround) draw(v *Viewer, tx, ty int, verts [4]ebiten.Vertex) bool {
 	return true
 }
 
+// denseSpriteKey names a frame of a dense picture at one density, without
+// light. Copies of one frame share it.
+type denseSpriteKey struct {
+	frame   terrain.DenseFrame
+	density int
+}
+
+// pixels are the frame's, nil when the picture cannot be read.
+func (k denseSpriteKey) pixels() *image.RGBA {
+	return k.frame.Picture.Frame(k.frame.Index, k.density)
+}
+
+// denseSprite is the texture of f for a composition at density d and its own
+// density, nil when the picture cannot be read.
+func (v *Viewer) denseSprite(f *terrain.DenseFrame, d int) (*ebiten.Image, int) {
+	key := denseSpriteKey{frame: *f, density: min(d, f.Picture.Density())}
+	if tex := v.denseSprites[key]; tex != nil {
+		return v.textures.use(tex), key.density
+	}
+	pixels := key.pixels()
+	if pixels == nil {
+		return nil, 1
+	}
+	return uploadMapTexture(&v.textures, &v.denseSprites, key, pixels), key.density
+}
+
+// denseSpriteTarget is a recorder that draws a dense sprite on the CPU.
+type denseSpriteTarget interface {
+	drawDenseSprite(f *terrain.StaticFrame, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions)
+}
+
+// drawDenseSprite draws f's dense picture where op puts f, lit at row, and
+// reports whether there was one to draw.
+func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row int, op *ebiten.DrawImageOptions) bool {
+	d := v.composedDensity()
+	if d == 1 || f.Dense == nil || f.Grayscale {
+		return false
+	}
+	shaded, onCard := target.(shaderTarget)
+	recorder, recorded := target.(denseSpriteTarget)
+	if !onCard && !recorded {
+		return false
+	}
+	img, density := v.denseSprite(f.Dense, d)
+	if img == nil {
+		return false
+	}
+	verts := denseSpriteVertices(img.Bounds().Size(), density, op, row, v.lightTint())
+	if !onCard {
+		recorder.drawDenseSprite(f, img, verts, op)
+		return true
+	}
+	o := ebiten.DrawTrianglesShaderOptions{Blend: op.Blend, Images: [4]*ebiten.Image{img}}
+	shaded.DrawTrianglesShader(verts[:], pictureIndices[:], denseShaders().sprite, &o)
+	return true
+}
+
+// denseSpriteVertices is a picture of size, density of its pixels a side for
+// one of the frame op places, as denseSpriteShader reads it at row under
+// tint. The gain of a row is its distance from terrain.SpriteRowCount in
+// eighths; the unlit row is a gain of one without tint.
+func denseSpriteVertices(size image.Point, density int, op *ebiten.DrawImageOptions, row int, tint [3]uint8) [4]ebiten.Vertex {
+	gain := terrain.SpriteRowCount - row
+	if row == spriteUnlit {
+		gain, tint = terrain.SpriteRowCount/2, [3]uint8{}
+	}
+	var out [4]ebiten.Vertex
+	for i, p := range [4]image.Point{{}, {X: size.X}, {Y: size.Y}, size} {
+		x, y := op.GeoM.Apply(float64(p.X)/float64(density), float64(p.Y)/float64(density))
+		out[i] = ebiten.Vertex{DstX: float32(x), DstY: float32(y), SrcX: float32(p.X), SrcY: float32(p.Y),
+			ColorR: op.ColorScale.R(), ColorG: op.ColorScale.G(), ColorB: op.ColorScale.B(), ColorA: op.ColorScale.A(),
+			Custom0: float32(tint[0]), Custom1: float32(tint[1]), Custom2: float32(tint[2]), Custom3: float32(gain)}
+	}
+	return out
+}
+
+// pictureIndices are the two triangles of a picture's corners in reading
+// order.
+var pictureIndices = [6]uint16{0, 1, 2, 1, 3, 2}
+
 // drawMapPicture draws a picture of the install's size on the map. Above
 // density 1 it is drawn smooth with the Smoothing option on, and with it off
 // every world pixel is one block, also under a shadow's shear.
@@ -264,7 +361,7 @@ func (v *Viewer) drawMapPicture(target imageTarget, img *ebiten.Image, op *ebite
 	}
 	verts := densePictureVertices(img.Bounds().Size(), op, float64(block))
 	o := ebiten.DrawTrianglesShaderOptions{Blend: op.Blend, Uniforms: blockUniforms[block], Images: [4]*ebiten.Image{img}}
-	shaded.DrawTrianglesShader(verts[:], []uint16{0, 1, 2, 1, 3, 2}, denseShaders().picture, &o)
+	shaded.DrawTrianglesShader(verts[:], pictureIndices[:], denseShaders().picture, &o)
 }
 
 // densePictureVertices is a picture of size as densePictureShader reads it

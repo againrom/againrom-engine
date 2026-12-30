@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 
 	"againrom/pkg/render/terrain"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -19,7 +20,7 @@ type HeadlessArtDraw struct {
 	ColorScale ebiten.ColorScale
 	Filter     ebiten.Filter
 	Shading    int
-	Density    int // of the map's composition: the side of one world pixel
+	Density    int // the side of one pixel of the picture on the map's composition
 }
 
 type headlessArtTarget struct {
@@ -56,6 +57,33 @@ func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOpt
 		r.err = fmt.Errorf("headless art: unidentified production texture")
 	}
 	r.draws = append(r.draws, d)
+}
+
+// drawDenseSprite records a dense sprite placed and lit as its vertices say,
+// its colours those of terrain.SpriteRGBA.
+func (r *headlessArtTarget) drawDenseSprite(f *terrain.StaticFrame, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions) {
+	for key, tex := range r.v.denseSprites {
+		if tex.img != img {
+			continue
+		}
+		light := verts[0]
+		d := HeadlessArtDraw{Kind: "sprite", Frame: f, Pixels: key.pixels(), ColorScale: op.ColorScale, Filter: op.Filter,
+			Shading: terrain.SpriteRowCount - int(light.Custom3), Density: r.v.composedDensity() / key.density}
+		tint := [3]uint8{uint8(light.Custom0), uint8(light.Custom1), uint8(light.Custom2)}
+		for i := 0; i < len(d.Pixels.Pix); i += 4 {
+			if px := d.Pixels.Pix[i : i+4]; px[3] != 0 {
+				c := terrain.SpriteRGBA(color.RGBA{R: px[0], G: px[1], B: px[2], A: px[3]}, tint, d.Shading, false)
+				px[0], px[1], px[2] = c.R, c.G, c.B
+			}
+		}
+		w, h := float64(d.Pixels.Rect.Dx()), float64(d.Pixels.Rect.Dy())
+		d.Geometry.SetElement(0, 0, float64(verts[1].DstX-verts[0].DstX)/w)
+		d.Geometry.SetElement(1, 1, float64(verts[2].DstY-verts[0].DstY)/h)
+		d.Geometry.Translate(float64(verts[0].DstX), float64(verts[0].DstY))
+		r.draws = append(r.draws, d)
+		return
+	}
+	r.err = fmt.Errorf("headless art: unidentified dense texture")
 }
 
 func headlessSpritePixels(key spriteTextureKey) *image.RGBA {

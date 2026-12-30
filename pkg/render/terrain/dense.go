@@ -12,6 +12,12 @@ type DensePicture interface {
 	Frame(i, density int) *image.RGBA
 }
 
+// DenseFrame is one frame of a dense picture.
+type DenseFrame struct {
+	Picture DensePicture
+	Index   int
+}
+
 // DenseSlot is the dense picture of the strip in tiles[i], nil with none.
 func (t *Tileset) DenseSlot(i int) DensePicture {
 	if t == nil || i < 0 || i >= len(t.Dense) {
@@ -29,6 +35,26 @@ func (t *Tileset) MaxDensity() int {
 	for _, p := range t.Dense {
 		if p != nil {
 			d = max(d, p.Density())
+		}
+	}
+	return d
+}
+
+// MaxDensity is the highest density a class's sheets have, 1 with no dense
+// one. A sheet is dense whole, so its first frame answers for it.
+func (s *StructureSet) MaxDensity() int {
+	d := 1
+	if s == nil {
+		return d
+	}
+	for _, c := range s.Classes {
+		if c == nil || len(c.Frames) == 0 || c.Frames[0] == nil {
+			continue
+		}
+		for _, f := range []*StaticFrame{c.Frames[0], c.Frames[0].Boundary} {
+			if f != nil && f.Dense != nil {
+				d = max(d, f.Dense.Picture.Density())
+			}
 		}
 	}
 	return d

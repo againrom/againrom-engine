@@ -158,7 +158,7 @@ func modSource(a *Archives, address string) (modID, file string, ok bool) {
 // (modFileKinds), a file it does not hold by the row of the family of new
 // files its kind and path fall in (modNewFiles). A file the game cannot use
 // is refused, naming the mod, the file and the reason. A picture of a mod with
-// a density above 1 is a dense strip the install holds or is refused.
+// a density above 1 is of a dense kind and in the install, or is refused.
 func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error {
 	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
 	// A later mask needs the install's indices even if an earlier mod replaces it.
@@ -167,10 +167,11 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 		installed, err := b.installed(file, pictures)
 		c.installed = installed
 		if file.Kind == mod.FilePicture && file.Density > 1 && (err == nil || errors.Is(err, fs.ErrNotExist)) {
-			if err != nil || !terrain.IsTileStrip(mod.FoldAddress(file.Address)) {
+			kind := denseKindOf(file.Address)
+			if err != nil || kind == nil {
 				return file.Refusal(words.Refuse("editor.files.err.densekind", file.Density))
 			}
-			p, err := newDensePicture(c, file)
+			p, err := newDensePicture(kind, c, file)
 			if err != nil {
 				return file.Refusal(err)
 			}

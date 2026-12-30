@@ -2,7 +2,8 @@ package game
 
 import "againrom/pkg/render/terrain"
 
-// boundaryFrames pairs a sibling with the base frames, using the base palette.
+// boundaryFrames pairs a sibling with the base frames, using the base palette,
+// at size 1 and in a mod's dense sheet.
 // A missing or mismatched sheet leaves the base unchanged.
 func (c *sheetCache) boundaryFrames(base []*terrain.StaticFrame, basePath, boundaryPath string) []*terrain.StaticFrame {
 	if boundaryPath == "" || len(base) == 0 {
@@ -26,6 +27,10 @@ func (c *sheetCache) boundaryFrames(base []*terrain.StaticFrame, basePath, bound
 			c.decoded[boundaryPath] = saved
 		} else {
 			delete(c.decoded, boundaryPath)
+		}
+		if edge := c.mods.densePicture(graphicsPrefix + boundaryPath); edge != nil {
+			table, _ := sheet.Table()
+			edge.edgeOf(c.mods.densePicture(graphicsPrefix+basePath), table).beside(paired)
 		}
 		c.converted[key] = paired
 	}

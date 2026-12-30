@@ -2,6 +2,7 @@ package spr256_test
 
 import (
 	"encoding/binary"
+	"reflect"
 	"testing"
 
 	"againrom/pkg/formats/spr256"
@@ -67,6 +68,17 @@ func decodeOK(t *testing.T, name string, data []byte) *spr256.Sprite {
 	}
 	if s == nil {
 		t.Fatalf("%s: nil *Sprite without error", name)
+	}
+	sheet, err := spr256.Open(data)
+	if err != nil || sheet.Len() != len(s.Frames) || sheet.HasPalette != s.HasPalette || !reflect.DeepEqual(sheet.Palette, s.Palette) {
+		t.Fatalf("%s: opened %+v, %v, want the palette and count of the decoded sheet", name, sheet, err)
+	}
+	for i := len(s.Frames) - 1; i >= 0; i-- {
+		f, err := sheet.Frame(i)
+		w, h := sheet.Size(i)
+		if err != nil || !reflect.DeepEqual(f, s.Frames[i]) || w != f.Width || h != f.Height {
+			t.Fatalf("%s: frame %d alone is %+v, size %dx%d, %v, want %+v", name, i, f, w, h, err, s.Frames[i])
+		}
 	}
 	return s
 }

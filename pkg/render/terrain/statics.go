@@ -44,6 +44,9 @@ type StaticFrame struct {
 	Palette  [256]color.RGBA
 	// Grayscale selects mode 5 from the source palette, without channel tint.
 	Grayscale bool
+	// Dense is a mod's sharper picture of the frame, nil without one. Only the
+	// map's painter reads it: size, hits and shadow are those of Pixels.
+	Dense *DenseFrame
 }
 
 // StaticClass is one object class as this layer draws it: the canvas geometry

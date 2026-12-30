@@ -10,6 +10,7 @@ import (
 	"image/draw"
 	"image/png"
 	"path"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
@@ -299,7 +300,8 @@ func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 	case ".pal":
 		return f.Bytes, checkReplacementPalette(c.installed, f.Bytes)
 	case ".256", ".16a", ".16":
-		return f.Bytes, checkReplacementSheet(address, ext, c.installed, f.Bytes)
+		_, err := checkReplacementSheet(address, ext, c.installed, f.Bytes, 1)
+		return f.Bytes, err
 	default:
 		return checkModBitmap(c, f)
 	}
@@ -327,17 +329,50 @@ func checkReplacementPalette(installed, replacement []byte) error {
 	return nil
 }
 
-func sheetLayout(address, ext string, raw []byte) ([]image.Point, bool, error) {
+// isStructureSheet reports a sheet of the install's buildings, an edge sheet
+// among them.
+func isStructureSheet(folded string) bool {
+	return strings.HasPrefix(folded, graphicsPrefix+"structures/") && path.Ext(folded) == ".256"
+}
+
+// sheetShape is what a replacement sheet keeps of the install's: the size of
+// each frame and whether the sheet has its own palette.
+type sheetShape struct {
+	sizes []image.Point
+	own   bool
+}
+
+// takes is the refusal of a sheet of shape got at density pixels a side for
+// one of s, nil for one the game can use.
+func (s sheetShape) takes(got sheetShape, density int) error {
+	switch {
+	case len(got.sizes) != len(s.sizes):
+		return words.Refuse("editor.files.err.frames", len(got.sizes), len(s.sizes))
+	case s.own && !got.own:
+		return words.Refuse("editor.files.err.missingpalette")
+	case !s.own && got.own:
+		return words.Refuse("editor.files.err.extrapalette")
+	}
+	for i, size := range s.sizes {
+		rule := replacementSize(size, density)
+		if err := rule.checkSize(got.sizes[i], nil); err != nil {
+			return words.Refuse("editor.files.err.frame", i, got.sizes[i].X, got.sizes[i].Y, rule.w, rule.h)
+		}
+	}
+	return nil
+}
+
+func sheetLayout(address, ext string, raw []byte) (sheetShape, error) {
 	if ext == ".16" {
 		frames, err := spr16.DecodeG(raw)
 		if err != nil {
-			return nil, false, err
+			return sheetShape{}, err
 		}
 		sizes := make([]image.Point, len(frames))
 		for i, frame := range frames {
 			sizes[i] = image.Pt(frame.Width, frame.Height)
 		}
-		return sizes, false, nil
+		return sheetShape{sizes: sizes}, nil
 	}
 	kind := sheetKind256
 	if ext == ".16a" {
@@ -345,42 +380,30 @@ func sheetLayout(address, ext string, raw []byte) ([]image.Point, bool, error) {
 	}
 	sheet, err := decodeInstallSheet(address, raw, kind)
 	if err != nil {
-		return nil, false, err
+		return sheetShape{}, err
 	}
 	sizes := make([]image.Point, sheet.count())
 	for i := range sizes {
 		sizes[i] = image.Pt(sheet.size(i))
 	}
-	return sizes, sheet.b != nil && sheet.b.HasPalette, nil
+	return sheetShape{sizes: sizes, own: sheet.b != nil && sheet.b.HasPalette}, nil
 }
 
-func checkReplacementSheet(address, ext string, installed, replacement []byte) error {
+// checkReplacementSheet decodes every frame of both sheets once and answers
+// the shape of the install's.
+func checkReplacementSheet(address, ext string, installed, replacement []byte, density int) (sheetShape, error) {
 	if len(installed) == 0 {
-		return words.Refuse("editor.files.err.emptysheet")
+		return sheetShape{}, words.Refuse("editor.files.err.emptysheet")
 	}
-	want, own, err := sheetLayout(address, ext, installed)
+	want, err := sheetLayout(address, ext, installed)
 	if err != nil {
-		return words.Refuse("editor.files.err.installsheet", err)
+		return want, words.Refuse("editor.files.err.installsheet", err)
 	}
-	got, has, err := sheetLayout(address, ext, replacement)
+	got, err := sheetLayout(address, ext, replacement)
 	if err != nil {
-		return words.Refuse("editor.files.err.sheet", err)
+		return want, words.Refuse("editor.files.err.sheet", err)
 	}
-	switch {
-	case len(got) != len(want):
-		return words.Refuse("editor.files.err.frames", len(got), len(want))
-	case own && !has:
-		return words.Refuse("editor.files.err.missingpalette")
-	case !own && has:
-		return words.Refuse("editor.files.err.extrapalette")
-	}
-	for i, size := range want {
-		rule := replacementSize(size, 1)
-		if err := rule.checkSize(got[i], nil); err != nil {
-			return words.Refuse("editor.files.err.frame", i, got[i].X, got[i].Y, rule.w, rule.h)
-		}
-	}
-	return nil
+	return want, want.takes(got, density)
 }
 
 // replacementSize is the size of a picture of density pixels a side for one of
