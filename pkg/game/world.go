@@ -4089,10 +4089,6 @@ func (mw *mapWorld) attackOrCast(entity, victim, spell uint32, x, y int, cell bo
 		mw.castAt(entity, victim, spell)
 		return
 	}
-	if cell {
-		mw.queueListed(sim.AttackStructure(sim.EntityID(entity), sim.StructureID(victim)))
-		return
-	}
 	mw.strike(entity, victim)
 }
 

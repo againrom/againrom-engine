@@ -43,13 +43,27 @@ func TestUsableStructureHoverReadoutAndOrder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, edge := range []string{"press", "release"} {
-				if err := a.HeadlessPointer(edge, x, y); err != nil {
-					t.Fatal(err)
+			checkMoves := watchStructureMoves(t, a, v, x, y)
+			a.flow.attack = func(_, _, _ uint32, _, _ int, _ bool) { t.Fatal("building attack") }
+			for _, armed := range []bool{false, true} {
+				if armed {
+					if err := a.HeadlessKey("attack"); err != nil {
+						t.Fatal(err)
+					}
 				}
-			}
-			if calls != 1 || v.structureStates[0].MaxHealth != uint16(tc.maximum) {
-				t.Fatalf("calls=%d state=%+v", calls, v.structureStates)
+				for _, edge := range []string{"press", "release"} {
+					if err := a.HeadlessPointer(edge, x, y); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if calls != 1 || v.structureStates[0].MaxHealth != uint16(tc.maximum) {
+					t.Fatalf("armed=%v calls=%d state=%+v", armed, calls, v.structureStates)
+				}
+				if armed {
+					checkMoves(1)
+				} else {
+					checkMoves()
+				}
 			}
 		})
 	}
@@ -128,8 +142,8 @@ func TestUsableStructureAdmissionMatchesSimulation(t *testing.T) {
 
 func TestZeroMaximumStructureCtrlClickUsesGroundOrder(t *testing.T) {
 	for _, kind := range []uint16{34, 35, 66} {
-		for _, health := range []uint16{0, 1} {
-			t.Run(fmt.Sprintf("%d/%d", kind, health), func(t *testing.T) {
+		for _, hp := range []struct{ current, maximum uint16 }{{0, 0}, {1, 0}, {100, 100}} {
+			t.Run(fmt.Sprintf("%d/%d/%d", kind, hp.current, hp.maximum), func(t *testing.T) {
 				a, v := inspectionFixture(t, image.Pt(1024, 768))
 				x, y, err := v.InspectionPoint(InspectionSubject{InspectionStructure, 7})
 				if err != nil {
@@ -138,19 +152,16 @@ func TestZeroMaximumStructureCtrlClickUsesGroundOrder(t *testing.T) {
 				v.entities[0].PlayerCharacter = true
 				c := v.structureInfo[7]
 				c.ID, c.Usable, c.Indestructible = int32(kind), true, true
-				v.SetStructures([]MapStructure{{ID: 7, Kind: kind, Health: health, Cell: image.Pt(6, 6), Size: image.Pt(1, 1), UseAdmission: structureAdmission(kind, image.Pt(1, 1))}})
-				attacks, moves := 0, 0
-				a.flow.attack = func(_, _, _ uint32, _, _ int, _ bool) { attacks++ }
-				a.flow.order = func(actor uint32, col, row int) { moves++ }
+				v.SetStructures([]MapStructure{{ID: 7, Kind: kind, Health: hp.current, MaxHealth: hp.maximum, Cell: image.Pt(6, 6), Size: image.Pt(1, 1), UseAdmission: structureAdmission(kind, image.Pt(1, 1))}})
+				checkMoves := watchStructureMoves(t, a, v, x, y)
+				a.flow.attack = func(_, _, _ uint32, _, _ int, _ bool) { t.Fatal("building attack") }
 				for _, edge := range []bool{true, false} {
 					in := atFrame(x, y)
 					in.Viewer.Ctrl = true
 					in.PrimaryPressed, in.PrimaryReleased, in.Viewer.PrimaryDown = edge, !edge, edge
 					a.step(in, atAt)
 				}
-				if attacks != 0 || moves != 1 {
-					t.Fatalf("Ctrl zero maximum: attack sink=%d ground move=%d", attacks, moves)
-				}
+				checkMoves(1)
 				if cursor, ok := v.missionHoverCursor(); !ok || cursor != "attack" || v.AttackArmed() {
 					t.Fatalf("Ctrl cursor=%q,%v armed=%v", cursor, ok, v.AttackArmed())
 				}

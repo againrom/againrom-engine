@@ -157,9 +157,7 @@ func TestReleaseStructurePhysicalAttack(t *testing.T) {
 			if err := a.HeadlessPointer("release", x, y); err != nil {
 				t.Fatal(err)
 			}
-			if len(live.pending) != 1 || live.pending[0].Kind != sim.KindAttackStructure || live.pending[0].Entity != actor.ID || live.pending[0].X != int32(sid) {
-				t.Fatalf("pointer queued %+v", live.pending)
-			}
+			replaceBuildingMoveWithSavedStrike(t, live, actor.ID, sim.StructureID(sid))
 			if selected, ok := live.view.SelectedUnit(); !ok || selected != uint32(actor.ID) || !reflect.DeepEqual(inv, live.invSubject) {
 				t.Fatal("attack changed selection/inventory")
 			}

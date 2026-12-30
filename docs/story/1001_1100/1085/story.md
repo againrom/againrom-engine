@@ -2,9 +2,10 @@
 
 ## Intent and as built
 
-A selected player unit can arm Attack, click a visible structure sprite, approach
-an accessible firing cell, and keep striking through the existing physical action.
-Mere hover remains read-only; neither selection nor inventory changes. Unit and
+Player clicks no longer order physical strikes on buildings. The attack
+cursor sends each selected unit to the clicked cell. The strike still
+serves an order loaded from an original save (`UNIT-649`).
+Hover leaves selection and inventory unchanged. Unit and
 structure handles have an explicit kind, so unit zero never aliases structure zero.
 The live inspection card reflects HP changes and the map chooses ruin frames when
 signed health becomes non-positive. Move, attacker death, an invalid target, or
@@ -33,9 +34,8 @@ hashes are retained under a version-byte peel, including the save envelope.
   word underflow, charge/flight/recovery timing, repeated orders, blocked anchors,
   unreachable cancellation, unit/structure zero separation, unit death/removal,
   command replacement, corrupt save tags and mid-action hash continuation.
-- UI tests drive the production Attack key and pointer press/release dispatch.
-  Unarmed, unseen, explored-only and ruined targets cannot issue an attack;
-  hover/press alone do not issue one. Selection and inventory remain the unit's.
+- UI tests press the Attack key and click a building. Release orders one
+  move per selected unit. Strike tests replace that move with a saved order.
 - `TestReleaseStructurePhysicalAttack` PASS separately with both preserved EN and
   RU roots. The installed-data arena uses a generated party actor and real map10
   terrain/structures, with actor placement and population explicitly controlled:

@@ -9,8 +9,9 @@ the pointer never changes, nothing marks what a press would hit, and the only st
 is one row of a diagnostic box that also carries a frame rate and a world digest. The player is
 being asked to know.
 
-A click becomes an attack by the cursor it was made under. The attack key arms a single
-attack. With no armed order, Ctrl changes the cursor according to the selection and target.
+The attack key arms the attack cursor for one click. On a unit the click orders an attack.
+On a building it sends every selected unit to the clicked cell. With no armed order,
+Ctrl changes the cursor according to the selection and target.
 
 It changes nothing about what an attack IS. The order, the seam, the victim rule, the approach and
 the blow are 0075's and 0064's and are untouched here.

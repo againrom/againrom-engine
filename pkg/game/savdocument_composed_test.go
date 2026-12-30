@@ -182,11 +182,12 @@ func TestDocument1115ComposedGroupsStructuresMenuSaveFreshProcess(t *testing.T) 
 					t.Fatal(err)
 				}
 			}
+			replaceBuildingMoveWithSavedStrike(t, f.live, actor.ID, 0)
 			for i := 0; i < 256 && f.live.world.Structures()[0].Field42 == 90; i++ {
 				f.live.tick()
 			}
 			if hp := f.live.world.Structures()[0].Field42; hp == 0 || hp >= 90 {
-				t.Fatal("ordinary attack did not damage moved Building", hp)
+				t.Fatal("saved strike did not damage moved Building", hp)
 			}
 			f.live.enqueue(uint32(actor.ID), 11, 13)
 			f.live.tick()

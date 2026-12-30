@@ -349,6 +349,14 @@ func TestSavedStructures1114LateReferenceRefusesAtomically(t *testing.T) {
 	}
 }
 
+func replaceBuildingMoveWithSavedStrike(t *testing.T, live *mapWorld, actor sim.EntityID, target sim.StructureID) {
+	t.Helper()
+	if len(live.pending) != 1 || live.pending[0].Kind != sim.KindGroupMoveTo || live.pending[0].Entity != actor {
+		t.Fatalf("building click queued %+v, want one move by %d", live.pending, actor)
+	}
+	live.pending[0] = sim.AttackStructure(actor, target)
+}
+
 func TestSavedStructures1114AppAttackHitsMovedBuilding(t *testing.T) {
 	f := structureFront(t)
 	app := f.App("1114 physical attack")
@@ -383,9 +391,7 @@ func TestSavedStructures1114AppAttackHitsMovedBuilding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(live.pending) != 1 || live.pending[0].Kind != sim.KindAttackStructure || live.pending[0].X != 0 {
-		t.Fatalf("saved sprite attack queued%+v", live.pending)
-	}
+	replaceBuildingMoveWithSavedStrike(t, live, actor.ID, 0)
 	for i := 0; i < 256 && live.world.Structures()[0].Field42 == 90; i++ {
 		live.tick()
 	}

@@ -219,8 +219,7 @@ type MapAffect func(entity uint32, kill bool)
 // already fires on every press this feature cares about — see command.go's
 // own gesture.spell and order.spell for where the id is carried from the
 // click to here.
-// With spell zero, cell distinguishes a structure handle from a unit handle.
-// With a spell, it retains the existing cell-cast meaning. No mere hover calls it.
+// With spell zero, victim names a unit. Only a spell can target a cell.
 type MapAttack func(entity, victim, spell uint32, x, y int, cell bool)
 
 type GrabAction uint8

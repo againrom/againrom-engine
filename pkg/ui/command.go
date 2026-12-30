@@ -258,7 +258,7 @@ const (
 type gesture struct {
 	walk *selectionWalk
 	hit  InspectionSubject
-	// The structure target admitted from the shared hover hit.
+	// Only the town cursor uses this structure target.
 	structure InspectionSubject
 	tap       bool
 	boxed     bool
@@ -623,13 +623,6 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 	// reconstructed is a runtime-class test and no diplomacy runs at click
 	// time at all.
 	if kind == orderKindAttack || kind == orderKindCast && !g.pointCast || kind == orderKindDefend {
-		if kind == orderKindAttack && g.structure.Kind == InspectionStructure {
-			orders := make([]order, 0, len(present))
-			for _, e := range present {
-				orders = append(orders, order{kind: kind, entity: e.ID, victim: g.structure.ID, cell: true})
-			}
-			return cur, nil, orders, true
-		}
 		allowCorpse := kind == orderKindCast && g.bodySpell
 		if victim, hit := gestureVictim(ents, g.hit, allowCorpse); hit {
 			orders := make([]order, 0, len(present))
@@ -1507,14 +1500,6 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		v.clearScrollCast()
 	}
 
-	// Physical structure orders use the hover hit, never the selected fallback.
-	if g.tap && g.cursor == "attack" {
-		if ref, hit := v.hoverAt(g.x, g.y); hit && ref.Kind == InspectionStructure {
-			if s, exists := v.structureState(ref); exists && s.MaxHealth != 0 && int16(s.Health) > 0 {
-				g.structure = ref
-			}
-		}
-	}
 	if g.tap && g.cursor == "town" {
 		if ref, hit := v.hoverAt(g.x, g.y); hit && v.usableStructure(ref) {
 			g.structure = ref

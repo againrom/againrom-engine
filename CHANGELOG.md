@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.
 - [BASE] Ctrl-click the ground in either game or an enemy unit in the second game to move and fight along the way. Press A first to attack one target.
 - [BASE] After you load a game, the shop now shows new goods on your next return to town and after your next rest. They used to repeat after every load of the same save.
 - [ROM2] Wooden bridges two cells wide are now drawn. In mission 53 and a few other maps the party walked across them over open water.

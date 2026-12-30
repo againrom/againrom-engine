@@ -742,8 +742,8 @@ without needing `load-after`. Return nothing. An answer, including
 | `on_attack_finished(e)` | After the blow, its weapon spell and ordinary awards | `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` | 128 | 512 |
 | `on_kill(e)` | At final death, after gold, counts and quest credit | `skill`, `value` | 240 | 1024 |
 
-Attacks on buildings and casts, including attacks that start as weapon
-spells, have no swing facts. A saved swing resumes without another start.
+Casts, including attacks that start as weapon spells, have no swing facts.
+A saved swing resumes without another start.
 Excess facts of each kind are skipped and the limit is reported once.
 
 ```python

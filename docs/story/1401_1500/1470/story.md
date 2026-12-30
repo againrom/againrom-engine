@@ -48,11 +48,9 @@ An existing nonzero health pool keeps the base physical hover and readout;
 it grants no use capability. The pooled indestructible class-70 fixture keeps
 the select cursor and plain-click selection result without a move or use order.
 
-The 1000/1000 substitution never supplies attack health. Structure attack
-admission reads live signed Health and requires a nonzero MaxHealth. With an
-owned unit selected, Ctrl over a non-hostile usable structure shows the attack
-cursor without arming Attack. A zero-maximum target gives a ground Move even
-when a script sets its current health to one.
+With an owned unit selected, Ctrl over a non-hostile usable structure shows
+the attack cursor without arming Attack. A click with this cursor moves each
+selected unit to the clicked cell regardless of current or maximum health.
 
 ## Builder census
 
@@ -65,7 +63,7 @@ when a script sets its current health to one.
 | Capability mask | ui.hoverMask and structureHoverHit, missioninput.go | Keep base pooled physical hits; admit zero-maximum uses through usableStructure |
 | Usable capability | ui.usableStructure, structureuse.go | Ask UseAdmission.Usable on the simulation snapshot; no selector list |
 | Admission projection | game.mapWorld.structureDraws | Supply the live sim.Structure value through MapStructure.UseAdmission; no UI-to-sim import |
-| Cursor and click | ui.missionHoverCursor, hoverCursorName, command.go; App dispatch | Same town slot and target; attack admission reads live Health/MaxHealth |
+| Cursor and click | ui.missionHoverCursor, hoverCursorName, command.go; App dispatch | Town orders use. Attack orders a move. |
 | Order sink | game.mapWorld.useStructure | Unchanged; typed sim.UseStructure |
 | Admission | sim.Structure.Usable | Admit all nine selectors independently of charge |
 | Approach and completion | sim.beginStructureUse, advanceStructureUse | Unchanged; one mover and one completion |
@@ -102,10 +100,8 @@ registry flag as the UI rule fails both tests, including installed class 70.
 TestUnadmittedStructureKeepsPooledPhysicalHover pins the base pooled class-70
 hover, readout and click without admitting use. Removing the pooled physical
 fallback fails it. TestZeroMaximumStructureCtrlClickUsesGroundOrder drives a Ctrl
-press and release for classes 34, 35 and 66 at current words zero and one.
-Restoring panel.HP attack admission fails it. The original ground Move check
-also passed with the inspection and command sources from base 55048dcf in a
-compile overlay.
+press and release for classes 34, 35 and 66 at 0/0, 1/0 and 100/100 health.
+Each case requires one move to the clicked cell and no attack.
 
 TestReleaseStructureUse1150 enumerates every readable shipped mission in 1..160
 on each root. It verifies each of the nine table maxima and logs every placement
