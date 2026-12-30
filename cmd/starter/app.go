@@ -47,6 +47,8 @@ const (
 	aNone       actionKind = iota
 	aSelectBase            // use the folder i of the list for its game
 	aToggleMod
+	aShowMod
+	aScrollBar
 	aRemoveBase // forget the folder i of the list
 	aRescan
 	aSound
@@ -121,6 +123,7 @@ const (
 	iPlate                 // the ground of a message
 	iField                 // the frame of a typed value
 	iRule                  // a thin line across the sheet
+	iBar                   // the track of a scrolling list
 	iZone                  // a place that only has something to tell
 )
 
@@ -129,6 +132,7 @@ const (
 type item struct {
 	kind  itemKind
 	rect  image.Rectangle
+	thumb image.Rectangle
 	text  string
 	open  bool // a field: it is typed in
 	quiet bool // a field: no frame while nothing points at it
@@ -137,6 +141,7 @@ type item struct {
 	on    bool // a choice between several: it is the one
 
 	listed bool // it stands in the page's list, which scrolls
+	modDir string
 	act    action
 	tip    string // what the line under the page says about it
 	word   frontWord
@@ -193,12 +198,14 @@ type app struct {
 	problems []ini.Problem
 	s        settings
 
-	infos    map[string]installinfo.Info // by base path
-	scan     []mod.Entry
-	scanDir  string
-	scanErr  error
-	selMod   string                   // mod whose settings the panel shows
-	declared map[string]declaredSetts // settings.toml of each scanned mod
+	infos      map[string]installinfo.Info // by base path
+	scan       []mod.Entry
+	scanDir    string
+	scanErr    error
+	selMod     string // mod shown on the sheet
+	details    listState
+	detailText wrappedNotes
+	declared   map[string]declaredSetts // settings.toml of each scanned mod
 	// missions holds what each scanned mod declares, by id and language;
 	// selMission is the number of the mission Start names, 0 for none, and
 	// selMissionMod the mod it is a mission of.
@@ -440,7 +447,7 @@ func (a *app) inspectBase(path string) {
 // seenBase records the game of b when its folder holds one now; true when the
 // file did not know it yet.
 func (a *app) seenBase(b base) bool {
-	i := gameOf(a.infos[b.Path])
+	i := installGame(a.infos[b.Path])
 	return b.Key != "" && i >= 0 && i < frontGameCount && a.s.rememberBase(b.Key, i)
 }
 
@@ -529,18 +536,19 @@ func (a *app) setFocused(now bool) {
 // declaredMissions is what reading a mod's missions gave.
 type declaredMissions struct {
 	list []mod.Mission
+	off  []int
 	err  error
 }
 
 // missionsOf returns the missions the mod id declares for the shown game, worded
 // in the language of its folder and read once per scan by the mod package's one
 // mission description.
-func (a *app) missionsOf(id string) ([]mod.Mission, error) {
+func (a *app) missionsOf(id string) declaredMissions {
 	b, _ := a.gameBase(a.tab)
 	root, lang := b.Path, a.baseLang(b)
 	key := root + "\x00" + id + "\x00" + lang
 	if d, ok := a.missions[key]; ok {
-		return d.list, d.err
+		return d
 	}
 	d := declaredMissions{err: captionErr(cModNoFolder, id)}
 	for _, e := range a.scan {
@@ -551,10 +559,15 @@ func (a *app) missionsOf(id string) ([]mod.Mission, error) {
 				data, _, err = data.Listed(a.installAnswer(root))
 			}
 			d.list, d.err = data.Playable(), err
+			for _, m := range data.Missions {
+				if m.Off {
+					d.off = append(d.off, m.Number)
+				}
+			}
 		}
 	}
 	a.missions[key] = d
-	return d.list, d.err
+	return d
 }
 
 // installAnswer is the game's test of a mission number over the install root; with none readable it holds every file-named map back.
@@ -581,24 +594,39 @@ type missionRow struct {
 // one mod with missions is named above its own; the name of a single one is
 // returned beside the rows.
 func (a *app) missionRows() (rows []missionRow, single string) {
+	if a.s.Mods[a.tab].Plain {
+		return nil, ""
+	}
+	// The last mod to name a number owns it, even when it switches it off.
+	taken := map[int]bool{}
 	named := 0
-	for _, m := range a.modRows() {
-		if !m.enabled || a.s.Mods[a.tab].Plain {
+	for _, m := range slices.Backward(a.modRows()) {
+		if !m.enabled || m.problem != "" {
 			continue
 		}
-		list, err := a.missionsOf(m.id)
-		if m.problem != "" || err == nil && len(list) == 0 {
-			continue
+		d := a.missionsOf(m.id)
+		name := missionRow{id: m.id, text: m.title, err: d.err}
+		if d.err != nil {
+			name.text = a.t(cMissionsToml, a.errText(d.err))
+		} else {
+			for _, n := range d.off {
+				taken[n] = true
+			}
+			before := len(rows)
+			for _, one := range slices.Backward(d.list) {
+				if !taken[one.Number] {
+					rows = append(rows, missionRow{id: m.id, text: a.missionLabel(one), mission: true, number: one.Number})
+					taken[one.Number] = true
+				}
+			}
+			if len(rows) == before {
+				continue
+			}
 		}
 		named++
-		rows = append(rows, missionRow{id: m.id, text: m.title, err: err})
-		if err != nil {
-			rows[len(rows)-1].text = a.t(cMissionsToml, a.errText(err))
-		}
-		for _, one := range list {
-			rows = append(rows, missionRow{id: m.id, text: a.missionLabel(one), mission: true, number: one.Number})
-		}
+		rows = append(rows, name)
 	}
+	slices.Reverse(rows)
 	if named == 1 && rows[0].err == nil {
 		return rows[1:], rows[0].text
 	}
@@ -951,6 +979,10 @@ func (a *app) apply(act action) {
 		if act.i < len(a.s.Bases) {
 			a.removeBase(a.s.Bases[act.i])
 		}
+	case aShowMod:
+		if rows := a.modRows(); act.i < len(rows) {
+			a.selectMod(rows[act.i].id)
+		}
 	case aToggleMod:
 		rows := a.modRows()
 		if act.i < len(rows) {
@@ -1062,10 +1094,16 @@ func (a *app) showGames(v viewKind) {
 	a.setView(v)
 }
 
+func (a *app) selectMod(id string) {
+	if id != a.selMod {
+		a.selMod, a.details = id, listState{}
+	}
+}
+
 // setUp shows the settings of the mod in row i.
 func (a *app) setUp(i int) {
 	if rows := a.modRows(); i < len(rows) {
-		a.selMod = rows[i].id
+		a.selectMod(rows[i].id)
 		a.setView(viewModSettings)
 	}
 }
@@ -1229,16 +1267,38 @@ func (a *app) pasteText() {
 
 // wheel scrolls the list of the shown page by lines.
 func (a *app) wheel(lines int) {
+	a.scrollBy(a.view == viewMods && a.details.shown > 0 && a.front.at.In(modPanel), lines)
+}
+
+func (a *app) scrolling(details bool) listState {
+	if details {
+		return a.details
+	}
+	return a.list
+}
+
+func (a *app) scrollBy(details bool, lines int) {
 	a.endPress()
-	if a.folderDialogResults != nil || !a.list.moves(lines) || !a.takeField() {
+	l := a.scrolling(details)
+	if a.folderDialogResults != nil || !l.moves(lines) || !a.takeField() {
 		return
 	}
-	a.scroll[a.view] += lines
+	a.scrollTo(details, l.top+lines)
+}
+
+func (a *app) scrollTo(details bool, top int) {
+	l := a.scrolling(details)
+	top = widgetkit.ListTop(top, l.all, l.shown)
+	if details {
+		a.details.top = top
+	} else {
+		a.scroll[a.view], a.list.top = top, top
+	}
 	a.dirty = true
 }
 
 // page scrolls the list by as many rows as it shows but one.
-func (a *app) page(by int) { a.wheel(by * max(a.list.shown-1, 1)) }
+func (a *app) page(by int) { a.scrollBy(false, by*a.list.pageStep()) }
 
 // writeSettings stores the settings in starter.ini through its one writer,
 // launch.WriteStarterINI: keep calls it, and so does a start of the game, so

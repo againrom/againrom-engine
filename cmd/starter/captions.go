@@ -206,6 +206,15 @@ const (
 	cWithMods        captionID = "with-mods"
 	cSetUp           captionID = "set-up"
 	cModOrder        captionID = "mod-order"
+	cModsOn          captionID = "mods-on"
+	cModsInView      captionID = "mods-in-view"
+	cModAuthor       captionID = "mod-author"
+	cModGames        captionID = "mod-games"
+	cModPlace        captionID = "mod-place"
+	cModRequires     captionID = "mod-requires"
+	cModConflicts    captionID = "mod-conflicts"
+	cModAfter        captionID = "mod-after"
+	cModFolder       captionID = "mod-folder"
 	cOtherFolder     captionID = "other-folder"
 	cToMods          captionID = "to-mods"
 	cStepBack        captionID = "step-back"
@@ -477,7 +486,16 @@ var captionRows = []captionRow{
 	row(cPlainGame, "Plain game, no modules", "Чистая игра, без модулей", ""),
 	row(cWithMods, "With modules", "С модулями", ""),
 	row(cSetUp, "set up", "настроить", ""),
-	row(cModOrder, "Modules load in the order shown.", "Порядок строк это порядок загрузки.", ""),
+	row(cModOrder, "Modules load in the order shown. Click a title for details.", "Модули идут в порядке загрузки. Нажмите на название для подробностей.", ""),
+	row(cModsOn, "Modules on: %d", "Модулей включено: %d", ""),
+	row(cModsInView, "%d-%d of %d, on: %d", "%d-%d из %d, включено: %d", ""),
+	row(cModAuthor, "Author: %s", "Автор: %s", ""),
+	row(cModGames, "Games: %s", "Игры: %s", ""),
+	row(cModPlace, "Load order: %d", "Порядок загрузки: %d", ""),
+	row(cModRequires, "Requires: %s", "Требует: %s", ""),
+	row(cModConflicts, "Conflicts with: %s", "Несовместим с: %s", ""),
+	row(cModAfter, "Loads after: %s", "Загружается после: %s", ""),
+	row(cModFolder, "Folder: %s", "Папка: %s", ""),
 	row(cOtherFolder, "other folder", "другая папка", ""),
 	row(cToMods, "to modules", "к модулям", ""),
 	row(cCheckHead, "Check", "Проверка", ""),

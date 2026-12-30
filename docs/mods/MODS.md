@@ -419,9 +419,10 @@ and `load-after`; they print the first refusal.
 The starter's **Modules** page has a tab for each game, and each game has its own
 ticks. It lists the enabled mods in that load order; then any enabled mod whose
 folder is missing or whose `mod.toml` cannot be read; then the mods that are not
-enabled, by folder name, without those made for the other game alone. Every
-refusal stands in red under the mod it names, worded in the starter's language,
-and a start and a check are refused while an enabled mod carries one. A mod that
+enabled, by folder name, without those made for the other game alone. Click a
+title to read the details on the right, and use the checkbox to turn a module
+on or off. A red title marks a refusal, with the reason on the right, and an
+enabled module with a refusal blocks both play and the check. A mod that
 is not enabled and does not fit the folder of the game (its `applies-to` or its
 `api`) says so and can still be ticked. **Plain game, no modules** starts the
 game without any and keeps the ticks.

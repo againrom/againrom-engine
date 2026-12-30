@@ -18,9 +18,11 @@ const (
 // control is what a press holds: an action at the place of its items and their
 // words. A control with no place is every item of its action.
 type control struct {
-	act  action
-	rect image.Rectangle
-	text string
+	act    action
+	rect   image.Rectangle
+	thumb  image.Rectangle
+	text   string
+	modDir string
 }
 
 // held is the press that goes on.
@@ -29,6 +31,7 @@ type held struct {
 	by   pressBy
 	over bool // the pointer is on it; true for a key
 	done bool // it acted when it went down
+	grab int  // offset from top of the thumb, or -1 on a track press
 }
 
 // controlAt is the control at p: the topmost item there that can be used.
@@ -37,7 +40,8 @@ func (a *app) controlAt(p image.Point) control {
 	items := a.layout()
 	for _, it := range items {
 		if it.act.kind != aNone && !it.off && p.In(it.rect) {
-			c.act, c.rect = it.act, it.rect
+			c.act, c.rect, c.thumb = it.act, it.rect, it.thumb
+			c.modDir = it.modDir
 		}
 	}
 	for _, it := range items {
@@ -85,7 +89,7 @@ func (a *app) press(p image.Point) {
 	if open {
 		// Taking the field may move the page under the pointer.
 		now := a.controlAt(p)
-		if now.act != c.act || now.text != c.text {
+		if now.act != c.act || now.text != c.text || now.modDir != c.modDir {
 			now = control{}
 		}
 		c = now
@@ -95,10 +99,37 @@ func (a *app) press(p image.Point) {
 		return
 	}
 	a.hold(c, byMouse)
-	if c.act.kind == aFocus {
+	switch c.act.kind {
+	case aFocus:
 		a.apply(c.act)
 		a.held.done, a.held.rect = true, image.Rectangle{}
+	case aScrollBar:
+		a.held.done = true
+		if p.In(c.thumb) {
+			a.held.grab = p.Y - c.thumb.Min.Y
+			return
+		}
+		a.held.grab = -1
+		details := c.act.i == detailBar
+		l := a.scrolling(details)
+		step := l.pageStep()
+		if p.Y < c.thumb.Min.Y {
+			step = -step
+		}
+		a.scrollTo(details, l.top+step)
 	}
+}
+
+func (a *app) dragBar(y int) {
+	h := a.held
+	if h.grab < 0 {
+		return
+	}
+	details := h.act.i == detailBar
+	l := a.scrolling(details)
+	travel := h.rect.Dy() - h.thumb.Dy()
+	offset := max(0, min(travel, y-h.grab-h.rect.Min.Y))
+	a.scrollTo(details, (offset*(l.all-l.shown)+travel/2)/travel)
 }
 
 // release takes the mouse button going up at p: the action of the held control

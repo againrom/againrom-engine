@@ -24,6 +24,9 @@
   а не их вид, и живет одну миссию.
 - [Load order and the starter's list](MODS.md#load-order-and-the-starters-list): в
   каком порядке загружаются моды и почему стартер отказывает моду.
+  Нажмите на название модуля, чтобы прочитать описание справа, а на флажок,
+  чтобы включить или выключить модуль. При отказе название выделено красным,
+  а справа указана причина.
 - [The mods folder, and starting a mod's mission from the starter](MODS.md#the-mods-folder-and-starting-a-mods-mission-from-the-starter):
   где папка модов и как начать миссию мода прямо из стартера.
 - [Files a row names](MODS.md#files-a-row-names): как указать картинку, карту или

@@ -377,8 +377,9 @@ func TestModListOrderAndBrokenFolders(t *testing.T) {
 	a.s.LastBase = "en"
 	a.s.Bases = []base{{Key: "en", Path: r.root}}
 	a.inspectBase(r.root)
-	if texts := texts(a); slices.Index(texts, "T alpha 1.0") < 0 || slices.Index(texts, "T alpha 1.0") > slices.Index(texts, "T beta 1.0") || !slices.Contains(texts, a.t(cModOrder)) {
-		t.Fatalf("order not shown: %q", texts)
+	if itemOf(t, a, action{aShowMod, 0}).text != "T alpha" || itemOf(t, a, action{aShowMod, 1}).text != "T beta" ||
+		itemOf(t, a, action{aShowMod, 2}).word.look != lookAlarm || !containsText(a, a.t(cModOrder)) {
+		t.Fatalf("order or broken folder not shown: %q", texts(a))
 	}
 	do(t, a, action{aToggleMod, 2}) // the broken one
 	if a.s.modEnabled(0, "broken") || !a.statusBad {
@@ -712,19 +713,23 @@ func TestFieldEditing(t *testing.T) {
 // The wheel and the keys scroll the list of a page and stop at its ends.
 func TestWheelAndKeysScrollTheList(t *testing.T) {
 	r := newRig(t, "[bases]\nen = {root}\n")
-	for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
+	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
 		writeModFolder(t, filepath.Join(r.dir, "mods"), id, goodMod(id))
 	}
 	a := r.app()
 	want := func(first int) {
 		t.Helper()
-		var rows []int
+		var rows []action
 		for _, act := range a.choices() {
-			if act.kind == aToggleMod {
-				rows = append(rows, act.i)
+			if act.kind == aToggleMod || act.kind == aShowMod {
+				rows = append(rows, act)
 			}
 		}
-		if !slices.Equal(rows, []int{first, first + 1, first + 2, first + 3}) {
+		var want []action
+		for i := first; i < first+8; i++ {
+			want = append(want, action{aToggleMod, i}, action{aShowMod, i})
+		}
+		if !slices.Equal(rows, want) {
 			t.Fatalf("rows %v in view, want them from %d", rows, first)
 		}
 	}
@@ -735,13 +740,32 @@ func TestWheelAndKeysScrollTheList(t *testing.T) {
 	want(2)
 	a.wheel(-50)
 	want(0)
-	a.heat(action{aToggleMod, 3})
+	a.heat(action{aToggleMod, 7})
 	a.step(1)
-	if want(1); a.front.hot != (action{aToggleMod, 4}) {
+	a.enter()
+	if want(0); a.selMod != "h" || len(a.s.Mods[0].On) != 0 {
+		t.Fatal("Enter on the title did not just show h")
+	}
+	a.step(1)
+	if want(1); a.front.hot != (action{aToggleMod, 8}) {
 		t.Fatalf("the key went to %+v", a.front.hot)
 	}
-	if a.enter(); !a.s.modEnabled(0, "e") {
-		t.Fatal("Enter did not tick the row reached")
+	a.keyDown(bySpace)
+	a.keyUp(bySpace)
+	if want(0); !a.s.modEnabled(0, "i") || a.front.hot != (action{aToggleMod, 0}) || a.selMod != "h" {
+		t.Fatal("Space did not follow the ticked row or changed the shown module")
+	}
+	a.point(image.Pt(400, 200))
+	a.page(1)
+	want(2)
+	a.page(-1)
+	want(0)
+	a.heat(action{aToggleMod, 0})
+	a.step(1)
+	a.keyDown(bySpace)
+	a.keyUp(bySpace)
+	if a.selMod != "i" || !a.s.modEnabled(0, "i") {
+		t.Fatal("Space on the title did not just show i")
 	}
 }
 

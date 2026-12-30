@@ -300,6 +300,15 @@ func (a *app) draw(dst *image.RGBA, it item) {
 			top := f.at(float64(it.caret), float64(it.rect.Min.Y+3)).Add(down)
 			fill(dst, image.Rect(top.X, top.Y, top.X+max(1, int(1.2*f.scale)), r.Max.Y-3*line), lookColors[lookInk][0][0])
 		}
+	case iBar:
+		r, thumb := f.rect(it.rect), f.rect(it.thumb)
+		draw.Draw(dst, r, image.NewUniform(fieldRest), image.Point{}, draw.Over)
+		edge(dst, r, line, lookColors[lookDim][0][0])
+		ink := lookColors[lookInk][0][0]
+		if hot {
+			ink = lookColors[lookRed][0][0]
+		}
+		fill(dst, thumb.Inset(line), ink)
 	case iRule:
 		r := f.rect(it.rect)
 		r.Max.Y = r.Min.Y + line
@@ -313,6 +322,9 @@ func (a *app) draw(dst *image.RGBA, it item) {
 		draw.Draw(dst, r, image.NewUniform(color.RGBA{15, 8, 23, 240}), image.Point{}, draw.Over)
 		edge(dst, r, max(1, int(f.scale)), color.RGBA{200, 150, 60, 255})
 	case iWord:
+		if it.act.kind == aShowMod && it.on {
+			draw.Draw(dst, f.rect(it.rect), image.NewUniform(fieldRest), image.Point{}, draw.Over)
+		}
 		w := it.word.letters(it.text, hot)
 		half, y := w.Width()/2, float64(it.word.y)
 		w.Lifted = w.Flat && stands == poseHot

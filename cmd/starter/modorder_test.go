@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -193,10 +194,8 @@ func TestEnabledModsStandInTheGamesLoadOrderOnEveryBase(t *testing.T) {
 	}
 }
 
-// Every refusal mod.Order raises stands, worded by the caption table with the
-// mod ids as data, on the row of the mod it names, before Play; Play refuses
-// the set naming the first refused row, and a mod that is not enabled says it
-// does not fit the base. Selecting the base where they fit clears those rows.
+// Each refusal marks a title and gives the reason in the details. Play names
+// the first refused module. A disabled module can also fail to fit the base.
 func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 	mods := map[string]string{
 		"api3":     manifest("api3", "api = 3"),
@@ -242,8 +241,20 @@ func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 			break
 		}
 	}
-	if looks["T core 1.0"] != lookInk || looks[want["clash"]] != lookAlarm {
-		t.Errorf("the accepted row looks %v, the refusal %v", looks["T core 1.0"], looks[want["clash"]])
+	if looks["T core"] != lookInk || looks["T clash"] != lookAlarm {
+		t.Errorf("the accepted row looks %v, the refused row %v", looks["T core"], looks["T clash"])
+	}
+	a.wheel(-50)
+	for _, it := range a.layout() {
+		if it.act.kind == aShowMod && it.text == "T clash" {
+			do(t, a, it.act)
+			break
+		}
+	}
+	if !slices.ContainsFunc(a.layout(), func(it item) bool {
+		return it.text == want["clash"] && it.word.look == lookAlarm && frontInk(it).In(modPanel)
+	}) {
+		t.Errorf("no refusal on the right for clash: %q", texts(a))
 	}
 	first := enabledIDs(a)[0]
 	a.play()

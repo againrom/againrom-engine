@@ -145,7 +145,7 @@ type frontState struct {
 // (launch.BaseOfGame).
 // Settings still lists absent folders under the game they last held.
 func (a *app) gameBase(i int) (base, bool) {
-	return launch.BaseOfGame(a.s.Bases, a.s.LastBase, a.s.LastOf[i], func(b base) bool { return gameOf(a.infos[b.Path]) == i })
+	return launch.BaseOfGame(a.s.Bases, a.s.LastBase, a.s.LastOf[i], func(b base) bool { return installGame(a.infos[b.Path]) == i })
 }
 
 // games counts the games that have a folder.
@@ -179,7 +179,7 @@ func (a *app) foundInstall(i int) string {
 			if dir == "" {
 				continue
 			}
-			if n := gameOf(a.deps.inspect(dir)); n >= 0 && a.front.found[n] == "" {
+			if n := installGame(a.deps.inspect(dir)); n >= 0 && a.front.found[n] == "" {
 				a.front.found[n] = dir
 			}
 		}
@@ -187,13 +187,16 @@ func (a *app) foundInstall(i int) string {
 	return a.front.found[i]
 }
 
-// gameOf is the place in frontGames of the game an install holds, -1 for a
-// folder that is no install.
-func gameOf(info installinfo.Info) int {
+// gameOf is the place of a game in frontGames.
+func gameOf(g basepkg.Game) int {
+	return slices.Index(basepkg.Games(), g)
+}
+
+func installGame(info installinfo.Info) int {
 	if !info.Valid() {
 		return -1
 	}
-	return slices.Index(basepkg.Games(), info.Base.Profile.GameOf())
+	return gameOf(info.Base.Profile.GameOf())
 }
 
 // message is what a page tells in full: a refusal, a failed program or
@@ -424,15 +427,23 @@ func wrap(s string, w frontWord, wide float64) []string {
 	long := func(s string) bool { return w.letters(s, false).Width() > wide }
 	var out []string
 	for _, line := range strings.Split(s, "\n") {
-		for long(line) {
-			cut, blank := 0, 0
+		if !long(line) {
+			out = append(out, line)
+			continue
+		}
+		for {
+			cut, blank, overflow := 0, 0, false
 			for i, r := range line {
 				if i > 0 && long(line[:i]) {
+					overflow = true
 					break
 				}
 				if cut = i; r == ' ' {
 					blank = i
 				}
+			}
+			if !overflow && !long(line) {
+				break
 			}
 			if blank > 0 {
 				cut = blank
@@ -508,6 +519,10 @@ func (a *app) point(p image.Point) {
 	}
 	// What the page tells under the pointer may change with every step of it.
 	a.front.at, a.front.byKey = p, false
+	if a.held.by == byMouse && a.held.act.kind == aScrollBar {
+		a.dragBar(p.Y)
+		return
+	}
 	a.dirty = a.dirty || a.view != viewFront && a.over(p) != a.lastOver
 	a.lastOver = a.over(p)
 	if d := p.Sub(a.front.toldAt); d.X*d.X+d.Y*d.Y > 100 {
@@ -552,7 +567,7 @@ type reach struct {
 func (a *app) reaches() []reach {
 	var all []reach
 	for _, it := range a.layout() {
-		if it.act.kind != aNone && !it.off {
+		if it.act.kind != aNone && it.act.kind != aScrollBar && !it.off {
 			if !slices.ContainsFunc(all, func(r reach) bool { return r.act == it.act }) {
 				all = append(all, reach{it.act, it.listed})
 			}
@@ -612,7 +627,7 @@ func (a *app) takeFolder(text string) {
 		}
 		return
 	}
-	game := gameOf(a.infos[path])
+	game := installGame(a.infos[path])
 	a.look[game] = ""
 	key := a.s.addBase(path)
 	a.seenBase(base{Key: key, Path: path})

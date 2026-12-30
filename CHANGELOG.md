@@ -62,6 +62,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] On the demo, Start mission in the starter and F5 in the map editor now open the chosen mission with the default party.
 - [ROM1] When you finish or skip a replay, the film list returns on a black background. Opening the list again brings back the menu picture.
 - [ROM2] In Russian deathmatch and team games, Bless now uses the damage factor for the power of the flying spell, even when a mod changes only some powers.
+- [Starter] The modules page shows eight rows at a time. Click a title to read the full description and any reason for refusal, or use the checkbox to turn the module on or off.
+- [Starter] The mission list now shows only the map that will start and hides missions switched off by a later module.
 
 ### For map makers and modders
 

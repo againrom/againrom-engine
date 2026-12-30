@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	basepkg "againrom/pkg/base"
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
@@ -31,10 +32,33 @@ type paper struct {
 // all of them.
 type listState struct{ top, shown, all int }
 
+func listAt(top, all, room int) listState {
+	top = widgetkit.ListTop(top, all, room)
+	return listState{top, min(room, all-top), all}
+}
+
+const (
+	mainBar = iota
+	detailBar
+)
+
+func (p *paper) scrollBar(l listState, which, right int) {
+	if l.all <= l.shown {
+		return
+	}
+	r := image.Rect(right-10, modPanel.Min.Y, right, modPanel.Max.Y)
+	h := max(14, r.Dy()*l.shown/l.all)
+	last := l.all - l.shown
+	y := r.Min.Y + ((r.Dy()-h)*l.top+last/2)/last
+	p.add(item{kind: iBar, rect: r, thumb: image.Rect(r.Min.X, y, r.Max.X, y+h), act: action{aScrollBar, which}})
+}
+
 // moves reports whether the list can go on by lines.
 func (l listState) moves(lines int) bool {
 	return lines < 0 && l.top > 0 || lines > 0 && l.top+l.shown < l.all
 }
+
+func (l listState) pageStep() int { return max(l.shown-1, 1) }
 
 // side is where the point of a word lies on it.
 type side int
@@ -95,6 +119,9 @@ func (p *paper) add(it item) *item {
 // rectangle, or the zone it is given.
 func (p *paper) put(w frontWord, s string, wide float64, act action, zone image.Rectangle) *item {
 	least, full := min(leastSize, w.size), s
+	if act.kind == aShowMod {
+		least = tipWord.size
+	}
 	if w.tail {
 		small := w
 		small.size = least
@@ -153,7 +180,7 @@ func (p *paper) link(s string, x, y int, act action, end side) int {
 
 // choice is a ring or a box with its words, marked when it is on. A click
 // anywhere in zone does act.
-func (p *paper) choice(round, on bool, s string, x, y int, l look, wide float64, act action, zone image.Rectangle) *item {
+func (p *paper) choice(round, on bool, s string, x, y int, l look, wide float64, act action, zone image.Rectangle) {
 	frame, mark := "☐", "✓"
 	pen := 2.5
 	if round {
@@ -163,18 +190,18 @@ func (p *paper) choice(round, on bool, s string, x, y int, l look, wide float64,
 	w := textWord.at(x, y)
 	w.pen = 1.3
 	w.size = size
-	p.put(w, frame, frontW, act, zone)
+	p.put(w, frame, frontW, act, zone).on = on
 	if on {
 		m := w
 		m.x += (w.pen - pen) / 2 * size
 		m.pen, m.look = pen, lookRed
 		p.put(m, mark, frontW, act, zone)
 	}
-	w = textWord.at(x+22, y)
-	w.look = l
-	it := p.put(w, s, wide, act, zone)
-	it.on = on
-	return it
+	if s != "" {
+		w = textWord.at(x+22, y)
+		w.look = l
+		p.put(w, s, wide, act, zone).on = on
+	}
 }
 
 // zone tells tip while the pointer is in r.
@@ -307,32 +334,63 @@ func (p *paper) where() string {
 }
 
 func (p *paper) scrolled(all, rows int) (top, shown int) {
-	top = widgetkit.ListTop(p.a.scroll[p.a.view], all, rows)
-	p.a.scroll[p.a.view] = top
-	p.list = listState{top, min(rows, all-top), all}
-	return top, p.list.shown
+	p.list = listAt(p.a.scroll[p.a.view], all, rows)
+	p.a.scroll[p.a.view] = p.list.top
+	return p.list.top, p.list.shown
 }
 
-// lines is a text as a list of the page, wrapped, from y on.
-func (p *paper) lines(said []note, y int) {
-	const pitch = 15
+type wrappedNotes struct {
+	width         int
+	source, lines []note
+}
+
+func (c *wrappedNotes) wrap(said []note, width int) []note {
+	if c.width == width && slices.Equal(c.source, said) {
+		return c.lines
+	}
 	var all []note
 	for _, n := range said {
-		for _, s := range wrap(n.text, tipWord, sheetRight-sheetLeft) {
+		for _, s := range wrap(n.text, tipWord, float64(width)) {
 			all = append(all, note{s, n.look})
 		}
 	}
-	top, shown := p.rows(len(all), (linksY-28-y)/pitch+1)
-	p.listed = true
+	c.width, c.source, c.lines = width, said, all
+	return all
+}
+
+// lines wraps a page of text or the details beside the list of modules.
+func (p *paper) lines(said []note, area image.Rectangle, details bool) {
+	const pitch = 15
+	text := &wrappedNotes{}
+	if details {
+		text = &p.a.detailText
+	}
+	all := text.wrap(said, area.Dx())
+	room := (area.Dy()-1)/pitch + 1
+	var top, shown int
+	if details {
+		l := listAt(p.a.details.top, len(all), room)
+		p.a.details = l
+		p.scrollBar(l, detailBar, sheetRight)
+		top, shown = l.top, l.shown
+	} else {
+		top, shown = p.rows(len(all), room)
+		p.listed = true
+	}
 	for k := range shown {
-		w := tipWord.at(sheetLeft, y+k*pitch)
+		w := tipWord.at(area.Min.X, area.Min.Y+k*pitch)
 		w.look = all[top+k].look
 		if n := all[top+k]; n.text != "" {
-			p.put(w, n.text, frontW, action{}, image.Rectangle{})
+			p.put(w, n.text, float64(area.Dx()), action{}, image.Rectangle{})
 		}
 	}
 	p.listed = false
 }
+
+var (
+	pageText = image.Rect(sheetLeft, 134, sheetRight, linksY-27)
+	modPanel = image.Rect(318, 159, sheetRight, 327)
+)
 
 // note is a line of a text page.
 type note struct {
@@ -414,6 +472,7 @@ func (p *paper) pointed() string {
 // the seal that leads back.
 func (a *app) sheetLayout(p *paper) {
 	if said := a.message(); said != nil {
+		a.details.shown = 0
 		p.notice(said)
 	} else {
 		switch a.view {
@@ -452,7 +511,7 @@ func (p *paper) notice(text []string) {
 		}
 		said = append(said, note{s, l})
 	}
-	p.lines(said, 134)
+	p.lines(said, pageText, false)
 
 	end := p.link(a.t(cClose), sheetLeft, linksY, action{kind: aCloseNote}, left)
 	if id, act := a.remedy(); a.view != viewSettings || act.kind != aFrontSettings {
@@ -481,6 +540,7 @@ func (p *paper) gameTabs() (base, bool) {
 // mods is the page of the mods of a game.
 func (p *paper) mods() {
 	a := p.a
+	a.details.shown = 0
 	p.title(a.t(cFrontMods))
 	if _, ok := p.gameTabs(); !ok {
 		p.tip("", false)
@@ -489,42 +549,52 @@ func (p *paper) mods() {
 	plain := a.s.Mods[a.tab].Plain
 	p.choice(true, plain, a.t(cPlainGame), sheetLeft, 146, lookInk, 200, action{aPlain, 1}, image.Rect(sheetLeft-4, 131, 320, 153))
 	p.choice(true, !plain, a.t(cWithMods), 340, 146, lookInk, 190, action{aPlain, 0}, image.Rect(336, 131, sheetRight, 153))
-	const first, pitch, room = 178, 42, 4
+	const first, pitch, room = 174, 21, 8
 	rows := a.modRows()
-	top, shown := p.rows(len(rows), room)
+	top, shown := p.scrolled(len(rows), room)
+	on := len(a.s.Mods[a.tab].On)
+	count := a.t(cModsOn, on)
+	if shown < len(rows) {
+		count = a.t(cModsInView, top+1, top+shown, len(rows), on)
+	}
+	p.aside(count)
+	selected := max(0, slices.IndexFunc(rows, func(r modRow) bool { return r.id == a.selMod }))
 	p.listed = true
 	for k := range shown {
 		m, i, y := rows[top+k], top+k, first+k*pitch
-		wide := float64(sheetRight - sheetLeft - 22)
-		if _, err := a.settingsOf(m.id); m.problem == "" && (err != nil || len(a.declared[m.id].list) > 0) {
-			wide = float64(p.link(a.t(cSetUp), sheetRight, y, action{aSetUp, i}, right) - 12 - sheetLeft - 22)
-		}
-		name, about, second := lookInk, m.about, lookDim
-		if plain {
+		name := lookInk
+		if m.why != nil {
+			name = lookAlarm
+		} else if plain {
 			name = lookDim
 		}
-		if m.why != nil {
-			about, second = m.why(), lookAlarm
+		const x = sheetLeft + 22
+		bottom := y + 6
+		start := len(p.items)
+		p.choice(false, m.enabled, "", sheetLeft, y, name, 0, action{aToggleMod, i}, image.Rect(sheetLeft-4, y-15, x-2, bottom))
+		w := textWord.at(x, y)
+		w.look = name
+		title := m.title
+		if m.problem == "" {
+			title = cmp.Or(a.scannedMod(m.id).Manifest.Title, title)
 		}
-		zone := image.Rect(sheetLeft-4, y-14, sheetLeft+22+int(wide), y+24)
-		it := p.choice(false, m.enabled, m.title, sheetLeft, y, name, wide, action{aToggleMod, i}, zone)
-		full := it.tip
-		if about != "" {
-			w := textWord.at(sheetLeft+22, y+18)
-			w.size, w.look = tipWord.size, second
-			it = p.put(w, about, sheetRight-sheetLeft-22, action{aToggleMod, i}, zone)
-			if it.tip != "" {
-				full = it.tip
-			}
+		it := p.put(w, title, 294-x, action{aShowMod, i}, image.Rect(x-2, y-15, 299, bottom))
+		it.on = i == selected
+		dir := filepath.Join(a.scanDir, m.id)
+		for j := start; j < len(p.items); j++ {
+			p.items[j].modDir = dir
 		}
-		if full == "" || m.why == nil && m.full != "" {
-			full = m.full
-		}
-		it.tip = full
 	}
 	p.listed = false
+	p.scrollBar(p.list, mainBar, 310)
+	if len(rows) > 0 {
+		a.selectMod(rows[selected].id)
+		p.modDetails(rows[selected], selected)
+	}
 	hint, bad := a.t(cModOrder), false
 	switch {
+	case a.scanErr != nil && len(rows) > 0:
+		hint, bad = a.t(cModsReadError, a.scanErr.Error()), true
 	case a.scanErr != nil:
 		p.text(a.t(cModsReadError, a.scanErr.Error()), sheetLeft, first, lookAlarm, sheetRight-sheetLeft)
 		hint = ""
@@ -540,6 +610,80 @@ func (p *paper) mods() {
 	end = p.link(a.t(cRescan), end+24, linksY, action{kind: aRescan}, left)
 	p.link(a.t(cCheck), end+24, linksY, action{kind: aCheck}, left)
 	p.tip(hint, bad)
+}
+
+func (a *app) scannedMod(id string) mod.Entry {
+	for _, entry := range a.scan {
+		if entry.Folder == id {
+			return entry
+		}
+	}
+	return mod.Entry{}
+}
+
+func (a *app) modGames(bases []string) string {
+	var names []string
+	var seen [frontGameCount]bool
+	for _, name := range bases {
+		j := slices.IndexFunc(basepkg.ModBases, func(b basepkg.ModBase) bool { return b.Name == name })
+		if j < 0 {
+			names = append(names, name)
+			continue
+		}
+		game := gameOf(basepkg.ModBases[j].Game)
+		for i, g := range frontGames {
+			if !seen[i] && (name == basepkg.AllBases || game == i) {
+				names = append(names, a.t(g.short))
+				seen[i] = true
+			}
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func (p *paper) modDetails(r modRow, i int) {
+	a := p.a
+	e := a.scannedMod(r.id)
+	var said []note
+	if r.why != nil {
+		said = append(said, note{r.why(), lookAlarm})
+	}
+	said = append(said, note{r.title, lookInk})
+	field := func(id captionID, value string) {
+		if value != "" {
+			said = append(said, note{a.t(id, value), lookDim})
+		}
+	}
+	m := e.Manifest
+	field(cModAuthor, m.Author)
+	if r.about != "" {
+		said = append(said, note{r.about, lookInk})
+	} else if r.title != r.id {
+		said = append(said, note{r.id, lookDim})
+	}
+	split := len(said)
+	said = append(said, note{})
+	field(cModGames, a.modGames(m.AppliesTo))
+	if r.order > 0 {
+		said = append(said, note{a.t(cModPlace, r.order), lookDim})
+	}
+	field(cModRequires, strings.Join(m.Requires, ", "))
+	field(cModConflicts, strings.Join(m.Conflicts, ", "))
+	field(cModAfter, strings.Join(m.LoadAfter, ", "))
+	if e.Dir != "" {
+		field(cModFolder, filepath.Base(e.Dir))
+	}
+	if len(said) == split+1 {
+		said = said[:split]
+	}
+	area := image.Rect(324, 174, 540, 322)
+	if r.problem == "" {
+		if settings, err := a.settingsOf(r.id); err != nil || len(settings) > 0 {
+			area.Max.Y -= 20
+			p.link(a.t(cSetUp), area.Min.X, 321, action{aSetUp, i}, left)
+		}
+	}
+	p.lines(said, area, true)
 }
 
 // modSettings is the page of one mod's own settings.
@@ -660,7 +804,7 @@ func (p *paper) check() {
 	if a.checkCmd != "" {
 		said = append(said, note{"", lookInk}, note{a.t(cCommand, a.checkCmd), lookDim})
 	}
-	p.lines(said, 134)
+	p.lines(said, pageText, false)
 	p.link(a.t(cStepBack), sheetLeft, linksY, backTo, left)
 }
 
@@ -853,7 +997,7 @@ func (a *app) gameFolders(i int) []base {
 // gameIndex is the game of the folder b, by frontGames: what it holds, else what
 // the file remembers of it, else what it was last used for, else the first.
 func (a *app) gameIndex(b base) int {
-	if i := gameOf(a.infos[b.Path]); b.Key != "" && i >= 0 {
+	if i := installGame(a.infos[b.Path]); b.Key != "" && i >= 0 {
 		return i
 	}
 	if i, ok := a.s.baseGame(b.Key); ok {
@@ -892,7 +1036,7 @@ func (p *paper) about() {
 			said = append(said, note{row, lookDim})
 		}
 	}
-	p.lines(said, 134)
+	p.lines(said, pageText, false)
 	p.link(a.t(cStepBack), sheetLeft, linksY, backTo, left)
 }
 

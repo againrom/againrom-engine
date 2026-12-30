@@ -316,7 +316,10 @@ func TestAChosenMissionDoesNotMoveToAnotherMod(t *testing.T) {
 	r.fakes.validRoots[r.root] = profileInfo(basepkg.ROM1EN, true)
 	mods := launch.ModsFolder("", r.dir)
 	writeMissionMod(t, mods, "ambush", 2)
-	writeMissionMod(t, mods, "border", 2)
+	writeMissionMod(t, mods, "border", 1)
+	border := filepath.Join(mods, "border")
+	manifest := goodMod("border") + "load-after = [\"ambush\"]\n"
+	writeModFiles(t, border, map[string]string{"mod.toml": manifest})
 	a := r.app()
 	rowOf := func(id string) int {
 		for i, m := range a.modRows() {
@@ -330,19 +333,40 @@ func TestAChosenMissionDoesNotMoveToAnotherMod(t *testing.T) {
 	do(t, a, action{aToggleMod, rowOf("border")})
 	do(t, a, action{aToggleMod, rowOf("ambush")})
 	a.setView(viewMissions)
-	if len(missionTexts(a)) != 4 || !containsText(a, "T ambush 1.0") || !containsText(a, "T border 1.0") {
+	if !slices.Equal(missionTexts(a), []string{"26. Ambush 2", "25. Ambush 1"}) || !containsText(a, "T ambush 1.0") || !containsText(a, "T border 1.0") {
 		t.Fatalf("two mods with missions show %q", texts(a))
 	}
-	do(t, a, action{aSelectMission, 2}) // under the name of its mod
+	do(t, a, action{aSelectMission, 1}) // under the name of its mod
 	if id, n, ok := a.chosenMission(); !ok || id != "ambush" || n != 26 {
 		t.Fatalf("chosen mission %d of %q, %v", n, id, ok)
+	}
+	writeModFiles(t, border, map[string]string{
+		"data/missions.toml": "[[mission]]\nkey = \"west\"\nkind = \"replace\"\nnumber = 25\nmap = \"maps/west.alm\"\n" +
+			"[[mission]]\nkey = \"east\"\nkind = \"replace\"\nnumber = 26\nmap = \"maps/east.alm\"\n",
+	})
+	a.rescan()
+	rows, single := a.missionRows()
+	if id, n, ok := a.chosenMission(); !ok || id != "border" || n != 25 || single != "T border 1.0" ||
+		len(rows) != 2 || rows[1].id != "border" || rows[1].number != 26 {
+		t.Fatalf("replacement: chosen %s %d, single %q, rows %+v", id, n, single, rows)
+	}
+	writeModFiles(t, border, map[string]string{"data/missions.toml": "[[mission]]\nnumber = 26\noff = true\n"})
+	a.rescan()
+	if id, n, ok := a.chosenMission(); !ok || id != "ambush" || n != 25 || len(missionTexts(a)) != 1 || containsText(a, "T border 1.0") {
+		t.Fatalf("switched off: chosen %s %d, page %q", id, n, texts(a))
+	}
+	writeCampaignInstall(t, r.root, 25)
+	writeModFiles(t, border, map[string]string{"maps/25.alm": "map"})
+	a.rescan()
+	if id, n, ok := a.chosenMission(); !ok || id != "border" || n != 25 || len(missionTexts(a)) != 1 {
+		t.Fatalf("numbered file: chosen %s %d, page %q", id, n, texts(a))
 	}
 	a.apply(action{aToggleMod, rowOf("ambush")})
 	if err := os.RemoveAll(filepath.Join(mods, "ambush")); err != nil {
 		t.Fatal(err)
 	}
 	a.rescan()
-	if id, n, ok := a.chosenMission(); !ok || id != "border" || n != 25 || len(missionTexts(a)) != 2 {
+	if id, n, ok := a.chosenMission(); !ok || id != "border" || n != 25 || len(missionTexts(a)) != 1 {
 		t.Fatalf("chosen mission %d of %q, rows %q", n, id, missionTexts(a))
 	}
 }
