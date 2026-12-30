@@ -9,7 +9,6 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
-	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -96,7 +95,7 @@ func (s *mapInspectionEdits) PlanClipTriggers(c ui.InspectionClip, plan []ui.Cli
 	return p.RegionReport, nil
 }
 
-func (p *regionPlan) attackTargets(sc alm.Script, t alm.ScriptTrigger, row *ui.ClipTrigger, refs map[uint32]int, copied map[uint32]bool) {
+func (p *regionPlan) attackTargets(ops scriptprofile.Ops, sc alm.Script, t alm.ScriptTrigger, row *ui.ClipTrigger, refs map[uint32]int, copied map[uint32]bool) {
 	row.SharedConstants = nil
 	for k := range t.Pairs() {
 		left, right, cmp := t.Pair(k)
@@ -111,8 +110,7 @@ func (p *regionPlan) attackTargets(sc alm.Script, t alm.ScriptTrigger, row *ui.C
 			a, b = b, a
 		}
 		check, number := sc.Conditions[a], sc.Conditions[b]
-		if check.Opcode != uint32(sim.ScriptCheckTargetID) || number.Opcode != mapload.ScriptConstant ||
-			(number.Type[0] != mapload.ScriptInt && number.Type[0] != mapload.ScriptConst) || !copied[number.Value[0]] ||
+		if !scriptprofile.ComparesUnit(ops, check.Opcode, number.Opcode, number.Type[0]) || !copied[number.Value[0]] ||
 			!sc.Extended && p.vars.uses(uint32(b)) {
 			continue
 		}
@@ -134,7 +132,7 @@ type copyReference struct{ kind, value uint32 }
 func copyParameters(profile scriptprofile.Profile, condition bool, n alm.ScriptNode) [10]copyReference {
 	var refs [10]copyReference
 	sig, _ := mapload.ScriptSignatureIn(profile.Ops, condition, n.Opcode, n.Value[0])
-	variable := variableSlot(condition, n.Opcode, n.Type)
+	variable := scriptprofile.VariableSlot(condition, n.Opcode, n.Type)
 	for slot, value := range n.Value {
 		kind := scriptKindIn(profile, condition, n.Opcode, n.Type, slot)
 		switch {

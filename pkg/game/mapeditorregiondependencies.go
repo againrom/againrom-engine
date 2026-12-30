@@ -416,7 +416,7 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 		}
 		lookup := read
 		if local {
-			p.attackTargets(sc, t, row, refs, copied)
+			p.attackTargets(clip.source.Profile().Ops, sc, t, row, refs, copied)
 			lookup = dialogue
 		}
 		checks, actions := triggerNodeIDs(sc, t, lookup)

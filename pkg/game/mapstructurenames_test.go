@@ -136,6 +136,56 @@ func TestEditorStructureNameInBothViewsAndGames(t *testing.T) {
 			})
 		}
 	}
+	for kind, record := range []ui.RecordKind{ui.KindUnit, ui.KindStructure} {
+		t.Run(fmt.Sprintf("reuse/%s", record), func(t *testing.T) {
+			s := first(t)
+			k := placedNameKind(kind)
+			row := placedNameRows[k]
+			clone := func() int {
+				t.Helper()
+				index := s.model.Count(row.kind)
+				if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
+					_, err := m.CloneRecord(row.kind, 0, 15*256+128, 15*256+128)
+					return err == nil, err
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return index
+			}
+			index := clone()
+			id, err := placedNumber(s.model, k, index)
+			if err != nil || id == 0 {
+				t.Fatalf("clone number %d: %v", id, err)
+			}
+			if _, err := s.SetTextField(record, index, placedNameField, "North"); err != nil {
+				t.Fatal(err)
+			}
+			named, pages := s.model.Bytes(), workspaceBytes(s.workspace)
+			if _, err := s.Delete(record, index); err != nil || s.ownNames(k)[id] != "North" {
+				t.Fatalf("delete lost the name: %v", err)
+			}
+			deleted := s.model.Bytes()
+			index = clone()
+			if got, err := placedNumber(s.model, k, index); err != nil || got != id || s.ownNames(k)[id] != "" {
+				t.Fatalf("reuse of %d: got %d, names %v, %v", id, got, s.ownNames(k), err)
+			}
+			for i, want := range [][]byte{deleted, named} {
+				if _, err := s.Undo(); err != nil || !bytes.Equal(s.model.Bytes(), want) || !bytes.Equal(workspaceBytes(s.workspace), pages) {
+					t.Fatalf("undo %d failed to restore map and pages: %v", i+1, err)
+				}
+			}
+			rec, err := s.model.Record(row.kind, index)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
+				_, err := m.Place(row.kind, rec)
+				return err == nil, err
+			}); err != nil || s.ownNames(k)[id] != "North" {
+				t.Fatalf("shared number %d lost the name: %v", id, err)
+			}
+		})
+	}
 	name := func(t *testing.T, s *mapInspectionEdits, index int, text string) {
 		t.Helper()
 		if _, err := s.SetTextField(ui.KindStructure, index, placedNameField, text); err != nil {

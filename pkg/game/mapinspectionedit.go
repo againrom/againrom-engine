@@ -366,7 +366,11 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	next := s.model.Clone()
 	changed, err := false, stage.begin(next)
 	if err == nil {
+		stage.rememberNameHolders(next)
 		changed, err = apply(next)
+	}
+	if err == nil && changed {
+		err = s.clearReusedNames(next)
 	}
 	if err == nil && (changed || stage.next != nil || len(s.variableNames) > 0 || stage.variables.edited()) {
 		err = s.settleVariables(stage, next)

@@ -54,6 +54,28 @@ func (s Slot) NamesPlayer(tag uint32) bool {
 		(s.Type == slotPlayer || s.Role == "player" || s.Role == "player2")
 }
 
+// ComparesUnit reports a check against a unit's number.
+func ComparesUnit(ops Ops, check, other, tag uint32) bool {
+	if other != constantOp || tag != slotInt && tag != slotConst {
+		return false
+	}
+	row, _ := OpRow(ops, true, check)
+	for _, preset := range row.Presets {
+		if preset.Compared == "targetunit" {
+			return true
+		}
+	}
+	return false
+}
+
+// VariableSlot is the slot of a node that names a variable, -1 for none.
+func VariableSlot(condition bool, opcode uint32, types [10]uint32) int {
+	if !AddressesRegister(condition, opcode) {
+		return -1
+	}
+	return RegisterSlot(types)
+}
+
 // SlotTypes are the type codes a node's slots have in the vocabulary of p. A
 // slot that stores no type reads as the cell axis the operation's row states
 // for it: a plain number, which the operation's arm reads as that cell. Every

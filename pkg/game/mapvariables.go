@@ -37,19 +37,11 @@ type mapVariables map[uint32]mapVariable
 func variableSlots(sc alm.Script, visit func(k mapedit.Kind, index, slot int, value uint32)) {
 	for _, k := range []mapedit.Kind{mapedit.KindAction, mapedit.KindCondition} {
 		for i, n := range scriptNodes(sc, k) {
-			if slot := variableSlot(k == mapedit.KindCondition, n.Opcode, n.Type); slot >= 0 {
+			if slot := scriptprofile.VariableSlot(k == mapedit.KindCondition, n.Opcode, n.Type); slot >= 0 {
 				visit(k, i, slot, n.Value[slot])
 			}
 		}
 	}
-}
-
-// variableSlot is the slot of a node that names a variable, -1 for none.
-func variableSlot(condition bool, opcode uint32, types [10]uint32) int {
-	if !scriptAddressesVariable(condition, opcode) {
-		return -1
-	}
-	return scriptprofile.RegisterSlot(types)
 }
 
 // dialogueNumbers are the numbers d itself names, saved or not: the once
@@ -57,7 +49,7 @@ func variableSlot(condition bool, opcode uint32, types [10]uint32) int {
 func dialogueNumbers(d ui.DialogueData) map[uint32]bool {
 	out := map[uint32]bool{}
 	add := func(condition bool, n ui.WizardNode) {
-		if slot := variableSlot(condition, n.Opcode, n.Types); slot >= 0 {
+		if slot := scriptprofile.VariableSlot(condition, n.Opcode, n.Types); slot >= 0 {
 			out[n.Values[slot]] = true
 		}
 	}

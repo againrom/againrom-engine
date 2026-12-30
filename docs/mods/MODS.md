@@ -6972,9 +6972,9 @@ Name shows the class's name and keeps it. The name goes into the mission page
 `structures.txt`: one line `<script number>=<name>` per named building, in the
 same folders and languages as `units.txt`. The number is the one a script
 names the building by (Script target; record word +0x12). A building numbered 0
-takes no name, and buildings that share a number share the name. A copy or a
-paste takes a number of its own and no name. The line of a deleted building
-stays in the page and names whatever record takes its number later. A new
+takes no name, and buildings that share a number share the name. Deleting a
+unit or building keeps its name on the page until a new, copied or pasted
+record of the same kind takes the free number and clears the old name. A new
 Script target moves the line with the building. The editor shows
 `<name> (<class>)` in the record list, the window title, the status strip and
 the script's choices. In the game the name stands on the building's card and

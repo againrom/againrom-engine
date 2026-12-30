@@ -142,8 +142,9 @@ func (mw *mapWorld) structureName(id sim.StructureID) string {
 // one undo step. root is the edits value whose workspace
 // the stage starts from.
 type workspaceStage struct {
-	root *mapInspectionEdits
-	next *editorWorkspaceState
+	root        *mapInspectionEdits
+	next        *editorWorkspaceState
+	nameHolders [placedKinds]map[uint64]bool
 	// variables are the map's variables as the edit has them; nil: the
 	// copy the edit writes holds cells.
 	variables *variableNumbers
@@ -245,9 +246,54 @@ func (s *mapInspectionEdits) placedNameAllowed(name string) error {
 	return nil
 }
 
-// setPlacedName stages the authored name of record index of kind on model m
-// into the names page: an empty name clears the record's line. It writes
-// nothing to m.
+// RecordKey is lazy. Assign keys before the edit.
+func (st *workspaceStage) rememberNameHolders(m *mapedit.Editor) {
+	if st.root.workspace == nil {
+		return
+	}
+	for kind, row := range placedNameRows {
+		if len(st.root.workspace.Pages[row.page]) == 0 {
+			continue
+		}
+		count := m.Count(row.kind)
+		holders := make(map[uint64]bool, count)
+		for i := range count {
+			holders[m.RecordKey(row.kind, i)] = true
+		}
+		st.nameHolders[kind] = holders
+	}
+}
+
+func (s *mapInspectionEdits) clearReusedNames(m *mapedit.Editor) error {
+	for kind := range placedKinds {
+		holders := s.stage.nameHolders[kind]
+		if holders == nil {
+			continue
+		}
+		names := s.ownNames(kind)
+		row := placedNameRows[kind]
+		keep := map[uint16]bool{}
+		for i := range m.Count(row.kind) {
+			number, err := placedNumber(m, kind, i)
+			if err != nil {
+				return err
+			}
+			if number != 0 && names[number] != "" {
+				keep[number] = keep[number] || holders[m.RecordKey(row.kind, i)]
+			}
+		}
+		for number, held := range keep {
+			if held {
+				continue
+			}
+			if err := s.stageNames(kind, s.ownNames(kind), number, ""); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (s *mapInspectionEdits) setPlacedName(m *mapedit.Editor, kind placedNameKind, index int, name string) (bool, error) {
 	name = strings.TrimSpace(name)
 	if s.stage == nil {
@@ -258,6 +304,10 @@ func (s *mapInspectionEdits) setPlacedName(m *mapedit.Editor, kind placedNameKin
 		return false, err
 	}
 	names := s.ownNames(kind)
+	// An explicit name can match the line of a deleted record.
+	if holders := s.stage.nameHolders[kind]; holders != nil {
+		holders[m.RecordKey(placedNameRows[kind].kind, index)] = true
+	}
 	if names[number] == name {
 		return false, nil
 	}
