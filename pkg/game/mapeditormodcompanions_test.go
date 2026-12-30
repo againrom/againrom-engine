@@ -138,6 +138,41 @@ func TestModCompanionsPageOffersCampaignChoicesAndGatesSave(t *testing.T) {
 	}
 }
 
+// A campaign that fixes the joins offers no adder and names a row's problem
+// as the launch does; with no install open nothing is judged.
+func TestModCompanionsPageOfACampaignThatFixesJoins(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "inn", "# Inn rows.\n")
+	s := innEditor(t, filepath.Join(root, "inn"))
+	fixed := s.inspector.word("editor.companions.err.fixed")
+	adders := 0
+	for _, f := range s.WorkspaceFields(ui.ModCompanionsScope) {
+		if f.Key == companionsAddKey {
+			adders++
+			if f.Action || !f.ReadOnly || f.TextValue != fixed {
+				t.Errorf("the adder's place holds %+v", f)
+			}
+		}
+	}
+	if adders != 1 {
+		t.Errorf("%d fields in the adder's place", adders)
+	}
+	steps := len(s.undoWorkspace)
+	if _, err := s.SetWorkspaceField(ui.ModCompanionsScope, companionsAddKey, ""); err == nil || len(s.undoWorkspace) != steps {
+		t.Errorf("a condition was added: %v", err)
+	}
+	row := joinOf(30, 22, 22)
+	if got := s.inspector.joinProblem(row); got != fixed {
+		t.Errorf("the row's problem %q, want %q", got, fixed)
+	}
+	if err := companionsRows.check(s, mod.Data{Companions: mod.CompanionData{Joins: []mod.CompanionJoin{row}}}); err == nil {
+		t.Error("the save gate takes the row")
+	}
+	if got := (&MapInspector{}).joinProblem(row); got != "" {
+		t.Errorf("with no install the row's problem is %q", got)
+	}
+}
+
 // A row added after another row's chapter was changed takes a key no row holds.
 func TestModCompanionsPageAddTakesAFreeKey(t *testing.T) {
 	x, s, _ := charactersPage(t, "en")

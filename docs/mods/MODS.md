@@ -1535,7 +1535,7 @@ available at its definition. Use `tr("Hunt", "Охота")` wherever a label is 
 | `"town"` | Square in either game. A free `at=` position puts a button on the square at every size. With `at=` omitted or the spot occupied, only Alt+M opens the entry at 640×480, 800×600 and 1024×768. |
 | `"shop"` | Shop in either game |
 | `"tavern"` | Tavern or inn, including an inn on a mission map |
-| `"school"` | School in the first game |
+| `"school"` | School in the first game. The second game has none and warns; use the square, shop or tavern |
 | `"world"` | World map in either game |
 
 Each entry appears only at the named place. Only `"game"` adds a script row
@@ -3915,7 +3915,7 @@ add a mission; see Campaign flow below.
 | `class` | optional, a guest mission or a replacing mission; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
 | `sex` | optional, a guest mission or a replacing mission; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
-| `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
+| `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second. A room no town of the game has brings a warning, and the report never plays |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) The first mission New Game opens may use `"map"` too: the cross shows at its point, then it opens |
 | `briefing-screen` | optional, first game. With `"none"` (default) the passage starts at once. With `"scroll"` the mission's scroll unrolls under the pointer on the world map. Click it or press Enter to start the passage. A text briefing ignores this setting (see The road to a mission) |
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
@@ -4035,7 +4035,8 @@ In the second game, use these forms instead.
 - Use `[[inn]]` in place of `[[tavern]]`. Give the mission number as
   `topic` with `kind = 3`. Leave out `mission`, `order`, `lasts` and `once`.
   Only the first game takes shop and school jobs or `[[join]]`.
-- `briefing-screen` draws nothing.
+- `passage`, `road-from` and `briefing-screen` do nothing on any mission, and the check
+  warns of each row that asks for a road, text screen or scroll. Write the map card in `briefing`.
 - Leave out guest parties. See "Missions in the second game" for the
   warning on a replacement and the refusal on other rows.
 
@@ -6322,7 +6323,7 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `one` | bank slots that must hold 1 |
 | `any` | bank slots of which at least one must hold a value other than 0 |
 | `talk` | a dialogue of the mod's `dialogs/` folder that plays in place of the town text, as a tavern row's does (see "Tavern quests" and "Talks with replies"); the row then needs no section of the town text |
-| `speaker` | a mod's speaker record, 20000 to 99999, whose face stands for the row's `npc`: on the pages of `talk` that name no speaker, or on that record's own pages of the town text. The figure at the inn's seat stays the NPC record's |
+| `speaker` | a mod's speaker record, 20000 to 99999, whose face stands for the row's `npc`: on the pages of `talk` that name no speaker, or on that record's own pages of the town text. The figure at the inn's seat stays the NPC record's, and a speaker with a `figure` of its own brings a warning |
 | `off` | `true` switches the row off and stands alone in its table |
 
 In the editor, the Towns page edits inn rows (character, town, stage, conditions, talk dialogue, speaker) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.

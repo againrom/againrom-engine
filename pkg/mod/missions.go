@@ -116,6 +116,8 @@ type Mission struct {
 	Report      string `json:",omitempty"`
 	ReportPlace string `json:",omitempty"`
 	ReportLine  int    `json:",omitempty"`
+	// ReportPlaceLine declares ReportPlace.
+	ReportPlaceLine int `json:"-"`
 	// TitleKey and BriefKey are the text keys the row's title and briefing
 	// cite; Title and Brief are their text in the row's language.
 	TitleKey string `json:",omitempty"`
@@ -138,6 +140,8 @@ type Mission struct {
 	// RoadFrom forces the road origin of the mission to that mission's
 	// point for the whole party, whatever the locations say; 0 is none.
 	RoadFrom int `json:",omitempty"`
+	// RoadLine declares the first of RoadKeys.
+	RoadLine int `json:"-"`
 	// MapPoint is the mission's world-map point, as a town's map-point
 	// states it; a number the registry places keeps the registry's point.
 	MapPoint *town.MapPoint `json:",omitempty"`
@@ -237,6 +241,21 @@ func (g GuestMember) ID() string {
 		return "hero"
 	}
 	return g.Character
+}
+
+// RoadKeys are the keys of m that ask for a road, a text screen or a scroll
+// before it opens. "none" asks for nothing.
+func (m Mission) RoadKeys() (keys []string) {
+	if m.Passage != "" && m.Passage != PassageNone {
+		keys = append(keys, "passage")
+	}
+	if m.RoadFrom > 0 {
+		keys = append(keys, "road-from")
+	}
+	if m.BriefingScreen != "" && m.BriefingScreen != BriefingNone {
+		keys = append(keys, "briefing-screen")
+	}
+	return keys
 }
 
 // MissionData is the missions the mods of a set declare, in load order, with
@@ -769,6 +788,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 				m.ReportLine = p.line
 			case "report-place":
+				m.ReportPlaceLine = p.line
 				if m.ReportPlace, err = str(); err == nil && !slices.Contains(ReportPlaces, m.ReportPlace) {
 					err = bad(p.line, "choice", "%s is %q; use %s", "report-place", m.ReportPlace, strings.Join(ReportPlaces, ", "))
 				}
@@ -842,6 +862,9 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			}
 			if err != nil {
 				return MissionData{}, err
+			}
+			if m.RoadLine == 0 && len(m.RoadKeys()) > 0 {
+				m.RoadLine = p.line
 			}
 		}
 		if m.Off {

@@ -119,6 +119,13 @@ type WorldMapPagePolicy struct {
 	WinTravel bool `json:"win-travel"`
 }
 
+// leadsIntoMissions reports that the map shows the way into a mission that a
+// win or a new game opens, as the mission's row states it: its records come
+// from the registry and a win travels.
+func (d *WorldMapDescription) leadsIntoMissions() bool {
+	return d != nil && d.Records == "registry" && d.Page.WinTravel
+}
+
 type WorldMapArrivalPolicy struct {
 	ReturnHome   bool   `json:"return-home"`
 	Snap         bool   `json:"snap"`

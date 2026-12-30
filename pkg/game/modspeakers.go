@@ -105,17 +105,27 @@ func checkSpeakerFigures(records []mod.Speaker) error {
 // the rows.
 func checkRowSpeakers(towns mod.TownData, catalog *data.NPCCatalog) error {
 	for _, r := range towns.Offers {
-		at := slices.IndexFunc(r.Fields, func(f mod.PatchField) bool { return f.Name == "speaker" })
-		if r.Off || at < 0 {
+		src, stated := speakerLine(r)
+		if !stated {
 			continue
 		}
 		if e, ok := catalog.Entry(int32(r.Row.Speaker)); !ok || e.Mod == "" {
-			src := r.Source
-			src.Line = r.Fields[at].Line
 			return src.Errorf("%s row %v: speaker %d is not a speaker record of a loaded mod (%s)", r.Table, r.Key(), r.Row.Speaker, mod.SpeakersFile)
 		}
 	}
 	return nil
+}
+
+// speakerLine is where talk row r names its speaker; false for a row that
+// names none or is off.
+func speakerLine(r mod.OfferRecord) (mod.Source, bool) {
+	at := slices.IndexFunc(r.Fields, func(f mod.PatchField) bool { return f.Name == "speaker" })
+	if r.Off || at < 0 {
+		return mod.Source{}, false
+	}
+	src := r.Source
+	src.Line = r.Fields[at].Line
+	return src, true
 }
 
 // speakerMapKey is the map's path in the mod the editor saves into, when the

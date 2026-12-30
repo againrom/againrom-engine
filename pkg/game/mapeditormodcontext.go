@@ -128,7 +128,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	if err := f.SetMods(result.Rules, result.Set, false); err != nil {
 		return nil, ModDataReport{}, err
 	}
-	report, err := f.SetModData(result.Data)
+	report, err := f.SetModData(result.Data, result.Views...)
 	if err != nil {
 		return nil, report, err
 	}

@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 )
 
 // ModDataReport is what applying the mods' data reports: the fields a later
@@ -224,9 +225,10 @@ func (r *ModDataReport) override(list []mod.Override) {
 
 // SetModData applies what the mods' data files declare, each kind of
 // mod.DataKinds in its order, after SetMods and before any game is opened.
+// views are the pages the mods' scripts register, judged with the data.
 // Every refusal names the mod, the file and the line. On a refusal the
 // report holds what the kinds applied before it reported.
-func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
+func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport, err error) {
 	defer func() { r.Warnings = r.warnings.Lines() }()
 	if f.Table != nil {
 		// Items and creatures name the spells they cast, so a brought spell
@@ -259,6 +261,7 @@ func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
 	}
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.warnings = append(r.warnings, r.offerWarnings...)
+	r.warnings = append(r.warnings, f.idleWarnings(d, r.modMissions, views)...)
 	r.warnings = append(r.warnings, endlessTalks(r.modMissions, d.Towns.Dialogues)...)
 	r.warnings = append(r.warnings, longAnimations(d)...)
 	r.warnings = append(r.warnings, unevenAnimations(f.Archives, d)...)

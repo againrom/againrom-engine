@@ -2,11 +2,11 @@
 
 ## Result
 
-A mod can rename a town and describe it on the world map in two languages.
-A town can move, show its own flag and use a different square, inn and shop.
-Map makers can edit the room descriptions from the base dump.
+A mod can rename a town, describe it on the world map in two languages and move it.
+A town can show its own flag and use a different square, inn and shop, edited from the base dump.
 An innkeeper can wait for Iglez or Dina before offering a job.
 The first victory pays the gold the player saw in the offer, even after loading a town save.
+A mod is told at launch which of its keys do nothing in this game, where they stand and what to write.
 
 ## Authority
 
@@ -16,6 +16,8 @@ The first victory pays the gold the player saw in the offer, even after loading 
 - R2-SESSION-032 and R2-SESSION-033 cover the location record and its lookup by kind and ID on load.
 - DIV-4186 places the first join of Iglez at the end of his talk in Kaarg.
 - DIV-5434 covers conditions on inn offers. DIV-7123 covers taking a job in a dialogue.
+- R2-ENGINE-241 gives town 1 a school tip without a room. R2-ENGINE-234 gives Kaarg no school click.
+- R2-ENGINE-422 opens the first record when no town is available.
 - DIV-7126 covers missions added to the second campaign.
 
 ## Rules
@@ -32,6 +34,11 @@ The first victory pays the gold the player saw in the offer, even after loading 
 10. The Towns page edits a point, PNG and room description and refuses a bad file. Both games dump the descriptions.
 11. The nearest point selects the town. Travel ends and starts there. Its PNG replaces only a visible flag.
 12. A destination needs a square, inn, shop and gates. A save keeps the stock point. A load shows the mod point.
+13. A script page in the school brings a warning where no town has a school, and none where one has.
+14. An inn talk whose speaker has a figure brings a warning, because the seat shows the NPC of the talk.
+15. A report room that no town has brings a warning in either game.
+16. A map without roads into missions warns once per mission of a road, text screen or scroll. "none" is silent.
+17. A campaign that fixes companion joins offers no new row. An old row shows the words of the launch refusal.
 
 ## Code
 
@@ -42,8 +49,8 @@ The first victory pays the gold the player saw in the offer, even after loading 
 | town layer | `pkg/game/townlayer.go` layerTownBook | Check destination fields before the shared merge. |
 | map | `worldMapEntryBuilder.placePoint`, `worldMapState.marker`, `worldMapRecordText` | Read the merged point, marker and text. |
 | Towns page | `pkg/game/mapeditormodtowns.go` townFieldRows | Expose text, coordinates, picture and description. |
-| town file | `baseTownLayer` and `WriteTownData` | Dump JSON alongside the destination IDs and keys. |
-| files a town names | `pkg/mod/kindread.go` ResolveTownFiles | Read a PNG or JSON for the launch and for the page, an unsaved draft first. |
+| town file | `baseTownLayer`, `WriteTownData` and `ResolveTownFiles` | Dump JSON. Read a PNG or JSON, a draft first. |
+| mod warnings | `pkg/game/moddata.go` SetModData | Add the keys without an effect to the one report. |
 | rooms | `checkTownCatalog` and `screenArtBundle` | Check destination controls and use the mod's art. |
 
 ## Proof
@@ -59,6 +66,8 @@ The first victory pays the gold the player saw in the offer, even after loading 
 | `TestReleaseSecondTownBaseDumpListsItsThreeTowns` | 8, 10 |
 | `TestBaseDumpLayersOverTheShippedCatalogUnchanged` | 10 |
 | `TestDestinationTownPlace` | 5, 11, 12 |
+| `TestIdleKeysAreSaidOnce` | 13, 14, 15, 16 |
+| `TestModCompanionsPageOfACampaignThatFixesJoins` | 17 |
 | `TestReleaseSecondKaargPlace` | 11, 12 |
 
 Release tests at the release: `TestReleaseSecondKaargMod`, `TestReleaseSecondKaargPlace`,

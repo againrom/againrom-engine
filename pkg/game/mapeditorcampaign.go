@@ -192,6 +192,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 			took.MapBytes, took.TextFiles, took.OtherLanguageTexts, took.DialogueFiles = row.MapBytes, row.TextFiles, row.OtherLanguageTexts, row.DialogueFiles
 			took.Line, took.PartyLine, took.OffLine, took.AdjustLine = row.Line, row.PartyLine, row.OffLine, row.AdjustLine
 			took.AutoLine, took.AfterLine, took.ReportLine = row.AutoLine, row.AfterLine, row.ReportLine
+			took.ReportPlaceLine, took.RoadLine = row.ReportPlaceLine, row.RoadLine
 			w.Project.Missions[i] = took
 			break
 		}

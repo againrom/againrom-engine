@@ -969,7 +969,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		if err := front.SetMods(modRun.Rules, modRun.Set, o.modsAcceptUnmarked); err != nil {
 			return fail(1, err)
 		}
-		report, err := front.SetModData(modRun.Data)
+		report, err := front.SetModData(modRun.Data, modRun.Views...)
 		applied = report.Applied
 		for _, w := range report.Warnings {
 			fmt.Fprintln(stderr, "againrom: warning:", w)

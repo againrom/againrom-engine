@@ -54,19 +54,21 @@ func joinChapters(c *Campaign) []int {
 // words, or "" when it can or there is no campaign to ask.
 func (x *MapInspector) joinProblem(j mod.CompanionJoin) string {
 	c := x.joinCampaign()
+	if c == nil && x.joinsFixed() {
+		c = &Campaign{}
+	}
 	if c == nil || j.Off {
 		return ""
 	}
-	if _, ok := c.Chapters[j.Chapter]; !ok {
-		return fmt.Sprintf(x.word("editor.companions.err.chapter"), j.Chapter)
-	}
-	if !slices.Contains(joinGrants(c, j.Chapter), j.Companion) {
-		return fmt.Sprintf(x.word("editor.companions.err.grant"), j.Chapter, j.Companion)
-	}
-	if !slices.Contains(c.chapter(j.Chapter).InnNPC, j.Talk) {
-		return fmt.Sprintf(x.word("editor.companions.err.talk"), j.Chapter, j.Talk)
+	if err := joinConditionRefusal(campaignOf(x.archives.Game()), *c, j); err != nil {
+		return x.contextError(err)
 	}
 	return ""
+}
+
+// joinsFixed reports an open install whose campaign takes no condition.
+func (x *MapInspector) joinsFixed() bool {
+	return x.archives != nil && x.archives.Containers != nil && fixesJoins(campaignOf(x.archives.Game()))
 }
 
 type joinAt = recordAt[mod.CompanionJoin]
@@ -113,9 +115,13 @@ func (x *MapInspector) joinChoices(vals []int, cur int, label func(int) string) 
 }
 
 // joinAdder is the Add button of the join conditions. With no companion left
-// to add it would only refuse: the page says why in its place.
+// to add, or in a campaign that fixes the joins, it would only refuse: the
+// page says why in its place.
 var joinAdder = &recordKind[mod.Data]{words: "editor.companions.", find: pageData, writes: []string{mod.CompanionsFile}, rows: []fieldRow[mod.Data]{
 	{key: companionsAddKey, word: "add", show: func(at *pageAt) shown {
+		if at.x.joinsFixed() {
+			return at.line(ui.NoteInfo, at.x.word("editor.companions.err.fixed"))
+		}
 		if at.s.addJoin(&mod.CompanionData{Joins: slices.Clone(at.d.Companions.Joins)}) != nil {
 			return at.line(ui.NoteWarning, at.x.word("editor.companions.err.none"))
 		}
@@ -212,6 +218,9 @@ func joinFree(joins []mod.CompanionJoin, skip, chapter, companion int) bool {
 // first free numbers.
 func (s *mapInspectionEdits) addJoin(d *mod.CompanionData) error {
 	x := s.inspector
+	if x.joinsFixed() {
+		return wordErr("editor.companions.err.fixed")
+	}
 	c := x.joinCampaign()
 	chapter, companion, talk := 1, 1, 1
 	if c != nil {
