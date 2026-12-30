@@ -73,6 +73,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Drop Gold buttons show their hints at any window size.
 - [BASE] A mod button on the map shows its full caption on hover at any window scale.
 - [BASE] Clicking the same slot on two different heroes no longer uses an item or takes it off.
+- [BASE] In modded towns, renaming the school column picture no longer crashes the game and missing text no longer blocks later jobs. In the second game, reports show who gave the mission even if the offer disappeared after the talk. Shops stop piling up potions and scrolls or keeping them after the offer ends.
 
 ### For map makers and modders
 
@@ -122,6 +123,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After a crash, the editor reopens the map you were editing even when another map in the project has identical contents.
 - [BASE] Check Map warns when a reply names an action or condition the map lacks, when a script names a register or entry the mod lacks, and when sacks cannot be read. A `map.reg` with a terrain cost of 0 is refused by name; before, units did not enter such ground.
 - [ROM2] The mod check warns when a job appears only at stages when the party cannot visit that inn.
+- [BASE] The town check now rejects repeated actor names in a scene and school columns set to start moving outside the transition animation.
 
 ## 0.183.0
 

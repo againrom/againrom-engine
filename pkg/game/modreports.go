@@ -292,20 +292,19 @@ func (c chapterTownCampaign) giverRows() []giverRow {
 	return out
 }
 
-// giverRows are the inn's mission rows without a place that the offer
-// builder admits over the campaign's state with the won missions left out;
-// the offer builder has already tested their conditions, so each holds.
 func (c destinationTownCampaign) giverRows() []giverRow {
 	s := c.bank()
 	if s == nil {
 		return nil
 	}
 	at := s.offerState()
-	at.won = nil
 	var out []giverRow
-	for _, o := range innOffers(s.offerRows(), at) {
-		row, _ := c.talkRow(o)
-		out = append(out, giverRow{npc: cmp.Or(row.Speaker, o.npc), mission: o.topic, shown: o.kind == town.OfferMission && o.place == "", holds: true})
+	for _, r := range s.offerRows() {
+		if r.Kind != town.OfferMission || r.Place != "" || !at.standsHere(r) {
+			continue
+		}
+		out = append(out, giverRow{npc: cmp.Or(r.Speaker, r.NPC), mission: r.Topic,
+			shown: true, holds: at.admitsGiver(r)})
 	}
 	return out
 }

@@ -115,7 +115,7 @@ func (t *townScreen) schoolColumnShown() (int, bool) {
 	if art == nil {
 		return col.Frame, false
 	}
-	frames := art.Scene["column"]
+	frames := schoolColumnFrames(t.townDescription(), art)
 	return col.Frame, col.Frame >= 0 && col.Frame < len(frames) && frames[col.Frame] != nil
 }
 

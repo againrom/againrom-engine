@@ -185,6 +185,7 @@ func TestDecodeRefusesBadDialoguesSteppersAndMembers(t *testing.T) {
 				"toward-first-on-hover": "gate", "toward-last-on-hover": "door", "slot": "a"})
 		}},
 		{"unknown stamp", `unknown stamp "paint"`, member(obj{"stamp": "paint"})},
+		{"member hides actor", `duplicate actor name "life"`, member(obj{"name": "life"})},
 		{"idle sheet beyond its sheets", "idles on sheet 1 of 0", member(obj{"idle-sheet": 1})},
 		{"backward frame range", "moves over frames 3 to 2", member(obj{"frame-positions": list{obj{"from": 3, "to": 2, "at": list{0, 0}}}})},
 		{"member without a position", `member "girl" has no position`, member(obj{"positions": list{}})},

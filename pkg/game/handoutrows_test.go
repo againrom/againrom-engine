@@ -237,6 +237,30 @@ func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 	if !s.openTownDialogue(TownSchool, school[0], 0) || s.dialogue.displayPart != 1 || s.dialogue.hasPortrait || s.dialogue.speaker != 0 {
 		t.Fatalf("changing the condition of the school's original row should leave its unnamed part without a portrait: %+v", s.dialogue)
 	}
+	t.Run("missing first talk", func(t *testing.T) {
+		dir := t.TempDir()
+		writeTownMod(t, dir, "jobs", "[[school]]\ntown = 1\nchapter = 30\nmission = 31\n"+
+			"[[school]]\ntown = 1\nchapter = 30\nmission = 41\n")
+		f := layerFront(t)
+		tavernLeaves(f, "main/text/training/npc34m41.txt")
+		report, err := f.SetModData(runTownMods(t, dir, "jobs").Data)
+		if err != nil || len(report.Warnings) != 1 || !strings.Contains(report.Warnings[0], "npc34m31.txt") {
+			t.Fatalf("layer: %v, warnings %q", err, report.Warnings)
+		}
+		f.Town.Arrive()
+		if got := offerMissions(f.Town.Offers(TownSchool)); !slices.Equal(got, []int{31, 41}) {
+			t.Fatalf("school offers %v", got)
+		}
+		s := f.TownScreen().(*townScreen)
+		action := s.Choose(2)
+		if s.room != roomTalk || s.offer.Mission != 41 || s.dialogue.displayPart != 1 || action.Msg != "" {
+			t.Fatalf("room %v, mission %d, part %d, message %q", s.room, s.offer.Mission, s.dialogue.displayPart, action.Msg)
+		}
+		if got := offerMissions(f.Town.Offers(TownSchool)); !slices.Equal(got, []int{31}) ||
+			slices.Contains(f.Town.Available(), 31) || !slices.Contains(f.Town.Available(), 41) {
+			t.Fatalf("school offers %v, available %v", got, f.Town.Available())
+		}
+	})
 }
 
 // The check refuses a condition or a building row it cannot hold, naming

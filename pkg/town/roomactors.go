@@ -285,14 +285,6 @@ type Selector struct {
 	Index    []int
 }
 
-func (sel *Selector) members() []string {
-	var out []string
-	for _, m := range sel.spec.Members {
-		out = append(out, m.Name)
-	}
-	return out
-}
-
 func (sel *Selector) reset(s *Scene) {
 	sel.Selected = 0
 	sel.Enabled, sel.Index = make([]bool, len(sel.spec.Members)), make([]int, len(sel.spec.Members))
@@ -789,14 +781,6 @@ type TrainingStatic struct {
 
 // NoVariant is the wait variant of a training actor no change waits for.
 const NoVariant = -1
-
-func (t *Training) members() []string {
-	var out []string
-	for _, v := range t.spec.Variants {
-		out = append(out, v.Name)
-	}
-	return out
-}
 
 func (t *Training) reset(s *Scene) {
 	t.WaitVariant, t.Changed, t.ColumnStarted, t.Requested = 0, time.Time{}, false, false

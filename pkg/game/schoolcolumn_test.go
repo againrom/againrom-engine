@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"againrom/pkg/audio"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -279,6 +280,27 @@ func TestLoadSchoolColumnAllFramesOrderedOpaqueAndValidated(t *testing.T) {
 	art, err = LoadTownSchoolArt(ROM1TownDescription(), src)
 	if err != nil || art.Scene["column"][7].At(70, 90) != (color.RGBA{A: 255}) {
 		t.Fatal("a pure-black rotation pixel lost its opaque alpha")
+	}
+	d, err := town.Parse(rom1TownJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := d.Scene("school")
+	for i := range scene.Art {
+		if scene.Art[i].Name == "column" {
+			scene.Art[i].Required = false
+			path := townSchoolArtPrefix + "column/rt0007.bmp"
+			broken := townSchoolSource()
+			delete(broken, path)
+			if got, err := LoadTownSchoolArt(d, broken); got != nil || err == nil || !strings.Contains(err.Error(), path) {
+				t.Fatalf("missing optional column picture: art=%v err=%v", got, err)
+			}
+			scene.Art[i].Required = true
+			scene.Art[i].Count = 0
+		}
+	}
+	if got, err := LoadTownSchoolArt(d, src); got != nil || err == nil || !strings.Contains(err.Error(), "column") {
+		t.Fatalf("empty column: art=%v err=%v", got, err)
 	}
 }
 

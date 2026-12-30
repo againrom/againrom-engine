@@ -38,6 +38,15 @@ func secondShopOpen(t *townScreen, _ string) {
 	c.adoptLegacyHero(tables)
 	c.shop.stockMultiplier, c.shop.tbl = t.switches.townInstall(t.in).stockMultiplier, t.in.Table
 	c.shop.goods = t.modGoods()
+	for i, good := range c.shop.goods {
+		item, ok := secondshop.FromInstance(secondshop.Unit(good.Instance()))
+		if !ok {
+			continue
+		}
+		if shelf, ok := secondShopItem(tables, item); ok {
+			c.shop.goods[i] = shelf
+		}
+	}
 	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag(), c.heroMember().PackAt())
 	c.shop.shelveGoods()
 	t.shopChosen, t.shopShelf = c.shop.category, ShopShelf(c.shop.category)

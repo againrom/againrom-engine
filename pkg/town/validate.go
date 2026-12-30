@@ -472,14 +472,13 @@ func (d *Description) validateScene(s *SceneSpec, rooms map[string]bool, fail fu
 		if programOf(a.Program).name == "" {
 			return fail("actor %q has unknown program %q%s", a.Name, a.Program, accepted(programNames()...))
 		}
-		n.programs[a.Name] = a.Program
+		for _, name := range a.sceneNames() {
+			if _, used := n.programs[name]; name != "" && used {
+				return fail("duplicate actor name %q", name)
+			}
+			n.programs[name] = a.Program
+		}
 		n.endpoints[a.Name] = len(a.Endpoints)
-		for _, m := range a.Members {
-			n.programs[m.Name] = a.Program
-		}
-		for _, v := range a.Variants {
-			n.programs[v.Name] = a.Program
-		}
 	}
 	for _, a := range s.Actors {
 		if err := n.validateActor(a); err != nil {
@@ -1052,6 +1051,9 @@ func (n *sceneNames) checkTraining(a ActorSpec, where string, fail failure) erro
 	for _, v := range a.Variants {
 		if v.TransitionCount <= 0 || v.IdleCount <= 0 {
 			return fail("variant %q needs transition and idle counts", v.Name)
+		}
+		if v.ColumnAt < 0 || v.ColumnAt >= v.TransitionCount {
+			return fail("variant %q has column-at %d outside its %d transition frames", v.Name, v.ColumnAt, v.TransitionCount)
 		}
 		if f := v.ReverseFrom; f != nil && (*f < 0 || *f >= v.IdleCount) {
 			return fail("variant %q reverses from %d of %d frames", v.Name, *f, v.IdleCount)

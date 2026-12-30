@@ -445,6 +445,12 @@ func TestDecodeRefusesScenesTheComposerCannotRun(t *testing.T) {
 		want   string
 	}{
 		{"unknown program", func(d obj) { actor(d, 1)["program"] = "spiral" }, `unknown program "spiral"`},
+		{"duplicate actor", func(d obj) {
+			d["actors"] = append(d["actors"].(list), actor(d, 0))
+		}, `duplicate actor name "col"`},
+		{"variant hides actor", func(d obj) {
+			actor(d, 1)["variants"].(list)[0].(obj)["name"] = "col"
+		}, `duplicate actor name "col"`},
 		{"phase the program lacks", func(d obj) { d["steps"] = list{obj{"run": list{"publish tr"}}} }, `a training has no phase "publish"`},
 		{"group on a clock without a period", func(d obj) {
 			d["clocks"] = append(d["clocks"].(list), obj{"name": "stamp", "compare": "greater"})
@@ -465,6 +471,12 @@ func TestDecodeRefusesScenesTheComposerCannotRun(t *testing.T) {
 		{"reverse outside the idle", func(d obj) {
 			actor(d, 1)["variants"].(list)[0].(obj)["reverse-from"] = 2
 		}, "reverses from 2 of 2 frames"},
+		{"column before transition", func(d obj) {
+			actor(d, 1)["variants"].(list)[0].(obj)["column-at"] = -1
+		}, `variant "a" has column-at -1 outside its 3 transition frames`},
+		{"column past transition", func(d obj) {
+			actor(d, 1)["variants"].(list)[0].(obj)["column-at"] = 3
+		}, `variant "a" has column-at 3 outside its 3 transition frames`},
 	}
 	if _, err := decodeScene(t, trainingScene()); err != nil {
 		t.Fatalf("the base scene is refused: %v", err)

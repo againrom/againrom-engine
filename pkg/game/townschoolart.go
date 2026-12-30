@@ -40,10 +40,16 @@ func LoadTownSchoolArt(d *town.Description, src terrain.EntrySource) (*ui.TownSc
 		Upper:      set.Picture("upper"),
 		UpperSeam:  set.Picture("upper-seam"),
 	}
-	if a.Scene, err = loadRoomSceneArt(d, "school", src); a.Scene == nil {
+	if a.Scene, err = loadRoomSceneArt(d, "school", src); a.Scene == nil && err != nil {
 		return nil, err
 	}
-	column := a.Scene["column"]
+	column := schoolColumnFrames(d, a)
+	if len(column) == 0 {
+		if err != nil {
+			return nil, fmt.Errorf("school column has no frames: %w", err)
+		}
+		return nil, fmt.Errorf("school column has no frames")
+	}
 	a.Faces = [2]image.Image{column[0], column[len(column)-1]}
 	for i := range a.Buttons {
 		for state := range a.Buttons[i] {
@@ -59,4 +65,15 @@ func LoadTownSchoolArt(d *town.Description, src terrain.EntrySource) (*ui.TownSc
 		}
 	}
 	return a, nil
+}
+
+func schoolColumnFrames(d *town.Description, art *ui.TownSchoolArt) []image.Image {
+	if scene := d.Scene("school"); scene != nil {
+		for i := range scene.Actors {
+			if a := &scene.Actors[i]; a.Name == "column" {
+				return art.Scene[a.Art]
+			}
+		}
+	}
+	return nil
 }

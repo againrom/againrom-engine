@@ -83,7 +83,7 @@ func (o innOffer) availableTo(s innState) bool {
 
 func (s innState) meets(when []town.OfferCondition, liveOnly bool) bool {
 	for _, c := range when {
-		if (!liveOnly || liveOfferCondition(c)) && !s.holds(c) {
+		if c.Chapter == 0 && (!liveOnly || liveOfferCondition(c)) && !s.holds(c) {
 			return false
 		}
 	}
@@ -125,16 +125,25 @@ func (s innState) slot(i int) int32 {
 	return s.bank[i]
 }
 
-// admits is the rows' predicates over s: the town, the stage, the stage
-// floors, the row's conditions and every bank gate. A row that stands from
-// a stage on is offered until its own mission is won.
+func (s innState) standsHere(r town.OfferRow) bool {
+	if r.Town != 0 && !s.every && r.Town != s.town ||
+		!r.StandsAt(s.stage, mainMissionStride) || r.After > 0 && s.stage <= r.After {
+		return false
+	}
+	for _, c := range r.When {
+		if c.Chapter != 0 && !s.holds(c) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s innState) admits(r town.OfferRow) bool {
-	switch {
-	case r.Town != 0 && !s.every && r.Town != s.town,
-		!r.StandsAt(s.stage, mainMissionStride),
-		r.After > 0 && s.stage <= r.After,
-		s.won != nil && r.UntilWon() && s.won(r.Topic),
-		!s.meets(r.When, false):
+	return s.standsHere(r) && s.passesGates(r)
+}
+
+func (s innState) passesGates(r town.OfferRow) bool {
+	if s.won != nil && r.UntilWon() && s.won(r.Topic) || !s.meets(r.When, false) {
 		return false
 	}
 	for _, i := range r.Zero {

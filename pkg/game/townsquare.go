@@ -245,8 +245,10 @@ var townHooks = map[string]townHook{
 		if room == "school" {
 			building = TownSchool
 		}
-		if offers := t.sess.Town.Offers(building); len(offers) > 0 {
-			t.openOfferDialogue(building, offers[0], 0)
+		for _, offer := range t.sess.Town.Offers(building) {
+			if t.openOfferDialogue(building, offer, 0) {
+				break
+			}
 		}
 	}, offers: "chapter-keys"},
 	"mission-report":      {run: func(t *townScreen, room string) { t.playMissionReport(room) }},

@@ -22,9 +22,7 @@ type townCampaignAdapter interface {
 	// innInput is what the inn page seats under profile p: the campaign's
 	// inn options and hire offers.
 	innInput(p innProfile) (options, hires []innOffer)
-	// giverRows are the talk rows the town's offer list admits at the
-	// current stage, wins left out, that reportGiverOf picks a report
-	// giver from (DIV-5799).
+	// giverRows keeps candidates for reportGiverOf even after a talk closes its row.
 	giverRows() []giverRow
 	// talkRow is the talk row behind a seat's talk of NPC record npc about
 	// mission, the second game's topic; none answers false.

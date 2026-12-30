@@ -165,27 +165,55 @@ func TestModReportShowsItsGiverInTheFirstGameTavern(t *testing.T) {
 	}
 }
 
-// The second game: of the inn rows handing the report's mission out, the one
-// the inn admits in the current town at the current stage names the face a
-// report page naming no speaker shows; a row of another town or of another
-// stage names none, and without an admitted row the page shows none.
+// The inn at town 2, stage 30 keeps a giver even when the talk closes the row.
 func TestModReportShowsItsGiverInTheSecondGameInn(t *testing.T) {
 	const giver = 4321
-	for _, given := range []bool{true, false} {
+	for _, tc := range []struct {
+		name string
+		rows []town.OfferRow
+		talk bool
+		want int
+	}{
+		{name: "other win", rows: []town.OfferRow{
+			{NPC: giver + 3, Town: 2, Stages: []int{30}, When: []town.OfferCondition{{Won: 20}}},
+			{NPC: giver, Town: 2, From: 30},
+		}, want: giver},
+		{name: "talk closes row", rows: []town.OfferRow{
+			{NPC: 517, Speaker: giver, Town: 2, Zero: []int{769}},
+		}, talk: true, want: giver},
+		{name: "closed bank gates", rows: []town.OfferRow{
+			{NPC: giver, Town: 2, Nonzero: []int{769}, One: []int{769}, Any: []int{769}},
+		}, want: giver},
+		{name: "outside this inn", rows: []town.OfferRow{
+			{NPC: giver + 1, Town: 1, Stages: []int{30}},
+			{NPC: giver + 2, Town: 2, Stages: []int{40}},
+			{NPC: giver + 3, Town: 2, When: []town.OfferCondition{{Chapter: 40}}},
+			{NPC: giver + 4, Town: 2, Place: town.PlaceShop},
+		}},
+		{name: "no row"},
+	} {
 		f, app, screen := secondReportFront(t, "debrief")
-		// The inn is town 2 at stage 30 (secondReportFront).
-		rows := []town.OfferRow{{NPC: giver + 1, Town: 1, Stages: []int{30}}, {NPC: giver + 2, Town: 2, Stages: []int{40}}}
-		if given {
-			rows = append(rows, town.OfferRow{NPC: giver, Town: 2, Stages: []int{30}})
+		book := giverBook(screen, town.InnTable, 10, tc.rows...)
+		f.Campaign = resolved(Campaign{Towns: book}, f.Campaign.Err())
+		if tc.talk {
+			c := f.Town.second
+			for _, o := range innOffers(book.offerRows(), c.offerState()) {
+				if o.kind == town.OfferMission && o.topic == 10 {
+					c.talkTo(o)
+				}
+			}
+			if c.bank[769] != 1 {
+				t.Fatal("the talk did not close the mission offer")
+			}
 		}
-		f.Campaign = resolved(Campaign{Towns: giverBook(screen, town.InnTable, 10, rows...)}, f.Campaign.Err())
 		f.FinishMissionWithRoster(10, nil, nil, nil, nil)
 		app.SetTown(screen)
 		screen.Choose(0)
 		screen.AdvanceTownDialogue()
 		body, open := screen.dialogueBody()
-		if !open || !strings.Contains(body, "Take this purse.") || screen.dialogue.portrait != given || given && screen.dialogue.speaker != giver {
-			t.Fatalf("giver row %v: page %q open %v, speaker %d portrait %v", given, body, open, screen.dialogue.speaker, screen.dialogue.portrait)
+		if !open || !strings.Contains(body, "Take this purse.") || screen.dialogue.giver != tc.want ||
+			screen.dialogue.portrait != (tc.want != 0) || tc.want != 0 && screen.dialogue.speaker != tc.want {
+			t.Fatalf("%s: page %q open %v, giver %d want %d, speaker %d portrait %v", tc.name, body, open, screen.dialogue.giver, tc.want, screen.dialogue.speaker, screen.dialogue.portrait)
 		}
 	}
 }

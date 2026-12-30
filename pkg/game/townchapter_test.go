@@ -11,6 +11,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/base"
+	"againrom/pkg/ui"
 )
 
 // minimalTown is the smallest description of a first-game town the screen
@@ -109,6 +110,32 @@ func TestMinimalChapterTownTravelsAndOpensEveryRoom(t *testing.T) {
 			t.Fatalf("row %d: Back leaves the party in room %v", c.row, s.room)
 		}
 	}
+	t.Run("renamed column art", func(t *testing.T) {
+		dir := minimalEastMods(t, func(d map[string]any) {
+			editRoom(d, "school", func(r map[string]any) {
+				scene := r["scene"].(map[string]any)
+				scene["art"].([]any)[1].(map[string]any)["name"] = "pillar"
+				scene["actors"].([]any)[0].(map[string]any)["art"] = "pillar"
+				scene["layers"] = append(scene["layers"].([]any), map[string]any{"group": "column", "actor": "column", "mode": "copy"})
+			})
+		})
+		f, _, err := layeredFront(t, dir, "east-town")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := checkEastTown(f, false); err != nil {
+			t.Fatal(err)
+		}
+		s := f.TownScreen().(*townScreen)
+		s.Choose(2)
+		s.schoolColumn().Rest(0)
+		v := s.TownSurface()
+		if !v.SchoolColumnSet || v.SchoolArt == nil || len(v.SchoolArt.Scene["pillar"]) != 2 ||
+			v.SchoolArt.Faces[0] != v.SchoolArt.Scene["pillar"][0] || v.SchoolArt.Faces[1] != v.SchoolArt.Scene["pillar"][1] ||
+			!samePixels(ui.ComposeTownSurface(v).SubImage(v.SchoolArt.Faces[0].Bounds()), v.SchoolArt.Faces[0]) {
+			t.Fatal("the school did not draw the column from its named series")
+		}
+	})
 }
 
 // A description of the first game's towns that the screen cannot play is
@@ -116,23 +143,25 @@ func TestMinimalChapterTownTravelsAndOpensEveryRoom(t *testing.T) {
 // missing, instead of stopping the game on entry or leaving the party on
 // the map.
 func TestChapterTownDescriptionRefusals(t *testing.T) {
-	const head = `mod "east-town": data/towns.toml:9: town catalog rom1: town 2 has no usable description: east-town:towns/east.json `
+	const head = `mod "east-town": data/towns.toml:9: town catalog rom1: town 2`
+	const chapter = head + " has no usable description: east-town:towns/east.json "
+	const school = head + ": town east: room school: "
 	for _, c := range []struct {
 		name string
 		edit func(d map[string]any)
 		want string
 	}{
 		{"no set-room on the square", func(d map[string]any) { delete(d["square"].(map[string]any), "enter") },
-			`square enter steps do not run hook "set-room", so the party never stands on the square`},
+			chapter + `square enter steps do not run hook "set-room", so the party never stands on the square`},
 		{"no set-room in a room", func(d map[string]any) { editRoom(d, "shop", func(r map[string]any) { delete(r, "enter") }) },
-			`room "shop" enter steps do not run hook "set-room", so the party never enters it`},
+			chapter + `room "shop" enter steps do not run hook "set-room", so the party never enters it`},
 		{"no navigate on the gates", func(d map[string]any) {
 			editRoom(d, "gates", func(r map[string]any) { r["enter"] = []any{map[string]any{"hook": "set-room"}} })
-		}, `room "gates" enter steps do not run hook "navigate", so the gates never open the world map`},
+		}, chapter + `room "gates" enter steps do not run hook "navigate", so the gates never open the world map`},
 		{"no tavern scene", func(d map[string]any) { editRoom(d, "tavern", func(r map[string]any) { delete(r, "scene") }) },
-			`room "tavern" has no scene; the tavern page is drawn from it`},
+			chapter + `room "tavern" has no scene; the tavern page is drawn from it`},
 		{"no shop scene", func(d map[string]any) { editRoom(d, "shop", func(r map[string]any) { delete(r, "scene") }) },
-			`room "shop" has no scene; the shop page is drawn from it`},
+			chapter + `room "shop" has no scene; the shop page is drawn from it`},
 		{"no school actor", func(d map[string]any) {
 			editRoom(d, "school", func(r map[string]any) {
 				scene := r["scene"].(map[string]any)
@@ -144,11 +173,23 @@ func TestChapterTownDescriptionRefusals(t *testing.T) {
 				}
 				scene["actors"] = kept
 			})
-		}, `room "school" scene has no actor "diamond" running program "bounce"; the school page drives it`},
+		}, chapter + `room "school" scene has no actor "diamond" running program "bounce"; the school page drives it`},
+		{"duplicate school actor", func(d map[string]any) {
+			editRoom(d, "school", func(r map[string]any) {
+				scene := r["scene"].(map[string]any)
+				scene["actors"] = append(scene["actors"].([]any), map[string]any{"name": "column", "program": "bounce", "art": "diamond", "frames": 2})
+			})
+		}, school + `duplicate actor name "column"`},
+		{"unreachable column frame", func(d map[string]any) {
+			editRoom(d, "school", func(r map[string]any) {
+				actors := r["scene"].(map[string]any)["actors"].([]any)
+				actors[1].(map[string]any)["variants"].([]any)[0].(map[string]any)["column-at"] = 1
+			})
+		}, school + `actor training: variant "fighter" has column-at 1 outside its 1 transition frames`},
 	} {
 		_, _, err := layeredFront(t, minimalEastMods(t, c.edit), "east-town")
-		if err == nil || !strings.Contains(err.Error(), head+c.want) {
-			t.Errorf("%s: %v\nwant %q", c.name, err, head+c.want)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v\nwant %q", c.name, err, c.want)
 		}
 	}
 }

@@ -315,13 +315,27 @@ func NewScene(d *Description, room string, host Host, proc *Process) *Scene {
 	for i := range spec.Actors {
 		a := programOf(spec.Actors[i].Program).make(&spec.Actors[i])
 		s.actors = append(s.actors, a)
-		s.byName[spec.Actors[i].Name] = a
-		for _, m := range a.members() {
-			s.byName[m] = a
+		for _, name := range spec.Actors[i].sceneNames() {
+			s.byName[name] = a
 		}
 	}
 	s.Reset()
 	return s
+}
+
+func (a *ActorSpec) sceneNames() []string {
+	names := []string{a.Name}
+	switch a.Program {
+	case "pendulum", "families", "selector":
+		for _, m := range a.Members {
+			names = append(names, m.Name)
+		}
+	case "training":
+		for _, v := range a.Variants {
+			names = append(names, v.Name)
+		}
+	}
+	return names
 }
 
 // Actor answers a named actor or member, or nil when absent.

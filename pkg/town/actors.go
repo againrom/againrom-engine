@@ -13,7 +13,6 @@ import (
 // runs one bound action and answers whether it changed state; activeNow and
 // runsSheet are layer conditions; draw paints the layer's actor or member.
 type actor interface {
-	members() []string
 	reset(s *Scene)
 	prepare(s *Scene)
 	enter(s *Scene, now time.Time)
@@ -31,7 +30,6 @@ type actor interface {
 // still is a program's answer to every call it takes no part in.
 type still struct{}
 
-func (still) members() []string                          { return nil }
 func (still) reset(s *Scene)                             {}
 func (still) prepare(s *Scene)                           {}
 func (still) enter(s *Scene, now time.Time)              {}
@@ -243,14 +241,6 @@ type Pendulum struct {
 
 // Swing is one pendulum member's frame and step.
 type Swing struct{ Frame, Step int }
-
-func (p *Pendulum) members() []string {
-	var out []string
-	for _, m := range p.spec.Members {
-		out = append(out, m.Name)
-	}
-	return out
-}
 
 func (p *Pendulum) reset(s *Scene) {
 	p.Enabled = false
@@ -609,14 +599,6 @@ type FamilyMember struct {
 	Clock           time.Time
 	Wait            time.Duration
 	cueFrame        int
-}
-
-func (g *Families) members() []string {
-	var out []string
-	for _, m := range g.spec.Members {
-		out = append(out, m.Name)
-	}
-	return out
 }
 
 func (g *Families) index(name string) int {

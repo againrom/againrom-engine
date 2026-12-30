@@ -171,6 +171,8 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 	s := f.TownScreen().(*townScreen)
 	shop := func() *Shop { return s.campaignTown().townShop() }
 	enter := func() { s.fillShopOnEntry() }
+	var potion uint16
+	var potionShelf int
 	if second {
 		app := f.App("things")
 		app.Layout(640, 480)
@@ -179,23 +181,56 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 			t.Fatal(err)
 		}
 		enter = func() { secondShopOpen(s, "") }
+		enter()
+		stock := shop()
+		if stock == nil || stock.records[stock.filled] == nil || len(s.townBook().goods) == 0 {
+			t.Fatal("the first shop has no stock record or goods row")
+		}
+		for row := 1; row < f.Table.MagicItems.Len(); row++ {
+			name := f.Table.MagicItems.EntryName(row)
+			item, ok := mapload.CheatItem(name, f.Table)
+			if !ok || !sim.UsablePotion(item) || len(item.Effects) == 0 {
+				continue
+			}
+			unit := secondshop.Unit(item)
+			it, ok := secondshop.FromInstance(unit)
+			if !ok || it.Table != secondshop.Magic || slices.ContainsFunc(stock.shelves[:], func(items []ShopItem) bool {
+				return heldOnShelf(items, unit)
+			}) {
+				continue
+			}
+			potion, potionShelf = unit.Code, secondshop.Place(*stock.records[stock.filled], it)
+			goods := &s.townBook().goods[0]
+			goods.Things = append(goods.Things, name)
+			break
+		}
+		if potion == 0 {
+			t.Fatal("no potion with effects outside the drawn stock")
+		}
 	} else {
 		f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Things", Choices: []int{1, 0, 0}, Stats: []int{31, 27, 24, 29}})
 		f.Town.Arrive()
 		f.Town.open = true
 		f.Shop = NewShop(1000)
 	}
-	for _, want := range []int32{1, 1, 0} {
+	for visit, want := range []int32{1, 1, 1, 0} {
 		if want == 0 {
 			s.townBook().goods = nil // no row holds now
 		}
 		enter()
 		units, coats, stock := int32(0), 0, 0
+		var potions int32
 		for k := range shop().shelves {
 			for _, i := range shop().shelves[k] {
 				stock++
 				if same(i.Instance()) {
 					units += i.Count
+				}
+				if second && uint16(i.Code) == potion {
+					if k != potionShelf || len(i.Effects) != 0 {
+						t.Fatalf("potion on shelf %d, want %d, effects %v", k, potionShelf, i.Effects)
+					}
+					potions += i.Count
 				}
 				if uint16(i.Code) == uint16(things[1].Code) && slices.Equal(i.Effects, things[1].Effects) {
 					coats++
@@ -204,6 +239,9 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 		}
 		if units != want || coats != 0 || stock < 2 {
 			t.Fatalf("the shop holds %d blades, want %d, and %d coats among %d lots", units, want, coats, stock)
+		}
+		if second && potions != want {
+			t.Fatalf("visit %d holds %d potions, want %d", visit+1, potions, want)
 		}
 	}
 

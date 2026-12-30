@@ -5704,8 +5704,9 @@ the NPC record and the talk text. The shop speaks
 `main/text/training/npc34m<N>.txt`, N the mission handed out; for a mission
 the install has no text for in that building, the mod carries the file under
 `files/` (for example `files/common/main/text/training/npc34m31.txt`). Without it
-the building says nothing and the line is never handed out. The mod check
-warns about the line and names the missing file. On a row a mod adds,
+the line is never handed out. The mod check warns about the line and names
+the missing file. Only rooms that run `offer-on-entry` on entry try the next
+eligible job, stopping at the first talk that opens. On a row a mod adds,
 a part with no speaker uses the keeper's face, NPC record 31 in the shop
 and 34 in the school. Changing an existing row's conditions leaves its
 portrait rules unchanged.
@@ -5983,6 +5984,11 @@ and `gates`, and the check refuses a description the game cannot play:
   `book_offset`;
 - the `school` scene has the actors `column` (program `target`), `training`
   (`training`), `diamond` (`bounce`) and `shine` (`cycle`).
+
+Within a scene, each nonempty name must be unique across actors, members
+of `pendulum`, `families` and `selector`, and variants of `training`.
+In a `training` variant, `column-at` is the frame that starts the column
+moving and must satisfy `0 <= column-at < transition-count`.
 
 The smallest working description follows. It draws the square from
 `art/square.bmp` (24-bit BMP), the rooms from `art/room.bmp`, the hotspot mask
