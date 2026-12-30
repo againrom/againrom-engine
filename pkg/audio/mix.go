@@ -1,8 +1,19 @@
-package audio
+package main
 
 import (
 	"encoding/binary"
 	"math"
+)
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"math/cmplx"
+
+	"gonum.org/v1/gonum/dsp/fourier"
+
+	.. "github.com/epikur-io/go-discrete-fourier-transform/utils"
 )
 
 // MasterUnit is the fixed-point unit Settings.Master is expressed over: a
