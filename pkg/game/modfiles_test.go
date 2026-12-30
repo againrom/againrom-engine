@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/formats/bmp"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/vfs"
 )
@@ -85,11 +87,27 @@ func solidPicture(w, h int, c color.RGBA) *image.RGBA {
 func TestModPictureMustDecodeAsTheInstallsAtItsSize(t *testing.T) {
 	installed := synth.BMP24(solidPicture(4, 3, color.RGBA{1, 2, 3, 255}))
 	mask := synth.BMP8(image.NewPaletted(image.Rect(0, 0, 4, 3), color.Palette{color.Black, color.White}))
-	if err := checkModPicture(installed, synth.BMP24(solidPicture(4, 3, color.RGBA{200, 0, 0, 255}))); err != nil {
+	native := synth.BMP24TopDown(solidPicture(4, 3, color.RGBA{200, 0, 0, 255}))
+	if got, err := checkModPicture(modFileCheck{installed: installed}, mod.InstallFile{File: "a.bmp", Bytes: native}); err != nil || !bytes.Equal(got, native) {
+		t.Fatalf("native BMP changed: %v", err)
+	}
+	if _, err := checkModPicture(modFileCheck{installed: mask}, mod.InstallFile{File: "a.bmp", Bytes: synth.BMP8(image.NewPaletted(image.Rect(0, 0, 4, 3), color.Palette{color.White}))}); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkModPicture(mask, synth.BMP8(image.NewPaletted(image.Rect(0, 0, 4, 3), color.Palette{color.White}))); err != nil {
+	pic := image.NewNRGBA(image.Rect(0, 0, 3, 2))
+	pic.SetNRGBA(1, 0, color.NRGBA{255, 0, 0, 128})
+	pic.SetNRGBA(2, 1, color.NRGBA{10, 20, 30, 255})
+	body, err := checkModPicture(modFileCheck{installed: synth.BMP24(pic)}, mod.InstallFile{File: "a.PNG", Bytes: encodePNG(t, pic)})
+	if err != nil {
 		t.Fatal(err)
+	}
+	got, err := bmp.DecodeRGBA(body)
+	if err != nil || got.RGBAAt(0, 0) != (color.RGBA{A: 255}) || got.RGBAAt(1, 0) != (color.RGBA{R: 128, A: 255}) || got.RGBAAt(2, 1) != (color.RGBA{10, 20, 30, 255}) {
+		t.Fatalf("PNG on black: %v, %v", got, err)
+	}
+	header := encodePNG(t, pic)[:33]
+	if _, err := checkModPicture(modFileCheck{installed: installed}, mod.InstallFile{File: "a.png", Bytes: header}); err == nil || !strings.Contains(err.Error(), "the picture is 3x2; the install's is 4x3") {
+		t.Errorf("size before pixels: %v", err)
 	}
 	for _, c := range []struct {
 		installed, modded []byte
@@ -101,9 +119,96 @@ func TestModPictureMustDecodeAsTheInstallsAtItsSize(t *testing.T) {
 		{installed, []byte("PNG"), "cannot decode this picture"},
 		{[]byte("not a picture"), installed, "the install's picture at this path is not one the game decodes"},
 	} {
-		if err := checkModPicture(c.installed, c.modded); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := checkModPicture(modFileCheck{installed: c.installed}, mod.InstallFile{File: "a.bmp", Bytes: c.modded}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)
 		}
+	}
+}
+
+func TestInstallPNGUsesMaskIndicesOrStripColours(t *testing.T) {
+	red, blue := color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}
+	r := image.Rect(0, 0, 32, 32)
+	mask := func(a, b uint8) []byte {
+		m := image.NewPaletted(r, color.Palette{red, blue, blue})
+		m.SetColorIndex(0, 0, a)
+		m.SetColorIndex(1, 0, b)
+		return synth.BMP8(m)
+	}
+	reordered := image.NewPaletted(r, color.Palette{blue, red})
+	reordered.SetColorIndex(1, 0, 1)
+	edge := func(c color.RGBA) image.Image {
+		m := solidPicture(32, 32, red)
+		m.SetRGBA(3, 4, c)
+		return m
+	}
+	strip := image.NewPaletted(r, color.Palette{red, blue, blue})
+	strip.SetColorIndex(0, 0, 2)
+	many := solidPicture(32, 32, color.RGBA{A: 255})
+	for i := range 257 {
+		many.SetRGBA(i%32, i/32, color.RGBA{R: byte(i), G: byte(i >> 8), A: 255})
+	}
+	tile := terrain.TilePath(1, 0)
+	added := terrain.GroupStripPath(mod.FirstModTerrainGroup, 0)
+	const hit = "main/hit.bmp"
+	for _, tt := range []struct {
+		name, path    string
+		base          []byte
+		pic           image.Image
+		first, second byte
+		want          string
+	}{
+		{"reordered", hit, mask(1, 0), reordered, 1, 0, ""},
+		{"only second used", terrain.DirtPath, mask(2, 0), reordered, 2, 0, ""},
+		{"neither used", hit, mask(0, 0), reordered, 1, 0, ""},
+		{"both used", hit, mask(1, 2), reordered, 0, 0, "pixel (0,0) colour #0000ffff is ambiguous"},
+		{"smoothed", hit, mask(1, 0), edge(color.RGBA{128, 0, 127, 255}), 0, 0, "pixel (3,4) colour #80007fff is missing"},
+		{"clear", hit, mask(1, 0), edge(color.RGBA{}), 0, 0, "pixel (3,4) colour #00000000 must be opaque"},
+		{"own table", tile, mask(1, 0), reordered, 0, 1, ""},
+		{"added indexed", added, nil, strip, 2, 0, ""},
+		{"added RGB", added, nil, edge(blue), 0, 0, ""},
+		{"clear strip", tile, mask(1, 0), edge(color.RGBA{}), 0, 0, "must be opaque"},
+		{"257 colours", tile, mask(1, 0), many, 0, 0, "at most 256 colours"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := modFilesOver(t, mod.Precedence{"paint": {"earlier"}})
+			var files []mod.InstallFile
+			if tt.base != nil {
+				b.fs.Overlay(tt.path, func() ([]byte, error) { return tt.base, nil })
+				files = append(files, mod.InstallFile{Mod: "earlier", File: "files/common/" + tt.path, Address: tt.path, Kind: mod.FilePicture, Bytes: mask(2, 0)})
+			}
+			name := "files/common/" + strings.TrimSuffix(tt.path, ".bmp") + ".png"
+			f, err := mod.DraftInstallFile("paint", name, encodePNG(t, tt.pic))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = b.serveInstallFiles(&Archives{Containers: b.fs, mods: b}, append(files, f))
+			if tt.want != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.want) {
+					t.Fatalf("got %v, want %s", err, tt.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := b.fs.ReadFile(tt.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := bmp.DecodePaletted(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Pix[0] != tt.first || got.Pix[1] != tt.second {
+				t.Fatalf("indices %v, want %d %d", got.Pix[:2], tt.first, tt.second)
+			}
+			for _, p := range []image.Point{{0, 0}, {1, 0}, {3, 4}} {
+				x, y := p.X, p.Y
+				if got.At(x, y) != color.RGBAModel.Convert(tt.pic.At(x, y)) {
+					t.Errorf("wrong colour at %d,%d", x, y)
+				}
+			}
+		})
 	}
 }
 

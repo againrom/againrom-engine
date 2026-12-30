@@ -56,9 +56,19 @@ func registryFileName(name string) bool {
 	return name == registryFile || slices.Contains(campaignRegistryFiles, name)
 }
 
-// InstallFileKind is the kind of install file at address by its extension;
-// false for a file the game takes no install file of.
+// InstallAddress maps a mod path below its language folder to the archive path.
+func InstallAddress(name string) string {
+	if ext := path.Ext(name); namefold.Host(ext) == ".png" {
+		return strings.TrimSuffix(name, ext) + ".bmp"
+	}
+	return name
+}
+
+// InstallFileKind classifies an entry of the install itself.
 func InstallFileKind(address string) (FileKind, bool) {
+	if InstallAddress(address) != address {
+		return "", false
+	}
 	kind, ok := installFileKind(namefold.Host(path.Ext(address)))
 	if ok && kind == FileRegistry && !registryFileName(path.Base(address)) {
 		return "", false
@@ -72,7 +82,7 @@ func InstallFileKind(address string) (FileKind, bool) {
 func drawnOrPlayed(name string) bool {
 	ext := namefold.Host(path.Ext(name))
 	kind, ok := installFileKind(ext)
-	return ext == ".png" || ok && !kind.ChangesState()
+	return ok && !kind.ChangesState()
 }
 
 // ChangesState reports whether a file of this kind can change game state.
@@ -99,7 +109,7 @@ type InstallFile struct {
 	// Lang is the language folder the file stands in: CommonFiles or a
 	// language code.
 	Lang string
-	// Address is the install path the file shadows, as the folder spells it:
+	// Address is the install path the file shadows:
 	// the archive's name, a slash and the path inside the archive.
 	Address string
 	Kind    FileKind
@@ -175,9 +185,10 @@ func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (Ins
 	case len(parts) == 2:
 		return bad("file.noarchive", "names no archive: a file stands at its install path, the archive's name and the path inside it")
 	}
-	kind, ok := InstallFileKind(rel)
+	address := InstallAddress(strings.Join(parts[1:], "/"))
+	kind, ok := InstallFileKind(address)
 	if !ok {
-		return bad("file.kind", "the game takes no install file of this kind; a mod carries .bmp pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
+		return bad("file.kind", "the game takes no install file of this kind; a mod carries .bmp or .png pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
 	}
 	if size > MaxInstallFileBytes {
 		return bad("file.large", "is larger than %d bytes", MaxInstallFileBytes)
@@ -189,7 +200,7 @@ func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (Ins
 	if kind == FileText && !utf8.Valid(b) {
 		return bad("file.notutf8", "is not UTF-8 text")
 	}
-	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: strings.Join(parts[1:], "/"), Kind: kind, Bytes: b}, nil
+	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: address, Kind: kind, Bytes: b}, nil
 }
 
 // DraftInstallFile is the editor's draft b of the file at rel in files/ of

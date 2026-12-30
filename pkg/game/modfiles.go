@@ -136,8 +136,10 @@ func modSource(a *Archives, address string) (modID, file string, ok bool) {
 // is refused, naming the mod, the file and the reason.
 func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error {
 	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
+	// A later mask needs the install's indices even if an earlier mod replaces it.
+	pictures := make(map[*vfs.FS]*vfs.FS)
 	for _, file := range files {
-		installed, err := b.installed(file.Address)
+		installed, err := b.installed(file, pictures)
 		c.installed = installed
 		var check func(modFileCheck, mod.InstallFile) ([]byte, error)
 		switch {
@@ -182,9 +184,7 @@ type modFileKindRow struct {
 
 // modFileKinds are the kinds of install file a mod may shadow.
 var modFileKinds = []modFileKindRow{
-	{kind: mod.FilePicture, check: func(c modFileCheck, f mod.InstallFile) ([]byte, error) {
-		return f.Bytes, checkModPicture(c.installed, f.Bytes)
-	}},
+	{kind: mod.FilePicture, check: checkModPicture},
 	{kind: mod.FileSound, check: func(_ modFileCheck, f mod.InstallFile) ([]byte, error) { return f.Bytes, modSoundError(f.Bytes) }},
 	{kind: mod.FileText, check: modTextCheck},
 	{kind: mod.FileRegistry, check: modRegistryCheck},
@@ -242,11 +242,21 @@ func modTextCheck(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 
 // modStripCheck holds a new terrain strip to the tile loader's strip rule.
 func modStripCheck(_ modFileCheck, f mod.InstallFile) ([]byte, error) {
-	if _, err := terrain.ReadStrip(f.Bytes); err != nil {
-		return nil, fmt.Errorf("the terrain strip %s is not one the tile loader reads (an 8-bit BMP with its own colour table, %d px wide, 1 to %d cells of %d px): %v",
+	body, _, err := readModStrip(f)
+	return body, err
+}
+
+func readModStrip(f mod.InstallFile) ([]byte, *terrain.Strip, error) {
+	body, err := stripPictureRule.installBytes(f)
+	var strip *terrain.Strip
+	if err == nil {
+		strip, err = terrain.ReadStrip(body)
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("the terrain strip %s is not one the tile loader reads (an 8-bit BMP or opaque PNG with at most 256 colours, %d px wide, 1 to %d cells of %d px): %v",
 			f.Address, terrain.CellSize, terrain.MaxStripFrames, terrain.CellSize, err)
 	}
-	return f.Bytes, nil
+	return body, strip, nil
 }
 
 // modRegistryRow is a registry a mod may replace: its folded install path
@@ -366,17 +376,22 @@ func isTavernTalkLeaf(address string) bool {
 	return ok && mod.FoldAddress(path) == folded
 }
 
-// installed is the install's own bytes at address, out of the archives or
-// the sound archive.
-func (b *modFiles) installed(address string) ([]byte, error) {
+// installed reads the archive that serves file.
+func (b *modFiles) installed(file mod.InstallFile, pictures map[*vfs.FS]*vfs.FS) ([]byte, error) {
 	src := b.fs
-	if strings.HasPrefix(mod.FoldAddress(address), sfxPrefix) {
+	if strings.HasPrefix(mod.FoldAddress(file.Address), sfxPrefix) {
 		src = b.sounds
 	}
 	if src == nil {
 		return nil, fs.ErrNotExist
 	}
-	return src.ReadFile(address)
+	if file.Kind == mod.FilePicture {
+		if pictures[src] == nil {
+			pictures[src] = src.Fork()
+		}
+		src = pictures[src]
+	}
+	return src.ReadFile(file.Address)
 }
 
 // shadowedArchives names the archives a mod's install file may shadow.
@@ -388,22 +403,20 @@ func shadowedArchives() []string {
 	return out
 }
 
-// checkModPicture refuses a picture the game cannot draw in place of the
-// install's: one the install's own decoder for that file does not read, or of
-// another size, which the screens that draw the picture at fixed places
-// cannot take.
-func checkModPicture(installed, modded []byte) error {
-	bits := bmpDepth(installed)
-	want, err := decodeModPicture(installed, modPictureRule{format: pictureBMP, bmpBits: bits})
+// checkModPicture serves the replacement at the install's size and depth.
+func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+	bits := bmpDepth(c.installed)
+	want, err := decodeModPicture(c.installed, modPictureRule{format: pictureBMP, bmpBits: bits})
 	if err != nil {
-		return fmt.Errorf("the install's picture at this path is not one the game decodes (%v)", err)
+		return nil, fmt.Errorf("the install's picture at this path is not one the game decodes (%v)", err)
 	}
-	if _, err := decodeModPicture(modded, replacementPictureRule(want, bits)); err != nil {
+	body, err := replacementPictureRule(want, bits, f.Address).installBytes(f)
+	if err != nil {
 		var size *wrongPictureSize
 		if errors.As(err, &size) {
-			return err
+			return nil, err
 		}
-		return fmt.Errorf("the game cannot decode this picture as the install's %d-bit picture: %v", bits, err)
+		return nil, fmt.Errorf("the game cannot decode this picture as the install's %d-bit picture: %v", bits, err)
 	}
-	return nil
+	return body, nil
 }

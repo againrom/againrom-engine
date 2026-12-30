@@ -119,7 +119,7 @@ func bodyReferenceRows(heroes, light string) string {
 }
 
 func TestPackRefusesMalformedInstallFilesLikeTheFolder(t *testing.T) {
-	for _, file := range []string{"files/common/graphics/x.png", "files/de/graphics/x.bmp", "files"} {
+	for _, file := range []string{"files/common/graphics/x.jpg", "files/de/graphics/x.bmp", "files"} {
 		t.Run(strings.ReplaceAll(file, "/", "_"), func(t *testing.T) {
 			entries := makeMods(t, map[string]map[string]string{"broken": {file: "bad install file"}})
 			_, folderErr := Load(entries, "rom1-en", nil, Options{})

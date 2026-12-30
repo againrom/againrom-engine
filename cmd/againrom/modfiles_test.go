@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/internal/witness"
 )
 
 func writeModFile(t *testing.T, modsDir, id, rel string, data []byte) {
@@ -32,7 +33,8 @@ func TestCheckTakesAModsInstallFilesAndRefusesWhatTheGameCannotUse(t *testing.T)
 	mods := t.TempDir()
 	const picture, names = "main/graphics/chrgen/leftup.bmp", "main/text/npcnames.txt"
 	writeMod(t, mods, "pic", goodManifest("pic"))
-	writeModFile(t, mods, "pic", "files/common/"+picture, installChargenBitmap(160, 238))
+	png := witness.Bytes(t, image.NewRGBA(image.Rect(0, 0, 160, 238)))
+	writeModFile(t, mods, "pic", "files/common/main/graphics/chrgen/leftup.png", png)
 	code, out, stderr := checkRun(t, []string{"-assets", root, "-check", "-picker", "-mods", "pic", "-mods-dir", mods}, "")
 	if code != 0 || !strings.Contains(out, "againrom: install files=1 state-free=pic (a mod with no rule") || strings.Contains(stderr, "override") {
 		t.Fatalf("exit %d\nout %s\nerr %s", code, out, stderr)
@@ -51,11 +53,12 @@ func TestCheckTakesAModsInstallFilesAndRefusesWhatTheGameCannotUse(t *testing.T)
 		data []byte
 		want string
 	}{
-		"wide":   {"files/common/" + picture, synth.BMP24(image.NewRGBA(image.Rect(0, 0, 161, 238))), "files/common/" + picture + ": the picture is 161x238; the install's is 160x238"},
-		"absent": {"files/common/main/text/absent.txt", []byte("x"), "files/common/main/text/absent.txt: the install holds no file main/text/absent.txt"},
-		"lang":   {"files/de/" + names, []byte("x"), `files/de: "de" is not a language folder`},
-		"kind":   {"files/en/main/graphics/a.256", []byte("x"), "files/en/main/graphics/a.256: the game takes no install file of this kind"},
-		"han":    {"files/en/" + names, []byte(strings.Repeat("中\r\n", 24)), "files/en/" + names + `: the install's alphabet has no '中' (U+4E2D)`},
+		"wide":    {"files/common/" + picture, synth.BMP24(image.NewRGBA(image.Rect(0, 0, 161, 238))), "files/common/" + picture + ": the picture is 161x238; the install's is 160x238"},
+		"absent":  {"files/common/main/text/absent.txt", []byte("x"), "files/common/main/text/absent.txt: the install holds no file main/text/absent.txt"},
+		"missing": {"files/common/main/absent.png", png, "files/common/main/absent.png: the install holds no file main/absent.bmp"},
+		"lang":    {"files/de/" + names, []byte("x"), `files/de: "de" is not a language folder`},
+		"kind":    {"files/en/main/graphics/a.256", []byte("x"), "files/en/main/graphics/a.256: the game takes no install file of this kind"},
+		"han":     {"files/en/" + names, []byte(strings.Repeat("中\r\n", 24)), "files/en/" + names + `: the install's alphabet has no '中' (U+4E2D)`},
 	} {
 		writeMod(t, mods, id, goodManifest(id))
 		writeModFile(t, mods, id, c.file, c.data)

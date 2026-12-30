@@ -241,7 +241,7 @@ func draftTerrain(result *modrt.Result, m *editorMod, lang string, view draftVie
 	for _, f := range files {
 		if g, b, ok := terrain.ModGroupStrip(mod.FoldAddress(f.Address)); ok {
 			held := m.strips[g]
-			if s, err := terrain.ReadStrip(f.Bytes); err == nil {
+			if _, s, err := readModStrip(f); err == nil {
 				held[b] = len(s.SubCells)
 			}
 			m.strips[g] = held

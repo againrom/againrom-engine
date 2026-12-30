@@ -3,6 +3,7 @@ package terrain
 import (
 	"fmt"
 	"image"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/bmp"
@@ -234,7 +235,20 @@ func ReadStrip(data []byte) (*Strip, error) {
 // the loader reads group g's column b at TilePath((g>>2)+1, (g&3)*4+b)
 // (TERR-TILE-292).
 func ModGroupStrip(folded string) (g, b int, ok bool) {
-	for g := alm.InstallTileGroups; g < alm.TileGroupCount; g++ {
+	return tileStrip(folded, alm.InstallTileGroups)
+}
+
+// IsTileStrip includes installed and added tile groups. Dirt uses fixed indices.
+func IsTileStrip(folded string) bool {
+	_, _, ok := tileStrip(folded, 0)
+	return ok
+}
+
+func tileStrip(folded string, first int) (g, b int, ok bool) {
+	if !strings.HasPrefix(folded, TilePathPrefix) {
+		return 0, 0, false
+	}
+	for g := first; g < alm.TileGroupCount; g++ {
 		for b := 0; b < blendColumns; b++ {
 			if folded == GroupStripPath(g, b) {
 				return g, b, true

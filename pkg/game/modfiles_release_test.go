@@ -34,7 +34,7 @@ var (
 )
 
 const (
-	modMenuPicture   = mainPrefix + "graphics/mainmenu/menu_.bmp"
+	modMenuPicture   = mainPrefix + "graphics/mainmenu/menu_.png"
 	modSquarePicture = graphicsPrefix + "interface/town/townmain.bmp"
 )
 
@@ -140,7 +140,7 @@ func writeInstallFilesMod(t *testing.T, f *FrontEnd, slot int, mods, id, extra, 
 	if script != "" {
 		write("main.star", []byte(script))
 	}
-	write("files/common/"+modMenuPicture, synth.BMP24(solidPicture(640, 480, modMenuColour)))
+	write("files/common/"+modMenuPicture, encodePNG(t, solidPicture(640, 480, modMenuColour)))
 	if f.Archives.Game() == base.GameROM1 {
 		write("files/common/"+modSquarePicture, synth.BMP24(solidPicture(640, 480, modSquareColour)))
 		write("files/en/main/text/battle/m10/briefing.txt", []byte("Go east."))

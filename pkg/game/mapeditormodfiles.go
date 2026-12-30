@@ -105,13 +105,20 @@ func serveModFiles(a *Archives, files mod.FileData, sounds *vfs.FS) (*Archives, 
 func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]string {
 	held := map[string]string{}
 	for name, b := range d.Files {
-		rest, ok := strings.CutPrefix(name, mod.FilesDir+"/")
-		lang, address, two := strings.Cut(rest, "/")
-		if ok && two && b != nil {
-			held[namefold.Host(lang)+":"+mod.FoldAddress(address)] = name
+		if key := installFileKey(name); key != "" && b != nil {
+			held[key] = name
 		}
 	}
 	return held
+}
+
+func installFileKey(name string) string {
+	rest, ok := strings.CutPrefix(name, mod.FilesDir+"/")
+	lang, address, two := strings.Cut(rest, "/")
+	if !ok || !two {
+		return ""
+	}
+	return namefold.Host(lang) + ":" + mod.FoldAddress(mod.InstallAddress(address))
 }
 
 // importInstallFile is the host file the value names on its way into the mod
@@ -119,13 +126,32 @@ func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]s
 // lang, held to the rules the game serves it by.
 func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 	x := at.x
+	if mod.InstallAddress(at.id) != at.id {
+		return pageImport{}, at.gone
+	}
 	rel := mod.FilesDir + "/" + lang + "/" + at.id
+	kind, _ := mod.InstallFileKind(at.id)
+	if kind == mod.FilePicture && namefold.HostEqual(path.Ext(at.value), ".png") {
+		rel = strings.TrimSuffix(rel, path.Ext(rel)) + ".png"
+	}
 	check := func(data []byte) error {
 		_, err := mod.DraftInstallFile(x.mod.id, rel, data)
 		return err
 	}
 	data, err := x.hostFileBytes(at.value, mod.MaxInstallFileBytes, check, wordErr("editor.files.err.file", at.value))
-	return at.brings([]modDraftFile{{rel, data}}, false, func(*recordAt[string], []string) error { return nil }), err
+	if err != nil {
+		return pageImport{}, err
+	}
+	files := appendInstallDraft(nil, at.s.heldInstallFiles(at.project), rel, data)
+	return at.brings(files, false, func(*recordAt[string], []string) error { return nil }), nil
+}
+
+func appendInstallDraft(files []modDraftFile, held map[string]string, rel string, data []byte) []modDraftFile {
+	files = append(files, modDraftFile{rel, data})
+	if old := held[installFileKey(rel)]; old != "" && !namesFile(old, rel) {
+		files = append(files, modDraftFile{old, nil})
+	}
+	return files
 }
 
 // filesMatch is the install's paths the files page's filter matches and
@@ -209,9 +235,13 @@ func installFileRows() []fieldRow[string] {
 	for _, lang := range mod.InstallLanguages() {
 		rows = append(rows, fieldRow[string]{key: lang, word: "import", help: "install", refusal: "editor.files.err.nofile", show: func(at *recordAt[string]) shown {
 			held := once(&at.fieldAt, "held", func() map[string]string { return at.s.heldInstallFiles(at.project) })
-			f := at.typed("", strings.TrimPrefix(path.Ext(at.id), "."))
+			pick := []string{strings.TrimPrefix(path.Ext(at.id), ".")}
+			if kind, _ := mod.InstallFileKind(at.id); kind == mod.FilePicture {
+				pick = append(pick, "png")
+			}
+			f := at.typed("", pick...)
 			f[0].Label = fmt.Sprintf(at.label(), languageLabel(lang))
-			if name, ok := held[lang+":"+at.id]; ok {
+			if name, ok := held[lang+":"+mod.FoldAddress(at.id)]; ok {
 				f[0].Meaning = fmt.Sprintf(at.x.word("editor.files.replaced"), name)
 			}
 			if lang != mod.CommonFiles && lang != modrt.LanguageFor(at.x.mod.base) {

@@ -59,13 +59,14 @@ func TestInstallFilesTakeTheInstallLanguageOverCommon(t *testing.T) {
 		"files/common/main/text/sites.txt":           "Home\r\n",
 		"files/common/graphics/interface/a.bmp":      "BM",
 		"files/en/main/text/sites.txt":               "East\r\n",
+		"files/en/graphics/interface/a.PNG":          "PNG",
 		"files/ru/main/text/sites.txt":               "Восток\r\n",
 		"files/ru/sfx/ui/click.wav":                  "RIFF",
 		"files/.hidden/x.256":                        "skipped",
 		"files/common/graphics/interface/.notes.txt": "skipped",
 	})
 	for lang, want := range map[string]string{
-		"en":        "common:graphics/interface/a.bmp en:main/text/sites.txt",
+		"en":        "en:graphics/interface/a.bmp en:main/text/sites.txt",
 		"ru":        "common:graphics/interface/a.bmp ru:main/text/sites.txt ru:sfx/ui/click.wav",
 		CommonFiles: "common:graphics/interface/a.bmp common:main/text/sites.txt",
 	} {
@@ -76,6 +77,12 @@ func TestInstallFilesTakeTheInstallLanguageOverCommon(t *testing.T) {
 		if got := addresses(files); got != want {
 			t.Errorf("%s: %s, want %s", lang, got, want)
 		}
+		if lang == "en" && (len(files) == 0 || files[0].File != "files/en/graphics/interface/a.PNG" || files[0].Kind != FilePicture || files[0].Kind.ChangesState()) {
+			t.Errorf("English picture: %+v", files)
+		}
+	}
+	if _, ok := InstallFileKind("graphics/interface/a.PNG"); ok {
+		t.Fatal("an archive PNG was listed as replaceable")
 	}
 	files, _ := ReadInstallFiles("m", dir, "ru")
 	for _, f := range files {
@@ -105,7 +112,7 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 	got, err := OverlayInstallFiles("m", "ru", files, foldedDrafts{
 		"files/common/graphics/interface/a.bmp": []byte("BMnew"),
 		"files/common/graphics/interface/b.bmp": nil,
-		"files/common/graphics/terrain/c.bmp":   []byte("BM"),
+		"files/common/graphics/terrain/c.png":   []byte("PNG"),
 		"files/common/main/text/sites.txt":      []byte("Home\r\n"),
 		"files/en/main/text/sites.txt":          []byte("East\r\n"),
 		"data/terrain.toml":                     []byte("not a file of files/"),
@@ -117,9 +124,10 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 		t.Fatalf("%s, want %s", addresses(got), want)
 	}
 	for rel, want := range map[string]string{
-		"files/common/graphics/terrain/c.png": "no install file of this kind",
-		"files/common/c.bmp":                  "names no archive",
-		"files/xx/graphics/c.bmp":             "not a language folder",
+		"files/common/graphics/terrain/c.jpg":   "no install file of this kind",
+		"files/common/graphics/interface/a.png": "one language folder holds one file per install path",
+		"files/common/c.bmp":                    "names no archive",
+		"files/xx/graphics/c.bmp":               "not a language folder",
 	} {
 		if _, err := OverlayInstallFiles("m", "ru", files, foldedDrafts{rel: []byte("BM")}); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), rel) {
 			t.Errorf("%s: %v, want %q", rel, err, want)
@@ -137,6 +145,7 @@ func TestInstallFilesRefuseWhatTheGameCannotUse(t *testing.T) {
 		{map[string]string{"files/readme.txt": "x"}, `mod "m": files/readme.txt: stands outside a language folder`},
 		{map[string]string{"files/de/main/text/a.txt": "x"}, `mod "m": files/de: "de" is not a language folder: the folders are common, en, ru`},
 		{map[string]string{"files/en/a.txt": "x"}, `mod "m": files/en/a.txt: names no archive`},
+		{map[string]string{"files/en/main/a.png": "PNG", "files/en/main/a.bmp": "BM"}, "one language folder holds one file per install path"},
 		{map[string]string{"files/ru/graphics/units/a.256": "x"}, `mod "m": files/ru/graphics/units/a.256: the game takes no install file of this kind`},
 		{map[string]string{"files/ru/main/text/a.txt": "\xff\xfe"}, `mod "m": files/ru/main/text/a.txt: is not UTF-8 text`},
 	} {

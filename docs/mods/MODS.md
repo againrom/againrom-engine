@@ -30,7 +30,7 @@ mission number. Only the manifest is required.
 | spells | `data/spells.toml`, `assets/spells/*.png`, `assets/spells/*.16a`, `assets/spells/*.256`, `assets/spells/*.wav` | TOML subset; PNG icons, projectile sheets, WAV sounds | held file; row icon, cast, burst and sounds | shared |
 | body sheets | `data/bodies.toml`, `assets/bodies/**/*.png`, `assets/bodies/**/*.256` | TOML subset; PNG or 256-colour unit sheets | held file; row heroes and heroes_l | shared |
 | weapon bodies | `data/wpnbodies.toml`, `data/weapon-bodies.toml` | TOML subset | held file | shared |
-| terrain | `data/terrain.toml` | TOML subset; 8-bit BMP strips | held file; strip group via install path | shared |
+| terrain | `data/terrain.toml` | TOML subset; 8-bit BMP or PNG strips | held file; strip group via install path | shared |
 | globals | `data/globals.toml` | TOML subset | held file | shared; a note per language |
 | documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and entry picture | shared; text keys |
 | dolls | `data/dolls.toml`, `assets/dolls/*.png` | TOML subset; PNG | held file; row picture | shared |
@@ -49,7 +49,7 @@ mission number. Only the manifest is required.
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
 | mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml`, `dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file; in dialogs/, a tavern row's talk | texts per language key |
 | map variable numbers and names | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
-| install pictures | `files/{layer}/**/*.bmp` | BMP | install path | common or en/ru |
+| install pictures | `files/{layer}/**/*.bmp`, `files/{layer}/**/*.png` | BMP or PNG | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
 | install texts | `files/{layer}/**/*.txt` | UTF-8 TXT | install path | common or en/ru |
 | install registries | `files/{layer}/**/map.reg`, `files/{layer}/**/scenario.reg`, `files/{layer}/**/globalmap.reg`, `files/{layer}/**/npc.reg` | REG registry | install path | common or en/ru |
@@ -1903,6 +1903,7 @@ my-mod/
   mod.toml
   files/
     common/graphics/interface/town/townmain.bmp   every install
+    common/main/graphics/famehall/hall.png         every install
     common/sfx/<path of a sound>.wav               every install
     en/main/text/sites.txt                         English installs
     ru/main/text/sites.txt                         Russian installs
@@ -1939,15 +1940,41 @@ mod reader takes a path with such a component (see "Packed mods").
 
 | kind | extension | rule |
 |---|---|---|
-| picture | `.bmp` | the bit depth (8 or 24) and the size of the install's picture at that path |
+| picture | `.bmp`, `.png` | same pixel dimensions as the installed BMP. A BMP must also match its depth (8 or 24 bits) |
 | sound | `.wav` | Mono or stereo 8-bit or 16-bit PCM, or 4-bit Microsoft ADPCM. Conversion to 22,050 Hz stereo 16-bit PCM must produce at least one complete frame and at most 256 MiB. |
 | text | `.txt` | UTF-8; the game writes it into the install's bytes, so one file reads right on English and Russian. A character the install's alphabet has no byte for is refused |
 | registry | `map.reg`, `scenario.reg`, `globalmap.reg`, `npc.reg` | the registry format; `map.reg` only at `world/data/map.reg` (see "Route values"), the other three at `scenario/` (see "Campaign registries") |
 
+Use the installed BMP's name with a `.png` extension. The [picture example](examples/picture)
+replaces `main/graphics/famehall/hall.bmp` with a 640 by 480 pixel PNG. Gold stars
+frame pale parchment. The game draws names and scores in dark colours, so the
+example keeps the centre light. Redraw any words and buttons painted into the
+game's picture.
+The example shows the OK button as a red wax seal. The game converts the PNG
+in memory. It serves a replacement BMP byte for byte.
+
+Keep just one of `x.png` and `x.bmp` in each language folder. Both stand for
+`x.bmp`, so an English PNG wins over a common BMP. The same address decides
+which mod wins. In the editor's **Files** page, find the BMP path and choose
+either format. Confirming a change of format removes the other file in that
+language folder. One Undo restores the previous file.
+
+- For a 24-bit BMP the game draws the PNG over black. Fully transparent
+  pixels become black. They remain clear wherever the game skips black.
+- For a terrain tile strip (`graphics/terrain/tile<G>-<VV>.bmp`), use opaque
+  pixels and at most 256 colours. An indexed PNG keeps its table and indices.
+- For every other 8-bit BMP, including hit masks, the path map and
+  `graphics/terrain/dirt.bmp`, each pixel must be opaque and match a colour
+  in the installed BMP exactly. Reordering the PNG palette is safe. Turn off
+  smoothing to avoid new edge colours. If a colour occurs several times in
+  the BMP table, the game picks the index used in the installed picture.
+  If it uses none, the first entry wins. If it uses several, the game refuses
+  the ambiguous pixel. Pixel errors give the coordinates and colour.
+
 Each file is at most 16 MiB. `againrom -check` and the launch refuse, naming
 the mod and the file: a file outside a language folder, a folder that is not
 a language, a file directly under a language folder, another extension, a
-path the install does not hold, a picture of another depth or size, a sound
+path the install does not hold, a BMP of another depth, a picture of another size, a sound
 the game cannot decode, a text that is not UTF-8 or holds a character the
 install cannot write. On success `-check` prints
 `againrom: install files=<count> state-free=<mods> (<the rule>)`.
@@ -2129,8 +2156,9 @@ name = "Ice"
 | `name` | required, 1 to 32 bytes; the map editor's terrain list shows it |
 | `minimap` | optional `#rrggbb`; without it the minimap uses the kind's colour |
 
-A strip is an 8-bit BMP with its own colour table, which the game draws
-with; it is 32 px wide and 1 to 14 cells of 32 px tall. Cell f from the top
+A strip can be an 8-bit BMP with its own colour table or an opaque PNG
+with at most 256 colours. For PNG change the extension in the paths above
+to `.png`. Each strip is 32 px wide and 1 to 14 cells of 32 px tall. Cell f from the top
 is frame f of that column, and a cell's tile word names its frame. A strip
 that replaces one of the install's groups 0 to 12 keeps the rule of "Install
 files" instead.

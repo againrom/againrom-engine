@@ -342,7 +342,7 @@ var dataKinds = []DataKind{
 	// The terrain rows apply before the missions: a mission's map check reads
 	// the land kinds of the mod groups its map uses.
 	{
-		Format: "TOML subset; 8-bit BMP strips", Language: "shared", Found: "held file; strip group via install path", State: true,
+		Format: "TOML subset; 8-bit BMP or PNG strips", Language: "shared", Found: "held file; strip group via install path", State: true,
 
 		Name: "terrain", Files: []string{TerrainFile}, Key: "`group`",
 		Class: ConfigurationData, Layer: LayerOwn,
@@ -502,7 +502,7 @@ var dataKinds = []DataKind{
 	{Name: missionPagesKind, Paths: append(slices.Clone(missionPagePaths), "<N>.text/*.txt", "<N>.text/{lang}/*.txt"), Format: "UTF-8 TXT", Language: "shared or " + treeLanguages("/"), Found: "beside map; row texts as lower layer"},
 	{Name: dialoguesKind, Paths: append(slices.Clone(missionDialoguePaths), ModDialogs+"/*.toml"), Format: "TOML subset", Language: "texts per language key", Found: "beside an .almx map; a message action's label names the file; in " + ModDialogs + "/, a tavern row's talk"},
 	{Name: mapLabelsKind, Paths: mapLabelPaths, Format: "JSON", Language: "shared", Found: "beside map; editor only"},
-	{Name: "install pictures", Paths: []string{"files/{layer}/**/*.bmp"}, Format: "BMP", Language: CommonFiles + " or " + treeLanguages("/"), Found: "install path", install: FilePicture, Draft: installDrafts},
+	{Name: "install pictures", Paths: []string{"files/{layer}/**/*.bmp", "files/{layer}/**/*.png"}, Format: "BMP or PNG", Language: CommonFiles + " or " + treeLanguages("/"), Found: "install path", install: FilePicture, Draft: installDrafts},
 	{Name: "install sounds", Paths: []string{"files/{layer}/**/*.wav"}, Format: "PCM or Microsoft ADPCM WAV", Language: CommonFiles + " or " + treeLanguages("/"), Found: "install path", install: FileSound, Draft: installDrafts},
 	{Name: "install texts", Paths: []string{"files/{layer}/**/*.txt"}, Format: "UTF-8 TXT", Language: CommonFiles + " or " + treeLanguages("/"), Found: "install path", install: FileText, Draft: installDrafts},
 	{Name: "install registries", Paths: []string{"files/{layer}/**/map.reg", "files/{layer}/**/scenario.reg", "files/{layer}/**/globalmap.reg", "files/{layer}/**/npc.reg"}, Format: "REG registry", Language: CommonFiles + " or " + treeLanguages("/"), Found: "install path", install: FileRegistry, Draft: installDrafts},

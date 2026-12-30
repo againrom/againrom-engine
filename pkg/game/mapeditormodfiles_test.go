@@ -45,7 +45,7 @@ func filesPage(t *testing.T, enabled *[]string) (*mapInspectionEdits, string) {
 func filesInstall(t *testing.T, x *MapInspector, enabled *[]string) string {
 	t.Helper()
 	root := x.archives.Root
-	writeFileAll(t, filepath.Join(root, GraphicsArchive), synth.Archive([]synth.File{{Path: "pic/a.bmp", Data: filesBMP(4, 3)}}))
+	writeFileAll(t, filepath.Join(root, GraphicsArchive), synth.Archive([]synth.File{{Path: "pic/a.bmp", Data: filesBMP(4, 3)}, {Path: "pic/native.png", Data: assetPNG(t, 4, 3, color.RGBA{})}}))
 	writeFileAll(t, filepath.Join(root, SfxArchive), synth.Archive([]synth.File{{Path: "x.wav", Data: modToneWAV()}}))
 	containers, err := vfs.Open([]string{filepath.Join(root, ScenarioArchive), filepath.Join(root, MainArchive), filepath.Join(root, GraphicsArchive)}, nil)
 	if err != nil {
@@ -96,10 +96,17 @@ func importFile(s *mapInspectionEdits, lang, address string, data []byte, t *tes
 // each rule in that rule's words, leaving the project as it was.
 func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	enabled := []string{}
-	s, _ := filesPage(t, &enabled)
+	s, dir := filesPage(t, &enabled)
+	if _, ok := filesField(s, importKey("common", "graphics/pic/native.png")); ok {
+		t.Fatal("listed an archive PNG")
+	}
 	for _, c := range [][2]string{{"common", filesPicture}, {"en", filesText}, {"ru", filesSound}} {
 		f, ok := filesField(s, importKey(c[0], c[1]))
-		if !ok || f.Group != c[1] || len(f.Pick) != 1 {
+		pick := []string{strings.TrimPrefix(filepath.Ext(c[1]), ".")}
+		if c[1] == filesPicture {
+			pick = append(pick, "png")
+		}
+		if !ok || f.Group != c[1] || !slices.Equal(f.Pick, pick) {
 			t.Fatalf("field %s: %+v %v", importKey(c[0], c[1]), f, ok)
 		}
 	}
@@ -130,7 +137,8 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 		{"alphabet", "en", filesText, []byte("日本"), "the install's alphabet has no"},
 		{"utf-8", "en", filesText, []byte{0xff, 0xfe}, "is not UTF-8 text"},
 		{"absent path", "common", "graphics/pic/none.bmp", filesBMP(4, 3), "the install holds no file graphics/pic/none.bmp"},
-		{"kind", "common", "graphics/pic/a.png", []byte("png"), "the game takes no install file of this kind"},
+		{"kind", "common", "graphics/pic/a.jpg", []byte("bad"), "the game takes no install file of this kind"},
+		{"native PNG", "common", "graphics/pic/native.png", []byte("png"), "the files page has no field"},
 		{"folder", "xx", filesPicture, filesBMP(4, 3), "the files page has no field " + importKey("xx", filesPicture)},
 	} {
 		err := importFile(s, c.lang, c.address, c.data, t)
@@ -156,6 +164,70 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	var ask *ui.WorkspaceConfirmation
 	if err := importFile(s, "common", filesPicture, filesBMP(4, 3), t); !errors.As(err, &ask) {
 		t.Fatalf("a second import of the path: %v, want the replace question", err)
+	}
+	if err := importFile(s, "ru", filesPicture, filesBMP(4, 3), t); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	const bmpName, pngName = "files/common/" + filesPicture, "files/common/graphics/pic/a.png"
+	key := importKey("common", filesPicture)
+	source, data := assetFile(t, "panel.PNG", assetPNG(t, 4, 3, color.RGBA{R: 125, A: 255}))
+	swap := func(host, from, to string) {
+		t.Helper()
+		steps := len(s.undoWorkspace)
+		if _, err := s.SetWorkspaceField(ui.ModFilesScope, key, host); !errors.As(err, &ask) || !strings.Contains(ask.Message, from) {
+			t.Fatalf("replace %s: %v", from, err)
+		}
+		if _, err := s.SetWorkspaceField(ui.ModFilesScope, modAssetReplaceKey, "confirmed"); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.undoWorkspace) != steps+1 {
+			t.Fatal("changing the format must take one step")
+		}
+		if f, _ := filesField(s, key); !strings.Contains(f.Meaning, to) {
+			t.Fatalf("replacement says %q", f.Meaning)
+		}
+		if _, ok := filesField(s, dropKey(from)); ok {
+			t.Fatalf("still holds %s", from)
+		}
+	}
+	swap(source, bmpName, pngName)
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	saved := tree(t, dir)
+	if saved["files/ru/"+filesPicture] != string(filesBMP(4, 3)) {
+		t.Fatal("changing the common format touched the Russian file")
+	}
+	if _, ok := saved[bmpName]; ok || saved[pngName] != string(data) {
+		t.Fatal("expected only the original PNG on disk")
+	}
+	if _, err := s.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := filesField(s, key); !strings.Contains(f.Meaning, bmpName) {
+		t.Fatalf("undo: %q", f.Meaning)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	saved = tree(t, dir)
+	if _, ok := saved[pngName]; ok || saved[bmpName] != string(filesBMP(4, 3)) {
+		t.Fatal("expected only the BMP on disk after undo")
+	}
+	if _, err := s.Redo(); err != nil {
+		t.Fatal(err)
+	}
+	bitmap, _ := assetFile(t, "panel.bmp", filesBMP(4, 3))
+	swap(bitmap, pngName, bmpName)
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	saved = tree(t, dir)
+	if _, ok := saved[pngName]; ok || saved[bmpName] != string(filesBMP(4, 3)) {
+		t.Fatal("expected only the BMP on disk")
 	}
 }
 

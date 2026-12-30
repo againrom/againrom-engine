@@ -135,6 +135,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The mod check warns when a job appears only at stages when the party cannot visit that inn.
 - [BASE] The town check now rejects repeated actor names in a scene and school columns set to start moving outside the transition animation.
 - [BASE] A mod can ask about any item by name (price, weight, damage, who can wear it), list item rows, quality tiers and materials, and open a smithy in a town; the example is forge.
+- [BASE] A mod may replace a picture of the game by a PNG of the same size at the same path, also through the map editor's Files page; the example is picture.
 
 ## 0.183.0
 

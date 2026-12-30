@@ -516,10 +516,15 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 	if trial.project0() != nil && sameSaveName(last.source, s.source) {
 		var saved editorWorkspaceState
 		decodeWorkspace(s.savedWorkspace, &saved)
-		if !sameTexts(trial.workspace, &saved) {
+		removed := trial.project0().removedImports(saved.Project)
+		textsChanged := !sameTexts(trial.workspace, &saved)
+		if len(removed) != 0 || textsChanged {
 			last.workspace = cloneWorkspace(last.workspace)
 			trial.workspace = last.workspace
-			trial.takeBackPages(last.workspace.Project, &saved)
+			maps.Copy(last.workspace.Project.Files, removed)
+			if textsChanged {
+				trial.takeBackPages(last.workspace.Project, &saved)
+			}
 		}
 	}
 	oldMod := s.inspector.mod

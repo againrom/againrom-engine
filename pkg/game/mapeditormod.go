@@ -235,6 +235,20 @@ func (s *mapInspectionEdits) fileMissionFixed(w *editorWorkspaceState) error {
 	return nil
 }
 
+// removedImports hides files the last save wrote but the project no longer holds.
+func (d *editorModDocument) removedImports(saved *editorModDocument) map[string][]byte {
+	if saved == nil {
+		return nil
+	}
+	removed := map[string][]byte{}
+	for name := range saved.Files {
+		if _, ok := d.Files[name]; !ok && importedModFile(name) {
+			removed[name] = nil
+		}
+	}
+	return removed
+}
+
 // retainedPackageFiles is the project's files and rows as the save of map b
 // writes them, the selected row, and the move into the tree that save makes.
 // With left given, a row file whose rows do not write is left as the disk
@@ -260,14 +274,8 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 				}
 			}
 		}
-		// An imported file the last save wrote and an undo since took out
-		// of the project leaves the folder with this save.
-		for name := range saved.Project.Files {
-			if _, ok := d.Files[name]; !ok && importedModFile(name) {
-				d.Files[name] = nil
-			}
-		}
 	}
+	maps.Copy(d.Files, d.removedImports(saved.Project))
 	s.takeBackPages(d, &saved)
 	s.unfoldProjectTexts(d, b)
 	finish := func(m mod.Mission, layout mod.LayoutChange) (map[string][]byte, []mod.Mission, mod.Mission, mod.LayoutChange, error) {

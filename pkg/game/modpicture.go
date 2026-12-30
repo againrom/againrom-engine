@@ -12,6 +12,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
+	"againrom/pkg/formats/pal"
 	"againrom/pkg/mod"
 	terrain "againrom/pkg/render/terrain"
 )
@@ -49,6 +50,7 @@ const (
 type modPictureRule struct {
 	format   modPictureFormat
 	bmpBits  int // the bits per pixel a BMP is read at; 0 reads the depth its own header states
+	indices  *image.Paletted
 	size     modPictureSize
 	w, h     int
 	cells    int
@@ -113,6 +115,9 @@ func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
 		if err := rule.checkSize(img.Bounds().Size(), img); err != nil {
 			return nil, err
 		}
+	}
+	if rule.bmpBits == bmp.IndexedBitsPerPixel {
+		return indexedModPicture(img, rule.indices)
 	}
 	if rule.backing == backingBlack {
 		out := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
@@ -279,10 +284,99 @@ func dollPictureRule() modPictureRule {
 		notPNG: wordRef("editor.speaker.err.notpng"), sizeWord: wordRef("editor.doll.err.size")}
 }
 
-// replacementPictureRule is a BMP that stands in for the installed picture
-// installed: read at the depth the installed one has, of the size it has.
-func replacementPictureRule(installed image.Image, bits int) modPictureRule {
+var stripPictureRule = modPictureRule{bmpBits: bmp.IndexedBitsPerPixel, size: sizeMax,
+	w: terrain.CellSize, h: terrain.CellSize * terrain.MaxStripFrames}
+
+func replacementPictureRule(installed image.Image, bits int, address string) modPictureRule {
 	size := installed.Bounds().Size()
-	return modPictureRule{format: pictureBMP, bmpBits: bits, size: sizeExact, w: size.X, h: size.Y,
+	r := modPictureRule{bmpBits: bits, size: sizeExact, w: size.X, h: size.Y,
 		sizeText: "the picture is %[1]dx%[2]d; the install's is %[3]dx%[4]d, the size the game draws it at"}
+	if bits == bmp.BitsPerPixel {
+		r.backing = backingBlack
+	} else if !terrain.IsTileStrip(mod.FoldAddress(address)) {
+		r.indices = installed.(*image.Paletted)
+	}
+	return r
+}
+
+func (r modPictureRule) installBytes(f mod.InstallFile) ([]byte, error) {
+	if mod.InstallAddress(f.File) == f.File {
+		if r.size == sizeExact {
+			r.format = pictureBMP
+			return f.Bytes, r.takes(f.Bytes)
+		}
+		return f.Bytes, nil
+	}
+	img, err := decodeModPicture(f.Bytes, r)
+	if err != nil {
+		return nil, err
+	}
+	return bmp.Encode(img)
+}
+
+// Only tile strips carry their own colours. Elsewhere the reader uses indices.
+func indexedModPicture(img image.Image, installed *image.Paletted) (*image.Paletted, error) {
+	byColour := make(map[color.NRGBA64]int)
+	var table color.Palette
+	if installed != nil {
+		table = installed.Palette
+		var used [pal.EntryCount]bool
+		for _, k := range installed.Pix {
+			used[k] = true
+		}
+		for i, entry := range table {
+			c := color.NRGBA64Model.Convert(entry).(color.NRGBA64)
+			old, seen := byColour[c]
+			switch {
+			case !seen:
+				byColour[c] = i
+			case used[i] && (old < 0 || used[old]):
+				byColour[c] = -1
+			case used[i]:
+				byColour[c] = i
+			}
+		}
+	}
+	src, indexed := img.(*image.Paletted)
+	keep := installed == nil && indexed
+	out := src
+	if !keep {
+		out = image.NewPaletted(img.Bounds(), table)
+	}
+	r := img.Bounds()
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			pixel := img.At(x, y)
+			c := color.NRGBA64Model.Convert(pixel).(color.NRGBA64)
+			bad := func(reason string) (*image.Paletted, error) {
+				if c.R%257 != 0 || c.G%257 != 0 || c.B%257 != 0 || c.A%257 != 0 {
+					return nil, fmt.Errorf("pixel (%d,%d) colour #%04x%04x%04x%04x %s", x, y, c.R, c.G, c.B, c.A, reason)
+				}
+				v := color.NRGBAModel.Convert(pixel).(color.NRGBA)
+				return nil, fmt.Errorf("pixel (%d,%d) colour #%02x%02x%02x%02x %s", x, y, v.R, v.G, v.B, v.A, reason)
+			}
+			if c.A != 0xffff {
+				return bad("must be opaque")
+			}
+			if keep {
+				continue
+			}
+			i, found := byColour[c]
+			switch {
+			case !found && installed != nil:
+				return bad("is missing from the install's colour table")
+			case !found:
+				i = len(out.Palette)
+				if i == pal.EntryCount {
+					return nil, fmt.Errorf("a terrain strip takes at most %d colours", pal.EntryCount)
+				}
+				byColour[c] = i
+				out.Palette = append(out.Palette, c)
+			case i < 0:
+				return bad("is ambiguous: the install uses several indices for it")
+			}
+			out.SetColorIndex(x, y, uint8(i))
+		}
+	}
+	return out, nil
 }

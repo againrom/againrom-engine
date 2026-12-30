@@ -340,8 +340,21 @@ func TestTerrainPageModSavesPublishesAndPlays(t *testing.T) {
 	// A comment written by hand stays through the page's next edit and save.
 	rows := filepath.Join(dir, filepath.FromSlash(mod.TerrainFile))
 	writeFileAll(t, rows, append([]byte("# made on the page\n"), saved[mod.TerrainFile]...))
+	old := modStripFile(13, 0)
+	panel, err := bmp.DecodePaletted([]byte(saved[old]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := strings.TrimSuffix(old, ".bmp") + ".png"
+	writeFileAll(t, filepath.Join(dir, filepath.FromSlash(rel)), encodePNG(t, panel))
+	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(old))); err != nil {
+		t.Fatal(err)
+	}
 	s = openInW(t, s, dir)
 	setTerrain(t, s, "13.name", "Ice")
+	if !groupBrush(s, 13) {
+		t.Fatal("the brush lost a group with a PNG strip")
+	}
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
@@ -400,6 +413,13 @@ func TestTerrainPageModSavesPublishesAndPlays(t *testing.T) {
 	}
 	for range 10 {
 		f.live.tick()
+	}
+	setTerrain(t, s, "13.remove", "")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tree(t, dir)[rel]; ok {
+		t.Fatal("the removed group left a PNG strip")
 	}
 }
 

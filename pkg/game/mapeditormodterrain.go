@@ -169,9 +169,10 @@ var terrainRows = pageRows{files: heldFiles(mod.TerrainFile),
 						return wordErr("editor.terrain.err.painted", at.r.Name, strings.Join(painted, ", "))
 					}
 					err := removeRecord(at)
+					held := at.s.heldInstallFiles(at.project)
 					for b := range 4 {
-						if err == nil {
-							err = at.k.drop(modStripFile(g, b))
+						if name := held[installFileKey(modStripFile(g, b))]; name != "" && err == nil {
+							err = at.k.drop(name)
 						}
 					}
 					return err
@@ -337,11 +338,12 @@ func addGround(at *pageAt) (pageImport, error) {
 		return pageImport{}, unread(err)
 	}
 	var files []modDraftFile
+	held := at.s.heldInstallFiles(at.project)
 	for b, data := range strips {
 		if !mod.HeldDraft(modStripFile(g, b)) {
 			return pageImport{}, wordErr("editor.err.nokind.held", modStripFile(g, b))
 		}
-		files = append(files, modDraftFile{modStripFile(g, b), data})
+		files = appendInstallDraft(files, held, modStripFile(g, b), data)
 	}
 	slices.SortFunc(files, func(a, b modDraftFile) int { return strings.Compare(a.rel, b.rel) })
 	row := mod.TerrainGroup{Group: g, Class: 1, Name: groundName(file), Minimap: averageColour(pic), HasMinimap: true}
