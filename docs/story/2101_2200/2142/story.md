@@ -69,5 +69,4 @@ Release tests at the release: `TestReleaseTownEquipAfterAReturnSavesAsSAV`,
 ## Open debt
 
 - Across two items, rebuilt live speed may differ from the modifier block. Slots do not record wear order.
-- Research on price and kill worth waits for HERO-216 and HERO-268 to be reconciled.
 - Negative teaching lookups and simultaneous armour swaps need witnesses listed in the review's PLACES.md.

@@ -1075,7 +1075,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spaw
 			mana:     mana, manaMax: manaMax,
 			healthPeriod: reg.HealthRegenPeriod, manaPeriod: reg.ManaRegenPeriod,
 			// Template load runs Human vt+0x54 / +0x5c, storing 1% of the five
-			// class-skill experience counters into +0x1c (HERO-216, R2-ENGINE-2258).
+			// class-skill experience counters into +0x1c (HERO-453, R2-ENGINE-2258).
 			xpValue: sim.HumanExperienceValue(skillXP), reaction: der.Reaction, mind: der.Mind, spirit: der.Spirit,
 			gainsXP: sim.InPersistBand(typeID),
 			// THE SERVER TYPE ID A PERSON'S ARM WRITES. It is the field the mission

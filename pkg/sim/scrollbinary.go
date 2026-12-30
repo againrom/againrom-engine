@@ -111,7 +111,8 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 		id, _, ok = spellOf(item)
 		found := false
 		for _, rule := range spells {
-			if rule.ID == id && spellApplicable(rule) && (!c.AtCell || rule.scrollAtCell()) {
+			// At a cell too: the unit it was read at left (aimAtLastCell).
+			if rule.ID == id && spellApplicable(rule) {
 				found = true
 				break
 			}

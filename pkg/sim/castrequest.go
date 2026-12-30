@@ -130,6 +130,9 @@ type castAim struct {
 	// installed drops the tests of range and sight: the step that installed
 	// the cast has passed them (AI-489, MAGIC-340, R2-ENGINE-926).
 	installed bool
+	// standing marks a cast in force asked again. At a cell its spell may be
+	// one for a unit: the unit left with his player (aimAtLastCell).
+	standing bool
 }
 
 // castRequest is one issue of a cast. caster is the caster's entity index;
@@ -151,7 +154,7 @@ func (r castRequest) row() castBusyRow { return castBusyRows[r.issuer] }
 // retainedRequest is a retained book record asked again.
 func retainedRequest(ci int, c bookCast) castRequest {
 	return castRequest{issuer: castRetained, caster: ci, spell: uint32(c.Spell),
-		aim: castAim{target: c.Target, x: c.X, y: c.Y, atCell: c.AtCell}, paid: c.Paid}
+		aim: castAim{target: c.Target, x: c.X, y: c.Y, atCell: c.AtCell, standing: true}, paid: c.Paid}
 }
 
 // castOwned reports that a cast already owning the caster keeps it against
@@ -226,7 +229,7 @@ func (w *World) castBeginRefusal(ci int, spell uint32, aim castAim, retained boo
 func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
 	caster := w.entities[ci]
 	skipRange = skipRange || aim.installed
-	rule, power, refusal := w.bookCastRow(caster, spell, aim.atCell)
+	rule, power, refusal := w.bookCastRow(caster, spell, aim)
 	if refusal != "" {
 		return refusal
 	}
@@ -271,9 +274,8 @@ func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficie
 }
 
 // bookCastRow is the row a book cast of spell runs and its power, or why this
-// caster has none for a cast at a unit or, with atCell, at a cell. Admission
-// and both releases ask it.
-func (w *World) bookCastRow(caster Entity, spell uint32, atCell bool) (rule SpellRule, power int32, refusal string) {
+// caster has none for a cast at aim. Admission and both releases ask it.
+func (w *World) bookCastRow(caster Entity, spell uint32, aim castAim) (rule SpellRule, power int32, refusal string) {
 	if !caster.Alive() {
 		return rule, 0, "caster not alive"
 	}
@@ -287,13 +289,12 @@ func (w *World) bookCastRow(caster Entity, spell uint32, atCell bool) (rule Spel
 	if !ok {
 		return rule, 0, "spell row absent"
 	}
-	arm := spellArmOf(rule.arm())
 	switch {
-	case atCell && !rule.Area && !arm.pointTarget && !arm.controlSpirit:
+	case aim.atCell && !castsAtCell(rule) && !(aim.standing && w.castsWhereLeft()):
 		return rule, 0, "spell does not target a cell"
 	case !spellApplicable(rule):
 		return rule, 0, "spell has no applicable arm"
-	case !atCell && !castsAtActor(rule):
+	case !aim.atCell && !castsAtActor(rule):
 		return rule, 0, "spell does not target a unit"
 	}
 	var level int32
@@ -364,11 +365,9 @@ func (w *World) castHolds(i int, why castWait) bool {
 // wind-up record still stands, or its decoded recovery interval has not run
 // out. It is the narrow half of the story's action guard.
 //
-// TWO PREDICATES AND NOT ONE. actorActionBusy (spell.go) asks "may a spell
-// begin", and answers no for a loaded attack cycle as well; this one asks "does
-// a spell already own the actor", and is what the AI's own retarget consults.
-// The player's attack order does not (attachAttack). Collapsing the two is what
-// made a fighting unit refuse a retarget click. A loaded attack blocks ordinary
+// actorActionBusy answers no for a loaded attack cycle as well; this one is
+// what the AI's own retarget consults, and the player's attack order does not
+// (attachAttack). A loaded attack blocks ordinary
 // spell admission; a valid manual book command stores pending operands until
 // physical progress ends (AI-356).
 //
@@ -381,23 +380,13 @@ func (w *World) actorCastBusy(i int) bool { return w.orderStateAt(i).castBusy() 
 // actorActionBusy is the CAST admission guard: it answers "may a new spell
 // begin on this actor now", and nothing else. A spell may not begin while a
 // physical or weapon attack cycle is loaded, and may not begin while a book
-// cast owns the actor. That is the non-overlap the contract asks for between a
-// armed autocast, idle Heal, AI cast, weapon-spell attack and physical attack.
+// cast owns the actor.
 // Manual book commands validate their target, then cancel the old action
 // before reaching this ordinary admission path (DIV-1015).
 //
-// IT IS NOT A MOVEMENT GUARD AND IT IS NOT AN ATTACK-ORDER GUARD. A movement
-// order ends whatever fight the unit was in and is never refused; an attack
-// order competes with another attack order under orderAttack's own rule,
-// which resets the cycle on a different victim. Applying this predicate to
-// either of those made a fighting or approaching unit ignore a right-click,
-// which neither contract.md nor spec.md sanctions.
-//
-// The approach half is deliberately absent too. HasAttackTarget with a
-// destination is a walk, not an interval: non-overlap between the attack cycle
-// and a cast is already total, because the attack advance and the mover both
-// stand down for an actor that carries a cast (step.go), and this predicate
-// refuses a cast for an actor whose cycle is loaded.
+// Movement and attack orders never ask it: they end or replace the fight the
+// unit was in. An approach does not count either, as a walk is no interval; the
+// attack advance and the mover stand down for a cast by themselves (step.go).
 func (w *World) actorActionBusy(i int) bool {
 	if w.motionActive(w.entities[i].ID) {
 		return true

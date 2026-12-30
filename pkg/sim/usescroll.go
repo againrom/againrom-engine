@@ -684,6 +684,8 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 			}
 		} else if rule.Area {
 			applied = w.layArea(areaAim{}, rule, uint16(power), a.ID, true, a.X, a.Y, c.X, c.Y, obs)
+		} else {
+			applied = rule.Delivery == 2 && !arm.prismatic // a missile at a unit that left
 		}
 		if applied {
 			w.markSpellEffect(ci, rule.ID)

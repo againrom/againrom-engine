@@ -62,7 +62,7 @@ type KeptActor struct {
 	// HealthMax holds none, and both are derived.
 	HealthMax, ManaMax int32
 	// KillValue is a Human's +0x1c, what a kill of him pays by; only an item
-	// use or his constructor computes it (HERO-216, R2-ENGINE-4957).
+	// use or his constructor computes it (HERO-453, R2-ENGINE-4957).
 	KillValue     int32
 	KillValueHeld bool
 	// HandedOver is the second game's mark of a unit a script or the Inn

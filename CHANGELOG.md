@@ -87,6 +87,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Long walks over the largest maps no longer fill the memory with map pictures.
 - [BASE] A long stay on a large map no longer fills memory with pictures of the map at every hour of the day.
 - [BASE] Saving the game in a large mission takes less time, most of all in the second game.
+- [ROM1] In a network game, a spell you cast at a unit whose player leaves is now cast at the spot where the unit stood. Your mage used to stop and drop the spell.
 
 ### For map makers and modders
 

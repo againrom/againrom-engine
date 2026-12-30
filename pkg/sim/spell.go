@@ -669,6 +669,12 @@ func castsAtActor(rule SpellRule) bool {
 	return rule.Area || rule.TargetsUnit || spellArmOf(rule.arm()).atActor
 }
 
+// castsAtCell reports a row a book cast aims at a cell.
+func castsAtCell(rule SpellRule) bool {
+	arm := spellArmOf(rule.arm())
+	return rule.Area || arm.pointTarget || arm.controlSpirit
+}
+
 // SpellMayTargetCaster reports a row a commanded book cast may name its own
 // caster as victim: the row lands on an actor and is not a damage row without
 // the self-cast flag. The cast admission refuses the rest by the same terms.
@@ -1080,7 +1086,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	caster := &w.entities[ci]
 	casterID := caster.ID
 	castFromX, castFromY := caster.X, caster.Y
-	rule, power, refusal := w.bookCastRow(*caster, spellID, false)
+	rule, power, refusal := w.bookCastRow(*caster, spellID, castAim{})
 	if refusal != "" {
 		return false
 	}
@@ -1195,7 +1201,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	caster := &w.entities[ci]
 	casterID := caster.ID
 	castFromX, castFromY := caster.X, caster.Y
-	rule, power, refusal := w.bookCastRow(*caster, spellID, true)
+	rule, power, refusal := w.bookCastRow(*caster, spellID, castAim{atCell: true, standing: true})
 	if refusal != "" {
 		return false
 	}
@@ -1207,12 +1213,24 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		return false
 	}
 	// The cell form pays the one cast award the unit form does (DIV-238).
-	w.awardBookCast(ci, rule.ID)
+	if rule.Area || !arm.prismatic {
+		w.awardBookCast(ci, rule.ID)
+	}
 	if w.rules.Listens(rules.Experience) {
 		ci = indexOfEntity(w.entities, casterID)
 		if ci < 0 {
 			return false
 		}
+	}
+	if !castsAtCell(rule) {
+		// The unit left: his missile still flies to the cell (AI-1896).
+		if rule.Delivery != 2 || arm.prismatic {
+			return false
+		}
+		w.refreshAppliedBook(ci, spellID)
+		obs.recordAt(w, ci, rule, x, y)
+		w.markBookCaster(ci, rule)
+		return true
 	}
 	if arm.controlSpirit {
 		refusal = w.controlSpiritCellRefusal(ci, x, y)
@@ -2043,12 +2061,6 @@ func (w *World) BookSpellRefusal(casterID, victim EntityID, spellID uint32) stri
 // BookSpellCellRefusal is BookSpellRefusal for the CELL form: why a cast of
 // spellID at (x, y) would be refused, or "" when beginBookCast will accept
 // it. No roll, queue or field is changed.
-//
-// IT IS A SECOND ENTRY POINT AND NOT A WIDENED FIRST ONE, because the two forms
-// take different arguments and answer about different admissions: the unit form
-// asks about a victim, the cell form about a cell with no victim at all. A
-// single signature would have to accept a meaningless victim for half its
-// callers.
 func (w *World) BookSpellCellRefusal(casterID EntityID, x, y int32, spellID uint32) string {
 	ci := indexOfEntity(w.entities, casterID)
 	if ci < 0 {
@@ -2394,10 +2406,8 @@ func (w *World) approachRefusal(ci int, c bookCast) string {
 // cast on an entity already marked REPLACES the mark rather than extending
 // it, so the mark always names the most recent spell to touch it.
 //
-// THE ID IS NARROWED TO A BYTE. The id space is 1..28 (MAGIC-SPELL-001), and a
-// table row whose id does not fit a byte marks with 0 — "no spell" — rather
-// than with some other row's number, which is what a truncation would have
-// done.
+// The id space is 1..28 (MAGIC-SPELL-001); an id past a byte marks as 0, no
+// spell.
 func (w *World) markSpellEffect(i int, id uint16) {
 	e := &w.entities[i]
 	e.SpellFX = spellFXLife

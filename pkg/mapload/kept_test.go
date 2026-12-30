@@ -34,7 +34,7 @@ func TestAKeptMemberStartsWithItsCarriedActionRunEnd(t *testing.T) {
 
 // A kept member starts with the maxima, the kill value and the hand-over mark
 // he holds; a change that derives him ends the maxima and nothing else
-// (UNIT-351, HERO-216, R2-ENGINE-6289).
+// (UNIT-351, HERO-453, R2-ENGINE-6289).
 func TestAKeptMemberHoldsHisNumbersUntilADerive(t *testing.T) {
 	t.Parallel()
 

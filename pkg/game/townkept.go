@@ -40,7 +40,7 @@ func townBuiltActor() *mapload.KeptActor {
 }
 
 // holdKillValue makes m hold value, the kill value he had before a lesson
-// changed his experience: no lesson computes it (HERO-216, R2-ENGINE-4957). A
+// changed his experience: no lesson computes it (HERO-453, R2-ENGINE-4957). A
 // member the town built has his constructor's until then.
 func holdKillValue(m *mapload.PartyMember, value int32) {
 	k := m.Kept.Clone()

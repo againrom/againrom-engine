@@ -71,6 +71,60 @@ func leaveContracts(w *World, x *unitLeave) {
 	})
 }
 
+// castsWhereLeft reports a World whose casts go on where the unit of a player
+// who left stood: the first game's network session.
+func (w *World) castsWhereLeft() bool { return w.networkSession && !w.game.blow.sparesOffMap }
+
+// aimAtLastCell turns each cast at a unit about to go with his player into one
+// cast at his cell (AI-1896). A spell for a unit then strikes nothing. A
+// computer's cast that has not begun ends (DIV-3682).
+func aimAtLastCell(w *World, x *unitLeave) {
+	if !w.castsWhereLeft() {
+		return
+	}
+	cx, cy := w.unitAimCell(&w.entities[x.i])
+	for k := range w.bookCasts {
+		c := &w.bookCasts[k]
+		ci, f := indexOfEntity(w.entities, c.Caster), c.flight()
+		if ci < 0 || w.entities[ci].Owner == x.player {
+			continue
+		}
+		if c.Phase == bookCharging && !f.AtCell && f.Target == x.id {
+			f = OrderCast(0, cx, cy, f.Spell, true)
+			if c.HoldsFlight && (c.AtCell || c.Target != x.id) {
+				c.Flight = f // the order is at another aim
+				continue
+			}
+			c.Target, c.X, c.Y, c.Spell, c.AtCell = 0, cx, cy, f.Spell, true
+			c.Retained, c.Repeats = false, false
+			c.installFlight()
+			continue
+		}
+		waits := c.Phase == bookApproach || c.Phase == bookRefused || c.Phase == bookPending
+		if !waits || c.AtCell || c.Target != x.id || c.Repeats || !w.walkingCast(ci, *c) {
+			continue
+		}
+		c.Target, c.X, c.Y, c.AtCell = 0, cx, cy, true
+		if c.Phase == bookApproach && w.entities[ci].HasTarget {
+			w.clearOrder(ci)
+			w.walkCastApproach(ci, *c)
+		}
+	}
+	for k := range w.scrollCasts {
+		c := &w.scrollCasts[k]
+		ci := indexOfEntity(w.entities, c.Caster)
+		if !c.AtCell && c.Target == x.id && !c.FanPrepared && ci >= 0 && w.walksToCast(w.entities[ci]) {
+			c.Target, c.X, c.Y, c.AtCell = 0, cx, cy, true
+		}
+	}
+	for i := range w.entities {
+		e := &w.entities[i]
+		if p := e.PendingOrder; p.Kind == PendingActorCast && p.Target == x.id && !w.computerControlledUnit(*e) {
+			e.PendingOrder.Kind, e.PendingOrder.Target, e.PendingOrder.X, e.PendingOrder.Y = PendingCellCast, 0, cx, cy
+		}
+	}
+}
+
 func leavePlayerActor(w *World, x *unitLeave) {
 	w.takeOffMap(x.i)
 	e := &w.entities[x.i]

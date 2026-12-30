@@ -28,7 +28,7 @@ func HumanExperienceValue(xp [skillSlots]int32) int32 {
 	return intmath.Clamp32(total / 100)
 }
 
-// ExperienceValue returns the stored victim valuation (HERO-216, R2-ENGINE-2258).
+// ExperienceValue returns the stored victim valuation (HERO-453, R2-ENGINE-2258).
 func (e Entity) ExperienceValue() int32 {
 	return e.XPValue
 }

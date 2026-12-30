@@ -64,8 +64,9 @@ type manualCastPolicy struct {
 }
 
 func (w *World) manualCastStepOf(i int, c Command, p manualCastPolicy) (manualCastStep, castRequest) {
-	r := manualRequestOf(i, c)
-	var refusal string
+	asked := manualRequestOf(i, c)
+	asked.aim.standing = p.approachNow
+	r, refusal := asked, "caster off map"
 	if p.installed {
 		r = w.castRowRequest(i, c)
 		r.aim.installed = true
@@ -73,11 +74,11 @@ func (w *World) manualCastStepOf(i int, c Command, p manualCastPolicy) (manualCa
 		if isManaRefusal(refusal) && w.walksToCast(w.entities[i]) {
 			return castStepApproaches, r
 		}
-	} else {
-		refusal = w.manualCastRefusal(c)
+	} else if !w.entities[i].OffMap {
+		refusal = w.castRefusal(r, false)
 	}
 	if refusal != "" {
-		if !w.manualCastApproach(c) {
+		if !w.castParks(asked) {
 			return castStepRefused, r
 		}
 		if p.approachNow {
@@ -154,7 +155,7 @@ func (w *World) orderManualCast(i int, c Command) bool {
 // order asks no more of its target's state (handCast).
 func (w *World) castRowRequest(i int, c Command) castRequest {
 	r := manualRequestOf(i, c)
-	r.aim.anyState = w.walksToCast(w.entities[i])
+	r.aim.anyState, r.aim.standing = w.walksToCast(w.entities[i]), true
 	return r
 }
 
@@ -285,21 +286,25 @@ func (w *World) manualCastContinues(c Command) bool {
 // MAGIC-239, MAGIC-348); here the order walks and casts once the spell's range
 // covers the target (approachRefusal).
 func (w *World) manualCastApproach(c Command) bool {
-	i := indexOfEntity(w.entities, c.Entity)
-	if i < 0 {
+	r, ok := w.manualCastRequest(c)
+	return ok && w.castParks(r)
+}
+
+func (w *World) castParks(r castRequest) bool {
+	i := r.caster
+	if w.entities[i].OffMap {
 		return false
 	}
-	r := manualRequestOf(i, c)
 	if w.computerControlledUnit(w.entities[i]) {
 		r.sightUnasked = true
-		return c.Kind == KindCast && w.orderedTeleport(w.entities[i], r.aim.target, uint16(r.spell)) &&
+		return !r.aim.atCell && w.orderedTeleport(w.entities[i], r.aim.target, uint16(r.spell)) &&
 			isRangeRefusal(w.castRefusal(r, false))
 	}
-	refusal := w.manualCastRefusal(c)
+	refusal := w.castRefusal(r, false)
 	waits := w.walksToCast(w.entities[i])
 	parked := isRangeRefusal(refusal) || waits && isManaRefusal(refusal)
-	if c.Kind == KindCast {
-		parked = parked || isSightRefusal(refusal) && w.ownerSees(w.entities[i].Owner, EntityID(uint32(c.X)))
+	if !r.aim.atCell {
+		parked = parked || isSightRefusal(refusal) && w.ownerSees(w.entities[i].Owner, r.aim.target)
 	}
 	rest := w.castRefusal(r, true)
 	return parked && (rest == "" || waits && isManaRefusal(rest))

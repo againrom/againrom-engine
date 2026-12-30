@@ -112,6 +112,28 @@ func TestUnitLeaveRoundTrip(t *testing.T) {
 		return !present && len(w.entities) == 1 && !w.entities[0].Pursuit.Held &&
 			len(w.bookCasts) == 0 && len(w.scrollCasts) == 0 && w.entities[0].PendingOrder.Kind == PendingNone
 	}
+	playerGoes := func(t *testing.T, w *World) {
+		t.Helper()
+		w.SetNetworkSession(true)
+		w.SeatHuman(SelfSlot)
+		w.SeatHuman(2)
+		w.markLeave(2, 0)
+		w.fullTick++
+		w.tick = uint64(w.fullTick)*scriptCycle + worldPassPhase
+		Step(w, nil)
+		if !w.PlayerLeft(2) {
+			t.Fatal("player still present after the world pass")
+		}
+	}
+	// The player's unit is gone and the cast walks on to its cell (AI-1896).
+	castGoesOn := func(w *World) bool {
+		if len(w.bookCasts) != 1 || len(w.entities) != 1 {
+			return false
+		}
+		c, e := w.bookCasts[0], w.entities[0]
+		return c.Phase == bookApproach && c.AtCell && c.Target == 0 && c.X == 12 && c.Y == 8 &&
+			!e.Pursuit.Held && e.HasTarget && e.TargetX == 12 && e.TargetY == 8
+	}
 	for _, tc := range []struct {
 		name    string
 		build   func(*testing.T) *World
@@ -156,18 +178,26 @@ func TestUnitLeaveRoundTrip(t *testing.T) {
 			e, ok := w.Entity(1)
 			return ok && e.Alive() && w.MissionDollOf(1) == 17 && w.LiveValue(1, 0) == 3
 		}},
-		{"departure during spell approach", approaching, func(t *testing.T, w *World) {
-			w.SetNetworkSession(true)
-			w.SeatHuman(SelfSlot)
-			w.SeatHuman(2)
-			w.markLeave(2, 0)
-			w.fullTick++
-			w.tick = uint64(w.fullTick)*scriptCycle + worldPassPhase
-			Step(w, nil)
-			if !w.PlayerLeft(2) {
-				t.Fatal("player still present after the world pass")
+		{"departure during spell approach", approaching, playerGoes, castGoesOn},
+		{"departure during a missile scroll's approach", func(t *testing.T) *World {
+			w := approachWorld(t)
+			w.carried[0] = []ItemStack{StackItem(ItemInstance{Code: 0xe10, Kind: 4, Price: 50,
+				Effects: []ItemEffect{{Kind: 41, Operand: 1 | 1<<16}}}, 1)}
+			stepRead(w, []Command{UseScroll(1, 0, 2)})
+			for range 5 {
+				Step(w, nil)
 			}
-		}, castEnded},
+			if len(w.scrollCasts) != 1 || w.scrollCasts[0].Started || !w.entities[0].HasTarget {
+				t.Fatalf("no scroll on its way: %+v", w.scrollCasts)
+			}
+			return w
+		}, playerGoes, func(w *World) bool {
+			if len(w.scrollCasts) != 1 || len(w.entities) != 1 {
+				return false
+			}
+			c, e := w.scrollCasts[0], w.entities[0]
+			return !c.Started && c.AtCell && c.Target == 0 && c.X == 12 && c.Y == 8 && e.HasTarget && e.TargetX == 12 && e.TargetY == 8
+		}},
 		{"flyer goes before approaching caster", approaching, func(t *testing.T, w *World) {
 			if err := w.RestoreActorTraversal([]EntityID{2, 1}); err != nil {
 				t.Fatal(err)
@@ -255,6 +285,26 @@ func TestUnitLeaveRoundTrip(t *testing.T) {
 			again, err := cold.MarshalBinary()
 			if err != nil || !bytes.Equal(form, again) || w.Hash() != cold.Hash() || !tc.remains(&cold) {
 				t.Fatalf("round trip changed the remaining state: %v", err)
+			}
+			scroll := len(w.scrollCasts) != 0
+			if !w.networkSession || len(w.bookCasts) == 0 && !scroll {
+				return
+			}
+			// A player who enters meanwhile sees the same cast end.
+			joined := tc.build(t)
+			joined.SetNetworkSession(true)
+			if err := joined.RestoreSession(form, w.SessionWords()); err != nil {
+				t.Fatal(err)
+			}
+			for range 300 {
+				Step(w, nil)
+				Step(joined, nil)
+				if w.Hash() != joined.Hash() {
+					t.Fatalf("the entering player's World parted at tick %d", w.Tick())
+				}
+			}
+			if len(w.bookCasts) != 0 || len(w.scrollCasts) != 0 || len(w.carried[0]) != 0 || w.entities[0].Mana == 100 != scroll {
+				t.Fatalf("the cast did not end: %+v, %+v, pack %+v", w.bookCasts, w.scrollCasts, w.carried[0])
 			}
 		})
 	}

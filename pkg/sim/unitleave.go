@@ -132,6 +132,7 @@ var unitLeaveRules = []leaveRule{
 	{"originalDead[].OriginalDeadActor.ID", identityKept, corpseRaised, leaveStart, consumeRaisedBody},
 	{"reuse[].id", identityKept, corpseRaised, prepareCreation, chooseRaisedIdentity},
 	{"currentTerminalActors[].ID", identityKept, loadTerminal, finishRemoval, replaceTerminalRows},
+	{"bookCasts[].Target scrollCasts[].Target entities[].PendingOrder.Target", settledInSameStep, playerLeaves, leaveActor, aimAtLastCell},
 	{"entities[].OffMap", actorRequired, playerLeaves, leaveActor, leavePlayerActor},
 	{"actorTraversal[]", actorRequired, offMapKept | offMapLoaded, leaveActor, unlinkLeavingActor},
 	{"cellRecords[].Ground.Entity cellRecords[].Air.Entity", absentAllowed, offMapKept, leaveActor, removePresence},

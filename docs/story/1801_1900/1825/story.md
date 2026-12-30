@@ -6,16 +6,16 @@ Book casts check and spend mana by the mage class bit rather than the mana pool,
 spell table mana cost. In the second game, Slow, Curse and Stone Curse award no attach experience from any cast
 source (staff and book casts included); the first game keeps its award.
 
-In both games a human's kill value stays at its stored value until an item is equipped, removed or used (an
-earlier engine's SAV holding 0 gets the derived value once at LOAD); an item cast with an empty effect list or a
-non-spell first effect drops one unit without casting; charges-only potions and stat effects apply directly
-without attaching; living fighters can drink mana potions.
+In both games a human's kill value stays at its stored value until he uses an item; wearing or taking off
+changes nothing (an earlier engine's SAV holding 0 gets the derived value once at LOAD); an item cast with an
+empty effect list or a non-spell first effect drops one unit without casting; charges-only potions and stat
+effects apply directly without attaching; living fighters can drink mana potions.
 
 ## Authority
 
 - Owner: «исследования и правки по заклинаниям», follow the eight item, mana and experience answers in both games.
 - First game: `MAGIC-CAST-003`, `HERO-CLASS-020`, `MAGIC-501`, `MAGIC-TRAIN-018`, `MAGIC-ITEMTRAIN-116`,
-  `HERO-216`, `HERO-209`, `ITEM-ARMFOLD-033`, `ITEM-259`, `AI-617`, `ITEM-260`, `MAGIC-502`, `ITEM-261`.
+  `HERO-453`, `HERO-209`, `ITEM-ARMFOLD-033`, `ITEM-259`, `AI-617`, `ITEM-260`, `MAGIC-502`, `ITEM-261`.
 - Second game: `R2-ENGINE-2255` through `R2-ENGINE-2262`, amending `R2-ENGINE-544`, `R2-ENGINE-018`,
   `R2-ENGINE-487`, `R2-ENGINE-480`, `R2-ENGINE-405`, `R2-ENGINE-1831`, `R2-ENGINE-1164`, `R2-ENGINE-1695`.
 - Divergences for Medium/Unknown parts: `DIV-5602`..`DIV-5611`; narrowed `DIV-5213`.
@@ -25,7 +25,7 @@ without attaching; living fighters can drink mana potions.
 1. Book-cast admission and debit test the mage class bit (bit 4) in both games, not the mana pool.
 2. Book-cast school experience reads the spell table `ManaCost` and `School`, not the book cache, in both games.
 3. Second game: Slow, Curse and Stone Curse give no attach award from any cast source, books included.
-4. Kill value `+0x1c` is stored, refreshed at construction, potion and equip; an older SAVE's LOAD derives it.
+4. Kill value `+0x1c` is stored, refreshed at construction and item use, not by equip; an older SAVE's LOAD derives it.
 5. An item cast with an empty effect list or a non-41 first effect drops one unit without casting in both games.
 6. A charges-only potion applies once directly without attaching an effect and deletes the item in both games.
 7. A charges-only stat effect (potions, loaded payloads) adds a signed delta, wraps the modifier, clamps at the derive.
@@ -37,7 +37,7 @@ without attaching; living fighters can drink mana potions.
 |---|---|---|
 | cast admission and mana charge | `pkg/sim/nativeclass.go` `skillMage`; `pkg/sim/spellbook.go` `bookAffords`, `debitBook`; `pkg/sim/creaturespell.go:51` `bookCaster` | gate book-cast check and debit on actor class bit 4; `bookCaster` admits bit 4, a mana pool, or a creature with spell slots; `pkg/mapload/actorconstructor.go` sets bit 4 on a mask row |
 | school experience award | `pkg/sim/skill.go` `awardBookCast`, `skillAwardProfile`; `pkg/sim/spell.go` `applyPointEffect` | read table `ManaCost`/`School`; disable attach award in second game |
-| kill value | `pkg/sim/experiencevalue.go`; `pkg/sim/currentvalues.go` `restoreValues`; `pkg/game/originalactorregistry.go`; `pkg/game/savactorproject.go`; `pkg/sim/nativescalars.go` | keep stored `XPValue`, load `T1C`, derive it for an older SAVE (`XPValueKept` absent), write Human `T1C`, refresh on potion/equip |
+| kill value | `pkg/sim/experiencevalue.go`; `pkg/sim/currentvalues.go` `restoreValues`; `pkg/game/originalactorregistry.go`; `pkg/game/savactorproject.go`; `pkg/sim/nativescalars.go` | keep stored `XPValue`, load `T1C`, derive it for an older SAVE (`XPValueKept` absent), write Human `T1C`, refresh on item use |
 | item cast | `pkg/sim/usescroll.go` `beginScroll`, `scrollKind` | on a scroll-kind item, consume one unit and refuse the cast on empty or non-41 first effect; any other item is untouched |
 | potion and well use | `pkg/sim/usepotion.go` `UsablePotion`, `applyPotion`, `applyUntimedPotionPool`; `pkg/sim/structureuse.go` | accept `EffectCharges`, drop fighter mana gate, refresh `XPValue` |
 | effect list and stat recompute | `pkg/sim/spell.go` `applyPointEffect`; `pkg/sim/savedspellgraph.go` `applyFrozenPoint`; `pkg/sim/effect.go` `applyEffectDeltaMode` | treat `EffectCharges` as untimed in live and saved paths; add `EffectBody..EffectSpirit` and byte wrap, clamped through `rules.StatClamp` |

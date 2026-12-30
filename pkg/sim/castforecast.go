@@ -65,7 +65,7 @@ func (w *World) attackOffers(ci int, spells []rules.CastSpell) []rules.CastAttac
 		if !s.Attack {
 			continue
 		}
-		rule, power, refusal := w.bookCastRow(w.entities[ci], uint32(s.ID), false)
+		rule, power, refusal := w.bookCastRow(w.entities[ci], uint32(s.ID), castAim{})
 		if refusal != "" {
 			continue
 		}
@@ -444,7 +444,7 @@ func (w *World) reserveHealCost(ci int) int32 {
 		if !knowsSpell(caster, uint32(id)) {
 			continue
 		}
-		rule, _, refusal := w.bookCastRow(caster, uint32(id), false)
+		rule, _, refusal := w.bookCastRow(caster, uint32(id), castAim{})
 		if refusal != "" || !rule.Restorative || rule.Damaging || !CastsUnbidden(rule) {
 			continue
 		}

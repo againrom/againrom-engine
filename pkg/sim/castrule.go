@@ -160,7 +160,7 @@ func (w *World) castOptions(ci int, kind rules.EventKind) []rules.CastSpell {
 		if !knowsSpell(caster, uint32(id)) {
 			continue
 		}
-		rule, p, refusal := w.bookCastRow(caster, uint32(id), false)
+		rule, p, refusal := w.bookCastRow(caster, uint32(id), castAim{})
 		if refusal != "" || !CastsUnbidden(rule) || !bookAffords(caster, rule) || walking && !supportChoice(rule) {
 			continue
 		}
