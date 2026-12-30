@@ -378,117 +378,180 @@ func (s *rulesSession) loseGuest(t *testing.T) {
 func TestReturningGuestKeepsGainsFromAnotherHost(t *testing.T) {
 	for _, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
-			front := c.front
-			c.front = func(t *testing.T) *FrontEnd {
-				f := front(t)
-				f.SetRandomLaunch(11, true, false)
-				return f
-			}
-			a := newRulesSession(t, c, [2]string{})
-			a.turns(t, 3)
-			b := openRulesSession(t, c, [2]string{})
-			guest, app := a.f[1], a.app[1]
-			slot := guest.live.localSlot
-			leave := func(s *rulesSession) SessionStart {
-				t.Helper()
-				host := s.f[0].live
-				sessionExit(t, guest, app)
-				s.step(t, "guest leaves", func() bool {
-					return host.world.PlayerLeft(slot) && !slices.Contains(host.lockstep.players, slot)
-				})
-				row := guest.files().characters
-				list, _, err := listCharacters(a.dir[1], row)
-				if err != nil || len(list) != 1 {
-					t.Fatalf("guest files %v, %v", list, err)
-				}
-				game, err := guest.newNetGame(sessionFile{store: CharacterStore{Dir: filepath.Dir(a.dir[1])}, row: row, name: list[0].File}, false)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return game.self
-			}
-			enter := func(s *rulesSession) {
-				t.Helper()
-				app.OpenCharacters()
-				sessionKey(t, app, "enter", "enter")
-				box, _ := app.HeadlessConnection()
-				for range len(box.Field) {
-					if err := app.HeadlessType("", true); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if err := app.HeadlessType(s.address, false); err != nil {
-					t.Fatal(err)
-				}
-				sessionKey(t, app, "enter")
-				s.joinRunning(t, "guest enters "+s.address)
-				tick := max(s.f[0].live.world.Tick(), guest.live.world.Tick())
-				s.play(t, [2]uint64{tick, tick})
-				s.sameWorld(t, "entry")
-				s.turns(t, 3)
-			}
-			first := leave(a)
-			if err := b.app[0].HeadlessConnectionAnswer(2); err != nil {
-				t.Fatal(err)
-			}
-			b.step(t, "second host alone", func() bool { return b.f[0].live != nil })
-			b.f[1], b.app[1] = guest, app
-			enter(b)
-			gold := guest.live.world.Purse(slot) + 1000
-			for _, f := range b.f {
-				w := f.live.world
-				id := netPlayHero(t, f.live, slot).ID
-				if !w.CheatAddGold(slot, 1000) || !w.CheatAddItem(id, sim.StackItem(sim.PlainItem(eqSwordCode), 1)) ||
-					len(w.GiveExperience(id, 40, data.SkillBlade)) == 0 {
-					t.Fatal("the guest did not gain gold, a sword and experience")
-				}
-			}
-			b.turns(t, 3)
-			xp := netPlayHero(t, guest.live, slot).SkillXP[data.SkillBlade]
-			second := leave(b)
-			if first.Identity != second.Identity || first.LastHost == 0 || second.LastHost == 0 || first.LastHost == second.LastHost {
-				t.Fatalf("guest and host after A %d/%d, after B %d/%d", first.Identity, first.LastHost, second.Identity, second.LastHost)
-			}
-			enter(a)
-			for _, f := range a.f {
-				hero := netPlayHero(t, f.live, slot)
-				pack, _ := f.live.world.Carried(hero.ID)
-				if f.live.world.Purse(slot) != gold || hero.SkillXP[data.SkillBlade] != xp || !slices.Contains(pack, uint16(eqSwordCode)) {
-					t.Fatalf("back at A: gold %d, experience %v, pack %v, want %d, %d and a sword", f.live.world.Purse(slot), hero.SkillXP, pack, gold, xp)
-				}
-			}
-			last := leave(a)
-			ch, err := guest.decodeCharacter(guest.files().characters, last.Character)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if last.Identity != first.Identity || last.LastHost != first.LastHost || ch.purse != int64(gold) || ch.skillXP[data.SkillBlade] != xp || ch.items == nil ||
-				!slices.ContainsFunc(ch.items.carried, func(i sim.ItemStack) bool { return i.Code == eqSwordCode && i.Count > 0 }) {
-				t.Fatalf("file after A: host %d, gold %d, experience %v, items %+v", last.LastHost, ch.purse, ch.skillXP, ch.items)
-			}
-
-			line, err := joinNet(b.address, netJoinWait)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer line.Close()
-			if err := line.Send(TurnPacket{Player: slot, Start: &first}); err != nil {
-				t.Fatal(err)
-			}
-			host := b.f[0].live
-			b.step(t, "the unchanged file B received from A", func() bool {
-				for _, p := range line.takeStarts() {
-					held := NetMapFile{Name: p.Start.Map, Sum: p.Start.MapSum, Choice: p.Start.Choice, Held: true}
-					if err := line.Send(TurnPacket{Player: slot, File: &held}); err != nil {
-						t.Fatal(err)
-					}
-				}
-				return !host.world.PlayerLeft(slot)
-			})
-			if got := host.world.Purse(slot); got != gold {
-				t.Fatalf("B replaced the removal record with the unchanged file: gold %d, want %d", got, gold)
-			}
+			guestVisitsAnotherHost(t, c, false, false)
 		})
+	}
+}
+
+func TestReturningGuestKeepsGainsAfterALostLine(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name+"/standing", func(t *testing.T) {
+			guestVisitsAnotherHost(t, c, true, false)
+		})
+		t.Run(c.name+"/fallen", func(t *testing.T) {
+			guestVisitsAnotherHost(t, c, true, true)
+		})
+	}
+}
+
+func guestVisitsAnotherHost(t *testing.T, c sessionCase, cut, fallen bool) {
+	t.Helper()
+	front := c.front
+	c.front = func(t *testing.T) *FrontEnd {
+		f := front(t)
+		f.SetRandomLaunch(11, true, false)
+		return f
+	}
+	a := newRulesSession(t, c, [2]string{})
+	a.turns(t, 3)
+	b := openRulesSession(t, c, [2]string{})
+	guest, app := a.f[1], a.app[1]
+	slot := guest.live.localSlot
+	readStart := func() SessionStart {
+		t.Helper()
+		row := guest.files().characters
+		list, _, err := listCharacters(a.dir[1], row)
+		if err != nil || len(list) != 1 {
+			t.Fatalf("guest files %v, %v", list, err)
+		}
+		game, err := guest.newNetGame(sessionFile{store: CharacterStore{Dir: filepath.Dir(a.dir[1])}, row: row, name: list[0].File}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return game.self
+	}
+	leave := func(s *rulesSession) SessionStart {
+		t.Helper()
+		host := s.f[0].live
+		sessionExit(t, guest, app)
+		s.step(t, "guest leaves", func() bool {
+			return host.world.PlayerLeft(slot) && !slices.Contains(host.lockstep.players, slot)
+		})
+		return readStart()
+	}
+	enter := func(s *rulesSession) {
+		t.Helper()
+		app.OpenCharacters()
+		sessionKey(t, app, "enter", "enter")
+		box, _ := app.HeadlessConnection()
+		for range len(box.Field) {
+			if err := app.HeadlessType("", true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := app.HeadlessType(s.address, false); err != nil {
+			t.Fatal(err)
+		}
+		sessionKey(t, app, "enter")
+		s.joinRunning(t, "guest enters "+s.address)
+		tick := max(s.f[0].live.world.Tick(), guest.live.world.Tick())
+		s.play(t, [2]uint64{tick, tick})
+		s.sameWorld(t, "entry")
+		s.turns(t, 3)
+	}
+	var first SessionStart
+	var old sim.Entity
+	if cut {
+		a.loseGuest(t)
+		first = readStart()
+		host := a.f[0].live
+		old = netPlayHero(t, host, slot)
+		if err := host.world.HeadlessPlace(old.ID, 64, 64); err != nil {
+			t.Fatal(err)
+		}
+		old = netPlayHero(t, host, slot)
+		if fallen {
+			fellAbsentHero(t, host, slot)
+		} else {
+			ally := sim.Entity{Owner: slot, HP: 100, MaxHP: 100, Reach: 1, DyingTime: 8}
+			if _, err := host.world.CheatSummon(ally, nil, [sim.EquipSlots]sim.ItemInstance{}, old.X+1, old.Y); err != nil {
+				t.Fatal(err)
+			}
+		}
+		host.mission.returnCells = map[uint32]mapload.Cell{slot: {X: 26, Y: 26}}
+		if !host.world.CheatAddGold(slot, 71) {
+			t.Fatal("the absent guest could not gain gold")
+		}
+	} else {
+		first = leave(a)
+	}
+	if err := b.app[0].HeadlessConnectionAnswer(2); err != nil {
+		t.Fatal(err)
+	}
+	b.step(t, "second host alone", func() bool { return b.f[0].live != nil })
+	b.f[1], b.app[1] = guest, app
+	enter(b)
+	gold := guest.live.world.Purse(slot) + 1000
+	for _, f := range b.f {
+		w := f.live.world
+		id := netPlayHero(t, f.live, slot).ID
+		if !w.CheatAddGold(slot, 1000) || !w.CheatAddItem(id, sim.StackItem(sim.PlainItem(eqSwordCode), 1)) ||
+			len(w.GiveExperience(id, 40, data.SkillBlade)) == 0 {
+			t.Fatal("the guest did not gain gold, a sword and experience")
+		}
+	}
+	b.turns(t, 3)
+	xp := netPlayHero(t, guest.live, slot).SkillXP[data.SkillBlade]
+	second := leave(b)
+	if first.Identity != second.Identity || first.LastHost == 0 || second.LastHost == 0 || first.LastHost == second.LastHost {
+		t.Fatalf("guest and host after A %d/%d, after B %d/%d", first.Identity, first.LastHost, second.Identity, second.LastHost)
+	}
+	if cut && !a.f[0].live.world.PlayerDisconnected(slot) {
+		t.Fatal("the guest lost his place before returning to A")
+	}
+	enter(a)
+	for _, f := range a.f {
+		hero := netPlayHero(t, f.live, slot)
+		if cut {
+			w := f.live.world
+			if _, present := w.Entity(old.ID); present || unitsOf(w, slot) != 1 || w.PlayerLeaving(slot) {
+				t.Fatalf("old hero %d present %v, units %d, leaving %v", old.ID, present, unitsOf(w, slot), w.PlayerLeaving(slot))
+			}
+			if !fallen && (hero.X != old.X || hero.Y != old.Y) {
+				t.Fatalf("returned at %d,%d, want %d,%d", hero.X, hero.Y, old.X, old.Y)
+			}
+			if _, kept := f.live.mission.returnCells[slot]; kept {
+				t.Fatal("the replacement kept the old shop cell")
+			}
+		}
+		pack, _ := f.live.world.Carried(hero.ID)
+		if f.live.world.Purse(slot) != gold || hero.SkillXP[data.SkillBlade] != xp || !slices.Contains(pack, uint16(eqSwordCode)) {
+			t.Fatalf("back at A: gold %d, experience %v, pack %v, want %d, %d and a sword", f.live.world.Purse(slot), hero.SkillXP, pack, gold, xp)
+		}
+	}
+	last := leave(a)
+	ch, err := guest.decodeCharacter(guest.files().characters, last.Character)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last.Identity != first.Identity || last.LastHost != first.LastHost || ch.purse != int64(gold) || ch.skillXP[data.SkillBlade] != xp || ch.items == nil ||
+		!slices.ContainsFunc(ch.items.carried, func(i sim.ItemStack) bool { return i.Code == eqSwordCode && i.Count > 0 }) {
+		t.Fatalf("file after A: host %d, gold %d, experience %v, items %+v", last.LastHost, ch.purse, ch.skillXP, ch.items)
+	}
+
+	if cut {
+		return
+	}
+	line, err := joinNet(b.address, netJoinWait)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer line.Close()
+	if err := line.Send(TurnPacket{Player: slot, Start: &first}); err != nil {
+		t.Fatal(err)
+	}
+	host := b.f[0].live
+	b.step(t, "the unchanged file B received from A", func() bool {
+		for _, p := range line.takeStarts() {
+			held := NetMapFile{Name: p.Start.Map, Sum: p.Start.MapSum, Choice: p.Start.Choice, Held: true}
+			if err := line.Send(TurnPacket{Player: slot, File: &held}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return !host.world.PlayerLeft(slot)
+	})
+	if got := host.world.Purse(slot); got != gold {
+		t.Fatalf("B replaced the removal record with the unchanged file: gold %d, want %d", got, gold)
 	}
 }
 

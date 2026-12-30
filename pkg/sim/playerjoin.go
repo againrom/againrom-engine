@@ -87,19 +87,21 @@ func (w *World) ClearSeat(slot uint32) {
 	x.apply(w, leaveStart)
 }
 
-// EnterMember puts a player's hero with the holdings of stock on a running
-// session's map by a map start's search at (x, y), or at his side's start
-// cell in team play (R2-ENGINE-529, R2-ENGINE-6143).
-func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws) (EntityID, error) {
+// EnterMember searches from (x, y) or the team start (R2-ENGINE-529, R2-ENGINE-6143).
+// A replacement uses the standing hero's logical cell even in team play.
+func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws, keepCell bool) (EntityID, error) {
 	member.ID, stock.ID = 0, 0
 	held, worn, err := normaliseHoldings([]Entity{member}, []Stock{stock})
 	if err != nil {
 		return 0, err
 	}
-	if start, ok := w.TeamStart(member.Owner); ok {
+	if start, ok := w.TeamStart(member.Owner); ok && !keepCell {
 		x, y = start.X, start.Y
 	}
 	search := func(n *World, i int) (int32, int32, bool) {
+		if keepCell && n.placeFree(i, x, y) {
+			return x, y, true
+		}
 		return partySeat{draws.Upto, n.seatClamp, n.seatLow}.cell(x, y, partyRadius(n.entities, i), true,
 			func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
 	}

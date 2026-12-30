@@ -994,16 +994,20 @@ func mintMember(p, hero PartyMember, t *Table, regen data.UnitDef, id sim.Entity
 	return e, stock, holds, nil
 }
 
-// EnterMember puts p, the hero of a player who enters a running session, on
-// w's map by the drop cell draws picks of drops, and answers his entity.
-func EnterMember(w *sim.World, p PartyMember, t *Table, drops []Cell, draws *sim.Draws) (sim.EntityID, error) {
+// EnterMember starts the hero at the standing hero's cell or a map drop.
+func EnterMember(w *sim.World, p PartyMember, t *Table, drops []Cell, draws *sim.Draws, standing *Cell) (sim.EntityID, error) {
 	party := NormalizePartyShieldLoadouts(OwnParty([]PartyMember{p}), t)
-	at, _ := DrawDrop(drops, draws)
+	var at Cell
+	if standing != nil {
+		at = *standing
+	} else {
+		at, _ = DrawDrop(drops, draws)
+	}
 	e, stock, _, err := mintMember(party[0], party[0], t, data.UnitDefaults(), 0, at)
 	if err != nil {
 		return 0, err
 	}
-	id, err := w.EnterMember(e, stock, at.X, at.Y, draws)
+	id, err := w.EnterMember(e, stock, at.X, at.Y, draws, standing != nil)
 	if err != nil {
 		return 0, err
 	}

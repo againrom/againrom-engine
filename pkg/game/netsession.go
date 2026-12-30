@@ -905,7 +905,7 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 		}
 	}
 	for i, st := range starts {
-		if err := n.seatPlayer(i, st, false); err != nil {
+		if err := n.seatPlayer(i, st, playerEntry{}); err != nil {
 			s.releaseLock()
 			return nil, err
 		}
@@ -931,9 +931,17 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 	return open, err
 }
 
-// seatPlayer gives seat i, the host's or the second, to the player of st with
-// his character's party and what he brings.
-func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
+type playerEntry struct {
+	returning bool
+	replace   *sim.Entity
+	gone      []sim.EntityID
+}
+
+func (n *netSeat) changedAtAnotherHost(st SessionStart, last []byte) bool {
+	return st.LastHost != 0 && st.LastHost != n.hostID && !bytes.Equal(last, st.Character)
+}
+
+func (n *netSeat) seatPlayer(i int, st SessionStart, entry playerEntry) error {
 	// The host seats itself first, a guest second. A peer's file name is not
 	// known here: its character's name stands for it.
 	name := n.file.name
@@ -947,18 +955,18 @@ func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
 	if err := n.f.refuseCharacter(c); err != nil {
 		return n.f.characterFileFailure(name, err)
 	}
-	if returning {
+	if entry.returning {
 		if st.Name != asciiLabel([]byte(c.result.Name), n.f.textSelector()) {
 			return fmt.Errorf("the character name differs")
 		}
-		return nil
-	}
-	if n.live != nil {
+		if entry.replace == nil {
+			return nil
+		}
+	} else if n.live != nil {
 		if err := n.f.refuseLevel(n.f.levelBounds(c), n.level); err != nil {
 			return err
 		}
-		otherHost := st.LastHost != 0 && st.LastHost != n.hostID
-		if kept, ok := n.departed[st.Identity]; ok && (!otherHost || bytes.Equal(kept.doc, st.Character)) {
+		if kept, ok := n.departed[st.Identity]; ok && !n.changedAtAnotherHost(st, kept.doc) {
 			n.parties[i], n.brought[i] = mapload.CloneParty(kept.party), kept.seatRecord
 			n.brought[i].asked, n.brought[i].options = c.asked, st.Options
 			return nil

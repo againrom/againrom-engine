@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"slices"
@@ -196,28 +197,43 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 // A failure leaves the World and the mission as they were.
 func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 	slot := n.seats[1]
-	returning := mw.world.PlayerDisconnected(slot)
-	if returning {
+	entry := playerEntry{returning: mw.world.PlayerDisconnected(slot)}
+	if entry.returning {
 		_, ids := partyOf(mw.mission.state, slot)
 		if len(ids) == 0 {
 			return fmt.Errorf("no hero for the returning player")
 		}
-		if hero, ok := mw.world.Entity(ids[0]); !ok || hero.Owner != slot || hero.Alive() && hero.OffMap {
+		hero, ok := mw.world.Entity(ids[0])
+		if !ok || hero.Owner != slot || hero.Alive() && hero.OffMap {
 			return fmt.Errorf("the returning hero is unavailable")
 		}
+		if n.changedAtAnotherHost(*g.start, n.entrant.Character) {
+			entry.replace = &hero
+		}
 	}
-	if err := n.seatPlayer(1, *g.start, returning); err != nil {
+	party, brought := n.parties[1], n.brought[1]
+	if err := n.seatPlayer(1, *g.start, entry); err != nil {
 		return err
 	}
-	world, mission, state := *mw.world, *mw.mission, *mw.mission.state
-	m, err := n.enterGuest(mw, returning)
+	driver, world, mission, state := *mw, *mw.world, *mw.mission, *mw.mission.state
+	m, err := n.enterGuest(mw, &entry)
 	if err != nil {
+		n.parties[1], n.brought[1] = party, brought
+		*mw = driver
 		*mw.world, *mw.mission, *mission.state = world, mission, state
 		return err
 	}
+	mw.lockstep.receive()
+	if entry.replace != nil {
+		mw.view = driver.view
+		if n.f.files().numberedPlayers {
+			mw.showPlayerNumbers()
+		}
+		mw.forgetOrders(slot, entry.gone)
+	}
 	n.transport, n.peerName, n.entrant = g.t, g.start.Name, g.start
 	m.Turn, m.Pace = mw.lockstep.admit(n.seats[1], g.t), mw.lockstep.paceAt
-	if !returning {
+	if !entry.returning {
 		mw.postNameLine(newPlayerLine, slot, sessionNoticeLife)
 	} else if !mw.postNameLine(returnPlayerLine, slot, sessionNoticeLife) {
 		line := EncodeInstallText(mw.view.Words().Engine.Text("session.net.returned"), mw.view.TextSelector())
@@ -240,12 +256,24 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 	return nil
 }
 
-// enterGuest gives the guest the running map. Only a fresh entry brings a party.
-func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
+func (n *netSeat) enterGuest(mw *mapWorld, entry *playerEntry) (runningMap, error) {
 	w, ms, slot := mw.world, mw.mission.state, n.seats[1]
+	var standing *mapload.Cell
+	if old := entry.replace; old != nil {
+		if err := mw.detachForEntry(); err != nil {
+			return runningMap{}, err
+		}
+		var ok bool
+		if entry.gone, ok = w.RemoveDisconnectedPlayer(slot, old.ID); !ok {
+			return runningMap{}, fmt.Errorf("cannot remove the disconnected party")
+		}
+		if old.Alive() {
+			standing = &mapload.Cell{X: old.X, Y: old.Y}
+		}
+	}
 	w.ClearSeat(slot)
-	if !returning {
-		delete(mw.mission.returnCells, slot)
+	fresh := !entry.returning || entry.replace != nil
+	if fresh {
 		seats := n.seatRecords()
 		if n.f.files().numberedPlayers {
 			seats = numberSeats(seats)
@@ -255,7 +283,7 @@ func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 		}
 		member := entryMember(n.parties[1][0], mw.mission.table)
 		member.Owner = slot
-		id, err := mapload.EnterMember(w, member, mw.mission.table, ms.Start.Drops, sim.NewDraws(w.Tick()))
+		id, err := mapload.EnterMember(w, member, mw.mission.table, ms.Start.Drops, sim.NewDraws(w.Tick()), standing)
 		if err != nil {
 			return runningMap{}, err
 		}
@@ -267,21 +295,66 @@ func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 		}
 	}
 	var err error
-	m := runningMap{Returning: returning, Party: ms.Party, IDs: ms.Start.IDs, Random: n.f.randomService().Session()}
+	m := runningMap{Returning: entry.returning, Random: n.f.randomService().Session()}
 	if m.Actors, err = snapshotActorManifest(ms.ActorManifest, w); err != nil {
 		return m, err
 	}
-	if m.world, err = w.MarshalBinary(); err != nil {
+	if err := m.capture(ms, mw.mission.table); err != nil {
 		return m, err
 	}
-	m.Words, m.Hash = w.SessionWords(), w.Hash()
-	m.Party = mapload.CloneParty(m.Party)
-	m.IDs = slices.Clone(m.IDs)
 	m.Clocks = mw.strikeClocks()
-	if at, ok := mw.mission.returnCells[slot]; ok {
+	if fresh {
+		delete(mw.mission.returnCells, slot)
+	} else if at, ok := mw.mission.returnCells[slot]; ok {
 		m.ReturnCell = &at
 	}
-	return m, m.restore(w, mw.mission.table)
+	return m, nil
+}
+
+func (m *runningMap) capture(ms *Mission, table *mapload.Table) error {
+	w := ms.World
+	form, err := w.MarshalBinary()
+	if err != nil {
+		return err
+	}
+	m.world, m.Words, m.Hash = form, w.SessionWords(), w.Hash()
+	m.Party, m.IDs = mapload.CloneParty(ms.Party), slices.Clone(ms.Start.IDs)
+	return m.restore(w, table)
+}
+
+// Removal edits actors and orders in place. Detach them before the first write.
+func (mw *mapWorld) detachForEntry() error {
+	var current runningMap
+	ms := mw.mission.state
+	if err := current.capture(ms, mw.mission.table); err != nil {
+		return err
+	}
+	mw.mission.party, ms.Party = current.Party, current.Party
+	mw.mission.guarded = slices.Clone(mw.mission.guarded)
+	ms.Start.Roster = maps.Clone(ms.Start.Roster)
+	mw.figures, mw.art, mw.chars = maps.Clone(mw.figures), maps.Clone(mw.art), maps.Clone(mw.chars)
+	mw.tiers, mw.derives = maps.Clone(mw.tiers), slices.Clone(mw.derives)
+	mw.playerColours, mw.view = slices.Clone(mw.playerColours), nil
+	return nil
+}
+
+// A summon can reuse a departed actor's number.
+func (mw *mapWorld) forgetOrders(slot uint32, gone []sim.EntityID) {
+	stale := func(c sim.Command) bool {
+		cl := sim.CommandClassOf(c.Kind)
+		return cl.NamesPlayer(c) && c.Player == slot ||
+			!cl.PlayerScoped && slices.Contains(gone, c.Entity) ||
+			cl.Target == sim.CommandTargetActor && slices.Contains(gone, sim.EntityID(uint32(c.X)))
+	}
+	mw.pending = slices.DeleteFunc(mw.drainLocalPending(), stale)
+	s := mw.lockstep
+	s.unsent.Commands = slices.DeleteFunc(s.unsent.Commands, stale)
+	for _, row := range s.packets {
+		if pkt, ok := row[s.localSlot]; ok {
+			pkt.Commands = slices.DeleteFunc(pkt.Commands, stale)
+			row[s.localSlot] = pkt
+		}
+	}
 }
 
 // enterMember takes member, who entered the running map as entity id, into the
@@ -458,7 +531,6 @@ func (n *netSeat) follow(mw *mapWorld) error {
 // admit takes player into the running schedule over t and answers the first
 // turn he runs. The local packets of the turns not yet run go to him first.
 func (s *turnSchedule) admit(player uint32, t TurnTransport) uint64 {
-	s.receive()
 	s.players = normalizeLockstepPlayers(append(s.players, player))
 	s.transport, s.entering, s.enterTurn, s.level = t, player, 0, false
 	if s.entries == nil {

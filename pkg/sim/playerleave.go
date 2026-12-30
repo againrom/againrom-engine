@@ -93,23 +93,42 @@ func (w *World) leavePass() {
 			n.castObservation, n.damageObservation = nil, nil
 			w.leaveWriter(player, &n)
 		}
-		w.removePlayerUnits(player)
-		if w.hasRunes() {
-			for team := range w.score.Runes {
-				if w.CarriesRune(player, team) {
-					w.sendRuneHome(team)
-					w.noteRune(RuneAtStart, team, 0)
-				}
-			}
-		}
-		w.leaves[slot] = playerLeft
-		w.freeDialogues(player)
-		w.layReadyRunes()
+		w.removePlayer(player)
 	}
 }
 
+// RemoveDisconnectedPlayer retires a party without writing its character.
+// The caller discards the candidate World on failure.
+func (w *World) RemoveDisconnectedPlayer(player uint32, hero EntityID) ([]EntityID, bool) {
+	i := indexOfEntity(w.entities, hero)
+	if !w.PlayerDisconnected(player) || i < 0 || w.entities[i].Owner != player {
+		return nil, false
+	}
+	if terminalRegistryActor(&w.entities[i]) {
+		return w.removePlayer(player, i)
+	}
+	return w.removePlayer(player)
+}
+
+func (w *World) removePlayer(player uint32, detached ...int) ([]EntityID, bool) {
+	gone, ok := w.removePlayerUnits(player, detached...)
+	if w.hasRunes() {
+		for team := range w.score.Runes {
+			if w.CarriesRune(player, team) {
+				w.sendRuneHome(team)
+				w.noteRune(RuneAtStart, team, 0)
+			}
+		}
+	}
+	w.leaves[player] = playerLeft
+	w.freeDialogues(player)
+	w.layReadyRunes()
+	return gone, ok
+}
+
 // Detached corpses stay on the dead list (R2-ENGINE-5905).
-func (w *World) removePlayerUnits(player uint32) {
+// A replacement also retires the detached hero waiting to return.
+func (w *World) removePlayerUnits(player uint32, detached ...int) ([]EntityID, bool) {
 	x := unitLeave{way: playerLeaves, player: player}
 	x.apply(w, leaveStart)
 	indices, _ := w.playerUnits(player)
@@ -119,7 +138,9 @@ func (w *World) removePlayerUnits(player uint32) {
 		x.apply(w, leaveActor)
 		gone = append(gone, x.id)
 	}
-	if len(gone) != 0 {
-		w.remove(gone, &x)
+	for _, i := range detached {
+		gone = append(gone, w.entities[i].ID)
+		x.humanoids = append(x.humanoids, w.entities[i].Humanoid)
 	}
+	return gone, w.remove(gone, &x)
 }

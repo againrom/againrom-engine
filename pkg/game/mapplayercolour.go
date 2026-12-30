@@ -67,12 +67,16 @@ func seatPlayerNumbers(c carrierSeat) error {
 			mw.playerColours = append(mw.playerColours, n+1)
 		}
 		mw.playerColours[s.slot-1] = uint32(s.number) - 1
-		if mw.view != nil {
-			mw.view.SetPlayerColours(mw.playerColours)
-			mw.view.UseOwnerMinimapMark()
-		}
+		mw.showPlayerNumbers()
 	}
 	return nil
+}
+
+func (mw *mapWorld) showPlayerNumbers() {
+	if mw.view != nil {
+		mw.view.SetPlayerColours(mw.playerColours)
+		mw.view.UseOwnerMinimapMark()
+	}
 }
 
 func (mw *mapWorld) ownerShade(owner uint32) uint32 {

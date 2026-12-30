@@ -210,17 +210,7 @@ func TestLostLineExpiresAtTheFirstPassAfterThreeHundredFullTicks(t *testing.T) {
 					t.Fatal("the purse was refused")
 				}
 				gold := w.Purse(slot)
-				hero := netPlayHero(t, host, slot)
-				host.pending = append(host.pending, sim.Damage(id, hero.HP+3))
-				for turn := 0; ; turn++ {
-					if e, ok := w.Entity(id); ok && e.CorpseRemoved() {
-						break
-					}
-					if turn >= 100 {
-						t.Fatal("the absent hero never dropped his things")
-					}
-					lockstepTurnWithin(t, host, turn)
-				}
+				hero := fellAbsentHero(t, host, slot)
 				if late {
 					for range 301*16 + 32 {
 						if w.PlayerLeft(slot) {
@@ -268,6 +258,21 @@ func TestLostLineExpiresAtTheFirstPassAfterThreeHundredFullTicks(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func fellAbsentHero(t *testing.T, host *mapWorld, slot uint32) sim.Entity {
+	t.Helper()
+	hero := netPlayHero(t, host, slot)
+	host.pending = append(host.pending, sim.Damage(hero.ID, hero.HP+3))
+	for turn := 0; ; turn++ {
+		if e, ok := host.world.Entity(hero.ID); ok && e.CorpseRemoved() {
+			return hero
+		}
+		if turn >= 100 {
+			t.Fatal("the absent hero never dropped his things")
+		}
+		lockstepTurnWithin(t, host, turn)
 	}
 }
 
