@@ -74,6 +74,7 @@ var laterIDs = map[string]bool{
 	"connect.local":     true, "connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.samename": true, "connect.nomap": true, "connect.full": true, "connect.refused": true, "connect.over": true, "session.net.nomap": true,
 	"dialogue.answers": true, "dialogue.answered": true, "spell.areaWait": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
+	"mapchoice.otherstrong": true, "mapchoice.otherweak": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
 	"quick.load_fallback": true, "save.recovery": true, "save.other.title": true, "save.other.line": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,

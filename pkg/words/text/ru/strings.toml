@@ -322,6 +322,10 @@
 "mapchoice.toostrong" = "Character is too strong for this map."
 "mapchoice.tooweak" = "Character is too weak for this map."
 
+# The host reads about the other player's character.
+"mapchoice.otherstrong" = "Персонаж другого игрока слишком силен для этой карты."
+"mapchoice.otherweak" = "Персонаж другого игрока слишком слаб для этой карты."
+
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Ваш герой пал. Нажмите Пробел, чтобы вернуться в игру."
 # Team play: a player's team and its points; a rune lies at its team's start,

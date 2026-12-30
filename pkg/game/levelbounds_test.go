@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -142,6 +143,55 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 					lang, tc.level, tc.skill, err, tc.kind, want[tc.kind])
 			}
 		}
+	}
+}
+
+func TestSecondGameLobbyNamesTheGuestOutsideTheMapBounds(t *testing.T) {
+	for _, tc := range []struct {
+		skill       int32
+		end         SessionEnd
+		guest, host string
+	}{
+		{20, SessionTooWeak, "mapchoice.tooweak", "mapchoice.otherweak"},
+		{97, SessionTooStrong, "mapchoice.toostrong", "mapchoice.otherstrong"},
+	} {
+		t.Run(tc.guest, func(t *testing.T) {
+			c := sessionEndCases()[1]
+			c.mapB = func(*testing.T) []byte {
+				return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 2})
+			}
+			player := func(skill int32) (*FrontEnd, sessionFile) {
+				c.record = boundsRecord(skill)
+				f, _, dir := sessionApp(t, c)
+				return f, sessionFile{store: CharacterStore{Dir: filepath.Dir(dir), Now: sessionNow}, row: f.files().characters, name: c.file}
+			}
+			host, hf := player(40)
+			guest, gf := player(tc.skill)
+			h, err := host.hostGame(hf, c.mapAt, "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Close()
+			h.(*netGame).self.Name = sessionHostName
+			j, err := guest.joinGame(gf, h.(*netGame).listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer j.Close()
+			own, other := guest.Words.Engine.Text(tc.guest), host.Words.Engine.Text(tc.host)
+			if own == tc.guest || other == tc.host || own == other || j.(*netGame).endLine(tc.end) != own {
+				t.Fatalf("level refusal for guest %q, host %q", own, other)
+			}
+			for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+				jl, hl := j.Lobby(), h.Lobby()
+				if hl.Said != "" || hl.Refused != "" || time.Now().After(end) {
+					if jl.Refused != own || hl.Said != other || hl.Refused != "" || !hl.Ready || len(hl.Players) != 1 {
+						t.Fatalf("guest %q, host %+v, want %q and %q with a free seat", jl.Refused, hl, own, other)
+					}
+					break
+				}
+			}
+		})
 	}
 }
 

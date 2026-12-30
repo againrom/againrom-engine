@@ -219,7 +219,7 @@ func (mw *mapWorld) liveOptions(hero bool, actor uint32, active func() bool) []u
 				}
 			}
 		}
-		preview := func(commands []sim.Command) {
+		preview := func(commands []sim.Command, _ []bool) {
 			for _, c := range commands {
 				if c.Kind == cmd.Kind && c.Entity == cmd.Entity && c.Player == cmd.Player && c.X == field && w.MaySetLive(c) {
 					row.Value, row.Pending = int(c.Y), true

@@ -49,6 +49,11 @@ func TestEnqueueGoldDropReservesThePreviewAndClampsToIt(t *testing.T) {
 	if w.Purse(sim.SelfSlot) != 2500 || len(w.Sacks()) != 0 {
 		t.Fatal("queued requests changed the simulation before a tick")
 	}
+	mw.pendingIgnored = []bool{true}
+	if got := mw.previewPurse(); got != 700 {
+		t.Fatalf("ignoring the first drop leaves %d, want 700", got)
+	}
+	mw.pendingIgnored = nil
 
 	mw.tick()
 	if w.Purse(sim.SelfSlot) != 0 || len(mw.pending) != 0 {
@@ -60,6 +65,45 @@ func TestEnqueueGoldDropReservesThePreviewAndClampsToIt(t *testing.T) {
 	}
 	if gold != 2500 {
 		t.Fatalf("ground gold %d, want 2500 (%+v)", gold, w.Sacks())
+	}
+
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			s := newRulesSession(t, c, [2]string{})
+			s.turns(t, 3)
+			host, guest := s.f[0].live, s.f[1].live
+			whole := ui.GoldDrop{Amount: host.world.Purse(host.localSlot), AtSubject: true}
+			part := ui.GoldDrop{Amount: 37, AtSubject: true}
+			left := guest.world.Balance(guest.localSlot) - int64(part.Amount)
+			if whole.Amount == 0 || left <= 0 {
+				t.Fatal("the players need gold for both drops")
+			}
+			host.enqueueGoldDrop(whole)
+			guest.enqueueGoldDrop(part)
+			for turn := range maxTurnDelay + 3 {
+				for i, want := range [2]int64{0, left} {
+					m := s.f[i].live
+					m.refreshPack()
+					balance := m.world.Balance(m.localSlot)
+					if got := inventoryGold(m.invSubject); got != want || balance-m.queuedGold() != want {
+						t.Fatalf("turn %d player %d: purse %d queued %d shown %d, want %d", turn, i, balance, m.queuedGold(), got, want)
+					}
+				}
+				n := len(host.pending)
+				host.enqueueGoldDrop(whole)
+				if len(host.pending) != n {
+					t.Fatalf("turn %d accepted another drag", turn)
+				}
+				lockstepTurnWithin(t, host, turn)
+				lockstepTurnWithin(t, guest, turn)
+				s.sameWorld(t, "a gold drop turn")
+			}
+			if host.world.Balance(host.localSlot) != 0 || guest.world.Balance(guest.localSlot) != left {
+				t.Fatal("the world did not debit both drops")
+			}
+			guest.leaveLockstep()
+			sessionExit(t, s.f[0], s.app[0])
+		})
 	}
 }
 

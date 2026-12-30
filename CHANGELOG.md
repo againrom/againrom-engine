@@ -54,6 +54,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Old saves with a companion mage, or with a poisoned flying unit that had died, open again.
 - [ROM2] Loading a new town save after a mod update no longer turns a treasure in your bag into a different item.
 - [BASE] If another program replaces a save while the list is open, Delete now keeps the new file and refreshes the list.
+- [BASE] Joining a network game now fetches the updated map even if the host only moved a tree by one cell.
+- [ROM2] The host now sees when the other player's character is too weak or too strong for the map.
+- [BASE] Gold dropped in a network game stays out of your purse while the turn is pending.
+- [BASE] A network game needs this version or newer on both sides: players of older builds cannot play together with this one.
 
 ### For map makers and modders
 

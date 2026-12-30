@@ -131,14 +131,14 @@ func restoreHandSets(w *sim.World, saved []sim.SavedHandSet, actors map[sim.Enti
 
 // eachQueued visits the local player's orders the World has not run yet, in
 // the order they will run.
-func (mw *mapWorld) eachQueued(visit func([]sim.Command)) {
+func (mw *mapWorld) eachQueued(visit func(commands []sim.Command, ignored []bool)) {
 	if t := mw.lockstep; t != nil {
 		for turn := t.nextTurn; turn <= t.sent; turn++ {
-			visit(t.packets[turn][mw.localSlot].Commands)
+			visit(t.packets[turn][mw.localSlot].Commands, nil)
 		}
-		visit(t.unsent.Commands)
+		visit(t.unsent.Commands, nil)
 	}
-	visit(mw.pending)
+	visit(mw.pending, mw.pendingIgnored)
 }
 
 // kitRow is set of actor as a page of mod shows and orders it. Only the mod
@@ -167,7 +167,7 @@ func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 	row.Recorded, row.Worn = view.Recorded, view.Worn
 	// A set order waits for the World before the next is offered.
 	waiting := false
-	mw.eachQueued(func(cmds []sim.Command) {
+	mw.eachQueued(func(cmds []sim.Command, _ []bool) {
 		for _, c := range cmds {
 			waiting = waiting || c.Kind == sim.KindHandSet && c.Entity == id
 		}

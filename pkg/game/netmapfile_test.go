@@ -84,28 +84,36 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 				t.Fatalf("the joined player's installed file changed (%v)", err)
 			}
 			host.Archives.Loose.Overlay(c.mapAt, func() ([]byte, error) { return bytes.Clone(c.others[both]), nil })
-			h.Start()
-			if err := hostApp.OpenMission(h.Lobby().Open); err != nil {
-				t.Fatal(err)
-			}
-			var open ui.MapOpener
-			for end := time.Now().Add(10 * time.Second); open == nil; time.Sleep(time.Millisecond) {
-				l := j.Lobby()
-				if open = l.Open; l.Refused != "" || time.Now().After(end) {
-					t.Fatalf("the joined player's map did not open: %q", l.Refused)
-				}
-			}
-			if err := joinApp.OpenMission(open); err != nil {
-				t.Fatal(err)
-			}
-			if m := host.live.mission.loose.(*receivedMap); !bytes.Equal(m.files.data, want) {
-				t.Errorf("the host plays %d other bytes than he offered", len(m.files.data))
-			}
-			if a, b := host.live.world.Hash(), join.live.world.Hash(); a != b {
-				t.Errorf("the worlds differ at the start: %#x and %#x", a, b)
-			}
+			playOfferedMap(t, h, j, &rulesSession{f: [2]*FrontEnd{host, join}, app: [2]*ui.App{hostApp, joinApp}}, want)
 		})
 	}
+}
+
+func playOfferedMap(t *testing.T, h, j ui.NetGame, s *rulesSession, want []byte) {
+	t.Helper()
+	h.Start()
+	for i, game := range []ui.NetGame{h, j} {
+		for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+			l := game.Lobby()
+			if l.Refused != "" || time.Now().After(end) {
+				t.Fatalf("player %d did not open the map: %q", i, l.Refused)
+			}
+			if l.Open != nil {
+				if err := s.app[i].OpenMission(l.Open); err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+		}
+		if i == 0 {
+			defer h.(*netGame).netDoor.close()
+		}
+		defer s.f[i].live.leaveLockstep()
+		if m := s.f[i].live.mission.loose.(*receivedMap); !bytes.Equal(m.files.data, want) {
+			t.Errorf("player %d plays different bytes from the offer", i)
+		}
+	}
+	s.sameWorld(t, "opening the offered map")
 }
 
 // A received map is kept in the profile: a later run of the game joins without
@@ -114,13 +122,17 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 // (DIV-7208).
 func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
 	c := sessionEndCases()[0]
+	original := c.mapB(t)
+	height := payloadOffsets(t, original)[2] + 64*128 + 64
+	original[height] = 1
+	c.mapB = func(*testing.T) []byte { return bytes.Clone(original) }
 	own := c
 	own.mapB = func(t *testing.T) []byte { return append(c.mapB(t), 1, 0, 0, 0) }
-	host, _, hostDir := sessionApp(t, c)
+	host, hostApp, hostDir := sessionApp(t, c)
 	var profile string
 	var kept []byte
 	var path string
-	run := func(wantTransfer bool) *FrontEnd {
+	run := func(wantTransfer bool, play []byte) *FrontEnd {
 		join, app, joinDir := sessionApp(t, own)
 		if profile == "" {
 			profile = joinDir
@@ -156,16 +168,19 @@ func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
 		if disk, err := join.Archives.Loose.ReadFile(c.mapAt); err != nil || !bytes.Equal(disk, own.mapB(t)) {
 			t.Fatalf("the joined player's installed file changed (%v)", err)
 		}
+		if play != nil {
+			playOfferedMap(t, h, j, &rulesSession{f: [2]*FrontEnd{host, join}, app: [2]*ui.App{hostApp, app}}, play)
+		}
 		return join
 	}
-	run(true)
+	run(true, nil)
 	kept, _, _ = host.looseMap(c.mapAt)
 	name := keptMapName(c.mapAt, mapFileSum(kept))
 	path = filepath.Join(keptMapDir(CharacterStore{Dir: filepath.Dir(profile)}), name)
 	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, kept) {
 		t.Fatalf("the profile holds %d bytes (%v), want %d", len(b), err, len(kept))
 	}
-	join := run(false)
+	join := run(false, nil)
 	items, _ := join.MultiplayerMapChoice(levelBounds{})
 	mine := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == c.mapAt })
 	got := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == name })
@@ -176,9 +191,20 @@ func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
 	if err := os.WriteFile(path, kept[:len(kept)/2], 0o600); err != nil {
 		t.Fatal(err)
 	}
-	run(true)
+	run(true, nil)
 	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, kept) {
 		t.Fatalf("the damaged copy was not replaced (%v)", err)
+	}
+	moved := bytes.Clone(kept)
+	for i := range 4 {
+		a, b := height+i, height+128+i
+		moved[a], moved[b] = moved[b], moved[a]
+	}
+	host.Archives.Loose.Overlay(c.mapAt, func() ([]byte, error) { return bytes.Clone(moved), nil })
+	run(true, moved)
+	movedPath := filepath.Join(filepath.Dir(path), keptMapName(c.mapAt, mapFileSum(moved)))
+	if b, err := os.ReadFile(movedPath); err != nil || !bytes.Equal(b, moved) {
+		t.Fatalf("the moved height was not kept (%v)", err)
 	}
 	for _, bad := range []string{`..\..\x.alm`, "../../x", "CON.alm", "nul", "a:b.alm", " . "} {
 		n := keptMapName(bad, 7)

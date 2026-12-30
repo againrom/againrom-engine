@@ -360,7 +360,7 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
 	return id
 }
 
-const netProtocol = "/5"
+const netProtocol = "/6"
 
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
@@ -663,8 +663,16 @@ func (f *FrontEnd) modDigest() string {
 	return f.Table.Mods.Set.Marked().Digest()
 }
 
-// endLine is why the other player ended the game, in the words of a running map.
+// endLine names the guest when the host reads a level refusal.
 func (g *netGame) endLine(end SessionEnd) string {
+	if g.host {
+		switch end {
+		case SessionTooStrong:
+			return g.f.Words.Engine.Text("mapchoice.otherstrong")
+		case SessionTooWeak:
+			return g.f.Words.Engine.Text("mapchoice.otherweak")
+		}
+	}
 	return sessionEndLine(g.f.Words.Engine, &turnSchedule{end: end})
 }
 
@@ -812,8 +820,20 @@ func (g *netGame) begin(rs random.Session, m *runningMap) {
 	g.open = open
 }
 
-// refuseMap ends the game for a map this peer cannot enter. A map it does not
-// have is named to its own player and, as the reason, to the other's.
+// joinRefusalEnd maps level errors to their network reasons.
+func joinRefusalEnd(err error) SessionEnd {
+	if refusal, ok := err.(joinRefusal); ok {
+		switch refusal.kind {
+		case joinTooStrong:
+			return SessionTooStrong
+		case joinTooWeak:
+			return SessionTooWeak
+		}
+	}
+	return SessionRefused
+}
+
+// refuseMap reports only a missing map to the peer.
 func (g *netGame) refuseMap(source string, err error) {
 	if !errors.Is(err, errNoSessionMap) || g.t == nil {
 		g.refuse(err.Error())

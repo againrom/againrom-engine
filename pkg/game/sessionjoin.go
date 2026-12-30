@@ -187,14 +187,7 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 		n.guest = nil
 		if err := n.takeGuest(mw, g); err != nil {
 			fmt.Fprintf(os.Stderr, "network game: %q could not enter the running map: %v\n", g.start.Name, err)
-			reason := SessionRefused
-			if refusal, ok := err.(joinRefusal); ok {
-				reason = SessionTooStrong
-				if refusal.kind == joinTooWeak {
-					reason = SessionTooWeak
-				}
-			}
-			turnAway(g.t, n.gen, n.local, reason)
+			turnAway(g.t, n.gen, n.local, joinRefusalEnd(err))
 		}
 	}
 }

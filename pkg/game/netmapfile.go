@@ -3,9 +3,9 @@ package game
 import (
 	"bytes"
 	"cmp"
-	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -44,16 +44,9 @@ type mapFetch struct {
 	data   []byte
 }
 
-// mapFileSum is the 32-bit sum of a map file's dwords.
+// mapFileSum covers the transmitted bytes in order.
 func mapFileSum(b []byte) uint32 {
-	var sum uint32
-	for ; len(b) >= 4; b = b[4:] {
-		sum += binary.LittleEndian.Uint32(b)
-	}
-	for i, c := range b {
-		sum += uint32(c) << (8 * i)
-	}
-	return sum
+	return crc32.ChecksumIEEE(b)
 }
 
 // receivedMap keeps the chosen map in memory or in a profile file
@@ -197,6 +190,11 @@ func (g *netGame) holdMap(name string, sum, choice uint32) {
 		file.skipLevel = g.peer != nil && g.peer.Running
 		s, err := g.f.newMapSession(file, name)
 		if err != nil {
+			if !g.host && g.peer != nil && !g.peer.Running && g.t != nil {
+				if reason := joinRefusalEnd(err); reason != SessionRefused {
+					_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: reason})
+				}
+			}
 			g.refuseMap(name, err)
 			return
 		}

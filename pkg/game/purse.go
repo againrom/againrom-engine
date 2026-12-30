@@ -16,15 +16,17 @@ import (
 // queuedGold sums live drop requests against the primary purse.
 func (mw *mapWorld) queuedGold() int64 {
 	var total int64
-	for i, c := range mw.pending {
-		if c.Kind != sim.KindPlayerDropGold || c.Player != mw.localSlot {
-			continue
+	mw.eachQueued(func(commands []sim.Command, ignored []bool) {
+		for i, c := range commands {
+			if c.Kind != sim.KindPlayerDropGold || c.Player != mw.localSlot {
+				continue
+			}
+			if i < len(ignored) && ignored[i] {
+				continue
+			}
+			total += int64(c.Group)
 		}
-		if i < len(mw.pendingIgnored) && mw.pendingIgnored[i] {
-			continue
-		}
-		total += int64(c.Group)
-	}
+	})
 	return total
 }
 
