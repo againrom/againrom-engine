@@ -2,6 +2,8 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"strings"
@@ -9,12 +11,16 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/bmp"
+	"againrom/pkg/formats/pal"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 )
 
 func modFilesOver(t *testing.T, order mod.Precedence) *modFiles {
@@ -122,6 +128,110 @@ func TestModPictureMustDecodeAsTheInstallsAtItsSize(t *testing.T) {
 		if _, err := checkModPicture(modFileCheck{installed: c.installed}, mod.InstallFile{File: "a.bmp", Bytes: c.modded}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)
 		}
+	}
+}
+
+func replacement16Sheet(coverage bool, widths ...uint32) []byte {
+	var out []byte
+	block := []byte{1, 17}
+	if coverage {
+		out = make([]byte, pal.TableSize)
+		block = []byte{1, 0, 2, 0}
+	}
+	for _, width := range widths {
+		out = binary.LittleEndian.AppendUint32(out, width)
+		out = binary.LittleEndian.AppendUint32(out, 1)
+		out = binary.LittleEndian.AppendUint32(out, uint32(len(block)))
+		out = append(out, block...)
+	}
+	return binary.LittleEndian.AppendUint32(out, uint32(len(widths)))
+}
+
+func TestInstallSheetsKeepFramesAndPalettes(t *testing.T) {
+	sheet := func(own bool, heights ...int) []byte {
+		t.Helper()
+		s := &spr256.Sprite{HasPalette: own}
+		for _, h := range heights {
+			s.Frames = append(s.Frames, spr256.Frame{Width: 2, Height: h})
+		}
+		b, err := spr256.Encode(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	extra := func(b []byte) []byte {
+		end := len(b) - 4
+		return append(append(bytes.Clone(b[:end]), 7, 8), b[end:]...)
+	}
+	body, shared := sheet(true, 1, 3), sheet(false, 1, 3)
+	atlas, font := replacement16Sheet(true, 2, 4), replacement16Sheet(false, 2, 4)
+	table := make([]byte, pal.MinSize+1)
+	copy(table, "BM")
+	dyed := bytes.Clone(table)
+	dyed[pal.TableOffset] = 77
+	owners := make([]byte, pal.OwnerSize)
+	longTable := bytes.Clone(owners)
+	copy(longTable, table)
+	const unit, spell, face, tier = "graphics/body.256", "graphics/spell.16A", "main/font.16", "graphics/tier.pal"
+	for _, tt := range []struct {
+		name, address string
+		base, modded  []byte
+		want          string
+	}{
+		{"body", unit, body, extra(body), ""},
+		{"shared", unit, extra(shared), shared, ""},
+		{"coverage", spell, atlas, extra(atlas), ""},
+		{"glyphs", face, extra(font), font, ""},
+		{"tier", tier, table, dyed, ""},
+		{"owners", namefold.HostUpper(UnitOwnerPalette), owners, bytes.Repeat([]byte{7}, pal.OwnerSize), ""},
+		{"hero owners", "graphics/units/heroes/human.pal", owners, bytes.Repeat([]byte{8}, pal.OwnerSize), ""},
+		{"empty", unit, []byte{}, body, "the install's sheet holds no picture"},
+		{"install unreadable", unit, []byte{1}, body, "cannot decode the install's sheet"},
+		{"truncated", unit, body, []byte{1}, "cannot decode this sheet"},
+		{"coverage without table", spell, atlas, font, "cannot decode this sheet"},
+		{"glyph bytes", face, font, nil, "cannot decode this sheet"},
+		{"count", unit, body, sheet(true, 1), "frame count is 1, expected 2"},
+		{"height", unit, body, sheet(true, 1, 2), "frame 1 is 2x2, expected 2x3"},
+		{"width", spell, atlas, replacement16Sheet(true, 2, 5), "frame 1 is 5x1, expected 4x1"},
+		{"glyph size", face, font, replacement16Sheet(false, 3, 4), "frame 0 is 3x1, expected 2x1"},
+		{"glyph count", face, font, replacement16Sheet(false, 2), "frame count is 1, expected 2"},
+		{"own required", unit, body, shared, "needs its own palette"},
+		{"own forbidden", unit, shared, body, "the install's sheet has none"},
+		{"length", tier, table, table[:pal.MinSize], "1078 bytes, the install's holds 1079"},
+		{"bad palette", tier, table, make([]byte, len(table)), "cannot decode this palette"},
+		{"bad install palette", tier, make([]byte, len(table)), table, "cannot decode the install's palette"},
+		{"owner length", UnitOwnerPalette, owners, table, "1079 bytes, the install's holds 16384"},
+		{"owner format", tier, owners, table, "1079 bytes, the install's holds 16384"},
+		{"ordinary format", tier, owners, owners, ""},
+		{"ordinary table first", UnitOwnerPalette, longTable, owners, "cannot decode this palette"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := modFilesOver(t, nil)
+			b.fs.Overlay(tt.address, func() ([]byte, error) { return tt.base, nil })
+			name := "files/common/" + tt.address
+			f, err := mod.DraftInstallFile("paint", name, tt.modded)
+			if err != nil || f.Kind != mod.FilePicture || f.Address != tt.address || f.Kind.ChangesState() {
+				t.Fatalf("%s: kind %q address %q, error %v", name, f.Kind, f.Address, err)
+			}
+			err = b.serveInstallFiles(&Archives{Containers: b.fs, mods: b}, []mod.InstallFile{f})
+			if tt.want != "" {
+				var why *words.Refusal
+				if !errors.As(err, &why) || !strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), tt.want) {
+					t.Fatalf("got %v, want %s and %s", err, name, tt.want)
+				}
+				if ru := why.Worded(words.For("ru")); !strings.Contains(ru, name) || strings.Contains(ru, tt.want) || strings.Contains(ru, "%!") {
+					t.Fatalf("Russian refusal: %s", ru)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := servedText(t, b, tt.address); got != string(tt.modded) {
+				t.Fatalf("%s: served different bytes", name)
+			}
+		})
 	}
 }
 

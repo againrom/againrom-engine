@@ -121,6 +121,14 @@ func installFileKey(name string) string {
 	return namefold.Host(lang) + ":" + mod.FoldAddress(mod.InstallAddress(address))
 }
 
+func installExtensions(address string) []string {
+	ext := namefold.Host(strings.TrimPrefix(path.Ext(address), "."))
+	if ext == "bmp" {
+		return []string{ext, "png"}
+	}
+	return []string{ext}
+}
+
 // importInstallFile is the host file the value names on its way into the mod
 // as the replacement of the install file at the row's path in language folder
 // lang, held to the rules the game serves it by.
@@ -130,9 +138,15 @@ func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 		return pageImport{}, at.gone
 	}
 	rel := mod.FilesDir + "/" + lang + "/" + at.id
-	kind, _ := mod.InstallFileKind(at.id)
-	if kind == mod.FilePicture && namefold.HostEqual(path.Ext(at.value), ".png") {
-		rel = strings.TrimSuffix(rel, path.Ext(rel)) + ".png"
+	if kind, _ := mod.InstallFileKind(at.id); kind == mod.FilePicture {
+		ext := namefold.Host(strings.TrimPrefix(path.Ext(at.value), "."))
+		pick := installExtensions(at.id)
+		if !slices.Contains(pick, ext) {
+			return pageImport{}, wordErr("editor.files.err.extension", at.id, strings.Join(pick, ", "), at.value)
+		}
+		if ext == "png" {
+			rel = strings.TrimSuffix(rel, path.Ext(rel)) + ".png"
+		}
 	}
 	check := func(data []byte) error {
 		_, err := mod.DraftInstallFile(x.mod.id, rel, data)
@@ -235,11 +249,7 @@ func installFileRows() []fieldRow[string] {
 	for _, lang := range mod.InstallLanguages() {
 		rows = append(rows, fieldRow[string]{key: lang, word: "import", help: "install", refusal: "editor.files.err.nofile", show: func(at *recordAt[string]) shown {
 			held := once(&at.fieldAt, "held", func() map[string]string { return at.s.heldInstallFiles(at.project) })
-			pick := []string{strings.TrimPrefix(path.Ext(at.id), ".")}
-			if kind, _ := mod.InstallFileKind(at.id); kind == mod.FilePicture {
-				pick = append(pick, "png")
-			}
-			f := at.typed("", pick...)
+			f := at.typed("", installExtensions(at.id)...)
 			f[0].Label = fmt.Sprintf(at.label(), languageLabel(lang))
 			if name, ok := held[lang+":"+mod.FoldAddress(at.id)]; ok {
 				f[0].Meaning = fmt.Sprintf(at.x.word("editor.files.replaced"), name)
@@ -395,7 +405,7 @@ func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	archives.mods = nil
 	served, err := serveModFiles(&archives, files, x.forkedInstallSounds())
 	if err != nil {
-		return []string{err.Error()}
+		return []string{x.contextError(err)}
 	}
 	f := &FrontEnd{InstallResources: InstallResources{Archives: served}}
 	var out []string

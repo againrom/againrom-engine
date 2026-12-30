@@ -25,6 +25,10 @@ func TestInstallFilesAndTheStateFreeMods(t *testing.T) {
 		},
 		"art": {
 			"files/common/graphics/interface/b.bmp": "BM",
+			"files/common/graphics/b.256":           "sheet",
+			"files/common/graphics/b.16a":           "effect",
+			"files/common/graphics/b.16":            "glyphs",
+			"files/common/graphics/b.pal":           "palette",
 			"files/EN/sfx/ui/click.wav":             "RIFF",
 		},
 		"rule": {"main.star": "def init(game, settings):\n    game.rules.skill_cap = 120\n"},

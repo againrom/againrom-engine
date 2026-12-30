@@ -9,12 +9,15 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"path"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/formats/pal"
+	"againrom/pkg/formats/spr16"
 	"againrom/pkg/mod"
 	terrain "againrom/pkg/render/terrain"
+	"againrom/pkg/words"
 )
 
 // modPictureFormat is the file format a kind of mod picture takes.
@@ -183,6 +186,8 @@ func (r modPictureRule) checkSize(got image.Point, picture image.Image) error {
 		refusal = wordErr(string(r.sizeWord), got.X, got.Y, a, b)
 	case r.sizeText != "":
 		refusal = fmt.Errorf(r.sizeText, got.X, got.Y, a, b)
+	case r.size == sizeExact:
+		refusal = words.Refuse("editor.files.err.size", got.X, got.Y, a, b)
 	}
 	return &wrongPictureSize{refusal: refusal, picture: picture, want: image.Pt(r.w, r.h), crop: r.crop, got: got, aligned: aligned, count: count}
 }
@@ -287,10 +292,104 @@ func dollPictureRule() modPictureRule {
 var stripPictureRule = modPictureRule{bmpBits: bmp.IndexedBitsPerPixel, size: sizeMax,
 	w: terrain.CellSize, h: terrain.CellSize * terrain.MaxStripFrames}
 
+// checkModPicture serves the replacement at the install's size and depth.
+func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+	address := mod.FoldAddress(f.Address)
+	switch ext := path.Ext(address); ext {
+	case ".pal":
+		return f.Bytes, checkReplacementPalette(c.installed, f.Bytes)
+	case ".256", ".16a", ".16":
+		return f.Bytes, checkReplacementSheet(address, ext, c.installed, f.Bytes)
+	default:
+		return checkModBitmap(c, f)
+	}
+}
+
+func checkReplacementPalette(installed, replacement []byte) error {
+	_, tableErr := pal.Decode(installed)
+	if tableErr != nil {
+		if _, err := pal.DecodeOwnerTables(installed); err != nil {
+			return words.Refuse("editor.files.err.installpalette", tableErr)
+		}
+	}
+	if len(replacement) != len(installed) {
+		return words.Refuse("editor.files.err.palettelength", len(replacement), len(installed))
+	}
+	var err error
+	if tableErr == nil {
+		_, err = pal.Decode(replacement)
+	} else {
+		_, err = pal.DecodeOwnerTables(replacement)
+	}
+	if err != nil {
+		return words.Refuse("editor.files.err.palette", err)
+	}
+	return nil
+}
+
+func sheetLayout(address, ext string, raw []byte) ([]image.Point, bool, error) {
+	if ext == ".16" {
+		frames, err := spr16.DecodeG(raw)
+		if err != nil {
+			return nil, false, err
+		}
+		sizes := make([]image.Point, len(frames))
+		for i, frame := range frames {
+			sizes[i] = image.Pt(frame.Width, frame.Height)
+		}
+		return sizes, false, nil
+	}
+	kind := sheetKind256
+	if ext == ".16a" {
+		kind = sheetKind16A
+	}
+	sheet, err := decodeInstallSheet(address, raw, kind)
+	if err != nil {
+		return nil, false, err
+	}
+	sizes := make([]image.Point, sheet.count())
+	for i := range sizes {
+		sizes[i] = image.Pt(sheet.size(i))
+	}
+	return sizes, sheet.b != nil && sheet.b.HasPalette, nil
+}
+
+func checkReplacementSheet(address, ext string, installed, replacement []byte) error {
+	if len(installed) == 0 {
+		return words.Refuse("editor.files.err.emptysheet")
+	}
+	want, own, err := sheetLayout(address, ext, installed)
+	if err != nil {
+		return words.Refuse("editor.files.err.installsheet", err)
+	}
+	got, has, err := sheetLayout(address, ext, replacement)
+	if err != nil {
+		return words.Refuse("editor.files.err.sheet", err)
+	}
+	switch {
+	case len(got) != len(want):
+		return words.Refuse("editor.files.err.frames", len(got), len(want))
+	case own && !has:
+		return words.Refuse("editor.files.err.missingpalette")
+	case !own && has:
+		return words.Refuse("editor.files.err.extrapalette")
+	}
+	for i, size := range want {
+		rule := replacementSize(size)
+		if err := rule.checkSize(got[i], nil); err != nil {
+			return words.Refuse("editor.files.err.frame", i, got[i].X, got[i].Y, rule.w, rule.h)
+		}
+	}
+	return nil
+}
+
+func replacementSize(size image.Point) modPictureRule {
+	return modPictureRule{size: sizeExact, w: size.X, h: size.Y}
+}
+
 func replacementPictureRule(installed image.Image, bits int, address string) modPictureRule {
-	size := installed.Bounds().Size()
-	r := modPictureRule{bmpBits: bits, size: sizeExact, w: size.X, h: size.Y,
-		sizeText: "the picture is %[1]dx%[2]d; the install's is %[3]dx%[4]d, the size the game draws it at"}
+	r := replacementSize(installed.Bounds().Size())
+	r.bmpBits = bits
 	if bits == bmp.BitsPerPixel {
 		r.backing = backingBlack
 	} else if !terrain.IsTileStrip(mod.FoldAddress(address)) {

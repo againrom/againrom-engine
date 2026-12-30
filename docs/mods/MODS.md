@@ -50,7 +50,7 @@ mission number. Only the manifest is required.
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
 | mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml`, `dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file; in dialogs/, a tavern row's talk | texts per language key |
 | map variable numbers and names | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
-| install pictures | `files/{layer}/**/*.bmp`, `files/{layer}/**/*.png` | BMP or PNG | install path | common or en/ru |
+| install pictures | `files/{layer}/**/*.bmp`, `files/{layer}/**/*.png`, `files/{layer}/**/*.256`, `files/{layer}/**/*.16a`, `files/{layer}/**/*.16`, `files/{layer}/**/*.pal` | BMP, PNG, native sheet or palette | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
 | install texts | `files/{layer}/**/*.txt` | UTF-8 TXT | install path | common or en/ru |
 | install registries | `files/{layer}/**/map.reg`, `files/{layer}/**/scenario.reg`, `files/{layer}/**/globalmap.reg`, `files/{layer}/**/npc.reg` | REG registry | install path | common or en/ru |
@@ -2108,6 +2108,10 @@ mod reader takes a path with such a component (see "Packed mods").
 | kind | extension | rule |
 |---|---|---|
 | picture | `.bmp`, `.png` | same pixel dimensions as the installed BMP. A BMP must also match its depth (8 or 24 bits) |
+| indexed sheet | `.256` | Keep the frame count, each frame's size and the presence or absence of a built-in palette. |
+| sheet with coverage | `.16a` | Keep the leading palette, frame count and each frame's size. Used for effects, cursors and some fonts. |
+| font sheet | `.16` | Keep the glyph count and each glyph's size. The game still uses the separate file of character widths. |
+| colour table | `.pal` | Match the installed length in bytes and the table format at this path. |
 | sound | `.wav` | Mono or stereo 8-bit or 16-bit PCM, or 4-bit Microsoft ADPCM. Conversion to 22,050 Hz stereo 16-bit PCM must produce at least one complete frame and at most 256 MiB. |
 | text | `.txt` | UTF-8; the game writes it into the install's bytes, so one file reads right on English and Russian. A character the install's alphabet has no byte for is refused |
 | registry | `map.reg`, `scenario.reg`, `globalmap.reg`, `npc.reg` | the registry format; `map.reg` only at `world/data/map.reg` (see "Route values"), the other three at `scenario/` (see "Campaign registries") |
@@ -2137,6 +2141,29 @@ language folder. One Undo restores the previous file.
   the BMP table, the game picks the index used in the installed picture.
   If it uses none, the first entry wins. If it uses several, the game refuses
   the ambiguous pixel. Pixel errors give the coordinates and colour.
+
+For a sheet or palette, use the same path and extension on **Files** or under
+`files/common/`. PNG replaces only a BMP. The game reads native replacements
+byte for byte. It skips extra bytes between the last frame and the trailer.
+Frame numbers start at zero. An empty installed sheet has no picture to replace.
+
+A recoloured body can stay in its native `.256` form. Keep the colour indices
+used by the tables beside the sheet. To change the colours of one tier, replace
+its `.pal` at its own path. Tier palettes carry a BMP colour table.
+Under `graphics/units/`, the `human.pal` files in `humans`, `heroes` and
+`heroes_l` each hold 16 owner tables. The game reads player colours only
+from `graphics/units/humans/human.pal`.
+
+The game draws the edge sheet `xb.256` with the palette of its base sheet
+`x.256`. When changing that palette, replace both sheets together so the
+same indices refer to the same colours in both.
+
+`sprtool png <archive> <path> <dir>` reads a `.256` entry in a resource archive
+and writes one PNG per frame. Without a built-in palette it shows indices in
+greyscale. `png2spr256 -o out.256 frame0.png frame1.png` writes a sheet with a
+built-in palette in the order of the arguments. Use it for sheets with their
+own palette. Its optional `-palette` accepts a PNG or JASC-PAL text. A game's
+binary `.pal` cannot be used as that text file.
 
 Each file is at most 16 MiB. `againrom -check` and the launch refuse, naming
 the mod and the file: a file outside a language folder, a folder that is not
@@ -2235,9 +2262,8 @@ the one line of text that names the same differences.
 A new sound file is served only under `sfx/voice/`, as a dialogue voice (see
 Interactive dialogues); a replacement sound must decode as before.
 
-Not served: `speech.res`, `music.res`, loose files beside the install's
-resource files, and pictures in `.256`, `.16a`, `.16`, `.pal`, `.reg`,
-`.alm` form.
+The file layer excludes `speech.res`, `music.res`, loose files beside the
+install's resource files and pictures stored inside `.reg` or `.alm` files.
 
 ## Campaign registries
 

@@ -121,6 +121,10 @@ func (f InstallFile) Errorf(format string, args ...any) error {
 	return Source{Mod: f.Mod, File: f.File}.Errorf(format, args...)
 }
 
+func (f InstallFile) Refusal(err error) error {
+	return atSource(Source{Mod: f.Mod, File: f.File}, err)
+}
+
 // FileData is the install files the mods carry for one install's language,
 // in load order, with the order the mods state.
 type FileData struct {
@@ -188,7 +192,7 @@ func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (Ins
 	address := InstallAddress(strings.Join(parts[1:], "/"))
 	kind, ok := InstallFileKind(address)
 	if !ok {
-		return bad("file.kind", "the game takes no install file of this kind; a mod carries .bmp or .png pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
+		return bad("file.kind", "the game takes no install file of this kind; a mod carries .bmp or .png pictures, .256, .16a or .16 sheets, .pal palettes, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
 	}
 	if size > MaxInstallFileBytes {
 		return bad("file.large", "is larger than %d bytes", MaxInstallFileBytes)

@@ -89,6 +89,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can keep its own numbers for a mission, a campaign or a hero: they are saved and shown in its windows, and a mod can read the elapsed mission time (example orc-hunt).
 - [ROM2] Mods may rename and describe the towns on the world map, and an inn talk may depend on whether you have met Iglez or Dina or have them in your party (example kaarg).
 - [BASE] A mod can let a walking mage stop, heal or strengthen his own and go on to the same destination (example march); the modding guide has one table of all events.
+- [BASE] A mod can replace a sprite or font sheet or a palette of the game in its native form (.256, .16a, .16, .pal) at the same path, also through the map editor's Files page; -check names a wrong frame count or size.
 - [BASE] Mission adjustments can grant skill experience and set a minimum such as `">=45"`. In ROM2 they also work for Iglez and Dina.
 - [BASE] Adding `"+N"` to a skill now respects the mod's skill limit above 100 and leaves higher skills alone.
 - [BASE] New, copied and pasted units and buildings no longer inherit the name of a deleted one when they reuse its number.

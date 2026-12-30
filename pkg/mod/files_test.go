@@ -146,13 +146,18 @@ func TestInstallFilesRefuseWhatTheGameCannotUse(t *testing.T) {
 		{map[string]string{"files/de/main/text/a.txt": "x"}, `mod "m": files/de: "de" is not a language folder: the folders are common, en, ru`},
 		{map[string]string{"files/en/a.txt": "x"}, `mod "m": files/en/a.txt: names no archive`},
 		{map[string]string{"files/en/main/a.png": "PNG", "files/en/main/a.bmp": "BM"}, "one language folder holds one file per install path"},
-		{map[string]string{"files/ru/graphics/units/a.256": "x"}, `mod "m": files/ru/graphics/units/a.256: the game takes no install file of this kind`},
+		{map[string]string{"files/ru/graphics/units/a.gif": "x"}, `mod "m": files/ru/graphics/units/a.gif: the game takes no install file of this kind`},
 		{map[string]string{"files/ru/main/text/a.txt": "\xff\xfe"}, `mod "m": files/ru/main/text/a.txt: is not UTF-8 text`},
 	} {
 		_, err := ReadInstallFiles("m", writeFiles(t, c.files), "en")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: %v, want %q", c.files, err, c.want)
 		}
+	}
+	native := writeFiles(t, map[string]string{"files/ru/graphics/units/a.256": "x"})
+	files, err := ReadInstallFiles("m", native, "ru")
+	if err != nil || len(files) != 1 || files[0].Kind != FilePicture || FilesChangeState(files) {
+		t.Fatalf("native sheet: %+v, %v", files, err)
 	}
 	dir := writeFiles(t, map[string]string{"files": "not a folder"})
 	if _, err := ReadInstallFiles("m", dir, "en"); err == nil || !strings.Contains(err.Error(), `mod "m": files: is not a folder`) {

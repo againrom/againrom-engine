@@ -157,7 +157,7 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 		}
 		body, err := check(c, file)
 		if err != nil {
-			return file.Errorf("%v", err)
+			return file.Refusal(err)
 		}
 		if err := b.serveBytes(file.Mod, file.File, file.Address, body); err != nil {
 			return err
@@ -403,8 +403,7 @@ func shadowedArchives() []string {
 	return out
 }
 
-// checkModPicture serves the replacement at the install's size and depth.
-func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+func checkModBitmap(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 	bits := bmpDepth(c.installed)
 	want, err := decodeModPicture(c.installed, modPictureRule{format: pictureBMP, bmpBits: bits})
 	if err != nil {

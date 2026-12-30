@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/formats/pal"
 	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -45,7 +46,14 @@ func filesPage(t *testing.T, enabled *[]string) (*mapInspectionEdits, string) {
 func filesInstall(t *testing.T, x *MapInspector, enabled *[]string) string {
 	t.Helper()
 	root := x.archives.Root
-	writeFileAll(t, filepath.Join(root, GraphicsArchive), synth.Archive([]synth.File{{Path: "pic/a.bmp", Data: filesBMP(4, 3)}, {Path: "pic/native.png", Data: assetPNG(t, 4, 3, color.RGBA{})}}))
+	writeFileAll(t, filepath.Join(root, GraphicsArchive), synth.Archive([]synth.File{
+		{Path: "pic/a.bmp", Data: filesBMP(4, 3)},
+		{Path: "pic/native.png", Data: assetPNG(t, 4, 3, color.RGBA{})},
+		{Path: "pic/b.256", Data: regCurSheet256()},
+		{Path: "pic/b.16a", Data: replacement16Sheet(true, 2)},
+		{Path: "pic/b.16", Data: replacement16Sheet(false, 2)},
+		{Path: "pic/b.pal", Data: append([]byte("BM"), make([]byte, pal.MinSize-2)...)},
+	}))
 	writeFileAll(t, filepath.Join(root, SfxArchive), synth.Archive([]synth.File{{Path: "x.wav", Data: modToneWAV()}}))
 	containers, err := vfs.Open([]string{filepath.Join(root, ScenarioArchive), filepath.Join(root, MainArchive), filepath.Join(root, GraphicsArchive)}, nil)
 	if err != nil {
@@ -100,7 +108,9 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	if _, ok := filesField(s, importKey("common", "graphics/pic/native.png")); ok {
 		t.Fatal("listed an archive PNG")
 	}
-	for _, c := range [][2]string{{"common", filesPicture}, {"en", filesText}, {"ru", filesSound}} {
+	for _, c := range [][2]string{{"common", filesPicture}, {"en", filesText}, {"ru", filesSound},
+		{"common", "graphics/pic/b.256"}, {"common", "graphics/pic/b.16a"},
+		{"common", "graphics/pic/b.16"}, {"common", "graphics/pic/b.pal"}} {
 		f, ok := filesField(s, importKey(c[0], c[1]))
 		pick := []string{strings.TrimPrefix(filepath.Ext(c[1]), ".")}
 		if c[1] == filesPicture {
@@ -122,6 +132,10 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	if _, err := s.SetWorkspaceField(ui.ModFilesScope, "filter", ""); err != nil {
 		t.Fatal(err)
 	}
+	wrong, _ := assetFile(t, "sheet.png", regCurSheet256())
+	if _, err := s.SetWorkspaceField(ui.ModFilesScope, importKey("common", "graphics/pic/b.256"), wrong); err == nil || !strings.Contains(err.Error(), "extension") {
+		t.Errorf("typed PNG for a sheet: %v", err)
+	}
 	big := filepath.Join(t.TempDir(), "big.bmp")
 	if err := os.WriteFile(big, make([]byte, mod.MaxInstallFileBytes+1), 0o600); err != nil {
 		t.Fatal(err)
@@ -132,6 +146,7 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 		want                string
 	}{
 		{"picture size", "common", filesPicture, filesBMP(5, 3), "the picture is 5x3; the install's is 4x3"},
+		{"sheet size", "common", "graphics/pic/b.16", replacement16Sheet(false, 3), "frame 0 is 3x1, expected 2x1"},
 		{"picture bytes", "common", filesPicture, []byte("not a picture"), "the game cannot decode this picture"},
 		{"sound", "common", filesSound, []byte("not a sound"), "the game cannot decode this sound"},
 		{"alphabet", "en", filesText, []byte("日本"), "the install's alphabet has no"},
@@ -228,6 +243,16 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	saved = tree(t, dir)
 	if _, ok := saved[pngName]; ok || saved[bmpName] != string(filesBMP(4, 3)) {
 		t.Fatal("expected only the BMP on disk")
+	}
+	const sheet = "graphics/pic/b.256"
+	if err := importFile(s, "common", sheet, regCurSheet256(), t); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if tree(t, dir)["files/common/"+sheet] != string(regCurSheet256()) {
+		t.Fatal("the native sheet did not keep its name and bytes")
 	}
 }
 

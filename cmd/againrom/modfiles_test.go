@@ -57,7 +57,8 @@ func TestCheckTakesAModsInstallFilesAndRefusesWhatTheGameCannotUse(t *testing.T)
 		"absent":  {"files/common/main/text/absent.txt", []byte("x"), "files/common/main/text/absent.txt: the install holds no file main/text/absent.txt"},
 		"missing": {"files/common/main/absent.png", png, "files/common/main/absent.png: the install holds no file main/absent.bmp"},
 		"lang":    {"files/de/" + names, []byte("x"), `files/de: "de" is not a language folder`},
-		"kind":    {"files/en/main/graphics/a.256", []byte("x"), "files/en/main/graphics/a.256: the game takes no install file of this kind"},
+		"kind":    {"files/en/main/graphics/a.gif", []byte("x"), "files/en/main/graphics/a.gif: the game takes no install file of this kind"},
+		"sheet":   {"files/common/main/graphics/a.256", []byte("x"), "files/common/main/graphics/a.256: the install holds no file main/graphics/a.256"},
 		"han":     {"files/en/" + names, []byte(strings.Repeat("中\r\n", 24)), "files/en/" + names + `: the install's alphabet has no '中' (U+4E2D)`},
 	} {
 		writeMod(t, mods, id, goodManifest(id))
