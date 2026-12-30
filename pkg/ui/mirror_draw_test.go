@@ -211,8 +211,7 @@ func TestMirroredDrawSharesTheTextureAndCacheKey(t *testing.T) {
 		t.Fatalf("after drawing the frame plain and mirrored the cache holds %d textures, want 1 — "+
 			"the mirror is a GeoM, never a second upload", len(v.staticImages))
 	}
-	// 0044's key is (frame, row); the mirror is still no part of it.
-	if v.staticImages[v.spriteKey(artA.Frames[0])] == nil {
+	if tex := v.staticImages[v.spriteKey(artA.Frames[0])]; tex == nil || tex.img == nil {
 		t.Fatalf("the texture is not keyed under the frame's own pointer identity")
 	}
 	v.Draw(screen)

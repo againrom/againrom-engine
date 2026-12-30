@@ -96,13 +96,8 @@ func (v *Viewer) tintedPixels(f *terrain.StaticFrame, stone bool, c color.RGBA, 
 // under the picture and the colour.
 func (v *Viewer) tintedImage(f *terrain.StaticFrame, stone bool, c color.RGBA, focus bool, rows ...int) *ebiten.Image {
 	key := spriteTintKey{sprite: v.spriteKey(f, rows...), stone: stone, color: c, focus: focus}
-	if img, ok := v.tintedImages[key]; ok {
-		return img
+	if tex := v.tintedImages[key]; tex != nil {
+		return v.textures.use(tex)
 	}
-	img := ebiten.NewImageFromImage(v.tintedPixels(f, stone, c, focus, rows...))
-	if v.tintedImages == nil {
-		v.tintedImages = make(map[spriteTintKey]*ebiten.Image)
-	}
-	v.tintedImages[key] = img
-	return img
+	return uploadMapTexture(&v.textures, &v.tintedImages, key, v.tintedPixels(f, stone, c, focus, rows...))
 }

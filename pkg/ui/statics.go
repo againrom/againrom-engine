@@ -415,15 +415,10 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 
 func (v *Viewer) stoneImage(f *terrain.StaticFrame, rows ...int) *ebiten.Image {
 	key := v.spriteKey(f, rows...)
-	if img, ok := v.stoneImages[key]; ok {
-		return img
+	if tex := v.stoneImages[key]; tex != nil {
+		return v.textures.use(tex)
 	}
-	img := ebiten.NewImageFromImage(v.spritePixels(f, rows...))
-	if v.stoneImages == nil {
-		v.stoneImages = make(map[spriteTextureKey]*ebiten.Image)
-	}
-	v.stoneImages[key] = img
-	return img
+	return uploadMapTexture(&v.textures, &v.stoneImages, key, v.spritePixels(f, rows...))
 }
 
 // drawStructuresFlat is the EARLY pass: every entry of a class with Flat
@@ -451,64 +446,16 @@ func (v *Viewer) drawStructuresFlat(target imageTarget) {
 	}
 }
 
-// staticImage is the frame's GPU texture, built on its FIRST draw and cached
-// under the frame's own pointer identity from then on.
-//
-// NO TEXTURE EXISTS UNTIL A DRAW ASKS FOR ONE, and the cache map itself is
-// the evidence: it is nil until this function is first called, so a viewer
-// that has been constructed, queried and culled but never drawn holds no map
-// at all, never mind an image. That is what keeps a headless -check run —
-// which has no graphics context whatsoever — from needing a GPU to answer
-// how many placements a map has. Uploading at construction was rejected for
-// exactly this: it makes the one thing -check exists to avoid mandatory.
-//
-// The KEY IS THE FRAME POINTER AND THE ROW, not the class, not the cell and
-// not a copy of the pixels. The builder puts one *StaticFrame into every
-// placement of a class, so a forest of two hundred trees uploads one texture
-// and looks it up two hundred times. A value key would upload per cell; a
-// class key would need this package to learn a class identity it is never
-// given.
-//
-// The pixels come through spritePixels — pkg/render/terrain's own blit
-// onto a transparent canvas, lit or not — so the texture and the raster
-// tool's output are one palette walk applied twice and cannot disagree per
-// pixel. Transparent frame pixels arrive as alpha 0 rather than as black at
-// every row, which is what lets a sprite's holes show the terrain beneath.
+// staticImage shares the raster painter's palette walk. Mirroring changes only geometry.
 func (v *Viewer) staticImage(f *terrain.StaticFrame, rows ...int) *ebiten.Image {
 	key := v.spriteKey(f, rows...)
-	if img, ok := v.staticImages[key]; ok {
-		return img
+	if tex := v.staticImages[key]; tex != nil {
+		return v.textures.use(tex)
 	}
-	img := ebiten.NewImageFromImage(v.spritePixels(f, rows...))
-	if v.staticImages == nil {
-		v.staticImages = make(map[spriteTextureKey]*ebiten.Image)
-	}
-	v.staticImages[key] = img
-	return img
+	return uploadMapTexture(&v.textures, &v.staticImages, key, v.spritePixels(f, rows...))
 }
 
-// spriteTextureKey is what the texture cache is keyed by from 0044 on: the
-// frame, the ramp row its pixels were resolved at, and — from 0100 on —
-// the sky tint they were resolved with.
-//
-// THE ROW BELONGS IN THE KEY BECAUSE THE PIXELS GENUINELY DIFFER, which is
-// exactly what separates it from the mirror: a mirrored sprite's pixels are
-// identical to its unmirrored ones — the reflection is a GeoM — so 0024
-// deliberately did NOT widen this key for one, and nothing here widens it
-// for one either.
-//
-// THE TINT BELONGS IN THE KEY FOR THE SAME REASON THE ROW DOES: 0092 shipped it
-// baked into spritePixels' output with no key entry at all, because every band
-// carried the same (0,0,0) tint and a constant cannot desynchronise from
-// itself (0092 DD-3a named the consequence and deferred it to the story that
-// makes the tint vary). That story is this one, so the key widens exactly as
-// DD-3a said it would have to: a band's tinted textures can no longer be
-// served into a later band that resolves to the same frame and row.
-//
-// Dropping the cache when the row or the tint changes was rejected: it is a
-// second thing to keep true, invisible at the call site, and it re-uploads
-// every frame's texture on a toggle or a relight rather than handing back the
-// one already there.
+// Each row and sky tint produces different pixels for the same frame.
 type spriteTextureKey struct {
 	frame *terrain.StaticFrame
 	row   int

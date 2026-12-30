@@ -122,7 +122,7 @@ type Viewer struct {
 	graphics            GraphicsOptions
 	sackBoundaries      map[*terrain.StaticFrame]*terrain.StaticFrame
 	sackHighlight       bool
-	sackOutlineImages   map[sackOutlineKey]*ebiten.Image
+	sackOutlineImages   map[sackOutlineKey]*mapTexture
 	tooltip             *tooltipController
 	tooltipManaged      bool
 	applicationRestored bool
@@ -290,10 +290,9 @@ type Viewer struct {
 	// game front-end never touches it, mirroring unshaded.
 	flat bool
 
-	// cache holds one GPU image per distinct (slot, sub-cell, tint) actually
-	// drawn, so each terrain sub-cell is uploaded at most once per band it is
-	// actually seen under.
-	cache map[cacheKey]*ebiten.Image
+	// All seven maps share one budget. The placeholder stays outside it.
+	textures mapTextures
+	cache    map[cacheKey]*mapTexture
 
 	placeholder *ebiten.Image
 
@@ -577,36 +576,11 @@ type Viewer struct {
 	showStaticArt     bool
 	showStaticMarkers bool
 
-	// staticImages caches one GPU texture per DISTINCT (object frame, sprite
-	// ramp row, sky tint) actually drawn — the frame's own pointer identity,
-	// which the builder put into every placement of that class so a forest of
-	// two hundred trees uploads a single texture, beside the row and the tint
-	// its pixels were resolved with.
-	//
-	// THE ROW IS IN THE KEY AND THE MIRROR IS NOT, and the asymmetry is the
-	// point: a mirrored sprite's pixels are identical and its reflection is a
-	// GeoM, where two rows are genuinely two sets of pixels. With one row per
-	// rendered frame this holds one entry per frame in the ordinary case and
-	// two across an unshaded toggle, and one per distinct band a session draws
-	// under: 24 by the clock, up to 170 by forced relights (TERR-LIGHT-128).
-	//
-	// It is NIL UNTIL THE FIRST DRAW BUILDS ONE, and deliberately not made in
-	// the constructor: a viewer that has been built, queried and culled but
-	// never drawn must hold no GPU state at all, which is what lets -check
-	// reach this whole layer with no graphics context. staticImage allocates it
-	// on the way to storing the first texture.
-	staticImages map[spriteTextureKey]*ebiten.Image
-
-	// stoneImages is the grayscale companion cache, keyed by the same frame,
-	// lighting row and tint because grayscale is derived after those pixels.
-	// It stays nil until a Stone Cursed unit is actually drawn.
-	stoneImages map[spriteTextureKey]*ebiten.Image
-
-	// subjectTint says which colour the sprite painter lays over a unit's or
-	// a structure's picture; nil draws every picture as it is. tintedImages
-	// caches the textures that makes, nil until one is drawn.
+	// Sprite textures are built only on draw and shared across placements.
+	staticImages map[spriteTextureKey]*mapTexture
+	stoneImages  map[spriteTextureKey]*mapTexture
 	subjectTint  func(InspectionSubject) spriteTint
-	tintedImages map[spriteTintKey]*ebiten.Image
+	tintedImages map[spriteTintKey]*mapTexture
 
 	// frameLight is the frame's light plane, replaced from the frame's light
 	// source list on every game push (objectlight.go); frameLightKey is the
@@ -614,7 +588,7 @@ type Viewer struct {
 	frameLight    lightPlane
 	frameLightKey uint64
 
-	shadowMasks map[*terrain.StaticFrame]*ebiten.Image
+	shadowMasks map[*terrain.StaticFrame]*mapTexture
 
 	// dragging is whether a primary-button drag is currently in progress, and
 	// dragX/dragY is the cursor position the LAST ticked drag observed, in
@@ -1160,12 +1134,7 @@ type Viewer struct {
 	// is replaced every frame and never feeds input, targeting or sim state.
 	healSprites []HealSprite
 
-	// effectImages is the texture behind each drawn spell sheet frame, keyed by
-	// the frame's own pointer identity and built on that frame's first draw. It
-	// is nil until a draw asks for one, so a viewer that has been constructed,
-	// queried and culled but never drawn holds no map at all — staticImages'
-	// own rule, one sheet format over.
-	effectImages map[*terrain.EffectFrame]*ebiten.Image
+	effectImages map[*terrain.EffectFrame]*mapTexture
 	effectTint   [3]uint8
 
 	messages messageList
@@ -1532,12 +1501,7 @@ type Viewer struct {
 	quit bool
 }
 
-// cacheKey is what the ground texture cache is keyed by: the resolved (slot,
-// sub-cell) and — from 0100 on — the sky tint the cell's texture was
-// built with. The tint belongs beside slot and sub for the reason the ramp
-// row belongs in spriteTextureKey: the pixels genuinely differ, so a cell
-// resolved under one band's tint must not be handed back to a later band
-// that resolves to the same slot and sub-cell.
+// cacheKey distinguishes the pixels of a resolved ground sub-cell.
 type cacheKey struct {
 	slot, sub int
 	tint      [3]uint8
@@ -1607,7 +1571,6 @@ func NewViewerWithStatics(title string, g terrain.Grid, set *terrain.Tileset, st
 		place:  frame.Fit(MissionFrameW, MissionFrameH, MissionFrameW, MissionFrameH),
 		frameW: MissionFrameW,
 		frameH: MissionFrameH,
-		cache:  make(map[cacheKey]*ebiten.Image),
 		// Water animates by default at the speed index map load selects, as the
 		// game does (TERR-ANIM-008/009) — the game's own truncated millisecond
 		// widened to the clock's unit, never a microsecond quotient of its own.
@@ -3952,33 +3915,16 @@ func (v *Viewer) flatTileScreen(col, row int) (sx, sy float64) {
 	return v.cam.WorldToScreen(cellSpace{}.corner(col, row))
 }
 
-// cellImage resolves a tile word at its world position to a GPU image,
-// uploading and caching on first use. A cell whose slot is absent or too
-// short yields the placeholder fill, so drawing never panics on an
-// off-corpus word.
-//
-// The animation phase is folded into the slot, so the existing (slot,
-// sub-cell) half of the cache key already distinguishes phases and needs no
-// extra field; the tint half is new and is decided BEFORE the lookup,
-// exactly as cornerScales decides its own placeholder case before it ever
-// reads a level: a placeholder cell's key carries a zero tint whatever
-// v.lightTint() answers, because the fill it maps to is never tinted and
-// must not be split across bands it draws identically under.
+// cellImage shares a single untinted fill across all absent slots.
 func (v *Viewer) cellImage(word uint16, col, row int) *ebiten.Image {
 	src, dirt, key := v.cellTexture(word, col, row)
-	if img, ok := v.cache[key]; ok {
-		return img
-	}
-
 	if src == nil {
-		img := v.placeholderImage()
-		v.cache[key] = img
-		return img
+		return v.placeholderImage()
 	}
-
-	img := ebiten.NewImageFromImage(paddedCellPixels(scorchedCellPixels(src, dirt, key.tint)))
-	v.cache[key] = img
-	return img
+	if tex := v.cache[key]; tex != nil {
+		return v.textures.use(tex)
+	}
+	return uploadMapTexture(&v.textures, &v.cache, key, paddedCellPixels(scorchedCellPixels(src, dirt, key.tint)))
 }
 
 func paddedCellPixels(src *image.RGBA) *image.RGBA {

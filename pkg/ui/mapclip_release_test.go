@@ -35,7 +35,7 @@ func (r *mapClipTarget) source(texture *ebiten.Image) *image.RGBA {
 		return src
 	}
 	for key, cached := range r.view.cache {
-		if cached != texture {
+		if cached.img != texture {
 			continue
 		}
 		src := r.view.set.Slot(key.slot).SubCell(key.sub)

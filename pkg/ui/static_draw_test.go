@@ -20,6 +20,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -347,6 +348,12 @@ func TestStaticTexturesAreLazyAndKeyedByFrameIdentity(t *testing.T) {
 	if len(v.staticImages) != 2 {
 		t.Fatalf("after one displaced draw the cache holds %d textures, want 2 (a 10x6 frame and a 4x4 one)",
 			len(v.staticImages))
+	}
+
+	for _, tex := range v.staticImages {
+		if !slices.Contains(first.imgs, tex.img) {
+			t.Fatal("cached image missing from the first draw")
+		}
 	}
 
 	var again staticRecorder

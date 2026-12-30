@@ -216,27 +216,12 @@ var shadowBlend = ebiten.Blend{
 	BlendFactorDestinationAlpha: ebiten.BlendFactorOne,
 }
 
-// shadowMask is the frame's silhouette texture, built through
-// terrain.ShadowMask on first use and cached under the frame's own pointer
-// identity for the life of the run — staticImage's own precedent, applied
-// to a mask instead of a lit sprite. It depends on the frame alone, never on
-// the level or the angle, so one hour's relight and the next serve the same
-// entry.
-//
-// It is NIL UNTIL THE FIRST SHADOW DRAW BUILDS ONE, mirroring staticImages: a
-// viewer built, queried and culled but never drawn holds no GPU state, which
-// is what lets a headless -check run reach this whole layer with no graphics
-// context.
+// shadowMask shares a silhouette across all sun angles and light levels.
 func (v *Viewer) shadowMask(f *terrain.StaticFrame) *ebiten.Image {
-	if img, ok := v.shadowMasks[f]; ok {
-		return img
+	if tex := v.shadowMasks[f]; tex != nil {
+		return v.textures.use(tex)
 	}
-	img := ebiten.NewImageFromImage(terrain.ShadowMask(f))
-	if v.shadowMasks == nil {
-		v.shadowMasks = make(map[*terrain.StaticFrame]*ebiten.Image)
-	}
-	v.shadowMasks[f] = img
-	return img
+	return uploadMapTexture(&v.textures, &v.shadowMasks, f, terrain.ShadowMask(f))
 }
 
 // drawShadows paints shadowDraws' list: the mask of the frame alone, the

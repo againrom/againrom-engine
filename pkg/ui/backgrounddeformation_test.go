@@ -46,7 +46,7 @@ func (r *deformationTarget) DrawBackgroundDeformation(d backgroundDeformationDra
 func (r *deformationTarget) DrawTriangles(vertices []ebiten.Vertex, _ []uint16, img *ebiten.Image, op *ebiten.DrawTrianglesOptions) {
 	var source *image.RGBA
 	for key, texture := range r.v.cache {
-		if texture == img {
+		if texture.img == img {
 			src := r.v.set.Slot(key.slot).SubCell(key.sub)
 			if src == nil || key.dirt != 0 {
 				r.t.Fatal("terrain witness selected absent/impassable tile")

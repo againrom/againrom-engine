@@ -30,17 +30,17 @@ type spellPassTarget struct {
 
 func (r *spellPassTarget) source(img *ebiten.Image) (*image.RGBA, string) {
 	for f, tex := range r.v.effectImages {
-		if tex == img {
+		if tex.img == img {
 			return f.RGBA(), r.effects[f]
 		}
 	}
 	for f, tex := range r.v.shadowMasks {
-		if tex == img {
+		if tex.img == img {
 			return terrain.ShadowMask(f), "shadow " + r.bodies[f]
 		}
 	}
 	for key, tex := range r.v.staticImages {
-		if tex == img {
+		if tex.img == img {
 			return r.v.spritePixels(key.frame), r.bodies[key.frame]
 		}
 	}

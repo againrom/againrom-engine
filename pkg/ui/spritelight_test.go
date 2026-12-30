@@ -219,10 +219,11 @@ func TestWindowUnshadedToggleReturnsTheLitPixelsAndTheLitTexture(t *testing.T) {
 	// the first draw's own object rather than a fresh upload.
 	screen := ebiten.NewImage(cliffW*terrain.CellSize, cliffCanvasH)
 	v.Draw(screen)
-	litTexture := v.staticImages[v.spriteKey(f)]
-	if litTexture == nil {
+	litEntry := v.staticImages[v.spriteKey(f)]
+	if litEntry == nil || litEntry.img == nil {
 		t.Fatal("the lit draw cached no texture for the fixture frame")
 	}
+	litTexture := litEntry.img
 	litCount := len(v.staticImages)
 
 	v.SetUnshaded(true)
@@ -230,7 +231,7 @@ func TestWindowUnshadedToggleReturnsTheLitPixelsAndTheLitTexture(t *testing.T) {
 	if len(v.staticImages) <= litCount {
 		t.Errorf("the unshaded draw reused the lit textures: cache went %d -> %d", litCount, len(v.staticImages))
 	}
-	if v.staticImages[v.spriteKey(f)] == litTexture {
+	if tex := v.staticImages[v.spriteKey(f)]; tex == nil || tex.img == litTexture {
 		t.Error("the unshaded draw handed back the LIT texture; the row is not in the key")
 	}
 	unshadedCount := len(v.staticImages)
@@ -241,7 +242,7 @@ func TestWindowUnshadedToggleReturnsTheLitPixelsAndTheLitTexture(t *testing.T) {
 		t.Errorf("toggling back uploaded again: cache went %d -> %d, want no growth",
 			unshadedCount, len(v.staticImages))
 	}
-	if v.staticImages[v.spriteKey(f)] != litTexture {
+	if tex := v.staticImages[v.spriteKey(f)]; tex == nil || tex.img != litTexture {
 		t.Error("toggling back did not hand the original lit texture over")
 	}
 }

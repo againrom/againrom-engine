@@ -83,6 +83,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A companion placed by the map starts with its health and mana, even if you met him before or a mod changed him. The prisoner in mission 100 stays down until he is raised.
 - [ROM1] Game Options now shows hints for Game Speed, Day/Night, Smoothing, Show Health, AutoHealing, Formation and Retreat in the language of your installation.
 - [BASE] The scroll bar of a list in a mod window no longer covers the next column.
+- [BASE] Long walks over the largest maps no longer fill the memory with map pictures.
 
 ### For map makers and modders
 

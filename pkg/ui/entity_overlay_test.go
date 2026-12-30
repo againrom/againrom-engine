@@ -912,10 +912,7 @@ func TestDrawPaintsEntitySpritesLazilyAndSkipsZeroArea(t *testing.T) {
 		t.Fatalf("after one draw the texture cache holds %d entries, want 1 — artA's frame, and NOTHING for "+
 			"the zero-area one (ebiten refuses an empty image)", len(v.staticImages))
 	}
-	// The key gained the ramp row in 0044; the frame's pointer identity is
-	// still what selects an entry, and v.spriteKey is the viewer's own spelling
-	// of the state it is in.
-	if v.staticImages[v.spriteKey(artA.Frames[0])] == nil {
+	if tex := v.staticImages[v.spriteKey(artA.Frames[0])]; tex == nil || tex.img == nil {
 		t.Fatalf("the drawn frame has no texture under its own pointer identity")
 	}
 	if _, built := v.staticImages[v.spriteKey(zero.Frames[0])]; built {
@@ -925,7 +922,7 @@ func TestDrawPaintsEntitySpritesLazilyAndSkipsZeroArea(t *testing.T) {
 	// A second draw builds nothing new: the cache is keyed on frame identity.
 	v.Draw(screen)
 	if len(v.staticImages) != 1 {
-		t.Fatalf("a second draw grew the cache to %d, want 1 — a frame is uploaded once", len(v.staticImages))
+		t.Fatalf("a second draw grew the cache to %d, want 1", len(v.staticImages))
 	}
 
 	// And the art-less viewer: no sprite, no texture, anywhere.

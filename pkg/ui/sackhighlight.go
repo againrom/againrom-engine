@@ -85,15 +85,10 @@ func sackOutlinePixels(src *image.RGBA, width int) *image.RGBA {
 
 func (v *Viewer) sackOutlineImage(f *terrain.StaticFrame, width int) *ebiten.Image {
 	key := sackOutlineKey{sprite: v.spriteKey(f), width: width}
-	if img, ok := v.sackOutlineImages[key]; ok {
-		return img
+	if tex := v.sackOutlineImages[key]; tex != nil {
+		return v.textures.use(tex)
 	}
-	img := ebiten.NewImageFromImage(sackOutlinePixels(v.spritePixels(f), width))
-	if v.sackOutlineImages == nil {
-		v.sackOutlineImages = make(map[sackOutlineKey]*ebiten.Image)
-	}
-	v.sackOutlineImages[key] = img
-	return img
+	return uploadMapTexture(&v.textures, &v.sackOutlineImages, key, sackOutlinePixels(v.spritePixels(f), width))
 }
 
 // drawSackOutline paints the contour of one sack entry: the outline texture,

@@ -22,6 +22,7 @@ package ui
 import (
 	"image"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -413,6 +414,12 @@ func TestShadowMaskCacheHoldsOneEntryPerFrameAcrossTwoHours(t *testing.T) {
 	if len(v.shadowMasks) != 3 {
 		t.Fatalf("after one draw the mask cache holds %d entries, want 3 (one per caster's own frame)",
 			len(v.shadowMasks))
+	}
+
+	for _, tex := range v.shadowMasks {
+		if !slices.Contains(first.imgs, tex.img) {
+			t.Fatal("cached image missing from the first draw")
+		}
 	}
 
 	// A different hour: a Light the fixture's own seed disagrees with in both

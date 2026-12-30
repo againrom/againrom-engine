@@ -55,6 +55,8 @@ func (v *Viewer) smoothMapPlacement() (unit camera.Camera, op ebiten.DrawImageOp
 // composition, which drawFinalFrame then scales onto dst. The map editor's
 // frame draws them through the kept pictures (drawKeptMap).
 func (v *Viewer) drawMap(dst *ebiten.Image) {
+	v.textures.frame++
+	v.textures.trim()
 	v.marksComposed = false
 	v.mapKeep.overDrawn = false
 	if unit, op, ok := v.smoothMapPlacement(); ok {

@@ -30,23 +30,23 @@ type headlessArtTarget struct {
 func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOptions) {
 	d := HeadlessArtDraw{Geometry: op.GeoM, ColorScale: op.ColorScale, Filter: op.Filter}
 	for f, tex := range r.v.effectImages {
-		if tex == img {
+		if tex.img == img {
 			d.Kind, d.Effect, d.Pixels = "effect", f, f.RGBA()
 		}
 	}
 	for f, tex := range r.v.shadowMasks {
-		if tex == img {
+		if tex.img == img {
 			d.Kind, d.Frame, d.Pixels = "shadow", f, terrain.ShadowMask(f)
 		}
 	}
 	for key, tex := range r.v.staticImages {
-		if tex == img {
+		if tex.img == img {
 			d.Kind, d.Frame, d.Pixels = "sprite", key.frame, headlessSpritePixels(key)
 			d.Shading = key.row
 		}
 	}
 	for key, tex := range r.v.stoneImages {
-		if tex == img {
+		if tex.img == img {
 			d.Kind, d.Frame, d.Pixels = "stone", key.frame, headlessSpritePixels(key)
 			d.Shading = key.row
 		}

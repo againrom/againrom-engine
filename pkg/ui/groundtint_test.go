@@ -193,7 +193,7 @@ func TestGroundPlaceholderKeyIgnoresTint(t *testing.T) {
 
 	img1 := v.cellImage(v.tileWord(0, 0), 0, 0)
 	if img1 != v.placeholder {
-		t.Fatal("an absent slot's cached image is not the shared placeholder")
+		t.Fatal("an absent slot's image is not the shared placeholder")
 	}
 
 	v.sun.SkyTint = [3]uint8{9, 0, 5}
@@ -201,8 +201,8 @@ func TestGroundPlaceholderKeyIgnoresTint(t *testing.T) {
 	if img2 != img1 {
 		t.Fatal("a placeholder cell's texture moved when only the tint changed")
 	}
-	if len(v.cache) != 1 {
-		t.Fatalf("cache holds %d entries after a tint-only change over a placeholder cell, want 1", len(v.cache))
+	if len(v.cache) != 0 {
+		t.Fatalf("absent ground populated %d cache entries", len(v.cache))
 	}
 }
 
