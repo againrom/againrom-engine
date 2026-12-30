@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -27,6 +28,10 @@ func dialogueModCases(t *testing.T, check func(*testing.T, *mapInspectionEdits))
 	})
 	t.Run("second", func(t *testing.T) {
 		_, _, s := secondProject(t)
+		// A register is admitted only over the item tables.
+		tables := s.inspector.contextBase().table
+		tables.Shapes, tables.Materials = emptyScale{}, emptyScale{}
+		tables.Armors, tables.Shields = dbCollection{}, dbCollection{}
 		run(t, s)
 	})
 }
@@ -67,11 +72,45 @@ func TestDialogueReplyNamesAndProtectsItsTarget(t *testing.T) {
 			}
 		}
 		check()
-		s.workspace.Dialogues["broken"] = []byte("[[")
-		if _, err := s.RemoveDialogue("start"); err == nil || !strings.Contains(err.Error(), "broken.toml") {
-			t.Fatalf("unread starter refusal %v", err)
+		self := action
+		self.Label = "self"
+		writeSelf := func() {
+			t.Helper()
+			d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Text: bothLanguages("Again?")}}}
+			if _, err := s.WriteDialogue("self", d); err != nil {
+				t.Fatal(err)
+			}
+			d.Nodes[0].Replies = []ui.DialogueReplyData{{Text: bothLanguages("Yes"), Actions: []ui.WizardNode{self}}}
+			if _, err := s.WriteDialogue("self", d); err != nil {
+				t.Fatal(err)
+			}
 		}
-		delete(s.workspace.Dialogues, "broken")
+		starts := func() (n int) {
+			t.Helper()
+			_, sc, err := wizardScript(s.model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range sc.Actions {
+				if a.Label == "self" {
+					n++
+				}
+			}
+			return n
+		}
+		writeSelf()
+		if _, err := s.RemoveDialogue("self"); err != nil || s.dialogueHeld()["self"] != nil || starts() != 0 {
+			t.Fatalf("self-started removal: %v, %d actions left", err, starts())
+		}
+		writeSelf()
+		s.workspace.Dialogues["broken"] = []byte("[[")
+		check()
+		if _, err := s.RemoveDialogue("self"); err != nil || s.dialogueHeld()["self"] != nil || starts() != 1 || !strings.Contains(s.SaveNote(), "broken.toml") {
+			t.Fatalf("removal beside an unread file: %v, %d actions, note %q", err, starts(), s.SaveNote())
+		}
+		if _, err := s.RemoveDialogue("broken"); err != nil || s.dialogueHeld()["broken"] != nil {
+			t.Fatalf("removal of the unread file: %v", err)
+		}
 		action.Label = "start"
 		if _, err := s.WriteTrigger(ui.WizardTrigger{Index: -1, Name: "Begin", Pairs: []ui.WizardPair{{Left: wizardOne, Right: wizardOne}}, Actions: []ui.WizardNode{action}}); err != nil {
 			t.Fatal(err)
@@ -138,6 +177,26 @@ func TestDialogueWordEditKeepsCommentsAndAddedReply(t *testing.T) {
 		got, err := s.ReadDialogue("talk")
 		if err != nil || len(got.Nodes) != 1 || got.Nodes[0].Text["en"] != "New" || len(got.Nodes[0].Replies) != 1 || got.Nodes[0].Replies[0].Text["en"] != "Thanks" {
 			t.Fatalf("nodes after adding a reply %+v, %v", got.Nodes, err)
+		}
+		talks, ok := s.DialogueFolder(mod.ModDialogs)
+		if !ok {
+			t.Fatal("the mod has no talk folder")
+		}
+		if s.workspace.Project.Files == nil {
+			s.workspace.Project.Files = map[string][]byte{}
+		}
+		s.workspace.Project.Files[mod.ModDialogs+"/talk.toml"] = []byte(source)
+		said, err := talks.ReadDialogue("talk")
+		if err != nil {
+			t.Fatal(err)
+		}
+		said.Nodes[0].Text["en"] = "New"
+		if _, err := talks.WriteDialogue("talk", said); err != nil {
+			t.Fatal(err)
+		}
+		files, err := s.talkFiles(s.workspace)
+		if got := string(files["talk"]); err != nil || got != strings.Replace(source, "Old", "New", 1) {
+			t.Fatalf("tavern talk after writing: %q, %v", got, err)
 		}
 	})
 }

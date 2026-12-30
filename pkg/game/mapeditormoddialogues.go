@@ -26,7 +26,11 @@ func dialoguesPage(r workspaceScope) workspaceScope {
 type dialogueUsage struct {
 	files  map[string]*mod.Dialogue
 	byName map[string][]ui.DialogueUser
-	unread error
+	// others is byName without the replies of the dialogue they start.
+	others      map[string][]ui.DialogueUser
+	unread      error
+	unreadFiles []string
+	script      error
 }
 
 func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
@@ -41,6 +45,7 @@ func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
 		file := refs.clipDialogue(held, name)
 		d, err := file.parseDialogue()
 		if err != nil {
+			uses.unreadFiles = append(uses.unreadFiles, file.rel)
 			if uses.unread == nil {
 				uses.unread = unreadRef(file.rel, err)
 			}
@@ -50,7 +55,8 @@ func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
 	}
 	_, sc, err := wizardScript(s.model)
 	if err != nil {
-		uses.unread = unreadRef(s.source, err)
+		uses.script = unreadRef(s.source, err)
+		uses.unread = uses.script
 		return uses
 	}
 	starts := map[uint32]string{}
@@ -62,7 +68,7 @@ func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
 	if len(starts) == 0 {
 		return uses
 	}
-	uses.byName = map[string][]ui.DialogueUser{}
+	uses.byName, uses.others = map[string][]ui.DialogueUser{}, map[string][]ui.DialogueUser{}
 	scriptNodeUsers(sc, uses.files, func(place scriptPlace, _ []uint32, acts []uint32) {
 		group := map[string][]uint32{}
 		for _, id := range acts {
@@ -80,7 +86,11 @@ func (s *mapInspectionEdits) dialogueStarters() dialogueUsage {
 					label = "#" + strconv.Itoa(place.Trigger+1)
 				}
 			}
-			uses.byName[name] = append(uses.byName[name], ui.DialogueUser{Trigger: label, Index: place.Trigger, Actions: ids})
+			user := ui.DialogueUser{Trigger: label, Index: place.Trigger, Actions: ids}
+			uses.byName[name] = append(uses.byName[name], user)
+			if place.Trigger >= 0 || place.File != name {
+				uses.others[name] = append(uses.others[name], user)
+			}
 		}
 	})
 	return uses

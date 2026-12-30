@@ -613,10 +613,7 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 			}
 		}
 	}
-	b, err := mod.WriteDialogue(f, st.Dialogues[name])
-	if err != nil && st.Dialogues[name] != nil {
-		b, err = mod.WriteDialogue(f)
-	}
+	b, err := rewriteDialogue(f, st.Dialogues[name])
 	if err != nil {
 		return err
 	}
@@ -627,21 +624,34 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 	return dropNodes(m, vars, gone)
 }
 
-// RemoveDialogue deletes an unused dialogue and the nodes only it names.
+// rewriteDialogue is d written over the file old, keeping its comments and
+// layout; with no old file, or one that cannot hold d, it is laid out anew.
+func rewriteDialogue(d mod.Dialogue, old []byte) ([]byte, error) {
+	b, err := mod.WriteDialogue(d, old)
+	if err != nil && old != nil {
+		return mod.WriteDialogue(d)
+	}
+	return b, err
+}
+
+// RemoveDialogue deletes a dialogue that no trigger and no other dialogue
+// starts, and the nodes only it names. While a dialogue file cannot be read
+// no node is deleted, since that file may name it, and the note says which.
 func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	uses := s.dialogueStarters()
-	if uses.unread != nil {
-		return nil, uses.unread
+	if uses.script != nil {
+		return nil, uses.script
 	}
-	if users := uses.byName[name]; len(users) != 0 {
+	if users := uses.others[name]; len(users) != 0 {
 		key := "editor.dialogue.err.used"
 		if slices.ContainsFunc(users, func(u ui.DialogueUser) bool { return u.Index < 0 }) {
 			key = "editor.dialogue.err.replyused"
 		}
 		return nil, wordErr(key, name, ui.DialogueUsersText(users))
 	}
-	return s.change(func(m *mapedit.Editor) (bool, error) {
+	removed := false
+	doc, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		st, err := s.stage.workspace()
 		if err != nil {
 			return false, err
@@ -654,7 +664,10 @@ func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocume
 		if f, err := mod.ParseDialogue(name+".toml", old); err == nil {
 			gone = dialogueGone(f)
 		}
-		st.Dialogues[name] = nil
+		st.Dialogues[name], removed = nil, true
+		if len(uses.unreadFiles) != 0 {
+			gone = nil
+		}
 		mark := m.Mark()
 		if err := dropNodes(m, s.numbers(), gone); err != nil {
 			return false, err
@@ -662,6 +675,10 @@ func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocume
 		m.Squash(mark)
 		return m.Mark() != mark, nil
 	})
+	if err == nil && removed && len(uses.unreadFiles) != 0 {
+		s.saveNote = fmt.Sprintf(s.inspector.word("editor.dialogues.removedunread"), name, strings.Join(uses.unreadFiles, ", "))
+	}
+	return doc, err
 }
 
 // DialogueFolder is the dialogue host of the open mod's own dialogue folder
@@ -767,7 +784,7 @@ func (f modTalkFolder) WriteDialogue(name string, d ui.DialogueData) (_ *ui.Insp
 			to.Take, to.When, to.Set = r.Talk.Take, held.When, held.Set
 		}
 	}
-	b, err := mod.WriteDialogue(file)
+	b, err := rewriteDialogue(file, files[name])
 	if err != nil {
 		return nil, err
 	}

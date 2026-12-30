@@ -4027,6 +4027,7 @@
 "editor.dialogue.err.nofile" = "A trigger starts the dialogue %s, which has no file. Open it from the Dialogues page and apply it."
 "editor.dialogues.summary" ="%d nodes. %s"
 "editor.dialogues.users" = "Started by %s"
+"editor.dialogues.removedunread" = "Removed the dialogue %s. Cannot read %s, so no condition or action was removed from the map: the unread file may name them."
 "editor.dialogues.reply" = "dialogue %s, node %d, reply %d"
 "editor.dialogues.unused" = "No trigger or reply starts it"
 "editor.dialogues.speaker" = "First page: speaker %d."

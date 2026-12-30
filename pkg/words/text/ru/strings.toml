@@ -4024,6 +4024,7 @@
 "editor.dialogue.err.nofile" = "Триггер начинает диалог %s, у которого нет файла. Откройте его на странице «Диалоги» и примените."
 "editor.dialogues.summary" ="Узлов: %d. %s"
 "editor.dialogues.users" = "Начинает: %s"
+"editor.dialogues.removedunread" = "Диалог %s удален. Не удалось прочитать %s, поэтому условия и действия с карты не удалялись: непрочитанный файл может ссылаться на них."
 "editor.dialogues.reply" = "диалог %s, узел %d, ответ %d"
 "editor.dialogues.unused" = "На диалог не ссылаются ни триггеры, ни ответы"
 "editor.dialogues.speaker" = "Первая страница: говорящий %d."

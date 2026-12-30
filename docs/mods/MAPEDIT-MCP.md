@@ -738,8 +738,9 @@ A node is `{"id","name","text","speaker","next","voice","replies"}`, with `speak
 existing condition rows, a pair `{"left","right","cmp"}` or `{"hero"}` (`warrior`, `mage`, `male`,
 `female`), and `conditions` and `actions` are new rows as a trigger takes them. At `mod/talk` a reply is
 `{"text","next","unavailable","take","offer_when","set"}` and the talk is one undo step of the mod.
-Triggers and replies that start a dialogue still start its replacement. A trigger, reply or tavern
-row that names a dialogue blocks removal. For a reply, `started_by` gives the dialogue, node and
+Triggers and replies that start a dialogue still start its replacement. A trigger, another dialogue's
+reply or a tavern row that names a dialogue blocks removal; its own replies do not. While a dialogue
+file cannot be read, a removal keeps the map's condition and action rows. For a reply, `started_by` gives the dialogue, node and
 reply in `trigger` and sets `index` to -1.
 
 ### Whole map
