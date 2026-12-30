@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"errors"
 	"image"
 	"image/color"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/base"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // minimalTown is the smallest description of a first-game town the screen
@@ -110,6 +112,64 @@ func TestMinimalChapterTownTravelsAndOpensEveryRoom(t *testing.T) {
 			t.Fatalf("row %d: Back leaves the party in room %v", c.row, s.room)
 		}
 	}
+	t.Run("column picture warnings", func(t *testing.T) {
+		dir := minimalEastMods(t, func(d map[string]any) {
+			editRoom(d, "school", func(r map[string]any) {
+				for _, item := range r["scene"].(map[string]any)["art"].([]any) {
+					if entry := item.(map[string]any); entry["format"] == "series" {
+						entry["size"] = []int{16, 16}
+					}
+				}
+			})
+		})
+		const file = "art/frame0000.bmp"
+		for _, tc := range []struct {
+			data []byte
+			want []string
+		}{
+			{nil, nil},
+			{synth.BMP24(image.NewRGBA(image.Rect(0, 0, 13, 9))), []string{"13x9", "16x16"}},
+			{[]byte("bad"), []string{"shorter than"}},
+		} {
+			if tc.data != nil {
+				if err := os.WriteFile(filepath.Join(dir, "east-town", file), tc.data, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var warnings []error
+			_, err := layerFront(t).setModTowns(runTownMods(t, dir, "east-town").Towns, func(err error) {
+				warnings = append(warnings, err)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == nil {
+				if len(warnings) != 0 {
+					t.Fatalf("valid pictures: %v", warnings)
+				}
+				continue
+			}
+			var w *words.Refusal
+			if len(warnings) != 1 || !errors.As(warnings[0], &w) {
+				t.Fatalf("want one warning for the shared frame, got %v", warnings)
+			}
+			en, ru := w.Worded(words.For("en")), w.Worded(words.For("ru"))
+			if en == ru {
+				t.Fatalf("same warning in both languages: %s", en)
+			}
+			want := append([]string{"east-town", "towns/east.json", file}, tc.want...)
+			for _, msg := range []string{w.Error(), en, ru} {
+				for _, part := range want {
+					if !strings.Contains(msg, part) {
+						t.Errorf("%q lacks %q", msg, part)
+					}
+				}
+				if strings.Contains(msg, "%!") {
+					t.Errorf("bad warning: %s", msg)
+				}
+			}
+		}
+	})
 	t.Run("renamed column art", func(t *testing.T) {
 		dir := minimalEastMods(t, func(d map[string]any) {
 			editRoom(d, "school", func(r map[string]any) {

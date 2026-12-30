@@ -6411,6 +6411,7 @@ The smallest working description follows. It draws the square from
 from `art/mask.bmp` (8-bit BMP, using the bytes 128, 144, 160 and 176) and the
 school actors from `art/frame0000.bmp` and `art/frame0001.bmp`. The square,
 room and mask pictures are the full 640 by 480 view; the frames may be any size.
+`-check` names each mod picture of the wrong size and gives its actual and required dimensions.
 
 ```json
 {

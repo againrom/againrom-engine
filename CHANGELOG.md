@@ -146,6 +146,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mission's gifts, statistics and party may depend on the main hero's class and sex (main_class, main_sex); in the editor the party can include the main hero.
 - [BASE] A map trigger can ask for the starting hero's sex.
 - [BASE] A mod may open an enchanter in town, where an effect of a worn thing is bought, raised or replaced within its magic capacity (example `enchant`).
+- [ROM1] -check names a town picture of a wrong size, with the file, its size and the one wanted.
 
 ## 0.183.0
 

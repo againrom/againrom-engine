@@ -34,14 +34,7 @@ func (a *Art) Pictures(name string) []image.Image {
 // view's and every required byte must occur in it. lib reads each key once
 // for every screen of one install.
 func LoadArt(s *SceneSpec, lib *screenart.Library) (*Art, error) {
-	entries := make([]ArtSpec, len(s.Art))
-	copy(entries, s.Art)
-	for i := range entries {
-		if entries[i].Format == "mask" {
-			size := screenart.Point(s.View.Size)
-			entries[i].Required, entries[i].Size, entries[i].RequiredBytes = true, &size, s.Mask.RequiredBytes
-		}
-	}
+	entries := sceneArt(s.Art, s.View.Size, s.Mask.RequiredBytes)
 	set, err := lib.Load("town scene", entries)
 	if err != nil {
 		return nil, err
@@ -53,4 +46,25 @@ func LoadArt(s *SceneSpec, lib *screenart.Library) (*Art, error) {
 		}
 	}
 	return a, nil
+}
+
+func sceneArt(art []ArtSpec, view Point, required []int) []ArtSpec {
+	out := make([]ArtSpec, len(art))
+	copy(out, art)
+	for i := range out {
+		if out[i].Format == "mask" {
+			size := screenart.Point(view)
+			out[i].Required, out[i].Size, out[i].RequiredBytes = true, &size, required
+		}
+	}
+	return out
+}
+
+func (d *Description) VisitArt(visit func([]ArtSpec)) {
+	d.artGroups(func(art []ArtSpec, view *ViewSpec, required []int) {
+		if view != nil {
+			art = sceneArt(art, view.Size, required)
+		}
+		visit(art)
+	})
 }

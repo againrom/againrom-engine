@@ -11,7 +11,6 @@ package town
 import (
 	"fmt"
 	"image"
-	"slices"
 
 	"againrom/pkg/screenart"
 	"againrom/pkg/strictjson"
@@ -764,12 +763,20 @@ func firstBytes(b []byte) []byte {
 
 // ArtEntries lists the square, room scenes and room pages in their load order.
 func (d *Description) ArtEntries() []ArtSpec {
-	out := slices.Clone(d.Art)
-	for _, r := range d.Rooms {
-		if r.Scene != nil {
-			out = append(out, r.Scene.Art...)
-		}
-		out = append(out, r.Art...)
-	}
+	var out []ArtSpec
+	d.artGroups(func(art []ArtSpec, _ *ViewSpec, _ []int) {
+		out = append(out, art...)
+	})
 	return out
+}
+
+func (d *Description) artGroups(visit func([]ArtSpec, *ViewSpec, []int)) {
+	visit(d.Art, &d.View, d.Mask.RequiredBytes)
+	for i := range d.Rooms {
+		r := &d.Rooms[i]
+		if s := r.Scene; s != nil {
+			visit(s.Art, &s.View, s.Mask.RequiredBytes)
+		}
+		visit(r.Art, nil, nil)
+	}
 }

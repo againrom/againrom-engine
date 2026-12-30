@@ -271,6 +271,29 @@ func (s Entry) Keys() []string {
 	return out
 }
 
+func (l *Library) CheckFiles(screen string, spec Entry, report func(string, error)) {
+	if spec.Bound {
+		return
+	}
+	check := func(key string, count int) {
+		spec.Key, spec.Count, spec.Index, spec.Required = key, count, nil, true
+		if _, err := l.Load(screen, []Entry{spec}); err != nil {
+			report(key, err)
+		}
+	}
+	if spec.Format == "series" {
+		keys := spec.Keys()
+		spec.Format = "picture"
+		for _, key := range keys {
+			check(key, 1)
+		}
+		return
+	}
+	for _, e := range expand(spec) {
+		check(e.key, e.count)
+	}
+}
+
 // Rule describes the rule the entry reads its keys under; two entries
 // naming one key must describe the same rule.
 func (s Entry) Rule() string { return s.rule().String() }
@@ -345,8 +368,10 @@ func (l *Library) entry(screen string, spec Entry, e expanded) ([]image.Image, e
 			}
 			b := f.Bounds()
 			valid = valid && b.Dx() > 0 && b.Dy() > 0
-			if spec.MaxSize != nil {
-				valid = valid && b.Dx() <= spec.MaxSize[0] && b.Dy() <= spec.MaxSize[1]
+			if valid && spec.MaxSize != nil {
+				if err := checkMaxSize(f, *spec.MaxSize, e.key); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if !valid {
@@ -489,12 +514,26 @@ func place(pic image.Image, spec Entry, key string) (image.Image, error) {
 	return pic, nil
 }
 
+type SizeError struct {
+	Key       string
+	Got, Want Point
+	Maximum   bool
+}
+
+func (e *SizeError) Error() string {
+	want := "want"
+	if e.Maximum {
+		want = "maximum"
+	}
+	return fmt.Sprintf("%s: size %dx%d, %s %dx%d", e.Key, e.Got[0], e.Got[1], want, e.Want[0], e.Want[1])
+}
+
 func checkSize(pic image.Image, want Point, key string) error {
 	if pic == nil {
 		return fmt.Errorf("%s: missing image", key)
 	}
 	if pic.Bounds().Dx() != want[0] || pic.Bounds().Dy() != want[1] {
-		return fmt.Errorf("%s: size %dx%d, want %dx%d", key, pic.Bounds().Dx(), pic.Bounds().Dy(), want[0], want[1])
+		return &SizeError{Key: key, Got: Point{pic.Bounds().Dx(), pic.Bounds().Dy()}, Want: want}
 	}
 	return nil
 }
@@ -503,7 +542,7 @@ func checkSize(pic image.Image, want Point, key string) error {
 func checkMaxSize(pic image.Image, envelope Point, key string) error {
 	b := pic.Bounds()
 	if b.Dx() <= 0 || b.Dy() <= 0 || b.Dx() > envelope[0] || b.Dy() > envelope[1] {
-		return fmt.Errorf("%s: invalid bounds %v", key, b)
+		return &SizeError{Key: key, Got: Point{b.Dx(), b.Dy()}, Want: envelope, Maximum: true}
 	}
 	return nil
 }

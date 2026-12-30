@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
+	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 )
@@ -288,6 +289,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		return nil, nil, err
 	}
 	book := &townBook{catalog: catalogOf(l.Records), descriptions: map[string]*town.Description{}, pictures: pictures}
+	var warned map[[2]string]bool
 	for _, e := range book.catalog.Towns {
 		desc := decoded[e.Description]
 		book.descriptions[e.Description] = desc
@@ -301,6 +303,12 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		art, err := readModTownArt(desc, file)
 		if err != nil {
 			return nil, nil, mod.WithWords(described[e.Description].Errorf("description %s: %v", file.Path, err), err)
+		}
+		if len(art) != 0 && in.Warn != nil {
+			if warned == nil {
+				warned = make(map[[2]string]bool)
+			}
+			in.warnTownArt(desc, described[e.Description], file.Path, art, warned)
 		}
 		if book.art == nil {
 			book.art = map[*town.Description]map[string][]byte{}
@@ -437,6 +445,37 @@ func readModTownArt(d *town.Description, file *mod.TownDescriptionFile) (map[str
 		out[f.Key] = b
 	}
 	return out, nil
+}
+
+func (in modTownInstall) warnTownArt(d *town.Description, at mod.Source, path string, art map[string][]byte, warned map[[2]string]bool) {
+	report := func(key string, err error) {
+		file, _ := mod.TownArt.Path(strings.TrimPrefix(key, mod.ModArtPrefix))
+		id := [2]string{at.Mod, file}
+		if warned[id] {
+			return
+		}
+		warned[id] = true
+		log := at.Errorf("description %s: %v", path, err)
+		var size *screenart.SizeError
+		if errors.As(err, &size) {
+			args := []any{at.Mod, path, file, size.Got[0], size.Got[1], size.Want[0], size.Want[1]}
+			if size.Maximum {
+				in.Warn(mod.Refuse("editor.mod.warn.townartmax", log, args...))
+			} else {
+				in.Warn(mod.Refuse("editor.mod.warn.townartsize", log, args...))
+			}
+			return
+		}
+		in.Warn(mod.Refuse("editor.mod.warn.townart", log, at.Mod, path, file, strings.TrimPrefix(err.Error(), key+": ")))
+	}
+	d.VisitArt(func(entries []town.ArtSpec) {
+		lib := screenArtOf(modTownArtSource{files: art})
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Key, mod.ModArtPrefix) {
+				lib.CheckFiles(path, entry, report)
+			}
+		}
+	})
 }
 
 // modTownArtSource reads a mod's town description's art: a "mod:" key from
