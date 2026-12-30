@@ -34,13 +34,14 @@ func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 // town's pools in home and the actor table. won answers whether a mission
 // is won; nil admits every row whatever is won, which is the census of a
 // stage's rows. globals reads a row's global condition; nil admits it, as
-// won does.
+// won does. heard answers whether a once row has played; nil admits every one.
 type innState struct {
 	town    int
 	every   bool
 	stage   int
 	won     func(mission int) bool
 	globals *globalReader
+	heard   func(r town.OfferRow) bool
 	// A census and the entry list defer companion and global checks.
 	deferLive bool
 
@@ -67,7 +68,7 @@ func liveOfferCondition(c town.OfferCondition) bool {
 }
 
 func (o *innOffer) bindConditions(row *town.OfferRow) {
-	if slices.ContainsFunc(row.When, liveOfferCondition) {
+	if row.Once || slices.ContainsFunc(row.When, liveOfferCondition) {
 		o.live = row
 	}
 }
@@ -80,6 +81,15 @@ func (o innOffer) sameChoice(other innOffer) bool {
 func (o innOffer) availableTo(s innState) bool {
 	return o.live == nil || s.meets(o.live.When, true)
 }
+
+// offeredTo reports that a page opened with o still offers it: an open once
+// talk goes on, but its option is gone.
+func (o innOffer) offeredTo(s innState) bool {
+	return o.availableTo(s) && (o.live == nil || !s.spent(*o.live))
+}
+
+// spent reports a once row that has played.
+func (s innState) spent(r town.OfferRow) bool { return r.Once && s.heard != nil && s.heard(r) }
 
 func (s innState) meets(when []town.OfferCondition, liveOnly bool) bool {
 	for _, c := range when {
@@ -139,7 +149,7 @@ func (s innState) standsHere(r town.OfferRow) bool {
 }
 
 func (s innState) admits(r town.OfferRow) bool {
-	return s.standsHere(r) && s.passesGates(r)
+	return s.standsHere(r) && !s.spent(r) && s.passesGates(r)
 }
 
 func (s innState) passesGates(r town.OfferRow) bool {

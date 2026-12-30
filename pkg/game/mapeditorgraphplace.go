@@ -277,7 +277,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 
 func (s *mapInspectionEdits) redirectHandout(w *editorWorkspaceState, rows, base []town.OfferRow, key town.OfferKey, before town.OfferRow, n int) (town.OfferRow, error) {
 	after := before
-	after.Topic = n
+	after.Topic, after.MissionKey = n, ""
 	_, held := keyed(base, key)
 	_, err := s.putHandout(w, rows, key, true, held, after, "mission")
 	if err == nil {

@@ -119,9 +119,6 @@ func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int,
 // offer now: the row's test over what the campaign has won and the mod
 // globals it holds; a once row that has played is not.
 func (t *Town) shows(r town.OfferRow) bool {
-	if r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
-		return false
-	}
 	return t.offerState().admits(r)
 }
 
@@ -139,7 +136,8 @@ func (t *Town) stageState() innState {
 	if t == nil {
 		return innState{}
 	}
-	at := innState{town: t.townID(), stage: t.ChapterData().Mission, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}
+	at := innState{town: t.townID(), stage: t.ChapterData().Mission, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals),
+		heard: t.heardIn(town.TavernTable)}
 	if t.audience != nil {
 		at.audience = t.audience()
 	}

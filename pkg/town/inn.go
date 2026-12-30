@@ -47,8 +47,8 @@ type OfferRow struct {
 	// main missions), N both for N main missions, LastsUntilWon until the
 	// row's mission is won.
 	Lasts int `json:"lasts,omitempty"`
-	// Once makes a tavern talk row with nothing to give play its Talk once:
-	// the first opening marks it heard and the tavern seats it no more.
+	// Once makes a talk row with nothing to give play its Talk once: the first
+	// opening marks it heard and its building offers it no more.
 	Once bool `json:"once,omitempty"`
 	// Speaker, when set, is the mod speaker record that speaks for a talk
 	// row's NPC record: its face on the pages of a Talk that name no speaker

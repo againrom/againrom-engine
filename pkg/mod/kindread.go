@@ -199,27 +199,52 @@ func (r DataReader) townArtDrafts(data []byte) map[string][]byte {
 	return out
 }
 
-// ResolveTavernRows gives each tavern row that names its mission by key
-// the number of the mod's mission row of that key, and reads the mod's
-// dialogue folder for the rows that name a talk, unless d holds it: a key
-// no row holds, and a talk the folder does not hold, refuse the launch at
-// the row's line.
-func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) error {
+// lineOf is the line of key in r's table, the table's own without the key.
+func (r OfferRecord) lineOf(key string) int {
+	if i := slices.IndexFunc(r.Fields, func(f PatchField) bool { return f.Name == key }); i >= 0 {
+		return r.Fields[i].Line
+	}
+	return r.Line
+}
+
+// NumberOffers gives each offer row of mod id that names its mission by key
+// the number of the mod's mission row of that key. It numbers every row it
+// can, then refuses at its line a key no row holds, or a row that two tables
+// name once the numbers stand.
+func NumberOffers(id, rel string, missions MissionData, rows []OfferRecord) (err error) {
+	var own []OfferRecord
 	for i := range rows {
+		if rows[i].Mod != id {
+			continue
+		}
 		row := &rows[i].Row
-		line := func(key string) int {
-			if j := slices.IndexFunc(rows[i].Fields, func(f PatchField) bool { return f.Name == key }); j >= 0 {
-				return rows[i].Fields[j].Line
-			}
-			return rows[i].Line
+		if row.MissionKey == "" {
+			own = append(own, rows[i])
+			continue
 		}
-		if row.MissionKey != "" {
-			m, ok := d.Missions.Find(r.Mod, row.MissionKey)
-			if !ok {
-				return badAt(rel, line("mission"), "missionrow", "mission %q is not the key of a mission row of mod %q", row.MissionKey, r.Mod)
-			}
+		if m, ok := missions.Find(id, row.MissionKey); ok {
 			row.Topic, row.Kind = m.Number, town.OfferMission
+		} else if err == nil {
+			err = badAt(rel, rows[i].lineOf("mission"), "missionrow", "mission %q is not the key of a mission row of mod %q", row.MissionKey, id)
 		}
+		own = append(own, rows[i])
+	}
+	if err != nil {
+		return err
+	}
+	return offerNamedTwice(rel, own)
+}
+
+// ResolveTavernRows numbers the rows that name a mission by key (NumberOffers)
+// and reads the mod's dialogue folder for the rows that name a talk, unless d
+// holds it: a talk the folder does not hold refuses the launch at the row's
+// line.
+func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) error {
+	if err := NumberOffers(r.Mod, rel, d.Missions, rows); err != nil {
+		return err
+	}
+	for i := range rows {
+		row, line := &rows[i].Row, rows[i].lineOf
 		if row.Talk.Name == "" {
 			continue
 		}

@@ -26,8 +26,8 @@ type offerTableRow struct {
 	// Ordered rows hold a place among their record's rows: the order and
 	// more fields.
 	Ordered bool
-	// Quest rows carry the tavern quest values (talk, lasts, once,
-	// missionkey, speaker) and may leave their town to the game's default.
+	// Quest rows carry the tavern quest values (payment, lasts) and may leave
+	// their town to the game's default.
 	Quest bool
 	// Topics rows are keyed by character and topic, state the stages they
 	// sound in as a list, have a kind, and always have a talk text.

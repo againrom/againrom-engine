@@ -79,6 +79,8 @@ func (m *editorMod) document() (*editorModDocument, error) {
 		if err != nil {
 			records, offers = nil, nil
 		}
+		// A key of no mission row stays unnumbered; the mod's report names it.
+		_ = mod.NumberOffers(m.id, mod.TownsFile, m.missions, offers)
 		d.TownsSource, d.TownsOriginal, d.Towns = src, offers, cloneOffers(offers)
 		d.TownRecordsOriginal, d.TownRecords = records, cloneTownRecords(records)
 	}
@@ -668,6 +670,8 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 			if err := withTownRows(x.mod.id, x.mod.dir, &result, src, view, look); err != nil {
 				return err
 			}
+		} else if err := numberTownRows(x.mod.id, &result); err != nil {
+			return err
 		}
 		_, _, err := x.admittedFork(result, x.mod.checks)
 		return err

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -85,10 +86,11 @@ func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, afte
 			continue
 		}
 		if section != "" {
-			if !keep {
+			if !keep || before.Talk.Name != "" {
 				continue
 			}
-			if len(talkPart(d.Files[rel], section)) > 0 {
+			part := talkPart(d.Files[rel], section)
+			if len(part) > 0 && mod.TalkBody(part) != strings.TrimSpace(words.For(lang).Text("editor.towns.talk.default")) {
 				return wordErr("editor.graph.reference", rel+" #"+section, before.Topic)
 			}
 			continue

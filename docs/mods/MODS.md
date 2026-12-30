@@ -4032,8 +4032,8 @@ In the second game, use these forms instead.
 
 - To change a town, keep its ID and edit its map text, point, picture or
   rooms. Only the first game can add or remove a town.
-- Use `[[inn]]` in place of `[[tavern]]`. Give the mission number as
-  `topic` with `kind = 3`. Leave out `mission`, `order`, `lasts` and `once`.
+- Use `[[inn]]` in place of `[[tavern]]`, with `mission` and `once` as there.
+  Leave out `order` and `lasts`.
   Only the first game takes shop and school jobs or `[[join]]`.
 - `passage`, `road-from` and `briefing-screen` do nothing on any mission, and the check
   warns of each row that asks for a road, text screen or scroll. Write the map card in `briefing`.
@@ -4200,8 +4200,9 @@ such a place. The rows hold with these differences:
   point each.
 - The map card shows the row's `title` and `briefing`. A `title.txt` and
   `briefmap.txt` in the row's `texts` folder serve while the row has no key.
-- A kind 3 `[[inn]]` row hands out the added campaign mission numbered
-  by `topic`. Give it a `talk` dialogue or supply its town text section.
+- An `[[inn]]` row hands out the added campaign mission it names:
+  `mission = "<key>"`, the key of the mission row, or its number. Give the row
+  a `talk` dialogue or supply its town text section.
 - A mod dialogue quotes the mission's `Payment`. The first win pays it
   once, including after loading a town save. A repeat win pays nothing.
 - A win that ends the campaign opens no mission.
@@ -5828,6 +5829,11 @@ The Towns page also edits these fields for the three destinations.
   `"track-source": "campaign"` to `"track-source": "description"` in `host`.
   To repaint the same square, use the [picture example](examples/picture/)
   instead.
+  With a new square picture, remove from `layers` the rows drawn as opaque
+  pieces of the old one, or give them pictures of your own: `girl1`, `girl2`,
+  `guard`, `dervish` and `gate` in `rom2-town2` (Kaarg), `door`, `sign`, `star`
+  and `fluger` in `rom2-town1`, `woman` and `man` in `rom2-town3`, and in each
+  town the shop and inn pictures shown under the pointer.
 
 Keep the original `key`, `hooks = "destinations"`, `offers = "scenario-bank"`
 and `off = false` or leave them out. Other fields are refused. Remove
@@ -6020,7 +6026,8 @@ install), each in the part form of the install's talk texts
 ### Tavern quests
 
 A tavern row hands out a mission of its mod as a quest (`DIV-6058`, first
-game):
+game; an `[[inn]]` row of the second game takes the same `mission`, `talk`
+and `when`, see "Inn rows"):
 
 - `mission = "<key>"` names the mission row of the same mod with that
   `key`; the row gives that row's `number`. A key no mission row of the mod
@@ -6166,7 +6173,8 @@ next = 1
 ### Report talks
 
 A tavern row with nothing to give (`mission = 0` or absent) and a `talk` may
-carry `once = true` (`DIV-6103`, first game): the talk plays the first time
+carry `once = true` (`DIV-6103`; an `[[inn]]` row of the second game with a
+`talk` and no mission takes it too): the talk plays the first time
 the player opens it while its `when` holds, and then the tavern no longer
 seats the talker for that row. The played mark is saved with the mod's
 campaign state beside the mission reports' marks (see Mission reports), so a
@@ -6309,7 +6317,8 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 
 | key | value |
 |---|---|
-| `topic` | part of the key; the talk's topic, and for kind 3 the mission it makes available |
+| `topic` | part of the key; the talk's topic, and for kind 3 the mission it makes available. A row with `mission` leaves it out |
+| `mission` | the mission the row makes available, by the key of a mission row of the same mod or by its number. It gives the row its `topic` and `kind = 3`, so the row states neither, and a mission with a new number keeps its row |
 | `npc` | part of the key; the NPC record that speaks, from 1 |
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
 | `town` | the town whose inn shows the row; 0 or absent shows it in every town |
@@ -6323,10 +6332,11 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `one` | bank slots that must hold 1 |
 | `any` | bank slots of which at least one must hold a value other than 0 |
 | `talk` | a dialogue of the mod's `dialogs/` folder that plays in place of the town text, as a tavern row's does (see "Tavern quests" and "Talks with replies"); the row then needs no section of the town text |
+| `once` | `true` on a row with a `talk` and no mission: the talk plays once, then the inn no longer offers it, also after a load. Other talks of the same `npc` stay. The mark is made when the talk opens, so leaving it early counts as heard |
 | `speaker` | a mod's speaker record, 20000 to 99999, whose face stands for the row's `npc`: on the pages of `talk` that name no speaker, or on that record's own pages of the town text. The figure at the inn's seat stays the NPC record's, and a speaker with a `figure` of its own brings a warning |
 | `off` | `true` switches the row off and stands alone in its table |
 
-In the editor, the Towns page edits inn rows (character, town, stage, conditions, talk dialogue, speaker) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
+In the editor, the Towns page edits inn rows (character, town, stage, conditions, mission key, talk dialogue, speaker, how often the talk plays) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
 Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
 A list a table sets replaces the row's list. Without `talk` the row uses

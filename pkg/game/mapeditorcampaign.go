@@ -282,7 +282,15 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 		}
 		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view, look)
 	}
-	return nil
+	return numberTownRows(w.Package.ID, result)
+}
+
+// numberTownRows gives result's offer rows of mod id that name a mission by
+// key the numbers of result's mission rows: a mission renumbered alone leaves
+// the towns file as it was.
+func numberTownRows(id string, result *modrt.Result) error {
+	result.Towns.Offers = slices.Clone(result.Towns.Offers)
+	return mod.NumberOffers(id, mod.TownsFile, result.Missions, result.Towns.Offers)
 }
 
 // withTownRows is result with its offer records replaced by the towns file

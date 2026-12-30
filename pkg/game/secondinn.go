@@ -22,8 +22,12 @@ func (c *secondCampaign) innOptions() []innOffer {
 
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
+	at := innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
 		globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero, campaign: c.campaign}}
+	if c.campaign != nil && c.campaign.Town != nil {
+		at.heard = c.campaign.Town.heardIn(town.InnTable)
+	}
+	return at
 }
 
 // offerRows are the inn rows the campaign admits: the rows of the book its
@@ -117,7 +121,7 @@ func (c *secondCampaign) pageOptions() []innOffer {
 	}
 	if slices.ContainsFunc(c.innPage, innOffer.checksLiveConditions) {
 		s := c.offerState()
-		return slices.DeleteFunc(slices.Clone(c.innPage), func(o innOffer) bool { return !o.availableTo(s) })
+		return slices.DeleteFunc(slices.Clone(c.innPage), func(o innOffer) bool { return !o.offeredTo(s) })
 	}
 	return c.innPage
 }

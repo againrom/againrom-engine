@@ -857,7 +857,7 @@ func (t *townScreen) bindTalkRow(req innTalkRequest) innTalkRequest {
 	}
 	// The recordings of the install's section do not speak a mod's words.
 	req.payload, req.voices, req.route, req.loaded, req.key = payload, voices, route, true, ""
-	t.sess.Town.hearOnce(r)
+	t.sess.Town.hearOnce(t.campaignTown().book().offerTable(), r)
 	return req
 }
 
@@ -971,6 +971,8 @@ func (t *townScreen) turnToSectionTalk(req innTalkRequest, _ bool) bool {
 		t.state().talking = &req.choice
 	}
 	t.resolver = t.townSpeakers()
+	// An opened once talk has left the seats.
+	t.seatActor(t.resolver, req.choice)
 	return false
 }
 

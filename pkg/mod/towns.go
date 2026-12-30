@@ -287,11 +287,13 @@ func (r OfferRecord) Key() town.OfferKey { return r.Table.Key(r.Row) }
 // row and how a dump writes a row's value. stands names the row key this
 // key is written instead of; has, when set, answers whether a row holds a
 // value the key writes. optional names a key part a row may leave out,
-// which then holds zero.
+// which then holds zero. names says the key names the row through the one it
+// stands for, so off may stand beside it.
 type offerKey struct {
 	name     string
 	key      bool
 	optional bool
+	names    bool
 	stands   string
 	read     func(file string, p tomlPair, r *town.OfferRow) error
 	copy     func(dst *town.OfferRow, src town.OfferRow)
@@ -357,11 +359,11 @@ func offerFloor(instead string) offerKey {
 // town 1 of the first game's town catalog.
 const TavernTownDefault = 1
 
-// offerTavernMission is a tavern row's mission: a number, 0 for a talk with
-// nothing to give, or the key of a mission row of the row's mod, which
-// readTowns resolves to that row's number.
-var offerTavernMission = func() offerKey {
-	k := offerMission(false, 0)
+// offerNamedMission is a talk row's mission: a number from min, 0 for a talk
+// with nothing to give, or the key of a mission row of the row's mod, which
+// NumberOffers resolves to that row's number.
+func offerNamedMission(min int64) offerKey {
+	k := offerMission(false, min)
 	number := k.read
 	k.read = func(file string, p tomlPair, r *town.OfferRow) error {
 		r.MissionKey = ""
@@ -383,6 +385,23 @@ var offerTavernMission = func() offerKey {
 		}
 		return strconv.Itoa(r.Topic)
 	}
+	return k
+}
+
+// offerInnMission is an inn row's mission: it names the row by the mission's
+// number in place of topic and makes it kind 3.
+var offerInnMission = func() offerKey {
+	k := offerNamedMission(1)
+	k.stands, k.names = "topic", true
+	k.has = func(r town.OfferRow) bool { return r.MissionKey != "" }
+	return k
+}()
+
+// offerInnKind is an inn row's kind; a row that names its mission by key
+// writes none.
+var offerInnKind = func() offerKey {
+	k := offerInt("kind", false, 0, func(r *town.OfferRow) *int { return &r.Kind })
+	k.has = func(r town.OfferRow) bool { return r.MissionKey == "" }
 	return k
 }()
 
@@ -419,7 +438,7 @@ var offerLasts = offerKey{name: "lasts",
 	},
 	has: func(r town.OfferRow) bool { return r.Lasts != 0 }}
 
-// offerOnce makes a tavern talk row play its talk once (OfferRow.Once).
+// offerOnce makes a tavern or inn talk row play its talk once (OfferRow.Once).
 var offerOnce = offerKey{name: "once",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
 		if p.val.kind != tomlBool {
@@ -766,7 +785,8 @@ func offerTable(keys ...offerKey) []offerKey {
 // offerTables are the keys of each offer table, in the order a dump writes
 // them. A tavern table's chapter is the row's one stage and its mission the
 // topic, which also gives the kind; a shop and a school table are a tavern
-// catalog's rows with no NPC record; an inn table names every other field.
+// catalog's rows with no NPC record; an inn table names every other field,
+// and its mission stands for topic and kind.
 var offerTables = map[town.OfferTable][]offerKey{
 	town.TavernTable: append(offerTable(
 		offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
@@ -774,14 +794,15 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerOrder,
-		offerTavernMission,
+		offerNamedMission(0),
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
 	town.ShopTable:   append(slices.Clone(buildingOffers), offerThings),
 	town.SchoolTable: buildingOffers,
 	town.InnTable: append(offerTable(
 		offerInt("topic", true, 0, func(r *town.OfferRow) *int { return &r.Topic }),
+		offerInnMission,
 		offerInt("npc", true, 1, func(r *town.OfferRow) *int { return &r.NPC }),
-		offerInt("kind", false, 0, func(r *town.OfferRow) *int { return &r.Kind }),
+		offerInnKind,
 		offerInt("town", false, 0, func(r *town.OfferRow) *int { return &r.Town }),
 		innStages,
 		offerFloor("stages"),
@@ -792,7 +813,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("one", 0, func(r *town.OfferRow) *[]int { return &r.One }),
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
-	), offerTalk, offerSpeaker),
+	), offerTalk, offerOnce, offerSpeaker),
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of
@@ -887,20 +908,16 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 	var out []TownRecord
 	var rows []OfferRecord
 	seen := map[int]int{}
-	seenRow := map[town.OfferKey]int{}
 	for _, t := range tables {
 		if _, ok := offerTables[town.OfferTable(t.name)]; ok && t.array {
 			r, err := offerRecordFrom(id, file, town.OfferTable(t.name), t)
 			if err != nil {
 				return nil, nil, err
 			}
-			if first, dup := seenRow[r.Key()]; dup && !r.Goods() {
-				return nil, nil, bad(t.line, "dupkey", "%v is named again; its first table is at line %d", r.Key(), first)
-			}
-			if !r.Goods() {
-				seenRow[r.Key()] = t.line
-			}
 			rows = append(rows, r)
+			if err := offerNamedTwice(file, rows); err != nil {
+				return nil, nil, err
+			}
 			continue
 		}
 		r, err := townRecordFrom(id, file, t)
@@ -914,6 +931,24 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 		out = append(out, r)
 	}
 	return out, rows, nil
+}
+
+// offerNamedTwice refuses the first of rows whose key an earlier row holds. A
+// goods row has no key, and a row named by a mission key has none before
+// NumberOffers.
+func offerNamedTwice(file string, rows []OfferRecord) error {
+	seen := map[town.OfferKey]int{}
+	for _, r := range rows {
+		waits := r.Row.MissionKey != "" && r.Row.Topic == 0 && slices.ContainsFunc(offerTables[r.Table], func(k offerKey) bool { return k.names })
+		if r.Goods() || waits {
+			continue
+		}
+		if first, dup := seen[r.Key()]; dup {
+			return badAt(file, r.Line, "dupkey", "%v is named again; its first table is at line %d", r.Key(), first)
+		}
+		seen[r.Key()] = r.Line
+	}
+	return nil
 }
 
 // offerRecordFrom reads one table of offer table table: the keys that name
@@ -964,7 +999,19 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 	if r.Goods() && (named["mission"] || named[OffField]) {
 		return OfferRecord{}, bad(t.line, "shopgoods", "[[%s]] states things with mission or off; a row of things sells them and does nothing else", table)
 	}
+	fields := len(r.Fields)
 	for _, k := range offerTables[table] {
+		if k.names && named[k.name] {
+			fields--
+			for _, p := range t.pairs {
+				switch {
+				case p.key == k.stands:
+					return OfferRecord{}, bad(p.line, "missiontopic", "[[%s]] states both topic and mission; mission gives the topic, leave topic out", table)
+				case p.key == "kind" && p.val.num != town.OfferMission:
+					return OfferRecord{}, bad(p.line, "missionkind", "[[%s]] states mission with kind %d; write kind = 3 or leave kind out", table, p.val.num)
+				}
+			}
+		}
 		switch {
 		case k.stands != "" && named[k.name] && named[k.stands]:
 			return OfferRecord{}, bad(t.line, "statesboth", "[[%s]] states both %s and %s; a row stands in one chapter or from one on", table, k.stands, k.name)
@@ -975,7 +1022,7 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 	switch {
 	case len(r.Fields) == 0 && table.Place() == "":
 		return OfferRecord{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", table, r.Key())
-	case r.Off && len(r.Fields) > 1:
+	case r.Off && fields > 1:
 		return OfferRecord{}, bad(t.line, "offalone", "[[%s]] %v switches the row off and sets other keys; off = true stands alone", table, r.Key())
 	}
 	return r, nil
@@ -1312,7 +1359,8 @@ func SetOfferValue(table town.OfferTable, key, text string, r *town.OfferRow) er
 }
 
 // offerPairs are the pairs record r writes: the keys that name its row and
-// hold a value, then each key it sets, or off = true after its key. A
+// hold a value, then each key it sets, or off = true after its key. A key set
+// in place of a key part is written without the part. A
 // tavern row that named no town names none again while it stands in the
 // default town.
 func offerPairs(r OfferRecord) []missionPair {
@@ -1322,10 +1370,10 @@ func offerPairs(r OfferRecord) []missionPair {
 		if k.name == "town" && r.TownDefault && r.Row.Town == TavernTownDefault {
 			continue
 		}
-		if r.Goods() && k.key && k.write(r.Row) == "0" {
+		if r.Goods() && k.key && k.write(r.Row) == "0" || k.key && standsNamed(r, k.name) {
 			continue
 		}
-		if k.key && (k.has == nil || k.has(r.Row)) || named && !r.Off {
+		if k.key && (k.has == nil || k.has(r.Row)) || named && (!r.Off || k.names) {
 			out = append(out, missionPair{k.name, k.write(r.Row)})
 		}
 	}
@@ -1333,6 +1381,13 @@ func offerPairs(r OfferRecord) []missionPair {
 		out = append(out, missionPair{OffField, "true"})
 	}
 	return out
+}
+
+// standsNamed reports that r sets the key that names its row in place of key.
+func standsNamed(r OfferRecord, key string) bool {
+	return slices.ContainsFunc(offerTables[r.Table], func(k offerKey) bool {
+		return k.names && k.stands == key && slices.ContainsFunc(r.Fields, func(f PatchField) bool { return f.Name == k.name })
+	})
 }
 
 // townPairs are the pairs record r writes: its id, then each key it sets in

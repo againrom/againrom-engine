@@ -34,12 +34,10 @@ type modReport struct {
 	Played  bool   `json:"played,omitempty"`
 }
 
-// onceKey is the played mark's key of once row r: its row key.
-func onceKey(r town.OfferRow) string { return town.TavernTable.Key(r).String() }
-
-// heard is the store with once row r of mod modID played.
-func (s modReportStore) heard(modID string, r town.OfferRow) modReportStore {
-	key := onceKey(r)
+// heard is the store with once row r of offer table table played, marked by
+// its row key.
+func (s modReportStore) heard(table town.OfferTable, r town.OfferRow) modReportStore {
+	modID, key := r.Talk.Mod, table.Key(r).String()
 	list := s[modID]
 	at, held := slices.BinarySearchFunc(list, key, func(r modReport, key string) int {
 		if r.Talk == "" {
@@ -58,10 +56,10 @@ func (s modReportStore) heard(modID string, r town.OfferRow) modReportStore {
 	return out
 }
 
-// wasHeard reports that once row r of mod modID has played.
-func (s modReportStore) wasHeard(modID string, r town.OfferRow) bool {
-	key := onceKey(r)
-	return slices.ContainsFunc(s[modID], func(m modReport) bool { return m.Talk == key })
+// wasHeard reports that once row r of offer table table has played.
+func (s modReportStore) wasHeard(table town.OfferTable, r town.OfferRow) bool {
+	key := table.Key(r).String()
+	return slices.ContainsFunc(s[r.Talk.Mod], func(m modReport) bool { return m.Talk == key })
 }
 
 // waiting is the store with mission n of modID waiting; a mission it already
@@ -160,11 +158,16 @@ func carryModReport(c carrierTown) error {
 	return nil
 }
 
-// hearOnce marks talk row r played when it talks once.
-func (t *Town) hearOnce(r town.OfferRow) {
+// hearOnce marks talk row r of offer table table played when it talks once.
+func (t *Town) hearOnce(table town.OfferTable, r town.OfferRow) {
 	if r.Once {
-		t.reports = t.reports.heard(r.Talk.Mod, r)
+		t.reports = t.reports.heard(table, r)
 	}
+}
+
+// heardIn answers whether a once row of offer table table has played.
+func (t *Town) heardIn(table town.OfferTable) func(town.OfferRow) bool {
+	return func(r town.OfferRow) bool { return t.reports.wasHeard(table, r) }
 }
 
 // restoreModReports puts a Snapshot's reports on the town.

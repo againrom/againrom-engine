@@ -249,7 +249,18 @@ var handoutOffers = &recordKind[townOffer]{words: "editor.handout.", gone: func(
 				held := slices.ContainsFunc(at.project.Towns, func(o mod.OfferRecord) bool { return o.Key() == at.r.k })
 				return at.only(held, at.button)
 			}, set: func(*offerAt) error { return nil }},
-		}, showFor(func(*townOffer) bool { return false }, offerQuestRows()...))}
+		}, handoutQuestRows())}
+
+// handoutQuestRows are the quest values the hand-out takes; a topic row shows
+// its mission's key and how often it plays, which no other line of it says.
+func handoutQuestRows() []fieldRow[townOffer] {
+	rows := offerQuestRows()
+	for i := range rows {
+		shows := rows[i].key == "missionkey" || rows[i].key == "once"
+		showFor(func(o *townOffer) bool { return shows && o.table.Topics }, rows[i:i+1]...)
+	}
+	return rows
+}
 
 func offerIsTalk(o *townOffer) bool { return o.Place == "" }
 
@@ -590,10 +601,14 @@ func (s *mapInspectionEdits) cmpChoices() []ui.InspectionChoice {
 func offerTopicRows() []fieldRow[townOffer] {
 	return []fieldRow[townOffer]{
 		{key: "topic", word: "editor.handout.topic", show: func(at *offerAt) shown { return at.number(int64(at.r.Topic)) },
-			set: offerNumber("topic", func(o *townOffer, n int) { o.Topic = n })},
+			set: offerNumber("topic", func(o *townOffer, n int) { o.Topic, o.MissionKey = n, "" })},
 		{key: "kind", word: "editor.handout.kind", show: func(at *offerAt) shown {
 			return at.choice(int64(at.r.Kind), at.x.wordChoice(town.OfferTalk, "editor.handout.building.inn"), at.x.wordChoice(town.OfferMission, "editor.handout.mission"))
-		}, set: offerNumber("kind", func(o *townOffer, n int) { o.Kind = n })},
+		}, set: offerNumber("kind", func(o *townOffer, n int) {
+			if o.Kind = n; n != town.OfferMission {
+				o.MissionKey = ""
+			}
+		})},
 	}
 }
 
@@ -818,10 +833,10 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 }
 
 // offerQuestRows are a talk row's values beside its key and its conditions. A
-// row keyed by topic has the talk and the speaker alone.
+// row keyed by topic has no payment and no lifetime.
 func offerQuestRows() []fieldRow[townOffer] {
 	return []fieldRow[townOffer]{
-		{key: "missionkey", word: "editor.towns.offer.key", when: offerIsQuest, show: func(at *offerAt) shown {
+		{key: "missionkey", word: "editor.towns.offer.key", when: offerIsTalk, show: func(at *offerAt) shown {
 			f := at.choice(0, at.x.wordChoice(0, "editor.towns.offer.key.none"))
 			for _, m := range at.project.Missions {
 				if m.Key != "" && !m.Off && m.Number > 0 {
@@ -925,7 +940,7 @@ func offerQuestRows() []fieldRow[townOffer] {
 			at.r.Lasts = 0
 			return setOfferQuest(at, "lasts", at.value)
 		}},
-		{key: "once", word: "editor.towns.offer.once", when: offerIsQuest, show: func(at *offerAt) shown {
+		{key: "once", word: "editor.towns.offer.once", when: offerIsTalk, show: func(at *offerAt) shown {
 			v := int64(0)
 			if at.r.Once {
 				v = 1
@@ -1047,6 +1062,11 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 				}
 			case "npc", "topic":
 				return rowPick(key), nil
+			case "mission", "missionkey", "kind":
+				rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == "mission" || f.Name == "kind" })
+				if field = "kind"; next.MissionKey != "" {
+					field = "mission"
+				}
 			case "global", "globalcmp", "globalvalue", town.FormClass, town.FormSex:
 				stated := next.Global().Set()
 				field = "global"

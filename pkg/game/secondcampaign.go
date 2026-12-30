@@ -327,19 +327,24 @@ func (t *townScreen) townSpeakers() speakerResolver {
 	r.campaignActors = map[int]mapload.PartyMember{}
 	seats, _ := t.innPageSeats()
 	for _, s := range seats {
-		seat := s.word
-		_, controlled := tableEdition(t.in.Table).PartyIdentity(seat.npc)
-		if !controlled && seat.kind != 1 && seat.kind != 2 {
-			continue
-		}
-		if p, ok := t.campaignActor(seat.npc); ok {
-			r.campaignActors[seat.npc] = p
-		}
+		t.seatActor(r, s.word)
 	}
 	if t.in.Archives != nil {
 		r.src = t.in.Archives.Containers
 	}
 	return r
+}
+
+// seatActor gives r the campaign figure of the person seated with word, who is
+// a member's identity or a hire.
+func (t *townScreen) seatActor(r speakerResolver, word innOffer) {
+	_, controlled := tableEdition(t.in.Table).PartyIdentity(word.npc)
+	if !controlled && word.kind != 1 && word.kind != 2 {
+		return
+	}
+	if p, ok := t.campaignActor(word.npc); ok {
+		r.campaignActors[word.npc] = p
+	}
 }
 
 func (t *Town) secondSavePoint() bool { return t != nil && t.second.savePoint(t.talk) }

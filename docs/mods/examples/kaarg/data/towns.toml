@@ -10,3 +10,11 @@ topic = 39
 npc = 2110
 talk = "lantern"
 when = [{ companion = "npc22", in = "party" }]
+
+[[inn]]
+topic = 120
+npc = 2110
+talk = "harbour"
+once = true
+town = 2
+when = [{ companion = "npc22", in = "party" }]

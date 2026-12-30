@@ -8,7 +8,9 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -154,6 +156,38 @@ description = "assets/towns/port.json"
 	}
 }
 
+// secondTopicTalk plays the inn talk of record npc about topic to its end and
+// answers its first words. Two talks of one record share a caption, so the
+// seat is chosen by its topic.
+func secondTopicTalk(t *testing.T, app *ui.App, s *townScreen, npc, topic int) string {
+	t.Helper()
+	seats, _ := s.innPageSeats()
+	at := slices.IndexFunc(seats, func(v innSeat) bool { return v.word.npc == npc && v.word.topic == topic })
+	if at < 0 {
+		t.Fatalf("npc %d does not speak of %d: %v", npc, topic, secondInnRows(s))
+	}
+	s.SelectTownSquare(at + 1)
+	s.ActivateTownSquare(at + 1)
+	body, open := s.dialogueBody()
+	if !open {
+		t.Fatalf("the talk of npc %d about %d did not open", npc, topic)
+	}
+	secondInnNotice(t, app)
+	return body
+}
+
+// secondTopics are the topics the inn page seats record npc for.
+func secondTopics(s *townScreen, npc int) []int {
+	var out []int
+	seats, _ := s.innPageSeats()
+	for _, v := range seats {
+		if v.word.npc == npc {
+			out = append(out, v.word.topic)
+		}
+	}
+	return out
+}
+
 func TestReleaseSecondKaargMod(t *testing.T) {
 	plain, _, _, _ := secondTownTwo(t)
 	save := func() []byte {
@@ -247,7 +281,8 @@ ru = "Охраняйте пристань."
 	check(false)
 	secondPageTalk(t, f, app, "TALK 22")
 	check(true)
-	secondPageTalk(t, f, app, "TALK 2110")
+	secondTopicTalk(t, app, screen, 2110, 120)
+	check(true)
 	secondLaterChoose(t, app, "TALK 2108")
 	if !bytes.Contains(f.Town.talk.payload, []byte(": 37")) {
 		t.Fatalf("offer: %q", f.Town.talk.payload)
@@ -283,5 +318,119 @@ ru = "Охраняйте пристань."
 		if line := bankComplete(cold, winInput{n: 33, w: w}, &winState{}); line != "" || cold.Town.Gold() != before+37 {
 			t.Fatalf("win %d: %s, gained %d", pass, line, cold.Town.Gold()-before)
 		}
+	}
+}
+
+// In the inn of town 2 one record speaks of two topics and one of them plays
+// once: heard, it is gone from the open page, from the next visit and from a
+// cold load, and the other stays. A mission the mod's row names by its key is
+// handed out, reached and won.
+func TestReleaseSecondInnTalkPlaysOnceAndGivesAMissionByKey(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "pier", `[[inn]]
+topic = 39
+npc = 2110
+town = 2
+stages = [30]
+talk = "tide"
+
+[[inn]]
+topic = 120
+npc = 2110
+town = 2
+stages = [30]
+talk = "song"
+once = true
+
+[[inn]]
+topic = 31
+npc = 2108
+off = true
+
+[[inn]]
+mission = "jetty"
+npc = 2108
+town = 2
+stages = [30]
+talk = "guard"
+`)
+	dir := filepath.Join(root, "pier")
+	writeFileAll(t, filepath.Join(dir, "maps", "jetty.alm"), secondMissionMap(128, 128))
+	writeFileAll(t, filepath.Join(dir, "data", "missions.toml"), []byte(`[[mission]]
+kind = "campaign"
+key = "jetty"
+number = 33
+map = "maps/jetty.alm"
+map-point = { point = [300, 300], rect = [290, 290, 20, 20] }
+Payment = 37
+`))
+	for name, words := range map[string]string{"tide": "The tide turns.", "song": "One song, one time.", "guard": "Guard the jetty."} {
+		writeFileAll(t, filepath.Join(dir, "dialogs", name+".toml"), fmt.Appendf(nil, "[[node]]\nid = 1\nen = %q\nru = %q\n", words, words))
+	}
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, dir, f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := secondGameFront(t)
+	prepare(f)
+	_, app, screen, _ := secondTownTwoOf(t, f)
+	enter := func(app *ui.App, s *townScreen, want ...int) {
+		t.Helper()
+		secondLaterChoose(t, app, "TAVERN")
+		s.TownSquareActive(true)
+		if got := secondTopics(s, 2110); !slices.Equal(got, want) {
+			t.Fatalf("npc 2110 speaks of %v, want %v", got, want)
+		}
+	}
+	leave := func() {
+		t.Helper()
+		if err := app.HeadlessKey("escape"); err != nil || !screen.AtTownSquare() {
+			t.Fatal("the page did not close", err)
+		}
+	}
+	enter(app, screen, 39, 120)
+	if len(f.Town.reports) != 0 {
+		t.Fatalf("an unheard talk is marked: %+v", f.Town.reports)
+	}
+	if body := secondTopicTalk(t, app, screen, 2110, 120); !strings.Contains(body, "One song, one time.") {
+		t.Fatalf("the once talk says %q", body)
+	}
+	if got := secondTopics(screen, 2110); !slices.Equal(got, []int{39}) {
+		t.Fatalf("on the open page npc 2110 speaks of %v", got)
+	}
+	leave()
+	enter(app, screen, 39)
+	if body := secondTopicTalk(t, app, screen, 2110, 39); !strings.Contains(body, "The tide turns.") {
+		t.Fatalf("the other talk says %q", body)
+	}
+	leave()
+	heard := modReportStore{"pier": {{Talk: "topic 120 npc 2110", Played: true}}}
+	out := t.TempDir()
+	if _, mark := savedMark(t, secondTownNamedSave(t, f, app, out, "Pier")); !reflect.DeepEqual(mark.Reports, heard) {
+		t.Fatalf("the mod mark holds reports %+v", mark.Reports)
+	}
+
+	cold, loaded := secondTownCold(t, out, secondSaveFile(t, out, "Pier"), prepare)
+	again := cold.TownScreen().(*townScreen)
+	loaded.SetTown(again)
+	again.TownSquareActive(true)
+	enter(loaded, again, 39)
+	if body := secondTopicTalk(t, loaded, again, 2110, 39); !strings.Contains(body, "The tide turns.") {
+		t.Fatalf("after LOAD the other talk says %q", body)
+	}
+	if body := secondTopicTalk(t, loaded, again, 2108, 33); !strings.Contains(body, "Guard the jetty.") {
+		t.Fatalf("the mission talk says %q", body)
+	}
+	c, before := cold.Town.second, cold.Town.Gold()
+	if !c.has(secondMission(33)) {
+		t.Fatal("the talk did not hand the jetty out")
+	}
+	c.current = secondMission(33)
+	w := secondGameScriptWorld(t, nil, nil)
+	w.SetROM2ScenarioState(c.bank)
+	if line := bankComplete(cold, winInput{n: 33, w: w}, &winState{}); line != "" || cold.Town.Gold() != before+37 {
+		t.Fatalf("the win: %s, gained %d", line, cold.Town.Gold()-before)
 	}
 }

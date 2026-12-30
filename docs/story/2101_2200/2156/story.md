@@ -4,7 +4,7 @@
 
 A mod can rename a town, describe it on the world map in two languages and move it.
 A town can show its own flag and use a different square, inn and shop, edited from the base dump.
-An innkeeper can wait for Iglez or Dina before offering a job.
+An innkeeper can wait for Iglez or Dina before offering a job, and can tell a talk only once.
 The first victory pays the gold the player saw in the offer, even after loading a town save.
 A mod is told at launch which of its keys do nothing in this game, where they stand and what to write.
 
@@ -15,6 +15,7 @@ A mod is told at launch which of its keys do nothing in this game, where they st
 - R2-ENGINE-431 gives nearest selection. R2-ENGINE-430 limits flags to idle selection.
 - R2-SESSION-032 and R2-SESSION-033 cover the location record and its lookup by kind and ID on load.
 - DIV-4186 places the first join of Iglez at the end of his talk in Kaarg.
+- R2-ENGINE-751 and R2-ENGINE-752 cover what an inn talk gives and that a plain talk returns at each entry.
 - DIV-5434 covers conditions on inn offers. DIV-7123 covers taking a job in a dialogue.
 - R2-ENGINE-241 gives town 1 a school tip without a room. R2-ENGINE-234 gives Kaarg no school click.
 - R2-ENGINE-422 opens the first record when no town is available.
@@ -39,12 +40,16 @@ A mod is told at launch which of its keys do nothing in this game, where they st
 15. A report room that no town has brings a warning in either game.
 16. A map without roads into missions warns once per mission of a road, text screen or scroll. "none" is silent.
 17. A campaign that fixes companion joins offers no new row. An old row shows the words of the launch refusal.
+18. A once talk of an inn row is marked heard by its topic and NPC when it opens. That talk alone is gone for good.
+19. `mission` on an inn row gives its topic and kind 3, by a mission row's key or a number. The numbered row is the key.
+20. An inn row with `topic` or another kind beside `mission`, or one mission named twice for one NPC, is refused.
+21. Both editor pages show and write the two keys. A mission with a new number keeps its word in the file.
 
 ## Code
 
 | kind | its one builder | change |
 |---|---|---|
-| inn conditions | `pkg/game/taverncatalog.go` layerOffers | Resolve companion keys from the shared character catalog for party and meeting conditions. |
+| inn rows | `pkg/game/taverncatalog.go` layerOffers, `pkg/mod/towns.go` offerTables, `pkg/mod/kindread.go` NumberOffers | Resolve companion and mission keys. Take the tavern's mission and once. |
 | campaign | `pkg/game/campaignservice.go` townData and `pkg/game/town.go` NewTown | Give bank towns the town catalog and mission payments on start and load. |
 | town layer | `pkg/game/townlayer.go` layerTownBook | Check destination fields before the shared merge. |
 | map | `worldMapEntryBuilder.placePoint`, `worldMapState.marker`, `worldMapRecordText` | Read the merged point, marker and text. |
@@ -62,15 +67,16 @@ A mod is told at launch which of its keys do nothing in this game, where they st
 | `TestTownLayerRefusals` | 5 |
 | `TestInnTownsPageEditsTalkAndSwitchesOff` | 7, 10 |
 | `TestBaseDumpOfTheSecondGame` | 8 |
-| `TestReleaseSecondKaargMod` | 1, 2, 3, 4, 8, 9 |
-| `TestReleaseSecondTownBaseDumpListsItsThreeTowns` | 8, 10 |
-| `TestBaseDumpLayersOverTheShippedCatalogUnchanged` | 10 |
-| `TestDestinationTownPlace` | 5, 11, 12 |
+| `TestReleaseSecondInnTalkPlaysOnceAndGivesAMissionByKey` | 3, 18, 19 |
+| `TestReleaseSecondKaargMod` | 1, 2, 3, 4, 8, 9, 18 |
+| `TestReleaseSecondTownBaseDumpListsItsThreeTowns`, `TestBaseDumpLayersOverTheShippedCatalogUnchanged` | 8, 10 |
+| `TestDestinationTownPlace`, `TestReleaseSecondKaargPlace` | 5, 11, 12 |
 | `TestIdleKeysAreSaidOnce` | 13, 14, 15, 16 |
 | `TestModCompanionsPageOfACampaignThatFixesJoins` | 17 |
-| `TestReleaseSecondKaargPlace` | 11, 12 |
+| `TestAnInnRowNamesItsMissionByKeyAndPlaysOnce` | 19, 20, 21 |
 
 Release tests at the release: `TestReleaseSecondKaargMod`, `TestReleaseSecondKaargPlace`,
+`TestReleaseSecondInnTalkPlaysOnceAndGivesAMissionByKey`,
 `TestReleaseSecondTownBaseDumpListsItsThreeTowns`.
 
 ## Open debt

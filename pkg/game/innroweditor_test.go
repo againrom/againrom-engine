@@ -228,6 +228,142 @@ func TestInnGraphEditsHandoutAndReopens(t *testing.T) {
 	}
 }
 
+// An inn row names its mission by a mission row's key, which gives the row its
+// topic and kind, and a talk with nothing to give plays once. The two editor
+// pages show both keys, a renumbered mission keeps its word in the file, and
+// what the row may not state is refused at its line.
+func TestAnInnRowNamesItsMissionByKeyAndPlaysOnce(t *testing.T) {
+	missions := mod.MissionData{Missions: []mod.Mission{{Mod: "inn", Key: "jetty", Number: 33}, {Mod: "inn", Key: "pier", Number: 35}}}
+	read := func(src string) ([]mod.OfferRecord, error) {
+		_, rows, err := mod.ParseTowns("inn", mod.TownsFile, []byte(src))
+		if err == nil {
+			err = mod.NumberOffers("inn", mod.TownsFile, missions, rows)
+		}
+		if err == nil {
+			_, _, err = layerTownBook(townBooks["rom2"], mod.TownData{Offers: rows}, Campaign{}, nil, nil, modTownInstall{})
+		}
+		return rows, err
+	}
+	rows, err := read("[[inn]]\nmission = \"jetty\"\nnpc = 4321\n[[inn]]\nmission = \"pier\"\nnpc = 4321\nkind = 3\n" +
+		"[[inn]]\nmission = 37\nnpc = 4321\n[[inn]]\ntopic = 39\nnpc = 2110\ntalk = \"song\"\nonce = true\n")
+	if err != nil || len(rows) != 4 {
+		t.Fatal(rows, err)
+	}
+	for i, n := range []int{33, 35, 37} {
+		if r := rows[i].Row; r.Topic != n || r.Kind != town.OfferMission || rows[i].Key() != (town.OfferKey{Table: town.InnTable, Topic: n, NPC: 4321}) {
+			t.Fatalf("mission %d: %+v", n, r)
+		}
+	}
+	if got := (mod.TownData{Offers: rows}).HandedOut(); !slices.Equal(got, []int{33, 35, 37}) || !rows[3].Row.Once {
+		t.Fatal("handed out", got, rows[3].Row)
+	}
+	_, off, err := mod.ParseTowns("inn", mod.TownsFile, []byte("[[inn]]\nmission = \"jetty\"\nnpc = 4321\noff = true\n"))
+	if err == nil {
+		err = mod.NumberOffers("inn", mod.TownsFile, missions, off)
+	}
+	if err != nil || !off[0].Off || off[0].Key().Topic != 33 {
+		t.Fatal("off by its mission", off, err)
+	}
+	for _, bad := range []struct{ src, want string }{
+		{"topic = 33\nmission = \"jetty\"\nnpc = 4321\n", "data/towns.toml:2: [[inn]] states both topic and mission; mission gives the topic, leave topic out"},
+		{"mission = 33\nnpc = 4321\nkind = 0\n", "data/towns.toml:4: [[inn]] states mission with kind 0; write kind = 3 or leave kind out"},
+		{"mission = 0\nnpc = 4321\n", "data/towns.toml:2: mission is 0; use 1 to"},
+		{"mission = \"A pier\"\nnpc = 4321\n", `data/towns.toml:2: mission "A pier" is not a mission row key`},
+		{"npc = 4321\nmission = \"ford\"\n", `data/towns.toml:3: mission "ford" is not the key of a mission row of mod "inn"`},
+		{"mission = \"jetty\"\nnpc = 4321\noff = true\nstages = [30]\n", "stands alone"},
+		{"mission = \"jetty\"\nnpc = 4321\n[[inn]]\nmission = 33\nnpc = 4321\n", "data/towns.toml:4: topic 33 npc 4321 is named again; its first table is at line 1"},
+		{"topic = 33\nnpc = 4321\nkind = 3\n[[inn]]\nmission = \"jetty\"\nnpc = 4321\n", "data/towns.toml:5: topic 33 npc 4321 is named again"},
+		{"mission = \"jetty\"\nnpc = 4321\ntalk = \"song\"\nonce = true\n", "once is stated on a row that gives mission 33"},
+		{"topic = 140\nnpc = 4321\nonce = true\n", "once is stated on a row without a talk"},
+		{"topic = 140\nnpc = 4321\nonce = 1\n", "data/towns.toml:4: once must be true or false"},
+		{"topic = 140\nnpc = 4321\nlasts = 1\n", `unknown key "lasts"`},
+	} {
+		if _, err := read("[[inn]]\n" + bad.src); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("%q: %v, want %q", bad.src, err, bad.want)
+		}
+	}
+
+	root := t.TempDir()
+	const src = `# The jetty.
+[[inn]]
+mission = "jetty"
+npc     = 4321
+town    = 2
+stages  = [30]
+talk    = "song"
+
+[[inn]]
+topic   = 140
+npc     = 4321
+talk    = "song"
+once    = true
+`
+	writeInnMod(t, root, "inn", src)
+	dir := filepath.Join(root, "inn")
+	writeFileAll(t, filepath.Join(dir, "maps", "jetty.alm"), secondMissionMap(128, 128))
+	writeFileAll(t, filepath.Join(dir, "dialogs", "song.toml"), []byte("[[node]]\nid = 1\nen = \"La.\"\nru = \"La.\"\n"))
+	writeFileAll(t, filepath.Join(dir, "data", "missions.toml"), []byte(`[[mission]]
+kind      = "campaign"
+key       = "jetty"
+number    = 33
+map       = "maps/jetty.alm"
+map-point = { point = [300, 300], rect = [290, 290, 20, 20] }
+`))
+	at := func(topic int) string {
+		return townsOfferName(town.OfferKey{Table: town.InnTable, NPC: 4321, Topic: topic})
+	}
+	shows := func(s *mapInspectionEdits, number int) {
+		t.Helper()
+		if key, plays := townsField(t, s, at(number)+"missionkey"), townsField(t, s, at(140)+"once"); key.Value != int64(number) || plays.Value != 1 {
+			t.Fatalf("the Towns page shows %d and %d", key.Value, plays.Value)
+		}
+		for topic, want := range map[int]map[string]int64{number: {"missionkey": int64(number), "once": 0}, 140: {"missionkey": 0, "once": 1}} {
+			if _, err := s.SetWorkspaceField("handout", "select", rowPick(town.OfferKey{Table: town.InnTable, NPC: 4321, Topic: topic})); err != nil {
+				t.Fatal(err)
+			}
+			held := map[string]int64{}
+			for _, f := range s.handoutFields() {
+				held[f.Key] = f.Value
+			}
+			for key, value := range want {
+				if got, ok := held[key]; !ok || got != value {
+					t.Fatalf("the hand-out of topic %d shows %s %d (%t), want %d", topic, key, got, ok, value)
+				}
+			}
+			for _, key := range []string{"lasts", "order"} {
+				if _, ok := held[key]; ok {
+					t.Fatalf("the hand-out of topic %d shows %s", topic, key)
+				}
+			}
+		}
+	}
+	s := innEditor(t, dir)
+	shows(s, 33)
+	pageRefused(t, s, ui.ModTownsScope, at(33)+"once", "1", "once is stated on a row that gives mission 33")
+	setTowns(t, s, at(33)+"missionkey", "0")
+	setTowns(t, s, at(33)+"missionkey", "33")
+	setTowns(t, s, at(140)+"once", "0")
+	setTowns(t, s, at(140)+"once", "1")
+	// A renumbered mission takes its row along, and the file keeps the word.
+	if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
+		if err := s.references(w).moveMission(33, 35); err != nil {
+			return err
+		}
+		w.Project.Missions[0].Number = 35
+		_, err := s.missionDraft(w)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if got := tree(t, dir)[mod.TownsFile]; got != src {
+		t.Fatalf("the saved towns file:\n%s", got)
+	}
+	shows(innEditor(t, dir), 35)
+}
+
 func TestInnGraphDistinguishesTopics(t *testing.T) {
 	stock := Campaign{Towns: secondBook()}
 	c := stock
