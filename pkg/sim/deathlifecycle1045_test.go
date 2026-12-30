@@ -152,7 +152,7 @@ func TestCadence1045SelfKillingApplicationsDoNotRestoreRecovery(t *testing.T) {
 		}},
 		{"one-shot autocast", func(t *testing.T) (*World, []Command) {
 			caster := spMage(1, 0, 0, 30, 20, 20, 1<<2)
-			caster.HP, caster.AttackCharge, caster.AttackRelax, caster.AutoSpell, caster.Owner = 5, 1, 12, 2, 2
+			caster.HP, caster.AttackCharge, caster.AttackRelax, caster.AutoSpells, caster.Owner = 5, 1, 12, AutoSpellsOf(2), 2
 			victim := spEnt(2, 1, 0)
 			victim.Owner = SelfSlot
 			return hlWorld(t, 1045, acEnemies(t), []SpellRule{rule}, caster, victim), nil
@@ -315,7 +315,7 @@ func TestCadence1045ManaLostDuringChargeSeparatesRetainedAndOneShot(t *testing.T
 			}
 		}},
 		{"one-shot", false, func(w *World) {
-			w.entities[0].AutoSpell, w.entities[0].Owner, w.entities[1].Owner = 1, 1, 2
+			w.entities[0].AutoSpells, w.entities[0].Owner, w.entities[1].Owner = AutoSpellsOf(1), 1, 2
 			Step(w, nil)
 		}},
 	} {

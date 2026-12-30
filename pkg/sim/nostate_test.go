@@ -401,7 +401,7 @@ var nstPinned = []struct {
 		{"WeaponSpellSource", "sim.WeaponSpellSource"},
 		{"HeldCastSpell", "uint16"},
 		{"HeldCastLevel", "int32"},
-		{"AutoSpell", "uint16"}, {"CastWait", "uint16"},
+		{"AutoSpells", "sim.AutoSpells"}, {"CastWait", "uint16"},
 		{"SpellFX", "uint16"}, {"SpellFXSpell", "uint8"},
 		{"Protection", "[5]int32"}, {"Resistance", "[5]uint8"}, {"TokenSize", "uint8"},
 		{"EscortTarget", "sim.EntityID"}, {"HasEscortTarget", "bool"},

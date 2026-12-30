@@ -90,6 +90,7 @@ func (f *flow) helpBody(install string) string {
 	b.WriteString(strings.TrimRight(install, "\r\n"))
 	b.WriteString(nl)
 	for _, line := range []string{f.word("help.keys"), f.word("help.swap"), f.word("help.autocast"),
+		f.word("help.autocastseries"),
 		f.word("help.zoom"), f.word("help.speed")} {
 		b.WriteString(nl)
 		b.WriteString(f.menuText(line))

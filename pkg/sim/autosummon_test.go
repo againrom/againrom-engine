@@ -15,7 +15,7 @@ func TestAMageWithSummonSelectedCastsItForHisTarget(t *testing.T) {
 		}{{"no target", 100, false, 0}, {"target", 100, true, 1}, {"no mana", 99, true, 0}} {
 			mage := effectMage(1, 5, 9, 1<<25)
 			mage.HP, mage.MaxHP, mage.Group, mage.Speed = 5000, 5000, 5, 21
-			mage.MaxMana, mage.Mana, mage.ScanRange, mage.Reach, mage.AutoSpell = 200, tc.mana, 10, 1, 25
+			mage.MaxMana, mage.Mana, mage.ScanRange, mage.Reach, mage.AutoSpells = 200, tc.mana, 10, 1, AutoSpellsOf(25)
 			foe := engFighter(2, 2, 19, 9)
 			foe.HP, foe.MaxHP, foe.Speed, foe.ScanRange = 5000, 5000, 0, 1
 			rel := engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, relationHostile})

@@ -35,8 +35,8 @@ type currentPartyPolicy struct {
 	Entry int `json:",omitempty"`
 	// PackIndex is the insert index of a pack with no carried load.
 	PackIndex sim.PackIndex `json:",omitempty"`
-	// AutoSpell is the member's automatic spell in the town.
-	AutoSpell uint16 `json:",omitempty"`
+	// AutoSpells are the member's automatic spells in the town.
+	AutoSpells sim.AutoSpells `json:"AutoSpell,omitzero"`
 }
 
 type currentPartyFace struct {
@@ -68,7 +68,7 @@ func capturePartyPolicy(p mapload.PartyMember, c sav.DocumentCharacter, table *m
 		Mage: p.Mage, HealthColumn: p.Profile.HealthColumn, ManaColumn: p.Profile.ManaColumn,
 		HiredRotationSpeed: p.HiredRotationSpeed, SpellbookRestored: p.SpellbookRestored,
 		LegacySpellbookPresent: p.SpellbookPresent, StartingWeaponSpent: p.WeaponMaterialized,
-		Carry: p.Carry != nil, Saved: p.Saved != nil, MainSkill: p.MainSkill, Entry: p.Entry, PackIndex: p.PackIndex, AutoSpell: p.AutoSpell,
+		Carry: p.Carry != nil, Saved: p.Saved != nil, MainSkill: p.MainSkill, Entry: p.Entry, PackIndex: p.PackIndex, AutoSpells: p.AutoSpells,
 	}
 	if c.Character.Class == "Unit" {
 		out.UnitFighter = p.Profile.Fighter
@@ -86,7 +86,7 @@ func (p currentPartyPolicy) member() mapload.PartyMember {
 		CompanionNPC: p.CompanionNPC, OwnName: p.OwnName, Body: string(p.Body), BodyDir: string(p.BodyDir), FigureDir: string(p.FigureDir),
 		Mage: p.Mage, Profile: data.Profile{Fighter: p.UnitFighter, HealthColumn: p.HealthColumn, ManaColumn: p.ManaColumn},
 		HiredRotationSpeed: p.HiredRotationSpeed, SpellbookRestored: p.SpellbookRestored,
-		SpellbookPresent: p.LegacySpellbookPresent, MainSkill: p.MainSkill, Entry: p.Entry, PackIndex: p.PackIndex, AutoSpell: p.AutoSpell,
+		SpellbookPresent: p.LegacySpellbookPresent, MainSkill: p.MainSkill, Entry: p.Entry, PackIndex: p.PackIndex, AutoSpells: p.AutoSpells,
 	}
 	if p.StartingWeaponSpent {
 		materializeStartingWeapon(&out)

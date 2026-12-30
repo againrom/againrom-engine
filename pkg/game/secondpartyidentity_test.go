@@ -301,7 +301,7 @@ func TestSecondIdentityKeepsThroughPolicyAndIsReused(t *testing.T) {
 	if !s.addPartyIdentity(in, 22) {
 		t.Fatal("identity 22 not added")
 	}
-	s.Carried[0].AutoSpell = 3
+	s.Carried[0].AutoSpells = sim.AutoSpellsOf(3)
 	loaded := make([]mapload.PartyMember, len(s.Carried))
 	for i, p := range s.Carried {
 		record := sav.DocumentCharacter{Character: sav.Character{Basis: &sav.ActorBasis{}}}
@@ -311,8 +311,8 @@ func TestSecondIdentityKeepsThroughPolicyAndIsReused(t *testing.T) {
 	if got := carriedIdentities(loaded, table); len(got) != 2 || got[1] != 22 {
 		t.Fatalf("loaded identities %v, want 21 and 22", got)
 	}
-	if loaded[0].AutoSpell != 3 {
-		t.Fatalf("loaded automatic spell %d, want 3", loaded[0].AutoSpell)
+	if loaded[0].AutoSpells.Only() != 3 {
+		t.Fatalf("loaded automatic spell %d, want 3", loaded[0].AutoSpells.Only())
 	}
 	s.Carried = loaded
 	s.addTalkIdentities(in, 22, 30)

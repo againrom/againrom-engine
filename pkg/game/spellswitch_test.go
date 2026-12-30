@@ -187,15 +187,48 @@ func TestSpellSwitchStopsAnAutocastOfAnOffSpell(t *testing.T) {
 		mw := scrollUseMission(t, true)
 		mw.pending = append(mw.pending, sim.Autocast(7, 1))
 		mw.tick()
-		if got := releaseEntity(t, mw, 7).AutoSpell; got != 1 {
+		if got := releaseEntity(t, mw, 7).AutoSpells.Only(); got != 1 {
 			t.Fatalf("%s: setup: autocast is %d", name, got)
 		}
 		mw.bookRows = rows
 		mw.pushSpellbook()
 		mw.tick()
-		got := releaseEntity(t, mw, 7).AutoSpell
+		got := releaseEntity(t, mw, 7).AutoSpells.Only()
 		if want := uint16(1); name == "off" && got != 0 || name != "off" && got != want {
 			t.Errorf("%s: autocast is %d after the mod", name, got)
+		}
+	}
+	// Only the spell the mod turned off leaves a series.
+	mage := sim.Entity{ID: 1, Owner: sim.SelfSlot, HP: 1, MaxHP: 1, KnownSpells: 1<<5 | 1<<6 | 1<<18, AutoSpells: sim.AutoSpellsOf(18, 6, 5)}
+	var table []sim.SpellRule
+	for _, id := range []uint16{5, 6, 18} {
+		table = append(table, sim.SpellRule{ID: id, TargetsUnit: true, Defensive: true})
+	}
+	w, err := sim.NewSpelledWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil, []sim.Entity{mage}, nil, table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, bookRows: []uint16{5, 18}}
+	mw.dropOffAutocast()
+	if want := []sim.Command{sim.AutocastLeave(1, 6)}; !slices.Equal(mw.pending, want) || mw.autocastShown(mage) != sim.AutoSpellsOf(18, 5) {
+		t.Errorf("the mod's switch sent %+v and leaves %v", mw.pending, mw.autocastShown(mage).IDs())
+	}
+
+	// The book shows a turn that is the same for every unit with the spell.
+	list := func(ids ...uint16) sim.Entity { return sim.Entity{AutoSpells: sim.AutoSpellsOf(ids...)} }
+	for name, tc := range map[string]struct {
+		units  []sim.Entity
+		marked bool
+		place  int
+	}{
+		"none":               {[]sim.Entity{list(18), {}}, false, 0},
+		"alone":              {[]sim.Entity{list(6)}, true, 0},
+		"in a series":        {[]sim.Entity{list(18, 6, 5), list(5, 6), {}}, true, 2},
+		"at other places":    {[]sim.Entity{list(18, 6), list(6, 18)}, true, 0},
+		"alone and a series": {[]sim.Entity{list(6), list(18, 6)}, true, 0},
+	} {
+		if marked, place := autocastMark(tc.units, 6); marked != tc.marked || place != tc.place {
+			t.Errorf("%s: the cell shows %v %d, want %v %d", name, marked, place, tc.marked, tc.place)
 		}
 	}
 }

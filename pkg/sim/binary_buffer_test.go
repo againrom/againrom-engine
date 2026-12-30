@@ -393,7 +393,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 		}
 		binary.LittleEndian.PutUint16(b[o+211:o+213], e.WeaponSpell)
 		binary.LittleEndian.PutUint32(b[o+213:o+217], uint32(e.WeaponSpellLevel))
-		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpell)
+		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpells.Only())
 		b[o+219] = byte(e.CastWait)
 		binary.LittleEndian.PutUint16(b[o+220:o+222], e.SpellFX)
 		b[o+222] = e.SpellFXSpell

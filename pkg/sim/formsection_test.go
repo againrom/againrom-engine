@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -33,6 +34,7 @@ func TestEntitySectionsKeepTheirBytes(t *testing.T) {
 			"010202ffffffff04000000"},
 		{corpseDecayedRows, func(e *Entity) { e.HP, e.Decay = -10, DecayFallen }, func(e *Entity) { e.CorpseDecayed = true }, ""},
 		{rewardMarkRows, nil, func(e *Entity) { e.SuppressRewards = true }, ""},
+		{autoSeriesRows, nil, func(e *Entity) { e.AutoSpells = AutoSpellsOf(18, 6) }, "1206" + strings.Repeat("00", 30)},
 		{handOverMarkRows, nil, func(e *Entity) { e.HandedOver = true }, ""},
 	} {
 		t.Run(tc.rows.what, func(t *testing.T) {

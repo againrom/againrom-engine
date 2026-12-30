@@ -13,7 +13,7 @@ func moWorld(t *testing.T, auto uint16) *World {
 	mage.Owner = SelfSlot
 	mage.Mind, mage.MaxMana, mage.Mana = 30, 500, 500
 	mage.KnownSpells = 1<<1 | 1<<18 | 1<<26
-	mage.AutoSpell = auto
+	mage.AutoSpells = AutoSpellsOf(auto)
 	mage.AttackCharge, mage.AttackRelax, mage.Reach = 8, 12, 2
 	near := spEnt(2, 7, 8)
 	near.Owner = 2

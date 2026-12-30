@@ -42,7 +42,7 @@ func sideSightWorld(t *testing.T, second, scout bool) *World {
 func TestTheAutomaticCastTakesWhatItsSideSees(t *testing.T) {
 	t.Parallel()
 
-	auto := func(w *World) { w.entities[0].AutoSpell = 1 }
+	auto := func(w *World) { w.entities[0].AutoSpells = AutoSpellsOf(1) }
 	ordered := func(w *World) { Step(w, []Command{spCast(1, 2, 1)}) }
 	for _, tc := range []struct {
 		name          string

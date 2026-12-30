@@ -108,10 +108,27 @@ func CastAt(caster EntityID, spell SpellID, at CellPoint) Command {
 	return Command{Kind: KindCastAt, Entity: caster, X: at.X, Y: at.Y, Spell: uint16(spell)}
 }
 
-// Autocast arms the entity's own repeating spell. Zero clears it, and so does
-// any id the arm finds too wide for a row.
+// Autocast makes spell the entity's only automatic one. Zero clears them all,
+// and so does any id the arm finds too wide for a row.
 func Autocast(entity EntityID, spell SpellID) Command {
 	return Command{Kind: KindAutocast, Entity: entity, X: int32(spell)}
+}
+
+// What KindAutocast does with its spell, in Y. Zero, the only one.
+const (
+	autocastJoin  = 1
+	autocastLeave = 2
+)
+
+// AutocastJoin adds a support spell after the entity's automatic ones. An attack
+// stands alone: one that joins replaces them, and one that stood there goes.
+func AutocastJoin(entity EntityID, spell SpellID) Command {
+	return Command{Kind: KindAutocast, Entity: entity, X: int32(spell), Y: autocastJoin}
+}
+
+// AutocastLeave takes spell alone out of the entity's automatic ones.
+func AutocastLeave(entity EntityID, spell SpellID) Command {
+	return Command{Kind: KindAutocast, Entity: entity, X: int32(spell), Y: autocastLeave}
 }
 
 // Equip wears the container item at item in equipment slot slot.

@@ -169,11 +169,11 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		// SINCE 0154. Both are resolved here, where the row and the entity are
 		// already in hand, so the drawing tier receives a flag and a list of
 		// strings and derives neither.
-		auto := e.AutoSpell != 0 && uint32(e.AutoSpell) == uint32(rule.ID)
+		auto := e.AutoSpells.Has(rule.ID)
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
-		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule),
-			Autocast: auto, Info: spellPopupLines([]spellKnower{{rule: rule, c: characteristics, set: data.SpellPresentationOf(game)}}, names[rule.ID], &w, rows)}
+		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule), AutocastAlone: sim.AttacksFoes(rule),
+			Autocast: auto, AutocastPlace: e.AutoSpells.Place(rule.ID), Info: spellPopupLines([]spellKnower{{rule: rule, c: characteristics, set: data.SpellPresentationOf(game)}}, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
 		// `MAGIC-ICON-024`). Four shipped spells are in no slot of the icon
 		// strip and therefore have no picture at all, and an install whose
@@ -229,10 +229,12 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		}
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
-			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule),
+			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule), AutocastAlone: sim.AttacksFoes(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}
 		// Any selected unit's assignment marks the cell (R2-ENGINE-4706).
-		entry.Autocast = known && slices.ContainsFunc(selected, func(e sim.Entity) bool { return e.AutoSpell == rule.ID })
+		if known {
+			entry.Autocast, entry.AutocastPlace = autocastMark(selected, rule.ID)
+		}
 		if i := slices.IndexFunc(scrolls, func(s sim.BookScroll) bool { return s.Spell == rule.ID }); !known && i >= 0 {
 			entry.ItemCast = &ui.BookItemCast{Index: scrolls[i].Index, Key: itemCastKey(scrolls[i].Item)}
 			entry.SelfCastable = spellBookSelfCastable(rule)
@@ -309,7 +311,7 @@ func (mw *mapWorld) pushSpellbook() {
 	var selected []sim.Entity
 	for _, id := range mw.view.SelectedUnits() {
 		if e, held := mw.entity(sim.EntityID(id)); held && mw.playerMayManage(e.ID, revealed) {
-			e.AutoSpell = uint16(mw.autocastShown(e.ID, e.AutoSpell))
+			e.AutoSpells = mw.autocastShown(e)
 			selected = append(selected, e)
 		}
 	}
@@ -622,6 +624,28 @@ func (mw *mapWorld) setAutoCastLevel(level sim.AutoCastSetting) {
 	mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterAutoCast, int32(next)))
 }
 
+// autocastMark is what the book shows of spell for the selected units: whether
+// any of them casts it by himself, and its place in their series, zero where
+// it stands alone or their places differ (DIV-7968).
+func autocastMark(selected []sim.Entity, spell uint16) (marked bool, place int) {
+	for _, e := range selected {
+		if !e.AutoSpells.Has(spell) {
+			continue
+		}
+		if p := e.AutoSpells.Place(spell); !marked {
+			marked, place = true, p
+		} else if p != place {
+			return true, 0
+		}
+	}
+	return marked, place
+}
+
+// autocastOrders is the order of each act of the book.
+var autocastOrders = [...]func(sim.EntityID, sim.SpellID) sim.Command{
+	ui.AutocastOnly: sim.Autocast, ui.AutocastJoin: sim.AutocastJoin, ui.AutocastLeave: sim.AutocastLeave,
+}
+
 // setAutocast is the ui.MapAutocast the loader hands the front-end: it turns
 // the toggle into the simulation's own command and appends it to the SAME
 // QUEUE the orders use, and it does NOTHING ELSE.
@@ -630,9 +654,9 @@ func (mw *mapWorld) setAutoCastLevel(level sim.AutoCastSetting) {
 // whether the named entity is still held, and whether the id names a row this
 // world's table loaded, are answered inside the command phase the next advance
 // runs — a command naming an absent entity is already a no-op there.
-func (mw *mapWorld) setAutocast(entity, spell uint32) {
+func (mw *mapWorld) setAutocast(entity, spell uint32, act ui.AutocastAct) {
 	id := sim.EntityID(entity)
-	cmd := sim.Autocast(id, sim.SpellID(spell))
+	cmd := autocastOrders[act](id, sim.SpellID(spell))
 	// IT DOES NOT MARK THE UNIT COMMANDED, unlike every order beside it.
 	// mw.commanded is "the player has taken this unit over", and commands()
 	// drops the scripted command track for every entity in it — for good,
@@ -644,7 +668,7 @@ func (mw *mapWorld) setAutocast(entity, spell uint32) {
 	// The book reads the queue through autocastShown; the viewer's entity list
 	// is refreshed only by a tick, so Ctrl+A's reading is told here.
 	if e, ok := mw.entity(id); ok && mw.view != nil {
-		mw.view.SetEntityAutocast(entity, mw.autocastShown(id, e.AutoSpell))
+		mw.view.SetEntityAutocast(entity, ui.AutocastList(mw.autocastShown(e)))
 	}
 }
 
@@ -654,15 +678,17 @@ func (mw *mapWorld) setAutocast(entity, spell uint32) {
 func (mw *mapWorld) dropOffAutocast() {
 	manual := false
 	for _, e := range mw.world.EntityView() {
-		if e.Owner != mw.localSlot || e.AutoSpell == 0 || mw.autocastShown(e.ID, e.AutoSpell) == 0 {
+		if e.Owner != mw.localSlot || e.AutoSpells.Empty() {
 			continue
 		}
-		off := mw.bookRows != nil && !slices.Contains(mw.bookRows, e.AutoSpell)
-		rule, known := mw.world.Spell(uint32(e.AutoSpell))
-		waits := known && !sim.CastsUnbidden(rule)
-		if off || waits {
-			mw.setAutocast(uint32(e.ID), 0)
-			manual = manual || !off
+		for _, id := range mw.autocastShown(e).IDs() {
+			off := mw.bookRows != nil && !slices.Contains(mw.bookRows, id)
+			rule, known := mw.world.Spell(uint32(id))
+			waits := known && !sim.CastsUnbidden(rule)
+			if off || waits {
+				mw.setAutocast(uint32(e.ID), uint32(id), ui.AutocastLeave)
+				manual = manual || !off
+			}
 		}
 	}
 	if manual {
@@ -670,24 +696,10 @@ func (mw *mapWorld) dropOffAutocast() {
 	}
 }
 
-// autocastShown is current with every queued autocast command for the entity
-// applied in order: what the next tick makes of it. A paused game queues
+// autocastShown is e's automatic spells with every queued autocast command
+// applied in order: what the next tick makes of them. A paused game queues
 // without stepping, and the book and the viewer show this value so a change
 // is visible at once.
-func (mw *mapWorld) autocastShown(id sim.EntityID, current uint16) uint32 {
-	return projectedAutocast(mw.ordersNotCarried(), id, current)
-}
-
-func projectedAutocast(orders []sim.Command, id sim.EntityID, current uint16) uint32 {
-	spell := uint32(current)
-	for _, c := range orders {
-		if c.Kind == sim.KindAutocast && c.Entity == id {
-			if c.X <= 0 || c.X > 0xffff {
-				spell = 0
-			} else {
-				spell = uint32(c.X)
-			}
-		}
-	}
-	return spell
+func (mw *mapWorld) autocastShown(e sim.Entity) sim.AutoSpells {
+	return mw.world.AutoSpellsAfter(e, mw.ordersNotCarried()...)
 }

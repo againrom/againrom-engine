@@ -70,7 +70,7 @@ type ActorContinuation struct {
 	AttackPhase                                                 AttackPhase
 	AttackCountdown                                             int32
 	CastWait                                                    uint16
-	AutoSpell                                                   uint16
+	AutoSpells                                                  AutoSpells `json:"AutoSpell"`
 	ActionClock                                                 ActionClock
 	FlightRun                                                   *FlightRun `json:",omitempty"`
 	TeleportPrepared                                            uint64     `json:",omitempty"`
@@ -249,7 +249,7 @@ func (w *World) Actions() ActionContinuations {
 			PendingAttackRow: e.PendingAttackRow, PendingOrder: e.PendingOrder,
 			AcquirePursuit: e.AcquirePursuit, PursuitIdle: e.PursuitIdle,
 			AttackPhase: e.AttackPhase, AttackCountdown: e.AttackCountdown, ClientClassFixed: e.ClientClassFixed,
-			CastWait: e.CastWait, AutoSpell: e.AutoSpell, ActionClock: e.ActionClock,
+			CastWait: e.CastWait, AutoSpells: e.AutoSpells, ActionClock: e.ActionClock,
 			Withdraw: e.Withdraw, Wimpy: e.Wimpy, PatrolHeadX: e.PatrolHeadX, PatrolHeadY: e.PatrolHeadY,
 			PatrolTailX: e.PatrolTailX, PatrolTailY: e.PatrolTailY, PatrolLeg: e.PatrolLeg,
 			PostX: e.PostX, PostY: e.PostY, EscortTarget: e.EscortTarget,
@@ -572,7 +572,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		if v.Walk != nil {
 			e.Walk = *v.Walk
 		}
-		e.AttackPhase, e.AttackCountdown, e.CastWait, e.AutoSpell = v.AttackPhase, v.AttackCountdown, v.CastWait, v.AutoSpell
+		e.AttackPhase, e.AttackCountdown, e.CastWait, e.AutoSpells = v.AttackPhase, v.AttackCountdown, v.CastWait, v.AutoSpells
 		e.ActionClock, e.Withdraw, e.Wimpy = v.ActionClock, v.Withdraw, v.Wimpy
 		if (v.Current == nil || !v.Current.SprayAtStart) && n.sprayAtStart(*e) && !n.swingHasRay(*e) {
 			e.HeldCastSpell, e.HeldCastLevel = e.WeaponSpell, e.WeaponSpellLevel

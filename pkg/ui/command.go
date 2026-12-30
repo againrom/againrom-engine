@@ -1356,7 +1356,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		v.bookDrag(in)
 		if in.SecondaryPressed {
 			if idx, ok := v.spellbookEntryAt(in.CursorX, in.CursorY); ok {
-				v.toggleAutocastAt(idx)
+				v.toggleAutocastAt(idx, in.Viewer.Ctrl)
 			}
 		}
 		if in.PrimaryPressed {

@@ -271,8 +271,8 @@ func TestReleaseAMageTakesTheNearestEnemyAfterASelfCast(t *testing.T) {
 					t.Fatal(err)
 				}
 				live.tick()
-				if e, _ := live.entity(arena.mage); e.AutoSpell != mageFireArrow {
-					t.Fatalf("autocast is %d after the toggle, want Fire Arrow", e.AutoSpell)
+				if e, _ := live.entity(arena.mage); e.AutoSpells.Only() != mageFireArrow {
+					t.Fatalf("autocast is %d after the toggle, want Fire Arrow", e.AutoSpells.Only())
 				}
 			}
 			nearFirst, farFirst := 0, 0

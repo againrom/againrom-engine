@@ -203,7 +203,7 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		mage.Book, mage.KnownSpells = r.Book, r.Known
 	}
 	mage.SpellbookRestored, mage.SpellbookPresent = true, true
-	mage.AutoSpell, f.quickSpells[0] = 31, ui.Shortcut{Spell: 29}
+	mage.AutoSpells, f.quickSpells[0] = sim.AutoSpellsOf(31), ui.Shortcut{Spell: 29}
 	// A book of spell 29 and a scroll of spell 31 go into his pack.
 	held := []sim.ItemInstance{
 		{Code: 0x0e01, Kind: 5, Price: 10, Effects: []sim.ItemEffect{{Kind: 42, Operand: 29}}},
@@ -241,8 +241,8 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 	if _, town, err := same.RestoreOriginal(raw); err != nil || !town {
 		t.Fatal("the unchanged mods' LOAD", town, err)
 	}
-	if got := same.Carried[0]; got.KnownSpells != own|1<<29|1<<31 || got.AutoSpell != 31 || teaching(same) != 2 {
-		t.Fatalf("the unchanged mods' LOAD: %#x auto %d, %d things", got.KnownSpells, got.AutoSpell, teaching(same))
+	if got := same.Carried[0]; got.KnownSpells != own|1<<29|1<<31 || got.AutoSpells.Only() != 31 || teaching(same) != 2 {
+		t.Fatalf("the unchanged mods' LOAD: %#x auto %d, %d things", got.KnownSpells, got.AutoSpells.Only(), teaching(same))
 	}
 	next := marked(false, modFilesEdited(set))
 	_, town, err := next.RestoreOriginal(raw)
@@ -252,8 +252,8 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 	if !town || !reflect.DeepEqual(rows, want) {
 		t.Fatalf("town %t rows %+v, want %+v", town, rows, want)
 	}
-	if got.KnownSpells != own || got.AutoSpell != 0 || next.quickSpells[0] != (ui.Shortcut{}) || teaching(next) != 0 || got.Book.Validate(own) != nil {
-		t.Fatalf("after the drop the mage knows %#x of %#x, auto %d, quick %+v, %d things", got.KnownSpells, own, got.AutoSpell, next.quickSpells[0], teaching(next))
+	if got.KnownSpells != own || !got.AutoSpells.Empty() || next.quickSpells[0] != (ui.Shortcut{}) || teaching(next) != 0 || got.Book.Validate(own) != nil {
+		t.Fatalf("after the drop the mage knows %#x of %#x, auto %d, quick %+v, %d things", got.KnownSpells, own, got.AutoSpells.Only(), next.quickSpells[0], teaching(next))
 	}
 	again := modTownSave(t, next)
 	if _, town, err := marked(false, modFilesEdited(set)).RestoreOriginal(again); err != nil || !town {
@@ -261,7 +261,7 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 	}
 
 	keep := sim.PlainItem(uint16(data.QuestDocumentCode))
-	older := mapload.PartyMember{Name: "Earlier", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells, AutoSpell: 31, Carry: &mapload.Carry{}}
+	older := mapload.PartyMember{Name: "Earlier", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells, AutoSpells: sim.AutoSpellsOf(31), Carry: &mapload.Carry{}}
 	stacks := []sim.ItemStack{sim.StackItem(held[0], 1), sim.StackItem(keep, 2), sim.StackItem(held[1], 1)}
 	if err := mapload.UpdatePartyLoadOrdered(older, &older, next.Table, false, false, stacks); err != nil {
 		t.Fatal(err)
@@ -271,7 +271,7 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		CarriedItems: []sim.ItemInstance{held[0], keep, held[1]}}
 	src := &originalSource{guest: &guestMission{member: &flat, previous: &guestMission{member: &older}}}
 	src.guest.start = mapload.PartyMember{Name: "At entry", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells,
-		AutoSpell: 31, Carried: []uint16{held[0].Code}, CarriedItems: held[:1]}
+		AutoSpells: sim.AutoSpellsOf(31), Carried: []uint16{held[0].Code}, CarriedItems: held[:1]}
 	src.quickSpells[0] = ui.Shortcut{Spell: 29}
 	draft := CampaignSession{quickSpells: src.quickSpells}
 	var loss modTownLoss
@@ -282,16 +282,16 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		}
 	}
 	loadWaiting()
-	if older.AutoSpell != 31 || draft.quickSpells[0].Spell != 29 || len(flat.Carried) != 3 || len(older.Carry.OrderedStacks) != 3 || len(loss.rows) != 0 {
+	if older.AutoSpells.Only() != 31 || draft.quickSpells[0].Spell != 29 || len(flat.Carried) != 3 || len(older.Carry.OrderedStacks) != 3 || len(loss.rows) != 0 {
 		t.Fatal("unchanged mods altered a waiting record")
 	}
 	src.mods.changed = true
 	loadWaiting()
-	if start := src.guest.start; start.KnownSpells != own || start.AutoSpell != 0 || start.Book.Validate(own) != nil || len(start.Carried) != 0 || len(start.CarriedItems) != 0 {
+	if start := src.guest.start; start.KnownSpells != own || !start.AutoSpells.Empty() || start.Book.Validate(own) != nil || len(start.Carried) != 0 || len(start.CarriedItems) != 0 {
 		t.Fatalf("obsolete start still holds a lost spell: %+v", start)
 	}
-	if older.KnownSpells != own || older.AutoSpell != 0 || older.Book.Validate(own) != nil || draft.quickSpells[0] != (ui.Shortcut{}) || src.quickSpells[0] != (ui.Shortcut{}) {
-		t.Fatalf("earlier link knows %#x, auto %d, quick %+v", older.KnownSpells, older.AutoSpell, draft.quickSpells[0])
+	if older.KnownSpells != own || !older.AutoSpells.Empty() || older.Book.Validate(own) != nil || draft.quickSpells[0] != (ui.Shortcut{}) || src.quickSpells[0] != (ui.Shortcut{}) {
+		t.Fatalf("earlier link knows %#x, auto %d, quick %+v", older.KnownSpells, older.AutoSpells.Only(), draft.quickSpells[0])
 	}
 	if !slices.Equal(flat.Carried, []uint16{keep.Code}) || !reflect.DeepEqual(flat.CarriedItems, []sim.ItemInstance{keep}) {
 		t.Fatalf("flat pack after the drop: %+v", flat)

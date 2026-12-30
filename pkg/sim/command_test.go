@@ -42,6 +42,8 @@ func constructorCases() []constructorCase {
 			Command{Kind: KindCastAt, Entity: 7, X: 40, Y: 41, Spell: 19}},
 		{"Autocast", Autocast(7, 3), Command{Kind: KindAutocast, Entity: 7, X: 3}},
 		{"Autocast clearing", Autocast(7, 0), Command{Kind: KindAutocast, Entity: 7, X: 0}},
+		{"AutocastJoin", AutocastJoin(7, 3), Command{Kind: KindAutocast, Entity: 7, X: 3, Y: 1}},
+		{"AutocastLeave", AutocastLeave(7, 3), Command{Kind: KindAutocast, Entity: 7, X: 3, Y: 2}},
 		{"Equip", Equip(7, 5, 12), Command{Kind: KindEquip, Entity: 7, X: 5, Y: 12}},
 		{"EquipDisplacing", EquipDisplacing(7, 5, 12, 1),
 			Command{Kind: KindEquip, Entity: 7, X: 5, Y: 12, Spell: 1}},

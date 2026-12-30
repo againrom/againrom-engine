@@ -240,11 +240,13 @@ func (w *World) staffHealer(i int) bool {
 
 // armsDamage reports a damaging book spell armed for automatic casting.
 func (w *World) armsDamage(e Entity) bool {
-	if e.AutoSpell == 0 {
-		return false
-	}
-	armed, ok := w.bookSpell(e, uint32(e.AutoSpell))
-	return ok && armed.Damaging
+	return slices.ContainsFunc(e.AutoSpells[:], func(id uint8) bool {
+		if id == 0 {
+			return false
+		}
+		armed, ok := w.bookSpell(e, uint32(id))
+		return ok && armed.Damaging
+	})
 }
 
 // attackedTogether reports whether the command at index k is one of several

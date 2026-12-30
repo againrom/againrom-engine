@@ -254,7 +254,7 @@ func TestStructureUse1150ManualOrdersAndSavedAI(t *testing.T) {
 		newWorld := func() *World {
 			w := manualCastWorld(t)
 			w.structures = []Structure{{ID: 0, Kind: 28, Width: 1, Height: 1, Col: 12, Row: 12, Field42: 1, MaxHealth: 1}}
-			w.entities[0].AutoSpell = 1
+			w.entities[0].AutoSpells = AutoSpellsOf(1)
 			w.entities[0].RotationSpeed = 10
 			if saved {
 				savedTacticalRegistry(t, w, true)

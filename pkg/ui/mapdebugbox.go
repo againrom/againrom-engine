@@ -114,7 +114,7 @@ func (v *Viewer) sayUnit(b *mapDebugBox) {
 		b.say(v, "wait", wait)
 	}
 	b.say(v, "programme", u.Programme)
-	b.say(v, "autocast", v.mapDebugSpell(e.AutoSpell))
+	b.say(v, "autocast", v.mapDebugSpells(e.AutoSpells))
 	b.say(v, "hunted", v.mapDebugHunted(id))
 	b.say(v, "range", v.sayf("ranges", u.Sight, u.Reach))
 }
@@ -141,6 +141,16 @@ func (v *Viewer) mapDebugHunted(id uint32) string {
 		b = append(b, fmt.Sprintf(" +%d", n-mapDebugHunters)...)
 	}
 	return strings.TrimSpace(string(b))
+}
+
+func (v *Viewer) mapDebugSpells(list AutocastList) string {
+	var names []string
+	for _, id := range list {
+		if name := v.mapDebugSpell(uint32(id)); id != 0 && name != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func (v *Viewer) mapDebugSpell(id uint32) string {

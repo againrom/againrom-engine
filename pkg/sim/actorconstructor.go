@@ -37,7 +37,7 @@ type ActorDefinition struct {
 	KnownSpells       uint32
 	Book              Spellbook
 	CreatureSpells    [CreatureSpellSlots]CreatureSpell
-	AutoSpell         uint16
+	AutoSpells        AutoSpells `json:"AutoSpell"`
 
 	XPValue, Reaction, Mind, Spirit      int32
 	XPSlot                               uint8
@@ -99,7 +99,7 @@ func NewActor(d ActorDefinition, at ActorPlacement) Entity {
 		AlwaysHits: d.AlwaysHits, AttackCharge: d.AttackCharge, AttackRelax: d.AttackRelax,
 		Protection: d.Protection, Resistance: d.Resistance,
 		WeaponSpell: d.WeaponSpell, WeaponSpellLevel: d.WeaponSpellLevel, WeaponSpellSource: d.WeaponSpellSource,
-		KnownSpells: d.KnownSpells, Book: d.Book, CreatureSpells: d.CreatureSpells, AutoSpell: d.AutoSpell,
+		KnownSpells: d.KnownSpells, Book: d.Book, CreatureSpells: d.CreatureSpells, AutoSpells: d.AutoSpells,
 		XPValue: d.XPValue, Reaction: d.Reaction, Mind: d.Mind, Spirit: d.Spirit,
 		XPSlot: d.XPSlot, GainsXP: d.GainsXP,
 		GoldChance: d.GoldChance, TreasureMin: d.TreasureMin, TreasureMax: d.TreasureMax, DeathItem: d.DeathItem,

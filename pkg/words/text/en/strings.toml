@@ -177,7 +177,7 @@
 "options.lighting" = "Dynamic Lighting"
 "options.animation" = "Object animations"
 "options.autocast" = "Auto support"
-"options.autocast_hint" = "Which healing and support spells your mages cast by themselves; a spell you marked in the book is cast in any case."
+"options.autocast_hint" = "Which healing and support spells your mages cast by themselves;#the spells you marked in the book are cast in any case."
 "options.autocast_hint_off" = "Off: none; the AutoHealing setting still works."
 "options.autocast_off" = "Off"
 "options.autocast_minimum" = "Minimum"
@@ -331,7 +331,7 @@
 "session.score.team" = "team %d: %d"
 # The autocast gestures: no spell is selected; the spell waits for a cast by
 # hand.
-"autocast.choose" = "Autocast: first select a spell in the book, or right-click it."
+"autocast.choose" = "Autocast: select a spell in the book or right-click it. Ctrl+right click adds a support spell."
 "autocast.manual" = "This spell is only cast by hand."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
@@ -583,6 +583,7 @@
 "help.keys" = "Additional keys:"
 "help.swap" = "W - take the previous weapon back from the backpack"
 "help.autocast" = "Ctrl+A - autocast on or off for every selected caster"
+"help.autocastseries" = "Ctrl+right click in the book - add support to autocast or take it out; cast in the order you add it"
 "help.zoom" = "Home - default zoom"
 "help.speed" = "End - default game speed"
 # The message line a wheel notch posts when it changes the map zoom; %d is the

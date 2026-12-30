@@ -59,7 +59,7 @@ func TestTheAutomaticCastTakesWhatAnAllySees(t *testing.T) {
 			if !w.ownerSees(3, 2) {
 				t.Fatal("ownerSees: the scout does not see the enemy")
 			}
-			x, edge, ok := castDistanceRelease(t, w, func(w *World) { w.entities[0].AutoSpell = 1 })
+			x, edge, ok := castDistanceRelease(t, w, func(w *World) { w.entities[0].AutoSpells = AutoSpellsOf(1) })
 			if ok != tc.cast || ok && (x != 20 || edge != 7) {
 				t.Fatalf("release %v from x=%d at edge distance %d, want %v from x=20 at 7", ok, x, edge, tc.cast)
 			}

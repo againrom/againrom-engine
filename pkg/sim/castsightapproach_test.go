@@ -15,7 +15,7 @@ func castSightApproachWorld(t *testing.T, second, chosen, climb bool) *World {
 	mage.Owner, mage.Speed, mage.TokenSize, mage.ScanRange = SelfSlot, 40, 1, 6
 	mage.Mind, mage.MaxMana, mage.Mana, mage.KnownSpells = 30, 500, 500, 1<<arrow.ID
 	if chosen {
-		mage.AutoSpell = arrow.ID
+		mage.AutoSpells = AutoSpellsOf(arrow.ID)
 	}
 	enemy := spEnt(2, 14, 8)
 	enemy.Owner, enemy.TokenSize, enemy.HP, enemy.MaxHP = 2, 1, 5000, 5000

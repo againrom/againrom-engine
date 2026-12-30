@@ -400,7 +400,7 @@ func TestPlayerRetreat1089RefusalKeepsScrollAndLaterScrollReplacesRetreat(t *tes
 func retreatAutocastWorld1089(t *testing.T) *World {
 	t.Helper()
 	caster := spMage(1, 20, 20, 60, 300, 300, 1<<1)
-	caster.Owner, caster.AutoSpell = SelfSlot, 1
+	caster.Owner, caster.AutoSpells = SelfSlot, AutoSpellsOf(1)
 	caster.AttackCharge, caster.AttackRelax, caster.ScanRange = 4, 4, 10
 	victim := spEnt(2, 24, 20)
 	victim.Owner, victim.HP, victim.MaxHP = 3, 1000, 1000
@@ -457,9 +457,9 @@ func TestPlayerRetreat1089AutocastKeepsOnlyPreexistingProgress(t *testing.T) {
 				wantReleases = 1
 			}
 			e := w.entities[0]
-			if e.X >= 20 || e.ActorState != actorStateRetreat || e.AutoSpell != 1 ||
+			if e.X >= 20 || e.ActorState != actorStateRetreat || e.AutoSpells.Only() != 1 ||
 				releases != wantReleases || spent != int32(wantReleases) || w.actorCastBusy(0) && w.retreatFleeing(0) {
-				t.Fatalf("Retreat starved or changed prior work/setting: x=%d state=%d auto=%d releases=%d mana=%d", e.X, e.ActorState, e.AutoSpell, releases, e.Mana)
+				t.Fatalf("Retreat starved or changed prior work/setting: x=%d state=%d auto=%d releases=%d mana=%d", e.X, e.ActorState, e.AutoSpells.Only(), releases, e.Mana)
 			}
 		})
 	}
@@ -475,7 +475,7 @@ func TestPlayerRetreat1089AutocastKeepsOnlyPreexistingProgress(t *testing.T) {
 	next := []Command{{Kind: KindGroupStance, Entity: 1, X: OrderStandGround}}
 	Step(w, next)
 	Step(back, next)
-	if w.Hash() != back.Hash() || w.entities[0].AutoSpell != 1 || len(w.bookCasts) != 1 {
+	if w.Hash() != back.Hash() || w.entities[0].AutoSpells.Only() != 1 || len(w.bookCasts) != 1 {
 		t.Fatal("autocast setting did not resume after replacing Retreat")
 	}
 }

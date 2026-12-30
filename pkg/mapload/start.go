@@ -335,9 +335,9 @@ type PartyMember struct {
 	// PackIndex is the insert index of a pack with no carried load, which
 	// holds its own (PackAt); an older save states none and appends.
 	PackIndex sim.PackIndex `json:",omitempty"`
-	// AutoSpell is the spell the player set him to cast by himself, 0 for
-	// none; a party placement keeps it (R2-ENGINE-2995).
-	AutoSpell uint16 `json:",omitempty"`
+	// AutoSpells are the spells the player set him to cast by himself; a party
+	// placement keeps them (R2-ENGINE-2995).
+	AutoSpells sim.AutoSpells `json:"AutoSpell,omitzero"`
 	// PlacedUnit is the unit number of his placement the entry withdrew
 	// (WithdrawPartyPlacements), zero for none; a SAVE writes it as his map
 	// unit word.

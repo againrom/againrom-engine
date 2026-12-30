@@ -977,7 +977,7 @@ func rtfBuild(version byte, tick uint64, seed uint64, b Bounds, mode Mode, grid 
 		// historical form built here with any of them would be a form no version
 		// before 45 ever had.
 		if version >= 45 {
-			out = append(out, byte(e.AutoSpell), byte(e.AutoSpell>>8))
+			out = append(out, byte(e.AutoSpells.Only()), byte(e.AutoSpells.Only()>>8))
 			out = append(out, byte(e.CastWait))
 			// THE MARK'S REMAINING TICKS WIDENED TO A WORD AT VERSION 50: one byte
 			// before it, two from it on. No fixture this builder is ever given

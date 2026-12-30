@@ -753,10 +753,10 @@ In both games one living mage in a human player's permanent party gets a
 turn each tick. The game takes the tick modulo the number of these mages
 in ascending map number order. A busy mage misses the turn. Movement,
 retreat, a manual order, an explicit support order and an action already
-under way take priority. The game tries the assigned spell and ordinary
+under way take priority. The game tries the assigned spells and ordinary
 healing at rest before asking the mod. In the second game that healing is
 part of support: while a wounded unit waits for it, the mod is not asked,
-unless you ordered the mage to attack someone. Clear the assigned spell to
+unless you ordered the mage to attack someone. Clear the assigned spells to
 give the rule more chances.
 
 | Read | Meaning |
@@ -792,7 +792,7 @@ ordered the mage to attack.
 
 Return `(s.id, t.id)` with a target from that spell's list, or the `pick`
 of an entry of `e.attacks` below. The mage casts from the current position
-and keeps the assigned spell and attack range.
+and keeps the assigned spells and attack range.
 Returning `None` or falling through leaves ordinary support available. So
 does a pair outside the list, which the game also reports. None of them
 spends mana.
@@ -958,7 +958,7 @@ default = 12
 Use [reserve](examples/reserve/) on its own. Set the amount to keep in
 the starter, for example to the cost of a heal. The mage uses the first
 attack that leaves that much mana and has a standing target. The reserve applies only to attacks
-this rule requests. An assigned spell and ordinary support can still spend it.
+this rule requests. Assigned spells and ordinary support can still spend it.
 
 `mods/reserve/mod.toml`
 
@@ -1813,7 +1813,7 @@ A changed setting takes the same load as changed files. What the
 active mods no longer hold is taken away on the load: an item they no longer
 define leaves its holder's pack or worn slot, a tavern hire's included (the
 slot stays empty), a spell they no longer bring leaves each mage with its books
-and scrolls, its quick cell and its automatic cast, a skill above their cap
+and scrolls, its quick cell and its automatic casting, a skill above their cap
 falls to the cap, an item in a
 wear position they no longer have goes to the pack, a waiting guest whose mission they no longer
 declare is dropped (one whose mission moved takes its new number), and a

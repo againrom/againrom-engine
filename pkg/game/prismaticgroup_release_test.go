@@ -35,7 +35,7 @@ func (r *prismaticGroupRig) world(t *testing.T, mateScan uint8, withMate bool) (
 			TokenSize: 1, ScanRange: scan, Reach: 1}
 	}
 	mage := person(1, sim.SelfSlot, 1, 7, 4)
-	mage.Mind, mage.MaxMana, mage.Mana, mage.KnownSpells, mage.AutoSpell = 60, 900, 900, 1<<14, 14
+	mage.Mind, mage.MaxMana, mage.Mana, mage.KnownSpells, mage.AutoSpells = 60, 900, 900, 1<<14, sim.AutoSpellsOf(14)
 	for i := range mage.Skill {
 		mage.Skill[i] = 40
 	}

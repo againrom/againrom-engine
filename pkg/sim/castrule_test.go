@@ -21,7 +21,7 @@ func TestCastRuleSharesAutomaticChoices(t *testing.T) {
 		{2, 2, 2, 3, 0},
 	} {
 		w := safeAreaWorld(t, true)
-		w.entities[0].AutoSpell = tc.armed
+		w.entities[0].AutoSpells = AutoSpellsOf(tc.armed)
 		w.entities[1].X = 6
 		w.spells[0].Radius = 2
 		w.SetMainHeroes([]EntityID{1})
@@ -44,7 +44,7 @@ func TestCastRuleSharesAutomaticChoices(t *testing.T) {
 		w.walk.mage, w.walk.mageTurn = w.castingMage()
 		w.stepAutoCast(0, false, nil)
 		if calls != tc.calls || len(w.bookCasts) != 1 || w.bookCasts[0].Spell != tc.want || w.bookCasts[0].Target != tc.target ||
-			w.entities[0].AutoSpell != tc.armed || w.entities[0].Mana != 500 {
+			w.entities[0].AutoSpells.Only() != tc.armed || w.entities[0].Mana != 500 {
 			t.Fatalf("%+v: calls %d, casts %+v mana %d", tc, calls, w.bookCasts, w.entities[0].Mana)
 		}
 	}
@@ -90,12 +90,36 @@ func TestCastRuleSharesAutomaticChoices(t *testing.T) {
 }
 
 func TestPassingCastRuleKeepsDrawsAndHash(t *testing.T) {
-	eachGame(t, func(t *testing.T, second bool) {
+	eachGame(t, func(t *testing.T, second bool) { passingCastRule(t, second) })
+	// A series that has nothing to do leaves the cast to the rule: Shield, then
+	// Protection from Fire, by each game's numbers.
+	t.Run("series", func(t *testing.T) {
+		eachGame(t, func(t *testing.T, second bool) {
+			if second {
+				passingCastRule(t, second, 27, 4)
+			} else {
+				passingCastRule(t, second, 18, 5)
+			}
+		})
+	})
+}
+
+func passingCastRule(t *testing.T, second bool, series ...uint16) {
+	{
 		newWorld := func() (*World, *scriptedDraws) {
 			w := safeAreaWorld(t, true)
 			setTestGame(w, second)
 			w.SetMainHeroes([]EntityID{1})
-			w.entities[0].AutoSpell = 0
+			w.entities[0].AutoSpells = AutoSpellsOf(series...)
+			if series != nil {
+				shield, protection := acbShield(), acbProtection()
+				shield.ID, protection.ID = series[0], series[1]
+				w.spells = append(w.spells[:1], shield, protection)
+				if second {
+					AssignSecondGameArms(w.spells)
+				}
+				w.entities[0].KnownSpells = 1<<2 | acsMask(series...)
+			}
 			w.spells[0].DamageMax = 26
 			rng := &scriptedDraws{}
 			w.rng.scripted = rng
@@ -108,10 +132,17 @@ func TestPassingCastRuleKeepsDrawsAndHash(t *testing.T) {
 			if over || len(e.Spells) == 0 {
 				t.Fatal("extra or empty cast call")
 			}
+			for _, id := range series {
+				if _, stands := effectIndex(b.attached, 1, id); !stands {
+					t.Fatalf("asked at tick %d before the series had cast spell %d", b.tick, id)
+				}
+			}
 			calls++
 			return 0
 		}}))
-		for tick := range 48 {
+		// The order at tick 8 ends the series' first wind-up; its two casts land
+		// by tick 55.
+		for tick := range 96 {
 			var cmds []Command
 			if tick == 8 {
 				cmds = []Command{Cast(1, 3, 2)}
@@ -130,7 +161,7 @@ func TestPassingCastRuleKeepsDrawsAndHash(t *testing.T) {
 		if b.castByRule(0) || calls != before {
 			t.Fatal("empty book reached the rule")
 		}
-	})
+	}
 }
 
 func TestCastRuleSparesFriendsAndHealsFirst(t *testing.T) {
@@ -163,7 +194,7 @@ func TestCastRuleSparesFriendsAndHealsFirst(t *testing.T) {
 		w.SetMainHeroes([]EntityID{1})
 		w.entities[1].X = tc.victim
 		m := &w.entities[0]
-		m.KnownSpells, m.AutoSpell, m.ActorState = 1<<1|1<<2, 0, actorStateEngage
+		m.KnownSpells, m.AutoSpells, m.ActorState = 1<<1|1<<2, AutoSpells{}, actorStateEngage
 		m.HasAttackTarget, m.AttackTarget, m.AttackTargetKind = true, 2, AttackTargetUnit
 		for id := EntityID(10); id < 1810; id++ {
 			far := spEnt(id, 100, 100)
@@ -251,7 +282,7 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := safeAreaWorld(t, true)
 			w.SetMainHeroes([]EntityID{1})
-			w.entities[0].AutoSpell = 0
+			w.entities[0].AutoSpells = AutoSpells{}
 			w.damageObservation = &damageObservation{}
 			castWithSetting(w, func(e RuleEvent) int64 {
 				stageRuleLabel(e)

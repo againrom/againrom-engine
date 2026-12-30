@@ -415,7 +415,7 @@ func (s secondCommandSource) resolve(id sim.EntityID, row sim.SavedCommand) {
 // keep is the command of the living actor e.
 func (s secondCommandSource) keep(e sim.Entity) sav.CommandKeep {
 	c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
-	c.AutoSpell = uint8(e.AutoSpell)
+	c.AutoSpell = uint8(e.AutoSpells.First())
 	c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
 	c.Range, _ = s.w.CommandRange(e.ID)
 	c.Detector = &e.SeeInvisible

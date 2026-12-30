@@ -121,7 +121,7 @@ func TestTheSecondGameAutomaticCastKeepsSightAndAnchorCells(t *testing.T) {
 	for _, d := range []int32{5, 7} {
 		t.Run(fmt.Sprint(d), func(t *testing.T) {
 			w := castDistanceWorld(t, true, castDistanceRow(true, false), d, 1, 1)
-			w.entities[0].AutoSpell = 1
+			w.entities[0].AutoSpells = AutoSpellsOf(1)
 			_, edge, ok := castDistanceRelease(t, w, func(*World) {})
 			if ok != (d == 5) || ok && edge != 5 {
 				t.Fatalf("automatic cast at %d: released %v at %d", d, ok, edge)

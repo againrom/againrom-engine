@@ -32,7 +32,7 @@ func acbProtection() SpellRule {
 // bottom of the ladder: Shield lands 0/10+3 = 3 for 15*16 = 240 ticks.
 func acbBuffCaster(id EntityID, x, y int32, spell uint16) Entity {
 	e := spMage(id, x, y, 30, 50, 50, 1<<spell)
-	e.AutoSpell = spell
+	e.AutoSpells = AutoSpellsOf(spell)
 	return e
 }
 
@@ -217,7 +217,7 @@ func TestTheGateBindsAutocastAndNotACommandedCast(t *testing.T) {
 
 	rule := acbShield()
 	caster := acbBuffCaster(1, 2, 2, 18)
-	caster.AutoSpell = 0
+	caster.AutoSpells = AutoSpells{}
 	w := spWorld(t, 17, []SpellRule{rule}, caster)
 	if !w.attachEffect(1, 1, rule, EffectAbsorption, 3, 240, EffectDuration) {
 		t.Fatal("attachEffect refused the fixture's own standing record")

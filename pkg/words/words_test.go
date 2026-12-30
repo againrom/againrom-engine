@@ -67,7 +67,7 @@ var laterIDs = map[string]bool{
 	"mapchoice.chat": true, "mapchoice.players": true,
 	"mapchoice.empty": true, "mapchoice.received": true, "session.return": true,
 	"session.score.team": true,
-	"autocast.choose":    true, "autocast.manual": true,
+	"autocast.choose":    true, "autocast.manual": true, "help.autocastseries": true,
 	"options.autocast_hint": true, "options.autocast_hint_off": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
 	"session.net.waits": true,

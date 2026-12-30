@@ -28,7 +28,7 @@ func acBook(auto uint32) []SpellEntry {
 
 // acApp is spellbookTestApp with a selected unit, a book and a recording
 // autocast sink already in place.
-func acApp(t *testing.T, book []SpellEntry) (*App, *[][2]uint32) {
+func acApp(t *testing.T, book []SpellEntry) (*App, *[][3]uint32) {
 	t.Helper()
 	a := spellbookTestApp(t)
 	mapAtScaleOne(a)
@@ -36,15 +36,15 @@ func acApp(t *testing.T, book []SpellEntry) (*App, *[][2]uint32) {
 	ents := sbEntities()
 	for _, e := range book {
 		if e.Autocast {
-			ents[0].AutoSpell = e.ID
+			ents[0].AutoSpells = AutocastList{uint8(e.ID)}
 		}
 	}
 	v.SetEntities(ents)
 	v.sel = selection{sbUnitID}
 	v.SetSpellbook(sbUnitID, book)
-	var sent [][2]uint32
-	v.SetAutocastSink(func(entity, spell uint32) {
-		sent = append(sent, [2]uint32{entity, spell})
+	var sent [][3]uint32
+	v.SetAutocastSink(func(entity, spell uint32, act AutocastAct) {
+		sent = append(sent, [3]uint32{entity, spell, uint32(act)})
 	})
 	return a, &sent
 }
@@ -68,7 +68,7 @@ func TestRightClickOnASpellCellSetsAndClearsAutocastThroughTheSink(t *testing.T)
 			v := a.flow.viewer
 			x, y := sbEntryPoint(t, v, v.spellbook, 0)
 			a.step(appInput{CursorX: x, CursorY: y, SecondaryPressed: true}, now)
-			if len(*sent) != 1 || (*sent)[0] != [2]uint32{sbUnitID, tc.want} {
+			if len(*sent) != 1 || (*sent)[0] != [3]uint32{sbUnitID, tc.want} {
 				t.Fatalf("right-click sent %v, want unit %d spell %d", *sent, sbUnitID, tc.want)
 			}
 			if v.selectedSpell != 0 {
@@ -123,7 +123,7 @@ func TestCtrlAWithAUnitAndASpellSelectedSetsClearsAndReplacesTheAutocast(t *test
 
 		a.step(appInput{Autocast: true}, now)
 
-		if len(*sent) != 1 || (*sent)[0] != [2]uint32{sbUnitID, 1} {
+		if len(*sent) != 1 || (*sent)[0] != [3]uint32{sbUnitID, 1} {
 			t.Errorf("the sink received %v, want one call naming unit %d and spell 1", *sent, sbUnitID)
 		}
 	})
@@ -138,7 +138,7 @@ func TestCtrlAWithAUnitAndASpellSelectedSetsClearsAndReplacesTheAutocast(t *test
 
 		a.step(appInput{Autocast: true}, now)
 
-		if len(*sent) != 1 || (*sent)[0] != [2]uint32{sbUnitID, 0} {
+		if len(*sent) != 1 || (*sent)[0] != [3]uint32{sbUnitID, 0} {
 			t.Errorf("the sink received %v, want one call clearing unit %d", *sent, sbUnitID)
 		}
 	})
@@ -151,7 +151,7 @@ func TestCtrlAWithAUnitAndASpellSelectedSetsClearsAndReplacesTheAutocast(t *test
 
 		a.step(appInput{Autocast: true}, now)
 
-		if len(*sent) != 1 || (*sent)[0] != [2]uint32{sbUnitID, 6} {
+		if len(*sent) != 1 || (*sent)[0] != [3]uint32{sbUnitID, 6} {
 			t.Errorf("the sink received %v, want one call naming spell 6", *sent)
 		}
 	})
@@ -256,6 +256,31 @@ func TestOnlyAnAutocastingCellCarriesTheDashedBorderAndItsDashesTravel(t *testin
 		on := composeSpellBar(art, v.font, acBook(6), 0, bar, cols, 0)
 		if sameCell(off, on, cells[1].Sub(bar.Min).Inset(1)) {
 			t.Errorf("%s: the autocasting cell carries no letter", name)
+		}
+		// A turn in a series draws its own mark, in the ink of the dashes, and
+		// no mark reaches the rows a quick-spell key stands on.
+		turns := []*image.RGBA{off, on}
+		for _, place := range []int{1, 2, 10} {
+			book := acBook(6)
+			book[1].AutocastPlace = place
+			turns = append(turns, composeSpellBar(art, v.font, book, 0, bar, cols, 0))
+		}
+		key := image.NewRGBA(on.Bounds())
+		cell := cells[1].Sub(bar.Min)
+		bookLookOn(art, v.font).mark(key, cell, "Ctrl+Shift+F12", false)
+		for i, pic := range turns {
+			for j := range i {
+				if sameCell(turns[j], pic, cell.Inset(1)) {
+					t.Errorf("%s: marks %d and %d look the same", name, j, i)
+				}
+			}
+			for y := cell.Min.Y + 1; y < cell.Max.Y-1; y++ {
+				for x := cell.Min.X + 1; x < cell.Max.X-1; x++ {
+					if key.RGBAAt(x, y).A != 0 && pic.RGBAAt(x, y) != off.RGBAAt(x, y) {
+						t.Fatalf("%s: mark %d covers the key at (%d,%d)", name, i, x, y)
+					}
+				}
+			}
 		}
 	}
 
@@ -420,10 +445,10 @@ func pausedAutocastApp(t *testing.T, tellViewer bool) (*App, map[uint32]uint32, 
 		v.SetSpellbook(sbUnitID, book)
 	}
 	frame()
-	v.SetAutocastSink(func(entity, spell uint32) {
+	v.SetAutocastSink(func(entity, spell uint32, _ AutocastAct) {
 		shown[entity] = spell
 		if tellViewer {
-			v.SetEntityAutocast(entity, spell)
+			v.SetEntityAutocast(entity, AutocastList{uint8(spell)})
 		}
 	})
 	return a, shown, frame

@@ -474,9 +474,9 @@ func doLoad(front *game.FrontEnd, store game.SaveStore, original game.OriginalSt
 				}
 			}
 			fmt.Fprintf(stdout, "savecheck:   party %d stable=%s at (%d,%d) hp %d/%d mana %d/%d "+
-				"class %d book=%#x auto=%d attack=%v target=%v worn %v carried %v\n",
+				"class %d book=%#x auto=%v attack=%v target=%v worn %v carried %v\n",
 				e.ID, stable, e.X, e.Y, e.HP, e.MaxHP, e.Mana, e.MaxMana, e.Class,
-				e.KnownSpells, e.AutoSpell, e.HasAttackTarget, e.HasTarget, eq, items)
+				e.KnownSpells, e.AutoSpells.IDs(), e.HasAttackTarget, e.HasTarget, eq, items)
 			if base, spread, ok := w.WeaponSpellDamage(e.ID); ok {
 				fmt.Fprintf(stdout, "savecheck:     weapon spell damage %d-%d\n", base, base+spread)
 			}
@@ -719,13 +719,13 @@ func runHealWitness(front *game.FrontEnd, w *sim.World, state game.HeadlessState
 	stopBursts, stopSprites := front.LiveHealFeedback()
 
 	fmt.Fprintf(stdout, "savecheck: heal witness %s entity %d: healthy64 casts=%d mana=%d; "+
-		"positioning casts=%d target=%d distance=%d; wound hp=%d/%d owners=%d/%d hostile=%v admission=%q healer hp=%d/%d book=%#x auto=%d attack=%v target=%v wait=%d attackers=%d; "+
+		"positioning casts=%d target=%d distance=%d; wound hp=%d/%d owners=%d/%d hostile=%v admission=%q healer hp=%d/%d book=%#x auto=%v attack=%v target=%v wait=%d attackers=%d; "+
 		"after wound/heal96 admitted=%v cast-ticks=%d hp=%d/%d casts=%d restored=%d mana=%d school=%d xp-delta=%d "+
 		"facing=%d->%d release=(%d,%d)->(%d,%d) feedback=%d/%d; "+
 		"full64 casts=%d hp=%d/%d mana=%d feedback=%d/%d\n",
 		healerStable, healerID, healthyCasts, beforeMana, moveCasts, target.ID, bestDistance,
 		wounded.HP, wounded.MaxHP, healerBefore.Owner, wounded.Owner, hostilePair, admission,
-		healerBefore.HP, healerBefore.MaxHP, healerBefore.KnownSpells, healerBefore.AutoSpell,
+		healerBefore.HP, healerBefore.MaxHP, healerBefore.KnownSpells, healerBefore.AutoSpells.IDs(),
 		healerBefore.HasAttackTarget, healerBefore.HasTarget, healerBefore.CastWait, attackers,
 		admitted, castTicks, afterHeal.HP, afterHeal.MaxHP, healCasts, healEvent.HealthRestored, afterMana,
 		healEvent.School, xpDelta, startFacing, admittedFacing,

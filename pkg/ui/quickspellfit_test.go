@@ -31,7 +31,7 @@ func TestQuickSpellMarkFrame(t *testing.T) {
 		}
 	}
 	for i, label := range labels {
-		drawOriginalQuickSpellMark(pic, font, image.Rect(i*cellW, 0, (i+1)*cellW, cellH), label, false)
+		drawOriginalQuickSpellMark(pic, font, image.Rect(i*cellW, 0, (i+1)*cellW, cellH), label, quickSpellMarkInk, false)
 		drawQuickSpellMark(pic, font, image.Rect(i*cellW, cellH, (i+1)*cellW, 2*cellH), label)
 	}
 	big := image.NewRGBA(image.Rect(0, 0, pic.Bounds().Dx()*zoom, pic.Bounds().Dy()*zoom))
@@ -51,7 +51,7 @@ func TestLongQuickSpellMarkStaysInsideItsCell(t *testing.T) {
 	cell := image.Rect(8, 8, 8+28, 8+16)
 	for _, label := range []string{"Shift+K", "Ctrl+Shift+F10", "Ctrl+Alt+Numpad7"} {
 		for name, draw := range map[string]func(dst *image.RGBA){
-			"original": func(dst *image.RGBA) { drawOriginalQuickSpellMark(dst, font, cell, label, false) },
+			"original": func(dst *image.RGBA) { drawOriginalQuickSpellMark(dst, font, cell, label, quickSpellMarkInk, false) },
 			"plain":    func(dst *image.RGBA) { drawQuickSpellMark(dst, font, cell, label) },
 		} {
 			dst := image.NewRGBA(image.Rect(0, 0, 160, 40))

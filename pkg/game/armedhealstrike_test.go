@@ -23,13 +23,13 @@ func TestArmedHealAfterAMidStrikeSAVEBeginsOnTheSameTick(t *testing.T) {
 	f.live.tick()
 	f.live.tick()
 	e := pendingVictimEntity(t, w, 1)
-	if e.AutoSpell != 6 || e.AttackPhase != sim.AttackCharging || e.AttackCountdown < 2 || len(w.Actions().Books) != 0 {
+	if e.AutoSpells.Only() != 6 || e.AttackPhase != sim.AttackCharging || e.AttackCountdown < 2 || len(w.Actions().Books) != 0 {
 		t.Fatalf("fixture: the mage does not charge a strike with Heal armed and no cast: %+v", e)
 	}
 	raw, doc, _ := saveCurrentEffect(t, f)
 	cold := openCurrentEffectSave(t, f, raw)
 	assertCurrentWorldEqual(t, w, cold.live.world, "armed heal mid-strike SAVE cut")
-	unarmed := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.AutoSpell = 0 })
+	unarmed := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.AutoSpells = sim.AutoSpells{} })
 	early := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.AttackCountdown = 1 })
 
 	begin, exit := uint64(0), uint64(0)

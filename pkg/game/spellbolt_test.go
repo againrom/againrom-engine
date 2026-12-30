@@ -361,7 +361,7 @@ func TestArmingAnAutocastQueuesTheCommandWithoutTakingTheUnitOver(t *testing.T) 
 
 	mw := sbWorld(t)
 	mw.commanded = map[sim.EntityID]bool{}
-	mw.setAutocast(7, 6)
+	mw.setAutocast(7, 6, ui.AutocastOnly)
 
 	if len(mw.pending) != 1 {
 		t.Fatalf("the toggle queued %d commands, want one", len(mw.pending))

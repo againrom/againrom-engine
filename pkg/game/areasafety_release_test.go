@@ -24,7 +24,7 @@ func TestReleaseUnorderedAreaCastSparesItsSide(t *testing.T) {
 	if radius < 1 || radius > 5 {
 		t.Fatalf("unexpected installed radius %d", radius)
 	}
-	mage := sim.Entity{ID: 1, Owner: sim.SelfSlot, X: 16, Y: 24, HP: 10000, MaxHP: 10000, Mind: 60, Mana: 500, MaxMana: 500, KnownSpells: 1 << 2, AutoSpell: 2, ScanRange: 19, AttackCharge: 1, AttackRelax: 1}
+	mage := sim.Entity{ID: 1, Owner: sim.SelfSlot, X: 16, Y: 24, HP: 10000, MaxHP: 10000, Mind: 60, Mana: 500, MaxMana: 500, KnownSpells: 1 << 2, AutoSpells: sim.AutoSpellsOf(2), ScanRange: 19, AttackCharge: 1, AttackRelax: 1}
 	near := sim.Entity{ID: 2, Owner: 2, X: 17, Y: 24, HP: 10000, MaxHP: 10000}
 	far := near
 	far.ID, far.X = 3, 20+radius

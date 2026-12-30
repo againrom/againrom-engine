@@ -44,7 +44,7 @@ func TestASelectedSpellSetsTheDistanceAMageFightsFrom(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s", order.name, tc.name), func(t *testing.T) {
 					mage := effectMage(1, 5, 9, 1<<1|1<<shield.ID)
 					mage.HP, mage.MaxHP, mage.Speed, mage.AttackCharge, mage.AttackRelax = 5000, 5000, 21, 8, 12
-					mage.MaxMana, mage.Mana, mage.ScanRange, mage.Reach, mage.AutoSpell = 500, tc.mana, 10, 1, tc.spell
+					mage.MaxMana, mage.Mana, mage.ScanRange, mage.Reach, mage.AutoSpells = 500, tc.mana, 10, 1, AutoSpellsOf(tc.spell)
 					if tc.staff {
 						mage.Reach, mage.WeaponSpell, mage.WeaponSpellLevel = 5, 1, 30
 					}

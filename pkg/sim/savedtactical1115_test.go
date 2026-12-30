@@ -298,7 +298,7 @@ func TestSavedTactical1115RetreatAutocastAndTransitContinuation(t *testing.T) {
 				wantReleases = 1
 			}
 			e := w.entities[0]
-			if e.X >= 20 || e.ActorState != 0x16 || e.AutoSpell != 1 || releases != wantReleases || spent != int32(wantReleases) {
+			if e.X >= 20 || e.ActorState != 0x16 || e.AutoSpells.Only() != 1 || releases != wantReleases || spent != int32(wantReleases) {
 				t.Fatalf("saved Retreat starved or changed loaded casting: x=%d state=%d releases=%d mana=%d", e.X, e.ActorState, releases, e.Mana)
 			}
 		})

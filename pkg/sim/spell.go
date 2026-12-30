@@ -2432,12 +2432,9 @@ func (w *World) stepAutoCast(i int, claimed bool, obs *castObs) {
 		return
 	}
 	// An armed row that may not run is cleared, so the front end's dashed
-	// border, drawn from AutoSpell, stands on no cell that never fires. An
-	// older save and a script can store one.
-	if id := w.entities[i].AutoSpell; id != 0 {
-		if rule, ok := w.findSpell(uint32(id)); ok && !autoCastable(rule) {
-			w.entities[i].AutoSpell = 0
-		}
+	// border, drawn from AutoSpells, stands on no cell that never fires.
+	if e := &w.entities[i]; !e.AutoSpells.Empty() {
+		e.AutoSpells = w.settledAutoSpells(*e)
 	}
 	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i, obs) ||
 		w.walk.mageTurn && w.walk.mage == w.entities[i].ID && w.castByRule(i) {
@@ -2622,7 +2619,7 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	// new: an automatic cast is not pre-existing action progress and must not
 	// starve the next away decision. With no living hostile in the flee radius
 	// the state runs the ordinary acquisition (AI-RETREAT-273) and the unit may
-	// heal or buff. Keep AutoSpell armed; existing wind-up/recovery advances
+	// heal or buff. Keep AutoSpells armed; existing wind-up/recovery advances
 	// independently.
 	if w.retreatFleeing(ci) {
 		return nil
@@ -2632,34 +2629,32 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	// nothing armed and an empty book leaves both arms below with nothing to
 	// find, and it is the state every entity in every world built before this
 	// story is in.
-	if w.entities[ci].AutoSpell == 0 && w.entities[ci].KnownSpells == 0 {
+	if w.entities[ci].AutoSpells.Empty() && w.entities[ci].KnownSpells == 0 {
 		return nil
 	}
-	armed, hasArmed := SpellRule{}, false
-	if id := w.entities[ci].AutoSpell; id != 0 {
-		armed, hasArmed = w.bookSpell(w.entities[ci], uint32(id))
-		// A row automatic selection may not pick is not armed as far as this
-		// order is concerned (autoCastable, stepAutoCast above).
-		if hasArmed && !autoCastable(armed) {
-			hasArmed = false
-		}
+	armed := w.markedSpells(w.entities[ci])
+	heals := slices.ContainsFunc(armed, func(r SpellRule) bool { return r.Restorative })
+	if len(armed) > 1 {
+		// A series looks for no target of a spell the mage cannot pay for.
+		armed = slices.DeleteFunc(armed, func(r SpellRule) bool { return !bookAffords(w.entities[ci], r) })
 	}
-	if hasArmed && armed.Restorative {
-		return []SpellRule{armed}
+	if heals {
+		return armed
 	}
 	var order []SpellRule
-	// An engaged mage tries its armed row first; the heal arm's mage never does.
-	armedFirst := hasArmed && w.engaged(ci) && !w.healArmRules(w.entities[ci])
+	// Marked support goes before the unmarked heal (DIV-7968). An engaged mage
+	// tries an armed attack first; the heal arm's mage never does.
+	armedFirst := len(armed) != 0 && (!attacksFoes(armed[0]) || w.engaged(ci) && !w.healArmRules(w.entities[ci]))
 	if armedFirst {
-		order = append(order, armed)
+		order = armed
 	}
 	// A computer mage's unbidden heal is supportCast's (AI-963, R2-ENGINE-2041).
 	_, computer := w.computerSupport(w.entities[ci])
 	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && !underCommand(w.entities[ci]) && !w.shortOfMove(ci) && !w.inCombat(ci) {
 		order = append(order, heal)
 	}
-	if hasArmed && !armedFirst {
-		order = append(order, armed)
+	if !armedFirst {
+		order = append(order, armed...)
 	}
 	return order
 }
@@ -2856,9 +2851,9 @@ func (w *World) attackRange(ci int) int64 {
 }
 
 // attackSpell is the selected book spell a mage fights with: one that goes at
-// foes and that he can pay for now (R2-ENGINE-2692, DIV-7080).
+// foes and that he can pay for now (R2-ENGINE-2692, DIV-7080). A series is none.
 func (w *World) attackSpell(e Entity) (SpellRule, bool) {
-	id := uint32(e.AutoSpell)
+	id := uint32(e.AutoSpells.Only())
 	if id == 0 {
 		return SpellRule{}, false
 	}
@@ -3057,6 +3052,9 @@ func CastsUnbidden(rule SpellRule) bool {
 	return autoCastable(rule) && (goesAtFoes(rule) || rule.Restorative || arm.controlSpirit || !rule.Area)
 }
 
+// AttacksFoes reports a row that stands alone on automatic casting (DIV-7968).
+func AttacksFoes(rule SpellRule) bool { return attacksFoes(rule) }
+
 // attacksFoes reports a row a mage may fight with from its range: not one the
 // caster lays on himself.
 func attacksFoes(rule SpellRule) bool {
@@ -3078,7 +3076,7 @@ func (w *World) chooseAutoTarget(ci int, rule SpellRule, reach int64, power int3
 		return 0, false
 	}
 	row := w.spellRow().second(rule)
-	scoreArea := row.scoreRadius > 0 && (caster.AutoSpell == rule.ID || offers != nil) && isMage(caster) && !w.computerControlledUnit(caster)
+	scoreArea := row.scoreRadius > 0 && (caster.AutoSpells.Has(rule.ID) || offers != nil) && isMage(caster) && !w.computerControlledUnit(caster)
 	keepVictim := scoreArea && caster.HasAttackTarget && caster.AttackTargetKind == AttackTargetUnit
 	var sight autoChoiceSight
 	var best EntityID

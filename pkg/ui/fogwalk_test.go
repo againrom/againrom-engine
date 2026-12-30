@@ -79,7 +79,7 @@ var fogWalkTable = map[string]struct {
 	"finishMarquee":          {fogWalkNotADraw, "selects the units under the ended selection box; decide takes the player's own units; emits no map pixels"},
 	"endSelection":           {fogWalkNotADraw, "recalls the numbered group of the one unit a press or box selected with Alt held; emits no map pixels"},
 	"SelectedUnits":          {fogWalkNotADraw, "returns the already-selected accepted ID population for book composition; emits no map pixels"},
-	"SetEntityAutocast":      {fogWalkNotADraw, "writes one autocast spell id into the held snapshot; emits no map pixels"},
+	"SetEntityAutocast":      {fogWalkNotADraw, "writes one unit's autocast spells into the held snapshot; emits no map pixels"},
 	"SelectUnit":             {fogWalkNotADraw, "selects one owned selectable unit by id at a mission's opening; emits no map pixels"},
 	"EntityOf":               {fogWalkNotADraw, "hands a headless witness a copy of one held entry; emits no map pixels"},
 	"goldDropAt":             {fogWalkNotADraw, "names the selected unit a gold drop goes to and the unit the fog-gated hoverMask finds; emits no map pixels"},

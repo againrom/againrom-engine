@@ -127,7 +127,7 @@ func TestOutOfBattleACasterThatKnowsAHealHealsWithNothingArmed(t *testing.T) {
 	if got := spAt(t, w, 2).HP; got <= 40 {
 		t.Errorf("the ally holds %d health and held 40 — an unarmed caster heals out of battle", got)
 	}
-	if got := spAt(t, w, 1).AutoSpell; got != 0 {
+	if got := spAt(t, w, 1).AutoSpells.Only(); got != 0 {
 		t.Errorf("the caster's autocast is %d, want 0 — the arm sets nothing", got)
 	}
 	if got := spAt(t, w, 1).Mana; got != 40 {
@@ -200,7 +200,7 @@ func TestTheUnarmedOutOfBattleHealKeepsAManaReserveAndAnArmedOneDoesNot(t *testi
 	// or above 10, so the unarmed arm does not attempt it.
 	build := func(auto uint16) *World {
 		caster := spMage(1, 2, 2, 30, 40, 19, 1<<6)
-		caster.Owner, caster.AutoSpell = 1, auto
+		caster.Owner, caster.AutoSpells = 1, AutoSpellsOf(auto)
 		hurt := spEnt(2, 3, 3)
 		hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 30, 100
 		return hlWorld(t, 39, acEnemies(t), []SpellRule{hlHeal()}, caster, hurt)

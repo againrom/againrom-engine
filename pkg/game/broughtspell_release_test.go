@@ -438,7 +438,7 @@ func secondGameBroughtSpells(t *testing.T, root string, first *mapload.Table) {
 	if brought != mask || mage.KnownSpells != known|mask {
 		t.Fatalf("the mod brings %#x and the mage knows %#x of %#x", brought, mage.KnownSpells, known)
 	}
-	mage.AutoSpell, f.quickSpells[0] = cloud, ui.Shortcut{Spell: cloud}
+	mage.AutoSpells, f.quickSpells[0] = sim.AutoSpellsOf(cloud), ui.Shortcut{Spell: cloud}
 	town := modTownSave(t, f)
 
 	// The character file keeps both.
@@ -477,8 +477,8 @@ func secondGameBroughtSpells(t *testing.T, root string, first *mapload.Table) {
 	}
 	same := front()
 	err = load(same)
-	if err != nil || same.Carried[0].KnownSpells != known|mask || same.Carried[0].AutoSpell != cloud {
-		t.Fatalf("the unchanged mod's LOAD: %#x auto %d, %v", same.Carried[0].KnownSpells, same.Carried[0].AutoSpell, err)
+	if err != nil || same.Carried[0].KnownSpells != known|mask || same.Carried[0].AutoSpells.Only() != cloud {
+		t.Fatalf("the unchanged mod's LOAD: %#x auto %d, %v", same.Carried[0].KnownSpells, same.Carried[0].AutoSpells.Only(), err)
 	}
 	for _, spell := range []uint16{fire, cloud} {
 		standingAreaLoads(t, mission(town), front, spell)
@@ -492,8 +492,8 @@ func secondGameBroughtSpells(t *testing.T, root string, first *mapload.Table) {
 	if want := []ui.ModMismatchRow{{Kind: ui.ModMismatchSpell, Who: got.Name, What: "Freezing_Cloud"}}; !reflect.DeepEqual(rows, want) {
 		t.Fatalf("rows %+v, want %+v", rows, want)
 	}
-	if got.KnownSpells != known|1<<fire || got.AutoSpell != 0 || next.quickSpells[0] != (ui.Shortcut{}) {
-		t.Fatalf("after the mod dropped the spell the mage knows %#x, auto %d, quick %+v", got.KnownSpells, got.AutoSpell, next.quickSpells[0])
+	if got.KnownSpells != known|1<<fire || !got.AutoSpells.Empty() || next.quickSpells[0] != (ui.Shortcut{}) {
+		t.Fatalf("after the mod dropped the spell the mage knows %#x, auto %d, quick %+v", got.KnownSpells, got.AutoSpells.Only(), next.quickSpells[0])
 	}
 	live := mission(town)
 	ms := SaveStore{Dir: t.TempDir()}

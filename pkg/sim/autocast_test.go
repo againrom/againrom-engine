@@ -40,7 +40,7 @@ func acEnemies(t *testing.T) Relations {
 // fields a cast's economy reads, plus the id it casts unbidden.
 func acCaster(id EntityID, x, y int32, mana int32, known uint32, auto uint16) Entity {
 	e := spMage(id, x, y, 30, 50, mana, known)
-	e.AutoSpell = auto
+	e.AutoSpells = AutoSpellsOf(auto)
 	return e
 }
 
@@ -105,7 +105,7 @@ func TestADamagingAutocastWithItsEnemyOutOfRangeSpendsNothing(t *testing.T) {
 	// field back off the armed world must reproduce the control exactly —
 	// which is what says the refused attempt drew nothing and marked nothing.
 	i := indexOfEntity(armed.entities, 1)
-	armed.entities[i].AutoSpell = 0
+	armed.entities[i].AutoSpells = AutoSpells{}
 	if !bytes.Equal(hlBytes(t, armed), hlBytes(t, control)) {
 		t.Error("an autocast that found nothing in range left a world the control does not")
 	}
@@ -320,7 +320,7 @@ func TestAnAutocastNamingNoRowIsANoOp(t *testing.T) {
 	if got := spAt(t, w, 1).Mana; got != 50 {
 		t.Errorf("the caster holds %d mana, want its own untouched 50", got)
 	}
-	if got := spAt(t, w, 1).AutoSpell; got != 27 {
+	if got := spAt(t, w, 1).AutoSpells.Only(); got != 27 {
 		t.Errorf("the autocast id is %d, want the 27 it was handed — an unresolvable id is not folded", got)
 	}
 }
@@ -334,7 +334,7 @@ func TestTheAutocastCommandStoresTheIDAndZeroClearsIt(t *testing.T) {
 	w := hlWorld(t, 37, Relations{}, []SpellRule{hlArrow()}, caster)
 
 	Step(w, []Command{{Kind: KindAutocast, Entity: 1, X: 1}})
-	if got := spAt(t, w, 1).AutoSpell; got != 1 {
+	if got := spAt(t, w, 1).AutoSpells.Only(); got != 1 {
 		t.Errorf("the autocast id is %d after the command, want 1", got)
 	}
 	if got := spAt(t, w, 1).CastWait; got != 0 {
@@ -342,13 +342,19 @@ func TestTheAutocastCommandStoresTheIDAndZeroClearsIt(t *testing.T) {
 	}
 
 	Step(w, []Command{{Kind: KindAutocast, Entity: 1, X: 0}})
-	if got := spAt(t, w, 1).AutoSpell; got != 0 {
+	if got := spAt(t, w, 1).AutoSpells.Only(); got != 0 {
 		t.Errorf("the autocast id is %d after being cleared, want 0", got)
 	}
 
 	Step(w, []Command{{Kind: KindAutocast, Entity: 1, X: 0x1ffff}})
-	if got := spAt(t, w, 1).AutoSpell; got != 0 {
+	if got := spAt(t, w, 1).AutoSpells.Only(); got != 0 {
 		t.Errorf("the autocast id is %d after an id wider than the field, want 0", got)
+	}
+
+	// Another spell replaces the one that stands.
+	Step(w, []Command{Autocast(1, 1), Autocast(1, 6)})
+	if got := spAt(t, w, 1).AutoSpells; got != AutoSpellsOf(6) {
+		t.Errorf("the automatic spells are %v, want 6 alone", got.IDs())
 	}
 }
 

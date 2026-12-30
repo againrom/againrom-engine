@@ -451,7 +451,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 			e.Withdraw, e.Wimpy = withdraw, wimpy
 		}
 		if a.HasCommand {
-			e.AutoSpell = uint16(a.CommandAutoSpell)
+			e.AutoSpells = sim.AutoSpellsOf(uint16(a.CommandAutoSpell))
 			e.SeeInvisible = a.CommandDetector()
 		}
 		e.Speed, e.Load, e.Capacity, e.ActorLoad, e.HumanMovement = load.Speed, load.Load, load.Capacity, load.Inventory, load.Movement

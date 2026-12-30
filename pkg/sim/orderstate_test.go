@@ -109,7 +109,7 @@ func TestOrderStateAgreesWithEveryFormerPredicate(t *testing.T) {
 			return []Command{Cast(osMage, osEnemy, 1)}
 		}},
 		{"manual self cast", orderPhaseRecovering, func(w *World) []Command { return []Command{Cast(osMage, osMage, 18)} }},
-		{"automatic cast", orderPhaseChargingUnpaid, func(w *World) []Command { w.entities[0].AutoSpell = 1; return nil }},
+		{"automatic cast", orderPhaseChargingUnpaid, func(w *World) []Command { w.entities[0].AutoSpells = AutoSpellsOf(1); return nil }},
 		{"scroll cast", orderPhaseScroll, func(w *World) []Command {
 			item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 60<<16}}}
 			w.carried[0] = []ItemStack{StackItem(item, 1)}

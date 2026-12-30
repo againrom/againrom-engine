@@ -74,7 +74,7 @@ func TestCastRuleFightStaysEqualThroughSaveAndLoad(t *testing.T) {
 		party := f.ChargenParty(ui.ChargenResult{Name: "Tutor", Choices: []int{0, 1, 1}, Stats: []int{25, 25, 45, 45}})
 		mage := sim.Entity{Book: sim.Spellbook{State: sim.BookPresent}}
 		sim.LearnBookSpell(&mage, 1, mapload.SpellRules(f.Table))
-		party[0].Book, party[0].KnownSpells, party[0].AutoSpell = mage.Book, mage.KnownSpells, 0
+		party[0].Book, party[0].KnownSpells, party[0].AutoSpells = mage.Book, mage.KnownSpells, sim.AutoSpells{}
 		party[0].SpellbookRestored, party[0].SpellbookPresent = true, true
 		if err := f.App("Tutor").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
 			t.Fatal(err)

@@ -328,7 +328,7 @@ func TestTheAutocastAndTheMarkRoundTripAndReachTheDigest(t *testing.T) {
 		return e
 	}
 	loaded := base()
-	loaded.AutoSpell, loaded.CastWait, loaded.SpellFX, loaded.SpellFXSpell = 1, 9, 3, 1
+	loaded.AutoSpells, loaded.CastWait, loaded.SpellFX, loaded.SpellFXSpell = AutoSpellsOf(1), 9, 3, 1
 
 	w := hlWorld(t, 17, Relations{}, []SpellRule{hlArrow()}, loaded)
 	form := hlBytes(t, w)
@@ -338,16 +338,17 @@ func TestTheAutocastAndTheMarkRoundTripAndReachTheDigest(t *testing.T) {
 		t.Fatalf("UnmarshalBinary: %v", err)
 	}
 	got := spAt(t, &back, 1)
-	if got.AutoSpell != 1 || got.CastWait != 9 || got.SpellFX != 3 || got.SpellFXSpell != 1 {
+	if got.AutoSpells.Only() != 1 || got.CastWait != 9 || got.SpellFX != 3 || got.SpellFXSpell != 1 {
 		t.Errorf("the decoded entity carries %d/%d/%d/%d, want 1/9/3/1",
-			got.AutoSpell, got.CastWait, got.SpellFX, got.SpellFXSpell)
+			got.AutoSpells.Only(), got.CastWait, got.SpellFX, got.SpellFXSpell)
 	}
 
 	for _, tc := range []struct {
 		what string
 		edit func(Entity) Entity
 	}{
-		{"the autocast spell", func(e Entity) Entity { e.AutoSpell = 6; return e }},
+		{"the autocast spell", func(e Entity) Entity { e.AutoSpells = AutoSpellsOf(6); return e }},
+		{"a series on autocast", func(e Entity) Entity { e.AutoSpells = AutoSpellsOf(1, 6); return e }},
 		{"the autocast wait", func(e Entity) Entity { e.CastWait = 8; return e }},
 		{"the mark's remaining ticks", func(e Entity) Entity { e.SpellFX = 2; return e }},
 		{"the marking spell", func(e Entity) Entity { e.SpellFXSpell = 6; return e }},

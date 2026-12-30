@@ -222,7 +222,7 @@ func TestSecondGamePocketFlightWalksToStandInAndStopsOnlyOnOwnCell(t *testing.T)
 
 func TestSecondGameTeleportNotCastBySupportOrIdleRouter(t *testing.T) {
 	w := teleportWorld(t, true, true, 60, 100, 0, 30)
-	w.entities[0].AutoSpell = 23
+	w.entities[0].AutoSpells = AutoSpellsOf(23)
 	w.entities[0].MaxMana = 60
 	w.entities[1].X = 35 // far outside threat/flee range
 	for range 32 {

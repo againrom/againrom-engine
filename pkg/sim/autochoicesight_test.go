@@ -90,7 +90,7 @@ func autoChoiceSightAnswers(w *World) string {
 	support := w.autoCastCandidates(0, AutoCastOwn|AutoCastAllies|AutoCastNeutral, false)
 	side := bits(func(i int) bool { return w.ownerSees(SelfSlot, w.entities[i].ID) })
 	own := bits(func(i int) bool { return w.castSeesEntity(0, i) })
-	w.entities[0].AutoSpell = 1
+	w.entities[0].AutoSpells = AutoSpellsOf(1)
 	for range 60 {
 		Step(w, nil)
 	}

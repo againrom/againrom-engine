@@ -5761,7 +5761,7 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 			DrawCategory:    category,
 			SpellStateKnown: true, KnownSpells: e.KnownSpells,
 			CastCapable: (clientClass == 0x17 || clientClass == 0x18) && e.KnownSpells != 0,
-			AutoSpell:   projectedAutocast(orders, e.ID, e.AutoSpell),
+			AutoSpells:  ui.AutocastList(mw.world.AutoSpellsAfter(e, orders...)),
 			Cell:        cell, Step: step, Route: mw.routeOf(e.ID),
 			Name: name, Life: lifeOf(&e), HP: int(e.HP), MaxHP: int(e.MaxHP),
 			Untargetable: !e.OrdinaryTargetable(),

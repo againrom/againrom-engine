@@ -48,7 +48,7 @@ func TestTheSecondGameReleasesAtATargetThatLeftSight(t *testing.T) {
 
 	rule := hlArrow()
 	caster := spMage(1, 10, 10, 30, 50, 50, 1<<1)
-	caster.Owner, caster.ScanRange, caster.AutoSpell = 1, 1, 1
+	caster.Owner, caster.ScanRange, caster.AutoSpells = 1, 1, AutoSpellsOf(1)
 	target := spEnt(2, 11, 10)
 	target.Owner = 2
 	w := visibilityWorld(t, Terrain{}, rule, caster, target)
@@ -100,7 +100,7 @@ func TestAutocastFiltersHiddenCandidatesBeforeStablePriority(t *testing.T) {
 		h[10*32+x] = 127
 	}
 	caster := spMage(1, 10, 10, 30, 50, 50, 1<<1)
-	caster.Owner, caster.ScanRange, caster.AutoSpell = 1, 4, 1
+	caster.Owner, caster.ScanRange, caster.AutoSpells = 1, 4, AutoSpellsOf(1)
 	hiddenNear := spEnt(2, 13, 10)
 	hiddenNear.Owner = 2
 	visibleFar := spEnt(3, 10, 14)

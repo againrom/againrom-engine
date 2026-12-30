@@ -156,7 +156,7 @@ func TestAnArmedHealWithoutAPatientOrManaLeavesTheStrikeSeriesUnchanged(t *testi
 				Step(unarmed, nil)
 				for _, id := range []EntityID{1, 2, 3} {
 					a, u := spAt(t, armed, id), spAt(t, unarmed, id)
-					a.AutoSpell, u.AutoSpell = 0, 0
+					a.AutoSpells, u.AutoSpells = AutoSpells{}, AutoSpells{}
 					if fmt.Sprintf("%+v", a) != fmt.Sprintf("%+v", u) {
 						t.Fatalf("tick %d: entity %d differs beside the armed mage:\n%+v\n%+v", armed.Tick(), id, a, u)
 					}

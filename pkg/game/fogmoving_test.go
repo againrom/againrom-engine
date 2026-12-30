@@ -103,7 +103,7 @@ func TestAStandingUnitsLayerIsTheOneItsPeriodsMake(t *testing.T) {
 // that same tick.
 func TestAnAutoCastingMageCastsOnlyAtWhatTheFogShows(t *testing.T) {
 	mage := sim.Entity{ID: 1, X: 10, Y: 22, HP: 100, MaxHP: 100, Owner: sim.SelfSlot, TokenSize: 1,
-		Speed: 64, Mind: 60, Mana: 60, MaxMana: 60, KnownSpells: 1 << 1, AutoSpell: 1,
+		Speed: 64, Mind: 60, Mana: 60, MaxMana: 60, KnownSpells: 1 << 1, AutoSpells: sim.AutoSpellsOf(1),
 		ScanRange: 3, AttackCharge: 1, AttackRelax: 1}
 	mage.Skill[1] = 30
 	enemy := sim.Entity{ID: 2, X: 22, Y: 22, HP: 1000, MaxHP: 1000, Owner: 2, TokenSize: 1}

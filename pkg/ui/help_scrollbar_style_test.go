@@ -20,11 +20,11 @@ type helpStyleCalls struct {
 }
 
 // helpStyleBody is the install text; the panel appends the engine's key
-// lines, which wrap to five more, so the panel body stays the 60 lines the
+// lines, which wrap to seven more, so the panel body stays the 60 lines the
 // geometry below is built on.
 func helpStyleBody() string {
 	var body strings.Builder
-	for i := 0; i < 55; i++ {
+	for i := 0; i < 53; i++ {
 		fmt.Fprintf(&body, "Help %02d %s\r\n", i, strings.Repeat("x", 1+i%9))
 	}
 	return body.String()

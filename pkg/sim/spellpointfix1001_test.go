@@ -548,7 +548,7 @@ func TestAnArmedTeleportNeitherFiresNorStaysArmed(t *testing.T) {
 	rule := SpellRule{ID: 26, ManaCost: 60, School: 5, MaxRange: 1, Defensive: true}
 	caster := effectMage(1, 5, 5, 1<<26)
 	caster.Mind, caster.MaxMana, caster.Mana, caster.TokenSize = 100, 10000, 10000, 1
-	caster.AutoSpell = 26
+	caster.AutoSpells = AutoSpellsOf(26)
 	w := hlWorld(t, 0x100f, Relations{}, []SpellRule{rule}, caster)
 
 	before := spAt(t, w, 1)
@@ -561,9 +561,9 @@ func TestAnArmedTeleportNeitherFiresNorStaysArmed(t *testing.T) {
 	if after.Mana != before.Mana {
 		t.Errorf("an armed Teleport spent %d mana over 400 ticks", before.Mana-after.Mana)
 	}
-	if after.AutoSpell != 0 {
+	if !after.AutoSpells.Empty() {
 		t.Errorf("Teleport is still armed as spell %d, so the dashed border stands over a cell "+
-			"that never fires", after.AutoSpell)
+			"that never fires", after.AutoSpells.Only())
 	}
 }
 

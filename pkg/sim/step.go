@@ -144,7 +144,7 @@ const (
 	// now gives its inverse too.
 	KindUnequip uint8 = 10
 	// KindAutocast sets the entity's own AUTOCAST SPELL to the id in X, 0
-	// clearing it. Y is unread.
+	// clearing it. Y 1 adds the spell to the others instead, Y 2 takes it out.
 	//
 	// IT IS A COMMAND AND NOT A SETTER, and that is the whole reason the toggle
 	// costs a kind at all: the autocast is canonical state, so a front end

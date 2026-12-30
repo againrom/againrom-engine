@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/render/text"
@@ -85,6 +86,12 @@ type SpellEntry struct {
 	// alone puts the dashed border and the letter on the cell (DIV-7080,
 	// R2-ENGINE-4706).
 	Autocast bool
+	// AutocastAlone marks an attacking spell: no other stands on autocast
+	// beside it (DIV-7968).
+	AutocastAlone bool
+	// AutocastPlace is the spell's turn in the series of the selected units,
+	// from 1; zero draws the plain letter.
+	AutocastPlace int
 }
 
 // BookItemCastUnit names one selected unit's own carried scroll in a multi-unit
@@ -313,13 +320,22 @@ type bookLook struct {
 	pick  func(img *image.RGBA, box image.Rectangle)
 	// mark writes a quick-spell slot's key on a cell.
 	mark func(img *image.RGBA, box image.Rectangle, label string, selected bool)
-	// letter is the part of a cell where mark writes the autocast letter,
-	// clear of the key.
-	letter func(box image.Rectangle) image.Rectangle
+	// auto writes the autocast mark on a cell, clear of the key; ink is nil
+	// for the key's own.
+	auto func(img *image.RGBA, box image.Rectangle, label string, ink *color.RGBA, selected bool)
 }
 
 // autocastLetter stands on a cell on autocast (R2-ENGINE-4706).
 const autocastLetter = "A"
+
+// autocastMark is the letter, and in a series the letter with the spell's
+// turn: a bare number would read as the key of a quick spell (DIV-7968).
+func autocastMark(e SpellEntry) (label string, ink *color.RGBA) {
+	if e.AutocastPlace == 0 {
+		return autocastLetter, nil
+	}
+	return autocastLetter + strconv.Itoa(e.AutocastPlace), &autocastDashColor
+}
 
 // bookLookOn is the look on art, or on the drawn ground for nil; font writes
 // what stands on the cells. The installed atlas holds the spells' own
@@ -343,10 +359,11 @@ func bookLookOn(art *BottomHUDArt, font *text.Font) bookLook {
 		},
 		pick: func(img *image.RGBA, box image.Rectangle) { tintSlot(img, box, liftTint) },
 		mark: func(img *image.RGBA, box image.Rectangle, label string, selected bool) {
-			drawOriginalQuickSpellMark(img, font, box, label, selected)
+			drawOriginalQuickSpellMark(img, font, box, label, quickSpellMarkInk, selected)
 		},
-		letter: func(box image.Rectangle) image.Rectangle {
-			return image.Rect(box.Min.X+2, box.Min.Y+28, box.Max.X, box.Max.Y)
+		auto: func(img *image.RGBA, box image.Rectangle, label string, ink *color.RGBA, selected bool) {
+			box = image.Rect(box.Min.X+2, box.Min.Y+28, box.Max.X, box.Max.Y)
+			drawOriginalQuickSpellMark(img, font, box, label, *cmp.Or(ink, &quickSpellMarkInk), selected)
 		},
 	}
 }
@@ -380,8 +397,15 @@ func fontBookLook(font *text.Font) bookLook {
 		mark: func(img *image.RGBA, box image.Rectangle, label string, _ bool) {
 			drawQuickSpellMark(img, font, box, label)
 		},
-		letter: func(box image.Rectangle) image.Rectangle {
-			return image.Rect(box.Min.X, box.Min.Y, box.Min.X+box.Dx()/2, box.Max.Y)
+		auto: func(img *image.RGBA, box image.Rectangle, label string, ink *color.RGBA, _ bool) {
+			// The key takes the bottom line, so the mark takes the top one.
+			w, h := font.Measure(label)
+			if w <= 0 || h <= 0 {
+				return
+			}
+			at := image.Rect(0, 0, w+2, h).Add(box.Min.Add(image.Pt(2, 1))).Intersect(box)
+			drawFrame(img, panelFrame(at, spellbookFill, spellbookFill))
+			font.Draw(img, label, at.Min.X+1, at.Min.Y, *cmp.Or(ink, &spellbookText))
 		},
 	}
 }
@@ -408,7 +432,8 @@ func composeSpellBar(art *BottomHUDArt, f *text.Font, entries []SpellEntry, sele
 			}
 			if e.Autocast {
 				drawAutocastBorder(img, box, phase, autocastDashColor)
-				l.mark(img, l.letter(box), autocastLetter, e.ID == selected)
+				label, ink := autocastMark(e)
+				l.auto(img, box, label, ink, e.ID == selected)
 			}
 		}
 		if e.Dim {
@@ -553,8 +578,9 @@ func liftChannel(v uint8) uint8 { return uint8(int(v)*12/16 + 63) }
 // this one did not.
 var quickSpellMarkInk = color.RGBA{R: 200, G: 174, B: 84, A: 0xff}
 
-// drawOriginalQuickSpellMark draws a function key as its number alone.
-func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, label string, selected bool) {
+// drawOriginalQuickSpellMark draws a mark in ink, a function key as its number
+// alone.
+func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, label string, ink color.RGBA, selected bool) {
 	if n, ok := strings.CutPrefix(label, "F"); ok && n != "" && strings.Trim(n, "0123456789") == "" {
 		label = n
 	}
@@ -567,7 +593,7 @@ func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rec
 	}
 	label = fitQuickSpellMark(font, label, cell.Dx()-pad-1)
 	font.Draw(dst, label, cell.Min.X+pad+1, cell.Min.Y+pad+1, DamageNumeralShadowColor)
-	font.Draw(dst, label, cell.Min.X+pad, cell.Min.Y+pad, quickSpellMarkInk)
+	font.Draw(dst, label, cell.Min.X+pad, cell.Min.Y+pad, ink)
 }
 
 // SetSpellbook hands the viewer the SELECTED unit's own book, replacing
@@ -677,9 +703,9 @@ func (v *Viewer) SelectedUnit() (uint32, bool) {
 }
 
 // MapAutocast is the seam the autocast toggle leaves this package through:
-// the entity whose setting is being changed, and the spell it is being set
-// to — 0 for "clear it", which is the same "no spell" every id on this
-// seam already reads as.
+// the entity whose setting is being changed, the spell, and what becomes of
+// it: the only one, with 0 for "clear them all", the same "no spell" every id
+// on this seam already reads as, or one that joins the others or leaves them.
 //
 // IT IS SET ON THE VIEWER DIRECTLY rather than threaded through MapLoader's
 // tuple, on SetSpellbook's own precedent immediately below ("a Viewer method
@@ -688,11 +714,31 @@ func (v *Viewer) SelectedUnit() (uint32, bool) {
 // sees it, and no press reaches it — so the tuple every map order travels
 // through would carry a value it never means on every other seam in it.
 //
-// A uint32 PAIR IS THE WHOLE PAYLOAD, MapStance's own reason: this package may
+// A uint32 PAIR AND THE ACT ARE THE WHOLE PAYLOAD, MapStance's own reason: this package may
 // import the render tier and no other, so it must not be able to name a
 // simulation type. Both ids were minted on the far side and arrived in a
 // MapEntity and a SpellEntry, so this package still cannot CONSTRUCT one.
-type MapAutocast func(entity, spell uint32)
+type MapAutocast func(entity, spell uint32, act AutocastAct)
+
+// AutocastList is what a unit autocasts, in its order: spell numbers from the
+// first element on, then zeros.
+type AutocastList [32]uint8
+
+func (l AutocastList) has(spell uint32) bool {
+	return spell != 0 && slices.ContainsFunc(l[:], func(id uint8) bool { return uint32(id) == spell })
+}
+
+// only reports spell alone on the list, and with zero an empty one.
+func (l AutocastList) only(spell uint32) bool { return uint32(l[0]) == spell && l[1] == 0 }
+
+// AutocastAct is what a gesture does with the spell on a unit's autocast.
+type AutocastAct uint8
+
+const (
+	AutocastOnly AutocastAct = iota
+	AutocastJoin
+	AutocastLeave
+)
 
 // SetAutocastSink hands the viewer the seam above, replacing whatever it held.
 // A viewer never given one toggles nothing, which is every viewer cmd/mapview
@@ -703,11 +749,13 @@ func (v *Viewer) SetAutocastSink(fn MapAutocast) { v.autocastSink = fn }
 // toggleAutocast is the one assignment over the whole selection, by Ctrl+A
 // for the spell selected in the book and by a right click for the cell's own
 // (DIV-2949, DIV-7080). The casters are the selected living units the local
-// player owns that know spell. When any caster is not autocasting it, each is
-// set to it; otherwise each is cleared. With no spell it only clears, and only
-// when every unit that can cast is autocasting something. It sends the new
-// setting for each caster in selection order.
-func (v *Viewer) toggleAutocast(spell uint32) {
+// player owns that know spell. When any caster autocasts anything but this
+// spell alone, each is set to it; otherwise each is cleared. With no spell it
+// only clears, and only when every unit that can cast is autocasting something.
+// It sends the new setting for each caster in selection order. As a series it
+// adds the spell to the casters without it, or takes it from all when all have
+// it (DIV-7968).
+func (v *Viewer) toggleAutocast(spell uint32, series bool) {
 	if v.autocastSink == nil {
 		return
 	}
@@ -730,12 +778,16 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 			}
 		}
 	}
-	turnOn := false
-	for _, e := range casters {
-		if e.AutoSpell == 0 || spell != 0 && e.AutoSpell != spell {
-			turnOn = true
+	wants := func(e MapEntity) bool {
+		switch {
+		case series:
+			return !e.AutoSpells.has(spell)
+		case spell == 0:
+			return e.AutoSpells.only(0)
 		}
+		return !e.AutoSpells.only(spell)
 	}
+	turnOn := slices.ContainsFunc(casters, wants)
 	if turnOn && spell == 0 {
 		v.refuseAutocast(v.words.Engine.Text("autocast.choose"))
 		return
@@ -744,12 +796,17 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 		v.RefuseManualAutocast()
 		return
 	}
-	next := spell
-	if !turnOn {
+	next, act := spell, AutocastOnly
+	switch {
+	case series && turnOn:
+		casters, act = slices.DeleteFunc(casters, func(e MapEntity) bool { return !wants(e) }), AutocastJoin
+	case series:
+		act = AutocastLeave
+	case !turnOn:
 		next = 0
 	}
 	for _, e := range casters {
-		v.autocastSink(e.ID, next)
+		v.autocastSink(e.ID, next, act)
 	}
 }
 
@@ -793,12 +850,13 @@ func (v *Viewer) bookOffers(spell uint32) bool {
 }
 
 // toggleAutocastAt is the spell-cell gesture's simulation boundary. The cell
-// supplies the spell directly: the right click does not also select a
+// supplies the spell directly, and with Ctrl a support spell joins or leaves
+// the series: the right click does not also select a
 // one-shot manual cast, and it never mutates the displayed book before
 // the next simulation push.
-func (v *Viewer) toggleAutocastAt(index int) {
+func (v *Viewer) toggleAutocastAt(index int, ctrl bool) {
 	if index < 0 || index >= len(v.spellbook) || v.spellbook[index].ID == 0 {
 		return
 	}
-	v.toggleAutocast(v.spellbook[index].ID)
+	v.toggleAutocast(v.spellbook[index].ID, ctrl && !v.spellbook[index].AutocastAlone)
 }

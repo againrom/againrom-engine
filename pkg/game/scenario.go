@@ -388,11 +388,11 @@ type HeadlessUnitSpec struct {
 	// statistic its power reads, the book it must know a spell from — as a
 	// list of ids rather than as the mask the simulation holds, so a file
 	// names spells rather than bits — and the spell it casts unbidden.
-	Mana        int32    `json:"mana,omitempty"`
-	MaxMana     int32    `json:"max_mana,omitempty"`
-	Mind        int32    `json:"mind,omitempty"`
-	KnownSpells []uint32 `json:"known_spells,omitempty"`
-	Autocast    uint16   `json:"autocast,omitempty"`
+	Mana        int32          `json:"mana,omitempty"`
+	MaxMana     int32          `json:"max_mana,omitempty"`
+	Mind        int32          `json:"mind,omitempty"`
+	KnownSpells []uint32       `json:"known_spells,omitempty"`
+	Autocast    sim.AutoSpells `json:"autocast,omitzero"`
 
 	// RotationSpeed is the per-tick facing-arc budget the movement and attack
 	// gate spends a turn against (1047). It defaults to 0, which
@@ -480,7 +480,7 @@ func (w *HeadlessWorldSpec) Build() (*PlayWorld, error) {
 			HP: u.HP, MaxHP: headlessMaxHP(u), HealthRegenPeriod: u.HealthRegen, DamageBase: u.Damage,
 			ScanRange: u.ScanRange, AlwaysHits: u.AlwaysHits,
 			Mana: u.Mana, MaxMana: u.MaxMana, Mind: u.Mind,
-			KnownSpells: known, AutoSpell: u.Autocast,
+			KnownSpells: known, AutoSpells: u.Autocast,
 			RotationSpeed: u.RotationSpeed,
 		}, sim.ActorPlacement{ID: id, X: u.X, Y: u.Y, Owner: u.Owner, Group: u.Group}))
 		kind, n, err := headlessRefParts(u.Ref)
@@ -817,11 +817,11 @@ type HeadlessUnitAssertion struct {
 
 	// The caster's own two (0154): the pool a cast is paid from, and the
 	// spell the unit casts unbidden — 0 asserting that it casts none.
-	ManaAtLeast *int32  `json:"mana_at_least,omitempty"`
-	ManaAtMost  *int32  `json:"mana_at_most,omitempty"`
-	Autocast    *uint16 `json:"autocast,omitempty"`
-	Owner       *uint32 `json:"owner,omitempty"`
-	Group       *uint32 `json:"group,omitempty"`
+	ManaAtLeast *int32          `json:"mana_at_least,omitempty"`
+	ManaAtMost  *int32          `json:"mana_at_most,omitempty"`
+	Autocast    *sim.AutoSpells `json:"autocast,omitempty"`
+	Owner       *uint32         `json:"owner,omitempty"`
+	Group       *uint32         `json:"group,omitempty"`
 
 	// The unit's own container (0156).
 	Carries []HeadlessCarry `json:"carries,omitempty"`
@@ -921,8 +921,8 @@ func (a *HeadlessUnitAssertion) check(p *PlayWorld, ref string) error {
 	if a.ManaAtMost != nil && e.Mana > *a.ManaAtMost {
 		return fmt.Errorf("unit %s mana = %d, want at most %d", ref, e.Mana, *a.ManaAtMost)
 	}
-	if a.Autocast != nil && e.AutoSpell != *a.Autocast {
-		return fmt.Errorf("unit %s autocast = %d, want %d", ref, e.AutoSpell, *a.Autocast)
+	if a.Autocast != nil && e.AutoSpells != *a.Autocast {
+		return fmt.Errorf("unit %s autocast = %v, want %v", ref, e.AutoSpells.IDs(), a.Autocast.IDs())
 	}
 	if len(a.Carries) > 0 {
 		// The ELEMENTS and not the flat expansion, so a clause can say what

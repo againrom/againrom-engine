@@ -9,7 +9,7 @@ func TestAMoveOrderInTheRecoveryWaitsThenWalks(t *testing.T) {
 	for _, armed := range []bool{false, true} {
 		w := osWorld(t, [2]int32{8, 4})
 		if armed {
-			w.entities[0].AutoSpell = 1
+			w.entities[0].AutoSpells = AutoSpellsOf(1)
 		}
 		Step(w, []Command{Cast(osMage, osEnemy, 1)})
 		for k := 0; k < 60 && w.entities[0].CastWait == 0; k++ {

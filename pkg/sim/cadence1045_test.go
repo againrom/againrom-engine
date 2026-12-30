@@ -398,7 +398,7 @@ func TestCadence1045DeathClearsCastWaitFromEveryReleaseProducer(t *testing.T) {
 		{
 			name: "one-shot autocast",
 			arm: func(w *World) {
-				w.entities[0].AutoSpell = 1
+				w.entities[0].AutoSpells = AutoSpellsOf(1)
 			},
 		},
 		{

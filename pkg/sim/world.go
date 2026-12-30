@@ -650,7 +650,7 @@ type Entity struct {
 	HeldCastSpell uint16
 	HeldCastLevel int32
 
-	// AutoSpell is the one spell this entity casts UNBIDDEN, 0 for none, and
+	// AutoSpells are the spells this entity casts UNBIDDEN, none when empty, and
 	// CastWait is how many ticks are still to run before it may do so again.
 	//
 	// ZERO IS NONE, on WeaponSpell's own reserved-row ground above: the Spells
@@ -667,8 +667,8 @@ type Entity struct {
 	// zero and is retried on the next tick, which is what keeps a caster whose
 	// target stepped one cell out of range from going quiet for a whole period
 	// after it stepped back in.
-	AutoSpell uint16
-	CastWait  uint16
+	AutoSpells AutoSpells `json:"AutoSpell"`
+	CastWait   uint16
 
 	// SpellFX and SpellFXSpell are the SPELL EFFECT MARK this entity is
 	// carrying: how many ticks of it are left, and which spell set it. Both

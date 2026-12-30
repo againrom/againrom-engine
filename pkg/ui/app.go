@@ -2064,7 +2064,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		//
 		// toggleAutocast decides everything.
 		if in.Autocast {
-			v.toggleAutocast(v.selectedSpell)
+			v.toggleAutocast(v.selectedSpell, false)
 		}
 		// The quality-of-life keys sit under the same fence: W hands the
 		// selection to the weapon swap and Home restores the default zoom;

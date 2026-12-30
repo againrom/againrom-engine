@@ -45,7 +45,7 @@ func TestSelectedAreaScoreKeepsTheAttackTarget(t *testing.T) {
 			w := safeAreaWorld(t, far)
 			w.game = newGameProfile(ScriptROM2)
 			caster := &w.entities[0]
-			caster.AutoSpell, caster.HasAttackTarget, caster.AttackTarget = id, true, 2
+			caster.AutoSpells, caster.HasAttackTarget, caster.AttackTarget = AutoSpellsOf(id), true, 2
 			caster.ScanRange = 14
 			rule := w.spells[0]
 			rule.ID = id
@@ -173,7 +173,7 @@ func TestUnorderedWeaponAreaCastSparesItsSide(t *testing.T) {
 	w := safeAreaWorld(t, true)
 	w.entities[0].WeaponSpell = 2
 	w.entities[0].Reach = 6
-	w.entities[0].AutoSpell = 0
+	w.entities[0].AutoSpells = AutoSpells{}
 	w.entities[0].KnownSpells = 0
 	w.entities[0].Book.State = BookAbsent
 	w.entities[0].HasAttackTarget = true
@@ -272,7 +272,7 @@ func TestAreaSafetyUsesLandingShapes(t *testing.T) {
 func TestAreaSafetyCoversSupportWalk(t *testing.T) {
 	w := safeAreaWorld(t, false)
 	w.entities = w.entities[:1]
-	w.entities[0].AutoSpell = 0
+	w.entities[0].AutoSpells = AutoSpells{}
 	w.spells[1].Area = true
 	w.spells[1].Radius = 1
 	w.SetAutoCast(SelfSlot, AutoCastMinimum|AutoCastOwn)
@@ -287,7 +287,7 @@ func TestAreaSafetyControlsWeaponAttack(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			w := safeAreaWorld(t, false)
 			w.entities[0].WeaponSpell = 2
-			w.entities[0].AutoSpell = 0
+			w.entities[0].AutoSpells = AutoSpells{}
 			w.entities[0].Reach = 6
 			w.entities[0].HasAttackTarget = true
 			w.entities[0].AttackTarget = 2

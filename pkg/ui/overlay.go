@@ -373,10 +373,11 @@ type MapEntity struct {
 	SpellStateKnown bool
 	KnownSpells     uint32
 	CastCapable     bool
-	// AutoSpell is the spell the unit autocasts, 0 for none; Ctrl+A reads it.
-	AutoSpell uint32
-	Cell      image.Point
-	Art       *terrain.UnitClass
+	// AutoSpells are the spells the unit autocasts; the autocast gestures read
+	// them.
+	AutoSpells AutocastList
+	Cell       image.Point
+	Art        *terrain.UnitClass
 	// DrawCategory belongs to the original class and corpse stage, independent
 	// of a composed or substituted Art (ANIM-CATEGORY-084).
 	DrawCategory terrain.UnitCategory
@@ -756,12 +757,12 @@ func (v *Viewer) SetEntities(entities []MapEntity) {
 	}
 }
 
-// SetEntityAutocast records the autocast spell a queued change will give the
+// SetEntityAutocast records the autocast spells a queued change will give the
 // entity, so a second Ctrl+A before the next tick starts from the shown state.
-func (v *Viewer) SetEntityAutocast(entity, spell uint32) {
+func (v *Viewer) SetEntityAutocast(entity uint32, spells AutocastList) {
 	for i := range v.entities {
 		if v.entities[i].ID == entity {
-			v.entities[i].AutoSpell = spell
+			v.entities[i].AutoSpells = spells
 		}
 	}
 }

@@ -119,10 +119,10 @@ type KeptField struct {
 // no STORE, cull or LOAD rewrites; against the restarted sub-tick it keeps
 // the regeneration rate at 1 until the clock passes it by 80 (SAV-1355). An
 // actor built in the town starts with an unknown run end instead. Either
-// keeps the pack insert index, the automatic spell, the kill value, the
+// keeps the pack insert index, the automatic spells, the kill value, the
 // hand-over mark and the kinds he killed last.
 func startKept(e *sim.Entity, p PartyMember) {
-	e.AutoSpell = p.AutoSpell
+	e.AutoSpells = p.AutoSpells
 	if p.Carry == nil || p.Carry.LiveLoad == nil {
 		e.PackIndex = p.PackIndex
 	}

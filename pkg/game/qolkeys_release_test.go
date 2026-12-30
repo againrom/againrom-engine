@@ -219,8 +219,8 @@ func qolWitnessRun(t *testing.T, keys bool) *qolWitness {
 		t.Fatalf("the Fire Arrow staff back gives weapon spell %d, want %d", e.WeaponSpell, w.start.WeaponSpell)
 	}
 	wantAuto := wantAutocast(w)
-	if uint32(e.AutoSpell) != wantAuto {
-		t.Fatalf("autocast is %d after the toggle, want %d (it was %d)", e.AutoSpell, wantAuto, w.start.AutoSpell)
+	if uint32(e.AutoSpells.Only()) != wantAuto {
+		t.Fatalf("autocast is %d after the toggle, want %d (it was %d)", e.AutoSpells.Only(), wantAuto, w.start.AutoSpells.Only())
 	}
 	view := w.f.live.view.SaveApplication()
 	if view.Zoom != w.zoom || view.PeriodUS != w.period || view.Unpaced || view.PressedSpell != 0 {
@@ -232,7 +232,7 @@ func qolWitnessRun(t *testing.T, keys bool) *qolWitness {
 // wantAutocast is the spell the toggle leaves autocasting: Fire Arrow, or none
 // when the hero autocast it already.
 func wantAutocast(w *qolWitness) uint32 {
-	if uint32(w.start.AutoSpell) == w.spell {
+	if uint32(w.start.AutoSpells.Only()) == w.spell {
 		return 0
 	}
 	return w.spell
@@ -267,7 +267,7 @@ func TestReleaseQualityOfLifeKeysSaveOnlyOrdinaryOrders(t *testing.T) {
 		t.Fatal("control: the SAV written before the orders equals the one after them")
 	}
 	t.Logf("SAV %d bytes, World %#x at tick %d; autocast %d -> %d, weapon spell %d", len(keyedSAV), keyed.f.live.world.Hash(),
-		keyed.f.live.world.Tick(), keyed.start.AutoSpell, wantAutocast(keyed), keyed.start.WeaponSpell)
+		keyed.f.live.world.Tick(), keyed.start.AutoSpells.Only(), wantAutocast(keyed), keyed.start.WeaponSpell)
 
 	cold, coldApp := loadSAVWindow(t, store, name)
 	if cold.live.world.Hash() != keyed.f.live.world.Hash() {

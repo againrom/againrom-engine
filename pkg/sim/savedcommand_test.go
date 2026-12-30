@@ -126,11 +126,11 @@ func TestSavedCommandsForgetARemovedActor(t *testing.T) {
 func TestCommandRangeIsTheReachOrTheAutoSpells(t *testing.T) {
 	w := acsWorld(t, acEnemies(t), AutoCastMaximum|AutoCastOwn, acsMask(1, 23), 1, acsUnit(3, 2, 5, 100))
 	i := indexOfEntity(w.entities, 1)
-	w.entities[i].Reach, w.entities[i].AutoSpell = 1, 0
+	w.entities[i].Reach, w.entities[i].AutoSpells = 1, AutoSpells{}
 	if got, ok := w.CommandRange(1); !ok || got != 1 {
 		t.Fatalf("range %d %v, want the reach 1", got, ok)
 	}
-	w.entities[i].AutoSpell, w.entities[i].Mana = 1, 1000
+	w.entities[i].AutoSpells, w.entities[i].Mana = AutoSpellsOf(1), 1000
 	w.autoCastSetting[SelfSlot] = 0
 	if got, _ := w.CommandRange(1); got <= 1 {
 		t.Fatalf("range %d with a spell the mana covers", got)

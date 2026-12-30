@@ -30,9 +30,11 @@ func (s townSpells) forget(p *mapload.PartyMember) (lost uint32) {
 	if lost = p.KnownSpells & s.gone; lost != 0 {
 		p.Book, p.KnownSpells = p.Book.Forget(p.KnownSpells, lost)
 	}
-	if p.AutoSpell < sim.SpellIDLimit && s.gone&(1<<p.AutoSpell) != 0 {
-		lost |= 1 << p.AutoSpell
-		p.AutoSpell = 0
+	for _, id := range p.AutoSpells.IDs() {
+		if s.gone&(1<<id) != 0 {
+			lost |= 1 << id
+			p.AutoSpells = p.AutoSpells.Without(id)
+		}
 	}
 	return lost
 }

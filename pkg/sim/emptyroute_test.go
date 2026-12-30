@@ -10,7 +10,7 @@ func TestRePickUsesTheCurrentAttackRange(t *testing.T) {
 	// R2-ENGINE-1019: the range operand comes from the shared attack-range rule.
 	for _, second := range []bool{false, true} {
 		self := asFighter(asHero, SelfSlot, 30, 40)
-		self.MaxMana, self.Mana, self.AutoSpell, self.KnownSpells = 100, 100, 1, 1<<1
+		self.MaxMana, self.Mana, self.AutoSpells, self.KnownSpells = 100, 100, AutoSpellsOf(1), 1<<1
 		w := asWorld(t, second, self, asFoe(asFoeA, 33, 40))
 		w.spells = []SpellRule{wpnRule(6, 6, 5)}
 		if w.attackRange(0) < 3 {

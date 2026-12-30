@@ -9,7 +9,7 @@ func armedMageAttackWorld(t *testing.T, second bool, arrow SpellRule, size uint8
 	t.Helper()
 	c := wpnCaster(1, 15, 8, 0, 30, 2, 0) // no weapon spell: the armed attack spell is the cast
 	c.Reach, c.Speed, c.TokenSize = 1, 40, 1
-	c.Owner, c.AutoSpell = SelfSlot, arrow.ID
+	c.Owner, c.AutoSpells = SelfSlot, AutoSpellsOf(arrow.ID)
 	c.KnownSpells = 1 << arrow.ID
 	c.Mind, c.MaxMana, c.Mana = 30, 500, 500
 	c.ScanRange = 12

@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A mage can now cast several support spells by himself. Ctrl+right click in the book adds a support spell or takes it out; he casts them in the order you added them, shown as A1, A2, A3. An attack spell still stands alone.
 - [ROM2] The town shop opens with its first shelf listed again. It opened with six empty cells until a shelf was clicked.
 - [BASE] When a higher maximum leaves you short of health or mana in town, a potion can now fill the gap.
 - [BASE] A regeneration potion drunk in town now lasts its full time in the next mission, even after saving and loading.

@@ -226,8 +226,8 @@ func TestSecondCommandSavesTheSelectedBookSpell(t *testing.T) {
 	}))
 	w := f.live.world
 	mage := secondMageEntity(t, w, secondMageNecro)
-	if mage.AutoSpell != secondMageDrainLife {
-		t.Fatalf("records alone loaded spell %d, want Drain Life", mage.AutoSpell)
+	if mage.AutoSpells.Only() != secondMageDrainLife {
+		t.Fatalf("records alone loaded spell %d, want Drain Life", mage.AutoSpells.Only())
 	}
 	for _, spell := range []byte{0, secondMageDrainLife} {
 		sim.Step(w, []sim.Command{sim.Autocast(mage.ID, sim.SpellID(spell))})
@@ -237,7 +237,7 @@ func TestSecondCommandSavesTheSelectedBookSpell(t *testing.T) {
 			t.Fatalf("saved command holds spell %d, want %d", got, spell)
 		}
 		again, _ := loadSecondMissionFixture(t, c, raw)
-		if got := secondMageEntity(t, again.live.world, secondMageNecro).AutoSpell; got != uint16(spell) {
+		if got := secondMageEntity(t, again.live.world, secondMageNecro).AutoSpells.Only(); got != uint16(spell) {
 			t.Fatalf("cold load holds spell %d, want %d", got, spell)
 		}
 	}

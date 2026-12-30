@@ -74,7 +74,7 @@ func TestReleasePausedAutocastShowsAtOnceAndHoldsAfterResume(t *testing.T) {
 	f, a, mage, spell := pausedAutocastApp(t)
 	live := f.live
 	before, _ := live.entity(mage)
-	if before.AutoSpell != 0 || pausedAutocastFrame(t, a, spell) {
+	if !before.AutoSpells.Empty() || pausedAutocastFrame(t, a, spell) {
 		t.Fatal("fixture: the mage already autocasts")
 	}
 	hash := live.world.Hash()
@@ -106,7 +106,7 @@ func TestReleasePausedAutocastShowsAtOnceAndHoldsAfterResume(t *testing.T) {
 	if live.world.Hash() != hash || !live.stopped {
 		t.Fatal("the paused changes stepped or altered the World")
 	}
-	if now, _ := live.entity(mage); now.AutoSpell != 0 {
+	if now, _ := live.entity(mage); !now.AutoSpells.Empty() {
 		t.Fatal("the paused changes wrote the World before the next tick")
 	}
 	// A SAVE while paused carries the setting, and a LOAD shows it at once.
@@ -157,8 +157,8 @@ func pausedAutocastResume(t *testing.T, f *FrontEnd, a *ui.App, mage sim.EntityI
 		t.Fatal("the game did not resume")
 	}
 	after, _ := live.entity(mage)
-	if after.AutoSpell != uint16(spell) || !pausedAutocastFrame(t, a, spell) || len(live.pending) != 0 {
-		t.Fatalf("after resume the mage autocasts %d, want %d; queue %v", after.AutoSpell, spell, live.pending)
+	if after.AutoSpells.Only() != uint16(spell) || !pausedAutocastFrame(t, a, spell) || len(live.pending) != 0 {
+		t.Fatalf("after resume the mage autocasts %d, want %d; queue %v", after.AutoSpells.Only(), spell, live.pending)
 	}
 }
 
@@ -189,7 +189,7 @@ func pausedAutocastLoad(t *testing.T, raw []byte, mage sim.EntityID, spell uint3
 		live.fog.visible[i], live.fog.explored[i] = 1, 1
 	}
 	spellbookShow(t, app, live, mage)
-	if e, _ := live.entity(mage); e.AutoSpell != 0 {
+	if e, _ := live.entity(mage); !e.AutoSpells.Empty() {
 		t.Fatal("the LOAD wrote the pending setting into the World")
 	}
 	if !pausedAutocastFrame(t, app, spell) {
@@ -242,7 +242,7 @@ func TestReleaseSecondGamePausedAutocastShowsAtOnce(t *testing.T) {
 		}
 	}
 	after := releaseEntity(t, live, caster.ID)
-	if live.world.Tick() == 0 || after.AutoSpell != uint16(spell) || len(live.pending) != 0 {
-		t.Fatalf("after resume tick %d, autocast %d, want %d; queue %v", live.world.Tick(), after.AutoSpell, spell, live.pending)
+	if live.world.Tick() == 0 || after.AutoSpells.Only() != uint16(spell) || len(live.pending) != 0 {
+		t.Fatalf("after resume tick %d, autocast %d, want %d; queue %v", live.world.Tick(), after.AutoSpells.Only(), spell, live.pending)
 	}
 }

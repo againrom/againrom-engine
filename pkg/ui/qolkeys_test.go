@@ -33,14 +33,16 @@ func qolEntities(a1, a2, a3 uint32) []MapEntity {
 	known := uint32(1)<<1 | uint32(1)<<6
 	unit := func(id, owner, auto uint32) MapEntity {
 		return MapEntity{ID: id, Life: LifeAlive, Owner: owner, SpellStateKnown: true, KnownSpells: known,
-			CastCapable: true, AutoSpell: auto}
+			CastCapable: true, AutoSpells: AutocastList{uint8(auto)}}
 	}
 	return []MapEntity{unit(1, qolOwner, a1), unit(2, qolOwner, a2), unit(3, qolOwner, a3), unit(4, 9, 0)}
 }
 
-func qolAutocastSink(v *Viewer) *[][2]uint32 {
-	var sent [][2]uint32
-	v.SetAutocastSink(func(entity, spell uint32) { sent = append(sent, [2]uint32{entity, spell}) })
+func qolAutocastSink(v *Viewer) *[][3]uint32 {
+	var sent [][3]uint32
+	v.SetAutocastSink(func(entity, spell uint32, act AutocastAct) {
+		sent = append(sent, [3]uint32{entity, spell, uint32(act)})
+	})
 	return &sent
 }
 
@@ -54,15 +56,15 @@ func TestCtrlATogglesAutocastForTheWholeSelection(t *testing.T) {
 		auto       [3]uint32
 		sel        selection
 		spell      uint32
-		want       [][2]uint32
+		want       [][3]uint32
 		knowsOnly1 bool
 	}{
-		{"one off turns all on", [3]uint32{1, 0, 1}, selection{1, 2, 3}, 1, [][2]uint32{{1, 1}, {2, 1}, {3, 1}}, false},
-		{"another spell counts as off", [3]uint32{1, 1, 6}, selection{1, 2, 3}, 1, [][2]uint32{{1, 1}, {2, 1}, {3, 1}}, false},
-		{"all on turns all off", [3]uint32{1, 1, 1}, selection{1, 2, 3}, 1, [][2]uint32{{1, 0}, {2, 0}, {3, 0}}, false},
-		{"another player's unit is left alone", [3]uint32{0, 0, 0}, selection{1, 4}, 1, [][2]uint32{{1, 1}}, false},
-		{"a unit that does not know the spell is left alone", [3]uint32{0, 0, 0}, selection{1, 2}, 6, [][2]uint32{{1, 6}}, true},
-		{"no spell selected and all on turns all off", [3]uint32{1, 6, 1}, selection{1, 2, 3}, 0, [][2]uint32{{1, 0}, {2, 0}, {3, 0}}, false},
+		{"one off turns all on", [3]uint32{1, 0, 1}, selection{1, 2, 3}, 1, [][3]uint32{{1, 1}, {2, 1}, {3, 1}}, false},
+		{"another spell counts as off", [3]uint32{1, 1, 6}, selection{1, 2, 3}, 1, [][3]uint32{{1, 1}, {2, 1}, {3, 1}}, false},
+		{"all on turns all off", [3]uint32{1, 1, 1}, selection{1, 2, 3}, 1, [][3]uint32{{1, 0}, {2, 0}, {3, 0}}, false},
+		{"another player's unit is left alone", [3]uint32{0, 0, 0}, selection{1, 4}, 1, [][3]uint32{{1, 1}}, false},
+		{"a unit that does not know the spell is left alone", [3]uint32{0, 0, 0}, selection{1, 2}, 6, [][3]uint32{{1, 6}}, true},
+		{"no spell selected and all on turns all off", [3]uint32{1, 6, 1}, selection{1, 2, 3}, 0, [][3]uint32{{1, 0}, {2, 0}, {3, 0}}, false},
 		{"no spell selected and one off does nothing", [3]uint32{1, 0, 1}, selection{1, 2, 3}, 0, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,6 +93,60 @@ func TestCtrlATogglesAutocastForTheWholeSelection(t *testing.T) {
 			}
 		})
 	}
+
+	// Ctrl+right click: a support spell joins the units without it or leaves
+	// them all; an attacking one stands alone, as by the plain click.
+	const arrow, heal, shield = 1, 6, 18
+	const join, leave = uint32(AutocastJoin), uint32(AutocastLeave)
+	one, both := AutocastList{heal}, AutocastList{heal, shield}
+	fire, back := AutocastList{arrow}, AutocastList{shield, heal}
+	for _, tc := range []struct {
+		name  string
+		auto  [3]AutocastList // unit 3 without Shield in its book
+		cell  int
+		plain bool
+		want  [][3]uint32
+	}{
+		{"support joins", [3]AutocastList{{}, fire, {}}, 1, false, [][3]uint32{{1, heal, join}, {2, heal, join}, {3, heal, join}}},
+		{"support joins only where it lacks", [3]AutocastList{both, {shield}, one}, 1, false, [][3]uint32{{2, heal, join}}},
+		{"support leaves when all have it", [3]AutocastList{both, one, back}, 1, false, [][3]uint32{{1, heal, leave}, {2, heal, leave}, {3, heal, leave}}},
+		{"only those who know it count", [3]AutocastList{both, {shield}, {}}, 2, false, [][3]uint32{{1, shield, leave}, {2, shield, leave}}},
+		{"an attack replaces a series", [3]AutocastList{both, back, fire}, 0, false, [][3]uint32{{1, arrow}, {2, arrow}, {3, arrow}}},
+		{"an attack that stands is cleared", [3]AutocastList{fire, fire, fire}, 0, false, [][3]uint32{{1, 0}, {2, 0}, {3, 0}}},
+		{"a plain click leaves one of a series", [3]AutocastList{both, back, both}, 1, true, [][3]uint32{{1, heal}, {2, heal}, {3, heal}}},
+		{"a spell nobody casts by himself", [3]AutocastList{both, {}, {}}, 3, false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, v := qolApp(t)
+			book := []SpellEntry{{ID: arrow, Name: "Fire Arrow", AutocastAlone: true}, {ID: heal, Name: "Heal"},
+				{ID: shield, Name: "Shield"}, {ID: 26, Name: "Teleport", ManualOnly: true}}
+			v.SetSpellbook(1, book)
+			ents := qolEntities(0, 0, 0)
+			for i, auto := range tc.auto {
+				ents[i].AutoSpells = auto
+				ents[i].KnownSpells |= 1<<shield | 1<<26
+			}
+			ents[2].KnownSpells &^= 1 << shield
+			v.SetEntities(ents)
+			v.sel = selection{1, 2, 3}
+			sent := qolAutocastSink(v)
+			x, y := sbEntryPoint(t, v, book, tc.cell)
+			a.step(appInput{CursorX: x, CursorY: y, SecondaryPressed: true, Viewer: Input{Ctrl: !tc.plain}}, now)
+			if !slices.Equal(*sent, tc.want) {
+				t.Errorf("the click sent %v, want %v", *sent, tc.want)
+			}
+			if said := len(v.messages.lines) != 0; said != (tc.want == nil) {
+				t.Errorf("message lines %v", v.messages.lines)
+			}
+			// The left button with Ctrl sets nothing.
+			*sent = nil
+			a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true, Viewer: Input{Ctrl: true}}, now)
+			a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true, Viewer: Input{Ctrl: true}}, now)
+			if len(*sent) != 0 {
+				t.Errorf("Ctrl+left click sent %v", *sent)
+			}
+		})
+	}
 }
 
 // A dead unit in the selection takes no autocast; the control is the same
@@ -108,7 +164,7 @@ func TestCtrlALeavesADeadUnitAlone(t *testing.T) {
 		v.selectedSpell = 1
 		sent := qolAutocastSink(v)
 		a.step(appInput{Autocast: true, Viewer: Input{Ctrl: true}}, now)
-		want := [][2]uint32{{1, 1}, {2, 1}}
+		want := [][3]uint32{{1, 1}, {2, 1}}
 		if dead {
 			want = want[:1]
 		}
@@ -221,7 +277,8 @@ func TestHelpBodyListsTheAddedKeys(t *testing.T) {
 	}
 	got := f.helpBody("Line one\r\nLine two\r\n")
 	want := "Line one\r\nLine two\r\n\r\nAdditional keys:\r\nW - take the previous weapon back from the backpack\r\n" +
-		"Ctrl+A - autocast on or off for every selected caster\r\nHome - default zoom\r\nEnd - default game speed"
+		"Ctrl+A - autocast on or off for every selected caster\r\n" +
+		"Ctrl+right click in the book - add support to autocast or take it out; cast in the order you add it\r\nHome - default zoom\r\nEnd - default game speed"
 	if got != want {
 		t.Errorf("help body = %q, want %q", got, want)
 	}

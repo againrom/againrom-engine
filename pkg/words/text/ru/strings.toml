@@ -174,7 +174,7 @@
 "options.lighting" = "Динамическое освещение"
 "options.animation" = "Анимация объектов"
 "options.autocast" = "Автоподдержка"
-"options.autocast_hint" = "Какие заклинания лечения и поддержки маги читают сами; отмеченное в книге заклинание читается в любом случае."
+"options.autocast_hint" = "Какие заклинания лечения и поддержки маги читают сами;#отмеченные в книге заклинания читаются в любом случае."
 "options.autocast_hint_off" = "Выкл: никаких; настройка «Автолечение» действует и тогда."
 "options.autocast_off" = "Выкл"
 "options.autocast_minimum" = "Мин."
@@ -329,7 +329,7 @@
 "session.score.team" = "команда %d: %d"
 # The autocast gestures: no spell is selected; the spell waits for a cast by
 # hand.
-"autocast.choose" = "Автокастинг: сначала выберите заклинание в книге или щелкните по нему правой кнопкой."
+"autocast.choose" = "Автокастинг: выберите заклинание в книге или щелкните правой. Ctrl+правая добавляет поддержку."
 "autocast.manual" = "Это заклинание читается только вручную."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
@@ -578,6 +578,7 @@
 "help.keys" = "Дополнительные клавиши:"
 "help.swap" = "W - взять прежнее оружие из рюкзака"
 "help.autocast" = "Ctrl+A - автоприменение у всех выбранных магов вкл/выкл"
+"help.autocastseries" = "Ctrl+правая кнопка в книге - добавить поддержку в автоприменение или убрать; читается в порядке добавления"
 "help.zoom" = "Home - масштаб по умолчанию"
 "help.speed" = "End - скорость игры по умолчанию"
 # Строка, которую пишет щелчок колеса, изменивший масштаб карты.

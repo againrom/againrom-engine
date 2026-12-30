@@ -332,11 +332,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// reset the wait, so a spell put on repeat casts on the next
 			// tick the caster can afford it rather than after a period
 			// nobody asked for.
-			if c.X <= 0 || c.X > 0xffff {
-				w.entities[i].AutoSpell = 0
-			} else {
-				w.entities[i].AutoSpell = uint16(c.X)
-			}
+			w.entities[i].AutoSpells = w.AutoSpellsAfter(w.entities[i], c)
 		case KindCast, KindCastAt:
 			if w.orderManualCast(i, c) {
 				w.leaveSupport(i)

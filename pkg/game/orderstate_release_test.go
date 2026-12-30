@@ -8,6 +8,7 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 type orderTick struct {
@@ -62,7 +63,7 @@ func orderTraceFault(trace []orderTick) (string, bool) {
 func TestReleaseArmedMageCastsOnlyAfterItsWalk(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, mage, foe := spellClickFixture(t)
-	f.live.setAutocast(uint32(mage.ID), 1)
+	f.live.setAutocast(uint32(mage.ID), 1, ui.AutocastOnly)
 	f.live.enqueue(uint32(mage.ID), 16, 40)
 	trace := orderTrace(t, f, mage.ID, foe.ID, 160)
 	fault, cast := orderTraceFault(trace)
@@ -111,7 +112,7 @@ func TestReleaseOrderStateSurvivesSAVE(t *testing.T) {
 			f.live.tick()
 		}},
 		{"automatic cast waits for the step", "orderstateautostep", func(t *testing.T, f *FrontEnd, mage, foe sim.Entity) {
-			f.live.setAutocast(uint32(mage.ID), 1)
+			f.live.setAutocast(uint32(mage.ID), 1, ui.AutocastOnly)
 			f.live.enqueue(uint32(mage.ID), 16, 40)
 			for k := 0; k < 40; k++ {
 				f.live.tick()

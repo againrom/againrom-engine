@@ -22,7 +22,7 @@ func owWorld(t *testing.T, foes ...[2]int32) *World {
 	mage.MaxMana, mage.Mana, mage.AttackCharge, mage.AttackRelax = 5000, 5000, 8, 12
 	// Reach 2: a player's mage of shorter reach engages nothing on its own
 	// and stops on a Swarm while a hostile is seen (AI-GUARD-007, AI-886).
-	mage.ScanRange, mage.AutoSpell, mage.Reach = engSight, 1, 2
+	mage.ScanRange, mage.AutoSpells, mage.Reach = engSight, AutoSpellsOf(1), 2
 	ents := []Entity{fighter, archer, mage}
 	for k, at := range foes {
 		ents = append(ents, engFighter(EntityID(10+k), 2, at[0], at[1]))

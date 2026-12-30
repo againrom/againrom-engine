@@ -84,10 +84,10 @@ func TestTheBookOfferedForAUnitIsItsMaskIntersectedWithTheTableInTableOrder(t *t
 		e := sim.Entity{KnownSpells: 266306}
 		got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, w, nil, originalBookIDs)
 		want := []ui.SpellEntry{
-			{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, Info: []string{"Fire Arrow", "Mana cost: 0"}},
-			{ID: 12, Name: "Ice Bolt", PointTarget: true, Info: []string{"Ice Bolt", "Mana cost: 0"}},
-			{ID: 6, Name: "Heal", BookUnitTarget: true, Info: []string{"Heal", "Mana cost: 0"}},
-			{ID: 18, Name: "Cure", BookUnitTarget: true, Info: []string{"Cure", "Mana cost: 0"}},
+			{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, AutocastAlone: true, Info: []string{"Fire Arrow", "Mana cost: 0"}},
+			{ID: 12, Name: "Ice Bolt", PointTarget: true, AutocastAlone: true, Info: []string{"Ice Bolt", "Mana cost: 0"}},
+			{ID: 6, Name: "Heal", BookUnitTarget: true, AutocastAlone: true, Info: []string{"Heal", "Mana cost: 0"}},
+			{ID: 18, Name: "Cure", BookUnitTarget: true, AutocastAlone: true, Info: []string{"Cure", "Mana cost: 0"}},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("book = %+v, want %+v", got, want)
@@ -98,7 +98,7 @@ func TestTheBookOfferedForAUnitIsItsMaskIntersectedWithTheTableInTableOrder(t *t
 		// Bit 1 (spell 1, in the table) and bit 2 (spell 2, not in the table).
 		e := sim.Entity{KnownSpells: (1 << 1) | (1 << 2)}
 		got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, w, nil, originalBookIDs)
-		want := []ui.SpellEntry{{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true,
+		want := []ui.SpellEntry{{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, AutocastAlone: true,
 			Info: []string{"Fire Arrow", "Mana cost: 0"}}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("book = %+v, want %+v — spell 2 names no row of the table", got, want)
@@ -125,18 +125,19 @@ func TestTheAutocastSeamAppendsOneCommandToTheQueueTheOrdersUse(t *testing.T) {
 		castRun: make(map[sim.EntityID]castRun), commanded: make(map[sim.EntityID]bool)}
 
 	before := w.Hash()
-	mw.setAutocast(1, 6)
-	mw.setAutocast(1, 0)
+	mw.setAutocast(1, 6, ui.AutocastOnly)
+	mw.setAutocast(1, 5, ui.AutocastJoin)
+	mw.setAutocast(1, 6, ui.AutocastLeave)
+	mw.setAutocast(1, 0, ui.AutocastOnly)
 
 	want := []sim.Command{
-		{Kind: sim.KindAutocast, Entity: 1, X: 6},
-		{Kind: sim.KindAutocast, Entity: 1, X: 0},
+		sim.Autocast(1, 6), sim.AutocastJoin(1, 5), sim.AutocastLeave(1, 6), sim.Autocast(1, 0),
 	}
 	if !reflect.DeepEqual(mw.pending, want) {
 		t.Errorf("the queue holds\n %+v\nwant\n %+v", mw.pending, want)
 	}
 	if got := w.Hash(); got != before {
-		t.Errorf("the world hashes %#016x after two toggles and %#016x before them", got, before)
+		t.Errorf("the world hashes %#016x after four toggles and %#016x before them", got, before)
 	}
 	// AND IT MARKS NOTHING COMMANDED. It did, and mw.commanded is permanent:
 	// commands() drops the scripted command track for every entity in it, so
@@ -155,11 +156,11 @@ func TestTheBookCarriesTheAutocastFlagAndTheSpellsOwnLines(t *testing.T) {
 	}
 	names := map[uint16]string{1: "Fire Arrow", 6: "Heal"}
 	// Mind 30 and school skill 0 put the record at power 0 (TEXT-097).
-	e := sim.Entity{KnownSpells: (1 << 1) | (1 << 6), AutoSpell: 6, Mind: 30}
+	e := sim.Entity{KnownSpells: (1 << 1) | (1 << 6), AutoSpells: sim.AutoSpellsOf(6), Mind: 30}
 
 	got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, testSpellPopupWords(), nil, originalBookIDs)
 	want := []ui.SpellEntry{
-		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true,
+		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, AutocastAlone: true,
 			Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
 		// Heal carries damage columns, and the record fills its damage bytes
 		// from them whatever the effect arm (TEXT-096).
@@ -344,8 +345,8 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 		{ID: 1, ManaCost: 3, MaxRange: 7, DamageMin: 4, DamageMax: 8, TargetsUnit: true, Damaging: true},
 	}
 	names := map[uint16]string{26: "Teleport", 6: "Heal", 89: "Custom", 1: "Fire Arrow"}
-	primary := sim.Entity{KnownSpells: 1 << 1, AutoSpell: 26, Mind: 30}
-	knower := sim.Entity{KnownSpells: 1<<26 | 1<<6, AutoSpell: 6, Mind: 30, Book: sim.Spellbook{State: sim.BookPresent}}
+	primary := sim.Entity{KnownSpells: 1 << 1, AutoSpells: sim.AutoSpellsOf(26), Mind: 30}
+	knower := sim.Entity{KnownSpells: 1<<26 | 1<<6, AutoSpells: sim.AutoSpellsOf(6), Mind: 30, Book: sim.Spellbook{State: sim.BookPresent}}
 	knower.Book.Slots[25] = sim.BookSpell{Range: 13, ManaCost: 7}
 	knower.Book.Slots[5] = sim.BookSpell{Range: 8, ManaCost: 4}
 	later := knower
@@ -362,8 +363,8 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 		{ID: 26, Name: "Teleport", PointTarget: true, Autocast: true, Icon: pic, ManualOnly: true,
 			Info: []string{"Teleport", "Mana cost: 90", "Range: 13-90"}},
 		{ID: 6, Name: "Heal", Autocast: true, BookUnitTarget: true, SelfCastable: true, Icon: pic, Info: []string{"Heal", "Mana cost: 91", "Range: 8-91"}},
-		{ID: 89, Name: "Custom", Unavailable: true, Icon: pic, Info: []string{"Custom", "Mana cost: 2", "Range: 3"}},
-		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, Icon: pic, Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
+		{ID: 89, Name: "Custom", Unavailable: true, AutocastAlone: true, Icon: pic, Info: []string{"Custom", "Mana cost: 2", "Range: 3"}},
+		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, AutocastAlone: true, Icon: pic, Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
 	}
 	got, fixed := selectedSpellbook(testFirstGame, sim.Rules{}, selected, table, names, testSpellPopupWords(), icon, originalBookIDs)
 	if fixed || !reflect.DeepEqual(got, want) {
@@ -389,7 +390,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 	if fixed || !reflect.DeepEqual(got, want) {
 		t.Fatalf("primary book = %+v fixed=%v, want %+v custom", got, fixed, want)
 	}
-	selected[0].AutoSpell = 6
+	selected[0].AutoSpells = sim.AutoSpellsOf(6)
 	selected[1].Book.Slots[5] = sim.BookSpell{Range: 11, ManaCost: 5}
 	got, _ = selectedSpellbook(testFirstGame, sim.Rules{}, selected, table, names, testSpellPopupWords(), nil, originalBookIDs)
 	want[0] = ui.SpellEntry{ID: 26, Name: "Teleport", PointTarget: true, ManualOnly: true,
@@ -540,7 +541,10 @@ func TestThePopupStatesTheRecordAtTheCastPower(t *testing.T) {
 
 func TestAutocastShownAppliesTheQueueInOrderPerEntity(t *testing.T) {
 	mw := &mapWorld{}
-	if got := mw.autocastShown(1, 6); got != 6 {
+	shown := func(id sim.EntityID, cur uint16) uint16 {
+		return mw.autocastShown(sim.Entity{ID: id, AutoSpells: sim.AutoSpellsOf(cur)}).Only()
+	}
+	if got := shown(1, 6); got != 6 {
 		t.Fatalf("an empty queue shows %d, want the World's 6", got)
 	}
 	mw.pending = []sim.Command{
@@ -550,29 +554,46 @@ func TestAutocastShownAppliesTheQueueInOrderPerEntity(t *testing.T) {
 	for _, c := range []struct {
 		id   sim.EntityID
 		cur  uint16
-		want uint32
+		want uint16
 	}{{1, 6, 9}, {2, 0, 7}, {3, 4, 4}} {
-		if got := mw.autocastShown(c.id, c.cur); got != c.want {
+		if got := shown(c.id, c.cur); got != c.want {
 			t.Errorf("entity %d shows %d, want %d", c.id, got, c.want)
 		}
 	}
 	mw.pending = []sim.Command{sim.Autocast(1, 1), sim.Autocast(1, 0)}
-	if got := mw.autocastShown(1, 6); got != 0 {
+	if got := shown(1, 6); got != 0 {
 		t.Errorf("on then off shows %d, want 0", got)
 	}
 	a, b, _ := lockstepFixturePair(t)
-	a.setAutocast(1, 6)
-	for turn, want := range []uint32{6, 0, 0, 0} {
+	a.setAutocast(1, 6, ui.AutocastOnly)
+	for turn, want := range []uint16{6, 0, 0, 0} {
 		if turn == 1 {
-			a.setAutocast(1, 0)
+			a.setAutocast(1, 0, ui.AutocastOnly)
 		}
 		lockstepAdvancePair(t, a, b, 1)
 		e, _ := a.entity(1)
-		if got := a.autocastShown(1, e.AutoSpell); got != want || a.world.Hash() != b.world.Hash() {
+		if got := a.autocastShown(e).Only(); got != want || a.world.Hash() != b.world.Hash() {
 			t.Fatalf("turn %d: mark %d, want %d, hashes %x %x", turn, got, want, a.world.Hash(), b.world.Hash())
 		}
 	}
-	if e, _ := a.entity(1); e.AutoSpell != 0 || len(a.ordersNotCarried()) != 0 {
+	if e, _ := a.entity(1); !e.AutoSpells.Empty() || len(a.ordersNotCarried()) != 0 {
 		t.Fatal("second toggle did not settle")
+	}
+
+	// The chord's orders wait like the others and give host and guest one world.
+	for _, tc := range []struct {
+		act  ui.AutocastAct
+		want uint16
+	}{{ui.AutocastJoin, 6}, {ui.AutocastLeave, 0}} {
+		a.setAutocast(1, 6, tc.act)
+		for range 4 {
+			lockstepAdvancePair(t, a, b, 1)
+			if a.world.Hash() != b.world.Hash() {
+				t.Fatalf("host %x and guest %x after the chord", a.world.Hash(), b.world.Hash())
+			}
+		}
+		if e, _ := b.entity(1); e.AutoSpells != sim.AutoSpellsOf(tc.want) {
+			t.Fatalf("the guest holds %v, want %v", e.AutoSpells.IDs(), tc.want)
+		}
 	}
 }

@@ -38,7 +38,7 @@ func TestReleaseIdleMagesDoNotCastAtAnOffMapActor(t *testing.T) {
 		t.Fatal("the save does not hold the living off-map actor", e.ID, e.OffMap)
 	}
 	for _, id := range []sim.EntityID{offMapMageA, offMapMageB} {
-		if e, _ := w.Entity(id); e.AutoSpell == 0 || e.HasAttackTarget {
+		if e, _ := w.Entity(id); e.AutoSpells.Empty() || e.HasAttackTarget {
 			t.Fatal("the mage is not idle with an autocast spell", id)
 		}
 	}

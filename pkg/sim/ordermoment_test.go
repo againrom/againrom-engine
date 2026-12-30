@@ -62,7 +62,7 @@ func (c *osCastWatch) observe(t *testing.T, w *World, tick int, events []CastEve
 // range, casts nothing on the way. After it arrives it casts standing.
 func TestAnArmedMageCastsOnlyAfterItsWalkEnds(t *testing.T) {
 	w := osWorld(t, [2]int32{10, 6}, [2]int32{16, 6})
-	w.entities[0].AutoSpell = 1
+	w.entities[0].AutoSpells = AutoSpellsOf(1)
 	to := CellPoint{X: 20, Y: 4}
 	watch := &osCastWatch{id: osMage}
 	cmds := []Command{MoveTo(osMage, to)}
@@ -94,7 +94,7 @@ func TestAnArmedMageCastsOnlyAfterItsWalkEnds(t *testing.T) {
 func TestTheAutomaticCastIsThePlayersCastAtTheSameMoment(t *testing.T) {
 	auto, hand := osWorld(t, [2]int32{8, 6}), osWorld(t, [2]int32{8, 6})
 	Step(auto, nil) // the step in which the hand's cast is installed (AI-489)
-	auto.entities[0].AutoSpell = 1
+	auto.entities[0].AutoSpells = AutoSpellsOf(1)
 	type frame struct {
 		casts             []bookCast
 		x, y              int32
