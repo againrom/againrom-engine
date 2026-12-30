@@ -161,6 +161,7 @@ func (s *mapSession) writeLeaver(mw *mapWorld) {
 				if n.departed == nil {
 					n.departed = make(map[uint64]sessionCarry)
 				}
+				c.doc = n.entrant.Character
 				n.departed[id] = c
 			}
 			return

@@ -64,6 +64,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In Russian deathmatch and team games, Bless now uses the damage factor for the power of the flying spell, even when a mod changes only some powers.
 - [Starter] The modules page shows eight rows at a time. Click a title to read the full description and any reason for refusal, or use the checkbox to turn the module on or off.
 - [Starter] The mission list now shows only the map that will start and hides missions switched off by a later module.
+- [BASE] When you rejoin a running map, your hero keeps the gold, items and experience earned with another host.
 
 ### For map makers and modders
 

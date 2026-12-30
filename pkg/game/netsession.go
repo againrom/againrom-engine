@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
@@ -52,6 +53,7 @@ type netSeat struct {
 	file      sessionFile
 	source    string
 	host      bool
+	hostID    uint64
 	gen       uint32
 	peerName  string
 	finishMap func(*Mission) string
@@ -252,6 +254,7 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string, er
 	g.self.Gen = g.gen
 	g.currentMap = n.source
 	if n.host {
+		g.self.Identity = n.hostID
 		g.setMap(n.source)
 		g.rules = n.rules
 		if mw.lockstep != nil && mw.lockstep.timeOver {
@@ -330,9 +333,9 @@ type netDial struct {
 	err error
 }
 
-// netIdentity binds the two words of a guest to his file across character writes.
-// Both forms share the same stem. Another file gets new words.
-func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
+// netIdentity binds the guest and the host of his last write to the character file.
+// Both forms share the same stem. A zero host means unknown.
+func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id, host uint64) (uint64, uint64) {
 	options := f.Options
 	stem := strings.TrimSuffix(file.name, filepath.Ext(file.name))
 	key := fmt.Sprintf("NetCharacter.%x", sha256.Sum256([]byte(file.row.dir+"/"+stem)))
@@ -342,22 +345,26 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
 		if value == "" && options.Path != "" {
 			value, _ = options.readText(key)
 		}
-		word, held, _ := strings.Cut(value, " ")
+		word, rest, _ := strings.Cut(value, " ")
+		held, last, _ := strings.Cut(rest, " ")
 		if known, err := strconv.ParseUint(word, 16, 64); err == nil && known != 0 && held == sum {
-			return known
+			if origin, err := strconv.ParseUint(last, 16, 64); err == nil {
+				return known, origin
+			}
+			return known, 0
 		}
 		// Two guests may play with one fixed seed, so it gives no identity.
 		fresh := sha256.Sum256(fmt.Appendf(nil, "%d %s %s", clockSessionSeed(), key, sum))
 		id = max(1, binary.BigEndian.Uint64(fresh[:]))
 	}
-	value := fmt.Sprintf("%x %s", id, sum)
+	value := fmt.Sprintf("%x %s %x", id, sum, host)
 	if file.identities != nil {
 		file.identities[key] = value
 	}
 	if options.Path != "" {
 		_ = options.setText(key, value)
 	}
-	return id
+	return id, host
 }
 
 const netProtocol = "/6"
@@ -380,7 +387,7 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 	self := SessionStart{Game: f.Base().Profile.ID, Build: f.runtime.build + netProtocol, Mods: f.modDigest(), Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
 		Options: opts, Launch: f.runtime.launchOptions()}
 	if !host {
-		self.Identity = f.netIdentity(file, c.doc, 0)
+		self.Identity, self.LastHost = f.netIdentity(file, c.doc, 0, 0)
 	}
 	return &netGame{f: f, file: file, self: self, host: host}, nil
 }
@@ -398,6 +405,7 @@ func (f *FrontEnd) hostGame(file sessionFile, source, address string) (ui.NetGam
 	if err != nil {
 		return nil, err
 	}
+	g.self.Identity = max(1, clockSessionSeed())
 	if !g.setMap(source) {
 		g.refused = g.said
 		return g, nil
@@ -902,6 +910,7 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 			return nil, err
 		}
 	}
+	n.hostID = starts[0].Identity
 	s.rules, n.launch, n.mapTicks = starts[0].Rules, starts[0].Launch, starts[0].Rules.MapTicks
 	if g.host {
 		n.door, n.sent, n.entrant = g.netDoor, g.sent, g.peer
@@ -948,7 +957,8 @@ func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
 		if err := n.f.refuseLevel(n.f.levelBounds(c), n.level); err != nil {
 			return err
 		}
-		if kept, ok := n.departed[st.Identity]; ok {
+		otherHost := st.LastHost != 0 && st.LastHost != n.hostID
+		if kept, ok := n.departed[st.Identity]; ok && (!otherHost || bytes.Equal(kept.doc, st.Character)) {
 			n.parties[i], n.brought[i] = mapload.CloneParty(kept.party), kept.seatRecord
 			n.brought[i].asked, n.brought[i].options = c.asked, st.Options
 			return nil

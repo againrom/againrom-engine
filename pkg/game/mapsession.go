@@ -661,7 +661,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	s.unheld = s.file.row.graph && !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
 	s.character.doc = doc
 	if s.net != nil && !s.net.host && s.net.self.Identity != 0 {
-		f.netIdentity(s.file, doc, s.net.self.Identity)
+		f.netIdentity(s.file, doc, s.net.self.Identity, s.net.hostID)
 	}
 	if s.file.carried != nil {
 		c.doc, c.party = doc, mapload.CloneParty(party)

@@ -118,6 +118,7 @@ type SessionStart struct {
 	Name      string
 	Character []byte
 	Identity  uint64 `json:",omitempty"`
+	LastHost  uint64 `json:",omitempty"`
 	Map       string
 	// MapSum is mapFileSum of the host's map.
 	MapSum uint32 `json:",omitempty"`
