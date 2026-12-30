@@ -22,23 +22,28 @@
 # (exit 2), naming the file it looked for and AGAINROM_TEST_TIMINGS;it never
 # falls back to every test, which takes 7 to 9 minutes. A test left out runs
 # in the full set. After a change to pkg/game its test binary compiles for
-# about 40 s, the longest path, so the shards and the vet pass must end in the
-# 20 s left: the game budget stays small. A shard's -skip list names every
-# test it leaves out and a Windows command line holds about 32000 characters,
-# so a shard also closes where its left-out names reach
-# AGAINROM_FAST_SHARD_CHARS characters (default 20000); pkg/game runs in
-# about six shards.
+# about 40 s, the longest path, so the game budget stays small.
+#
+# pkg/game's tests are dealt by seconds into AGAINROM_FAST_GAME_SHARDS parts
+# (default 10): the longest first, each to the part with the least so far. A
+# timed test counts its recorded seconds; one the file does not name counts
+# AGAINROM_FAST_NEW seconds (default 1), so new tests spread over the parts; a
+# release test without AGAINROM_ASSETS counts next to nothing, as it skips. Each part
+# is a process that names its tests by -run. A Windows command line holds
+# about 32000 characters, so a part with more than AGAINROM_FAST_SHARD_CHARS
+# characters of names (default 20000) runs them in several processes, one after
+# another. Every test not left out is in one part and runs once.
 #
 # pkg/game, pkg/ui and the other packages each have their own `go test`, side
-# by side with gofmt and the scan; pkg/game's skip list alone fills most of a
-# Windows command line. pkg/game's test binary takes about 35 s to compile, the
-# longest path, so the other two run at a lower priority. pkg/game and pkg/ui
-# each compile first (-run '^$', -vet=off), then run go test's vet pass beside
-# the fast set in shards, AGAINROM_FAST_GAME_SHARDS and AGAINROM_FAST_UI_SHARDS
-# (default 3 each) runs split by the letter after "Test" into about equal timed
-# sums: pkg/ui's fast set takes about 50 s in one run. pkg/game's shards run
-# with -count=1, as storing a pkg/game result in the test cache costs about
-# 5 s. Other results come from the Go test cache where their inputs did not
+# by side with gofmt and the scan. pkg/game's test binary takes about 35 s to
+# compile, the longest path, so the other two run at a lower priority. pkg/game
+# builds its binary with `go test -c`, which runs go test's vet pass beside the
+# link. pkg/ui compiles first (-run '^$', -vet=off), then runs the vet pass
+# beside its fast set in AGAINROM_FAST_UI_SHARDS shards (default 3), split by
+# the letter after "Test" into about equal timed sums: its fast set takes about
+# 50 s in one run. pkg/game's parts run with -count=1, as storing a pkg/game
+# result in the test cache costs about 5 s. Other results come from the Go test
+# cache where their inputs did not
 # change; each checkout keeps its own results there (see timeout below). Each phase prints its seconds; the last line names a run over
 # AGAINROM_FAST_BOUND seconds (default 60).
 set -u
@@ -47,7 +52,8 @@ cd "$(dirname "$0")/.." || exit 2
 limit=${AGAINROM_FAST_LIMIT:-0.25}
 budget=${AGAINROM_FAST_BUDGET:-25}
 gamebudget=${AGAINROM_FAST_GAME_BUDGET:-12}
-shards=${AGAINROM_FAST_GAME_SHARDS:-3}
+shards=${AGAINROM_FAST_GAME_SHARDS:-10}
+newsecs=${AGAINROM_FAST_NEW:-1}
 uishards=${AGAINROM_FAST_UI_SHARDS:-3}
 bound=${AGAINROM_FAST_BOUND:-60}
 shardchars=${AGAINROM_FAST_SHARD_CHARS:-20000}
@@ -164,47 +170,90 @@ own() {
 	return "$code"
 }
 
-# ownbin <name> <skip> <ignored go test flags...> <package> runs the test binary
-# that shardrun built (-count=1, in the package's directory, as go test does).
-ownbin() {
-	local name=$1 pattern=$2 pkg start code
-	pkg=${!#}
-	start=$(now)
-	(cd "${pkg#"$module/"}" && "$bin" -test.timeout="$timeout" -test.count=1 ${pattern:+-test.skip="$pattern"})
-	code=$?
-	echo "check-fast: test binary $name $(secs "$start") s"
-	return "$code"
-}
-
 # shardrun <package> <name> <shards> [go test argument...] compiles one
-# package's test binary without go test's vet pass, then runs that vet pass
-# and the fast set's shards side by side, each shard with the arguments: vet
-# waits for the compile and the run waits for vet, so on the longest path they
-# would add their seconds. A shard is chosen by -skip alone: -run beside -skip,
-# two patterns, has the testing package compile the long skip pattern again
-# for every test.
+# package's tests without go test's vet pass, then runs that vet pass and the
+# fast set's shards side by side, each shard with the arguments: vet waits for
+# the compile and the run waits for vet, so on the longest path they would add
+# their seconds. A shard is chosen by -skip alone: -run beside -skip, two
+# patterns, has the testing package compile the long skip pattern again for
+# every test.
 shardrun() {
-	local pkg=$1 name=$2 n=$3 class pids= pid code=0 rest= run=own
+	local pkg=$1 name=$2 n=$3 class pids= pid code=0 rest=
 	shift 3
-	if [ -n "${direct:-}" ]; then
-		# The test binary is built once with -c and each shard runs it
-		# itself: a `go test` per shard spends about 3 s of its own, and
-		# at six shards side by side, 8 s, in loading and hashing packages.
-		bin=$bindir/${name//\//-}.test.exe
-		# go test -c runs the vet pass beside the link.
-		own "$name compile and vet" "" -c -o "$bin" "$pkg" || return 1
-		run=ownbin
-	else
-		own "$name compile" "" -vet=off -run '^$' "$pkg" || return 1
-		own "$name vet" "" -run '^$' "$pkg" &
-		pids=$!
-	fi
+	own "$name compile" "" -vet=off -run '^$' "$pkg" || return 1
+	own "$name vet" "" -run '^$' "$pkg" &
+	pids=$!
 	for class in $(classes "$pkg" "$n"); do
-		$run "$name Test[$class]" "$(skip "$pkg" "[^T].*|Test|Test[^$class].*" "^Test[$class]")" -vet=off "$@" "$pkg" &
+		own "$name Test[$class]" "$(skip "$pkg" "[^T].*|Test|Test[^$class].*" "^Test[$class]")" -vet=off "$@" "$pkg" &
 		pids="$pids $!"
 		rest="Test[A-${class#*-}].*"
 	done
-	$run "$name${rest:+ rest}" "$(skip "$pkg" "$rest" "" "${rest:+^${rest%.\*}}")" -vet=off "$@" "$pkg" || code=1
+	own "$name${rest:+ rest}" "$(skip "$pkg" "$rest" "" "${rest:+^${rest%.\*}}")" -vet=off "$@" "$pkg" || code=1
+	for pid in $pids; do
+		wait "$pid" || code=1
+	done
+	return "$code"
+}
+
+# gamepart <file> runs the tests named in one part, one process for each line.
+gamepart() {
+	local start code=0 line
+	start=$(now)
+	while IFS= read -r line; do
+		(cd pkg/game && "$bindir/game.test.exe" -test.timeout="$timeout" -test.count=1 -test.run="^($line)\$") || code=1
+	done < "$1"
+	echo "check-fast: test binary pkg/game ${1##*/} $(secs "$start") s"
+	return "$code"
+}
+
+# gamerun builds pkg/game's test binary, lists its tests, drops the left ones
+# and deals the rest into parts by seconds (the header states the rule). A part's
+# names keep the order of the list. Every listed test that is not left out is
+# in one part and in one only; the count is checked before anything runs.
+gamerun() {
+	local pids= pid code=0 part want got
+	own "pkg/game compile and vet" "" -c -o "$bindir/game.test.exe" "$game" || return 1
+	(cd pkg/game && "$bindir/game.test.exe" -test.list .) > "$bindir/listed" || return 1
+	# weight, place in the list, name
+	{ printf '%s\n' "$sel"; echo "=="; tr -d '\r' < "$bindir/listed"; } | awk -F '\t' \
+		-v game="$game" -v new="$newsecs" -v assets="${AGAINROM_ASSETS:-}" '
+		$0 == "==" { list = 1; next }
+		!list { if ($1 == game) { if ($3 == "fast") time[$2] = $4; else out[$2] = 1 }; next }
+		$0 !~ /^(Test|Example|Fuzz)/ || ($0 in out) { next }
+		{
+			w = ($0 in time) ? time[$0] : ($0 ~ /^TestRelease/ && assets == "") ? 0 : new
+			if (w < 0.001) w = 0.001 # so the many tiny ones spread too
+			printf "%.3f\t%d\t%s\n", w, ++at, $0
+		}' > "$bindir/run"
+	want=$(wc -l < "$bindir/run")
+	if [ "$want" -eq 0 ]; then
+		echo "check-fast: pkg/game lists no test to run"
+		return 1
+	fi
+	LC_ALL=C sort -t "$(printf '\t')" -k1,1nr -k2,2n "$bindir/run" | awk -F '\t' -v n="$shards" '
+		{
+			best = 1
+			for (i = 2; i <= n; i++) if (load[i] < load[best] || (load[i] == load[best] && count[i] < count[best])) best = i
+			load[best] += $1; count[best]++
+			print best "\t" $2 "\t" $3
+		}' | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n | awk -F '\t' -v dir="$bindir" -v maxc="$shardchars" '
+		function flush() { if (line != "") print line > file; line = "" }
+		$1 != part { flush(); if (file != "") close(file); part = $1; file = sprintf("%s/part-%02d", dir, part) }
+		{
+			if (line != "" && length(line) + length($3) + 1 > maxc) flush()
+			line = line == "" ? $3 : line "|" $3
+		}
+		END { flush() }'
+	got=$(cat "$bindir"/part-* | tr '|' '\n' | sort -u | wc -l)
+	if [ "$got" -ne "$want" ]; then
+		echo "check-fast: pkg/game parts hold $got tests of $want"
+		return 1
+	fi
+	echo "check-fast: pkg/game runs $want tests in $(ls "$bindir"/part-* | wc -l) parts"
+	for part in "$bindir"/part-*; do
+		gamepart "$part" &
+		pids="$pids $!"
+	done
 	for pid in $pids; do
 		wait "$pid" || code=1
 	done
@@ -214,7 +263,7 @@ shardrun() {
 bindir=$(mktemp -d) || exit 2
 trap 'rm -rf "$bindir"' EXIT
 phase=$(now)
-direct=1 shardrun "$game" pkg/game "$shards" -count=1 &
+gamerun &
 gamepid=$!
 low=1 shardrun "$ui" pkg/ui "$uishards" &
 uipid=$!
