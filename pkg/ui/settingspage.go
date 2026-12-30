@@ -140,12 +140,13 @@ type settingsControl struct {
 	tabs                         tabStrip
 	drop                         *dropdown
 
-	push    *pushButton
-	kind    settingsKind
-	rect    image.Rectangle
-	label   string
-	hint    string
-	literal bool
+	push     *pushButton
+	kind     settingsKind
+	rect     image.Rectangle
+	label    string
+	hint     string
+	hintRect image.Rectangle
+	literal  bool
 	// gold draws a caption in the menu gold.
 	gold     bool
 	on       bool

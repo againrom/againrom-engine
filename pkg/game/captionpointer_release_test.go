@@ -18,9 +18,8 @@ func requirePointerCaptionAssets(t *testing.T) {
 }
 
 type pointerCaption struct {
-	at      image.Point
-	line    int
-	missing string
+	at   image.Point
+	line int
 }
 
 func checkPointerCaptions(t *testing.T, app *ui.App, screen string, table *TextTable, rows ...pointerCaption) {
@@ -43,19 +42,26 @@ func checkPointerCaptions(t *testing.T, app *ui.App, screen string, table *TextT
 			}
 		}
 		got := strings.Join(app.HeadlessTooltipLines(), "#")
-		if r.missing != "" {
-			if got != "" {
-				t.Errorf("%s at %v: got %q, check line %d and retire the exception (%s)", screen, r.at, got, r.line, r.missing)
-			}
-			continue
-		}
 		if r.line < 0 && got != "" {
-			t.Errorf("%s at %v shows %q, keep this button silent", screen, r.at, got)
+			t.Errorf("%s at %v shows %q, keep this area silent", screen, r.at, got)
 			continue
 		}
 		if got != want {
 			t.Errorf("%s at %v shows %q, restore line %d %q", screen, r.at, got, r.line, want)
 		}
+	}
+}
+
+func gameOptionPointerCaptions() []pointerCaption {
+	return []pointerCaption{
+		{image.Pt(150, 88), 51},
+		{image.Pt(110, 116), 54},
+		{image.Pt(110, 140), 52},
+		{image.Pt(330, 60), 56},
+		{image.Pt(330, 168), 164},
+		{image.Pt(120, 284), 59},
+		{image.Pt(120, 256), -1},
+		{image.Pt(330, 284), 64},
 	}
 }
 
@@ -71,26 +77,26 @@ func TestReleasePointerCaptions(t *testing.T) {
 		app, s := exteriorApp(t, f)
 		main := LoadTextTable(f.Archives.Containers, MainTextPath, f.textCode())
 		checkPointerCaptions(t, app, "square", main,
-			pointerCaption{squareMaskPoint(t, f, 128), 236, ""},
-			pointerCaption{squareMaskPoint(t, f, 144), 233, ""},
-			pointerCaption{squareMaskPoint(t, f, 160), 237, ""},
-			pointerCaption{squareMaskPoint(t, f, 176), 235, ""},
-			pointerCaption{squareMaskPoint(t, f, 192), 234, ""})
+			pointerCaption{squareMaskPoint(t, f, 128), 236},
+			pointerCaption{squareMaskPoint(t, f, 144), 233},
+			pointerCaption{squareMaskPoint(t, f, 160), 237},
+			pointerCaption{squareMaskPoint(t, f, 176), 235},
+			pointerCaption{squareMaskPoint(t, f, 192), 234})
 		enterTownRoom(t, app, s, "TAVERN", roomTavern)
 		s.CloseTip()
-		checkPointerCaptions(t, app, "tavern", main, pointerCaption{image.Pt(490, 457), 52, ""}, pointerCaption{image.Pt(612, 457), 53, ""})
+		checkPointerCaptions(t, app, "tavern", main, pointerCaption{image.Pt(490, 457), 52}, pointerCaption{image.Pt(612, 457), 53})
 		roomTipLeave(t, app, s)
 		enterTownRoom(t, app, s, "SCHOOL", roomSchool)
 		s.CloseTip()
-		checkPointerCaptions(t, app, "school", main, pointerCaption{image.Pt(490, 457), 52, ""}, pointerCaption{image.Pt(612, 457), 53, ""},
-			pointerCaption{image.Pt(240, 212), 171, ""}, pointerCaption{image.Pt(240, 234), 172, ""},
-			pointerCaption{image.Pt(554, 94), -1, ""}, pointerCaption{image.Pt(554, 140), -1, ""})
+		checkPointerCaptions(t, app, "school", main, pointerCaption{image.Pt(490, 457), 52}, pointerCaption{image.Pt(612, 457), 53},
+			pointerCaption{image.Pt(240, 212), 171}, pointerCaption{image.Pt(240, 234), 172},
+			pointerCaption{image.Pt(554, 94), -1}, pointerCaption{image.Pt(554, 140), -1})
 		roomTipLeave(t, app, s)
 		enterTownRoom(t, app, s, "SHOP", roomShop)
 		s.CloseTip()
 		checkPointerCaptions(t, app, "shop", main,
-			pointerCaption{image.Pt(315, 180), 61, ""}, pointerCaption{image.Pt(410, 190), 62, ""},
-			pointerCaption{image.Pt(220, 190), 63, ""}, pointerCaption{image.Pt(350, 60), 64, ""}, pointerCaption{image.Pt(280, 90), 65, ""})
+			pointerCaption{image.Pt(315, 180), 61}, pointerCaption{image.Pt(410, 190), 62},
+			pointerCaption{image.Pt(220, 190), 63}, pointerCaption{image.Pt(350, 60), 64}, pointerCaption{image.Pt(280, 90), 65})
 		roomTipLeave(t, app, s)
 		if err := app.HeadlessActivate("GATES"); err != nil || !s.AtWorldMap() {
 			t.Fatalf("open the world map through the gate: %v", err)
@@ -115,7 +121,7 @@ func TestReleasePointerCaptions(t *testing.T) {
 					continue
 				}
 			}
-			places = append(places, pointerCaption{o.Region.Min.Add(o.Region.Size().Div(2)), i, ""})
+			places = append(places, pointerCaption{o.Region.Min.Add(o.Region.Size().Div(2)), i})
 			if len(places) == 2 {
 				break
 			}
@@ -138,21 +144,30 @@ func TestReleasePointerCaptions(t *testing.T) {
 			t.Fatal(err)
 		}
 		patch := LoadTextTable(archive, patchTextPath, f.textCode())
-		checkPointerCaptions(t, app, "graphics options", patch, pointerCaption{image.Pt(110, 164), 52, ""}, pointerCaption{image.Pt(110, 188), 53, ""}, pointerCaption{image.Pt(110, 212), 54, ""})
+		checkPointerCaptions(t, app, "graphics options", patch, pointerCaption{image.Pt(110, 164), 52}, pointerCaption{image.Pt(110, 188), 53}, pointerCaption{image.Pt(110, 212), 54})
 		dialogs := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		checkPointerCaptions(t, app, "game options", dialogs,
-			pointerCaption{image.Pt(150, 88), 51, "speed slider has no hint"},
-			pointerCaption{image.Pt(110, 116), 54, "day and night has only a label"},
-			pointerCaption{image.Pt(110, 140), 52, "smoothing omits its dialog hint"},
-			pointerCaption{image.Pt(330, 60), 56, "show health has only a label"},
-			pointerCaption{image.Pt(330, 168), 164, "autohealing omits the group hint"},
-			pointerCaption{image.Pt(120, 284), 59, "formation omits the group hint"},
-			pointerCaption{image.Pt(330, 284), 64, "retreat omits the group hint"})
+		checkPointerCaptions(t, app, "game options", dialogs, gameOptionPointerCaptions()...)
 	})
 }
 
 func TestReleaseSecondPointerCaptions(t *testing.T) {
 	requirePointerCaptionAssets(t)
+	t.Run("ROM2 options", func(t *testing.T) {
+		app := autoCastLevelMission(t, secondGameFront(t))
+		app.Layout(640, 480)
+		openMissionGameMenu(t, app)
+		if err := app.HeadlessGameMenuAction("game-options"); err != nil {
+			t.Fatal(err)
+		}
+		rows := gameOptionPointerCaptions()
+		for i := range rows {
+			rows[i].line = -1
+		}
+		checkPointerCaptions(t, app, "game options", nil, rows...)
+		if got := app.GameOptionWords().Hints[ui.GameOptionAutoHealing]; got != "" {
+			t.Errorf("absent AutoHealing group has hint %q", got)
+		}
+	})
 	f, app, s, _ := secondTownOne(t)
 	s.CloseTip()
 	// The first pointer event only sets the starting position.
@@ -164,18 +179,18 @@ func TestReleaseSecondPointerCaptions(t *testing.T) {
 	}
 	main := LoadTextTable(f.Archives.Containers, MainTextPath, f.textCode())
 	checkPointerCaptions(t, app, "square", main,
-		pointerCaption{image.Pt(150, 370), 236, ""}, pointerCaption{image.Pt(280, 300), 233, ""},
-		pointerCaption{image.Pt(205, 170), 237, ""}, pointerCaption{image.Pt(375, 330), 235, ""}, pointerCaption{image.Pt(505, 340), 234, ""})
+		pointerCaption{image.Pt(150, 370), 236}, pointerCaption{image.Pt(280, 300), 233},
+		pointerCaption{image.Pt(205, 170), 237}, pointerCaption{image.Pt(375, 330), 235}, pointerCaption{image.Pt(505, 340), 234})
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
 		t.Fatal(err)
 	}
 	s.CloseTip()
-	checkPointerCaptions(t, app, "inn", main, pointerCaption{image.Pt(554, 90), -1, ""})
+	checkPointerCaptions(t, app, "inn", main, pointerCaption{image.Pt(554, 90), -1})
 	shopTap(t, app, image.Pt(622, 253), "press", "release")
-	checkPointerCaptions(t, app, "inn hero", main, pointerCaption{image.Pt(520, 286), 155, ""}, pointerCaption{image.Pt(520, 296), 156, ""})
+	checkPointerCaptions(t, app, "inn hero", main, pointerCaption{image.Pt(520, 286), 155}, pointerCaption{image.Pt(520, 296), 156})
 	if err := app.HeadlessActivate("EXIT"); err != nil {
 		t.Fatal(err)
 	}
 	secondShopEnter(t, f, app, s)
-	checkPointerCaptions(t, app, "pack", main, pointerCaption{image.Pt(240, 393), 58, ""}, pointerCaption{image.Pt(16, 410), 54, ""}, pointerCaption{image.Pt(450, 410), 55, ""})
+	checkPointerCaptions(t, app, "pack", main, pointerCaption{image.Pt(240, 393), 58}, pointerCaption{image.Pt(16, 410), 54}, pointerCaption{image.Pt(450, 410), 55})
 }

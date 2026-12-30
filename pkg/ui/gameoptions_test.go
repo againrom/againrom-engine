@@ -407,6 +407,31 @@ func gameOptionChoiceRect(action gameMenuAction, choice int) image.Rectangle {
 	return choiceGroup{Rect: optionRadioRows(gameOptionRect(action))}.RowRect(choice)
 }
 
+func TestGameOptionHints(t *testing.T) {
+	var values GameOptionValues
+	var log []optionWrite
+	a := optionsApp(t, &values, &log, nil)
+	a.tooltip.baseFont = a.flow.menuFont
+	w := &a.flow.gameOptions.Words
+	w.SpeedHint = "speed"
+	w.Hints[GameOptionDayNight] = "day"
+	w.Hints[GameOptionFormation] = "formation"
+	for _, tc := range []struct {
+		at   image.Point
+		want string
+	}{
+		{gameOptionRect(gameMenuSpeedDown).Min, "speed"},
+		{gameOptionRect(gameMenuDayNight).Min, "day"},
+		{gameOptionChoiceRect(gameMenuFormation, 0).Min, "formation"},
+		{gameOptionChoiceRect(gameMenuFormation, 2).Min, "formation"},
+		{gameOptionRect(gameMenuFormation).Min, ""},
+	} {
+		if got := strings.Join(a.settingsTooltip(tc.at).lines, "#"); got != tc.want {
+			t.Errorf("hint at %v = %q, want %q", tc.at, got, tc.want)
+		}
+	}
+}
+
 func TestSettingsRowsCarryTheDraftAndUseThePageControls(t *testing.T) {
 	v := GameOptionValues{GameOptionHealth: 1, GameOptionFormation: 2}
 	var log []optionWrite

@@ -563,7 +563,11 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 		}
 		hints = append(hints, c.hint)
 		if c.hint != "" {
-			rows = append(rows, controlRow{id: i, rect: c.area(c.hit())})
+			rect := c.hintRect
+			if rect.Empty() {
+				rect = c.hit()
+			}
+			rows = append(rows, controlRow{id: i, rect: c.area(rect)})
 		}
 	}
 	r, ok := rows.under(p)

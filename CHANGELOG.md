@@ -80,6 +80,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A shot still flying when you save a mission keeps its owner after the load.
 - [ROM1] When the game sends your party straight to a mission, the world map no longer shows scrolls for other missions or the town.
 - [BASE] A companion placed by the map starts with its health and mana, even if you met him before or a mod changed him. The prisoner in mission 100 stays down until he is raised.
+- [ROM1] Game Options now shows hints for Game Speed, Day/Night, Smoothing, Show Health, AutoHealing, Formation and Retreat in the language of your installation.
 
 ### For map makers and modders
 

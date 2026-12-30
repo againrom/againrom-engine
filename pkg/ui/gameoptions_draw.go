@@ -68,6 +68,7 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 		s := hSlider{Rect: r, Pos: d.speed, Max: gameSpeedLevels}
 		c.adjust = func(delta int) { f.setDraftSpeed(d.speed + delta*s.step()); rebuild() }
 		if row.Action == gameMenuSpeedDown {
+			c.hint = w.SpeedHint
 			c.kind, c.label, c.disabled, c.slider = settingsSlider, "", false, s
 			c.set = func(pos int) int { f.setDraftSpeed(pos); rebuild(); return d.speed }
 		}
@@ -76,6 +77,7 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 		c.kind, c.label = settingsRadio, w.Labels[o]
 		c.group = choiceGroup{Kind: choiceRadio, Rect: optionRadioRows(r), Labels: w.Choices[o][:3],
 			Selected: f.optionValues()[o], Off: f.gameOptions.Radios[0], On: f.gameOptions.Radios[1]}
+		c.hintRect = c.group.Rect
 		c.set = func(n int) int { f.setDraftOption(o, n); rebuild(); return n }
 	case row.Action == gameMenuModScreen || isGameOptionButton(row.Action):
 		c.kind = settingsPush

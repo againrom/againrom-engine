@@ -94,6 +94,7 @@ type gameOptionCaptions struct {
 	label   string
 	choices []string
 	lines   []int
+	hint    int
 	patch   int
 }
 
@@ -125,7 +126,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		read:     func(mw *mapWorld) int { return boolOption(mw.view.TimeFlow()) },
 		apply:    func(mw *mapWorld, v int) { mw.view.SetTimeFlow(v != 0) },
 		leaf:     "/GameOptions/ShowTimeFlow",
-		captions: gameOptionCaptions{label: "Day/Night changes", lines: []int{54}}},
+		captions: gameOptionCaptions{label: "Day/Night changes", lines: []int{54}, hint: 54}},
 	ui.GameOptionHealth: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read: func(mw *mapWorld) int { return boolOption(mw.view.HealthBarsShown()) },
 		apply: func(mw *mapWorld, v int) {
@@ -134,7 +135,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 			}
 		},
 		leaf:     "/GameOptions/ShowHP",
-		captions: gameOptionCaptions{label: "Show Health", lines: []int{56}}},
+		captions: gameOptionCaptions{label: "Show Health", lines: []int{56}, hint: 56}},
 	ui.GameOptionDamage: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read: func(mw *mapWorld) int {
 			on, _ := mw.view.DamageNumerals()
@@ -165,7 +166,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		queue: queuedParameter(sim.PlayerParameterFormation),
 		leaf:  "/GameOptions/Formation",
 		captions: gameOptionCaptions{label: "Formation Mode", choices: []string{"Off", "Auto", "On"},
-			lines: []int{58, 60, 61, 62}}},
+			lines: []int{58, 60, 61, 62}, hint: 59}},
 	// The retreat label is the session's: the live map's Withdraw values
 	// stay the save's until an ordinary parameter-3 command runs.
 	ui.GameOptionRetreat: {initial: fixedValue(wimpyModeOff), adopt: adoptAny, recorded: true,
@@ -190,7 +191,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		},
 		queue: queuedParameter(sim.PlayerParameterRetreat),
 		captions: gameOptionCaptions{label: "Retreat Mode", choices: []string{"Never", "Low Health", "Medium Health"},
-			lines: []int{63, 65, 66, 67}}},
+			lines: []int{63, 65, 66, 67}, hint: 64}},
 	// Pathfinding is a display of the session: it is no part of the map's
 	// application record.
 	ui.GameOptionPathfinding: {initial: fixedValue(0), adopt: adoptAny,
@@ -201,7 +202,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		captions: gameOptionCaptions{label: "Show pathfinding"}},
 	ui.GameOptionSmoothing: {initial: fixedValue(1),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.Smoothing }},
-		captions: gameOptionCaptions{label: "Smoothing", lines: []int{52}}},
+		captions: gameOptionCaptions{label: "Smoothing", lines: []int{52}, hint: 52}},
 	ui.GameOptionShadows: {initial: fixedValue(1),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.HideShadows }, hides: true},
 		captions: gameOptionCaptions{patch: patchGraphicsRow}},
@@ -220,7 +221,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		open:  openAutoHealing,
 		queue: queuedParameter(sim.PlayerParameterAutoHealing),
 		captions: gameOptionCaptions{label: "AutoHealing", choices: []string{"No", "Standard", "Often"},
-			lines: []int{159, 160, 161, 162}}},
+			lines: []int{159, 160, 161, 162}, hint: 164}},
 	// Loot dots stay off until the player asks: the original's minimap marks
 	// no sack (MISSION-063, DIV-2954).
 	ui.GameOptionLootDots: {initial: fixedValue(0),
@@ -594,9 +595,16 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 	t := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
 	t.Overlay(map[int]*string{150: &w.Title, 156: &w.Tips, 0: &w.OK, 1: &w.Cancel, 50: &w.Speed})
 	files := filesOf(f.Archives.Game())
+	hints := files != nil && files.optionHints
+	if hints {
+		w.SpeedHint, _ = t.At(51)
+	}
 	patched := false
 	for o, r := range gameOptionRows {
 		c := r.captions
+		if hints && c.hint != 0 {
+			w.Hints[o], _ = t.At(c.hint)
+		}
 		for i, line := range c.lines {
 			s, ok := t.At(line)
 			switch {
@@ -621,7 +629,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 			if s, ok := table.At(r.captions.patch); ok {
 				w.Labels[o] = s
 				// The first game gives the box the same line as its hint (MENU-280).
-				if files != nil && files.optionHints {
+				if hints {
 					w.Hints[o] = s
 				}
 			}

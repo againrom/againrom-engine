@@ -151,8 +151,8 @@ type gameFiles struct {
 	// portrait, the command grid and the sheet show him under the opening
 	// dialogue, as its original draws them (R2-ASSET-148).
 	missionSelectedStarts []int
-	// optionHints gives a patched Game Options caption as its box's hint too
-	// (MENU-068); no box of the second game has a hint (R2-ENGINE-5730).
+	// optionHints loads Game Options hints for the speed slider,
+	// six check boxes and three radio groups in the first game (MENU-073, MENU-280).
 	optionHints bool
 	// fallenAirPassed is the game's ui.HoverProfile.FallenAirPassed.
 	fallenAirPassed bool
