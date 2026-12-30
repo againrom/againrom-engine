@@ -50,6 +50,7 @@ var savByteProducers = map[string]savByteProducer{
 	"EngineDocumentWithProfileWidth": {savReader, "reads that document and whether its file has wider profile fields; writes nothing"},
 	"ReserveDocumentKeys":            {savReader, "allocates document key numbers, not bytes"},
 	"ReindexDocumentData":            {savReader, "returns the renumbered document and its old-to-new object indices, not bytes"},
+	"PruneDocumentFragment":          {savReader, "returns reachable actor records and their index map after item removal"},
 	"ReindexDocumentFragment":        {savReader, "returns the renumbered fragment and its old-to-new object indices, not bytes"},
 	"RetireDocumentData":             {savReader, "returns the document without the named objects and its old-to-new object indices, not bytes"},
 	"DocumentFragment.MarshalJSON":   {savReader, "a JSON view of a fragment for tools, not SAV bytes"},

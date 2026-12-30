@@ -41,7 +41,7 @@ var modSkillWords = [2][6]string{
 // city object of each gone item in graph. A gone item outside the party's
 // packs and worn slots refuses the load: nothing could take it away.
 func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkPosition, table *mapload.Table) (modTownLoss, error) {
-	var loss modTownLoss
+	loss := l.loss.modTownLoss
 	if !l.changed {
 		return loss, nil
 	}

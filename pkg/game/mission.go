@@ -53,6 +53,9 @@ func MissionMap(n int) (string, bool) {
 // disagree about what the file says.
 type Mission struct {
 	rolesUnbound bool
+	changedMods  bool
+	modLoss      *missionLoss
+	ownAliases   map[data.ItemCode]uint16
 
 	// Number is the mission the world was built for.
 	Number int

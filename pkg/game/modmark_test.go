@@ -236,7 +236,6 @@ func TestLoadRefusalsNameTheMods(t *testing.T) {
 		want  string
 	}{
 		{"marked save, no mods", mark(modTestSet(150)), mapload.ModContext{}, "skill-cap 1.0.0"},
-		{"marked mission save, other setting", modInMission(t, mark(modTestSet(150))), mapload.ModContext{Set: modTestSet(140)}, `mod "skill-cap" setting skill_cap is 140, the saved game used 150`},
 		{"marked save, extra mod", mark(modTestSet(150)), mapload.ModContext{Set: other}, `mod "extra" is active but the saved game did not use it`},
 		{"marked save, one mod fewer", mark(other), mapload.ModContext{Set: modTestSet(150)}, `mod "extra" 2 is missing`},
 		{"unmarked save, mods", plain, mapload.ModContext{Set: modTestSet(150)}, "-mods-accept-unmarked"},
@@ -681,9 +680,13 @@ func TestLoadRefusalsCarryTheirDifferencesAsData(t *testing.T) {
 		}
 		return b
 	}
-	// Only a mission save is refused over another version or setting.
 	newer := modTestSet(150)
 	newer.Mods[0].Version, newer.Mods[0].Digest = "1.1.0", "abd"
+	for _, now := range []mod.Set{newer, modTestSet(140)} {
+		if l, err := applyModMark(modInMission(t, mark(modTestSet(150))), mapload.ModContext{Set: now}, rules.Rules{}); err != nil || !l.changed || len(l.records) != 0 {
+			t.Fatalf("changed mission: %v, %v", err, l.records)
+		}
+	}
 	other := modTestSet(150)
 	other.Mods = append(other.Mods, mod.SetEntry{ID: "extra", Version: "2", Digest: "e"})
 	for _, c := range []struct {
@@ -694,10 +697,6 @@ func TestLoadRefusalsCarryTheirDifferencesAsData(t *testing.T) {
 	}{
 		{"no mods", mark(modTestSet(150)), mapload.ModContext{},
 			ui.ModMismatch{Reason: ui.ModMismatchSet, Rows: []ui.ModMismatchRow{{Kind: ui.ModMismatchMissing, Mod: "skill-cap", Saved: "1.0.0"}}}},
-		{"other version", modInMission(t, mark(modTestSet(150))), mapload.ModContext{Set: newer},
-			ui.ModMismatch{Reason: ui.ModMismatchSet, Rows: []ui.ModMismatchRow{{Kind: ui.ModMismatchVersion, Mod: "skill-cap", Saved: "1.0.0", Current: "1.1.0"}}}},
-		{"other setting", modInMission(t, mark(modTestSet(150))), mapload.ModContext{Set: modTestSet(140)},
-			ui.ModMismatch{Reason: ui.ModMismatchSet, Rows: []ui.ModMismatchRow{{Kind: ui.ModMismatchSetting, Mod: "skill-cap", Setting: "skill_cap", Saved: "150", Current: "140"}}}},
 		{"extra mod", mark(modTestSet(150)), mapload.ModContext{Set: other},
 			ui.ModMismatch{Reason: ui.ModMismatchSet, Rows: []ui.ModMismatchRow{{Kind: ui.ModMismatchAdded, Mod: "extra", Current: "2"}}}},
 		{"one mod fewer", mark(other), mapload.ModContext{Set: modTestSet(150)},

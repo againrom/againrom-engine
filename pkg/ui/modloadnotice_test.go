@@ -47,7 +47,7 @@ func TestATownLoadUnderChangedModsListsWhatWentThenEntersTheTown(t *testing.T) {
 			if !reflect.DeepEqual(got.Rows, changedModsRows) {
 				t.Fatalf("rows\n%q\nwant\n%q", got.Rows, changedModsRows)
 			}
-			if got.Title != "The save was loaded under changed mods" || !strings.Contains(got.Hint, "took them away") {
+			if got.Title != "The save was loaded under changed mods" || got.Hint != "Here is what changed in this save." {
 				t.Fatalf("title %q hint %q", got.Title, got.Hint)
 			}
 			mismatchKey(t, a, closer)

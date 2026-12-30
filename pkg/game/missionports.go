@@ -1,9 +1,11 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -27,7 +29,7 @@ func (s installMission) constructCurrentBuildings(ms *Mission) error {
 	return constructCurrentBuildings(ms, s.in.Archives.Containers, s.in.Table.ModTerrain())
 }
 
-func (s installMission) decodeMission(addr string, loose bool) (*MapView, error) {
+func (s installMission) decodeMission(addr string, loose bool, size *missionNames) (*MapView, error) {
 	var mapBytes []byte
 	var err error
 	if loose {
@@ -37,6 +39,15 @@ func (s installMission) decodeMission(addr string, loose bool) (*MapView, error)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", addr, err)
+	}
+	if size != nil {
+		info, err := alm.OpenInfo(mapBytes, alm.FormatOf(mapBytes))
+		if err != nil {
+			return nil, err
+		}
+		if info.Width != size.Width || info.Height != size.Height {
+			return nil, errors.New(missionWords(s.in.textSelector()).Text("load.mods.size"))
+		}
 	}
 	// The mission viewer receives every cycle-capable object. Its live fog
 	// gate decides which of them moves on each rendered frame.

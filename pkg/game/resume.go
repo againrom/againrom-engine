@@ -144,6 +144,9 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 	}
 	s.Mission = f.liveMission
 	s.World = b
+	if !f.ModSet().Marked().Empty() && f.live.mission != nil && f.live.mission.state != nil {
+		s.modNames = f.namesOfMission(f.live.mission.state)
+	}
 	ghost := f.live.world.Ghost()
 	s.ghost = &ghost
 	captureWorldCarriers(f.live.world, &s)

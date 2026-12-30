@@ -30,6 +30,8 @@ func init() {
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing", "MissionBodies", "RestoreMissionBodies", "BodyClaims", "MissionMarks", "LoosePlanes")
 	worldMethods = append(worldMethods, "LooseCommand")
+	worldMethods = append(worldMethods, "RemoveLoadedItem", "RemoveLoadedPosition")
+	worldWriters = append(worldWriters, "RemoveLoadedItem", "RemoveLoadedPosition")
 	worldArgReaders["LooseCommand"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
 	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
 	worldArgReaders["LoosePlanes"] = []reflect.Value{reflect.ValueOf([]SavedActorBlock(nil))}

@@ -121,9 +121,8 @@ func TestOrcHuntCampaign(t *testing.T) {
 	checkLine(0, 1, 0)
 }
 
-func TestModStateLives(t *testing.T) {
-	const settings = "[hunt]\nscope='mod'\ntype='bool'\ndefault=false\n"
-	const memory = `[count]
+const practiceSettings = "[hunt]\nscope='mod'\ntype='bool'\ndefault=false\n"
+const practiceMemory = `[count]
 scope="mission"
 type="bool"
 default=false
@@ -139,6 +138,30 @@ type="choice"
 choices=["none","low","high"]
 default="none"
 `
+
+func loadPracticeMemory(t *testing.T, body string) modrt.Result {
+	t.Helper()
+	mods := liveMod(t, practiceSettings, "def on_training(e): pass\n")
+	plantFile(t, filepath.Join(mods[0].Dir, mod.StateName), body)
+	r, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func startPracticeMission(t *testing.T, r modrt.Result) *FrontEnd {
+	t.Helper()
+	f := livePracticeFront(t, r)
+	party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func TestModStateLives(t *testing.T) {
+	const settings, memory = practiceSettings, practiceMemory
 	const (
 		setting = iota
 		count
@@ -155,32 +178,13 @@ default="none"
 			t.Fatal(err)
 		}
 	}
-	load := func(t *testing.T, body string) modrt.Result {
-		t.Helper()
-		mods := liveMod(t, settings, "def on_training(e): pass\n")
-		write(t, mods[0].Dir, mod.StateName, body)
-		r, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r
-	}
-	r := load(t, memory)
+	r := loadPracticeMemory(t, memory)
 	fields := r.Rules.LiveFields()
 	if len(fields) != 4 || fields[setting].State || !fields[count].Mission || !fields[hunt].State || fields[hunt].Mission || !fields[rank].Hero ||
 		len(r.Views) != 1 || r.Views[0].Place != "settings" {
 		t.Fatalf("fields %+v, entries %+v", fields, r.Views)
 	}
-	startWith := func(t *testing.T, r modrt.Result) *FrontEnd {
-		t.Helper()
-		f := livePracticeFront(t, r)
-		party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
-		if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
-			t.Fatal(err)
-		}
-		return f
-	}
-	start := func(t *testing.T) *FrontEnd { return startWith(t, r) }
+	start := func(t *testing.T) *FrontEnd { return startPracticeMission(t, r) }
 	check := func(t *testing.T, f *FrontEnd, want ...int32) {
 		t.Helper()
 		w, id := f.live.world, f.live.mission.ids[0]
@@ -296,7 +300,7 @@ def on_press(p):
 ui.entry("town","Hunt",card,hero="any")
 ui.hud(line)
 `, modrt.Options{})
-			f := startWith(t, res)
+			f := startPracticeMission(t, res)
 			card, line := res.Views[0], res.Views[1]
 			mw := f.live
 			_, snap := mw.modSnapshot(uint32(mw.mission.ids[0]), true)
@@ -354,7 +358,7 @@ ui.hud(line)
     set_setting("hunt", True)
     return change("hunt", False, 50)
 `, modrt.Options{Report: func(s string) { faults = append(faults, s) }})
-			mw := startWith(t, res).live
+			mw := startPracticeMission(t, res).live
 			cmds := []sim.Command{sim.Attack(mw.mission.ids[0], poolEntity(t, mw.world, 91).ID)}
 			for i := 0; i < 600 && len(faults) == 0; i++ {
 				sim.Step(mw.world, cmds)
@@ -508,23 +512,33 @@ ui.hud(line)
 			for _, edit := range []struct {
 				from, to       string
 				campaign, hero int32
+				reset          string
 			}{
-				{"", "", 6, 2},
-				{"\"low\",\"high\"", "\"high\",\"low\"", 6, 1},
-				{"high", "top", 6, 0},
-				{"max=8", "max=5", -1, 2},
-				{"campaign", "mission", -1, 2},
-				{"hero", "campaign", 6, 0},
-				{"[hunt]", "[other]", -1, 2},
-				{"type=\"int\"\nmin=-1\nmax=8\ndefault=-1", "type=\"bool\"\ndefault=false", 0, 2},
+				{"", "", 6, 2, ""},
+				{"\"low\",\"high\"", "\"high\",\"low\"", 6, 1, ""},
+				{"default=-1", "default=6", 6, 2, ""},
+				{"high", "top", 6, 0, "rank"},
+				{"max=8", "max=5", -1, 2, "hunt"},
+				{"campaign", "mission", -1, 2, "hunt"},
+				{"hero", "campaign", 6, 0, "rank"},
+				{"[hunt]", "[other]", -1, 2, "hunt"},
+				{"type=\"int\"\nmin=-1\nmax=8\ndefault=-1", "type=\"bool\"\ndefault=false", 0, 2, "hunt"},
 			} {
-				next := load(t, strings.Replace(memory, edit.from, edit.to, 1))
+				next := loadPracticeMemory(t, strings.Replace(memory, edit.from, edit.to, 1))
 				if edit.from != "" && next.Set.Digest() == r.Set.Digest() {
 					t.Fatalf("digest ignored change %q", edit.from)
 				}
 				cold := livePracticeFront(t, next)
-				if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+				_, town, err := cold.RestoreOriginal(raw)
+				if !town {
 					t.Fatalf("town LOAD %q %v", edit.from, err)
+				}
+				if edit.reset != "" {
+					if rows := modLoadRows(t, err); len(rows) != 1 || rows[0] != resetSetting("practice", edit.reset) {
+						t.Fatalf("town LOAD %q resets %+v", edit.from, rows)
+					}
+				} else if err != nil {
+					t.Fatal(err)
 				}
 				if err := cold.App("Town").OpenMission(cold.MissionOpener(20)); err != nil {
 					t.Fatal(err)
@@ -600,7 +614,7 @@ ui.hud(line)
 				}
 			}
 			bad := modStore[partySetting]{"practice": {{state: true, SettingRecord: liveRecord(fields[count], 1)}}}
-			if err := checkEntry(bad, r.Rules, false); err == nil {
+			if err := checkEntry(bad, r.Rules, false, &modTownLoss{}); err == nil {
 				t.Fatal("mission row admitted to town")
 			}
 		}},

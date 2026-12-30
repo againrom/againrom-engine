@@ -162,24 +162,7 @@ func (w *World) dropFromEquipment(i, slot int, destX, destY int32) {
 		if !valid || slot < 1 || slot > lastWornSlot || n.wornItem(i, slot).Empty() {
 			return
 		}
-		before := n.beginLoadMutation(i)
-		var item ItemInstance
-		var ok bool
-		source := n.entities[i].ActorLoad.Source.Class != 0
-		if source {
-			item, ok = n.sourceUnequipCommand(i, slot, false)
-		} else {
-			item = n.wornItem(i, slot)
-			ok = n.takeWornObject(i, slot, item) && n.clearWorn(i, slot)
-			if ok {
-				n.applyEquipmentItemState(&n.entities[i], item, ItemInstance{}, n.spells, n.damageObservation)
-				if slot == slotWeapon+1 {
-					syncWeaponItem(&n.entities[i], ItemInstance{})
-				}
-				ok = n.takeOffWorn(i, slot, &item)
-			}
-		}
-		if !ok || !n.putGroundObjectAt(i, x, y, 0, StackItem(item, 1)) || !source && !n.finishLoadMutation(i, before) || !n.savedMutationValid() {
+		if !n.releaseEquipment(i, slot, func(item ItemInstance) bool { return n.putGroundObjectAt(i, x, y, 0, StackItem(item, 1)) }) || !n.savedMutationValid() {
 			return
 		}
 		n.keepSack(x, y)

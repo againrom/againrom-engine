@@ -15,7 +15,7 @@ func TestHeadlessConvenienceSaveWritesCurrentSAV(t *testing.T) {
 	f.Words.SaveAcknowledgement = ui.AuthoredWords().SaveAcknowledgement
 	dir := t.TempDir()
 	store := SaveStore{Dir: dir}
-	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
+	save, list, load := f.SaveSeams(store, OriginalStore{}, nil)
 	name, err := save(false)
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +52,39 @@ func TestHeadlessConvenienceSaveWritesCurrentSAV(t *testing.T) {
 	}
 	if app.Screen() != ui.ScreenTown {
 		t.Fatal("convenience SAVE did not return to the town", app.Screen())
+	}
+
+	app = f.App("headless load")
+	app.SetWords(ui.AuthoredWords(), loadNoticeFont(), nil)
+	app.Layout(1024, 768)
+	step := HeadlessStep{Command: "load", Target: "@first"}
+	var report strings.Builder
+	app.SetSaveSeams(save, list, func(string) (ui.MapOpener, bool, error) {
+		return nil, false, modMarkRefusal("unreadable mark")
+	})
+	err = runHeadlessStep(f, app, step, nil, &report)
+	if _, open := app.HeadlessModMismatch(); !open || err == nil || !strings.Contains(err.Error(), "unreadable mark") || report.Len() != 0 {
+		t.Fatalf("refused LOAD: window %v, error %v, report %q", open, err, report.String())
+	}
+	if err := app.HeadlessKey("enter"); err != nil {
+		t.Fatal(err)
+	}
+	app.SetSaveSeams(save, list, func(name string) (ui.MapOpener, bool, error) {
+		open, town, err := load(name)
+		if err != nil {
+			return nil, false, err
+		}
+		return open, town, &ui.ModLoadNotice{Changes: ui.ModMismatch{Reason: ui.ModMismatchChanged, Rows: []ui.ModMismatchRow{
+			{Kind: ui.ModMismatchReset, Mod: "tales", Setting: "price"},
+			{Kind: ui.ModMismatchMission, What: "42"},
+		}}}
+	})
+	if err := runHeadlessStep(f, app, step, nil, &report); err != nil || app.Screen() != ui.ScreenTown {
+		t.Fatal("LOAD with changes", err, app.Screen())
+	}
+	want := "The save was loaded under changed mods\nValue price of mod tales [was removed or reset to its default].\nMission 42: [no longer declared, removed from the campaign]\n"
+	if report.String() != want {
+		t.Fatalf("LOAD report %q, want %q", report.String(), want)
 	}
 }
 

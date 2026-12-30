@@ -1902,6 +1902,7 @@ be a setting of this mod. Keep it out of `data/globals.toml`.
 | Loss, quit or retry | Default | Value at entry | Value at entry |
 | Death or departure | Kept | Kept | Death clears it when the body goes. An absent companion keeps it until return |
 | Town after a mod update | Default, read only | Keep what still fits, find choices by key | Same |
+| Open mission after a mod update | Keep values that still fit and match choices by key. LOAD lists each key whose value was lost | Same | Same |
 | Network map | Shared | Shared for this map only | Per hero for this map, kept on return after death |
 | Joining | Current value | Current value | Defaults for the new hero |
 
@@ -1994,7 +1995,7 @@ drops the write from `change`. An earlier `set_setting` on another key stands.
 |---|---|
 | Save and load | Kept, with changes that still wait. Such a save is a `.savx` |
 | Victory in the campaign | Carried to the next mission |
-| A new version of the mod | A save made in town keeps them. A choice is found by its key. A setting whose choice is gone, whose type changed or whose value is out of bounds starts at its `default` |
+| A new version of the mod | Town and mission saves keep them. A choice is found by its key. A setting whose choice is gone, whose type changed or whose value is out of bounds starts at its `default` |
 | Restarting a mission | Back to the values at its start |
 | Network game | The same for all, for one map. A player changes his own heroes, the host the shared settings. Whoever joins gets the current values |
 
@@ -2189,27 +2190,30 @@ game state is marked, and its save is refused without it. A save whose mark
 names a mod loads while every mod it names is active, whether or not that
 mod is state-free now.
 
-A save made in town also loads when the active mods are the mods its mark
-names, and only their files, versions, settings or load order changed. A town
-save of the second game, or one with a waiting guest, written before this
-release is still refused under another load order.
-A changed setting takes the same load as changed files. What the
-active mods no longer hold is taken away on the load: an item they no longer
-define leaves its holder's pack or worn slot, a tavern hire's included (the
-slot stays empty), a spell they no longer bring leaves each mage with its books
-and scrolls, its quick cell and its automatic casting, a skill above their cap
-falls to the cap, an item in a
-wear position they no longer have goes to the pack, a waiting guest whose mission they no longer
-declare is dropped (one whose mission moved takes its new number), and a
-campaign mission they no longer declare leaves the town's lists. The Load
-page lists each of these in the mod window, titled "The save was loaded under
-changed mods", naming a removed item by its key and mod, and the town opens
-when it closes; a quick load opens the same window. The next save carries the
-active mods' mark. A save made inside a mission, another mod or another base is
-refused as below.
+A town or mission save loads in either game when the same mod IDs are active,
+even after changes to versions, files, settings or load order. A change of order
+requires a mark that identifies the items in the save. LOAD matches items by
+mod and key. It lists lost items by holder, displaced equipment returned to a
+pack, lost party skill levels and settings reset to their defaults. Identical
+losses appear once. Quick load shows the same window. Saving again records
+the current mods. An older save of the second campaign or a waiting guest
+may lack item names and refuse a different order.
 
-One change is taken in a mission as in town: a material a mod adds ("A material
-of the mod's own"). A save loads when the mods differ in added materials alone:
+In town a spell no longer brought by a mod leaves each mage, along with its
+books, scrolls, quick cell and automatic casting. Missing items leave hired
+companions too. A waiting guest follows a renumbered mission. Undeclared
+missions and their waiting guests leave the campaign lists. The mission in
+progress must still be declared.
+
+A mission keeps its saved units, buildings, sacks and triggers. The ground
+comes from the current map. Start the mission again to use edited triggers.
+LOAD refuses a different map size, a missing or renumbered named creature or
+building class, or a spell still in use that the mod no longer brings from
+the other game. Older marks without class or trigger item names can only use
+the saved numbers. LOAD warns when it matches them by number. A missing
+named trigger item can no longer be found or given.
+
+A save loads when the mods differ in added materials alone:
 the material was taken out of its mod, its base or factors changed, or a mod
 that does nothing but add materials is gone. An item of a material that is gone is
 the same item of its base, with the price and numbers it was saved with, and
@@ -6941,6 +6945,8 @@ saves folder too; the `saves` key wins when both are given.
 
 A save row reads the save's description alone, with no town or mission after
 it. The `load` command names a row by that text or by the start of it (below).
+If a save opens with a list of changes, `load` prints the title and each row
+on separate lines of standard error, closes the list and continues.
 
 `saves` must not be the `original_saves` folder or lie inside it: that folder is
 read-only, and a save there is refused (`refusing to write original-format save

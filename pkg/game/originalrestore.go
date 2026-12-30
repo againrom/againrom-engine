@@ -128,9 +128,16 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if decoded.town != nil {
 		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: marked.locations}})
 	}
-	if marked.changed && decoded.mission == 0 {
+	if marked.changed {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)
-		marked.dropped = append(droppedMissionRows(gone), adoptChangedGuests(decoded.session, mods)...)
+		marked.dropped = droppedMissionRows(gone)
+		if s := decoded.session; decoded.mission != 0 && s != nil && !s.GuestWaiting && s.Guest != nil {
+			waiting := &currentSessionData{Guest: s.Guest.Previous, GuestWaiting: true}
+			marked.dropped = append(marked.dropped, adoptChangedGuests(waiting, mods)...)
+			s.Guest.Previous = waiting.Guest
+		} else {
+			marked.dropped = append(marked.dropped, adoptChangedGuests(s, mods)...)
+		}
 	}
 	identity, err := restoreMissionIdentity(raw, decoded.mission, decoded.session, mods)
 	if err != nil {
@@ -268,6 +275,8 @@ func applyOriginalCharacterName(party []mapload.PartyMember, name *string) {
 // the definitions table and body list, the default starting weapon, the
 // archives and the text selector labels are drawn in.
 type originalInstall struct {
+	units       *terrain.UnitSet
+	structures  *terrain.StructureSet
 	table       *mapload.Table
 	bodies      data.BodyList
 	startWeapon *data.Weapon
@@ -279,7 +288,7 @@ type originalInstall struct {
 // The selector is read here, when the restore starts.
 func (in *InstallResources) originalInstall() originalInstall {
 	selector := in.textSelector()
-	return originalInstall{table: in.Table, bodies: in.Bodies, startWeapon: in.StartWeapon.Value(),
+	return originalInstall{units: in.Units, structures: in.Structures, table: in.Table, bodies: in.Bodies, startWeapon: in.StartWeapon.Value(),
 		archives: in.Archives, selector: selector}
 }
 
@@ -509,6 +518,9 @@ type originalMissionPlan struct {
 // planMission builds the candidate of a mission SAV and its restored party.
 // units is the candidate's unit bundle. A refusal changes nothing.
 func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSet, selectedMarkers map[int]bool) (*originalMissionPlan, error) {
+	if err := src.checkMissionMods(in); err != nil {
+		return nil, err
+	}
 	sf, n := src.sf, src.campaign.mission
 	restoredTown, currentSession := src.campaign.town, src.campaign.session
 	if _, ok := MissionMap(n); !ok {
@@ -540,7 +552,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {
 		return !l.party() || !slices.ContainsFunc(restored, func(p mapload.PartyMember) bool { return p.ID == l.Member })
 	})
-	if _, err := applyModPositions(restored, entry, tableModContext(in.table).Items, false); err != nil {
+	if _, err := applyModPositions(restored, entry, tableModContext(in.table).Items, src.mods.changed); err != nil {
 		return nil, err
 	}
 	// Until the mission ends the campaign's party is the file's, the
@@ -591,6 +603,9 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 	graph, dead, hasGround := src.graph, src.dead, src.hasGround
 	// The opener installs the returned fog plane after prepare.
 	return func(m *alm.Map) (*originalFog, error) {
+		if src.mods.changed {
+			src.changedMap(m)
+		}
 		r := OriginalSaveResume{
 			Party:    report,
 			Mission:  n,
@@ -623,6 +638,9 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 		report := func(applied bool) {
 			r.FogApplied = applied
 			fmt.Fprintln(os.Stderr, r)
+			if src.mods.changed {
+				fmt.Fprintln(os.Stderr, missionWords(in.selector).Text("load.mods.kept"))
+			}
 		}
 		g := readOriginalFog(m, sf, &r)
 		if g == nil {
@@ -630,11 +648,19 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			g = &originalFog{}
 		}
 		g.after = func(ms *Mission) error {
+			ms.changedMods = src.mods.changed
 			l := originalLoad{ms: ms, src: src, in: in, registry: registry, r: &r}
 			for _, step := range originalLoadSteps() {
 				if err := step.run(l); err != nil {
 					return src.misfitOf(err)
 				}
+			}
+			if len(src.mods.loss.gone) > 0 {
+				return fmt.Errorf(missionWords(in.selector).Text("load.mods.unbound"), src.mods.loss.gone[0].Key)
+			}
+			if src.mods.aliases != nil {
+				ms.ownAliases = src.mods.aliases
+				mapload.DeclareScriptItems(ms.World, in.table, ms.ownAliases)
 			}
 			if err := l.restoreWorldPositions(); err != nil {
 				return err
@@ -663,10 +689,21 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 // stripped too: the save is the truth.
 func (l originalLoad) restoreWorldPositions() error {
 	party := slices.DeleteFunc(slices.Clone(l.src.mods.layers), func(p modMarkPosition) bool { return !p.party() })
-	if _, err := applyModPositions(l.ms.Party, party, tableModContext(l.in.table).Items, false); err != nil {
+	items := tableModContext(l.in.table).Items
+	off, err := applyModPositions(l.ms.Party, party, items, l.src.mods.changed)
+	if err != nil {
 		return err
 	}
 	for i, id := range l.ms.Start.IDs {
+		if i < len(l.ms.Party) {
+			for _, p := range off {
+				if p.Member == l.ms.Party[i].ID {
+					if err := l.packLayers(id, false, []modMarkPosition{p}, items); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		if i < len(l.ms.Party) && !l.ms.World.SetPositions(id, l.ms.Party[i].Positions) {
 			return modMarkRefusal("invalid wear positions on %q", l.ms.Party[i].ID)
 		}
@@ -699,10 +736,25 @@ func (l originalLoad) restoreWorldPositions() error {
 			return modMarkRefusal("unknown roster member %d", k.id)
 		}
 		one := []mapload.PartyMember{{ID: first.Member}}
-		if _, err := applyModPositions(one, marks[k], tableModContext(l.in.table).Items, false); err != nil {
+		off, err := applyModPositions(one, marks[k], items, l.src.mods.changed)
+		if err != nil {
 			return err
 		}
 		worn := one[0].Positions
+		if _, live := l.ms.World.Entity(k.id); live || k.body {
+			if err := l.packLayers(k.id, k.body, off, items); err != nil {
+				return err
+			}
+		} else if inRoster {
+			for _, v := range off {
+				l.src.mods.loss.add(lostLayer(member.Name, v.Mod, v.Key))
+			}
+		}
+		if inRoster {
+			for _, item := range one[0].CarriedItems {
+				packLostPosition(&member, item)
+			}
+		}
 		if k.body {
 			if err := l.ms.World.RestoreBodyPositions(k.id, worn); err != nil {
 				return modMarkRefusal("invalid wear positions on body %d: %v", k.id, err)
@@ -894,7 +946,7 @@ func originalLoadSteps() []originalLoadStep {
 		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument, l.src.mission != nil) }},
 		{apply: originalLoad.restoreOutposts},
 		{apply: originalLoad.settleMissionBodies},
-		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
+		{apply: originalLoad.currentActions},
 		{apply: func(l originalLoad) error {
 			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins, l.src.campaign.actions)
 			return nil

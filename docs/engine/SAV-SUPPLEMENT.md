@@ -111,7 +111,7 @@ A `Bsg&` town file states the game in the original's records. Leaves in the
 | Leaf | Content |
 | --- | --- |
 | `AgainromSeed` | the random session. Every town file has it; a mission file has it but for those named under Mission files |
-| `AgainromMods` | the mod mark, its object numbers those of this file |
+| `AgainromMods` | The mod mark uses the object numbers of this file. Its optional mission record names creature types and definition rows, building classes, trigger items and live fields, and gives the map dimensions. In `fields`, `state` distinguishes mod memory from a setting of the same name. `mission` marks memory for one mission. Both flags default to false. |
 | `AgainromActions` | `Version` 1 with `Town`, and party, object and inventory rows where a mod names an item or a member differs |
 | `AgainromForm` | the engine's own document, as in a mission file |
 

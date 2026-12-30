@@ -204,8 +204,12 @@ func TestReleaseModSkillCapRaisesAHeroPastTheOriginalCapAndTheSaveCarriesIt(t *t
 	if _, _, err := plain.RestoreOriginal(raw); err == nil || !strings.Contains(err.Error(), "skill-cap") {
 		t.Fatalf("a load without the mod: %v", err)
 	}
-	// A mission LOAD under a different setting refuses and names the setting.
-	if _, _, err := modSkillCapFront(t, 140).RestoreOriginal(raw); err == nil || !strings.Contains(err.Error(), "skill_cap") {
+	changed := modSkillCapFront(t, 140)
+	reopen, city, err := changed.RestoreOriginal(raw)
+	if err != nil || city {
+		t.Fatalf("changed skill cap: %v", err)
+	}
+	if err := changed.App("changed cap").OpenMission(reopen); err != nil || skillCapHero(t, changed).Skill[school] != min(trueLevel, 140) {
 		t.Fatalf("a load under another setting: %v", err)
 	}
 }

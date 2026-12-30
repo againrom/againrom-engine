@@ -149,10 +149,7 @@ func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMis
 	return w, pix
 }
 
-// TestReleaseLoadPageListsEveryModMismatch: a mission SAVE made under the
-// fixture mod alpha 1.0 is refused on the production Load page under alpha
-// 1.1, without alpha, with beta added, with another setting, and with twelve
-// more mods; a SAVE made without mods is refused under alpha. Each refusal
+// The Load page accepts edits to alpha and refuses a different set. Each refusal
 // opens the window listing its differences with the mismatched values marked
 // red, and Escape leaves the Load page; under alpha 1.0 the save loads.
 func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
@@ -198,16 +195,22 @@ func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
 		rows     int
 		last     []string
 	}{
-		{"version", marked, v11, []string{"alpha"}, nil, 1, []string{"alpha", "[1.0]", "[1.1]"}},
+		{"version", marked, v11, []string{"alpha"}, nil, 0, nil},
 		{"missing", marked, "", nil, nil, 1, []string{"alpha 1.0", "["}},
 		{"extra-state-mod", marked, v10, []string{"alpha", "beta"}, nil, 1, []string{"beta 1.0", "["}},
-		{"setting", marked, v10, []string{"alpha"}, []string{"alpha.skill_cap=120"}, 1, []string{"alpha", "skill_cap", "[150]", "[120]"}},
+		{"setting", marked, v10, []string{"alpha"}, []string{"alpha.skill_cap=120"}, 0, nil},
 		{"unmarked", plain, v10, []string{"alpha"}, nil, 2, []string{"alpha 1.0", "["}},
 		{"many", marked, v10, extras, nil, 12, []string{"m12 2.0", "["}},
 	} {
 		app := loadPage(withMismatchMods(t, releaseFront(t), c.root, c.ids, c.settings...), c.save)
 		if len(app.HeadlessRows()) != 1 {
 			t.Fatalf("%s: Load rows %v, want the one save", c.name, app.HeadlessRows())
+		}
+		if c.rows == 0 {
+			if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenMap {
+				t.Fatalf("%s: %v on %v, %q", c.name, err, app.Screen(), app.HeadlessMessage())
+			}
+			continue
 		}
 		w, pix := mismatchWindow(t, app, "@first")
 		mismatchFrame(t, c.name, pix)
@@ -249,24 +252,29 @@ func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
 	}
 }
 
-// TestReleaseSecondGameLoadPageListsModMismatches: the second game's Load page
-// shows the same window. A SAVE made on the save page under alpha 1.0 is
-// refused under alpha 1.1 with the two versions marked red.
+// The second game accepts a new version and names an extra mod.
 func TestReleaseSecondGameLoadPageListsModMismatches(t *testing.T) {
 	v10, v11 := mismatchMods(t, "1.0", 0), mismatchMods(t, "1.1", 0)
 	dir := t.TempDir()
 	app := secondPageApp(t, withMismatchMods(t, secondGameFront(t), v10, []string{"alpha"}), dir)
 	enterSecondCampaignMission(t, app)
 	secondSaveVia(t, app, "", "Mods")
-	cold := secondPageApp(t, withMismatchMods(t, secondGameFront(t), v11, []string{"alpha"}), dir)
+	changed := secondPageApp(t, withMismatchMods(t, secondGameFront(t), v11, []string{"alpha"}), dir)
+	if err := changed.HeadlessActivate("load game"); err != nil {
+		t.Fatal(err)
+	}
+	if err := changed.HeadlessActivate("Mods"); err != nil || changed.Screen() != ui.ScreenMap {
+		t.Fatalf("new version: %v on %v, %q", err, changed.Screen(), changed.HeadlessMessage())
+	}
+	cold := secondPageApp(t, withMismatchMods(t, secondGameFront(t), v10, []string{"alpha", "beta"}), dir)
 	if err := cold.HeadlessActivate("load game"); err != nil {
 		t.Fatal(err)
 	}
 	w, pix := mismatchWindow(t, cold, "Mods")
-	if len(w.Rows) != 1 || !strings.Contains(w.Rows[0], "[1.0]") || !strings.Contains(w.Rows[0], "[1.1]") {
-		t.Fatalf("rows %q, want alpha's two versions", w.Rows)
+	if len(w.Rows) != 1 || !strings.Contains(w.Rows[0], "beta") {
+		t.Fatalf("rows %q, want the extra mod", w.Rows)
 	}
-	mismatchFrame(t, "load-page-version", pix)
+	mismatchFrame(t, "load-page-extra", pix)
 	secondPageWitness(t, "load-page-mod-mismatch", pix)
 	if err := cold.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)

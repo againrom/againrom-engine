@@ -151,6 +151,14 @@ func fragmentObjects(data DocumentFragment) ([]*Record, error) {
 }
 
 func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []Index, error) {
+	return reindexFragment(data, strict, false)
+}
+
+func PruneDocumentFragment(data DocumentFragment) (DocumentFragment, []Index, error) {
+	return reindexFragment(data, false, true)
+}
+
+func reindexFragment(data DocumentFragment, strict, prune bool) (DocumentFragment, []Index, error) {
 	objects, err := fragmentObjects(data)
 	if err != nil {
 		return DocumentFragment{}, nil, err
@@ -160,7 +168,7 @@ func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []I
 	if err != nil {
 		return DocumentFragment{}, nil, err
 	}
-	if len(b.objects) != len(objects) {
+	if !prune && len(b.objects) != len(objects) {
 		return DocumentFragment{}, nil, fmt.Errorf("sav: fragment has unreachable objects")
 	}
 	permutation := make([]Index, len(objects)+1)

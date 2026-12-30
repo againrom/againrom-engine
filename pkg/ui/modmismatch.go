@@ -93,6 +93,11 @@ const (
 	// ModMismatchSpell: Who lost spell What, which no mod brings now.
 	ModMismatchSpell
 	ModMismatchRoles
+	ModMismatchNumber
+	ModMismatchUnnamedSettings
+	ModMismatchTrigger
+	ModMismatchReset
+	ModMismatchGround
 	// ModMismatchPart: What, one of the Lost names, could not be read.
 	ModMismatchPart
 )
@@ -188,6 +193,16 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.item_worn")
 	case ModMismatchLayer:
 		return f.word("load.mods.layer")
+	case ModMismatchNumber:
+		return f.word("load.mods.number")
+	case ModMismatchUnnamedSettings:
+		return f.word("load.mods.unnamed_settings")
+	case ModMismatchTrigger:
+		return f.word("load.mods.trigger")
+	case ModMismatchReset:
+		return f.word("load.mods.reset")
+	case ModMismatchGround:
+		return f.word("load.mods.ground")
 	case ModMismatchMaterial:
 		return f.word("load.mods.material")
 	case ModMismatchSkill:

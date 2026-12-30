@@ -445,6 +445,13 @@ func currentActorGraph(players []*Record, current []Index, dead ...[]*Record) (S
 	return out, nil
 }
 
+func (c UnitCommand) PreparedSpellID() uint8 {
+	if len(c.Command) != secondCreatureSpells.width {
+		return 0
+	}
+	return c.Command[commandPreparedSpell]
+}
+
 // UnitCommand is a Unit record's second-game command: the whole block, and the
 // number of the actor's own book spell each reference slot names. A record
 // without one holds no bytes.

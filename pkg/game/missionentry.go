@@ -33,7 +33,8 @@ type missionRequest struct {
 	// mission, nil where the campaign's own is the mission's.
 	liveBank *[1024]int32
 	// savedMap is the map name a loaded save's head holds.
-	savedMap string
+	savedMap  string
+	savedSize *missionNames
 	// shown is the party ID of the hero a town room showed last, "" for none.
 	shown string
 	// hero is who the mission's main hero is, built once at entry.
@@ -473,7 +474,7 @@ type missionInstall interface {
 	constructCurrentBuildings(ms *Mission) error
 	// decodeMission reads and decodes the map at addr into a viewer: a
 	// loose map file when loose, else a container entry.
-	decodeMission(addr string, loose bool) (*MapView, error)
+	decodeMission(addr string, loose bool, size *missionNames) (*MapView, error)
 	// nameJoinedRoster resolves the displayed names and bodies of the roster
 	// a map supplies.
 	nameJoinedRoster(ms *Mission)
@@ -572,11 +573,11 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		}
 	}
 	named := savedMapAddress(addr, r.savedMap)
-	mv, err := ports.install.decodeMission(named, r.fill.mapFile == mapLooseFile)
+	mv, err := ports.install.decodeMission(named, r.fill.mapFile == mapLooseFile, r.savedSize)
 	if err != nil && named != addr {
 		// The install holds no such map: the mission number's own opens.
 		named = addr
-		mv, err = ports.install.decodeMission(addr, r.fill.mapFile == mapLooseFile)
+		mv, err = ports.install.decodeMission(addr, r.fill.mapFile == mapLooseFile, r.savedSize)
 	}
 	if err != nil {
 		return preparedMap{}, err

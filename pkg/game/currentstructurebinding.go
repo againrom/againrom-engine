@@ -141,7 +141,11 @@ func currentStructureSubjects(a *currentActionData, ms *Mission, source []sav.Bu
 		word := savedStructureWord(s.AuthoredID)
 		if row.HasAuthored && (uint64(row.AuthoredIndex) >= uint64(len(ms.Map.Objects)) || word == 0 ||
 			ms.Map.Objects[row.AuthoredIndex].Field12 != word) {
-			return nil, fmt.Errorf("current structures: authored coordinate differs")
+			if !ms.changedMods {
+				return nil, fmt.Errorf("current structures: authored coordinate differs")
+			}
+			row.HasAuthored, row.AuthoredIndex = false, 0
+			byKey[s.Identity] = row
 		}
 	}
 	return byKey, nil

@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -59,8 +60,8 @@ var liveKind = modKind[partySetting, partySetting]{
 	snapshot: func(s *Snapshot) modStore[partySetting] { return s.liveEntry },
 }
 
-// entryField is the field v is a value of and its number there; false where
-// the field, its type or the choice is gone or the value is the default.
+// entryField and recordField return slot -1 for an incompatible record.
+// A default has a slot but needs no stored row, so the last result is false.
 func entryField(r sim.Rules, id string, v partySetting) (int32, int32, bool) {
 	return recordField(r, id, v.SettingRecord, v.state, v.Member != "", false)
 }
@@ -83,21 +84,29 @@ func recordField(r sim.Rules, id string, v mod.SettingRecord, state, hero, missi
 		case mod.KindChoice:
 			n = int64(slices.Index(f.Choices, val.Str))
 		}
-		return int32(i), int32(n), n >= int64(f.Min) && n <= int64(f.Max) && n != int64(f.Default)
+		if n < int64(f.Min) || n > int64(f.Max) {
+			break
+		}
+		return int32(i), int32(n), n != int64(f.Default)
 	}
-	return 0, 0, false
+	return -1, 0, false
 }
 
-func checkEntry(store modStore[partySetting], r sim.Rules, changed bool) error {
-	for id, rows := range store {
+func checkEntry(store modStore[partySetting], r sim.Rules, changed bool, loss *modTownLoss) error {
+	for _, id := range slices.Sorted(maps.Keys(store)) {
+		rows := store[id]
 		kept := rows[:0]
 		for _, v := range rows {
-			if _, _, ok := entryField(r, id, v); ok {
+			field, _, ok := entryField(r, id, v)
+			if ok {
 				kept = append(kept, v)
 				continue
 			}
 			if !changed {
 				return fmt.Errorf("invalid campaign setting %s.%s", id, v.Key)
+			}
+			if field < 0 {
+				loss.add(resetSetting(id, v.Key))
 			}
 		}
 		if len(kept) == 0 {

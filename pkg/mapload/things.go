@@ -219,6 +219,10 @@ func thingPrice(code data.ItemCode, effects []sim.ItemEffect, t *Table) (int32, 
 // asks for a thing and an item of an own material, and a potion it or the inn
 // gives holds its row's effects.
 func declareScriptItems(w *sim.World, m *alm.Map, t *Table) {
+	DeclareScriptItems(w, t, OwnScriptItems(m, t))
+}
+
+func DeclareScriptItems(w *sim.World, t *Table, aliases map[data.ItemCode]uint16) {
 	if t == nil {
 		return
 	}
@@ -234,7 +238,7 @@ func declareScriptItems(w *sim.World, m *alm.Map, t *Table) {
 	for _, x := range t.Mods.Things.List() {
 		items[uint16(x.Face)] = ItemInstanceFromCode(uint16(x.Face), t)
 	}
-	for code, held := range OwnScriptItems(m, t) {
+	for code, held := range aliases {
 		items[held] = MakeItem(code, t)
 	}
 	if len(items) == 0 {

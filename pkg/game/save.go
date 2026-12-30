@@ -49,6 +49,7 @@ type Snapshot struct {
 	victoryContinued bool
 	shop             *Shop
 	terrainBase      *sim.Terrain
+	modNames         *missionNames
 	mapAnimation     *ui.AnimationState
 	mapMotion        []currentAnimationClock
 	CityObjects      *cityObjectTopology

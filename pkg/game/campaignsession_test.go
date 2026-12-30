@@ -239,7 +239,7 @@ func TestMissionEntryRefusedByTheCampaignTouchesNoAudio(t *testing.T) {
 // that refuses the decode stops the entry before audio, start or commit.
 type refusingInstall struct{ missionInstall }
 
-func (refusingInstall) decodeMission(string, bool) (*MapView, error) {
+func (refusingInstall) decodeMission(string, bool, *missionNames) (*MapView, error) {
 	return nil, errors.New("no map")
 }
 

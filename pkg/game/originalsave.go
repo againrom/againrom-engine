@@ -827,7 +827,11 @@ func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
 	if f.Table != nil {
 		skills = f.Table.Rules
 	}
-	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed(), leaves)
+	source, err := decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed(), leaves)
+	if e, ok := err.(missionLoadError); ok {
+		return nil, e.localized(f.textSelector())
+	}
+	return source, err
 }
 
 // waitingRegistry is the party (each under his newest record) and records of
@@ -968,8 +972,11 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 			return nil, fmt.Errorf("current second campaign document does not match its mission")
 		}
 	} else if ok {
-		if changed && n == 0 {
+		if changed {
 			dropped = pruneUndeclaredMissions(campaign, &projection)
+			if n != 0 && slices.Contains(dropped, n) {
+				return nil, missionLoadError{word: "load.mods.no_mission", name: fmt.Sprint(n)}
+			}
 		}
 		healGuestChapter(&projection, currentSession, n)
 		liftSideAges(campaign, &projection, currentSession)
@@ -1110,8 +1117,8 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	var lost []ui.ModMismatchRow
 	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse, liveBank: liveBank,
 		prepare: src.prepareMission(in, plan), activate: &candidate.activate, units: candidate.units,
-		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), fill: f.campaignFill(),
-		loaded: func(mw *mapWorld) { lost = missionPackedRows(mw, in.selector) }})
+		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), savedSize: src.mods.names, fill: f.campaignFill(),
+		loaded: func(mw *mapWorld) { lost = src.missionRows(mw, in.selector) }})
 	candidate.prepared.viewer, candidate.prepared.tick, candidate.prepared.order, candidate.prepared.cadence,
 		candidate.prepared.affect, candidate.prepared.advance, candidate.prepared.attack, candidate.prepared.grab,
 		candidate.prepared.stance, candidate.prepared.march, err = open()
@@ -1121,7 +1128,7 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	if candidate.activate == nil {
 		return nil, false, nil, fmt.Errorf("prepared original mission has no live-driver commit")
 	}
-	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, append(slices.Clone(src.mods.records), lost...), nil
+	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, lost, nil
 }
 
 // OriginalSaveLabel is the row the LOAD GAME window shows for one such file.

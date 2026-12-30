@@ -36,6 +36,7 @@ func modMarkNames(items []mapload.ModItem) *[]modMarkName {
 // the codes of the set that wrote it to those of the active one, each item
 // found by its mod and key (modItemByKey). rows lists what no mod declares.
 type recordCodes struct {
+	err   error
 	names map[uint16]modMarkName
 	byRow map[[2]int]modMarkName
 	// owns are the mods' own materials by the numbers they had.
@@ -63,9 +64,6 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 		if _, named := r.owns[number]; number != 0 && !named {
 			n := modMarkName{Own: number, Mod: id, Key: key}
 			r.owns[number] = n
-			if ownMaterialNow(items, id, key).Own == 0 {
-				r.lost(n, "", ui.ModMismatchMaterial)
-			}
 		}
 	}
 	if mark.Coded != nil {
@@ -80,10 +78,12 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 	for _, i := range mark.Items {
 		add(i.Code, i.Mod, i.Key)
 		addOwn(i.Own, i.MaterialMod, i.Material)
+		r.material(i.Own)
 	}
 	for _, l := range mark.Positions {
 		add(l.Code, l.Mod, l.Key)
 		addOwn(l.Own, l.MaterialMod, l.Material)
+		r.material(l.Own)
 	}
 	if len(r.names) == 0 && len(r.owns) == 0 {
 		return nil
@@ -101,6 +101,7 @@ func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKin
 		return old, true
 	}
 	mark := modMarkItem{Code: old.Word(), Mod: n.Mod, Key: n.Key, Own: material.Own, MaterialMod: material.Mod, Material: material.Key}
+	r.material(old.Own())
 	m, ok := mark.now(r.items)
 	if !ok || kind == ui.ModMismatchLayer && m.Position.Key == "" {
 		r.lost(n, who, kind)
@@ -141,10 +142,7 @@ func (r *recordCodes) codes(list []uint16, items []sim.ItemInstance, who string,
 
 func (r *recordCodes) instance(it *sim.ItemInstance, who string, kind ui.ModMismatchKind) {
 	if next, ok := r.next(mapload.CodeOf(*it), who, kind); ok {
-		if next.D() != data.ItemCode(it.Code).D() && it.SourceEquipment.Class != 0 {
-			it.SourceEquipment.DefinitionRow = uint8(next.D())
-		}
-		it.Code, it.Own = next.Word(), next.Own()
+		recodeItem(it, next)
 	} else {
 		*it = sim.ItemInstance{}
 	}
@@ -209,7 +207,7 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 		// The items of such a record are document objects, which list their
 		// own losses.
 		r.rows = r.rows[:listed]
-		r.template(p.Template)
+		r.template(p.Template, who)
 		return
 	}
 	r.equipment(&m.WornItems, &m.Worn, who)
@@ -258,10 +256,15 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 
 // template renames the codes and materials of items held by a member off
 // this map.
-func (r *recordCodes) template(t *currentPartyTemplate) {
+func (r *recordCodes) template(t *currentPartyTemplate, names ...string) {
 	if t == nil {
 		return
 	}
+	who := ""
+	if len(names) > 0 {
+		who = names[0]
+	}
+	gone := map[archiveIndex]bool{}
 	for i := range t.Records.Objects {
 		o := &t.Records.Objects[i]
 		if !savedItemClass(o.Class) {
@@ -272,14 +275,18 @@ func (r *recordCodes) template(t *currentPartyTemplate) {
 			continue
 		}
 		c := data.ItemCode(value)
-		next, ok := r.next(c, "", ui.ModMismatchItemPack)
+		next, ok := r.next(c, who, ui.ModMismatchItemPack)
 		if !ok {
+			gone[archiveIndex(i+1)] = true
 			continue
 		}
 		savedObjectSetValue(o, "F40", uint32(next))
 		if next.D() != c.D() && equipmentRecordClass(o.Class) {
 			savedObjectSetValue(o, "T0C", uint32(next.D()))
 		}
+	}
+	if r.err == nil {
+		r.err = t.updateItems(gone)
 	}
 }
 
@@ -341,9 +348,22 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 	if a == nil {
 		return nil
 	}
+	live := map[sim.EntityID]bool{}
+	if doc.Head.Mission != 0 {
+		for _, b := range a.Bindings {
+			if !b.Structure && !b.Missing {
+				live[b.ID] = true
+			}
+		}
+	}
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
 		for i := range rows {
-			r.member(&rows[i], true)
+			p := &rows[i]
+			listed := len(r.rows)
+			r.member(p, true)
+			if p.Template == nil && live[p.Entity] {
+				r.rows = r.rows[:listed]
+			}
 		}
 	}
 	session := a.Session
@@ -388,6 +408,9 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 		}
 		s.QuickSpells = kept
 	}
+	if r.err != nil {
+		return r.err
+	}
 	b, err := json.Marshal(a)
 	if err != nil {
 		return err
@@ -405,6 +428,9 @@ func recordsNamed(saved []byte) bool {
 	}
 	if mark, _, err := readModMark(doc); err == nil && mark.Coded != nil {
 		return true
+	}
+	if doc.Head.Mission != 0 {
+		return false
 	}
 	a, err := readCurrentActions(&doc)
 	if a != nil && a.Town != nil {

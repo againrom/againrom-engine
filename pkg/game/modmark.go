@@ -53,7 +53,8 @@ type modMark struct {
 	Locations []modMarkLocation `json:"locations,omitzero"`
 	// Coded are the mod items by the codes the save's records hold; absent
 	// from an older save, which names its item objects alone.
-	Coded *[]modMarkName `json:"names,omitempty"`
+	Coded   *[]modMarkName `json:"names,omitempty"`
+	Mission *missionNames  `json:"mission,omitempty"`
 }
 
 type modMarkPosition struct {
@@ -169,14 +170,18 @@ func applyModPositions(party []mapload.PartyMember, list []modMarkPosition, item
 			}
 			off, worn[i] = append(off, l), sim.WithPosition(worn[i], sim.Position{})
 			if ok {
-				x := pos.Item
-				x.Code, x.Own = m.Code, m.Own
+				x := pos.Item.WithInnMarked(l.Marked)
+				recodeItem(&x, m.ItemCode())
 				packLostPosition(p, x)
 			}
 			continue
 		}
 		pos.Slot = m.Position.Slot
-		pos.Item.Code, pos.Item.Own = m.Code, m.Own
+		if changed {
+			recodeItem(&pos.Item, m.ItemCode())
+		} else {
+			pos.Item.Code, pos.Item.Own = m.Code, m.Own
+		}
 		pos.Item = pos.Item.WithInnMarked(l.Marked)
 		worn[i] = sim.WithPosition(worn[i], pos)
 	}
@@ -419,6 +424,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Locations: markLocations(locations),
 		Coded: modMarkNames(items)}
 	if len(campaign) != 0 {
+		mark.Mission = campaign[0].modNames.used(doc)
 		mark.Dead = slices.Clone(campaign[0].dead)
 		mark.markEntries(campaign[0].liveEntry)
 	}
@@ -544,7 +550,7 @@ func unmarkedRefusal(format string, active mod.Set) error {
 //   - mods active and no mark: refused unless the context accepts unmarked saves;
 //   - mods active and a mark of the same set: the true values are restored;
 //   - a mark that names a mod now state-free counts that mod while it is active;
-//   - a town save whose mods changed only files, versions, settings or load order
+//   - a save whose mods changed only files, versions, settings or load order
 //     (townAdmits): items matched by mod and key, refused if its mark names none;
 //   - any save whose mods changed only the materials they add (materialsApart);
 //   - mods active and a mark of another set: refused, naming each difference.
@@ -567,7 +573,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	var differences []mod.Difference
 	marked, changed, err := admitModMark(mark, present, ctx, func(saw, active mod.Set, diffs []mod.Difference) bool {
 		differences = diffs
-		return materialsApart(saw, active, diffs) || !active.Empty() && townAdmits(saved, saw, active, diffs)
+		return !active.Empty() && townAdmits(saved, saw, active, diffs) || len(saw.Mods) != len(active.Mods) && materialsApart(saw, active, diffs)
 	})
 	if err != nil {
 		return modMarkLoad{}, err
@@ -575,7 +581,22 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if !marked {
 		return modMarkLoad{saved: saved}, nil
 	}
-	load := modMarkLoad{saved: saved, layers: mark.Positions, changed: changed}
+	load := modMarkLoad{saved: saved, layers: mark.Positions, changed: changed, names: mark.Mission}
+	if !changed && mark.Mission != nil {
+		load.names = nil
+		for alias, code := range mark.Mission.Aliases {
+			if data.ItemCode(alias).B() != 15 || code.Own() == 0 {
+				return modMarkLoad{}, modMarkRefusal("invalid script item")
+			}
+			if load.aliases == nil {
+				load.aliases = map[data.ItemCode]uint16{}
+			}
+			load.aliases[code] = alias
+		}
+	}
+	if changed {
+		load.loss.changedSettings(mark, ctx)
+	}
 	globals, err := globalKind.unmark(mark.Globals)
 	if err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
@@ -584,7 +605,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if load.liveEntry, err = mark.entries(); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	if err = checkEntry(load.liveEntry, skills, changed); err != nil {
+	if err = checkEntry(load.liveEntry, skills, changed, &load.loss.modTownLoss); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	if load.documents, err = registerKind.unmark(mark.Documents); err != nil {
@@ -617,10 +638,16 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		if err != nil {
 			return modMarkLoad{}, modMarkRefusal("%v", err)
 		}
-		if a != nil && a.needsItemTable() {
+		if a != nil && doc.Head.Mission == 0 && a.needsItemTable() {
 			load.records = modDifferenceRows(differences)
 		}
-		if records := movedCodes(mark, ctx.Items); records != nil {
+		if records := movedCodes(mark, ctx.Items); records != nil || a != nil && doc.Head.Mission != 0 {
+			if records == nil {
+				records = &recordCodes{items: ctx.Items}
+			}
+			if err := records.mission(&doc, a, mark, ctx, skills, &load); err != nil {
+				return modMarkLoad{}, err
+			}
 			if err := records.rename(&doc, a); err != nil {
 				return modMarkLoad{}, modMarkRefusal("%v", err)
 			}
@@ -684,6 +711,9 @@ func admitModMark(mark modMark, present bool, ctx mapload.ModContext, admits fun
 // the worn positions. changed is a save admitted under mods that differ from its
 // own; lowered and gone are what the active mods no longer hold.
 type modMarkLoad struct {
+	names   *missionNames
+	aliases map[data.ItemCode]uint16
+	loss    missionLoss
 	saved   []byte
 	layers  []modMarkPosition
 	changed bool
@@ -759,8 +789,7 @@ func materialsApart(saw, active mod.Set, diffs []mod.Difference) bool {
 
 // townAdmits reports that a save whose mods differ from the active ones
 // loads all the same: the same base and mods, each difference another version,
-// other files, a setting or the load order, and a save made in town. Another
-// mod is refused, as is any save made inside a mission.
+// other files, a setting or the load order.
 func townAdmits(saved []byte, saw, active mod.Set, diffs []mod.Difference) bool {
 	if saw.Base != active.Base || len(saw.Mods) != len(active.Mods) {
 		return false
@@ -771,10 +800,6 @@ func townAdmits(saved []byte, saw, active mod.Set, diffs []mod.Difference) bool 
 		default:
 			return false
 		}
-	}
-	sf, err := sav.Open(saved)
-	if err != nil || sf.Head.Mission != 0 {
-		return false
 	}
 	// Compare names an order difference only where nothing else differs.
 	moved := !slices.EqualFunc(saw.Mods, active.Mods, func(a, b mod.SetEntry) bool { return a.ID == b.ID })
@@ -787,6 +812,18 @@ func townAdmits(saved []byte, saw, active mod.Set, diffs []mod.Difference) bool 
 // are held to it and each slot it lowered is returned.
 func restoreModDomain(doc *sav.DocumentData, domain []modMarkObject, limit *modSkillDomain) ([]modLoweredSkill, error) {
 	seen := map[int]bool{}
+	if limit != nil && doc.Head.Mission != 0 {
+		for _, t := range domain {
+			seen[t.Object] = true
+		}
+		for i := range doc.Objects {
+			if m, _, ok := readModObject(&doc.Objects[i]); ok && !seen[i] && m != m.projectTo(limit.level, limit.xp) && m == m.project() {
+				m.Object = i
+				domain = append(domain, m)
+			}
+		}
+		clear(seen)
+	}
 	var lowered []modLoweredSkill
 	for _, t := range domain {
 		idx := t.Object

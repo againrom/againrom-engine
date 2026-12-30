@@ -1197,7 +1197,7 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 			if note != "" {
 				fmt.Fprintf(human, "    note: %s\n", note)
 			}
-		} else if err := runHeadlessStep(front, app, step, captures); err != nil {
+		} else if err := runHeadlessStep(front, app, step, captures, human); err != nil {
 			return fmt.Errorf("step %d (%s): %w", i+1, step.Command, err)
 		}
 		state := headlessAppSnapshot(front, app)
@@ -1228,7 +1228,7 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 	return nil
 }
 
-func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures map[string]HeadlessState) error {
+func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures map[string]HeadlessState, reports ...io.Writer) error {
 	switch strings.ToLower(strings.TrimSpace(step.Command)) {
 	case "key":
 		if step.Ticks == 0 {
@@ -1344,6 +1344,19 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 		}
 		if err := app.HeadlessActivate(step.Target); err != nil {
 			return err
+		}
+		if window, open := app.HeadlessModMismatch(); open && app.HeadlessLoadRefusal() == "" {
+			var out io.Writer = os.Stderr
+			if len(reports) > 0 {
+				out = reports[0]
+			}
+			fmt.Fprintln(out, window.Title)
+			for _, row := range window.Rows {
+				fmt.Fprintln(out, row)
+			}
+			if err := app.HeadlessKey("enter"); err != nil {
+				return err
+			}
 		}
 		if app.Screen() != ui.ScreenMap && app.Screen() != ui.ScreenTown && app.Screen() != ui.ScreenEnding {
 			return fmt.Errorf("load %q did not enter a game; screen is %s: %s", step.Target, app.Screen(),

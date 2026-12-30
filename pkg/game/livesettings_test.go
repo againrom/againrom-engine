@@ -433,6 +433,26 @@ func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
 	if err := ms.World.SeatLiveSettings([]sim.LiveSetting{{Field: 1, Value: 1}, {Field: 3, Value: 4}, {Actor: hero, Field: 0, Value: 1}, {Actor: hero, Field: 2, Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
+	edited := load("choices=['a','c','d']\ndefault='a'", "type='bool'\ndefault=false", "choices=['off','quarter','half','full']\ndefault='off'")
+	check := func(err error) {
+		t.Helper()
+		rows := modLoadRows(t, err)
+		if len(rows) != 2 || !slices.Contains(rows, resetSetting("practice", "gone")) || !slices.Contains(rows, resetSetting("practice", "kind")) {
+			t.Fatal(rows)
+		}
+	}
+	mission := livePracticeFront(t, edited)
+	open, town, err := mission.RestoreOriginal(globalsSave(t, f, true))
+	check(err)
+	if town {
+		t.Fatal("mission became town")
+	}
+	if err := mission.App("mission").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if v := mission.live.world.LiveValue(mission.live.mission.ids[0], 2); v != 3 {
+		t.Fatalf("full is now choice 3, got %d", v)
+	}
 	if next, line := f.FinishMissionWithRoster(10, ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster); next != 20 {
 		t.Fatalf("the win answered %d: %s", next, line)
 	}
@@ -446,9 +466,11 @@ func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
 	room.TownModOptions(true, view.Hero.ID)[1].Set(1)
 	room.TownModOptions(false, 0)[1].Set(7)
 	raw := globalsSave(t, f, false)
-	cold := livePracticeFront(t, load("choices=['a','c','d']\ndefault='a'", "type='bool'\ndefault=false", "choices=['off','quarter','half','full']\ndefault='off'"))
-	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+	cold := livePracticeFront(t, edited)
+	if _, town, err := cold.RestoreOriginal(raw); !town {
 		t.Fatal("town LOAD", town, err)
+	} else {
+		check(err)
 	}
 	if err := cold.App("Town").OpenMission(cold.MissionOpener(20)); err != nil {
 		t.Fatal(err)

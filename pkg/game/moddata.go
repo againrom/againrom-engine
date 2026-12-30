@@ -248,6 +248,8 @@ func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
 	}
 	if f.Table != nil {
 		r.numbers.itemsOf(f.Table)
+		f.Table.Mods.UnitNames = classNames(r.numbers.units, f.Table.Mods.Creatures)
+		f.Table.Mods.BuildingNames = classNames(r.numbers.structures, nil)
 	}
 	// The missions apply before the structures; the map rules read the
 	// mod's structure rows and run once those are applied.

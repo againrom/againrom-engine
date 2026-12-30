@@ -647,7 +647,7 @@ func TestATownSaveUnderChangedModsHoldsItsGuestsToTheDeclaredMissions(t *testing
 }
 
 // A town save loads under another load order of its mods, and as changed, so
-// its items are matched by mod and key; a mission save is refused. The item
+// its items are matched by mod and key, as in a mission. The item
 // codes of a waiting guest's and the second campaign's records follow.
 func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(modTestSAV(t))
@@ -751,14 +751,12 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	if !slices.Equal(loss.rows, want) {
 		t.Fatalf("waiting losses %+v, want %+v", loss.rows, want)
 	}
-	if _, err := applyModMark(mission, mapload.ModContext{Set: swapped}, rules.Rules{}); !errors.Is(err, ErrModMark) {
+	if l, err := applyModMark(mission, ctx, low); err != nil || !l.changed {
 		t.Fatalf("a mission save under another order: %v", err)
 	}
 }
 
-// A mission save under the same change, and a town save under another set of
-// mods, keep today's refusal and its line.
-func TestChangedModsStillRefuseAMissionSaveAndAnotherSet(t *testing.T) {
+func TestChangedModsAdmitAMissionSaveAndRefuseAnotherSet(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(modTestSAV(t))
 	if err != nil {
 		t.Fatal(err)
@@ -792,10 +790,10 @@ func TestChangedModsStillRefuseAMissionSaveAndAnotherSet(t *testing.T) {
 		saved []byte
 		now   mod.Set
 	}{
-		{"a mission save under edited files", mission, edited},
+		{"a mission save with one mod more", mission, extra},
 		{"a town save with one mod more", town, extra},
 		{"a town save under a renamed mod", town, renamed},
-		{"a mission save under another setting", mission, modTestSet(140)},
+		{"a mission save under a renamed mod", mission, renamed},
 	} {
 		_, err := applyModMark(c.saved, mapload.ModContext{Set: c.now}, rules.Rules{})
 		line := "this save was written under a different mod set: " + strings.Join(mod.Differences(set, c.now), "; ")

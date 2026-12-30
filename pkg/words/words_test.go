@@ -34,12 +34,17 @@ const editorPrefix = "editor."
 // the shortcut slots now serve books and inventory, not spells only, and the
 // owner named the support setting anew. A row led by a language holds for that
 // language alone.
-var recaptioned = map[string]bool{"load.mods.layer": true, "keys.action.spell": true, "options.autocast": true,
+var recaptioned = map[string]bool{"load.mods.changed_hint": true, "load.mods.layer": true, "keys.action.spell": true, "options.autocast": true,
 	"ru options.autocast_minimum": true, "ru options.autocast_maximum": true,
 	"ru options.loot_dots": true, "ru options.pathfinding": true, "ru tooltip.delay": true, "ru tooltip.delay_options": true}
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
+	"load.mods.number": true, "load.mods.trigger": true, "load.mods.reset": true, "load.mods.unit": true,
+	"load.mods.unnamed_settings": true,
+	"load.mods.ground":           true, "load.mods.moved_class": true, "load.mods.no_class": true, "load.mods.no_spell": true,
+	"load.mods.size": true, "load.mods.kept": true, "load.mods.detach": true, "load.mods.reserved": true,
+	"load.mods.no_mission": true, "load.mods.unbound": true,
 	"load.roles.title": true, "load.roles.row": true,
 	"load.part.title": true, "load.part.town": true, "load.part.mission": true, "load.part.chance": true,
 	"menu.mods": true, "menu.mod_close": true,

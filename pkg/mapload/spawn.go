@@ -1696,8 +1696,16 @@ func (t *Table) rules() sim.Rules {
 	return r
 }
 
+// ModClassName identifies a saved class.
+type ModClassName struct {
+	Mod string `json:"mod,omitempty"`
+	Key string `json:"key,omitempty"`
+	Row int    `json:"row,omitempty"`
+}
+
 // ModContext is the mod set a session runs under.
 type ModContext struct {
+	UnitNames, BuildingNames map[int]ModClassName
 	// Set is the resolved mod set; empty when no mod is active.
 	Set mod.Set
 	// AcceptUnmarked lets a save without a mod mark start under the active

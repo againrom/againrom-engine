@@ -72,6 +72,7 @@ func validateDepartedBodies(a *currentActionData) error {
 // deadRecordReader reads kept bodies from the dead actor records of one
 // document. The zero policy maps are those of a file with no actions leaf.
 type deadRecordReader struct {
+	loss    *missionLoss
 	doc     *sav.DocumentData
 	table   *mapload.Table
 	items   map[archiveIndex]currentOwnedObject
@@ -118,6 +119,16 @@ func (d deadRecordReader) body(id sim.EntityID, object archiveIndex, effects fun
 				children.Place = uint32(place)
 				out.Children = append(out.Children, children)
 			}
+		}
+		if d.loss != nil {
+			p := sim.LoadedPlace{Body: true}
+			p.Owner.Entity = id
+			if place < sim.EquipSlots {
+				p.Owner.Slot = uint32(place + 1)
+			} else {
+				p.Index = uint32(place - sim.EquipSlots)
+			}
+			d.loss.remember(ref, p)
 		}
 		return v.Value, true
 	}
@@ -208,6 +219,10 @@ func restoreDeadBodies(ms *Mission, a *currentActionData, table *mapload.Table) 
 	seen := map[sim.EntityID]bool{}
 	add := func(id sim.EntityID, object archiveIndex, itemsOnField bool) *sim.DeadBody {
 		_, field := ms.World.Entity(id)
+		reader.loss = nil
+		if !itemsOnField {
+			reader.loss = ms.modLoss
+		}
 		body := reader.body(id, object, deadBodyEffects(doc, object, field, live))
 		if itemsOnField {
 			body.Worn, body.Carried, body.Children = [sim.EquipSlots]sim.ItemInstance{}, nil, nil

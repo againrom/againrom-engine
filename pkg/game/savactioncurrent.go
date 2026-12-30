@@ -1158,6 +1158,9 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err := decodeWorldCarriersFrom(identityRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a, table: table}); err != nil {
 		return err
 	}
+	if ms.modLoss != nil && ms.savedDocument.Objects != nil {
+		ms.modLoss.locations(ms.World, savedObjectIndices(ms.savedDocument.Objects))
+	}
 	archiveCoordinates, err := prepareCurrentArchiveCoordinates(ms, a)
 	if err != nil {
 		return err
@@ -1391,6 +1394,11 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 		ms.savedDocument.GroupBindings.FormationsPresent = false
 	}
 	repairCurrentNativePacks(ms, a, actorIDs)
+	if ms.modLoss != nil {
+		if err := ms.modLoss.remove(ms.World, a, actorIDs); err != nil {
+			return err
+		}
+	}
 	if err := restoreCurrentPartyMembers(ms, a, table); err != nil {
 		return err
 	}
