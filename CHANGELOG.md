@@ -77,6 +77,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In modded towns, renaming the school column picture no longer crashes the game and missing text no longer blocks later jobs. In the second game, reports show who gave the mission even if the offer disappeared after the talk. Shops stop piling up potions and scrolls or keeping them after the offer ends.
 - [BASE] When you rejoin a running map, your hero keeps the gold, items and experience earned with another host, even after losing the connection.
 - [ROM2] A shot still flying when you save a mission keeps its owner after the load.
+- [ROM1] When the game sends your party straight to a mission, the world map no longer shows scrolls for other missions or the town.
 
 ### For map makers and modders
 

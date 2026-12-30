@@ -214,7 +214,7 @@ func paletteColor(t *testing.T, name string) color.RGBA {
 func crossOf(t *testing.T, s *townScreen, at image.Point, n int, want color.RGBA) {
 	t.Helper()
 	v := s.WorldMapView()
-	if len(v.Route) != 0 || !v.CrossOnly || !v.HideParty || v.Selected < 0 || v.Selected >= len(v.Missions) || v.Missions[v.Selected].Number != n || v.Missions[v.Selected].Anchor != at {
+	if len(v.Route) != 0 || !v.CrossOnly || !v.HideParty || !v.NoTownCard || v.Selected != 0 || len(v.Missions) != 1 || v.Missions[0].Number != n || v.Missions[0].Anchor != at {
 		t.Fatalf("cross of %d: route %v crossOnly %t selected %d missions %+v, want the Cross at %v", n, v.Route, v.CrossOnly, v.Selected, v.Missions, at)
 	}
 	// The Cross's fallback dot is read on its rim, outside the task flag's
@@ -245,6 +245,9 @@ func crossOf(t *testing.T, s *townScreen, at image.Point, n int, want color.RGBA
 func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int, want color.RGBA) []image.Point {
 	t.Helper()
 	v := s.WorldMapView()
+	if !v.NoTownCard || v.Selected != 0 || len(v.Missions) != 1 || v.Missions[0].Number != n {
+		t.Fatalf("road to %d selected %d, no town %t, missions %+v", n, v.Selected, v.NoTownCard, v.Missions)
+	}
 	if len(v.Route) < 2 || v.Route[0] != from || v.Route[len(v.Route)-1] != to {
 		t.Fatalf("road to %d = %v, want %v to %v", n, v.Route, from, to)
 	}

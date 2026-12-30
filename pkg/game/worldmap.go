@@ -612,17 +612,10 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	t.closeWorldMap()
 	t.room = roomGates
 	page := t.mapPage()
-	records := page.records()
-	i := slices.IndexFunc(records, func(e worldMapEntry) bool { return e.place.kind != placeTown && e.place.id == mission })
-	if i < 0 {
-		// A mission the town does not offer is the passage's own record.
-		records, i = append(records, page.missionEntry(mission)), len(records)
-	}
-	if p.kind == passageBrief {
-		records, i = records[i:i+1], 0
-	}
+	// A passage has one destination. Only the gate lists all offers.
 	at, set := t.worldPosition, t.worldPositionSet
-	s := page.openWorldMap(page.opening(), records)
+	s := page.openWorldMap(page.opening(), []worldMapEntry{page.missionEntry(mission)})
+	s.noTownCard = true
 	s.returnMission, s.brief = 0, p.kind == passageBrief
 	if s.brief {
 		// The text moves no party: the position stays as the last road left it.
@@ -631,21 +624,22 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		s.roads, s.anchors = nil, nil
 		return true
 	}
-	if !s.missions[i].Enabled {
+	m := &s.missions[0]
+	if !m.Enabled {
 		return false
 	}
 	if main := t.sess.Town.currentMain(); mission == n && main != n && p.kind == passageMap {
 		// A won side mission that opens again is reached at the main
 		// mission's object (MISSION-180).
 		if end := b.missionPoint(main); end.Enabled {
-			s.missions[i].Object, s.missions[i].Anchor, s.missions[i].Region = end.Object, end.Anchor, end.Region
+			m.Object, m.Anchor, m.Region = end.Object, end.Anchor, end.Region
 		}
 	}
-	if s.holdPassage(b, p, i) {
+	if s.holdPassage(b, p, 0) {
 		return true
 	}
-	page.chooseWorldRecord(i)
-	return s.travellingTo(i)
+	page.chooseWorldRecord(0)
+	return s.travellingTo(0)
 }
 
 // beginOpening shows the passage of a New Game into mission n over the

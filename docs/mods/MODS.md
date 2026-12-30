@@ -3523,7 +3523,7 @@ add a mission; see Campaign flow below.
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) The first mission New Game opens may use `"map"` too: the cross shows at its point, then it opens |
-| `briefing-screen` | optional, first game. With `"none"` (default) the passage starts at once. With `"scroll"` the mission's scroll unrolls under the pointer on the world map. Click it or press Enter to start the passage (see The road to a mission) |
+| `briefing-screen` | optional, first game. With `"none"` (default) the passage starts at once. With `"scroll"` the mission's scroll unrolls under the pointer on the world map. Click it or press Enter to start the passage. A text briefing ignores this setting (see The road to a mission) |
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
@@ -3918,17 +3918,21 @@ and arrival is decided by the first road as before (DIV-6730).
 | `brief` | the older black-screen form of the briefing: a black screen with the mission's title and world-map text centred, standing in for the road (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`); no map; a click anywhere, or Enter, opens the mission |
 | `none` | the mission opens at once |
 
+For every passage (road, cross, scroll or text), the world map holds only
+the destination mission's scroll. It holds no town scroll. When the player
+opens the town gate, the map still lists all offers.
+
 `briefing-screen` is read with `passage`. `"none"` (default) plays the passage
-as above. `"scroll"` first shows the mission flag on the world map. The town
-corner is empty. Point to the mission's scroll at the top to read its title
+as above. `"scroll"` first shows the mission flag on the world map.
+Point to the mission's scroll at the top to read its title
 and the row's `briefing` text (else the texts' briefmap). The map waits without
 a time limit. On any open scroll in the first game, use the wheel or Up and
 Down to read long text. An ellipsis (`...`) marks more text.
 
 Click the mission's scroll, rolled up or open, or press Enter to start the
-passage. Other scrolls still open under the pointer. Clicking them or the map
-does nothing. The mission's scroll stays in place during travel. The party
-shield appears at the start of a road. It stays hidden during the briefing
+passage. Clicking elsewhere does nothing. The mission's scroll
+stays in place during travel. The party shield appears at the
+start of a road. It stays hidden during the briefing
 and when only the destination cross plays. With `passage = "none"` the click
 opens the mission at once and sets the world map's home position to its point,
 as arrival by road does. `passage = "brief"` ignores the scroll setting.

@@ -54,6 +54,56 @@ func TestMissionPassageScroll(t *testing.T) {
 	}
 }
 
+func TestForcedPassageMissionAndTownCards(t *testing.T) {
+	f := passageFront(t, passageRows("map-point = { point = [12, 23], rect = [10, 21, 5, 5] }\npassage = \"map\"\nbriefing-screen = \"scroll\"\n", ""))
+	f.Town.available = map[int]bool{11: true, 20: true, 30: true}
+	s := f.TownScreen().(*townScreen)
+	s.openGatesMap()
+	gate := s.WorldMapView()
+	if len(gate.Missions) != 3 || gate.Missions[0].Number != 11 || gate.Missions[1].Number != 20 || gate.Missions[2].Number != 30 {
+		t.Fatalf("gate missions = %+v", gate.Missions)
+	}
+	if !s.beginWorldMapTravel(10, 11) {
+		t.Fatal("no passage to mission 11")
+	}
+	v := s.WorldMapView()
+	if len(v.Missions) != 1 || v.Missions[0].Number != 11 || v.HideScrolls || v.BriefingCard != 1 || !v.NoTownCard {
+		t.Fatalf("briefing card %d, no town %t, missions %+v", v.BriefingCard, v.NoTownCard, v.Missions)
+	}
+	if m := v.Missions[0]; m.Title != "EAST ROAD" || !strings.Contains(m.Briefing, "The east road waits.") {
+		t.Fatalf("title %q, briefing %q", m.Title, m.Briefing)
+	}
+	if s.CanSave() {
+		t.Fatal("SAVE available during the briefing")
+	}
+	for _, slot := range []int{1, 2, -1} {
+		p := ui.WorldMapCardRect(slot).Min.Add(image.Pt(20, 20))
+		if i, ok := ui.WorldMapCardAt(gate, p); !ok || i != slot {
+			t.Fatalf("gate slot %d hit %d, %t", slot, i, ok)
+		}
+		s.WorldMapHover(p, true)
+		if s.WorldMapClick(p).Open != nil || s.WorldMapView().ScrollHovered || !s.worldMap.scroll {
+			t.Fatalf("gate slot %d answered during the briefing", slot)
+		}
+	}
+	s.WorldMapMove(1)
+	if !s.worldMap.scroll || s.worldMap.selected != -1 {
+		t.Fatal("Down left the briefing")
+	}
+	clickScroll(s, 0)
+	s.WorldMapMove(1)
+	v = s.WorldMapView()
+	if v.Selected != 0 || len(v.Missions) != 1 || !v.NoTownCard || len(v.Route) < 2 || v.Route[0] != gate.Position || v.Route[len(v.Route)-1] != image.Pt(12, 23) {
+		t.Fatalf("road selected %d, no town %t, route %v", v.Selected, v.NoTownCard, v.Route)
+	}
+	if act := s.arriveWorldMap(); act.Open == nil || s.worldPosition != image.Pt(12, 23) {
+		t.Fatalf("arrival at %v, message %q", s.worldPosition, act.Msg)
+	}
+	if v = s.WorldMapView(); len(v.Missions) != 1 || v.Missions[0].Number != 11 || !v.NoTownCard {
+		t.Fatalf("arrival no town %t, missions %+v", v.NoTownCard, v.Missions)
+	}
+}
+
 func TestBriefingScrollStartsTheRoadAtTheParty(t *testing.T) {
 	from, to := image.Pt(420, 300), image.Pt(560, 280)
 	s := crossScreen(4, from, image.Pt(80, 90), to)
@@ -145,6 +195,7 @@ func TestWorldMapScrollEndsOnItsMissionCard(t *testing.T) {
 	// New Game's opening passage enters the one prepared mission: the
 	// chargen party, not a second build, and no save while it shows.
 	f := charLocationFront(t, charLocationMissions(t, "passage = \"none\"\nbriefing-screen = \"scroll\"\n"))
+	f.Town.available[30] = true
 	screen := f.TownScreen().(*townScreen)
 	built := 0
 	screen.openMission = func(int) ui.MapOpener { built++; return nil }
@@ -153,6 +204,9 @@ func TestWorldMapScrollEndsOnItsMissionCard(t *testing.T) {
 		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, prepared
 	}) {
 		t.Fatal("the opening passage did not show the map")
+	}
+	if v := screen.WorldMapView(); len(v.Missions) != 1 || v.Missions[0].Number != 33 || v.BriefingCard != 1 || !v.NoTownCard {
+		t.Fatalf("New Game briefing card %d, no town %t, missions %+v", v.BriefingCard, v.NoTownCard, v.Missions)
 	}
 	if _, _, err := f.Snapshot(false); err == nil {
 		t.Fatal("a SAV was offered during the opening passage")

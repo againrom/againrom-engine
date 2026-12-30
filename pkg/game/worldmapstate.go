@@ -22,6 +22,7 @@ type worldMapState struct {
 	selected      int
 	hovered       int
 	scrollHovered bool
+	noTownCard    bool
 	// task is the map point of the scroll clicked last. It outlives the map,
 	// and Flag1 stands there until the pointer moves (TOWN-528).
 	task  *image.Point
@@ -423,7 +424,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	if !v.HideParty {
 		v.Flag = worldMapOptionalImage(a.flagFrame(s.mode, s.frame))
 	}
-	v.NoTownCard = s.brief || s.briefed > 0
+	v.NoTownCard = s.noTownCard || s.briefed > 0
 	if i := s.briefed - 1; s.brief && len(v.Missions) > 0 {
 		v.Brief, v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = true, false, true, 0, 0
 		v.Missions[0].Problem = ""

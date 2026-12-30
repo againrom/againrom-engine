@@ -224,6 +224,22 @@ func (w *crossWitness) opened() {
 // both counters past their ends, so the next tick opens the mission.
 func TestReleaseWorldMapArrivalWaitsForTheCrossAnimation(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
+	t.Run("forced briefing", func(t *testing.T) {
+		w := openCrossWitness(t)
+		w.front.Table.Mods.Missions = campaignFlowRows(t, campaignFlowRow(crossWitnessMission, "passage = \"map\"\nbriefing-screen = \"scroll\""))
+		if !w.screen.beginWorldMapTravel(30, crossWitnessMission) {
+			t.Fatal("the passage did not open")
+		}
+		v := w.screen.WorldMapView()
+		writeModShot(t, "forced-briefing", ui.ComposeWorldMap(v))
+		if len(v.Missions) != 1 || v.Missions[0].Number != crossWitnessMission || !v.NoTownCard || v.BriefingCard != 1 {
+			t.Fatalf("briefing card %d, no town %t, missions %+v", v.BriefingCard, v.NoTownCard, v.Missions)
+		}
+		w.index = 0
+		w.clickScroll()
+		w.idleUntil(nil)
+		w.opened()
+	})
 	t.Run("App cadence alone", func(t *testing.T) {
 		w := startCrossWitness(t)
 		reveal := revealTicks(w.route)
