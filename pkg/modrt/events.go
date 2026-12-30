@@ -583,6 +583,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
 		var texts eventTexts
+		t.SetLocal("items", seen.Units)
 		t.SetLocal("eventTexts", &texts)
 		var call experienceCall
 		if p.answer == nil {

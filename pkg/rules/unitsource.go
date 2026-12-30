@@ -48,10 +48,10 @@ type UnitEffect struct {
 	Seconds int32
 }
 
-// ItemRef names one thing of a unit: number At of those he wears or of those
-// in his pack or, with a Cell, the thing in that worn place or pack cell,
-// counted from 1.
+// ItemRef names a table item by Word, otherwise a unit item by zero-based
+// At or by a worn place or pack Cell counted from one.
 type ItemRef struct {
+	Word string
 	Unit uint32
 	Worn bool
 	At   int
@@ -61,8 +61,26 @@ type ItemRef struct {
 // ItemFacts are what an item states by itself. Place is the worn place, 0 in
 // the pack; Cell is the pack cell from 1, 0 on the body.
 type ItemFacts struct {
-	Count, Price int64
-	Place, Cell  int32
+	Count, Price                                       int64
+	Place, Cell                                        int32
+	Weight, Capacity, Free                             int64
+	DamageMin, DamageMax, ToHit, Defence, Armor, Range int64
+	Slot, Wearer                                       string
+}
+
+// ItemChoice is a table word. Place is the scale index or the reference
+// code of a mod row. Installed rows use the editor caption of Word.
+type ItemChoice struct {
+	Axis, Word string
+	Place      int
+}
+
+// ItemCatalogue reads the loaded tables. The lists belong to the catalogue.
+type ItemCatalogue interface {
+	FindItem(name, tier, material string) string
+	KnownChoice(axis, word string) bool
+	MissingPair(word string) (missing, bare bool)
+	ItemList(axis, filter, tier string) ([]ItemChoice, error)
 }
 
 // BookSpell is what scripts read of a spell of a unit's book.
@@ -111,6 +129,7 @@ type UnitSource interface {
 	Ratings(id uint32) Ratings
 	Effects(id uint32) []UnitEffect
 
+	Catalogue() ItemCatalogue
 	Items(id uint32, worn bool) int
 	Item(ref ItemRef) ItemFacts
 	ItemWord(ref ItemRef) string

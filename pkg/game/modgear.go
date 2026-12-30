@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/modui"
@@ -79,6 +80,28 @@ func (mw *mapWorld) gearSubject(e sim.Entity, k int) ui.InventorySubject {
 	return c.figure
 }
 
+func (g *modGear) namedCell(c modui.Cell) modui.Cell {
+	c.Name = g.gameText(cmp.Or(c.Info...))
+	return c
+}
+
+func (g *modGear) cardLines(cell *modui.Cell, info func() []string) []string {
+	var lines []string
+	if cell != nil {
+		lines = cell.Info
+	} else {
+		lines = info()
+	}
+	if len(lines) < 2 {
+		return nil
+	}
+	out := make([]string, len(lines)-1)
+	for i, line := range lines[1:] {
+		out[i] = g.gameText(strings.TrimPrefix(line, "#"))
+	}
+	return out
+}
+
 // gearItems is the worn slots in their order, then the pack in its order.
 func (g *modGear) gearItems(s ui.InventorySubject) []modui.Cell {
 	var out []modui.Cell
@@ -86,8 +109,7 @@ func (g *modGear) gearItems(s ui.InventorySubject) []modui.Cell {
 		if c.Icon == nil && len(c.Info) == 0 {
 			return
 		}
-		c.Name = g.gameText(cmp.Or(c.Info...))
-		out = append(out, c)
+		out = append(out, g.namedCell(c))
 	}
 	for i, info := range s.SlotInfo {
 		add(modui.Cell{Slot: i + 1, Icon: s.Slots[i], Info: info})

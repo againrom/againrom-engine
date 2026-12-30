@@ -201,12 +201,13 @@ func (c settingsControl) area(r image.Rectangle) image.Rectangle {
 // settingsHold is the control a held button began on, its row plus one,
 // with a slider's gesture and the position it shows.
 type settingsHold struct {
-	row    int
-	value  int
-	slider sliderInput
-	bar    scrollBarInput
-	place  pointerPlace
-	entry  int
+	row     int
+	value   int
+	slider  sliderInput
+	bar     scrollBarInput
+	barList *Picker
+	place   pointerPlace
+	entry   int
 }
 
 func (c settingsControl) entryAt(p image.Point) (int, bool) {
@@ -668,7 +669,7 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 			return
 		}
 	}
-	if p.scroll != nil && !f.menuPress.Holds() {
+	if p.scroll != nil && h.barList == nil && !f.menuPress.Holds() {
 		if owner, ok := p.scroll(a); ok && (h.bar.drive(&owner, pt, inFrame, in) != barNone || h.bar.active()) {
 			return
 		}
@@ -700,20 +701,30 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 				c.picked()
 			}
 		}
-		if !h.bar.active() && !pt.In(c.area(c.rect)) {
+		if h.barList != nil && h.barList != c.list || !h.bar.active() && !pt.In(c.area(c.rect)) {
 			continue
 		}
 		owner := listOwner(c.box, c.list)
 		if c.picked != nil && m.walkArrows {
 			owner.Landed = func(int) { c.picked() }
 		}
-		if h.bar.drive(&owner, pt, inFrame, in) != barNone {
+		request := h.bar.drive(&owner, pt, inFrame, in)
+		if h.bar.active() {
+			h.barList = c.list
+		} else {
+			h.barList = nil
+		}
+		if request != barNone {
 			m.focus.Select(i)
 			return
 		}
 		if h.bar.active() {
 			return
 		}
+	}
+	if h.barList != nil {
+		h.bar.reset()
+		h.barList = nil
 	}
 	held := h.row - 1
 	if moved && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame && !f.menuPress.Holds() {

@@ -32,7 +32,7 @@ func shownName(source string) error {
 	switch source {
 	case "item":
 		what = "an item"
-	case "spell":
+	case "choice", "spell":
 	case "stat", "skill":
 		use = "id"
 	default:
@@ -69,7 +69,7 @@ var unitFlags = map[string]rules.UnitField{
 var (
 	unitNames = []string{"armor", "defence", "effects", "experience", "flying", "hired", "hp", "id", "kind", "mage", "mana", "max_hp", "max_mana",
 		"owner", "pack", "sight", "skills", "speed", "stats", "summoned", "tier", "type", "worn", "x", "y"}
-	itemNames  = []string{"count", "effects", "kind", "name", "price", "two_handed", "word", "worn"}
+	itemNames  = []string{"count", "effects", "kind", "name", "price", "two_handed", "word", "worn", "weight", "capacity", "free", "damage_min", "damage_max", "to_hit", "defence", "armor", "range", "slot", "wearer", "lines"}
 	spellNames = []string{"attack", "cost", "id", "level", "name", "range", "school", "targets", "word"}
 	bookNames  = []string{"cost", "id", "level", "name", "range", "school", "word"}
 	statNames  = []string{"id", "limit", "name", "value"}
@@ -270,6 +270,7 @@ type itemValue struct {
 	ref     rules.ItemRef
 	cell    *modui.Cell
 	effects starlark.Value
+	facts   *rules.ItemFacts
 }
 
 func cellValues(page modui.Units, unit uint32, cells []modui.Cell) starlark.Tuple {
@@ -299,10 +300,15 @@ func (c *pageContext) cellOf(v *itemValue) (*modui.Cell, error) {
 	if v.cell != nil {
 		return v.cell, nil
 	}
+	if v.ref.Word != "" && v.page != nil {
+		cell := v.page.ItemCell(v.ref)
+		v.cell = &cell
+		return v.cell, nil
+	}
 	if !c.hero || v.ref.Unit != c.unit {
 		return nil, errors.New("item: only the things of v.hero have a picture, not those of another unit")
 	}
-	if at := v.from.Item(v.ref); c.gear != nil {
+	if at := v.numbers(); c.gear != nil {
 		for i := range c.gear.Items {
 			cell := &c.gear.Items[i]
 			if !cell.Purse && max(cell.Slot, cell.Pack) != 0 && cell.Slot == int(at.Place) && cell.Pack == int(at.Cell) {
@@ -311,6 +317,14 @@ func (c *pageContext) cellOf(v *itemValue) (*modui.Cell, error) {
 		}
 	}
 	return nil, errors.New("item: this thing has no picture")
+}
+
+func (v *itemValue) numbers() rules.ItemFacts {
+	if v.facts == nil {
+		facts := v.from.Item(v.ref)
+		v.facts = &facts
+	}
+	return *v.facts
 }
 
 func (*itemValue) String() string      { return "<item>" }
@@ -337,14 +351,52 @@ func (v *itemValue) Attr(name string) (starlark.Value, error) {
 			return starlark.String(v.page.ItemName(v.ref)), nil
 		}
 		return nil, shownName(v.Type())
+	case "lines":
+		if v.page == nil {
+			return nil, errors.New("item lines differ by language: use word in an event")
+		}
+		lines := v.page.ItemLines(v.ref, v.cell)
+		out := make(starlark.Tuple, len(lines))
+		for i, line := range lines {
+			out[i] = starlark.String(line)
+		}
+		return out, nil
 	case "word":
 		return textValue(v.from.ItemWord(v.ref)), nil
 	case "count":
-		return starlark.MakeInt64(v.from.Item(v.ref).Count), nil
+		return starlark.MakeInt64(v.numbers().Count), nil
 	case "worn":
-		return starlark.MakeInt64(int64(v.from.Item(v.ref).Place)), nil
-	case "price":
-		return starlark.MakeInt64(v.from.Item(v.ref).Price), nil
+		return starlark.MakeInt64(int64(v.numbers().Place)), nil
+	case "price", "weight", "capacity", "free", "damage_min", "damage_max", "to_hit", "defence", "armor", "range", "slot", "wearer":
+		f := v.numbers()
+		var n int64
+		switch name {
+		case "slot":
+			return textValue(f.Slot), nil
+		case "wearer":
+			return textValue(f.Wearer), nil
+		case "price":
+			n = f.Price
+		case "weight":
+			n = f.Weight
+		case "capacity":
+			n = f.Capacity
+		case "free":
+			n = f.Free
+		case "damage_min":
+			n = f.DamageMin
+		case "damage_max":
+			n = f.DamageMax
+		case "to_hit":
+			n = f.ToHit
+		case "defence":
+			n = f.Defence
+		case "armor":
+			n = f.Armor
+		case "range":
+			n = f.Range
+		}
+		return starlark.MakeInt64(n), nil
 	case "kind", "two_handed":
 		kind, both := v.from.ItemKind(v.ref)
 		if name == "kind" {
@@ -513,6 +565,7 @@ func (noUnits) Number(uint32, rules.UnitField) int64         { return 0 }
 func (noUnits) Family(uint32) (kind, typ string)             { return "", "" }
 func (noUnits) Ratings(uint32) rules.Ratings                 { return rules.Ratings{} }
 func (noUnits) Effects(uint32) []rules.UnitEffect            { return nil }
+func (noUnits) Catalogue() rules.ItemCatalogue               { return nil }
 func (noUnits) Items(uint32, bool) int                       { return 0 }
 func (noUnits) Item(rules.ItemRef) rules.ItemFacts           { return rules.ItemFacts{} }
 func (noUnits) ItemWord(rules.ItemRef) string                { return "" }
@@ -520,10 +573,13 @@ func (noUnits) ItemKind(rules.ItemRef) (string, bool)        { return "", false 
 func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect { return nil }
 func (noUnits) CountItem(uint32, string) (int64, bool)       { return 0, true }
 
-func (noUnits) Party() []uint32                   { return nil }
-func (noUnits) Member(uint32) string              { return "" }
-func (noUnits) ItemName(rules.ItemRef) string     { return "" }
-func (noUnits) Spell(uint32, int) rules.BookSpell { return rules.BookSpell{} }
+func (noUnits) Party() []uint32                               { return nil }
+func (noUnits) Member(uint32) string                          { return "" }
+func (noUnits) ItemCell(rules.ItemRef) modui.Cell             { return modui.Cell{} }
+func (noUnits) ItemLines(rules.ItemRef, *modui.Cell) []string { return nil }
+func (noUnits) ChoiceName(c rules.ItemChoice) string          { return c.Word }
+func (noUnits) ItemName(rules.ItemRef) string                 { return "" }
+func (noUnits) Spell(uint32, int) rules.BookSpell             { return rules.BookSpell{} }
 
 // sampleUnits stands for the source of a page shown without a game: the
 // editor's picture of a window.

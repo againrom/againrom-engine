@@ -668,6 +668,11 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			limitThread(t, steps)
 			t.SetLocal("view", &live)
+			if view.Units == nil && view.SampleItems != nil {
+				t.SetLocal("items", view.SampleItems)
+			} else {
+				t.SetLocal("items", units)
+			}
 			if act != nil {
 				t.SetLocal("action", act)
 				t.SetLocal("experience", act.experience(t))

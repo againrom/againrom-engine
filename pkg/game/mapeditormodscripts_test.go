@@ -44,6 +44,13 @@ func TestModScriptDraftChecksAndPreviewsWithoutAMap(t *testing.T) {
 	if p := preview(); p["window"] != "hunt" || p["error"] != nil {
 		t.Fatal(p)
 	}
+	table := x.table
+	x.table = forgeTable()
+	h.set(t, scope, key, strings.Replace(scriptExample, "v.kills", `find_item("Iron Dagger").price`, 1))
+	if p := preview(); p["window"] != "hunt" || p["error"] != nil {
+		t.Fatal(p)
+	}
+	x.table = table
 	const hero = `def points(v):
     return ui.window("Health", ui.value("HP", v.hero.hp),ui.button("ok","OK",on_press=ui.close))
 

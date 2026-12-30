@@ -21,7 +21,8 @@ func (f *FrontEnd) SetMods(r sim.Rules, set mod.Set, acceptUnmarked bool) error 
 	// The items, characters and conditions the other calls added stay: the
 	// order of the calls does not matter.
 	f.Table.Mods = mapload.ModContext{Set: set, AcceptUnmarked: acceptUnmarked,
-		Items: f.Table.Mods.Items, ItemCodes: f.Table.Mods.ItemCodes, HeldWeaponRows: f.Table.Mods.HeldWeaponRows, Things: f.Table.Mods.Things, Creatures: f.Table.Mods.Creatures, Characters: f.Table.Mods.Characters, Companions: f.Table.Mods.Companions, Spells: f.Table.Mods.Spells,
+		WearPositions: f.Table.Mods.WearPositions,
+		Items:         f.Table.Mods.Items, ItemCodes: f.Table.Mods.ItemCodes, HeldWeaponRows: f.Table.Mods.HeldWeaponRows, Things: f.Table.Mods.Things, Creatures: f.Table.Mods.Creatures, Characters: f.Table.Mods.Characters, Companions: f.Table.Mods.Companions, Spells: f.Table.Mods.Spells,
 		Missions: f.Table.Mods.Missions, MovedStructures: f.Table.Mods.MovedStructures}
 	if f.Table.Mods.Spells.Empty() {
 		return nil

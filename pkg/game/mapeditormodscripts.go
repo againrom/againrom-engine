@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 const scriptExample = `def hunt(v):
@@ -166,6 +167,7 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			windows = append(windows, ui.ScriptPreview{Entry: *entry})
 		}
 	}
+	var sample *InstallResources
 	if townPages {
 		if err := x.campaignDraftRows(&result, w, projectView(m.files, d.Files)); err != nil {
 			return lines, nil, err
@@ -175,8 +177,11 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			return lines, nil, err
 		}
 		if f != nil {
+			sample = &f.InstallResources
 			if !preview {
-				if _, err := f.checkPageItems(result); err != nil {
+				warnings, err := f.checkPageItems(result)
+				lines = append(lines, warnings...)
+				if err != nil {
 					return lines, nil, err
 				}
 			}
@@ -188,6 +193,19 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			if preview {
 				a.SetGameMenuArt(f.gameMenuArt())
 				windows = append(windows, a.TownScriptPreviews(m.id, f.InstallResources.previewTown(&f.CampaignSession))...)
+			}
+		}
+	}
+	if len(windows) != 0 {
+		if sample == nil && x.table != nil {
+			sample = &InstallResources{Table: x.table, Archives: x.archives, Words: ui.AuthoredWords(), Font: resolved(x.font, nil)}
+			sample.Words.Engine = words.For(x.pageLanguage())
+		}
+		if sample != nil {
+			host := &townScreen{shopController: shopController{in: sample}}
+			items := host.PageItems()
+			for i := range windows {
+				windows[i].SampleItems = items
 			}
 		}
 	}

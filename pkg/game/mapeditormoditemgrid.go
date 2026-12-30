@@ -83,12 +83,16 @@ func (at *fieldAt) tables() *mapload.Table {
 
 // materialText is material i of t by its word.
 func (x *MapInspector) materialText(t *mapload.Table, i int) string {
+	return materialText(x.nameWord, t, i)
+}
+
+func materialText(word func(string) string, t *mapload.Table, i int) string {
 	if n := data.OwnNumber(i); n != 0 {
 		if m, ok := mapload.MaterialItem(t, n); ok {
 			return cmp.Or(m.Word, m.Key)
 		}
 	}
-	return x.scaleText("material", t.Materials, i)
+	return scaleText(word, "material", t.Materials, i)
 }
 
 // itemCellOf is the tier and material of the grid cell v.
@@ -212,14 +216,18 @@ func itemFilled(pairs itemPairs) int {
 // editor's caption for the kind of the install row's material-free name,
 // else that name.
 func (x *MapInspector) installKindName(it installItem) string {
-	name := vfs.DecodeText([]byte(it.name))
+	return itemKindName(x.nameWord, it.name)
+}
+
+func itemKindName(word func(string) string, raw string) string {
+	name := vfs.DecodeText([]byte(raw))
 	key := data.RowKey(name)
 	if id := "editor.item.kind.one." + key; key != "" {
-		if caption := x.nameWord(id); caption != id {
+		if caption := word(id); caption != id {
 			return caption
 		}
 	}
-	return x.itemGroupText("kind", name, key)
+	return itemGroupText(word, "kind", name, key)
 }
 
 // itemBases are the things of the items page's base choice: each install

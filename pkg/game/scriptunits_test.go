@@ -16,7 +16,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-type unitWordsFake struct{}
+type unitWordsFake struct{ rules.ItemCatalogue }
+
+func (unitWordsFake) ItemDetails(*sim.ItemInstance, *rules.ItemFacts) {}
 
 var countedThing = sim.ItemInstance{Code: 0x0e01, Effects: []sim.ItemEffect{{Kind: 15, Operand: 7}}}
 

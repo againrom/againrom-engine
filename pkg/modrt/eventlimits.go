@@ -309,6 +309,9 @@ var eventEnv = func() starlark.StringDict {
 	}
 	env["give_experience"] = starlark.NewBuiltin("give_experience", experienceMethod)
 	env["current_action"] = starlark.NewBuiltin("current_action", experienceMethod)
+	for _, name := range []string{"find_item", "item_rows", "item_tiers", "item_materials"} {
+		env[name] = starlark.NewBuiltin(name, catalogueCall)
+	}
 	env["count_item"] = starlark.NewBuiltin("count_item", countItem)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
@@ -381,6 +384,16 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 		case *starlarkstruct.Struct, fieldValue, *castEvent, *gameValue, *dataValue, *rulesValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
+			if _, item := obj.(*itemValue); item && key == "lines" && err == nil {
+				lines := v.(starlark.Tuple)
+				size := len(lines) * 32
+				for _, line := range lines {
+					size += len(line.(starlark.String))
+				}
+				if err := charge(t, len(lines), size); err != nil {
+					return nil, err
+				}
+			}
 			if err == nil && v == nil {
 				err = fmt.Errorf("unknown field %s", key)
 			}

@@ -86,7 +86,7 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 }
 
 func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
-	issues, warnings := run.CheckPageItems(func(field, word string) bool {
+	issues, warnings := run.CheckPageItems(mapload.NewScriptWords(f.Table), func(field, word string) bool {
 		switch field {
 		case "item":
 			_, ok := mapload.ItemByWord(word, f.Table)

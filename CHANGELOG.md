@@ -81,6 +81,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] When the game sends your party straight to a mission, the world map no longer shows scrolls for other missions or the town.
 - [BASE] A companion placed by the map starts with its health and mana, even if you met him before or a mod changed him. The prisoner in mission 100 stays down until he is raised.
 - [ROM1] Game Options now shows hints for Game Speed, Day/Night, Smoothing, Show Health, AutoHealing, Formation and Retreat in the language of your installation.
+- [BASE] The scroll bar of a list in a mod window no longer covers the next column.
 
 ### For map makers and modders
 
@@ -133,6 +134,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Check Map warns when a reply names an action or condition the map lacks, when a script names a register or entry the mod lacks, and when sacks cannot be read. A `map.reg` with a terrain cost of 0 is refused by name; before, units did not enter such ground.
 - [ROM2] The mod check warns when a job appears only at stages when the party cannot visit that inn.
 - [BASE] The town check now rejects repeated actor names in a scene and school columns set to start moving outside the transition animation.
+- [BASE] A mod can ask about any item by name (price, weight, damage, who can wear it), list item rows, quality tiers and materials, and open a smithy in a town; the example is forge.
 
 ## 0.183.0
 

@@ -120,7 +120,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 					t.Fatalf("%s fields %v, guide %v", key, names, guide[key])
 				}
 				for _, name := range names {
-					if event && name == "name" {
+					if event && (name == "name" || name == "lines") {
 						hint := "word"
 						if key == "stat" || key == "skill" {
 							hint = "id"
@@ -139,7 +139,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 				check(key, a, true)
 				check(key, b, false)
 				for _, name := range guide[key] {
-					if name == "name" {
+					if name == "name" || name == "lines" {
 						continue
 					}
 					left, right := read(a, name), read(b, name)
@@ -189,6 +189,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 				Gear: &modui.Gear{Items: []modui.Cell{{Slot: 2, Count: 1, Name: "Blue"}}, Book: []modui.Cell{{ID: 7, Name: "Shown"}}}}}
 			v := newView(&view, g, "game", record(starlark.StringDict{}), starlark.NewDict(0))
 			p := v.press(&action{}, "buy", 2)
+			compare("choice", &choiceValue{choice: rules.ItemChoice{Word: "Iron"}}, &choiceValue{choice: rules.ItemChoice{Word: "Iron"}, page: g})
 			check("view", v, false)
 			check("press", p, false)
 			first := func(obj starlark.Value, name string) starlark.Value { return read(obj, name).(starlark.Tuple)[0] }

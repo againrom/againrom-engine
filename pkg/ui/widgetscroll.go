@@ -415,6 +415,7 @@ type listBox struct {
 	Shade uint8
 	// BarRect, when set, is the scroll bar's rectangle, else the list's edge.
 	BarRect image.Rectangle
+	noBar   bool
 	// ColumnsFromRow places columns after the first from the full row and
 	// fits the last one to the row's edge; otherwise they follow the text.
 	ColumnsFromRow bool
@@ -513,7 +514,7 @@ func listRowLead(row PickerRow, pitch, inset int) int {
 
 // Bar is the attached bar's rectangle.
 func (l listBox) Bar() image.Rectangle {
-	if l.Look != nil {
+	if l.Look != nil || l.noBar {
 		return image.Rectangle{}
 	}
 	if !l.BarRect.Empty() {
@@ -778,7 +779,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			}
 		}
 	}
-	if l.Look == nil {
+	if l.Look == nil && !l.noBar {
 		drawVScrollBar(dst, frames, listBar(l, m).withPointer(pointer, pointerOK))
 	}
 }

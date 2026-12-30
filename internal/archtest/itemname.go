@@ -39,6 +39,7 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/mapeditormodthings.go (*mapInspectionEdits).newThingEdit " + itemNameRowName:        "the data names of the tier and material a new mod row names",
 	"pkg/mapload/fromalm.go (*LeftOutItem).Error " + itemNameCodeLabel:                            "the raw code of a loot record the original makes no item of",
 	"pkg/mapload/inn.go innRewardItems " + itemNameRowName:                                        "the row name decides whether an item acts at the pickup, not its shown name",
+	"pkg/mapload/itemcatalogue.go (*itemCatalogue).load " + itemNameRowName:                       "script keys of tiers and materials for item lookups",
 	"pkg/mapload/itemeffects.go MakeItem " + itemNameRowName:                                      "the row name gives the item's kind, not its shown name",
 	"pkg/mapload/itemeffects.go MagicItemRowHolds " + itemNameRowName:                             "the row name decides whether a drag lifts the item, not its shown name",
 	"pkg/game/moditems.go resolveOriginalItem " + itemNameRowName:                                 "parses a mod cell's class and material words",

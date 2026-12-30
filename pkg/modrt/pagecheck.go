@@ -6,12 +6,14 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/rules"
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
 )
 
 type drawName struct{ file, name string }
 type drawCall struct {
+	pair     *literalPair
 	name     string
 	pos      syntax.Position
 	fault    string
@@ -23,17 +25,42 @@ type drawCall struct {
 // parameterPress is a handler the caller of a helper chooses.
 const parameterPress = "?"
 
-type pageItem struct{ source, field, name string }
+type literalPair struct{ tier, material string }
+type pageItem struct {
+	source, field, name string
+	pair                *literalPair
+}
 
-func (r Result) CheckPageItems(known func(field, word string) bool) (issues, warnings []string) {
+func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word string) bool) (issues, warnings []string) {
 	for _, item := range r.pageItems {
 		field := item.field
 		switch field {
 		case "name":
 			warnings = append(warnings, item.source+": "+item.name)
 			continue
-		case "count_item", "give_item":
+		case "slot", "tier", "material", "row":
+			if !book.KnownChoice(field, item.name) {
+				warnings = append(warnings, fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name))
+			}
+			continue
+		case "pair":
+			p := item.pair
+			if book.KnownChoice("row", item.name) && book.KnownChoice("tier", p.tier) && book.KnownChoice("material", p.material) && book.FindItem(item.name, p.tier, p.material) == "" {
+				warnings = append(warnings, fmt.Sprintf("%s: no %s in tier %s and material %s", item.source, item.name, p.tier, p.material))
+			}
+			continue
+		case "count_item", "give_item", "find_item":
 			field = "item"
+		}
+		if book != nil && (item.field == "give_item" || item.field == "find_item") {
+			if missing, bare := book.MissingPair(item.name); missing {
+				detail := ""
+				if bare {
+					detail = " (Common, None)"
+				}
+				warnings = append(warnings, fmt.Sprintf("%s: no pair for %q%s", item.source, item.name, detail))
+				continue
+			}
 		}
 		if known(field, item.name) {
 			continue
@@ -104,12 +131,53 @@ func (d *drawChecks) literal(field string, word syntax.Expr) {
 	}
 }
 
+func (d *drawChecks) findLiteral(x *syntax.CallExpr) {
+	name := elementArgument(x, "name", 0)
+	tier := elementArgument(x, "tier", 1)
+	material := elementArgument(x, "material", 2)
+	omitted := func(v syntax.Expr) bool { return v == nil || pageCallee(v) == "None" }
+	if omitted(tier) && omitted(material) {
+		d.literal("find_item", name)
+		return
+	}
+	d.literal("row", name)
+	d.literal("tier", tier)
+	d.literal("material", material)
+	lit, ok := name.(*syntax.Literal)
+	if !ok || lit.Token != syntax.STRING {
+		return
+	}
+	pair := &literalPair{tier: "Common", material: "None"}
+	for i, v := range []syntax.Expr{tier, material} {
+		if omitted(v) {
+			continue
+		}
+		value, ok := v.(*syntax.Literal)
+		if !ok || value.Token != syntax.STRING {
+			return
+		}
+		if i == 0 {
+			pair.tier = value.Value.(string)
+		} else {
+			pair.material = value.Value.(string)
+		}
+	}
+	d.words = append(d.words, drawCall{name: "pair", pos: syntax.Start(x), id: lit.Value.(string), pair: pair})
+}
+
 type wordSources map[string]string
 
 func (s wordSources) of(expr syntax.Expr) string {
 	switch x := expr.(type) {
 	case *syntax.Ident:
 		return s[x.Name]
+	case *syntax.CallExpr:
+		switch pageCallee(x.Fn) {
+		case "find_item":
+			return "item"
+		case "item_rows", "item_tiers", "item_materials":
+			return "choice"
+		}
 	case *syntax.IndexExpr:
 		return s.of(x.X)
 	case *syntax.DotExpr:
@@ -229,6 +297,9 @@ func (d *drawChecks) read(f *syntax.File) error {
 						d.comparison(sources, x.Y, x.X)
 					}
 				case *syntax.DotExpr:
+					if event && x.Name.Name == "lines" && sources.of(x.X) == "item" {
+						d.words = append(d.words, drawCall{name: "name", pos: x.Name.NamePos, id: "item lines differ by language: use word in an event"})
+					}
 					if event && x.Name.Name == "name" {
 						if err := shownName(sources.of(x.X)); err != nil {
 							d.words = append(d.words, drawCall{name: "name", pos: x.Name.NamePos, id: err.Error()})
@@ -254,6 +325,15 @@ func (d *drawChecks) read(f *syntax.File) error {
 						word = elementArgument(x, "stat", 1)
 					case "give_experience":
 						word = elementArgument(x, "skill", 2)
+					case "item_rows":
+						d.literal("slot", elementArgument(x, "slot", 0))
+					case "item_tiers", "item_materials":
+						d.literal("row", elementArgument(x, "row", 0))
+						if target.name == "item_materials" {
+							d.literal("tier", elementArgument(x, "tier", 1))
+						}
+					case "find_item":
+						d.findLiteral(x)
 					case "give_item", "count_item":
 						word = elementArgument(x, "name", 1)
 					}
@@ -342,8 +422,8 @@ func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem)
 		switch word.name {
 		case "modify_stat":
 			_, err = statField(word.id)
-		case "give_item", "count_item", "item", "item kind", "spell", "kind", "type", "name":
-			*items = append(*items, pageItem{source, word.name, word.id})
+		case "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
+			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 		default:
 			_, err = skillField(word.id)
 		}

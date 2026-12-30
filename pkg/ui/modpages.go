@@ -126,15 +126,43 @@ func (f *flow) startView(i int) {
 func (a *App) stepView() {
 	f := a.flow
 	m := &f.modUI
-	prior, open := m.lines, m.open
+	prior, page, open := m.lines, m.dynamic.page, m.open
 	if !f.refreshView() || f.screen != ScreenMod || m.open != open {
 		return
 	}
-	if m.dynamic.room != nil || !slices.EqualFunc(prior, a.pageLines(), sameControl) {
-		m.dynamic.lists, m.dynamic.drops = map[string]*Picker{}, map[string]*dropdown{}
-		f.menuPress.Clear()
+	d := m.dynamic
+	keepBar := false
+	if page.Kind == "room" && d.room != nil {
+		if sameRoomControl(page, d.page) {
+			return
+		}
+		for id, list := range d.lists {
+			if _, kept := d.view.Local[id]; !kept {
+				delete(d.lists, id)
+			} else if list == f.settingsHold.barList {
+				keepBar = true
+			}
+		}
+	} else {
+		if page.Kind != "room" && d.room == nil && slices.EqualFunc(prior, a.pageLines(), sameControl) {
+			return
+		}
+		clear(d.lists)
+	}
+	clear(d.drops)
+	f.menuPress.Clear()
+	if !keepBar {
 		f.settingsHold = settingsHold{}
 	}
+}
+
+func sameRoomControl(x, y modui.Row) bool {
+	if x.Kind == "list" {
+		return y.Kind == "list" && x.ID == y.ID && x.Max == y.Max
+	}
+	return x.Kind == y.Kind && x.ID == y.ID && x.Rect == y.Rect && x.Style == y.Style &&
+		x.Pack == y.Pack && x.Book == y.Book && len(x.Cells) == len(y.Cells) &&
+		len(x.Labels) == len(y.Labels) && slices.EqualFunc(x.Children, y.Children, sameRoomControl)
 }
 
 func sameControl(a, b modLine) bool {
@@ -377,6 +405,11 @@ func (f *flow) refreshView() bool {
 	}
 	if !d.changed && snap.Equal(d.view.Snapshot) && !d.page.Read.Changed(snap.Units) {
 		return false
+	}
+	if snap.Units == nil && snap.SampleItems == nil {
+		if host, ok := f.town.(interface{ PageItems() modui.Units }); ok {
+			snap.SampleItems = host.PageItems()
+		}
 	}
 	d.view.Snapshot = snap
 	d.view.Units = nil
@@ -628,16 +661,22 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 	case "list":
 		pitch := max(24, listRowPitch(f.menuFont))
 		box := listAtPitch(rect, max(1, (rect.Dy()-listBottomExtra)/pitch), pitch)
+		c.rect = box.Rect
+		box.noBar = len(r.Labels) <= box.Rows
+		if !box.noBar {
+			box.Rect.Max.X -= box.Bar().Dx()
+		}
 		list := d.lists[r.ID]
 		if list == nil || list.Len() != len(r.Labels) {
 			rows := make([]PickerRow, len(r.Labels))
 			for i := range rows {
 				rows[i].Choosable = true
 			}
-			list = NewPicker(rows).SetWindow(box.Rows)
+			list = NewPicker(rows)
 			list.Select(min(d.view.Local[r.ID], len(rows)-1))
 			d.lists[r.ID] = list
 		}
+		list.SetWindow(box.Rows)
 		if len(r.Values) > 0 {
 			box.Columns = []int{3, 1}
 		}
@@ -648,7 +687,7 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 			}
 			list.Rows()[i].Text = line
 		}
-		c.kind, c.box, c.rect, c.list = settingsList, box, box.Rect, list
+		c.kind, c.box, c.list = settingsList, box, list
 		c.text = func(i, width int) string {
 			if len(box.Columns) > 0 {
 				line := list.Rows()[i].Text

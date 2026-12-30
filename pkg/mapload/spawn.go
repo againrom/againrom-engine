@@ -1704,7 +1704,8 @@ type ModContext struct {
 	// mods; without it such a save is refused.
 	AcceptUnmarked bool
 	// Items are the items the mods added to the item tables.
-	Items []ModItem
+	Items         []ModItem
+	WearPositions map[string]mod.WearPosition
 	// ItemCodes records each added item row in allocation order for map moves.
 	ItemCodes []ModItemCode
 	// HeldWeaponRows marks by row number the added weapon rows whose tiers or

@@ -601,7 +601,8 @@ The next mod sees the first mod's changes.
 | Unit and hero | `id`, `hp`, `max_hp`, `mana`, `max_mana`, `kind`, `type`, `tier`, `owner`, `hired`, `summoned`, `flying`, `x`, `y`, `defence`, `armor`, `speed`, `sight`, `effects`, `mage`, `stats`, `skills`, `experience`, `worn`, `pack` |
 | stat | `id`, `name`, `value`, `limit` |
 | skill | `id`, `name`, `level`, `limit`, `school_price` |
-| item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects` |
+| item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
+| choice | `word`, `name` |
 | unit effect | `word`, `seconds` |
 | item effect | `word`, `value` |
 | spell in on_cast | `id`, `name`, `word`, `cost`, `school`, `level`, `range`, `attack`, `targets` |
@@ -636,6 +637,40 @@ A unit effect rounds `seconds` up (16 ticks per second). A potion effect has
 
 Item kinds are `weapon`, `shield`, `armor`, `potion`, `scroll`, `book` and `other`.
 An item's `worn` is its slot number, zero in the pack. The purse stays out of `pack`.
+
+#### Item tables
+
+| Call | Result |
+|---|---|
+| `find_item(name, tier=None, material=None)` | One item as `give_item` would make it, or `None` |
+| `item_rows(slot=None)` | Armour, shield and weapon rows with at least one pair, in table order |
+| `item_tiers(row=None)` | All tiers, or those available for the row |
+| `item_materials(row=None, tier=None)` | All materials, or those available for the row, tier or both |
+
+Each choice has a `word` for the next call and a `name` for display. Only a window or press can read `name`.
+For example, `item_rows("head")` lists headgear. A wear position key also works.
+Use the words from the lists. Spaces and underscores match in tier and material words.
+An unknown filter stops the list call. A known filter can give an empty list.
+
+Pass a full item word to `find_item`, or a row word with a tier or material.
+A bare row means `Common` and `None`. With either option supplied, a missing pair gives `None`.
+The result has `count` 1 and `worn` 0. No call changes a pack. Each costs 16 steps plus one per list entry.
+Events, windows and presses read the same game and mod tables.
+
+`weight` is for one piece. `capacity` is its new enchantment capacity.
+`free` subtracts effect points as the shop does and can be negative. A cast costs no points on a weapon.
+Only weapons, shields and armour have capacity. For every other item, `capacity` and `free` are both 0.
+`damage_min`, `damage_max`, `to_hit`, `defence`, `armor` and `range` give the base card numbers before effects.
+A missing line gives zero. `slot` is a slot word such as `weapon` or `ring`, or a wear position key.
+`wearer` is `fighter`, `mage` or `any`. A thing nobody can wear has `wearer` set to `None`.
+A thing without a place has `slot` set to `None` too.
+
+`-check` warns about unknown words in quotes and missing pairs in `find_item` and `give_item`.
+An unknown gift still stops the check.
+
+A window or press can read `lines`, one string per hint line below the name, without the leading `#`.
+Each line costs one extra step. `ui.item(item)` shows a found item with its hint and no count.
+
 `count_item(unit, word)` sums `count` for matching worn and packed items.
 It returns zero if the unit has none. An unknown word raises an error.
 It works while drawing, changes nothing and costs 16 steps even for a full pack.
@@ -1434,8 +1469,10 @@ closes the page. Calls above that line still count. The limit is 64 calls per pr
 `ui.window`, `ui.panel`, `ui.row` and `ui.page` also take a list of rows in the
 place of a row and skip `None`, so a comprehension makes a grid:
 `ui.row([ui.item(i) for i in v.items])`. There is no `*list`.
-`item`, `spell` and `hero` accept only what `v.items`, `v.book` and
-`v.hero` give. The `id` of a check box, slider, number, select or radio
+`ui.item` can also show the result of `find_item`. Use `ui.spell` with entries from `v.book`
+and `ui.hero` with `v.hero`. A list shows a scroll bar inside its column
+only when more entries are available than it can show.
+The `id` of a check box, slider, number, select or radio
 is its setting, so bind a setting once per window.
 
 The window body scrolls. A portrait, a row of cells or a group that does
@@ -1536,6 +1573,24 @@ double hints, unknown towns and button placement. Use Preview to see clipping.
 In a [headless run](#headless-runs), use `frame` on the square, `activate`
 with target `mod:trainer/room`, then `frame`, then `activate` with target
 `heal`. Read `message` in the state.
+
+### A smithy
+
+Copy [forge](examples/forge/) to `mods/forge/`. The Smithy button appears at the lower right of every town square.
+Choose a place, shape, quality and material. Each list follows the previous pick.
+The heading shows the gold you have. The card shows the price and warns if this hero cannot wear the piece.
+The room supplies Exit. Buy looks up the same three words again.
+
+```python
+item = find_item(row.word, tier.word, material.word)
+if not item or item.price <= 0:
+    refuse("Not for sale")
+pay(item.price)
+give_item(press.hero, item.word)
+```
+
+Here `row`, `tier` and `material` are the selected entries. A failed payment stops the press before the gift.
+As with other commands, a later refusal does not undo a payment.
 
 ### Change something in a town
 

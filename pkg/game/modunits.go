@@ -1,9 +1,10 @@
 package game
 
 import (
-	"cmp"
+	"image"
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
@@ -124,6 +125,57 @@ func (u *scriptedMap) WatchItems(id uint32) func(modui.Units) bool {
 	}
 }
 
+func (u *scriptedMap) ChoiceName(c rules.ItemChoice) string {
+	return choiceName(c, u.mw.invParty.table, u.words().Engine, u.mw.modGear.gameText)
+}
+func (u *memberUnits) ChoiceName(c rules.ItemChoice) string {
+	return choiceName(c, u.in.Table, u.in.Words.Engine, headlessText(u.in.textSelector()))
+}
+func choiceName(c rules.ItemChoice, t *mapload.Table, book words.Book, decode func(string) string) string {
+	switch c.Axis {
+	case "tier":
+		return scaleText(book.Text, "tier", t.Shapes, c.Place)
+	case "material":
+		return materialText(book.Text, t, c.Place)
+	}
+	if c.Place != 0 {
+		if shown, ok := installItemName(t, decode, data.ItemCode(c.Place)); ok {
+			return shown
+		}
+	}
+	return itemKindName(book.Text, c.Word)
+}
+
+func (u *scriptedMap) ItemCell(ref rules.ItemRef) modui.Cell {
+	mw := u.mw
+	item := u.Thing(ref)
+	if mw.invIconCache == nil {
+		mw.invIconCache = map[data.ItemCode]*image.RGBA{}
+	}
+	table := mw.invParty.table
+	icon, _ := itemIcon(mw.archive(), table, mapload.ItemFace(table, item), mw.invIconCache)
+	return mw.modGear.namedCell(modui.Cell{Icon: icon, Info: itemInstanceInfoLines(item, table, *u.words())})
+}
+
+func (u *memberUnits) ItemCell(ref rules.ItemRef) modui.Cell {
+	item := u.holdings(ref).Thing(ref)
+	g := modGear{text: headlessText(u.in.textSelector())}
+	return g.namedCell(modui.Cell{Icon: u.town.shopItemIcon(item), Info: itemInstanceInfoLines(item, u.in.Table, u.in.Words)})
+}
+
+func (u *scriptedMap) ItemLines(ref rules.ItemRef, c *modui.Cell) []string {
+	return u.mw.modGear.cardLines(c, func() []string {
+		return itemInstanceInfoLines(u.Thing(ref), u.mw.invParty.table, *u.words())
+	})
+}
+
+func (u *memberUnits) ItemLines(ref rules.ItemRef, c *modui.Cell) []string {
+	g := modGear{text: headlessText(u.in.textSelector())}
+	return g.cardLines(c, func() []string {
+		return itemInstanceInfoLines(u.holdings(ref).Thing(ref), u.in.Table, u.in.Words)
+	})
+}
+
 func (u *scriptedMap) ItemName(ref rules.ItemRef) string {
 	return shownItemName(u.Thing(ref), u.mw.invParty.table, *u.words(), u.mw.modGear.text)
 }
@@ -134,7 +186,7 @@ func shownItemName(item sim.ItemInstance, table *mapload.Table, w ui.Words, text
 		return ""
 	}
 	g := modGear{text: text}
-	return g.gameText(cmp.Or(itemInstanceInfoLines(item, table, w)...))
+	return g.namedCell(modui.Cell{Info: itemInstanceInfoLines(item, table, w)}).Name
 }
 
 // startingItem is the weapon the figure of hero id holds before it is a thing
@@ -168,6 +220,8 @@ type memberUnits struct {
 	town  *townScreen
 	held  map[uint32]sim.Holdings
 }
+
+func (t *townScreen) PageItems() modui.Units { return &memberUnits{town: t, in: t.in} }
 
 func (t *townScreen) memberUnits() *memberUnits {
 	return &memberUnits{town: t, in: t.in, party: t.sess.Carried}
@@ -317,7 +371,11 @@ func (u *memberUnits) Ratings(id uint32) rules.Ratings {
 
 func (u *memberUnits) Effects(uint32) []rules.UnitEffect { return nil }
 
-func (u *memberUnits) holdings(id uint32, cell bool) (h sim.Holdings) {
+func (u *memberUnits) holdings(ref rules.ItemRef) (h sim.Holdings) {
+	id, cell := ref.Unit, ref.Cell != 0
+	if ref.Word != "" {
+		return sim.Holdings{Words: u.itemWords(), Spells: mapload.SpellGameOf(u.in.Table)}
+	}
 	m, i := u.member(id)
 	if m == nil || !cell && !m.MainHero() {
 		return h
@@ -343,30 +401,34 @@ func (u *memberUnits) holdings(id uint32, cell bool) (h sim.Holdings) {
 	return h
 }
 
-func (u *memberUnits) Items(id uint32, worn bool) int { return u.holdings(id, false).Items(worn) }
+func (u *memberUnits) Catalogue() rules.ItemCatalogue { return u.itemWords() }
+
+func (u *memberUnits) Items(id uint32, worn bool) int {
+	return u.holdings(rules.ItemRef{Unit: id}).Items(worn)
+}
 
 func (u *memberUnits) Item(ref rules.ItemRef) rules.ItemFacts {
-	return u.holdings(ref.Unit, ref.Cell != 0).Item(ref)
+	return u.holdings(ref).Item(ref)
 }
 
 func (u *memberUnits) ItemWord(ref rules.ItemRef) string {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemWord(ref)
+	return u.holdings(ref).ItemWord(ref)
 }
 
 func (u *memberUnits) ItemKind(ref rules.ItemRef) (string, bool) {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemKind(ref)
+	return u.holdings(ref).ItemKind(ref)
 }
 
 func (u *memberUnits) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemEffects(ref)
+	return u.holdings(ref).ItemEffects(ref)
 }
 
 func (u *memberUnits) ItemName(ref rules.ItemRef) string {
-	return shownItemName(u.holdings(ref.Unit, ref.Cell != 0).Thing(ref), u.in.Table, u.in.Words, headlessText(u.in.textSelector()))
+	return shownItemName(u.holdings(ref).Thing(ref), u.in.Table, u.in.Words, headlessText(u.in.textSelector()))
 }
 
 func (u *memberUnits) CountItem(id uint32, word string) (int64, bool) {
-	h := u.holdings(id, false)
+	h := u.holdings(rules.ItemRef{Unit: id})
 	h.Words = u.itemWords()
 	return h.CountItem(word)
 }

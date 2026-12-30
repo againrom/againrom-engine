@@ -22,14 +22,16 @@ func ItemByWord(word string, t *Table) (sim.ItemInstance, bool) { return readIte
 // readItem is CheatItem; without shown it reads no shown name, which differs
 // by language.
 func readItem(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
-	if t == nil || name == "" || len(name) > 4096 {
+	item, ok := itemBeforeMasks(name, t, shown)
+	if !ok || t.HeldPairMissing(CodeOf(item)) {
 		return sim.ItemInstance{}, false
 	}
-	kept := func(item sim.ItemInstance) (sim.ItemInstance, bool) {
-		if t.HeldPairMissing(CodeOf(item)) {
-			return sim.ItemInstance{}, false
-		}
-		return item, true
+	return item, true
+}
+
+func itemBeforeMasks(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
+	if t == nil || name == "" || len(name) > 4096 {
+		return sim.ItemInstance{}, false
 	}
 	thing := thingByName
 	if !shown && t.Mods.Things != nil {
@@ -37,14 +39,16 @@ func readItem(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
 		thing = func(name string, _ *Table) (Thing, bool) { return keys.Named(name) }
 	}
 	if x, ok := thing(name, t); ok {
-		return kept(SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t))
+		return SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t), true
 	}
 	if row := MagicItemRowByName(t, name); row != 0 {
-		return kept(ItemInstanceFromCode(uint16(0x0e00|row), t))
+		return ItemInstanceFromCode(uint16(0x0e00|row), t), true
 	}
-	if code, ok := ShippedItemCode(t, t.installText(name)); shown && ok {
-		if _, face := t.Mods.Things.Faced(code); !face {
-			return kept(SourceConstructedItem(MakeItem(code, t), t))
+	if shown {
+		if code, ok := ShippedItemCode(t, t.installText(name)); ok {
+			if _, face := t.Mods.Things.Faced(code); !face {
+				return SourceConstructedItem(MakeItem(code, t), t), true
+			}
 		}
 	}
 	if !shown && t.Mods.Things != nil {
@@ -56,13 +60,13 @@ func readItem(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
 		return sim.ItemInstance{}, false
 	}
 	if _, item, err := resolveWeaponCell(name, t); err == nil {
-		return kept(item)
+		return item, true
 	}
 	if _, item, err := resolveShieldCell(name, t); err == nil {
-		return kept(item)
+		return item, true
 	}
 	if _, item, err := resolveArmorCell(name, t); err == nil {
-		return kept(item)
+		return item, true
 	}
 	return sim.ItemInstance{}, false
 }

@@ -64,6 +64,16 @@ func (h Holdings) Items(worn bool) (n int) {
 }
 
 func (h Holdings) find(ref rules.ItemRef) (item *ItemInstance, facts rules.ItemFacts) {
+	if ref.Word != "" {
+		if h.Words == nil {
+			return nil, facts
+		}
+		named, ok := h.Words.Named(ref.Word)
+		if !ok || named.Empty() {
+			return nil, facts
+		}
+		return &named, rules.ItemFacts{Count: 1, Price: int64(named.Price)}
+	}
 	at, cell := ref.At, ref.Cell
 	if !ref.Worn {
 		for i := max(cell-1, 0); i < len(h.Pack); i++ {
@@ -117,7 +127,10 @@ func (h Holdings) Thing(ref rules.ItemRef) ItemInstance {
 }
 
 func (h Holdings) Item(ref rules.ItemRef) rules.ItemFacts {
-	_, facts := h.find(ref)
+	item, facts := h.find(ref)
+	if item != nil && h.Words != nil {
+		h.Words.ItemDetails(item, &facts)
+	}
 	return facts
 }
 

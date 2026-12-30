@@ -968,6 +968,96 @@ func TestTownRoomFromSquareToExit(t *testing.T) {
 	activate("previous")
 	selection(1, "B2")
 	a.step(appInput{Escape: true}, atAt)
+	t.Run("list bars stay inside their columns", func(t *testing.T) {
+		entry := e
+		panel := image.Rect(0, 0, 464, 480)
+		labels := []string{"A", "B", "C", "D", "E", "F", "G", "H"}
+		list := func(id string, n int) modui.Row {
+			return modui.Row{Kind: "list", ID: id, Labels: labels[:n], Max: 4}
+		}
+		entry.Fill = func(v modui.View) (modui.Row, error) {
+			right := len(labels) - v.Local["left"]%2
+			return modui.Row{Kind: "room", Children: []modui.Row{
+				{Kind: "panel", Rect: panel, Children: []modui.Row{
+					{Kind: "row", Children: []modui.Row{list("left", 8), list("right", right)}},
+					list("edge", 8),
+					{Kind: "row", Children: []modui.Row{list("full", 4), list("empty", 0)}},
+				}},
+			}}, nil
+		}
+		if err := a.SetModScreens(nil, entry); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.HeadlessActivate("mod:trainer/room"); err != nil {
+			t.Fatal(err)
+		}
+		defer a.step(appInput{Escape: true}, atAt)
+		controls := f.modPage().layout(a).controls
+		body := (frameSpec{Kind: frameWindow, Rect: panel}).body().Inset(20)
+		if len(controls) < 5 || controls[0].rect.Overlaps(controls[1].rect) || controls[2].rect.Max.X != body.Max.X {
+			t.Fatal(controls)
+		}
+		current := func(i int) settingsControl { return f.modPage().layout(a).controls[i] }
+		pointer := func(at image.Point) appInput {
+			t.Helper()
+			x, y, ok := a.nativeFrameToWindow(at)
+			if !ok {
+				t.Fatal(at)
+			}
+			return appInput{CursorX: x, CursorY: y}
+		}
+		click := func(at image.Point) {
+			in := pointer(at)
+			in.PrimaryPressed = true
+			a.step(in, atAt)
+			in.PrimaryPressed, in.PrimaryReleased = false, true
+			a.step(in, atAt)
+		}
+		for i := range 5 {
+			c := current(i)
+			bar := c.box.Bar()
+			if i >= 3 {
+				if !bar.Empty() || c.box.Rect != c.rect {
+					t.Fatal(i, c.box, c.rect)
+				}
+				continue
+			}
+			if bar.Empty() || !bar.In(body) || !bar.In(c.rect) || bar.Overlaps(c.box.Rect) {
+				t.Fatal(i, bar, c.rect)
+			}
+			for range c.box.Rows {
+				click(midOf(listBar(c.box, c.list).bottom()))
+				c = current(i)
+			}
+			if top, _ := c.list.Visible(); top != 1 || f.modUI.dynamic.view.Local[c.row.ID] != c.box.Rows {
+				t.Fatal(i, top, f.modUI.dynamic.view.Local)
+			}
+			click(midOf(c.box.Row(0)))
+			c = current(i)
+			if top, _ := c.list.Visible(); top != 1 || c.list.Selection() != 1 || f.modUI.dynamic.view.Local[c.row.ID] != 1 {
+				t.Fatal(i, top, c.list.Selection(), f.modUI.dynamic.view.Local)
+			}
+			if i == 0 && current(1).list.Len() != 7 {
+				t.Fatal("the neighbouring list did not shrink")
+			}
+			in := pointer(midOf(listBar(c.box, c.list).Thumb()))
+			in.PrimaryPressed, in.Viewer.PrimaryDown = true, true
+			a.step(in, atAt)
+			last := c.list.Selection()
+			for _, y := range []int{bar.Min.Y + bar.Dy()/2, bar.Min.Y + bar.Dy()*3/5, bar.Max.Y - 1} {
+				in = pointer(image.Pt(midOf(bar).X, y))
+				in.Viewer.PrimaryDown = true
+				a.step(in, atAt)
+				c = current(i)
+				if got := c.list.Selection(); got <= last || f.modUI.dynamic.view.Local[c.row.ID] != got {
+					t.Fatal("drag", i, last, got, f.modUI.dynamic.view.Local)
+				}
+				last = c.list.Selection()
+			}
+			in.Viewer.PrimaryDown, in.PrimaryReleased = false, true
+			a.step(in, atAt)
+		}
+	})
 	root := t.TempDir()
 	dir := filepath.Join(root, "practice")
 	if err := os.Mkdir(dir, 0700); err != nil {

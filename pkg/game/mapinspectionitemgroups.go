@@ -54,9 +54,13 @@ func (x *MapInspector) itemGroupWord(axis, name, key string) string {
 
 // itemGroupText is itemGroupWord before encoding.
 func (x *MapInspector) itemGroupText(axis, name, key string) string {
+	return itemGroupText(x.nameWord, axis, name, key)
+}
+
+func itemGroupText(word func(string) string, axis, name, key string) string {
 	if key != "" {
 		id := "editor.item." + axis + "." + key
-		if caption := x.nameWord(id); caption != id {
+		if caption := word(id); caption != id {
 			return caption
 		}
 	}

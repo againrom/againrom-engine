@@ -16,6 +16,9 @@ type Units interface {
 	Member(id uint32) string
 	// ItemName is a thing's shown name in UTF-8.
 	ItemName(ref rules.ItemRef) string
+	ChoiceName(rules.ItemChoice) string
+	ItemCell(rules.ItemRef) Cell
+	ItemLines(rules.ItemRef, *Cell) []string
 	Spell(id uint32, spell int) rules.BookSpell
 }
 
@@ -32,6 +35,7 @@ const (
 	readItemWord
 	readItemKind
 	readItemEffects
+	readItemLines
 	readItemName
 	readCount
 	readParty
@@ -87,6 +91,8 @@ func (k readKey) ask(u Units) any {
 		return wordAnswer{word: kind, ok: both}
 	case readItemEffects:
 		return u.ItemEffects(k.ref)
+	case readItemLines:
+		return u.ItemLines(k.ref, nil)
 	case readItemName:
 		return u.ItemName(k.ref)
 	case readCount:
@@ -100,6 +106,8 @@ func (k readKey) ask(u Units) any {
 
 func sameAnswer(a, b any) bool {
 	switch a := a.(type) {
+	case []string:
+		return slices.Equal(a, b.([]string))
 	case []uint32:
 		return slices.Equal(a, b.([]uint32))
 	case []rules.UnitEffect:
@@ -173,6 +181,9 @@ func (r *Reads) Changed(now Units) bool {
 }
 
 func readOf[T any](r *Reads, k readKey) T {
+	if k.ref.Word != "" {
+		return k.ask(r.Units).(T)
+	}
 	v, ok := r.was[k]
 	if !ok {
 		v = k.ask(r.Units)
@@ -227,6 +238,13 @@ func (r *Reads) ItemKind(ref rules.ItemRef) (string, bool) {
 
 func (r *Reads) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
 	return readOf[[]rules.ItemEffect](r, readKey{kind: readItemEffects, ref: ref})
+}
+
+func (r *Reads) ItemLines(ref rules.ItemRef, c *Cell) []string {
+	if c != nil {
+		return r.Units.ItemLines(ref, c)
+	}
+	return readOf[[]string](r, readKey{kind: readItemLines, ref: ref})
 }
 
 func (r *Reads) ItemName(ref rules.ItemRef) string {

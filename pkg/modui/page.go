@@ -30,7 +30,8 @@ type Snapshot struct {
 	Mission int32
 	// Units answers for every unit a page reads, when it reads it. It is no
 	// part of Equal: the page keeps what it read in Row.Read.
-	Units Units
+	Units       Units
+	SampleItems Units
 	// HasHero, not a nonzero number, says Hero is there.
 	Hero          rules.Unit
 	HasHero, Mage bool

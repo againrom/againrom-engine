@@ -65,13 +65,17 @@ type Base struct {
 	Class                    ItemClass
 }
 
-// castPoints is the points a cast g adds to an item that sums it with the
-// ordinary effects: its power word times the cast row's cost (SHOP-158). A
-// drawn cast's power is 1..100, so its word reads the same unsigned.
-func (e Enchant) castPoints(g EffectDraw) EffectDraw {
-	row, _ := e.row(castSpell)
-	g.Points, g.Cast = int32(row.Points(g.Effect.Operand)), 0
-	return g
+// Points counts shop capacity. A cast priced apart consumes no points.
+func (e Enchant) Points(class ItemClass, effects []Effect) int64 {
+	var total int64
+	for _, effect := range effects {
+		if effect.Kind == castSpell && class&e.Row.OrdinaryCastKinds == 0 {
+			continue
+		}
+		row, _ := e.row(effect.Kind)
+		total += row.Points(effect.Operand)
+	}
+	return total
 }
 
 // row is kind's effect row under the shop's rules.
@@ -97,15 +101,10 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 		return nil, 0, false
 	}
 	var effects []Effect
-	var points []int32
 	remaining := b.Capacity
 
 	reprice := func() {
-		sum := int32(0)
-		for _, p := range points {
-			sum += p
-		}
-		remaining = b.Capacity - sum
+		remaining = b.Capacity - int32(e.Points(b.Class, effects))
 	}
 	price := func() int32 {
 		if len(effects) == 0 {
@@ -114,9 +113,6 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 		return int32(EffectsPrice(int64(b.Price), effects, b.Class, e.Effects, e.Spells, e.Row))
 	}
 	add := func(g EffectDraw) {
-		if b.Class&e.Row.OrdinaryCastKinds != 0 && g.Effect.Kind == castSpell {
-			g = e.castPoints(g)
-		}
 		mask := e.usableBy(g.Effect.Kind)
 		if mask != 3 {
 			for _, held := range effects {
@@ -128,12 +124,10 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 		}
 		if i := Held(effects, func(x Effect) uint8 { return x.Kind }, g.Effect.Kind, e.Repeat); i >= 0 {
 			effects[i].Operand = g.Effect.Operand
-			points[i] = g.Points
 			reprice()
 			return
 		}
 		effects = append(effects, g.Effect)
-		points = append(points, g.Points)
 		reprice()
 	}
 	construct := func(forced bool) (EffectDraw, bool) {

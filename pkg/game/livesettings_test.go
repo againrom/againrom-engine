@@ -374,7 +374,7 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 		if price := inTown.Item(rules.ItemRef{Unit: 2, Worn: true, Cell: 2}).Price; price != 13 {
 			t.Fatal(price)
 		}
-		if inTown.held[2].Worn == nil || inTown.holdings(2, true).Worn != inTown.held[2].Worn {
+		if inTown.held[2].Worn == nil || inTown.holdings(rules.ItemRef{Unit: 2, Cell: 2}).Worn != inTown.held[2].Worn {
 			t.Fatal("rebuilt equipment")
 		}
 		if n, ok := inTown.CountItem(1, "thing"); !ok || n != 5 || inTown.Items(1, true) != 2 || inTown.Items(1, false) != 1 ||

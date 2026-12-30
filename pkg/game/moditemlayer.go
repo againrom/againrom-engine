@@ -1115,6 +1115,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	t.Mods.Items = append(t.Mods.Items[:0:0], added...)
 	t.Mods.ItemCodes = append(t.Mods.ItemCodes[:0:0], codes...)
 	t.Mods.HeldWeaponRows = heldWeaponRows
+	t.Mods.WearPositions = positions
 	var ownPictures []pairPicture
 	for _, c := range []*itemClass{{name: "armour", base: t.Armors, shop: data.ArmorShopClass}, {name: "shield", base: t.Shields, shop: data.ShieldShopClass}, {name: "weapon", base: t.Weapons, shop: data.WeaponShopClass}} {
 		if len(own) == 0 {

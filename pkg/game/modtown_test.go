@@ -11,6 +11,9 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
+	"againrom/pkg/rules"
+	"againrom/pkg/shopstock"
+	"againrom/pkg/sim"
 )
 
 func townCommandEntry(t *testing.T, base, body string) modui.Entry {
@@ -20,14 +23,19 @@ func townCommandEntry(t *testing.T, base, body string) modui.Entry {
 
 func townCommandMod(t *testing.T, base, body string) modrt.Result {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "practice")
-	writeFileAll(t, filepath.Join(dir, mod.ManifestName), []byte("id='practice'\ntitle='Practice'\nversion='1'\napi=2\n"))
-	writeFileAll(t, filepath.Join(dir, modrt.EntryName), []byte(`ui.entry("town", "Practice", room, hero="any")
+	return townPageMod(t, base, `ui.entry("town", "Practice", room, hero="any")
 def room(view):
     return ui.window("Practice", ui.button("buy", view.gold, on_press=buy))
 def buy(press):
     hero = press.hero
-    `+strings.ReplaceAll(body, "\n", "\n    ")+"\n"))
+    `+strings.ReplaceAll(body, "\n", "\n    ")+"\n")
+}
+
+func townPageMod(t *testing.T, base, script string) modrt.Result {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "practice")
+	writeFileAll(t, filepath.Join(dir, mod.ManifestName), []byte("id='practice'\ntitle='Practice'\nversion='1'\napi=2\n"))
+	writeFileAll(t, filepath.Join(dir, modrt.EntryName), []byte(script))
 	run, err := modrt.Load([]mod.Entry{mod.Load(dir)}, base, nil, modrt.Options{})
 	if err != nil || len(run.Views) != 1 {
 		t.Fatal(base, err, run.PageErrors)
@@ -265,5 +273,236 @@ pay(2)`)
 				t.Fatal(view.Snapshot, got)
 			}
 		})
+	}
+}
+
+func forgeTable() *mapload.Table {
+	t := fixtureItemTable(5, 3, 4)
+	t.Shapes = fixtureScale{names: []string{"Common", "Very Rare"}, doubles: [][]float64{unitScale(1).EntryDoubles(0), unitScale(1).EntryDoubles(0)}}
+	t.Materials = fixtureScale{names: []string{"Iron", "Leather", "Hard Leather", 15: "None"}, doubles: make([][]float64, 16)}
+	for i := range 16 {
+		t.Materials.(fixtureScale).doubles[i] = unitScale(1).EntryDoubles(i)
+	}
+	weapons := t.Weapons.(*fixtureCollection)
+	p := weapons.params[1]
+	p[6], p[7], p[8], p[9], p[11], p[15] = 3, 8, 4, 2, 6, 1
+	weapons.raw[1] = data.ItemMaskRaw([data.ShopShapes]uint16{1, 1 << 2})
+	t.Armors.(*fixtureCollection).params[2][10] = 3
+	magic := &fixtureCollection{names: make([]string, 128), params: make([][]int32, 128)}
+	for _, tag := range []uint8{8, 15, sim.ItemEffectCast} {
+		magic.params[tag] = []int32{2, 1, 100}
+	}
+	t.Magic = magic
+	t.MagicItems = potionShopRows{{}, {"Potion Health Regeneration", "healthRegeneration=100:duration=60"}}
+	return t
+}
+
+func TestScriptItemCatalogue(t *testing.T) {
+	if rows, err := mapload.NewScriptWords(&mapload.Table{}).ItemList("row", "", ""); err != nil || len(rows) != 0 {
+		t.Fatal(rows, err)
+	}
+	f, town := shopRoom(t, nil)
+	f.Table = forgeTable()
+	shapes := f.Table.Shapes.(fixtureScale)
+	shapes.names = append(shapes.names, "", "", "", "", "Fine")
+	shapes.doubles = append(shapes.doubles, nil, nil, nil, nil, unitScale(1).EntryDoubles(0))
+	f.Table.Shapes = shapes
+	armor := f.Table.Armors.(*fixtureCollection)
+	armor.raw[3] = append(armor.raw[3], 0, 0, 1, 0)
+	f.Table.Mods.Items = []mapload.ModItem{{Code: 0x0703, Key: "Chain Mail", Position: mod.WearPosition{Key: "lining", Slot: 18}}}
+	w, e := unitBlow(t, 1)
+	words := mapload.NewScriptWords(f.Table)
+	w.SetScriptWords(words)
+	const numbers = `    x = find_item("Dagger", material="Iron")
+    if x == None or x.price != 100 or x.weight != 5 or x.capacity != 1 or x.free != 1: fail("cost")
+    if x.damage_min != 3 or x.damage_max != 8 or x.to_hit != 4 or x.defence != 2 or x.range != 6: fail("weapon")
+    if x.armor != 0 or x.slot != "weapon" or x.wearer != "fighter" or x.count != 1 or x.worn != 0: fail("use")
+    if x.word != "Iron Dagger" or x.kind != "weapon" or len(x.effects) != 0: fail("identity")
+    cap = find_item("Iron Cap")
+    if cap.armor != 3 or cap.defence != 10 or cap.damage_min != 0 or cap.slot != "head" or cap.wearer != "any" or cap.two_handed: fail("cap")
+`
+	const choices = `    rows = item_rows(slot="weapon")
+    if len(rows) != 1 or rows[0].word != "Dagger" or item_rows("ring"): fail("rows")
+    tiers = item_tiers("Dagger")
+    if len(tiers) != 2 or tiers[1].word != "Very Rare": fail("tiers")
+    mats = item_materials(row=rows[0].word, tier="Very_Rare")
+    if len(mats) != 1 or mats[0].word != "Hard Leather": fail("materials")
+    if find_item("Dagger","Very_Rare","Hard_Leather") == None: fail("pair")
+`
+	const misses = `    potion = find_item("Potion Health Regeneration")
+    if potion.capacity != 0 or potion.free != 0: fail("potion")
+    if find_item("Soft Mail","Common","Leather") == None: fail("implied shape")
+    if find_item("Dagger","Common","Leather") != None or find_item("Dagger","Very Rare") != None: fail("missing pair")
+    if find_item("unknown") != None or find_item("Cap","unknown","Iron") != None or find_item("Cap",material="Mud") != None: fail("unknown")
+`
+	for _, body := range []string{numbers, choices, misses, `    row = item_rows("lining")[0]
+    if len(item_tiers(row.word)) != 2 or find_item(row.word,"Fine","Iron").slot != "lining": fail("last mask")
+    if len(item_rows()) != 5 or len(item_tiers()) != 3 or len(item_materials()) != 4: fail("all")
+    if len(item_materials("Soft Mail")) != 2 or len(item_materials(tier="Very Rare")) != 1: fail("filters")
+`, "    if e.attacker.worn[0].damage_min != 3: fail('held')\n"} {
+		unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }}, "def on_attack_finished(e):\n"+body).Decision(rules.AttackFinished).Decide(e, false)
+	}
+	for expr, want := range map[string]string{
+		`find_item("Iron Cap").lines`: "use word", `find_item("Iron Cap").name`: "use word", `item_rows()[0].name`: "use word",
+		`item_rows("nose")`: "nose", `item_tiers("bad")`: "bad", `item_materials("Cap","Epic")`: "Epic",
+		`find_item(4)`: "find_item", `find_item("Cap",tier=42)`: "find_item", `item_tiers(foo=1)`: "item_tiers", `item_materials(5)`: "item_materials", `item_rows(3)`: "item_rows",
+	} {
+		var faults []string
+		unitScripts(t, modrt.Options{Report: func(s string) { faults = append(faults, s) }}, "def on_attack_finished(e):\n    a = "+expr+"\n").Decision(rules.AttackFinished).Decide(e, false)
+		if len(faults) != 1 || !strings.Contains(faults[0], want) {
+			t.Errorf("%s: %v", expr, faults)
+		}
+	}
+	run := townPageMod(t, "rom1-en", `ui.entry("town","Forge",room,hero="any")
+def room(v):
+`+numbers+choices+misses+`    if not rows[0].name or not tiers[1].name or not mats[0].name or not x.name: fail("names")
+    if len(x.lines) != 4: fail("lines")
+    return ui.window("Forge",ui.item(x),ui.value(x.name,x.price))
+`)
+	for _, snap := range []modui.Snapshot{{Units: town.memberUnits()}, {SampleItems: town.memberUnits()}} {
+		if _, err := run.Views[0].Fill(modui.View{Snapshot: snap}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	item := sim.ItemInstance{Code: 0x0101, Effects: []sim.ItemEffect{{Kind: 15, Operand: 3}, {Kind: sim.ItemEffectCast, Operand: shopstock.PackCast(1, 7)}}}
+	held := sim.Holdings{Words: words, Pack: []sim.ItemStack{{ItemInstance: item, Count: 1}}}
+	if got := held.Item(rules.ItemRef{Cell: 1}); got.Free != -5 || got.Defence != 2 {
+		t.Fatal(got)
+	}
+	item.Code = 0x0602
+	held.Pack[0].ItemInstance = item
+	if got := held.Item(rules.ItemRef{Cell: 1}); got.Free != -19 {
+		t.Fatal(got)
+	}
+	f.Table.Mods.HeldWeaponRows = map[int]bool{1: true}
+	check := townCommandMod(t, "rom1-en", `find_item("unknown")
+item_rows("nose")
+item_tiers("bad")
+item_materials("Cap","Epic")
+find_item("Cap",material="Mud")
+find_item("Dagger","Common","Leather")
+give_item(hero,"Dagger")
+give_item(hero,"Leather Dagger")`)
+	warnings, err := f.CheckModPages(check)
+	if err != nil || len(warnings) != 8 {
+		t.Fatal(warnings, err)
+	}
+	for i, word := range []string{"unknown", "nose", "bad", "Epic", "Mud", "Leather", "Common, None", "Leather Dagger"} {
+		if !strings.Contains(warnings[i], word) || !strings.Contains(warnings[i], "main.star:") {
+			t.Error(warnings[i])
+		}
+	}
+}
+
+func TestForgeExample(t *testing.T) {
+	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"forge"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"rom1-en", "rom2-ru"} {
+		run, err := modrt.Load(mods, base, nil, modrt.Options{})
+		if err != nil || len(run.PageErrors) != 0 || len(run.Views) != 1 {
+			t.Fatal(base, err, run.PageErrors)
+		}
+		entry := run.Views[0]
+		if entry.Town != "" || entry.Place != "town" || entry.At == nil || entry.At.X != 530 || entry.At.Y != 440 {
+			t.Fatal(entry.Name)
+		}
+		f, town := shopRoom(t, nil)
+		f.Table = forgeTable()
+		townPotionMember(&f.Carried[0], f.Table)
+		local := map[string]int{}
+		view := func() modui.View {
+			return modui.View{Snapshot: town.memberValues(f.Carried[0], 0).Snapshot, Local: local}
+		}
+		fill := func() modui.Row {
+			t.Helper()
+			page, err := entry.Fill(view())
+			if err != nil || page.Kind != "room" || len(page.Children) != 2 {
+				t.Fatal(base, page, err)
+			}
+			return page
+		}
+		controls := func(page modui.Row) map[string]modui.Row {
+			out := map[string]modui.Row{}
+			var walk func(modui.Row)
+			walk = func(r modui.Row) {
+				if r.ID != "" {
+					out[r.ID] = r
+				}
+				if r.Kind == "item" || r.Kind == "value" {
+					out[r.Kind] = r
+				}
+				for _, child := range r.Children {
+					walk(child)
+				}
+			}
+			walk(page)
+			return out
+		}
+		first := controls(fill())
+		if len(first["row"].Labels) != 1 || len(first["tier"].Labels) != 2 || len(first["material"].Labels) != 1 {
+			t.Fatal(first)
+		}
+		local["place"] = 3
+		local["row"] = 1
+		if body := controls(fill()); len(body["row"].Labels) != 2 || len(body["tier"].Labels) != 1 || len(body["material"].Labels) != 1 {
+			t.Fatal(body)
+		}
+		local["place"] = 10
+		if empty := controls(fill()); len(empty["row"].Labels) != 0 || len(empty["tier"].Labels) != 0 || len(empty["material"].Labels) != 0 || empty["item"].Kind != "" {
+			t.Fatal(empty)
+		}
+		local["place"], local["row"], local["tier"] = 0, 0, 1
+		page := fill()
+		chosen := controls(page)
+		cells := chosen["item"].Cells
+		if len(cells) != 1 || cells[0].Count != 0 || len(cells[0].Info) != 5 || cells[0].Name == "" || chosen["value"].Labels[0] != "100" || chosen["material"].Labels[0] == first["material"].Labels[0] {
+			t.Fatal(chosen)
+		}
+		rows := page.Children[0].Children
+		if len(rows) != 6 || rows[0].Children[0].Kind != "heading" || rows[0].Children[1].Labels[0] != "500" ||
+			chosen["place"].Max != 5 || chosen["row"].Max != 5 || chosen["tier"].Max != 5 || chosen["material"].Max != 5 {
+			t.Fatal(rows)
+		}
+		card := rows[5].Children
+		if len(card) != 3 || len(card[1].Children) != 3 || card[1].Children[2].Kind != "text" || len(card[2].Children) != 4 {
+			t.Fatal(card)
+		}
+		for i, line := range cells[0].Info[1:] {
+			if got := card[2].Children[i].Label; got != strings.TrimPrefix(line, "#") {
+				t.Errorf("card %q for %q", got, line)
+			}
+		}
+		call := modui.Press{State: town.ModAct(), Word: func(key string) string {
+			if key == "mods.act.pay" {
+				return "need %d"
+			}
+			return key
+		}}
+		buy := func() modui.Row {
+			t.Helper()
+			answer, err := entry.Press(view(), chosen["buy"], -1, call)
+			if err != nil {
+				t.Fatal(base, err)
+			}
+			return answer
+		}
+		if result := buy(); len(result.Messages) != 0 || f.Town.Gold() != 400 {
+			t.Fatal(base, result, f.Town.Gold())
+		}
+		if n, ok := town.memberUnits().CountItem(1, "Very Rare Hard Leather Dagger"); !ok || n != 1 {
+			t.Fatal(n, ok)
+		}
+		f.Town.gold = 99
+		before := mapload.CloneParty(f.Carried)
+		if result := buy(); strings.Join(result.Messages, "") != "need 100" || f.Town.Gold() != 99 || !reflect.DeepEqual(before, f.Carried) {
+			t.Fatal(base, result, f.Town.Gold())
+		}
+		f.Table = forgeTable()
+		f.Table.Weapons.(*fixtureCollection).params[1][2] = 0
+		if result := buy(); len(result.Messages) != 1 || f.Town.Gold() != 99 || !reflect.DeepEqual(before, f.Carried) {
+			t.Fatal(base, result, f.Town.Gold())
+		}
 	}
 }

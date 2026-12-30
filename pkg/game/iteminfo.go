@@ -104,77 +104,7 @@ func itemBaseInfoLines(code data.ItemCode, table *mapload.Table, words *ui.Words
 	if table == nil {
 		return lines
 	}
-	if w, err := data.WeaponFromCode(code, table.Shapes, table.Materials, table.Weapons); err == nil {
-		if base := weaponBasePairs(code, w, table); len(base) > 0 {
-			return append(lines, basePairLines(base, *words)...)
-		}
-		// A ranged row no character may wield (sutableFor 0) has no base pair
-		// in the original. The owner's direction to state a ranged weapon's
-		// range keeps that one line for it (DIV-1757).
-		if (w.Ranged() || w.AttackType == data.SkillShoot) && uint8(w.Range) > 1 {
-			lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], uint8(w.Range)))
-		}
-		return lines
-	}
-	return append(lines, basePairLines(itemBasePairs(code, table), *words)...)
-}
-
-// basePair is one base pair of an item's stream: its tag and its number.
-type basePair struct {
-	tag   byte
-	value int64
-}
-
-// itemBasePairs are the base pairs the item of word code has ahead of its
-// Effect pairs: a Weapon's, or an Armor's or Shield's defence always and
-// absorption only above zero (ITEM-155).
-func itemBasePairs(code data.ItemCode, table *mapload.Table) []basePair {
-	if table == nil {
-		return nil
-	}
-	if w, err := data.WeaponFromCode(code, table.Shapes, table.Materials, table.Weapons); err == nil {
-		return weaponBasePairs(code, w, table)
-	}
-	worn := func(defence, absorption int32) []basePair {
-		pairs := []basePair{{15, int64(uint8(defence))}}
-		if absorption > 0 {
-			pairs = append(pairs, basePair{16, int64(uint8(absorption))})
-		}
-		return pairs
-	}
-	if a, err := data.ArmorFromCode(code, table.Shapes, table.Materials, table.Armors); err == nil {
-		return worn(a.Defence, a.Absorption)
-	}
-	if table.Shields != nil {
-		if s, err := data.ShieldFromCode(code, table.Shapes, table.Materials, table.Shields); err == nil {
-			return worn(s.Defence, s.Absorption)
-		}
-	}
-	return nil
-}
-
-// weaponBasePairs are the pairs a Weapon writes after its name, in the
-// stream's order (ITEM-211): only when sutableFor has bit 0 (a Staff and a
-// Shaman Staff have 2 and get none), the damage base and spread, then to-hit
-// and defence when positive and the range when it exceeds 1, for any attack
-// type. The elemental pair needs the Weapon's +0x66 byte, which the
-// constructors zero (ITEM-157) and no item here carries.
-func weaponBasePairs(code data.ItemCode, w data.Weapon, table *mapload.Table) []basePair {
-	suitable, known := data.SuitabilityFromCode(code, table.Weapons, table.Shields, table.Armors)
-	if !known || !suitable.Fighter {
-		return nil
-	}
-	pairs := []basePair{{13, int64(w.DamageBase)}, {14, int64(w.DamageSpread)}}
-	if w.ToHit > 0 {
-		pairs = append(pairs, basePair{12, int64(w.ToHit)})
-	}
-	if w.Defence > 0 {
-		pairs = append(pairs, basePair{15, int64(w.Defence)})
-	}
-	if uint8(w.Range) > 1 {
-		pairs = append(pairs, basePair{38, int64(uint8(w.Range))})
-	}
-	return pairs
+	return append(lines, basePairLines(mapload.ItemBasePairs(code, table, false), *words)...)
 }
 
 // basePairLines are the lines of base pairs: the damage pair as `[base,
@@ -182,27 +112,27 @@ func weaponBasePairs(code data.ItemCode, w data.Weapon, table *mapload.Table) []
 // `#label +value`. The formatter prints one line per pair and merges none, so
 // a Defence Effect on an item with base defence gives two Defence lines
 // (ITEM-154).
-func basePairLines(pairs []basePair, words ui.Words) []string {
+func basePairLines(pairs []mapload.BasePair, words ui.Words) []string {
 	var lines []string
 	for i := 0; i < len(pairs); i++ {
-		switch p := pairs[i]; p.tag {
+		switch p := pairs[i]; p.Tag {
 		case 13:
 			i++
-			lines = append(lines, fmt.Sprintf("#%s %d-%d", words.ItemStats[sim.ItemEffectDamage], p.value, p.value+pairs[i].value))
+			lines = append(lines, fmt.Sprintf("#%s %d-%d", words.ItemStats[sim.ItemEffectDamage], p.Value, p.Value+pairs[i].Value))
 		case 38:
-			lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], p.value))
+			lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], p.Value))
 		default:
-			lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[p.tag], p.value))
+			lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[p.Tag], p.Value))
 		}
 	}
 	return lines
 }
 
-// storedBasePairs are itemBasePairs as the bytes a stream holds.
+// storedBasePairs gives the bytes a stream holds.
 func storedBasePairs(code data.ItemCode, table *mapload.Table) [][2]byte {
 	var out [][2]byte
-	for _, p := range itemBasePairs(code, table) {
-		out = append(out, [2]byte{p.tag, byte(p.value)})
+	for _, p := range mapload.ItemBasePairs(code, table, true) {
+		out = append(out, [2]byte{p.Tag, byte(p.Value)})
 	}
 	return out
 }
@@ -227,7 +157,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	}
 	labels := castWeaponWords(words)
 	lines := []string{itemName(mapload.ItemFace(table, item), table)}
-	lines = append(lines, basePairLines(weaponBasePairs(code, w, table), words)...)
+	lines = append(lines, basePairLines(mapload.WeaponBasePairs(code, w, table), words)...)
 	lines = append(lines, labels.Hover[189])
 	rules := mapload.SpellRules(table)
 	for _, effect := range item.Effects {

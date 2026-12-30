@@ -11,6 +11,8 @@ import (
 // ScriptWords are the words the mod files have for the units and the items of
 // a World, the same in every language. The loader makes them from its tables.
 type ScriptWords interface {
+	rules.ItemCatalogue
+	ItemDetails(*ItemInstance, *rules.ItemFacts)
 	// Family is the kind, type and tier of the creature of a Units row, or of a
 	// person.
 	Family(row int, person bool) (kind, typ string, tier int32)
@@ -415,7 +417,11 @@ func bookSpellAt(game rules.SpellGame, r Rules, rule SpellRule, level, power int
 }
 
 // A bound person's inventory cells also exist for a hire.
-func (u *ScriptUnits) holdings(id uint32, cell bool) (h Holdings) {
+func (u *ScriptUnits) holdings(ref rules.ItemRef) (h Holdings) {
+	id, cell := ref.Unit, ref.Cell != 0
+	if ref.Word != "" {
+		return Holdings{Words: u.w.scripted.words, Spells: u.w.SpellGame()}
+	}
 	v, ok := u.view(id)
 	if !ok || !(cell && u.start != nil) && !u.w.permanentHero(v.e) {
 		return h
@@ -427,31 +433,35 @@ func (u *ScriptUnits) holdings(id uint32, cell bool) (h Holdings) {
 	return h
 }
 
-func (u *ScriptUnits) Items(id uint32, worn bool) int { return u.holdings(id, false).Items(worn) }
+func (u *ScriptUnits) Catalogue() rules.ItemCatalogue { return u.w.scripted.words }
+
+func (u *ScriptUnits) Items(id uint32, worn bool) int {
+	return u.holdings(rules.ItemRef{Unit: id}).Items(worn)
+}
 
 func (u *ScriptUnits) Item(ref rules.ItemRef) rules.ItemFacts {
-	return u.holdings(ref.Unit, ref.Cell != 0).Item(ref)
+	return u.holdings(ref).Item(ref)
 }
 
 func (u *ScriptUnits) ItemWord(ref rules.ItemRef) string {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemWord(ref)
+	return u.holdings(ref).ItemWord(ref)
 }
 
 func (u *ScriptUnits) ItemKind(ref rules.ItemRef) (string, bool) {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemKind(ref)
+	return u.holdings(ref).ItemKind(ref)
 }
 
 func (u *ScriptUnits) ItemEffects(ref rules.ItemRef) []rules.ItemEffect {
-	return u.holdings(ref.Unit, ref.Cell != 0).ItemEffects(ref)
+	return u.holdings(ref).ItemEffects(ref)
 }
 
 // Thing is a copy of the thing ref names, empty for none.
 func (u *ScriptUnits) Thing(ref rules.ItemRef) ItemInstance {
-	return u.holdings(ref.Unit, ref.Cell != 0).Thing(ref)
+	return u.holdings(ref).Thing(ref)
 }
 
 func (u *ScriptUnits) CountItem(id uint32, word string) (int64, bool) {
-	h := u.holdings(id, false)
+	h := u.holdings(rules.ItemRef{Unit: id})
 	h.Words = u.w.scripted.words
 	return h.CountItem(word)
 }

@@ -16,7 +16,9 @@ import (
 // read from its tables and never from a shown name, so that machines of
 // different languages agree. What it made of an item it keeps.
 type scriptWords struct {
-	table *Table
+	table         *Table
+	catalogueOnce sync.Once
+	catalogue     itemCatalogue
 	// items holds itemWords by itemKey, named an item by its word.
 	items, named sync.Map
 }

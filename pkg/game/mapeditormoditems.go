@@ -102,7 +102,11 @@ func (x *MapInspector) installItems() []installItem {
 // the game names by no word. The install stores the name in its code page;
 // this is where the mod pages decode it, as the engine decodes stored text.
 func (x *MapInspector) installItemName(code data.ItemCode) (string, bool) {
-	name := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameWeapon}))
+	return installItemName(x.table, x.fontUTF8, code)
+}
+
+func installItemName(table *mapload.Table, decode func(string) string, code data.ItemCode) (string, bool) {
+	name := decode(mapload.ItemDisplayName(table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameWeapon}))
 	if name == "" {
 		return "", false
 	}
@@ -789,8 +793,12 @@ func itemDollRows[R any](prefix string, look, record func(at *recordAt[R]) *mod.
 
 // scaleText is entry i of the tier or material scale sc by its word on axis.
 func (x *MapInspector) scaleText(axis string, sc data.ScaleTable, i int) string {
+	return scaleText(x.nameWord, axis, sc, i)
+}
+
+func scaleText(word func(string) string, axis string, sc data.ScaleTable, i int) string {
 	name := sc.EntryName(i)
-	return x.itemGroupText(axis, name, data.RowKey(name))
+	return itemGroupText(word, axis, name, data.RowKey(name))
 }
 
 // materialOrder is the places of the materials of sc in the order the map

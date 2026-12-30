@@ -18,11 +18,12 @@ type ModScripts interface {
 
 type ScriptPreview struct {
 	modui.Entry
-	app     *App
-	index   int
-	town    string
-	square  bool
-	prepare func()
+	SampleItems modui.Units
+	app         *App
+	index       int
+	town        string
+	square      bool
+	prepare     func()
 }
 
 func (a *App) TownScriptPreviews(mod string, selectTown func(int, bool)) []ScriptPreview {
@@ -87,7 +88,7 @@ func (e *MapEditor) checkScripts(preview bool) (*scriptReport, error) {
 		}
 		pic, err = entry.picture(report)
 	} else {
-		pic, err = e.scriptPicture(entry.Entry)
+		pic, err = e.scriptPicture(entry)
 	}
 	if err != nil {
 		report.Error = err.Error()
@@ -142,7 +143,7 @@ func (a *App) previewPage(index int, back Screen, report *scriptReport) (*image.
 
 // Only the picture reaches the editor. The preview has no mission, input
 // loop, setting writer or button handler.
-func (e *MapEditor) scriptPicture(entry modui.Entry) (*image.RGBA, error) {
+func (e *MapEditor) scriptPicture(entry ScriptPreview) (*image.RGBA, error) {
 	a := NewApp("", nil, nil, nil)
 	f := a.flow
 	f.words.Engine = e.editorBook()
@@ -162,14 +163,14 @@ func (e *MapEditor) scriptPicture(entry modui.Entry) (*image.RGBA, error) {
 	}
 	f.viewer = &Viewer{}
 	f.viewer.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) {
-		sample := modui.Snapshot{HasHero: true, Mage: entry.Hero == "mage", Kills: 7, Gear: &modui.Gear{}}
+		sample := modui.Snapshot{SampleItems: entry.SampleItems, HasHero: true, Mage: entry.Hero == "mage", Kills: 7, Gear: &modui.Gear{}}
 		sample.Hero.ID = 1
 		sample.Hero.HP = 75
 		sample.Hero.MaxHP = 100
 		sample.Hero.Mana = 40
 		return 1, sample
 	})
-	if err := a.SetModScreens(nil, entry); err != nil {
+	if err := a.SetModScreens(nil, entry.Entry); err != nil {
 		return nil, err
 	}
 	return a.previewPage(0, ScreenMap, nil)
