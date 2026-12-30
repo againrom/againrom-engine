@@ -401,40 +401,8 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	} else {
 		e.Group = e.SourceBinding.GroupSelector
 	}
-	class := NativeClass{}
-	if v.NativeClassPresent {
-		if v.SourceClass != 0 {
-			return fmt.Errorf("sim: native class lacks an ordinary Human")
-		}
-		switch {
-		case e.ActorLoad.Source.Class == 2:
-			class = NativeClass{Present: true, Fighter: e.ActorLoad.Source.Fighter}
-		case e.ActorLoad.Source.Class == 0 && e.NativeClass.Present:
-			class = e.NativeClass
-		case v.ClassAbsent != nil && e.SourceBinding.Class != 0:
-			class = NativeClass{Present: true, Fighter: e.SourceBinding.ClassFlags&4 == 0}
-		default:
-			return fmt.Errorf("sim: native class lacks an ordinary Human")
-		}
-	}
-	e.NativeClass = class
-	if !v.SourceBound {
-		e.SourceBinding = SourceBinding{RuntimeID: e.SourceBinding.RuntimeID}
-	}
-	if err := e.restoreSpeedSplit(v); err != nil {
+	if err := e.restoreKind(v); err != nil {
 		return err
-	}
-	if !v.LoadPresent {
-		e.ActorLoad, e.PackIndex = ActorLoad{}, v.PackIndex
-	} else {
-		if v.SourceClass == 0 {
-			e.ActorLoad.Source = SourceActor{}
-		} else {
-			if e.ActorLoad.Source.Class != v.SourceClass {
-				return fmt.Errorf("sim: current actor arithmetic class differs")
-			}
-			e.ActorLoad.Source.EquipmentRuntimePresent = v.EquipmentRuntimePresent
-		}
 	}
 	if v.ManaReserve != nil {
 		if v.ManaReserve.Wire == v.ManaReserve.Value || v.ManaReserve.OwnerKey == 0 || v.SourceClass == 0 {
@@ -443,17 +411,6 @@ func (e *Entity) restoreValues(v ActorValues) error {
 		if e.ActorLoad.Source.HasOwner && e.ActorLoad.Source.ManaReservePercent == v.ManaReserve.Wire {
 			e.ActorLoad.Source.ManaReservePercent = v.ManaReserve.Value
 		}
-	}
-	if !v.MovementPresent {
-		if f := v.MovementFallback; f != nil && f.WireSpeed == e.HumanMovement.RawSpeed {
-			e.Speed = f.NativeSpeed
-		}
-		e.HumanMovement = HumanMovement{}
-	} else {
-		if v.MovementFallback != nil && v.MovementFallback.WireSpeed == e.HumanMovement.RawSpeed {
-			e.Speed = v.MovementFallback.NativeSpeed
-		}
-		e.HumanMovement.NativeSpeed, e.HumanMovement.Load, e.HumanMovement.Capacity = e.Speed, e.Load, e.Capacity
 	}
 	e.PotionStats, e.PotionHeadroom = v.PotionStats, v.PotionHeadroom
 	e.SuppressCorpseLoot, e.SeeInvisible, e.AlwaysHits, e.DyingTime = v.SuppressCorpseLoot, v.SeeInvisible, v.AlwaysHits, v.DyingTime
@@ -522,6 +479,59 @@ func (e *Entity) restoreValues(v ActorValues) error {
 			return fmt.Errorf("sim: derived words lack a native Human")
 		}
 		e.Derived = *v.Derived
+	}
+	return nil
+}
+
+// restoreKind makes an actor the records bound to its record again what he was
+// in the World a SAVE wrote: bound, joined from a save of the original, or the
+// World's own, who has no binding, no load record and no movement record.
+func (e *Entity) restoreKind(v ActorValues) error {
+	class := NativeClass{}
+	if v.NativeClassPresent {
+		if v.SourceClass != 0 {
+			return fmt.Errorf("sim: native class lacks an ordinary Human")
+		}
+		switch {
+		case e.ActorLoad.Source.Class == 2:
+			class = NativeClass{Present: true, Fighter: e.ActorLoad.Source.Fighter}
+		case e.ActorLoad.Source.Class == 0 && e.NativeClass.Present:
+			class = e.NativeClass
+		case v.ClassAbsent != nil && e.SourceBinding.Class != 0:
+			class = NativeClass{Present: true, Fighter: e.SourceBinding.ClassFlags&4 == 0}
+		default:
+			return fmt.Errorf("sim: native class lacks an ordinary Human")
+		}
+	}
+	e.NativeClass = class
+	if !v.SourceBound {
+		e.SourceBinding = SourceBinding{RuntimeID: e.SourceBinding.RuntimeID}
+	}
+	if err := e.restoreSpeedSplit(v); err != nil {
+		return err
+	}
+	if !v.LoadPresent {
+		e.ActorLoad, e.PackIndex = ActorLoad{}, v.PackIndex
+	} else {
+		if v.SourceClass == 0 {
+			e.ActorLoad.Source = SourceActor{}
+		} else {
+			if e.ActorLoad.Source.Class != v.SourceClass {
+				return fmt.Errorf("sim: current actor arithmetic class differs")
+			}
+			e.ActorLoad.Source.EquipmentRuntimePresent = v.EquipmentRuntimePresent
+		}
+	}
+	if !v.MovementPresent {
+		if f := v.MovementFallback; f != nil && f.WireSpeed == e.HumanMovement.RawSpeed {
+			e.Speed = f.NativeSpeed
+		}
+		e.HumanMovement = HumanMovement{}
+	} else {
+		if v.MovementFallback != nil && v.MovementFallback.WireSpeed == e.HumanMovement.RawSpeed {
+			e.Speed = v.MovementFallback.NativeSpeed
+		}
+		e.HumanMovement.NativeSpeed, e.HumanMovement.Load, e.HumanMovement.Capacity = e.Speed, e.Load, e.Capacity
 	}
 	return nil
 }

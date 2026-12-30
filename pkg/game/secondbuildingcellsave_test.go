@@ -133,9 +133,7 @@ func TestSecondMissionSaveBuildingCellsCarryTheBlockingBits(t *testing.T) {
 	}
 
 	loaded, loadedApp := secondBuildingCellLoad(t, raw)
-	if got, want := loaded.live.world.Hash(), f.live.world.Hash(); got != want {
-		t.Fatalf("the LOAD's World hash is %x, the entered World's %x", got, want)
-	}
+	assertMissionWorldEqual(t, f.live.world, loaded.live.world, "the LOAD of the entered World")
 	if got, want := loaded.live.world.CurrentPolicy().Terrain.Block, f.live.world.CurrentPolicy().Terrain.Block; !slices.Equal(got, want) {
 		t.Fatal("the LOAD's native grid differs from the entered World's")
 	}

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 
 	"againrom/pkg/base"
@@ -40,6 +39,16 @@ type currentTownRows struct {
 	// Loose is a town that held no list of its objects. The rows name them for
 	// a LOAD without a mod whose item one of them is, which takes it away.
 	Loose bool `json:",omitempty"`
+	// Bank and EntryTown stand in a mission's file alone. Its tail holds the
+	// bank of the running mission and no town: the cells of the campaign's own
+	// bank that differ, and the town the mission was entered from.
+	Bank      []currentBankCell      `json:",omitempty"`
+	EntryTown *currentSecondLocation `json:",omitempty"`
+}
+
+type currentBankCell struct {
+	Cell  uint16
+	Value int32
 }
 
 // currentTownPlace is where the party stands and what it can reach: the tail
@@ -78,6 +87,15 @@ func (t *currentTownRows) session(file *currentSessionData, game base.Game) (*cu
 		out = *t.Session
 	}
 	second := *file.Second
+	for _, b := range t.Bank {
+		if int(b.Cell) >= len(second.Bank) {
+			return nil, fmt.Errorf("the bank has no cell %d", b.Cell)
+		}
+		second.Bank[b.Cell] = b.Value
+	}
+	if t.EntryTown != nil {
+		second.EntryTown = t.EntryTown
+	}
 	if t.Place != nil {
 		second.Current, second.Available = t.Place.Current, t.Place.Available
 	}
@@ -156,49 +174,29 @@ func (t *currentTownRows) keepActors(party []mapload.PartyMember) {
 	}
 }
 
-// unreadTownLeaf says that a leaf of a town file does not read. The LOAD goes
-// on with what the records state.
-func unreadTownLeaf(name string, err error) {
-	fmt.Fprintf(os.Stderr, "town save: the leaf %s does not read, its fields come from the records: %v\n", name, err)
-}
-
-// townLeafValue reads the payload of one leaf of a town file, for the choice
-// of what a LOAD reads.
-func townLeafValue(doc sav.DocumentData, leaf string) error {
-	var err error
-	switch leaf {
-	case sav.NativeModsName:
-		_, _, err = readModMark(doc)
-	case sav.NativeActionsName:
-		_, err = readCurrentActions(&doc)
-	}
-	return err
-}
-
 // townFileState is what the leaves of a town file state over the session of
-// its tail, file.
-func townFileState(saved []byte, file *currentSessionData, game base.Game) (*sav.DocumentData, *currentActionData, *currentSessionData, *random.Session) {
+// its tail, file. The error is of leaves that do not fit the records.
+func townFileState(saved []byte, file *currentSessionData, game base.Game) (*sav.DocumentData, *currentActionData, *currentSessionData, *random.Session, error) {
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil || doc.World != nil || file == nil {
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	}
 	var recorded *random.Session
-	if r, ok, err := sav.ReadNativeSession(doc.State); err == nil && ok {
-		recorded = &random.Session{Seed: r.Seed, Mode: random.Mode(r.Mode), Shared: r.Shared, Reseeds: r.Reseeds}
+	if r, ok, err := recordedSession(doc.State); err == nil && ok {
+		recorded = &r
 	}
 	a, err := readCurrentActions(&doc)
 	if err != nil || a == nil || a.Town == nil {
-		return nil, nil, nil, recorded
+		return nil, nil, nil, recorded, nil
 	}
 	session, err := a.Town.session(file, game)
 	if err == nil {
 		err = takeTownBag(&doc, a)
 	}
 	if err != nil {
-		unreadTownLeaf(sav.NativeActionsName, err)
-		return nil, nil, nil, recorded
+		return nil, nil, nil, recorded, err
 	}
-	return &doc, a, session, recorded
+	return &doc, a, session, recorded, nil
 }
 
 // takeTownBag leaves in each member's record the pack that is his own: the

@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,6 +80,26 @@ func secondMissionFile(hero secondOriginalHero, store []byte) []byte {
 		append(store, secondSavedTail(0, [2]uint32{10, placeMission})...))
 }
 
+// secondMissionStatedFile is secondMissionFile with every directory of the
+// store and with what each file of the original states: the owner word of the
+// diplomacy and the record and block of the cell the hero stands on.
+func secondMissionStatedFile(t *testing.T, hero secondOriginalHero) []byte {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(secondMissionFile(hero, secondMissionWholeStore(4, 0, -1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell := uint16(hero.cell[0]) | uint16(hero.cell[1])<<8
+	binary.LittleEndian.PutUint32(doc.World.Session.DiplomacyHeader[4:], 0x50000001)
+	appendSecondDocCell(&doc, sav.DocumentCellData{Cell: cell, Cost: 8, GroundActor: hero.key}, hero.key, 0, [6]byte{}, cell)
+	doc.World.Blocks = append(doc.World.Blocks, sav.BlockRecord{Cell: cell, Dyn: 0x60, Static: 0x20})
+	raw, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
 // secondMissionMap is a second-game map of w by h zero tiles with no
 // objects, units or script nodes: version 1300, the 660-byte type-0 record
 // and the first game's other nine records in the corpus order. The type-7
@@ -100,6 +121,9 @@ func secondMissionMap(w, h int) []byte { return secondMissionMapOf(w, h, secondM
 type secondMissionContent struct {
 	players int
 	stances map[[2]int]uint16
+	// costs gives the table the costs of terrain, as an install does: a mission
+	// begun with them holds cell planes.
+	costs bool
 	// names and participants replace a roster record's name and its
 	// participant word, by record.
 	names        map[int]string
@@ -117,13 +141,17 @@ type secondMissionContent struct {
 	main       []synth.File
 	graphics   []synth.File
 	font       bool
-	side       int
-	mission    int
-	units      []alm.Unit
-	humans     map[int]dbEntry
-	creatures  map[int]dbEntry
-	spells     map[int]dbEntry
-	casters    []alm.Enchantment
+	// terrain gives the install its table of cell costs, which every real one
+	// has. With it the LOAD of a file with secondMissionWholeStore makes the cell
+	// planes each mission of an install has.
+	terrain   bool
+	side      int
+	mission   int
+	units     []alm.Unit
+	humans    map[int]dbEntry
+	creatures map[int]dbEntry
+	spells    map[int]dbEntry
+	casters   []alm.Enchantment
 	// gate is type-0 dword 0x84 and level dword 0x88; outposts are type-10
 	// records.
 	gate     uint32
@@ -320,6 +348,12 @@ func secondMissionFrontOf(t *testing.T, c secondMissionContent) *FrontEnd {
 			t.Fatal(err)
 		}
 	}
+	if c.terrain {
+		paths = append(paths, filepath.Join(dir, WorldArchive))
+		if err := os.WriteFile(paths[len(paths)-1], synth.Archive([]synth.File{{Path: "data/map.reg", Data: synth.Reg(0, nil)}}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fs, err := vfs.Open(paths, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -350,6 +384,10 @@ func secondMissionFrontOf(t *testing.T, c secondMissionContent) *FrontEnd {
 		rows[id] = row
 	}
 	f.Table.Spells = rows
+	if c.costs {
+		costs := defaultTerrainCosts
+		f.Table.TerrainCosts = &costs
+	}
 	if c.buildings != nil {
 		f.Table.Buildings = c.buildings
 	}
@@ -421,11 +459,17 @@ func secondSaveFiles(dir string, skip ...string) ([]SaveEntry, error) {
 // secondMissionLoadFile writes b as game0001.sav and LOADs it.
 func secondMissionLoadFile(t *testing.T, b []byte) (*FrontEnd, *ui.App, string) {
 	t.Helper()
+	return secondMissionLoadFileOf(t, secondMissionContent{}, b)
+}
+
+// secondMissionLoadFileOf is secondMissionLoadFile over a mission holding c.
+func secondMissionLoadFileOf(t *testing.T, c secondMissionContent, b []byte) (*FrontEnd, *ui.App, string) {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f, app := secondMissionLoad(t, dir, "game0001.sav")
+	f, app := secondMissionLoadOf(t, c, dir, "game0001.sav")
 	return f, app, dir
 }
 
@@ -434,6 +478,14 @@ func secondMissionLoadFile(t *testing.T, b []byte) (*FrontEnd, *ui.App, string) 
 func secondMissionFixtureHero() secondOriginalHero {
 	h := secondFixtureHero()
 	h.held, h.worn, h.cell = &h.worn[0], nil, [2]uint8{11, 21}
+	return h
+}
+
+// secondMissionRealHero is secondMissionFixtureHero with the kind word every
+// hero of the game has: the wielded weapon's class 2 of a mage's.
+func secondMissionRealHero() secondOriginalHero {
+	h := secondMissionFixtureHero()
+	h.identity = 21
 	return h
 }
 
@@ -568,9 +620,9 @@ func TestSecondMissionFileWithTheWholeStoreLoads(t *testing.T) {
 // LOAD shows the same hero, book and first frame and the next order runs to
 // the same World.
 func TestSecondMissionFileSaveColdLoadAndNextOrder(t *testing.T) {
-	hero := secondMissionFixtureHero()
+	hero, install := secondMissionRealHero(), secondMissionContent{terrain: true}
 	hero.spells, hero.bookSlots = []uint8{24, 29}, 30
-	f, app, dir := secondMissionLoadFile(t, secondMissionFile(hero, secondMissionStore(8, 1, 6)))
+	f, app, dir := secondMissionLoadFileOf(t, install, secondMissionFile(hero, secondMissionWholeStore(8, 1, 6)))
 	loaded := secondMissionStateOf(t, f)
 	if loaded.known != 1<<24|1<<29 || loaded.book != sim.BookPresent {
 		t.Fatalf("a book holding Slow %#x state %v", loaded.known, loaded.book)
@@ -593,7 +645,7 @@ func TestSecondMissionFileSaveColdLoadAndNextOrder(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "game0001.sav")); err != nil {
 		t.Fatal(err)
 	}
-	cold, _ := secondMissionLoad(t, dir, entries[0].Name)
+	cold, _ := secondMissionLoadOf(t, install, dir, entries[0].Name)
 	got := secondMissionStateOf(t, cold)
 	want := secondMissionStateOf(t, f)
 	if got.known != want.known || got.book != want.book || got.x != want.x || got.y != want.y || got.attributes != want.attributes ||
@@ -604,18 +656,14 @@ func TestSecondMissionFileSaveColdLoadAndNextOrder(t *testing.T) {
 		got.view.PeriodUS != want.view.PeriodUS || got.view.PressedSpell != want.view.PressedSpell || len(got.view.Selection) != 1 {
 		t.Fatalf("cold first frame %+v, want %+v", got.view, want.view)
 	}
-	if cold.live.world.Hash() != f.live.world.Hash() {
-		t.Fatal("the cold LOAD changed the World")
-	}
+	assertMissionWorldEqual(t, f.live.world, cold.live.world, "the cold LOAD")
 	id := uint32(secondMissionActor(t, f.live.world).ID)
 	f.live.enqueue(id, 15, 21)
 	cold.live.enqueue(uint32(secondMissionActor(t, cold.live.world).ID), 15, 21)
 	for range 32 {
 		f.live.tick()
 		cold.live.tick()
-		if f.live.world.Hash() != cold.live.world.Hash() {
-			t.Fatalf("the next order diverged at tick %d", f.live.world.Tick())
-		}
+		assertMissionWorldEqual(t, f.live.world, cold.live.world, fmt.Sprintf("the next order, tick %d", f.live.world.Tick()))
 	}
 	if e := secondMissionActor(t, cold.live.world); e.X == 11 {
 		t.Fatal("the hero did not move")
@@ -685,33 +733,43 @@ func TestSecondMissionFileSaveLeavesAnUndrivenProjectileOut(t *testing.T) {
 
 // A cast of Slow, the spell past the book's slots, never refuses our SAVE:
 // at each tick from the order through the wind-up, the release and the
-// effect's life, the SAVE writes and its cold LOAD holds the selection, the
-// cast and the effect, and continues as the live World does.
+// effect's life, the SAVE writes and its cold LOAD holds the cast and the
+// effect, and continues as the live World does.
 func TestSecondMissionFileSlowCastSavesAndColdLoads(t *testing.T) {
-	hero := secondMissionFixtureHero()
+	hero, install := secondMissionRealHero(), secondMissionContent{terrain: true}
 	hero.spells, hero.bookSlots = []uint8{24, 29}, 30
-	f, _, dir := secondMissionLoadFile(t, secondMissionFile(hero, secondMissionStore(4, 0, -1)))
+	f, _, dir := secondMissionLoadFileOf(t, install, secondMissionFile(hero, secondMissionWholeStore(4, 0, -1)))
 	save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 	caster := secondMissionActor(t, f.live.world)
 	if why := f.live.world.BookSpellRefusal(caster.ID, caster.ID, 29); why != "" {
 		t.Fatalf("Slow on the hero is refused: %s", why)
 	}
 	f.live.pending = append(f.live.pending, sim.Cast(caster.ID, caster.ID, 29))
+	// The order given in a pause and saved there, whole and without the copy.
+	raw := savedMission(t, f)
+	paused := []*FrontEnd{secondMissionLoadBytesOf(t, install, raw), secondMissionLoadBytesOf(t, install, withoutEngineLeaf(t, raw))}
 	saved := map[string]bool{}
 	selected, slowed := false, false
 	var prior *FrontEnd
 	for range 24 {
 		f.live.tick()
 		w := f.live.world
+		for i, run := range paused {
+			run.live.tick()
+			assertMissionWorldEqual(t, w, run.live.world, fmt.Sprintf("tick %d: the cast of a pause, file %d (0 whole, 1 a damaged copy)", w.Tick(), i))
+		}
 		if prior != nil {
-			if prior.live.tick(); prior.live.world.Hash() != w.Hash() {
-				t.Fatalf("tick %d: the prior cold LOAD's next tick diverged", w.Tick())
-			}
+			prior.live.tick()
+			assertMissionWorldEqual(t, w, prior.live.world, fmt.Sprintf("tick %d: the prior cold LOAD's next tick", w.Tick()))
 		}
 		selected = selected || secondMissionActor(t, w).AdmittedBookSpell == 29
 		slowed = slowed || slices.ContainsFunc(w.ActiveEffects(), func(e sim.ActiveEffect) bool { return e.Spell == 29 })
 		if _, err := save(true); err != nil {
 			t.Fatalf("tick %d: our SAVE: %v", w.Tick(), err)
+		}
+		// A SAVE drops the empty Groups of the World it writes.
+		for _, run := range paused {
+			run.live.world.PruneGroupsForSave()
 		}
 		entries, err := secondSaveFiles(dir, "game0001.sav")
 		if err != nil {
@@ -727,13 +785,8 @@ func TestSecondMissionFileSlowCastSavesAndColdLoads(t *testing.T) {
 			t.Fatalf("tick %d: our SAVE wrote nothing", w.Tick())
 		}
 		saved[name] = true
-		cold, _ := secondMissionLoad(t, dir, name)
-		if got, want := secondMissionActor(t, cold.live.world).AdmittedBookSpell, secondMissionActor(t, w).AdmittedBookSpell; got != want {
-			t.Fatalf("tick %d: the cold LOAD's selection is %d, want %d", w.Tick(), got, want)
-		}
-		if cold.live.world.Hash() != w.Hash() {
-			t.Fatalf("tick %d: the cold LOAD changed the World", w.Tick())
-		}
+		cold, _ := secondMissionLoadOf(t, install, dir, name)
+		assertMissionWorldEqual(t, w, cold.live.world, fmt.Sprintf("tick %d: the cold LOAD", w.Tick()))
 		prior = cold
 	}
 	if !selected || !slowed {

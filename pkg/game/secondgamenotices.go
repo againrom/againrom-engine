@@ -133,6 +133,11 @@ func (mw *mapWorld) queueMessage(event int32) {
 	m.pendingMessages = append(m.pendingMessages, event)
 }
 
+// takeMessages puts events that waited in a save behind the waiting ones.
+func (m *missionNotices) takeMessages(events []int32) {
+	m.pendingMessages = append(m.pendingMessages, events...)
+}
+
 // effect is what delivering message number event does under p.
 func (p missionMessagePolicy) effect(event int32) missionMessageEffect {
 	for _, row := range missionMessageSpecials {

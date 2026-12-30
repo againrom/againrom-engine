@@ -134,6 +134,21 @@ func TestDropMergesIntoAnExistingSackAtTheTargetCell(t *testing.T) {
 	}
 }
 
+func TestAThingPutDownJoinsItsLikeInTheSack(t *testing.T) {
+	potion, scroll := ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}, ItemInstance{Code: 0x0e02, Kind: 4, Price: 40}
+	w := mustStockedWorld(t, 1, []Entity{{ID: 1, X: 5, Y: 5}}, nil)
+	w.pourSack(4, 4, 0, []ItemInstance{potion, scroll})
+	w.layByHand(4, 4, []ItemInstance{potion})
+	if got, want := w.sacks[0].Items, []uint16{potion.Code, potion.Code, scroll.Code}; !equalCodes(got, want) {
+		t.Fatalf("the sack holds %#x, want %#x", got, want)
+	}
+	// What a body leaves is added as it comes.
+	w.pourSack(4, 4, 0, []ItemInstance{potion})
+	if got, want := w.sacks[0].Items, []uint16{potion.Code, potion.Code, scroll.Code, potion.Code}; !equalCodes(got, want) {
+		t.Fatalf("the sack holds %#x, want %#x", got, want)
+	}
+}
+
 // ---------------------------------------------------------------- source: the container element
 
 // TestDropFromContainerNamesAnElementNotAFlatUnit is equip's own D-3,

@@ -199,10 +199,18 @@ func (e *Entity) requestFacing(desired uint8, deferStep ...bool) bool {
 }
 
 // resumeRecordedTurn restores the heading and active counter without taking
-// a step or starting a new action clock (R2-ENGINE-927, R2-ENGINE-3080).
-func (e *Entity) resumeRecordedTurn(m *SavedActorMotion) {
+// a step or starting a new action clock (R2-ENGINE-927, R2-ENGINE-3080). In a
+// record of the engine's own the counter of a turn that is over states that
+// the actor has turned.
+func (e *Entity) resumeRecordedTurn(m *SavedActorMotion, own bool) {
 	turn := moverTurnOf(&m.Mover)
 	head := MoverHeadOf(m.Mover[:])
+	if own && turn.Active == 0 && turn.Estimate == 0 && turn.Counter != 0 &&
+		e.Alive() && e.Facing == head.Facing && head.Facing == head.Desired {
+		drawn := uint8((int(e.Facing)+8)>>4) & 15
+		e.TurnState = TurnState{Present: true, Counter: turn.Counter, Drawn: drawn << 4, DrawTarget: drawn}
+		return
+	}
 	if head.Rate == 0 || e.Facing != head.Facing ||
 		!e.Alive() || e.OffMap || e.Transit != 0 || !m.Position.centred() {
 		return

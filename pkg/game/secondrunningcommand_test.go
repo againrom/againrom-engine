@@ -10,7 +10,8 @@ import (
 )
 
 // R2-ENGINE-5934: a SAVE holds progress 1 in a blow and 2 in a cast, 0 when
-// the unit stands, and drops a loaded progress whose blow is over.
+// the unit stands, and drops a loaded progress whose blow is over and a loaded
+// cast order whose cast is. Without the engine's document the cast goes on.
 func TestSecondMissionSaveHoldsTheBlowAndTheCastThatRun(t *testing.T) {
 	hero := secondMissionFixtureHero()
 	hero.spells, hero.bookSlots = []uint8{24}, 30
@@ -34,15 +35,36 @@ func TestSecondMissionSaveHoldsTheBlowAndTheCastThatRun(t *testing.T) {
 		r := secondActorRecordAt(t, &doc, "Human", caster.X, caster.Y)
 		return r, binary.LittleEndian.Uint32(secondRecordRaw(r.r, "U54"))
 	}
-	r, state := command(secondPageSave(t, f, app))
+	casting := secondPageSave(t, f, app)
+	r, state := command(casting)
 	if spell, _ := savedStructureValue(r.r, "U64"); r.command[9] != 2 || state != 0xd || spell == 0 || r.code != 0xc {
 		t.Fatalf("cast: progress %d state %#x spell %#x order %#x, want 2, 0xd, a key and 0xc", r.command[9], state, spell, r.code)
 	}
-	tickUntil(f.live, 200, func() bool {
-		e, _ := w.Entity(caster.ID)
-		return len(w.Actions().Books) == 0 && e.CastWait == 0
-	})
+	halfway, _, _ := secondMissionLoadFile(t, withoutEngineLeaf(t, casting))
+	checkMissionActions(t, halfway, f)
+	castEnds := func(f *FrontEnd) {
+		t.Helper()
+		w, id := f.live.world, secondMissionActor(t, f.live.world).ID
+		over := func() bool {
+			e, _ := w.Entity(id)
+			return len(w.Actions().Books) == 0 && e.CastWait == 0
+		}
+		if tickUntil(f.live, 200, over); !over() {
+			t.Fatal("the cast does not end")
+		}
+	}
+	castEnds(f)
 	idle := secondPageSave(t, f, app)
+	retained, retainedApp, _ := secondMissionLoadFile(t, editSecondRecordsOnly(t, casting, func(doc *sav.DocumentData) {
+		secondActorRecordAt(t, doc, "Human", caster.X, caster.Y).command[8] = 8
+	}))
+	if books := retained.live.world.Actions().Books; len(books) != 1 {
+		t.Fatalf("set-up: the records give %d casts", len(books))
+	}
+	castEnds(retained)
+	if r, _ := command(secondPageSave(t, retained, retainedApp)); r.command[8] != 0 || r.command[9] != 0 {
+		t.Errorf("a cast that ended leaves the order %d at progress %d, want none", r.command[8], r.command[9])
+	}
 	checkIdle := func(raw []byte) {
 		t.Helper()
 		r, _ := command(raw)

@@ -28,6 +28,9 @@ type missionRequest struct {
 	difficulty        mapload.Difficulty
 	town              *Town
 	projectileCounter uint16
+	// liveBank is the Scenario bank a loaded mission file holds for its
+	// mission, nil where the campaign's own is the mission's.
+	liveBank *[1024]int32
 	// savedMap is the map name a loaded save's head holds.
 	savedMap string
 	// shown is the party ID of the hero a town room showed last, "" for none.

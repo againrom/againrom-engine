@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -178,9 +179,27 @@ func saveDiff(old, new []string) []string {
 	return out
 }
 
+// saveDiffText counts diff by kind of field, each with its first line: a kind
+// is the name without the places in its lists.
 func saveDiffText(diff []string) string {
-	return fmt.Sprintf("%d fields differ\n%s", len(diff), strings.Join(diff[:min(len(diff), 20)], "\n"))
+	count, lines := map[string]int{}, []string{}
+	kind := func(line string) string {
+		name, _, _ := strings.Cut(line, ": ")
+		return savePlaces.ReplaceAllString(name, "$1")
+	}
+	for _, line := range diff {
+		count[kind(line)]++
+	}
+	for _, line := range diff {
+		if n := count[kind(line)]; n != 0 {
+			lines = append(lines, fmt.Sprintf("%d of %s", n, line))
+			count[kind(line)] = 0
+		}
+	}
+	return fmt.Sprintf("%d fields of %d kinds differ\n%s", len(diff), len(lines), strings.Join(lines, "\n"))
 }
+
+var savePlaces = regexp.MustCompile(`(\[|#)(0x)?[0-9a-f]+`)
 
 // The one place that pins what a save holds: one listing for each kind.
 // AGAINROM_WRITE_SAVE_LISTINGS=1 rewrites them after a change made on purpose.
@@ -196,10 +215,13 @@ func TestSaveListings(t *testing.T) {
 	town.Campaign = resolved(saveCampaign(), nil)
 	town.Town, town.Offered = saveTown(t), 20
 	mission, _ := itemMutationOpen(t, 1, false)
-	file := secondMissionFile(secondMissionFixtureHero(), secondMissionStore(4, 0, -1))
-	loaded, _, dir := secondMissionLoadFile(t, file)
+	// A file with all that the original writes and an install with its table
+	// of cell costs: without them the World has no cell planes.
+	install := secondMissionContent{terrain: true}
+	file := secondMissionStatedFile(t, secondMissionRealHero())
+	loaded, _, dir := secondMissionLoadFileOf(t, install, file)
 	saved, secondFirst := worldCarrierSave(t, loaded, dir)
-	cold, _ := secondMissionLoad(t, dir, saved)
+	cold, _ := secondMissionLoadOf(t, install, dir, saved)
 	_, resave := worldCarrierSave(t, cold, t.TempDir())
 	if diff := saveDiff(saveLines(t, secondFirst), saveLines(t, resave)); len(diff) != 0 {
 		t.Errorf("rom2 mission LOAD and SAVE: %s", saveDiffText(diff))

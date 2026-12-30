@@ -133,8 +133,8 @@ func collectOrderCell(record *sav.DocumentRecordData, command []byte) (sim.CellP
 // importRecordedWalks hands the World the order code, patrol ring, step, walk,
 // pursuit and collect order of each actor in a held document (R2-ENGINE-3080). A held
 // document gives the actors no motion of their own: they go on as native
-// movers from these words.
-func importRecordedWalks(ms *Mission, held *heldDocument) error {
+// movers from these words. own marks a file with the mission leaf.
+func importRecordedWalks(ms *Mission, held *heldDocument, own bool) error {
 	if held == nil || held.doc.World == nil || ms.savedDocument == nil {
 		return nil
 	}
@@ -152,24 +152,33 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 	var rows []sim.RecordedWalk
 	for _, binding := range view.Actors {
 		record := &held.doc.Objects[binding.ObjectIndex-1]
-		command, commandErr := savedActionBlock(held.doc, record)
-		motion, motionErr := readSavedActorMotion(record, binding.EntityID)
-		code, codeErr := savedMotionRaw(record, "U50", 4)
-		ring, ringErr := savedMotionWords(record, "U158_90")
-		if commandErr != nil || motionErr != nil || codeErr != nil || ringErr != nil {
-			continue // A record without the blocks holds no movement.
+		if row, ok := recordedWalkOf(held.doc, record, binding.EntityID, keys.Resolve); ok {
+			row.Own = own
+			rows = append(rows, row)
 		}
-		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command),
-			Passes: command[0x15], MoveLatch: binary.LittleEndian.Uint32(command[0x50:]), Ring: ring}
-		if key, mapped := savedPursuitKey(record, row.Motion); mapped {
-			row.Victim, row.HasVictim = keys.Resolve(key)
-		}
-		row.Target, row.HasTarget = keys.Resolve(binary.LittleEndian.Uint32(command[0xc:]))
-		row.Sack, row.Collects = collectOrderCell(record, command)
-		rows = append(rows, row)
 	}
 	ms.World.ImportRecordedWalks(rows)
 	return importBoundActorActions(ms, view, keys)
+}
+
+// recordedWalkOf is the movement the record of actor id holds; false for a
+// record without the blocks. resolve names the unit a key of doc is.
+func recordedWalkOf(doc *sav.DocumentData, record *sav.DocumentRecordData, id sim.EntityID, resolve func(key uint32) (sim.EntityID, bool)) (sim.RecordedWalk, bool) {
+	command, commandErr := savedActionBlock(doc, record)
+	motion, motionErr := readSavedActorMotion(record, id)
+	code, codeErr := savedMotionRaw(record, "U50", 4)
+	ring, ringErr := savedMotionWords(record, "U158_90")
+	if commandErr != nil || motionErr != nil || codeErr != nil || ringErr != nil {
+		return sim.RecordedWalk{Motion: sim.SavedActorMotion{Entity: id}}, false
+	}
+	row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command),
+		Passes: command[0x15], MoveLatch: binary.LittleEndian.Uint32(command[0x50:]), Ring: ring}
+	if key, mapped := savedPursuitKey(record, row.Motion); mapped {
+		row.Victim, row.HasVictim = resolve(key)
+	}
+	row.Target, row.HasTarget = resolve(binary.LittleEndian.Uint32(command[0xc:]))
+	row.Sack, row.Collects = collectOrderCell(record, command)
+	return row, true
 }
 
 func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (sim.SavedActorMotion, error) {

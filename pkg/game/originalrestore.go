@@ -72,12 +72,19 @@ type originalSource struct {
 	currentRandom random.Session
 	// guest is the mod mission or waiting guest the save records.
 	guest *guestMission
+	// mission is what a mission file states beside its records, nil for any
+	// other file; startRoster is the map's persons as its start made them.
+	mission     *currentMissionRows
+	startRoster map[sim.EntityID]mapload.PartyMember
+	// leaves is what the file states beside its records, nil for a source no
+	// LOAD of a file made.
+	leaves *fileLeaves
 }
 
 // decodeOriginalSource decodes the complete original SAV in saved over the
 // install's mod context, its active rules and its campaign. A mission number
 // of zero is a between-mission save.
-func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rules, campaign Campaign, pointed func(int) bool) (*originalSource, error) {
+func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rules, campaign Campaign, pointed func(int) bool, leaves *fileLeaves) (*originalSource, error) {
 	raw := saved
 	marked, err := applyModMark(saved, mods, skills)
 	if err != nil {
@@ -92,6 +99,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if err != nil {
 		return nil, damagedSave(err)
 	}
+	stated.leaves = leaves
 	tails, hasTails, err := originalCellTails(sf)
 	if err != nil {
 		return nil, damagedSave(err)
@@ -146,8 +154,11 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		tails: tails, hasTails: hasTails, cellRecords: cellRecords, hasCellRecords: hasCellRecords,
 		spellEffects: spellEffects, hasSpellEffects: hasSpellEffects, diaryChars: diaryChars, diaryPlayerRec: diaryPlayerRec,
 		session: session, hasSession: hasSession, guest: identity.record, fileView: stated.fileView,
-		characterName: characterName}
+		characterName: characterName, leaves: leaves}
 	if n != 0 {
+		if leaves != nil {
+			leaves.stateMission(src)
+		}
 		src.projectiles, src.hasProjectiles, err = originalProjectiles(sf)
 		if err != nil {
 			return nil, damagedSave(err)
@@ -308,8 +319,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	current, currentChars, hasCurrent, err := restoreCurrentCityParty(currentDocument, currentActions, in.table, &cityObjects)
 	records := src.campaign.fileSession != nil
 	if err != nil && records {
-		unreadTownLeaf(sav.NativeActionsName, err)
-		current, currentChars, hasCurrent, cityObjects, err = nil, nil, false, nil, nil
+		current, currentChars, hasCurrent, cityObjects, err = nil, nil, false, nil, src.leaves.misfit(err)
 	}
 	if err != nil {
 		return report, modTownLoss{}, err
@@ -513,6 +523,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		fresh = nil
 	}
 	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown)
+	src.mission.seatParty(restored, report.SourceOffsets, src.graph)
 	applyOriginalCharacterName(restored, src.characterName)
 	mapload.NameParty(restored)
 	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {
@@ -832,6 +843,7 @@ func originalLoadSteps() []originalLoadStep {
 			return applyOriginalGround(l.ms, l.src.ground, l.src.groundIDs, l.src.hasGround, l.src.groundUnsupported, l.in.table, l.r)
 		}},
 		{apply: func(l originalLoad) error {
+			l.src.keepStartRoster(l.ms)
 			return admitOriginalActorRegistry(l.ms, l.registry, l.in.table, l.src.missionDocument)
 		}},
 		{carrier: archiveLiving},
@@ -859,7 +871,7 @@ func originalLoadSteps() []originalLoadStep {
 			return restoreOriginalRandomState(l.ms, l.src.campaign.randomSession, l.src.currentRandom)
 		}},
 		{apply: func(l originalLoad) error {
-			return importOriginalCellPlanes(l.ms, l.in.archives.Containers, l.in.table.ModTerrain(), l.src.heldDocument)
+			return importOriginalCellPlanes(l.ms, l.in.archives.Containers, l.in.table.ModTerrain(), l.src.heldDocument, l.src.mission.heldPlanes())
 		}},
 		{apply: func(l originalLoad) error { return importSecondPlayers(l.ms, l.src.heldDocument) }},
 		{apply: func(l originalLoad) error { return importSavedSackObjects(l.ms, l.ms.savedDocument) }},
@@ -868,7 +880,7 @@ func originalLoadSteps() []originalLoadStep {
 		{apply: func(l originalLoad) error {
 			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
 		}},
-		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument) }},
+		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument, l.src.mission != nil) }},
 		{apply: originalLoad.restoreOutposts},
 		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
 		{apply: func(l originalLoad) error {
@@ -876,6 +888,9 @@ func originalLoadSteps() []originalLoadStep {
 			return nil
 		}},
 		{apply: func(l originalLoad) error { return l.src.readMissionApplication(l.ms) }},
+		// The selection and the numbered groups above name units by the records
+		// they are bound to; the rows take that binding off our own.
+		{apply: originalLoad.restoreMissionRows},
 		{apply: func(l originalLoad) error { l.ms.resumeBookWalk = true; return nil }},
 		{carrier: entryRecord},
 	}

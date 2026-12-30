@@ -98,22 +98,105 @@ A `Bsg&` town file states the game in the original's records. Leaves in the
 
 | Leaf | Content |
 | --- | --- |
-| `AgainromSeed` | the random session. Every town file has it, no mission file does |
+| `AgainromSeed` | the random session. Every town file has it; a mission file has it but for those named under Mission files |
 | `AgainromMods` | the mod mark, its object numbers those of this file |
 | `AgainromActions` | `Version` 1 with `Town`, and party, object and inventory rows where a mod names an item or a member differs |
 | `AgainromForm` | the engine's own document, as in a mission file |
 
 A row of `Town` stands only where the records give another value: `Session`,
 `Bag`, `Won`, `Place`, `Room`, `Shop`, `Tail`, `Diary`, `Kept`, `Loose`
-(`pkg/game/townleaves.go`). `sav.LoadDocument` alone chooses what LOAD reads.
-With `AgainromSeed`, and with every leaf readable, it is the records and the
-leaves, and `AgainromForm` stays unread. Without `AgainromSeed`, or where a leaf
-does not read (its frame, its JSON, its version), it is `AgainromForm`.
+(`pkg/game/townleaves.go`).
 
-Without `AgainromForm` a file that has no `AgainromSeed` is read by the records
-alone. One leaf that does not read then gives its fields to the records, with a
-line on stderr, but an unreadable `AgainromMods` refuses the file. A leaf of an
-unknown name is left out.
+### What LOAD reads
+
+`sav.LoadDocument` alone chooses, for a town and for a mission alike:
+
+| The file | Read |
+| --- | --- |
+| `AgainromSeed`, and every leaf reads | the records and the leaves; `AgainromForm` stays unread, whatever it holds |
+| no `AgainromSeed`, `AgainromForm` | `AgainromForm`: every file of an older build, and the missions named below |
+| neither | the records; in a mission the `Mission` rows too, where they are |
+| a leaf does not read (its frame, its JSON, its version), `AgainromForm` | `AgainromForm` |
+| the same without `AgainromForm` | the records and the leaves that read; an unreadable `AgainromMods` refuses |
+| a leaf of an unknown name | left out |
+
+A leaf may read and yet not fit the records. LOAD then begins again, once, with
+`AgainromForm` (`readSave` in `pkg/game/fileleaves.go`); without it the fields of
+the leaf come from the records. Each change of the source has a line on stderr.
+A leaf that is lost with no document in its place is told to the player on the
+LOAD page: the save opens, and a row says what may be missing (`load.part`).
+
+## Mission files of the second game
+
+A mission file has the records, `AgainromSeed`, the `Mission` rows of
+`AgainromActions` (`pkg/game/missionleaves.go`, `pkg/game/missiongroups.go`) and
+`AgainromForm`. Under a mod that changes the game it has no `AgainromSeed`, and
+LOAD reads `AgainromForm` (`missionFileSession`): the mod mark there names objects
+by their numbers in that document. The same holds for a mission with a number
+above its field in the records that no row states (DIV-7020,
+`exceedsMissionRows`); money, waiting orders and the attack of a Unit have rows.
+
+A mission of the engine's own begun with cell planes (`BegunWithCellPlanes`),
+as every new one on an install with `data/map.reg` is, has no `AgainromSeed`
+either: no row states yet that its buildings and cell records are its own. Its
+row `Spare` holds the random session, and where `AgainromForm` does not open
+LOAD reads the records and the rows (`sav.LoadRecords`, `spareMission`). A ghost's way, some cells
+beside buildings and a Group's script mark may then differ. No other file
+without `AgainromSeed` has the row; there a damaged `AgainromForm` refuses.
+
+A row but `Random` and `Actions` stands only where the records give another
+value:
+
+| Row | Content |
+| --- | --- |
+| `Kinds`, `Party`, `Roster` | the kind of each unit, and the members and constructed persons of the engine's own. `Pieces` of a kind are the things a unit wears and carries that are not as its kind has them: those of an own unit leave their weight and operands to the item table, another's state them (`pkg/sim/plainpieces.go`) |
+| `Groups` | the registry of AI Groups: how it was built, its order, numbers and Groups of a player's order |
+| `Traversal` | the order the units act in, by their Token Identity keys |
+| `Relations` | the cells of the relation matrix the file states otherwise |
+| `Activity` | the script marks of Groups whose records hold another |
+| `EntityIDFloor` | the lowest number a new actor may take |
+| `Random` | the state of the World's stream, of the session in `AgainromSeed` |
+| `Unclocked` | the units whose action clock has not begun |
+| `RuntimeOrphans` | the runtime ids no object carries |
+| `Motions` | the turn, step, walk, pursuit, post, group speed and command Group of a unit in the middle of them (`pkg/game/missionmotions.go`, `pkg/sim/missionmotion.go`) |
+| `Actions` | `Units`: the order, the attack, the cast, the escort and the patrol of each unit that has one, in the sequence of the World's list of orders; `Casters`: who cast the lasting effects (`pkg/game/missionactions.go`, `pkg/sim/missionaction.go`) |
+| `Spells` | the lying areas and the flying spells the mission cast itself, by the keys of their records: the caster, the power, the phase and the birth tick; `Form`: whether the World keeps a graph and a table of loaded effects (`pkg/game/missionspells.go`) |
+| `Form` | for a mission no LOAD began, that the World has no cell planes: whether it holds a roster of structures and imported motion, and the cells of its slot table (`pkg/sim/nativeform.go`). A loaded mission has the row too when the file it came from gave no planes; `Scenery` says that its block plane marks the scenery and the border, which close a cell to a ghost, and LOAD then keeps the plane it built |
+| `Order` | the members of a party of three or more in the party's own order, by the keys of their records |
+| `Costs` | the cells whose cost is not the one LOAD derives of the map and the cell records; the records have no plane of costs (`restoreMissionCosts`) |
+| `Sacks` | the things on the ground that leave their weight and operands to the item table, by the cell of their sack; `Kindless`, those of equipment without an item kind, for which SAVE builds a record with one |
+| `Codes` | the codes of weapons, shields and armour whose row of the item table has no operands; LOAD builds them for the units of the records, a mission of own units has none |
+| `NoHealing` | the Players without a healing policy; a Player's record always states a share |
+| `Reserves` | the mana reserve in percent of units whose own is not the one in their Player's record (F58): the second game's derive of a unit sets a fixed one |
+| `AutoSpells` | the series of support spells a unit casts by itself, in the player's order (DIV-7968), by the key of its record. Its command has one place, `+0x78`, which holds the first spell; none or one spell has no row (`missionSeries`) |
+| `Balances`, `SackGold` | the money of a Player and of a sack above 32 bits, in the bytes of `WideBalances` and `WideSackGold` |
+| `Unrecorded` | the cells whose record SAVE made for the file and the mission had none for (`restoreUnrecorded`) |
+| `Untailed` | the cells whose record has an empty trigger in the file and none in the mission: a unit of several cells stops at a cell with one |
+| `Casters` | the casting buildings, where the owner of one has no Player's record or its power a cap (`unownedBuildingCasters`). Without the row the records' list stands; an empty one means that no casting building is left |
+| `Waiting` | what waits beside the World (`pkg/game/missionwaiting.go`): `Orders` given and not yet carried out, as in a pause, with units by their keys and things by their mark without a number; `Weapons`, each unit's pair before its last weapon swap; `Notices`, the events behind an open window |
+
+The same leaf has the `Town` rows of a town file for the campaign the mission
+belongs to (`missionTownRows`, `missionSession`): the session with the view, the
+offers and the entry purse, the missions won and the kept tail without its
+client cells. Two rows stand in a mission's file alone: `Bank`, the cells of the
+campaign's bank that differ from the running mission's, and `EntryTown`, the
+town the mission was entered from. The tail holds the running mission's bank:
+LOAD gives it to the World and the bank with the rows to the campaign.
+
+`Actions` is complete: a unit it does not name has no order, attack or cast after
+LOAD, whatever his record gives. The bytes of an order (`Order.Projected`) are
+those that differ from the command of the unit's record. A unit whose order
+names a unit without a record is left out, and his Group gives him a new order.
+An effect whose caster is a body names the body; where nobody has the key, the
+effect has no caster.
+
+A row that does not fit is left out alone, with a line on stderr: a movement or
+an order leaves its unit to his record, an effect goes on as the records state
+it, and a relation, a clock, a cell or the sequence of units stays as LOAD built
+it. The whole leaf does not fit where a fault says that it is not of this file or
+would make a wrong World: `Kinds`, `Groups`, `Party`, `EntityIDFloor` and the
+`Town` rows. A member whose actor stands outside the party, given to another
+Player, is taken as one of `Roster`; a dead one has no row to fit.
 
 ## Extended character file
 
@@ -164,3 +247,8 @@ The new field keeps the existing JSON version and all existing field names.
 Historical supplements without it read as zero. Older engines that reject
 unknown JSON fields cannot LOAD a new supplement containing `WriterCarriers`.
 The field is not part of a gob-persisted struct and adds no World wire field.
+
+`AutoSpell` of an actor or a party member is what he casts by himself. None or
+one spell is a number, the form of every older file; a series of support spells
+is a list in the order the player marked them (DIV-7968). A list with a number
+twice, a zero or a number past the last spell does not read.

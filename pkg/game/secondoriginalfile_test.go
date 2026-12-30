@@ -128,7 +128,9 @@ type secondOriginalHero struct {
 	held       *secondPiece // the weapon in the hand
 	cell       [2]uint8     // the Position's cell
 	spells     []uint8
-	bookSlots  int
+	// defensive are the spells whose record states the row's Defensive.
+	defensive []uint8
+	bookSlots int
 	// The actor state a town file holds (U50, U136, U6C) and the party
 	// identity (U148).
 	townState       uint32
@@ -216,7 +218,11 @@ func (s *secondStream) human(h secondOriginalHero) {
 			s.obj("Spell")
 			s.u8(uint8(slot))
 			s.u8(5)
-			s.u8(0)
+			if slices.Contains(h.defensive, uint8(slot)) {
+				s.u8(1)
+			} else {
+				s.u8(0)
+			}
 			s.u16(10)
 			s.u32(0xb0000000 | uint32(slot))
 		}
@@ -931,7 +937,7 @@ func TestBsgTownShopRecordsAreTheGrids(t *testing.T) {
 	grid := replayRecords(bank)
 	grid[3][0].Max = 7777 // a value only the grid holds
 	b, _ := laterTownFile(grid)
-	src, err := decodeOriginalSource(b, mapload.ModContext{}, sim.Rules{}, Campaign{}, nil)
+	src, err := decodeOriginalSource(b, mapload.ModContext{}, sim.Rules{}, Campaign{}, nil, nil)
 	if err != nil {
 		t.Fatalf("decodeOriginalSource: %v", err)
 	}
@@ -973,7 +979,7 @@ func TestBsgTownShopGridIsBounded(t *testing.T) {
 		if _, err := fileStateOf(fileCampaign(sf), sf); err == nil || !strings.Contains(err.Error(), "shop record") {
 			t.Fatalf("cell %+v: %v", bad, err)
 		}
-		if _, err := decodeOriginalSource(b, mapload.ModContext{}, sim.Rules{}, Campaign{}, nil); err == nil {
+		if _, err := decodeOriginalSource(b, mapload.ModContext{}, sim.Rules{}, Campaign{}, nil, nil); err == nil {
 			t.Fatalf("cell %+v decodes", bad)
 		}
 	}

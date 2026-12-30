@@ -43,14 +43,15 @@ var worldGamePackages = []string{"pkg/sim/", "pkg/game/"}
 // with its reason.
 var WorldGameAllowed = map[string]map[string]string{
 	worldGameROM2Nil: {
-		"pkg/sim/currentrom2policy.go#currentROM2Policy":      "state: exports the second game's script state the World holds",
-		"pkg/sim/rom2script.go#ROM2ScenarioValue":             "state: reads the Scenario bank",
-		"pkg/sim/rom2script.go#ROM2ScenarioState":             "state: reads the Scenario bank",
-		"pkg/sim/rom2script.go#SetROM2ScenarioState":          "state: writes the Scenario bank",
-		"pkg/sim/rom2script.go#setROM2GroupForced":            "state: writes the Group activity rows",
-		"pkg/sim/rom2statebinary.go#rom2ScriptStateFault":     "state: the byte form holds the state exactly when the dialect is the second game's",
-		"pkg/sim/rom2statebinary.go#appendROM2ScriptState":    "state: writes the state the World holds",
-		"pkg/sim/rom2statebinary.go#unmarshalROM2ScriptState": "state: decodes the state the wrapper carries",
+		"pkg/sim/currentrom2policy.go#currentROM2Policy":            "state: exports the second game's script state the World holds",
+		"pkg/sim/missioncontinuation.go#restoreMissionContinuation": "state: writes the Group activity rows a mission file states",
+		"pkg/sim/rom2script.go#ROM2ScenarioValue":                   "state: reads the Scenario bank",
+		"pkg/sim/rom2script.go#ROM2ScenarioState":                   "state: reads the Scenario bank",
+		"pkg/sim/rom2script.go#SetROM2ScenarioState":                "state: writes the Scenario bank",
+		"pkg/sim/rom2script.go#setROM2GroupForced":                  "state: writes the Group activity rows",
+		"pkg/sim/rom2statebinary.go#rom2ScriptStateFault":           "state: the byte form holds the state exactly when the dialect is the second game's",
+		"pkg/sim/rom2statebinary.go#appendROM2ScriptState":          "state: writes the state the World holds",
+		"pkg/sim/rom2statebinary.go#unmarshalROM2ScriptState":       "state: decodes the state the wrapper carries",
 	},
 	worldGameSavedGroups: {
 		"pkg/sim/carriers.go#groupsAsConstructed":             "decode: an omitted registry cannot equal a constructed one yet",

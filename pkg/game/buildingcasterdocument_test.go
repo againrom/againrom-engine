@@ -146,10 +146,16 @@ func TestBuildingCasterSAVWriteThenReadWithLossControls(t *testing.T) {
 	if got := fileCasters(t, dropped); len(got) != 0 {
 		t.Fatalf("a world with no casters wrote %+v", got)
 	}
-	// The engine's document says its list is empty, so the towers stay down: a
-	// lost list would come back from the map as the rebuild's caster.
+	// The file says its list is empty, so the towers stay down: a lost list
+	// would come back from the map as the rebuild's caster.
 	loaded, _ := casterLoad(t, c, dropped)
 	checkCasterList(t, "a LOAD of a save with every caster gone", loaded.live.world.BuildingCasters())
+	// No Player's record can name the owner in slot 9.
+	unowned := want
+	unowned.Owner = 9
+	f.live.world.DeclareBuildingCasters([]sim.BuildingCaster{unowned})
+	loaded, _ = casterLoad(t, c, secondPageSave(t, f, app))
+	checkCasterList(t, "a LOAD of a save whose caster has an owner without a Player", loaded.live.world.BuildingCasters(), unowned)
 	if casterFixtureFromMap() == want {
 		t.Fatal("the control lists are equal, so a lost list would pass")
 	}
@@ -188,14 +194,16 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	}
 	setHealth(50)
 	w.DeclareBuildingCasters(nil)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil)
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil, nil)
 	checkCasterList(t, "standing", w.BuildingCasters(), casterFixtureFromMap())
 	setHealth(0)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil)
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil, nil)
 	checkCasterList(t, "down", w.BuildingCasters())
 	setHealth(50)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, []sav.VirtualCaster{{Reach: 4, Spell: 7, Power: 1, X: 5, Y: 6, Cell: casterFixtureCell}})
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil, []sav.VirtualCaster{{Reach: 4, Spell: 7, Power: 1, X: 5, Y: 6, Cell: casterFixtureCell}})
 	checkCasterList(t, "file", w.BuildingCasters(), sim.BuildingCaster{X: 5, Y: 6, Spell: 7, Power: 1, Reach: 4, Owner: 1, Cell: casterFixtureCell})
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, &currentMissionRows{}, nil)
+	checkCasterList(t, "a file with rows and no caster", w.BuildingCasters())
 
 	first, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: 20, Height: 20}, sim.ModeCanonical, sim.Terrain{}, nil, nil, sim.Relations{}, nil, nil, nil)
 	if err != nil {
@@ -206,7 +214,7 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	first.DeclareBuildingCasters([]sim.BuildingCaster{casterFixtureFromMap()})
 	checkCasterList(t, "first game's map start", first.BuildingCasters(), casterFixtureFromMap())
 	applyOriginalBuildingCasters(&Mission{Map: m, World: first}, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{casterFixtureFromMap()}},
-		[]sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
+		nil, []sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
 	checkCasterList(t, "first game's LOAD", first.BuildingCasters())
 	if first.SavesBuildingCasters() {
 		t.Fatal("a first-game world saves its casters")

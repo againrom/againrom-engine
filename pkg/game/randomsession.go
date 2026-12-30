@@ -5,6 +5,7 @@ import (
 	"os"
 	"time"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -113,6 +114,19 @@ func missionRandom(svc *random.Service) *sim.Draws {
 		return nil
 	}
 	return sim.NewOriginalDraws(svc.MissionStart())
+}
+
+// recordedSession is the random session the leaf in state records.
+func recordedSession(state sav.DocumentStateData) (random.Session, bool, error) {
+	s, ok, err := sav.ReadNativeSession(state)
+	if err != nil || !ok {
+		return random.Session{}, false, err
+	}
+	return sessionOfLeaf(s), true, nil
+}
+
+func sessionOfLeaf(s sav.NativeSession) random.Session {
+	return random.Session{Seed: s.Seed, Mode: random.Mode(s.Mode), Shared: s.Shared, Reseeds: s.Reseeds}
 }
 
 // loadedWorldRandom carries a loaded World's saved stream into the current

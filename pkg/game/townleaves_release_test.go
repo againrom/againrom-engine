@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -291,10 +292,22 @@ func TestReleaseSecondTownSaveIsWholeWithoutItsCopy(t *testing.T) {
 
 // townLeafSource is what a LOAD took a town from: the purse the records and
 // the copy state, the document mission of the actions leaf and the seed of the
-// session leaf, 0 for a session the LOAD began itself.
+// session leaf, 0 for a session the LOAD began itself. lost is what the LOAD
+// tells the player it could not read.
 type townLeafSource struct {
 	gold, documents int
 	seed            uint64
+	lost            string
+}
+
+// lostPart is what the notice of a completed LOAD says is lost; other answers
+// of the LOAD stay an error.
+func lostPart(err error) (string, error) {
+	var notice *ui.ModLoadNotice
+	if !errors.As(err, &notice) || notice.Changes.Reason != ui.ModMismatchLostPart || len(notice.Changes.Rows) != 1 {
+		return "", err
+	}
+	return notice.Changes.Rows[0].What, nil
 }
 
 func (at townLeafSource) save(t *testing.T) []byte {
@@ -315,10 +328,12 @@ func townLeafSourceOf(t *testing.T, raw []byte) (townLeafSource, error) {
 	t.Helper()
 	cold, _, _ := secondCampaignFixtureFiles(t, false)
 	cold.Table = secondDollTable()
-	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+	_, town, err := cold.RestoreOriginal(raw)
+	lost, err := lostPart(err)
+	if err != nil || !town {
 		return townLeafSource{}, fmt.Errorf("town %v: %w", town, err)
 	}
-	got := townLeafSource{gold: cold.Town.gold, documents: cold.Town.docMission, seed: cold.randomSessionNow().Seed}
+	got := townLeafSource{gold: cold.Town.gold, documents: cold.Town.docMission, seed: cold.randomSessionNow().Seed, lost: lost}
 	if got.seed != townLeafFile.seed && got.seed != townLeafCopy.seed {
 		got.seed = 0
 	}
@@ -415,12 +430,13 @@ func townLeafForms(t *testing.T) (files map[string][]byte, want map[string]townL
 	}
 	records := townLeafSource{gold: 500}
 	seeded := townLeafSource{gold: 500, seed: 77}
-	unseeded := townLeafSource{gold: 500, documents: 10}
+	unread := townLeafSource{gold: 500, seed: 77, lost: ui.LostTown}
+	unseeded := townLeafSource{gold: 500, documents: 10, lost: ui.LostChance}
 	want = map[string]townLeafSource{
 		"the whole file": townLeafFile, "the copy alone": townLeafCopy, "no copy": townLeafFile,
 		"no actions leaf": seeded, "no session leaf": townLeafCopy, "a leaf of an unknown name": seeded,
-		"actions of no JSON": townLeafCopy, "actions of no JSON and no copy": seeded,
-		"actions of a wrong length": townLeafCopy, "actions of a wrong length and no copy": seeded,
+		"actions of no JSON": townLeafCopy, "actions of no JSON and no copy": unread,
+		"actions of a wrong length": townLeafCopy, "actions of a wrong length and no copy": unread,
 		"a malformed session leaf": townLeafCopy, "a malformed session leaf and no copy": unseeded,
 		"a later session leaf": townLeafCopy, "a later session leaf and no copy": unseeded,
 		"a mark of another format":    townLeafCopy,
@@ -432,7 +448,8 @@ func townLeafForms(t *testing.T) (files map[string][]byte, want map[string]townL
 // TestTownLeavesByForm: a town file with the session leaf loads from its
 // records and leaves and leaves the copy unread. Where that leaf is absent or
 // a leaf does not read, it loads from its copy; without a copy the fields of
-// that leaf come from the records, but a mod mark that does not read refuses.
+// that leaf come from the records and the player is told, but a mod mark that
+// does not read refuses.
 func TestTownLeavesByForm(t *testing.T) {
 	files, want := townLeafForms(t)
 	for name, raw := range files {

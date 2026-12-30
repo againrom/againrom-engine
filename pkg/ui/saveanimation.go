@@ -15,6 +15,13 @@ type AnimationState struct {
 	PhaseUS, PhasePeriodUS int
 }
 
+// MarshalJSON writes all four numbers, as the reader asks them: a writer that
+// leaves zero fields out (sim.SparseJSON) leaves none of these out.
+func (s AnimationState) MarshalJSON() ([]byte, error) {
+	type plain AnimationState
+	return json.Marshal(plain(s))
+}
+
 func (s *AnimationState) UnmarshalJSON(raw []byte) error {
 	var fields struct {
 		Count                               *uint32
