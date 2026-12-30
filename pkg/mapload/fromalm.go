@@ -823,6 +823,8 @@ func relationFor(groups []alm.Group, script *sim.Script) sim.Relations {
 type wornSet struct {
 	places [sim.EquipSlots]sim.ItemInstance
 	added  []sim.Position
+	hero   *data.Hero
+	carry  *Carry
 }
 
 type spawnBlock struct {
@@ -955,7 +957,12 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spaw
 		if r := Resolve(u, t); !skipsGear(u, r) {
 			positions = RowPositions(t.humans().EntryStrings(r.Index), rowMage(h), t)
 		}
+		var carry *Carry
 		if len(equipment) > 0 {
+			carry = equipment[0].carry
+			if hero := equipment[0].hero; hero != nil {
+				h.Skill = hero.Skill
+			}
 			hworn, positions = equipment[0].places, equipment[0].added
 			w = CurrentItemWeapon(hworn[0], t)
 		}
@@ -1016,10 +1023,22 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spaw
 		profile.Rider = data.RiderTypeID(typeID)
 		template := h.DerivedWithLoadout(profile, loadout)
 		h = humanWithTailStats(h, u.Tail)
+		if len(equipment) > 0 && equipment[0].hero != nil {
+			hero := equipment[0].hero
+			h.Body, h.Reaction, h.Mind, h.Spirit = hero.Body, hero.Reaction, hero.Mind, hero.Spirit
+		}
+		if carry != nil {
+			xp := uint32(loadout.Rules.PoolExperience(carry.SkillXP))
+			loadout.StoredExperience = &xp
+		}
 		der := h.DerivedWithLoadout(profile, loadout)
 		var skillXP [data.SkillSlots]int32
-		for i, level := range der.Skill {
-			skillXP[i] = t.rules().SkillXPExtended(level)
+		if carry != nil {
+			skillXP = carry.SkillXP
+		} else {
+			for i, level := range der.Skill {
+				skillXP[i] = t.rules().SkillXPExtended(level)
+			}
 		}
 		manaMax := int32(0)
 		if h.Profile().ManaColumn && der.ManaMax > 0 {

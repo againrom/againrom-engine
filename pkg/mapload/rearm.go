@@ -67,6 +67,22 @@ type InitialEquipment struct {
 	PreviousPositions             []sim.Position
 }
 
+func (p InitialEquipment) definition(actor *sim.Entity, b spawnBlock, h data.Hero, t *Table) sim.ActorDefinition {
+	d := withTailWords(b.actorDefinition(t), p.Placement, t.creatureDifficulty())
+	if !actor.Derived.Present {
+		d = d.Rederived()
+	} else if !t.creatureDifficulty().RowStats {
+		if p.Placement.Tail.Defence != 0 {
+			d.Defence += p.DefenceDelta
+		}
+		if p.Placement.Tail.Absorption != 0 {
+			d.Absorption += p.AbsorptionDelta
+		}
+	}
+	d.NativeTraining = sim.NativeTraining{Present: true, Levels: h.Skill}
+	return d
+}
+
 func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []sim.Position, options ...InitialEquipment) (*data.Weapon, bool) {
 	return rearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, options)
 }
@@ -100,18 +116,7 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 			if err != nil {
 				return nil, false
 			}
-			definition := withTailWords(b.actorDefinition(t), p.Placement, t.creatureDifficulty())
-			if !actor.Derived.Present {
-				definition = definition.Rederived() // a stock item has ended them
-			} else if !t.creatureDifficulty().RowStats {
-				if p.Placement.Tail.Defence != 0 {
-					definition.Defence += p.DefenceDelta
-				}
-				if p.Placement.Tail.Absorption != 0 {
-					definition.Absorption += p.AbsorptionDelta
-				}
-			}
-			definition.NativeTraining = sim.NativeTraining{Present: true, Levels: h.Skill}
+			definition := p.definition(&actor, b, h, t)
 			if p.HealthDelta != 0 {
 				definition.HP = min(definition.MaxHP, definition.HP+p.HealthDelta)
 			}

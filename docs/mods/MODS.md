@@ -4376,8 +4376,8 @@ a Hero record (`npc<n>`), in the second a person whose Humans row has the
 server id of a join row (10220 for 22, 10230 for 23). How he enters:
 
 - Met before, with a waiting record: he enters with that record's gear,
-  statistics, level, experience and spells, not the map's. He keeps the
-  map's unit number, owner and group, so the map's triggers on his number
+  statistics, level, experience and spells. The map sets his health, mana,
+  unit number, owner and group, so the map's triggers on his number
   and its speakers find him as that companion. A handover on that map joins
   that one record; no second record is made.
 - In the party that plays the map: the map's unit does not enter. The party
@@ -4434,6 +4434,11 @@ by `character` (a catalog key: `npc<n>` or a mod character's key) or
 An integer sets the value; a string `"+N"` or `"-N"` adds or subtracts N.
 The value is kept within 1..100, or the field's own maximum where lower.
 The load check refuses a character or an item the game does not hold.
+
+The map sets a placed character's health and mana even if he was met before.
+Each full pool stays full at his own maximum after the adjustment.
+A lower value stays as placed, capped at his maximum. The prisoner in
+mission 100 lies at zero health until raised, wearing the adjusted gear.
 
 The character is changed wherever he stands. In the party that plays the
 mission, or placed on its map (met or not; a placement the campaign fills

@@ -81,32 +81,64 @@ type ActorPlacement struct {
 // SAV seed) calls it; internal/archtest holds every other production Entity
 // literal to a falling baseline. A facing starts with no turn in progress.
 func NewActor(d ActorDefinition, at ActorPlacement) Entity {
-	return Entity{
+	e := Entity{
 		ID: at.ID, X: at.X, Y: at.Y, Facing: at.Facing, DesiredFacing: at.Facing,
 		Owner: at.Owner, Group: at.Group, MapUnitID: at.MapUnitID, ClientClassFixed: at.ClientClassFixed,
 		SuppressRewards: at.SuppressRewards, Purse: at.Purse,
 
-		Class: d.Class, TypeID: d.TypeID, Humanoid: d.Humanoid, Domain: d.Domain,
 		HP: d.HP, MaxHP: d.MaxHP, Mana: d.Mana, MaxMana: d.MaxMana,
-		HealthRegenPeriod: d.HealthRegenPeriod, ManaRegenPeriod: d.ManaRegenPeriod,
-		HealthRegeneration: d.HealthRegeneration, ManaRegeneration: d.ManaRegeneration,
-		Speed: d.Speed, SpeedModifier: d.SpeedModifier, RotationSpeed: d.RotationSpeed, Capacity: d.Capacity,
-		ScanRange: d.ScanRange, SeeInvisible: d.SeeInvisible, Reach: d.Reach, TokenSize: d.TokenSize,
-		DyingTime: d.DyingTime, Withdraw: d.Withdraw, Wimpy: d.Wimpy,
-		ToHit: d.ToHit, Defence: d.Defence, Absorption: d.Absorption,
-		DamageBase: d.DamageBase, DamageSpread: d.DamageSpread,
-		SecondBase: d.SecondBase, SecondSpread: d.SecondSpread, SecondaryDamage: d.SecondaryDamage,
-		AlwaysHits: d.AlwaysHits, AttackCharge: d.AttackCharge, AttackRelax: d.AttackRelax,
-		Protection: d.Protection, Resistance: d.Resistance,
-		WeaponSpell: d.WeaponSpell, WeaponSpellLevel: d.WeaponSpellLevel, WeaponSpellSource: d.WeaponSpellSource,
-		KnownSpells: d.KnownSpells, Book: d.Book, CreatureSpells: d.CreatureSpells, AutoSpells: d.AutoSpells,
-		XPValue: d.XPValue, Reaction: d.Reaction, Mind: d.Mind, Spirit: d.Spirit,
-		XPSlot: d.XPSlot, GainsXP: d.GainsXP,
-		GoldChance: d.GoldChance, TreasureMin: d.TreasureMin, TreasureMax: d.TreasureMax, DeathItem: d.DeathItem,
-		Skill: d.Skill, SkillXP: d.SkillXP, SuppressCorpseLoot: d.SuppressCorpseLoot,
-		NativeBasis: d.NativeBasis, NativeClass: d.NativeClass, NativeTraining: d.NativeTraining,
-		KindWord: d.KindWord, MainSkill: d.MainSkill, Derived: d.Derived,
 	}
+	e.setStartingIdentity(d)
+	e.setStartingStats(d)
+	return e
+}
+
+func (e *Entity) setStartingIdentity(d ActorDefinition) {
+	e.Class, e.TypeID, e.Humanoid, e.Domain = d.Class, d.TypeID, d.Humanoid, d.Domain
+	e.HealthRegenPeriod, e.ManaRegenPeriod = d.HealthRegenPeriod, d.ManaRegenPeriod
+	e.SeeInvisible, e.TokenSize = d.SeeInvisible, d.TokenSize
+	e.DyingTime, e.Withdraw, e.Wimpy = d.DyingTime, d.Withdraw, d.Wimpy
+	e.KnownSpells, e.Book, e.CreatureSpells, e.AutoSpells = d.KnownSpells, d.Book, d.CreatureSpells, d.AutoSpells
+	e.GainsXP, e.SuppressCorpseLoot = d.GainsXP, d.SuppressCorpseLoot
+	e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = d.GoldChance, d.TreasureMin, d.TreasureMax, d.DeathItem
+	e.NativeClass, e.KindWord, e.MainSkill = d.NativeClass, d.KindWord, d.MainSkill
+}
+
+func (e *Entity) setStartingStats(d ActorDefinition) {
+	e.HealthRegeneration, e.ManaRegeneration = d.HealthRegeneration, d.ManaRegeneration
+	e.Speed, e.SpeedModifier, e.RotationSpeed, e.Capacity = d.Speed, d.SpeedModifier, d.RotationSpeed, d.Capacity
+	e.ScanRange, e.Reach = d.ScanRange, d.Reach
+	e.ToHit, e.Defence, e.Absorption = d.ToHit, d.Defence, d.Absorption
+	e.DamageBase, e.DamageSpread = d.DamageBase, d.DamageSpread
+	e.SecondBase, e.SecondSpread, e.SecondaryDamage = d.SecondBase, d.SecondSpread, d.SecondaryDamage
+	e.AlwaysHits, e.AttackCharge, e.AttackRelax = d.AlwaysHits, d.AttackCharge, d.AttackRelax
+	e.Protection, e.Resistance = d.Protection, d.Resistance
+	e.WeaponSpell, e.WeaponSpellLevel, e.WeaponSpellSource = d.WeaponSpell, d.WeaponSpellLevel, d.WeaponSpellSource
+	e.XPValue, e.XPSlot = d.XPValue, d.XPSlot
+	e.Reaction, e.Mind, e.Spirit = d.Reaction, d.Mind, d.Spirit
+	e.Skill, e.SkillXP = d.Skill, d.SkillXP
+	e.NativeBasis, e.NativeTraining, e.Derived = d.NativeBasis, d.NativeTraining, d.Derived
+}
+
+// AdjustPlacement keeps the map's wounds and fallen state. A full pool stays full.
+func (e *Entity) AdjustPlacement(d ActorDefinition, waiting bool) {
+	if waiting {
+		e.setStartingIdentity(d)
+	} else {
+		e.KnownSpells |= d.KnownSpells
+	}
+	if e.Decay != DecayNone {
+		d.Defence = halvedDefence(d.Defence)
+	}
+	e.setStartingStats(d)
+	pool := func(current, maximum, own int32) int32 {
+		if current > 0 && current >= maximum {
+			return own
+		}
+		return min(current, own)
+	}
+	e.HP, e.Mana = pool(e.HP, e.MaxHP, d.MaxHP), pool(e.Mana, e.MaxMana, d.MaxMana)
+	e.MaxHP, e.MaxMana = d.MaxHP, d.MaxMana
 }
 
 // standAtPost is the state every actor enters a world in: guard at its own

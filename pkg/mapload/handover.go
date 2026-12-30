@@ -140,15 +140,9 @@ func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember, authored
 	return n
 }
 
-// metPlacements mints in ents every companion placement of map m whose
-// record waits in t.Waiting from that record, and every other one t.Adjust
-// changes from his placement's own record so changed, through memberActor,
-// under the placement's owner, group and unit number; the roster carries the
-// record, so a handover joins him as that record. A waiting record is
-// changed by t.Adjust too. It answers the minted stock, which replaces the
-// placements' own, the ids it minted, and the sacks of the items t.Adjust
-// found no room for, each on its placement's cell.
-func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, ents []sim.Entity,
+// metPlacements fills waiting companions from their records. Other adjustments
+// start with the map actor and his stock. The roster follows either into the party.
+func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, base *sim.World, ents []sim.Entity,
 	roster map[sim.EntityID]PartyMember) ([]sim.Stock, map[sim.EntityID]bool, []sim.Sack, error) {
 	if m == nil || t == nil || len(t.Waiting) == 0 && t.Adjust == nil {
 		return nil, nil, nil, nil
@@ -165,8 +159,22 @@ func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, e
 		}
 		p := clonePartyMember(tmpl)
 		k := slices.IndexFunc(t.Waiting, func(p PartyMember) bool { return p.Membership().Matches(CompanionMember, npc) })
+		var worn [sim.EquipSlots]sim.ItemInstance
+		var pack []sim.ItemInstance
+		var positions []sim.Position
 		if k >= 0 {
 			p = clonePartyMember(t.Waiting[k])
+		} else if t.Adjust == nil {
+			continue
+		} else {
+			worn, _ = base.EquippedItems(id)
+			pack, _ = base.CarriedItems(id)
+			positions = base.Positions(id)
+			if !ItemRecipeEqual(p.WornItems[0], worn[0]) {
+				p.Weapon = CurrentItemWeapon(worn[0], t)
+			}
+			writePartyStock(&p, worn, pack)
+			p.Positions = sim.ClonePositions(positions)
 		}
 		var spill []sim.ItemInstance
 		adjusted := false
@@ -177,18 +185,65 @@ func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, e
 			continue
 		}
 		p.ID, p.StartingHero, p.Saved, p.PlacedUnit = tmpl.ID, false, nil, 0
-		def, equipped, carried, err := memberActor(p, hero, t, regen)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		e := ents[i]
+		e := &ents[i]
 		if len(spill) != 0 {
 			ground = append(ground, sim.Sack{X: e.X, Y: e.Y, ItemInstances: spill})
 		}
-		ents[i] = sim.NewActor(def, sim.ActorPlacement{ID: id, X: e.X, Y: e.Y, Facing: e.Facing,
-			Owner: e.Owner, Group: e.Group, MapUnitID: e.MapUnitID, ClientClassFixed: e.ClientClassFixed,
-			SuppressRewards: e.SuppressRewards, Purse: e.Purse})
-		startKept(&ents[i], p)
+		var equipped [sim.EquipSlots]sim.ItemInstance
+		var carried []sim.ItemInstance
+		if k >= 0 {
+			if adjusted && t.Waiting[k].Hero != p.Hero {
+				p.dropKeptPools()
+			}
+			def, items, bag, err := memberActor(p, hero, t, regen)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			e.AdjustPlacement(def, true)
+			startKept(e, p)
+			if p.Carry != nil && p.Carry.LiveLoad != nil {
+				load := p.Carry.LiveLoad
+				load.HealthHundredths, load.ManaHundredths = e.HealthHundredths, e.ManaHundredths
+				// RestoreActorLoad publishes the source words again when stock is installed.
+				if s := &load.Inventory.Source; s.Class != 0 {
+					s.SetNumber(sim.NumberHealth, e.HP)
+					s.SetNumber(sim.NumberMana, e.Mana)
+					s.SetNumber(sim.NumberDefence, e.Defence)
+				}
+			}
+			equipped, carried = items, bag
+		} else {
+			equipped, carried = MemberItemEquipment(p, t), MemberCarriedItems(p, t)
+			same := func(a, b sim.ItemInstance) bool { return sim.SameUnit(a, b, sim.UnitStack) }
+			wear := !slices.EqualFunc(worn[:], equipped[:], same) || !sim.SamePositions(positions, p.Positions)
+			if wear || p.Hero != tmpl.Hero || p.Carry != nil {
+				for slot := range u.Tail.Skill {
+					if p.Hero.Skill[slot+1] != tmpl.Hero.Skill[slot+1] {
+						u.Tail.Skill[slot] = 0
+					}
+				}
+				initial := InitialEquipment{Placed: true, Placement: u}
+				if u.Tail.Defence != 0 || u.Tail.Absorption != 0 {
+					row := wornArmour(MemberItemEquipment(tmpl, t), t, tmpl.Positions...)
+					now := wornArmour(equipped, t, p.Positions...)
+					initial.DefenceDelta, initial.AbsorptionDelta = now.Defence-row.Defence, now.Absorption-row.Absorption
+				}
+				h := PotionHero(p.Hero, e.PotionStats)
+				b, err := blockFor(u, t, DifficultyNormal, wornSet{places: equipped, added: p.Positions, hero: &h, carry: p.Carry})
+				if err != nil {
+					return nil, nil, nil, err
+				}
+				e.AdjustPlacement(initial.definition(e, b, h, t), false)
+				if wear {
+					equipped = b.worn
+					writePartyStock(&p, equipped, carried)
+				}
+			}
+			if !wear && slices.EqualFunc(pack, carried, same) {
+				roster[id] = p
+				continue
+			}
+		}
 		if s, ok := memberStock(id, p, equipped, carried); ok {
 			stock = append(stock, s)
 		}

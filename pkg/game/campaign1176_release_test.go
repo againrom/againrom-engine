@@ -18,9 +18,12 @@ import (
 
 // prepareAcceptedCampaignMission uses controlled prior victories and a real
 // installed offer. The caller owns entry and victory.
-func prepareAcceptedCampaignMission(t *testing.T, f *FrontEnd, mission int) {
+func prepareAcceptedCampaignMission(t *testing.T, f *FrontEnd, mission int, choices ...int) {
 	t.Helper()
-	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Campaign witness", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
+	if len(choices) == 0 {
+		choices = []int{1, 0, 3}
+	}
+	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Campaign witness", Choices: choices, Stats: []int{31, 27, 24, 29}})
 	f.arriveInTown()
 	chapter := mission / 10 * 10
 	for _, n := range f.Campaign.Value().Main {

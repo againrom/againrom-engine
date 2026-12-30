@@ -810,7 +810,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			break
 		}
 	}
-	joined, minted, ground, err := metPlacements(m, t, hero, regen, ents, st.Roster)
+	joined, minted, ground, err := metPlacements(m, t, hero, regen, base, ents, st.Roster)
 	if err != nil {
 		return nil, Start{}, err
 	}

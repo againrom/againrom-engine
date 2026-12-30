@@ -78,6 +78,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When you rejoin a running map, your hero keeps the gold, items and experience earned with another host, even after losing the connection.
 - [ROM2] A shot still flying when you save a mission keeps its owner after the load.
 - [ROM1] When the game sends your party straight to a mission, the world map no longer shows scrolls for other missions or the town.
+- [BASE] A companion placed by the map starts with its health and mana, even if you met him before or a mod changed him. The prisoner in mission 100 stays down until he is raised.
 
 ### For map makers and modders
 
