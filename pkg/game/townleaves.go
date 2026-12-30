@@ -343,7 +343,11 @@ func (w *townFile) stateTown(f *FrontEnd, written []byte) error {
 	party := currentActionData{Version: 1, Objects: held.Objects, Ownership: held.Ownership, Inventory: held.Inventory}
 	a.WriterCarriers, a.Session, a.Bindings, a.Party, a.Objects, a.Ownership, a.Inventory = 0, nil, nil, nil, nil, nil, nil
 	a.ItemOperandsWritten = true
-	a.Town = townRows(*held.Session, w.s, records, src.campaign.difficulty, w.coded)
+	bag := held.Session.Second
+	coded := w.coded || bag != nil && bag.bagContains(func(i sim.ItemInstance) bool {
+		return mapload.OwnItem(f.Table, mapload.CodeOf(i))
+	})
+	a.Town = townRows(*held.Session, w.s, records, src.campaign.difficulty, coded)
 	// A bag of its own row needs the members' own packs told from it.
 	if a.Town.Loose = w.coded && w.s.CityObjects == nil; w.coded || a.Town.Bag != nil || w.s.CityObjects != nil || !sameTownParty(w.s.Party, currentCityParty(loaded.Carried, f.Table)) {
 		if err := f.townPartyRows(&a, party, held.Bindings, src, w.s, w.moved); err != nil {

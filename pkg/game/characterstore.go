@@ -750,7 +750,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		if err != nil {
 			return nil, err
 		}
-		remove, err := prepareFileDelete(path, false, fences, osNamedSaveFiles{}, store.profile.within(dir))
+		remove, err := prepareFileDelete(path, false, fences, osNamedSaveFiles{}, nil, store.profile.within(dir))
 		if err != nil {
 			return nil, err
 		}

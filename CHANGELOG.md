@@ -49,6 +49,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A fighter who takes off a modded item that grants mana can now save in town and load with the same negative mana.
 - [BASE] Bonuses and penalties on the same piece of modded gear now take effect in order, even when one reaches a limit.
 - [ROM1] Old saves with a companion mage, or with a poisoned flying unit that had died, open again.
+- [ROM2] Loading a new town save after a mod update no longer turns a treasure in your bag into a different item.
+- [BASE] If another program replaces a save while the list is open, Delete now keeps the new file and refreshes the list.
 
 ### For map makers and modders
 

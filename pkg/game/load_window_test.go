@@ -6,7 +6,17 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"againrom/pkg/ui"
 )
+
+func prepareLoadDelete(dir, token string, fences []string, profiles ...*runtimeProfileAccess) (func() error, error) {
+	return prepareLoadDeleteFiles(dir, token, fences, osNamedSaveFiles{}, profiles...)
+}
+
+func prepareLoadDeleteFiles(dir, token string, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) (func() error, error) {
+	return (&FrontEnd{}).prepareLoadDelete(dir, token, fences, nil, files, profiles...)
+}
 
 type failTimedDelete struct{ osNamedSaveFiles }
 
@@ -111,6 +121,28 @@ func TestLoadDeleteTimedPairAuthorityAndRollback(t *testing.T) {
 }
 
 func TestLoadDeletePreservesOriginalAndChangedSave(t *testing.T) {
+	for _, game := range []string{"first", "second"} {
+		cases := []string{"load", "save", "quick", "timed", missionStartSlot}
+		if game == "second" {
+			cases = append(cases, townLeaveSlot)
+		}
+		for _, name := range cases {
+			t.Run(game+"/"+name, func(t *testing.T) {
+				var f *FrontEnd
+				var app *ui.App
+				if game == "second" {
+					f, app, _ = secondMissionLoadFile(t, secondMissionFile(secondMissionFixtureHero(), secondMissionStore(4, 0, -1)))
+				} else {
+					f = currentPoolFixtureFront(t, 91, 92)
+					app = f.App("delete")
+					if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				checkListedDelete(t, f, app, name)
+			})
+		}
+	}
 	dir := t.TempDir()
 	fence := t.TempDir()
 	for _, root := range []string{dir, fence} {
@@ -152,5 +184,107 @@ func TestLoadDeletePreservesOriginalAndChangedSave(t *testing.T) {
 	}
 	if got, err := os.ReadFile(filepath.Join(fence, "game0001.sav")); err != nil || string(got) != "snapshot" {
 		t.Fatal("preserved original changed")
+	}
+}
+
+func checkListedDelete(t *testing.T, f *FrontEnd, app *ui.App, name string) {
+	t.Helper()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := SaveStore{Dir: t.TempDir()}
+	f.Words = ui.AuthoredWords()
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	s, _, err := f.Snapshot(true)
+	must(err)
+	var slot ownedSlotKind
+	path := filepath.Join(store.Dir, "camp.sav")
+	switch name {
+	case "save":
+		path = filepath.Join(store.Dir, "camp.savx")
+	case "quick":
+		slot = quickSlots.forGame(f.savedGame())
+	case "timed":
+		slot = timedSlots.forGame(f.savedGame())
+	case missionStartSlot, townLeaveSlot:
+		path = filepath.Join(store.Dir, name+".sav")
+	}
+	var owner string
+	write := func(label string, sequence uint64) []byte {
+		t.Helper()
+		raw, _, err := f.playerMissionSave(s, label)
+		must(err)
+		if slot.ownerExt != "" {
+			base := filepath.Join(store.Dir, string(slot.slotBase(0)))
+			path, owner = base+saveExtOf(raw), base+slot.ownerExt
+			must(slot.write(store, nil, 0, sequence, raw, nil, slot.scan(store.Dir)[0]))
+		} else {
+			must(os.WriteFile(path, raw, 0600))
+		}
+		return raw
+	}
+	write("First", 1)
+	info, err := os.Stat(path)
+	must(err)
+	row := 0
+	if name == "save" {
+		must(app.HeadlessKey("ctrl-f2"))
+		row = 1
+		must(app.HeadlessSaveSelect(row))
+	} else {
+		must(app.HeadlessKey("ctrl-f3"))
+	}
+	check := func(label string) {
+		t.Helper()
+		rows := app.HeadlessRows()
+		if len(rows) != row+1 || rows[row].Text != label || app.HeadlessListSelection() != row {
+			t.Fatalf("want %q chosen on row %d, got %+v", label, row, rows)
+		}
+	}
+	check("First")
+	other := write("Other", 2)
+	must(os.Chtimes(path, info.ModTime(), info.ModTime()))
+	if name == "save" {
+		if app.HeadlessSaveAction("delete") == nil {
+			t.Fatal("delete accepted a replaced file")
+		}
+	} else {
+		must(app.HeadlessKey("delete"))
+	}
+	refused := func(label string, want []byte) {
+		t.Helper()
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, want) || app.HeadlessMessageText() != f.Words.Engine.Text("save.refused.changed") {
+			t.Fatalf("changed file kept %v, error %v, message %q", bytes.Equal(got, want), err, app.HeadlessMessageText())
+		}
+		check(label)
+	}
+	refused("Other", other)
+	if owner != "" && slot.scan(store.Dir)[0].sequence != 2 {
+		t.Fatal("the replacement lost its companion")
+	}
+	if name == "save" {
+		must(app.HeadlessSaveAction("delete"))
+		third := write("Third", 3)
+		if app.HeadlessSaveAction("confirm") == nil {
+			t.Fatal("confirmation accepted a replaced file")
+		}
+		refused("Third", third)
+		must(app.HeadlessSaveAction("delete"))
+		must(app.HeadlessSaveAction("confirm"))
+	} else {
+		must(app.HeadlessKey("delete"))
+		must(app.HeadlessKey("enter"))
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("the refreshed row was not deleted", err)
+	}
+	if owner != "" {
+		if _, err := os.Stat(owner); !os.IsNotExist(err) {
+			t.Fatal("the deleted row left its companion", err)
+		}
 	}
 }

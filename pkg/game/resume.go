@@ -471,10 +471,17 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 // folder, then those in the installed game's by bare name, whose hint, in a
 // game that has one, names that folder (DIV-3077). drawable makes the engine's
 // labels plain ASCII where the row has no hint.
-func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) []ui.SaveEntry {
+func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool, listed ...map[string]saveFacts) []ui.SaveEntry {
 	g := f.savedGame()
 	own := gameScan(store.Dir, g)
 	own.Recovery = true
+	if len(listed) != 0 && own.Dir != "" {
+		dir, err := filepath.Abs(own.Dir)
+		if err != nil {
+			dir = ""
+		}
+		own.Dir, own.listed = dir, listed[0]
+	}
 	saves := gameSaves(own, store.Selector)
 	for i, save := range saves {
 		if namedSaveStageFile(save.Name) {

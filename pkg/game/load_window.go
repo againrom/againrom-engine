@@ -2,6 +2,7 @@ package game
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -68,21 +69,37 @@ func (f *FrontEnd) characterPage() ui.CharacterPage {
 	return page
 }
 
-func prepareLoadDelete(dir, token string, fences []string, profiles ...*runtimeProfileAccess) (func() error, error) {
-	return prepareLoadDeleteFiles(dir, token, fences, osNamedSaveFiles{}, profiles...)
-}
-
-func prepareLoadDeleteFiles(dir, token string, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) (func() error, error) {
+func (f *FrontEnd) prepareLoadDelete(dir, token string, fences []string, listed map[string]saveFacts, files namedSaveFileOps, profiles ...*runtimeProfileAccess) (func() error, error) {
 	path, err := loadDeletePath(dir, token, fences, profiles...)
 	if err != nil {
 		return nil, err
 	}
-	return prepareFileDelete(path, true, fences, files, profiles...)
+	check := func(target namedSaveTarget) error {
+		if listed == nil {
+			return nil
+		}
+		if err := target.checkRow(f.savedGame(), listed); err != nil {
+			return ui.SaveRowChanged(f.playerSaveError(err).Error())
+		}
+		return nil
+	}
+	remove, err := prepareFileDelete(path, true, fences, files, check, profiles...)
+	if err != nil || listed == nil {
+		return remove, err
+	}
+	return func() error {
+		err := remove()
+		var changed changedSave
+		if errors.As(err, &changed) {
+			return ui.SaveRowChanged(f.playerSaveError(err).Error())
+		}
+		return err
+	}, nil
 }
 
 // prepareFileDelete is the Load page's deletion of the file at path, held to
 // the bytes it has now; companions adds an owned slot's companion file.
-func prepareFileDelete(path string, companions bool, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) (func() error, error) {
+func prepareFileDelete(path string, companions bool, fences []string, files namedSaveFileOps, check func(namedSaveTarget) error, profiles ...*runtimeProfileAccess) (func() error, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -96,6 +113,11 @@ func prepareFileDelete(path string, companions bool, fences []string, files name
 		return nil, err
 	}
 	targets := []namedSaveTarget{{path: path, before: info, oldHash: sha256.Sum256(raw), old: raw}}
+	if check != nil {
+		if err := check(targets[0]); err != nil {
+			return nil, err
+		}
+	}
 	for _, kind := range allOwnedSlotKinds() {
 		if !companions {
 			break

@@ -325,6 +325,41 @@ func TestATownSaveKeepsItsModItemsWhenTheirCodesShift(t *testing.T) {
 	}
 }
 
+func TestSecondTownFileKeepsTheBagTreasureByKey(t *testing.T) {
+	f := coldSecondTown(t, secondTownSave(t))
+	set := modTestSet(150)
+	set.Base = "rom2-en"
+	cup := mapload.ModItem{Mod: "skill-cap", Key: "cup", Code: 0x0e1d, StandInCode: 0x0e1d, Treasure: true}
+	f.Table.Mods.Items = []mapload.ModItem{cup}
+	if err := f.SetMods(rules.Default(), set, false); err != nil {
+		t.Fatal(err)
+	}
+	*f.Town.second.heroBag() = []sim.ItemInstance{{Code: cup.Code, Price: 75}}
+	raw := modTownSave(t, f)
+	urn := cup
+	urn.Key = "urn"
+	cup.Code, cup.StandInCode = 0x0e1e, 0x0e1e
+	edited := modFilesEdited(set)
+	next := modTownFront(t, f, []mapload.ModItem{urn, cup}, edited, rules.Default())
+	if _, town, err := next.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("moved treasure", town, err)
+	}
+	if bag := *next.Town.second.heroBag(); len(bag) != 1 || bag[0].Code != cup.Code || bag[0].Price != 75 {
+		t.Fatalf("want the cup at its new code with its saved price, got %+v", bag)
+	}
+	next = modTownFront(t, f, []mapload.ModItem{urn}, edited, rules.Default())
+	_, town, err := next.RestoreOriginal(raw)
+	rows := modLoadRows(t, err)
+	if !town || !slices.ContainsFunc(rows, func(r ui.ModMismatchRow) bool {
+		return r.Kind == ui.ModMismatchItemPack && r.Mod == cup.Mod && r.What == cup.Key
+	}) {
+		t.Fatalf("missing cup, town %v, notice %+v", town, rows)
+	}
+	if bag := *next.Town.second.heroBag(); len(bag) != 0 {
+		t.Fatalf("removed treasure left %+v", bag)
+	}
+}
+
 // A save written before marks named their items: under changed mods it loads
 // when its mark holds no item, and one that holds an item is refused with its
 // own line; under its own mods it loads with the item.

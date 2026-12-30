@@ -10,6 +10,10 @@ import (
 
 type LoadWindowWords struct{ Title, Subtitle, OK, Delete, Cancel, Confirm string }
 
+type SaveRowChanged string
+
+func (e SaveRowChanged) Error() string { return string(e) }
+
 func defaultLoadWindowWords() LoadWindowWords {
 	return LoadWindowWords{"Load Saved Game", "Load the Game", "OK", "Delete", "Cancel", "Delete selected saved game?"}
 }
@@ -281,7 +285,7 @@ func (f *flow) confirmDeletePage(v pageView) {
 	}
 	remove, err := f.pagePrepareDelete(v, entry)
 	if err != nil {
-		f.sayEngine(err.Error())
+		f.finishDelete(v, err)
 		return
 	}
 	v.ui.remove, v.ui.confirm = remove, true
@@ -305,19 +309,35 @@ func (f *flow) commitDelete(v pageView) {
 	if v.ui.remove == nil {
 		return
 	}
-	if err := v.ui.remove(); err != nil {
-		v.dropQuestion()
-		v.setFocus(saveListControl)
+	f.finishDelete(v, v.ui.remove())
+}
+
+func (f *flow) finishDelete(v pageView, err error) {
+	if _, changed := err.(SaveRowChanged); err != nil && !changed {
+		if v.ui.remove != nil {
+			v.dropQuestion()
+			v.setFocus(saveListControl)
+		}
 		f.sayEngine(err.Error())
 		return
 	}
 	i := v.list.Selection()
+	entry, _, _ := v.selected()
 	v.setFocus(saveListControl)
 	v.takeFocus(saveListControl)
 	v.edit.request.Directory = v.edit.directory.Path
 	f.refreshPage(v)
 	nv, _ := f.openPage()
-	rules.reselect(nv, i)
+	if err != nil {
+		for j, row := range nv.saves {
+			if row.Name == entry.Name {
+				i = nv.first() + j
+				break
+			}
+		}
+		f.sayEngine(err.Error())
+	}
+	nv.page.rules().reselect(nv, i)
 }
 
 // dropQuestion forgets the write or deletion that awaits its answer.

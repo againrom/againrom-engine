@@ -66,6 +66,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 		_, local := localOriginalSaveName(token)
 		return !local && IsOriginal(token)
 	}
+	var listed map[string]saveFacts
 	app.SetSaveDelete(func(token string) bool {
 		_, err := loadDeletePath(current.Dir, token, fences, current.profile)
 		return err == nil || installed(token)
@@ -74,7 +75,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 			return nil, errors.New(f.Words.Engine.Text("save.installed_kept"))
 		}
 		queue.wait()
-		return prepareLoadDelete(current.Dir, token, fences, current.profile)
+		return f.prepareLoadDelete(current.Dir, token, fences, listed, osNamedSaveFiles{}, current.profile)
 	})
 	app.SetSaveSeams(func(onMap bool) (string, error) {
 		queue.wait()
@@ -85,7 +86,8 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 		// this window and the SAVE dialog's own browser (SaveDialogSeams.List,
 		// same store, never altered) show the same string for the same file.
 		queue.wait()
-		return f.saveRows(current, original, false)
+		listed = make(map[string]saveFacts)
+		return f.saveRows(current, original, false, listed)
 	}, func(name string) (ui.MapOpener, bool, error) {
 		settle()
 		_, _, load := f.SaveSeams(current, original, now)
@@ -141,7 +143,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			return err == nil
 		},
 		PrepareDelete: func(dir, name string) (func() error, error) {
-			return prepareLoadDelete(dir, saveDialogDeleteToken(name), fences, store.profile)
+			return f.prepareLoadDelete(dir, saveDialogDeleteToken(name), fences, listed, osNamedSaveFiles{}, store.profile)
 		},
 		Prepare: func(request ui.SaveRequest) (ui.PreparedSave, error) {
 			if request.Admission {
