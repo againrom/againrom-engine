@@ -26,42 +26,61 @@ var effectKinds = func() map[string]uint8 {
 	return kinds
 }()
 
+func itemCellParts(cell string) (string, string, bool) {
+	head, tail, braced := strings.Cut(cell, "{")
+	return strings.TrimRightFunc(head, unicode.IsSpace), tail, braced
+}
+
 // ParseItemCell separates the first-brace item head from its ordered effect
 // tail. Unknown keys, malformed elements and unknown spells reject only their
-// own element. A numeric operand whose original CRT result is not established
+// own element; a blank element is none. A numeric operand whose original CRT result is not established
 // is reported instead of being assigned a value this implementation invented.
 func ParseItemCell(cell string, table *Table) (head string, effects []sim.ItemEffect, rejected int, err error) {
-	open := strings.IndexByte(cell, '{')
-	if open < 0 {
-		return strings.TrimRightFunc(cell, unicode.IsSpace), nil, 0, nil
+	head, effects, rejected, _, err = parseItemCell(cell, table)
+	return
+}
+
+// parseItemCell also returns the first rejected element as written.
+func parseItemCell(cell string, table *Table) (head string, effects []sim.ItemEffect, rejected int, dropped string, err error) {
+	head, tail, braced := itemCellParts(cell)
+	if !braced {
+		return head, nil, 0, "", nil
 	}
-	head = strings.TrimRightFunc(cell[:open], unicode.IsSpace)
-	tail := cell[open+1:]
 	if close := strings.IndexByte(tail, '}'); close >= 0 {
 		tail = tail[:close]
 	}
 	for _, raw := range strings.Split(tail, ",") {
+		element := strings.TrimSpace(raw)
+		if element == "" {
+			continue
+		}
+		reject := func() {
+			if rejected == 0 {
+				dropped = element
+			}
+			rejected++
+		}
 		eq := strings.IndexByte(raw, '=')
 		if eq < 0 {
-			rejected++
+			reject()
 			continue
 		}
 		kind := effectKind(strings.TrimSpace(raw[:eq]))
 		if kind == sim.ItemEffectEmpty {
-			rejected++
+			reject()
 			continue
 		}
 		effect, ok, parseErr := parseItemEffect(kind, raw[eq+1:], table)
 		if parseErr != nil {
-			return head, effects, rejected, parseErr
+			return head, effects, rejected, dropped, parseErr
 		}
 		if !ok {
-			rejected++
+			reject()
 			continue
 		}
 		effects = append(effects, effect)
 	}
-	return head, effects, rejected, nil
+	return head, effects, rejected, dropped, nil
 }
 
 func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bool, error) {
@@ -471,8 +490,19 @@ func completePotion(item sim.ItemInstance, table *Table) sim.ItemInstance {
 	return item
 }
 
-func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance, error) {
-	head, code, effects, err := itemHead(cell, table)
+func (c equipmentCell) fromRows(t *Table) (sim.ItemInstance, bool) {
+	if _, item, err := c.weapon(t); err == nil {
+		return item, true
+	}
+	if _, item, err := c.shield(t); err == nil {
+		return item, true
+	}
+	_, item, err := c.armor(t)
+	return item, err == nil
+}
+
+func (c equipmentCell) weapon(table *Table) (data.Weapon, sim.ItemInstance, error) {
+	err := c.err
 	if err != nil {
 		return data.Weapon{}, sim.ItemInstance{}, err
 	}
@@ -481,22 +511,23 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 		return data.Weapon{}, sim.ItemInstance{}, fmt.Errorf("item table is incomplete")
 	}
 	var w data.Weapon
-	if code != 0 {
-		w, err = data.WeaponFromCode(code, shapes, materials, weapons)
+	if c.code != 0 {
+		w, err = data.WeaponFromCode(c.code, shapes, materials, weapons)
 	} else {
-		w, err = data.ResolveWeapon(head, shapes, materials, weapons)
+		w, err = data.ResolveWeapon(c.head, shapes, materials, weapons)
 	}
 	if err != nil {
 		return data.Weapon{}, sim.ItemInstance{}, err
 	}
-	if name, power, _ := ItemWeaponSpell(sim.ItemInstance{Effects: effects}, table); name != "" {
+	item := c.item(w.Code, table)
+	if name, power, _ := ItemWeaponSpell(item, table); name != "" {
 		w.SpellName, w.SpellPower = name, power
 	}
-	return w, sourceWeaponItem(equipmentInstance(w.Code, effects, table.Weapons, table), w, table), nil
+	return w, sourceWeaponItem(item, w, table), nil
 }
 
-func resolveShieldCell(cell string, table *Table) (data.Shield, sim.ItemInstance, error) {
-	head, code, effects, err := itemHead(cell, table)
+func (c equipmentCell) shield(table *Table) (data.Shield, sim.ItemInstance, error) {
+	err := c.err
 	if err != nil {
 		return data.Shield{}, sim.ItemInstance{}, err
 	}
@@ -505,19 +536,19 @@ func resolveShieldCell(cell string, table *Table) (data.Shield, sim.ItemInstance
 		return data.Shield{}, sim.ItemInstance{}, fmt.Errorf("shield table is incomplete")
 	}
 	var s data.Shield
-	if code != 0 {
-		s, err = data.ShieldFromCode(code, shapes, materials, shields)
+	if c.code != 0 {
+		s, err = data.ShieldFromCode(c.code, shapes, materials, shields)
 	} else {
-		s, err = data.ResolveShield(head, shapes, materials, shields)
+		s, err = data.ResolveShield(c.head, shapes, materials, shields)
 	}
 	if err != nil {
 		return data.Shield{}, sim.ItemInstance{}, err
 	}
-	return s, sourceDefenceItem(equipmentInstance(s.Code, effects, table.Shields, table), sim.SourceShield, 0, s.Defence, s.Absorption, s.Weight), nil
+	return s, sourceDefenceItem(c.item(s.Code, table), sim.SourceShield, 0, s.Defence, s.Absorption, s.Weight), nil
 }
 
-func resolveArmorCell(cell string, table *Table) (data.Armor, sim.ItemInstance, error) {
-	head, code, effects, err := itemHead(cell, table)
+func (c equipmentCell) armor(table *Table) (data.Armor, sim.ItemInstance, error) {
+	err := c.err
 	if err != nil {
 		return data.Armor{}, sim.ItemInstance{}, err
 	}
@@ -526,15 +557,15 @@ func resolveArmorCell(cell string, table *Table) (data.Armor, sim.ItemInstance, 
 		return data.Armor{}, sim.ItemInstance{}, fmt.Errorf("armor table is incomplete")
 	}
 	var a data.Armor
-	if code != 0 {
-		a, err = data.ArmorFromCode(code, shapes, materials, armors)
+	if c.code != 0 {
+		a, err = data.ArmorFromCode(c.code, shapes, materials, armors)
 	} else {
-		a, err = data.ResolveArmor(head, shapes, materials, armors)
+		a, err = data.ResolveArmor(c.head, shapes, materials, armors)
 	}
 	if err != nil {
 		return data.Armor{}, sim.ItemInstance{}, err
 	}
-	return a, sourceDefenceItem(equipmentInstance(a.Code, effects, table.Armors, table), sim.SourceArmor, uint8(a.Slot), a.Defence, a.Absorption, a.Weight), nil
+	return a, sourceDefenceItem(c.item(a.Code, table), sim.SourceArmor, uint8(a.Slot), a.Defence, a.Absorption, a.Weight), nil
 }
 
 // MagicItemRowHolds reports that code is a carried item whose table row name,

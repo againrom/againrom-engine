@@ -99,6 +99,7 @@ type CharacterRow struct {
 	RowGear
 	Gold         int32
 	TemplateLine int
+	PackLine     int `json:"-"`
 }
 
 // MaxTemplateGold is the most gold a unit template gives.
@@ -218,6 +219,9 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 				r.Stats[slices.Index(AdjustStats[:], p.key)] = int32(p.val.num)
 			}
 		case "weapon", "shield", "armour", "pack":
+			if p.key == "pack" {
+				r.PackLine = p.line
+			}
 			if r.TemplateLine == 0 {
 				r.TemplateLine = p.line
 			}

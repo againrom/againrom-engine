@@ -81,7 +81,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 	if f.Table != nil {
 		in.Joins, in.Globals = f.Table.Mods.Companions, &f.Table.Mods.Globals
 		table := f.Table
-		in.Item = func(name string) bool { _, ok := mapload.CheatItem(name, table); return ok }
+		in.Item = func(name string) bool { _, ok := mapload.ItemByModName(name, table); return ok }
 		in.Character = func(key string) (string, bool) {
 			c, ok := catalogCharacter(table, key)
 			return guestMemberID(c), ok

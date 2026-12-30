@@ -2897,6 +2897,7 @@
 "editor.mod.warn.townartmax" = "Mod %s, town description %s. Picture %s is %dx%d pixels. The maximum size is %dx%d."
 "editor.mod.warn.townart" = "Mod %s, town description %s. Picture %s could not be loaded. %s"
 "editor.mod.warn.endlesstalk" = "Talk %s, line %d: from here every answer leads back to more answers, and the talk never ends. Add an answer that ends it."
+"editor.mod.warn.itemshape" = "%s/%s, line %d: %q used to give %q and now gives %q. Write the full name of the one you want."
 "editor.mod.warn.longanim" = "%s, line %d: the times of %s add up to more than %d ticks; the animation is cut there"
 "editor.mod.warn.unevenanim" = "%s, line %d: %s has %d entries and %s has %d. The shorter list counts, the rest is not shown."
 "editor.mod.warn.unevenreg" = "%s, section %s: %s has %d entries and %s has %d. The shorter list counts, the rest is not shown."

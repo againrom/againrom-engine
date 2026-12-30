@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/base"
@@ -13,7 +14,143 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 )
+
+func TestModItemNames(t *testing.T) {
+	f := grantedPartyFront(t, `[{ character = "sword" }]`)
+	table := f.Table
+	eq := eqDefsTable(t)
+	table.Weapons, table.Shields = eq.Weapons, eq.Shields
+	table.Armors = fixtureItemTable(5, 5, 5).Armors
+	one := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1}
+	table.Materials = fixtureScale{names: []string{"Iron"}, doubles: [][]float64{one}}
+	table.Shapes = fixtureScale{names: []string{"Common", "Uncommon", "Rare"}, doubles: [][]float64{one, one, one}}
+	code := func(slot, shape int) data.ItemCode {
+		row := 1
+		if slot == 6 {
+			row = 2
+		}
+		return data.ComposeItemCode(0, slot, shape, row)
+	}
+	names := func(prefix string) data.ItemNames {
+		return data.ItemNames{code(1, 2): prefix + "Sword", code(2, 2): prefix + "Ward", code(6, 2): prefix + "Cap"}
+	}
+	editor := &mapInspectionEdits{inspector: &MapInspector{table: table}}
+	book := &townBook{}
+	screen := &townScreen{}
+	screen.in, screen.sess = &f.InstallResources, &f.CampaignSession
+	f.Town.camp.Towns = book
+	for _, tc := range []struct {
+		prefix string
+		shape  int
+		alias  bool
+	}{
+		{"Iron ", 0, false}, {"Uncommon Iron ", 1, false}, {"Rare Iron ", 2, false}, {"Shown ", 2, true},
+	} {
+		table.Names = names("Iron ")
+		if tc.alias {
+			table.Names = names(tc.prefix)
+		}
+		weapon, shield, capName := tc.prefix+"Sword", tc.prefix+"Ward", tc.prefix+"Cap"
+		want := code(1, tc.shape)
+		pack := []string{weapon}
+		for place, g := range map[string]mod.RowGear{
+			"cells": {Weapon: &weapon, Shield: &shield, Armour: []string{capName}},
+			"wear":  {Wear: []string{weapon, shield, capName}},
+		} {
+			p := identityHero()
+			g.Pack = pack
+			if spill, err := adjustMember(&p, mod.Adjustment{RowGear: g}, table); err != nil || len(spill) != 0 {
+				t.Fatalf("%s %s: spill %v, error %v", place, weapon, spill, err)
+			}
+			worn := mapload.MemberItemEquipment(p, table)
+			for _, slot := range []int{1, 2, 6} {
+				if got := mapload.CodeOf(worn[slot-1]); got != code(slot, tc.shape) {
+					t.Errorf("%s %s slot %d: got %d, want %d", place, weapon, slot, got, code(slot, tc.shape))
+				}
+			}
+			if bag := mapload.MemberCarriedItems(p, table); len(bag) != 1 || mapload.CodeOf(bag[0]) != want {
+				t.Errorf("adjust pack %s: %v", weapon, bag)
+			}
+		}
+		g := mod.RowGear{Pack: pack}
+		table.Mods.Gear = map[mapload.GearTarget]mod.RowGear{{Creature: true, Row: 1}: g}
+		if bag := mapload.UnitRowCarried(table, 1); len(bag) != 1 || mapload.CodeOf(bag[0]) != want {
+			t.Errorf("creature bag %s: %v", weapon, bag)
+		}
+		g.Weapon = &weapon
+		guest, err := f.guestMember(mod.GuestMember{Character: "sword", RowGear: g}, 30, nil)
+		if err != nil {
+			t.Fatalf("party %s: %v", weapon, err)
+		}
+		if got := mapload.CodeOf(mapload.MemberItemEquipment(guest, table)[0]); got != want {
+			t.Errorf("party weapon %s: got %d, want %d", weapon, got, want)
+		}
+		if bag := mapload.MemberCarriedItems(guest, table); len(bag) != 1 || mapload.CodeOf(bag[0]) != want {
+			t.Errorf("party pack %s: %v", weapon, bag)
+		}
+		book.goods = []town.OfferRow{{Things: pack}}
+		if goods := screen.modGoods(); len(goods) != 1 || goods[0].Code != want {
+			t.Errorf("shop %s: %v", weapon, goods)
+		}
+	}
+
+	if _, ok := mapload.ItemByWord("Shown Sword", table); ok {
+		t.Fatal("script read a shown alias")
+	}
+	table.Names = names("Iron ")
+	const name = "Iron Sword"
+	if item, ok := mapload.CheatItem(name, table); !ok || mapload.CodeOf(item) != code(1, 2) {
+		t.Fatal("cheat lost shown sword", item)
+	}
+	var d mod.Data
+	g := mod.RowGear{Pack: []string{name, "Rare Iron Sword", "Common Iron Sword", name}}
+	d.Missions.Missions = []mod.Mission{{Mod: "sample", File: mod.MissionsFile, PartyLine: 5, AdjustLine: 6,
+		Party: []mod.GuestMember{{RowGear: g}}, Adjust: []mod.Adjustment{{RowGear: g}}}}
+	var err error
+	d.Characters, err = mod.ParseCharacters("sample", mod.CharactersFile, []byte("[[character]]\ntarget = \"PC_Sword\"\nweapon = \"Iron Sword\"\npack = [\"Iron Sword\"]\n"), nil, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, d.Towns.Offers, err = mod.ParseTowns("sample", mod.TownsFile, []byte("[[shop]]\nthings = [\"Iron Sword\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	warnings := itemNameWarnings(table, d)
+	if len(warnings) != 3 {
+		t.Fatalf("want one warning per file, got %v", warnings)
+	}
+	for i, at := range []string{mod.MissionsFile + ":5", mod.CharactersFile + ":4", mod.TownsFile + ":2"} {
+		line := warnings[i].Error()
+		for _, part := range []string{"sample", at, `"Iron Sword"`, "Rare Iron Sword", "Common Iron Sword", "full name"} {
+			if !strings.Contains(line, part) {
+				t.Errorf("warning %q lacks %q", line, part)
+			}
+		}
+		for _, lang := range []string{"english", "russian"} {
+			editor.inspector.menu = lang
+			text := editor.modWarningLine(warnings[i]).Text
+			if !strings.Contains(text, "Rare Iron Sword") || !strings.Contains(text, "Common Iron Sword") || strings.Contains(text, "%!") {
+				t.Errorf("%s: %s", lang, text)
+			}
+		}
+	}
+	for shape := range 3 {
+		table.Names[code(1, shape)] = name
+	}
+	for shape, word := range []string{"Common", "Uncommon", "Rare"} {
+		c := code(1, shape)
+		written, ok := editor.itemGearName(int64(c))
+		back, read := mapload.ItemByModName(written, table)
+		if !ok || written != word+" "+name || !read || mapload.CodeOf(back) != c {
+			t.Errorf("editor %d: %q gives %v", c, written, back)
+		}
+	}
+	if got := itemNameWarnings(table, d); len(got) != 0 {
+		t.Errorf("matching names: %v", got)
+	}
+}
 
 func TestAdjustMemberSkillAndExperience(t *testing.T) {
 	t.Run("companion catalog and fresh start", func(t *testing.T) {
@@ -230,7 +367,7 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 				}
 				xp := record.Carry.SkillXP
 				body, blade := record.Hero.Body, record.Hero.Skill[data.SkillBlade]
-				dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
+				dress, _ := mapload.ItemByModName("Uncommon Dress", f.Table)
 				dresses := func(items []sim.ItemInstance) int {
 					return len(slices.DeleteFunc(slices.Clone(items), func(i sim.ItemInstance) bool { return i.Code != dress.Code }))
 				}
@@ -429,8 +566,8 @@ func adjustedMapCompanion(t *testing.T) {
 	same(start(""), start("body = 37"))
 	const gifts = `body = "+1", wear = ["Uncommon Dress"], pack = ["Uncommon Cloak"]`
 	f := start(gifts)
-	dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
-	cloak, _ := mapload.CheatItem("Uncommon Cloak", f.Table)
+	dress, _ := mapload.ItemByModName("Uncommon Dress", f.Table)
+	cloak, _ := mapload.ItemByModName("Uncommon Cloak", f.Table)
 	check := func(f *FrontEnd) {
 		t.Helper()
 		e := actor(f)
@@ -598,8 +735,8 @@ func TestAdjustHeadlessStartPlaysAsTheDoor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
-	cloak, _ := mapload.CheatItem("Uncommon Cloak", f.Table)
+	dress, _ := mapload.ItemByModName("Uncommon Dress", f.Table)
+	cloak, _ := mapload.ItemByModName("Uncommon Cloak", f.Table)
 	var bodies []int32
 	for _, s := range []struct {
 		name string
@@ -635,8 +772,8 @@ func TestAdjustChangesAWaitingRecordOffTheMapOnce(t *testing.T) {
 	openMissionFlow(t, f, 10)
 	winMissionFlow(t, f, 20)
 	back := heroOf(f)
-	staff, _ := mapload.CheatItem("Wood Staff", f.Table)
-	dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
+	staff, _ := mapload.ItemByModName("Wood Staff", f.Table)
+	dress, _ := mapload.ItemByModName("Uncommon Dress", f.Table)
 	if !mapload.HasSourceActor(back) || back.Hero.Body != hero.Hero.Body+4 || back.Hero.Skill[data.SkillAxe] != 20 ||
 		mapload.MemberItemEquipment(back, f.Table)[0].Code != staff.Code ||
 		!slices.ContainsFunc(mapload.MemberCarriedItems(back, f.Table), func(i sim.ItemInstance) bool { return i.Code == dress.Code }) {

@@ -2904,10 +2904,14 @@ Wood Staff {castSpell=Meteor_Storm:60,body=20}
 The full name is an optional shape word, an optional material word and the row
 name, as in `Iron Short Sword`; for a row a mod adds, the row name is its `key`
 (`Iron war_glaive`). The words are the item tables' English ones on every
-language install. A name with no shape word takes the plain shape. A name with
-no material word takes the material `None`, which is a different item with
-different numbers: `war_glaive` alone is not `Iron war_glaive`, and a mod that
-forbids `None` with `[[material]]` still gets it from the bare name.
+language install. In all gear, bags and shop goods, `Adamantium Long Sword`
+gives the plain sword and `Rare Adamantium Long Sword` gives the rare one.
+After mod things and magic rows, the game tries the full name with the plain
+shape as the default, then the displayed name only if the tables do not
+recognise the full name. A name with no material word takes the material
+`None`, which is a different item with different numbers: `war_glaive` alone
+is not `Iron war_glaive`, and a mod that forbids `None` with `[[material]]`
+still gets it from the bare name.
 
 The braces hold `key=value` entries separated by commas.
 

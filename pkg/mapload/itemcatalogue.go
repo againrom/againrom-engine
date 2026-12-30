@@ -186,7 +186,7 @@ func (s *scriptWords) ItemList(axis, filter, tier string) ([]rules.ItemChoice, e
 func (s *scriptWords) MissingPair(word string) (missing, bare bool) {
 	c := s.choices()
 	_, bare = c.rows[rowKey(word)]
-	item, ok := itemBeforeMasks(word, s.table, false)
+	item, ok := itemBeforeMasks(word, s.table, rowsOnly, nil)
 	if !ok || item.Empty() {
 		return bare, bare
 	}

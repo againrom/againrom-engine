@@ -7,57 +7,17 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
-	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
-// addedCell is the item cell pos of a person's row names, by the rule of that
-// cell, and the added place a mod gives it; ok is false for an item of the
-// twelve slots. A cell past the row's own holds only such items.
-func addedCell(pos int, name string, t *Table) (place mod.WearPosition, item sim.ItemInstance, ok bool) {
-	if name == "" || pos == data.HumanCellWeapon {
-		return place, item, false
-	}
-	err := fmt.Errorf("no shield")
-	if pos == data.HumanCellShield || pos >= data.HumanCellCount {
-		_, item, err = resolveShieldCell(name, t)
-	}
-	if err != nil && pos != data.HumanCellShield {
-		_, item, err = resolveArmorCell(name, t)
-	}
-	if err != nil {
-		return place, item, false
-	}
-	m, ok := PositionFor(t, item.Code)
-	return m.Position, item, ok
-}
-
-// WearPartyCells puts on member p the items the cells name, as a person's
-// row puts its cells on him (wearRowItems): each cell resolves through the
-// item constructor to the slot its code names, and a shield the weapon leaves
-// no hand for goes to the pack.
-// A displaced item goes to the pack, and each pack cell is one more item. The weapon he holds (latched by materialize), his
-// numbers and load follow. An unresolvable cell refuses the grant whole. A
-// worn weapon takes its Spell as an equip builds it, and what he wore keeps
-// the form he would be minted in (MintedEquipment).
+// WearPartyCells wears the checked row and packs displaced items with the
+// named pack contents. An invalid cell refuses the whole grant.
 func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Table, materialize func(*PartyMember)) error {
-	if err := CheckCharacterCells(t, cells); err != nil {
+	row, added, err := checkCharacterCells(t, cells, true)
+	if err != nil {
 		return err
 	}
-	names := make([]string, data.HumanCellCount)
-	added := map[int]sim.Position{}
-	for pos, name := range cells {
-		place, item, ok := addedCell(pos, name, t)
-		switch {
-		case ok:
-			added[pos] = sim.Position{Key: place.Key, Slot: place.Slot, Item: item}
-		case pos < 0 || pos >= len(names):
-			return fmt.Errorf("no equipment cell %d", pos)
-		default:
-			names[pos] = name
-		}
-	}
-	worn, displaced, weapon, err := wearRowItems(names, anyWearer, t)
+	worn, displaced, weapon, _, _, err := row.wear(anyWearer, t)
 	if err != nil {
 		return err
 	}
@@ -84,9 +44,9 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 		positions = sim.WithPosition(positions, added[pos])
 	}
 	for _, cell := range pack {
-		item, ok := CheatItem(cell, t)
+		item, ok := ItemByModName(cell, t)
 		if !ok {
-			return fmt.Errorf("pack item %q is no item of the item tables", cell)
+			return fmt.Errorf("pack item %w", UnreadItem(cell, t))
 		}
 		carried = append(carried, item)
 	}
@@ -114,18 +74,25 @@ func PartyItemCells(names []string, t *Table) (cells map[int]string, rest []stri
 	cells = map[int]string{}
 	armour, added, worn := data.HumanCellArmour, data.HumanCellCount, map[int]bool{}
 	for _, name := range names {
+		item, ok := readItem(name, t, shownLast, &name)
+		if !ok {
+			rest = append(rest, name)
+			continue
+		}
+		code := CodeOf(item)
 		cell := -1
-		if place, _, ok := addedCell(added, name, t); ok {
+		if m, ok := PositionFor(t, item.Code); ok {
+			place := m.Position
 			if !worn[place.Slot] {
 				cell, worn[place.Slot] = added, true
 				added++
 			}
-		} else if _, _, err := resolveWeaponCell(name, t); err == nil {
+		} else if code.Family() == data.ItemWeapon {
 			cell = data.HumanCellWeapon
-		} else if _, _, err := resolveShieldCell(name, t); err == nil {
+		} else if code.Family() == data.ItemShield {
 			cell = data.HumanCellShield
-		} else if a, _, err := resolveArmorCell(name, t); err == nil && armour < data.HumanCellCount {
-			if slot, ok := data.EquipSlotFor(a.Code); ok && !worn[slot] {
+		} else if code.Family() == data.ItemArmour && armour < data.HumanCellCount {
+			if slot, ok := data.EquipSlotFor(code); ok && !worn[slot] {
 				cell, worn[slot] = armour, true
 				armour++
 			}
@@ -171,8 +138,11 @@ func armourPieces(t *Table, mage bool) iter.Seq[armourPiece] {
 	}
 }
 
-// pieceCellName is the name an item cell spells for code.
-func pieceCellName(t *Table, code data.ItemCode) string {
+// FullItemName is the name an item cell spells for code.
+func FullItemName(t *Table, code data.ItemCode) string {
+	if code.Family() == data.ItemCarried {
+		return carriedRowName(t, code)
+	}
 	return data.ComposedItemName(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors)
 }
 
@@ -224,7 +194,7 @@ func BestArmourCells(t *Table, mage bool, material, skip int, effects string) ([
 	}
 	var out []string
 	for _, slot := range slices.Sorted(maps.Keys(best)) {
-		out = append(out, pieceCellName(t, best[slot].code)+" "+effects)
+		out = append(out, FullItemName(t, best[slot].code)+" "+effects)
 	}
 	return out, nil
 }
@@ -256,5 +226,5 @@ func BestBladeName(t *Table, material int) (string, error) {
 	if score < 0 {
 		return "", fmt.Errorf("no two-handed blade of material %d in the item table", material)
 	}
-	return pieceCellName(t, code), nil
+	return FullItemName(t, code), nil
 }

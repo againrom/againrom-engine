@@ -113,7 +113,7 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 	if len(things) != 3 {
 		t.Fatalf("things %+v", things)
 	}
-	blade, ok := mapload.CheatItem("stormcaller", f.Table)
+	blade, ok := mapload.ItemByModName("stormcaller", f.Table)
 	if !ok || blade.Price != 12345 || blade.CastChance() != 30 || len(blade.Effects) != 3 || blade.Code != uint16(things[0].Code) {
 		t.Fatalf("the key gives %+v", blade)
 	}
@@ -127,7 +127,7 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 	} else if shown != name {
 		t.Fatalf("shown as %q", shown)
 	}
-	named, ok := mapload.CheatItem(name, f.Table)
+	named, ok := mapload.ItemByModName(name, f.Table)
 	placed := mapload.ItemInstanceFromCode(uint16(things[0].Face), f.Table)
 	if !ok || !same(named) || !same(placed) || mapload.ItemFace(f.Table, placed) != things[0].Face {
 		t.Fatalf("the name gives %+v, the map's number %+v", named, placed)
@@ -188,7 +188,7 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 		}
 		for row := 1; row < f.Table.MagicItems.Len(); row++ {
 			name := f.Table.MagicItems.EntryName(row)
-			item, ok := mapload.CheatItem(name, f.Table)
+			item, ok := mapload.ItemByModName(name, f.Table)
 			if !ok || !sim.UsablePotion(item) || len(item.Effects) == 0 {
 				continue
 			}

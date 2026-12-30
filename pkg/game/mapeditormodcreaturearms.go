@@ -140,7 +140,10 @@ func weaponHead(cell string) string {
 // nearest to its own by the factors of the two quality tables, each effect in
 // braces t can hold. lost names what t cannot.
 func (s *mapInspectionEdits) nearestWeapon(cell string, t, other *mapload.Table) (weapon string, lost []string) {
-	fits := func(w string) bool { return checkGear(t, gearCells(mod.RowGear{Weapon: &w}), nil, nil) == nil }
+	fits := func(w string) bool {
+		w = mapload.ModItemCell(w, t)
+		return checkGear(t, gearCells(mod.RowGear{Weapon: &w}), nil, nil) == nil
+	}
 	if fits(cell) {
 		return cell, nil
 	}

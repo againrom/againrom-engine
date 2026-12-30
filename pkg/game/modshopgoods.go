@@ -61,7 +61,7 @@ func (t *townScreen) modGoods() []ShopItem {
 			continue
 		}
 		for _, name := range row.Things {
-			item, ok := mapload.CheatItem(name, t.in.Table)
+			item, ok := mapload.ItemByModName(name, t.in.Table)
 			if unit := (sim.ItemInstance{Code: item.Code, Own: item.Own, Kind: item.Kind, Effects: item.Effects, Price: item.Price}); ok && !heldOnShelf(out, unit) {
 				out = append(out, shopItemFromInstance(unit, 1))
 			}

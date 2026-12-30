@@ -53,7 +53,7 @@ func bestGearCells(table *mapload.Table, mage bool) (cells map[int]string, pack 
 		}
 		for i, spell := range bestGearRules.Staffs {
 			cell := fmt.Sprintf("%s {castSpell=%s:%d}", staff, strings.ReplaceAll(spell, " ", "_"), bestGearRules.Power)
-			if _, ok := mapload.CheatItem(cell, table); !ok {
+			if _, ok := mapload.ItemByModName(cell, table); !ok {
 				return nil, nil, fmt.Errorf("no staff casts %q", spell)
 			}
 			if i == 0 {

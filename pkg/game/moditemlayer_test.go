@@ -421,6 +421,13 @@ func TestSetModItemsHeldWeaponRowKeepsOnlyTheNamedTierAndMaterial(t *testing.T) 
 	if err == nil || !strings.Contains(err.Error(), `"Common Leather star"`) || !strings.Contains(err.Error(), "other pairs") {
 		t.Fatalf("gear list naming another pair: %v", err)
 	}
+	held := "Common Leather star"
+	for _, gear := range []mod.RowGear{{Wear: []string{held}}, {Weapon: &held}, {Pack: []string{held}}} {
+		cells, worn, pack := rowGear(gear, tab)
+		if err := checkGear(tab, cells, worn, pack); err == nil || !strings.Contains(err.Error(), "other pairs") {
+			t.Fatalf("%+v naming another pair: %v", gear, err)
+		}
+	}
 	if err := mapload.CheckCharacterCells(tab, map[int]string{data.HumanCellWeapon: "Common Iron star"}); err != nil {
 		t.Fatalf("gear list naming the held pair: %v", err)
 	}

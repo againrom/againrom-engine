@@ -147,20 +147,27 @@ func MaterialDefence(materials ScaleTable, material int) float64 {
 }
 
 // ComposedItemName is the name the item tables compose for the code: the
-// quality, material and row words, as an item cell spells it.
+// quality, material and row words, as an item cell spells it and reads it back.
 func ComposedItemName(c ItemCode, shapes, materials ScaleTable, weapons, shields, armors Collection) string {
-	return codeItemName(c, shapes, ItemRows(c, weapons, shields, armors, materials))
+	return codeItemName(c, shapes, nameRows(c, weapons, shields, armors, materials))
+}
+
+// nameRows are ItemRows without the row word the material implies, which the
+// name readers put back.
+func nameRows(c ItemCode, weapons, shields, armors Collection, materials ScaleTable) ItemRowNames {
+	rows := ItemRows(c, weapons, shields, armors, materials)
+	if material := BaseMaterial(c.A()); c.Family() != ItemWeapon && materials != nil && material < materials.Len() {
+		rows.Kind = strings.TrimPrefix(rows.Kind, impliedShapePrefix(materials.EntryName(material), ""))
+	}
+	return rows
 }
 
 // ShortItemName is ComposedItemName as the rows of the game write it: without
 // the default quality and material and the row word its material implies, and
 // with the word Shield behind a shield.
 func ShortItemName(c ItemCode, shapes, materials ScaleTable, weapons, shields, armors Collection) string {
-	rows := ItemRows(c, weapons, shields, armors, materials)
+	rows := nameRows(c, weapons, shields, armors, materials)
 	family := c.Family()
-	if material := BaseMaterial(c.A()); family != ItemWeapon && materials != nil && material < materials.Len() {
-		rows.Kind = strings.TrimPrefix(rows.Kind, impliedShapePrefix(materials.EntryName(material), ""))
-	}
 	if family == ItemShield && rows.Kind != "" && !strings.HasSuffix(rows.Kind, "Shield") {
 		rows.Kind += " Shield"
 	}

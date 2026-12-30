@@ -60,7 +60,7 @@ func waitingPlacement(t *testing.T, inParty bool) (front func() *FrontEnd, f *Fr
 	openMissionFlow(t, f, 30)
 	winMissionFlow(t, f, 35)
 	record = waitingCompanion(t, f, inParty, "after mission 30")
-	staff, _ := mapload.CheatItem("Wood Staff", f.Table)
+	staff, _ := mapload.ItemByModName("Wood Staff", f.Table)
 	if worn := wornCodes(record, f.Table); worn[0] != staff.Code || record.Carry == nil || record.Carry.SkillXP[data.SkillBlade] == 0 {
 		t.Fatalf("companion 22 waits wearing %v (carried state %t), want the staff %#x and the experience of skill 33", worn, record.Carry != nil, staff.Code)
 	}

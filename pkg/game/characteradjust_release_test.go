@@ -106,11 +106,10 @@ func TestReleaseAdjustedPlacementKeepsItsHealth(t *testing.T) {
 					pack, _ := f.live.world.Carried(id)
 					sword, _ := mapload.ItemByWord("Adamantium Long Sword", f.Table)
 					plate, _ := mapload.ItemByWord("Adamantium Plate Cuirass", f.Table)
-					packedSword, _ := mapload.CheatItem("Adamantium Long Sword", f.Table)
-					if sword.Empty() || plate.Empty() || packedSword.Empty() ||
+					if sword.Empty() || plate.Empty() ||
 						!slices.Contains(worn[:], sword.Code) || !slices.Contains(worn[:], plate.Code) ||
-						!slices.Contains(pack, packedSword.Code) {
-						t.Fatalf("npc24: worn %v pack %v, want worn sword %d plate %d, packed sword %d", worn, pack, sword.Code, plate.Code, packedSword.Code)
+						!slices.Contains(pack, sword.Code) {
+						t.Fatalf("npc24: worn %v pack %v, want sword %d in both and plate %d worn", worn, pack, sword.Code, plate.Code)
 					}
 				}
 			}

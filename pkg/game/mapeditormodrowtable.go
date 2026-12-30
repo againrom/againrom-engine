@@ -452,7 +452,7 @@ func (s *mapInspectionEdits) gearItem(kind string, cell int, value string) (stri
 		}
 	}
 	if s.inspector.table != nil {
-		if err := mapload.CheckCharacterCells(s.inspector.table, map[int]string{cell: name}); err != nil {
+		if err := mapload.CheckCharacterCells(s.inspector.table, map[int]string{cell: mapload.ModItemCell(name, s.inspector.table)}); err != nil {
 			return "", err
 		}
 	}
@@ -652,21 +652,7 @@ func (s *mapInspectionEdits) itemGearName(code int64) (string, bool) {
 	if x.table == nil || !x.itemCodeBound(code) {
 		return "", false
 	}
-	for _, kind := range []string{"weapon", "shield", "armour"} {
-		if name, ok := s.partyItemName(kind, code); ok && name != "" {
-			return name, true
-		}
-	}
-	c := data.ItemCode(code)
-	if c.Family() == data.ItemCarried && x.table.MagicItems != nil {
-		if row := int(uint8(c)); row > 0 && row < x.table.MagicItems.Len() {
-			if name := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: c, Keyless: true,
-				Rows: &mapload.ItemRows{Table: mapload.ItemRowMagic, Row: row}})); name != "" {
-				return name, true
-			}
-		}
-	}
-	return "", false
+	return s.partyItemName("", code)
 }
 
 // itemGearDisplay is the item's display name decoded to engine text: the

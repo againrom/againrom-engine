@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/sim"
 )
 
 // CharacterSpec names one persistent party member to build: a campaign NPC
@@ -116,67 +116,85 @@ func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow 
 	return member, true
 }
 
-// CheckAuthoredCells is CheckCharacterCells for cells a mod writes: it also
-// refuses an element in braces the game would drop, such as a spell name its
-// spell table lacks. An installed row's cell drops the element instead.
+// CheckAuthoredCells also refuses effects an installed row would drop.
 func CheckAuthoredCells(t *Table, cells map[int]string) error {
-	for _, pos := range slices.Sorted(maps.Keys(cells)) {
-		name := cells[pos]
-		_, tail, braced := strings.Cut(name, "{")
-		if !braced {
-			continue
-		}
-		tail, _, _ = strings.Cut(tail, "}")
-		for _, element := range strings.Split(tail, ",") {
-			if strings.TrimSpace(element) == "" {
-				continue
-			}
-			_, _, rejected, err := ParseItemCell("{"+element+"}", t)
-			if err != nil {
-				return fmt.Errorf("%q: %v", name, err)
-			}
-			if rejected != 0 {
-				return fmt.Errorf("%q: %q names no effect or no spell of this game", name, strings.TrimSpace(element))
-			}
-		}
-	}
-	return CheckCharacterCells(t, cells)
+	_, _, err := checkCharacterCells(t, cells, true)
+	return err
 }
 
 // ErrHeldPair marks the refusal of a weapon whose added row does not have
 // the pair the name asks for.
 var ErrHeldPair = errors.New("its tiers and materials hold it to other pairs")
 
+// UnreadItem says why ItemByModName reads no item from name.
+func UnreadItem(name string, t *Table) error {
+	c := itemHead(name, t, shownLast)
+	if fault := c.droppedElement(); fault != nil {
+		return fault
+	}
+	if c.err != nil {
+		return fmt.Errorf("%q: %w", name, c.err)
+	}
+	_, _, err := checkCharacterCells(t, map[int]string{data.HumanCellWeapon: ModItemCell(name, t)}, false)
+	if errors.Is(err, ErrHeldPair) {
+		return fmt.Errorf("%q: %w", name, ErrHeldPair)
+	}
+	return fmt.Errorf("%q is no item of the item tables", name)
+}
+
 // CheckCharacterCells refuses an equipment cell that names no item of its
 // cell's kind: the weapon cell a weapon, the shield cell a shield, every
 // other cell of the row an armour piece, a cell past the row an item of an
 // added place. An empty cell is an empty slot.
 func CheckCharacterCells(t *Table, cells map[int]string) error {
+	_, _, err := checkCharacterCells(t, cells, false)
+	return err
+}
+
+func checkCharacterCells(t *Table, cells map[int]string, authored bool) (row equipmentRow, added map[int]sim.Position, err error) {
 	for _, pos := range slices.Sorted(maps.Keys(cells)) {
 		name := cells[pos]
+		if pos < 0 || pos >= len(row) && name == "" {
+			return row, nil, fmt.Errorf("no equipment cell %d", pos)
+		}
 		if name == "" {
 			continue
 		}
-		var err error
+		c := itemHead(name, t, shownLast)
+		if fault := c.droppedElement(); authored && fault != nil {
+			return row, nil, fault
+		}
+		var item sim.ItemInstance
 		switch {
 		case pos == data.HumanCellWeapon:
 			var w data.Weapon
-			w, _, err = resolveWeaponCell(name, t)
+			w, item, err = c.weapon(t)
 			if err == nil && t.HeldPairMissing(w.Code) {
 				err = ErrHeldPair
 			}
 		case pos == data.HumanCellShield:
-			_, _, err = resolveShieldCell(name, t)
-		case pos >= data.HumanCellCount:
-			if _, _, added := addedCell(pos, name, t); !added {
-				err = fmt.Errorf("no item of an added wear position")
+			_, item, err = c.shield(t)
+		case pos >= len(row):
+			_, item, err = c.shield(t)
+			if err != nil {
+				_, item, err = c.armor(t)
 			}
 		default:
-			_, _, err = resolveArmorCell(name, t)
+			_, item, err = c.armor(t)
 		}
 		if err != nil {
-			return fmt.Errorf("%q: %w", name, err)
+			return row, nil, fmt.Errorf("%q: %w", name, err)
+		}
+		if m, ok := PositionFor(t, item.Code); ok && pos != data.HumanCellWeapon {
+			if added == nil {
+				added = make(map[int]sim.Position)
+			}
+			added[pos] = sim.Position{Key: m.Position.Key, Slot: m.Position.Slot, Item: item}
+		} else if pos < len(row) {
+			row[pos] = c
+		} else {
+			return row, nil, fmt.Errorf("%q: no item of an added wear position", name)
 		}
 	}
-	return nil
+	return row, added, nil
 }

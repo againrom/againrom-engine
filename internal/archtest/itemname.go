@@ -35,7 +35,6 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/table.go loadDefinitionsFor " + itemNameNamesTable:                                  "the loader stores the shipped table",
 	"pkg/game/itemnames.go readItemNamesAt " + itemNameNamesTable:                                 "the loader builds the shipped table",
 	"pkg/game/moditemlayer.go (*FrontEnd).setModItems " + itemNameNamesTable:                      "the mod layer adds its items' names to the table the resolver reads",
-	"pkg/game/mapeditormodcontrols.go (*mapInspectionEdits).partyItemName " + itemNameWeaponName:  "a character cell's data name, matched against the cell text",
 	"pkg/game/mapeditormodthings.go (*mapInspectionEdits).newThingEdit " + itemNameRowName:        "the data names of the tier and material a new mod row names",
 	"pkg/mapload/fromalm.go (*LeftOutItem).Error " + itemNameCodeLabel:                            "the raw code of a loot record the original makes no item of",
 	"pkg/mapload/inn.go innRewardItems " + itemNameRowName:                                        "the row name decides whether an item acts at the pickup, not its shown name",

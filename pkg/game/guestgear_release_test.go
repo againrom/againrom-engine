@@ -100,6 +100,9 @@ func TestReleaseBestGearMage(t *testing.T) {
 		for shape, mat := range row.Pairs() {
 			code := row.Code(shape, mat)
 			a, err := data.ArmorFromCode(code, tb.Shapes, tb.Materials, tb.Armors)
+			if got, ok := mapload.ItemByModName(mapload.FullItemName(tb, code), tb); err == nil && (!ok || mapload.CodeOf(got) != code) {
+				t.Errorf("%q is not read back as %#04x", mapload.FullItemName(tb, code), uint16(code))
+			}
 			if ok, _ := data.AllowsItem(code, true, tb.Weapons, tb.Shields, tb.Armors); err == nil && ok {
 				best[a.Slot] = max(best[a.Slot], a.Defence+a.Absorption)
 			}
@@ -195,7 +198,7 @@ func TestReleaseBestGearCellsAreRealItems(t *testing.T) {
 			t.Fatal(err)
 		}
 		for pos, cell := range append(pack, mapCells(cells)...) {
-			item, ok := mapload.CheatItem(cell, f.Table)
+			item, ok := mapload.ItemByModName(cell, f.Table)
 			if !ok || item.Empty() {
 				t.Fatalf("mage=%v: %q (%d) is no item", mage, cell, pos)
 			}

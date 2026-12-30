@@ -106,7 +106,7 @@ func sameItem(item, named *sim.ItemInstance, t *Table) bool {
 	return !itemThing && !namedThing
 }
 
-// ItemWord is the name CheatItem reads as item, the same in every language:
+// ItemWord is the name ItemByWord reads as item, the same in every language:
 // the key of a mod's thing, the row name of a carried item, or the name of a
 // piece as the game's rows write it, with the effects of its own in braces. It
 // is empty for an item no such name gives back.

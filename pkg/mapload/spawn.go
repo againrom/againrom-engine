@@ -983,7 +983,7 @@ func UnitRowCarried(t *Table, index int) []sim.ItemInstance {
 // appendBag adds the items names spell, those the item tables know, to carried.
 func appendBag(carried []sim.ItemInstance, names []string, t *Table) []sim.ItemInstance {
 	for _, name := range names {
-		if item, ok := CheatItem(name, t); ok {
+		if item, ok := ItemByModName(name, t); ok {
 			carried = append(carried, item)
 		}
 	}
@@ -1365,10 +1365,22 @@ func RowPositions(cells []string, mage bool, t *Table) []sim.Position {
 	return positions
 }
 
+type equipmentRow [cellCount]equipmentCell
+
 // wearRowCells is the one reader of a row's ten cells. An item of an added
 // place goes to its place by the rules of a slot: a class that may not wear it
 // carries it, and a later item of a place puts the earlier one in the bag.
 func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, positions []sim.Position, err error) {
+	var row equipmentRow
+	for i, name := range names[:min(len(names), len(row))] {
+		if name != "" {
+			row[i] = itemHead(name, t, shownLast)
+		}
+	}
+	return row.wear(who, t)
+}
+
+func (row *equipmentRow) wear(who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, positions []sim.Position, err error) {
 	// displace empties the cell of a piece whose place a later one takes.
 	displace := func(i, slot int) {
 		for j := range cells[:i] {
@@ -1389,11 +1401,11 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 		positions = sim.WithPosition(positions, sim.Position{Key: place.Key, Slot: place.Slot, Item: item})
 		cells[i].Slot = place.Slot
 	}
-	if len(names) > cellWeapon && names[cellWeapon] != "" {
+	if row[cellWeapon].raw != "" {
 		at := &cells[cellWeapon]
 		at.Err = errNoWeaponTable
 		if _, _, _, ok := t.items(); ok {
-			w, item, resolveErr := resolveWeaponCell(names[cellWeapon], t)
+			w, item, resolveErr := row[cellWeapon].weapon(t)
 			at.Err = resolveErr
 			if resolveErr == nil && !who.wears(item, t) {
 				carried, at.Carried, at.Unsuited = append(carried, item), true, true
@@ -1404,17 +1416,17 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 				} else {
 					at.Err = errNoEquipSlot
 				}
-			} else if strings.Contains(names[cellWeapon], "{") {
+			} else if strings.Contains(row[cellWeapon].raw, "{") {
 				return worn, nil, nil, cells, nil, resolveErr
 			}
 		}
 	}
 
-	if len(names) > cellShield && names[cellShield] != "" {
+	if row[cellShield].raw != "" {
 		at := &cells[cellShield]
 		at.Err = errNoShieldTable
 		if _, _, _, ok := t.shieldItems(); ok {
-			s, item, resolveErr := resolveShieldCell(names[cellShield], t)
+			s, item, resolveErr := row[cellShield].shield(t)
 			at.Err = resolveErr
 			if resolveErr == nil {
 				if m, added := PositionFor(t, item.Code); added {
@@ -1426,15 +1438,15 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 				} else {
 					carried, at.Carried, at.Unsuited = append(carried, item), true, !who.wears(item, t)
 				}
-			} else if strings.Contains(names[cellShield], "{") {
+			} else if strings.Contains(row[cellShield].raw, "{") {
 				return worn, nil, weapon, cells, nil, resolveErr
 			}
 		}
 	}
 
 	_, _, _, ok := t.armorItems()
-	for i := cellArmorFrom; i < cellCount && i < len(names); i++ {
-		if names[i] == "" {
+	for i := cellArmorFrom; i < cellCount; i++ {
+		if row[i].raw == "" {
 			continue
 		}
 		at := &cells[i]
@@ -1442,10 +1454,10 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 			at.Err = errNoArmorTable
 			continue
 		}
-		a, item, resolveErr := resolveArmorCell(names[i], t)
+		a, item, resolveErr := row[i].armor(t)
 		if resolveErr != nil {
 			at.Err = resolveErr
-			if strings.Contains(names[i], "{") {
+			if strings.Contains(row[i].raw, "{") {
 				return worn, nil, weapon, cells, nil, resolveErr
 			}
 			continue //
@@ -1486,7 +1498,8 @@ func unitReach(names []string, t *Table) int32 {
 			continue
 		}
 		r, ok := data.WeaponRange(n, shapes, materials, weapons)
-		if x, named := thingByName(n, t); named {
+		head, _, _ := itemCellParts(n)
+		if x, named := thingByName(head, t); named {
 			w, err := data.WeaponFromCode(x.Code, shapes, materials, weapons)
 			r, ok = w.Range, err == nil
 		}
@@ -1508,7 +1521,7 @@ func unitWeaponItem(names []string, t *Table) (*data.Weapon, sim.ItemInstance, e
 		if name == "" {
 			continue
 		}
-		weapon, item, err := resolveWeaponCell(name, t)
+		weapon, item, err := itemHead(name, t, shownLast).weapon(t)
 		if err != nil {
 			if strings.Contains(name, "{") {
 				return nil, sim.ItemInstance{}, err

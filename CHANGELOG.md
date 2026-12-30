@@ -155,6 +155,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod may let a computer fighter finish a fallen unit that blocks his way (on_clear_path, example `clearway`).
 - [BASE] A mod can bring ground and building pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 - [BASE] In every event of a mission a mod can now pay or charge gold, give an item or experience, and change the health, mana, stats and skills of a unit at once. Orc hunt pays at the fifth kill.
+- [BASE] One item name in a mod gives one and the same thing worn, in the bag, in the cells and in the shop; -check names a line that now gives another thing.
 
 ## 0.183.0
 

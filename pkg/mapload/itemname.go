@@ -227,7 +227,7 @@ func rowItemWords(item *sim.ItemInstance, t *Table) []string {
 	if !code.Family().Equipment() {
 		return []string{carriedRowName(t, code)}
 	}
-	words := []string{data.ShortItemName(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors), pieceCellName(t, code)}
+	words := []string{data.ShortItemName(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors), FullItemName(t, code)}
 	if len(item.Effects) == 0 {
 		return words
 	}

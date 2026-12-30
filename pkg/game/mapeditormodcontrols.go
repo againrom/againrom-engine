@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
@@ -270,19 +271,26 @@ func (s *mapInspectionEdits) partyItemName(kind string, code int64) (string, boo
 		return "", false
 	}
 	c := data.ItemCode(code)
+	base, name := c, ""
 	if x, ok := t.Mods.Things.Faced(c); ok {
-		_, ok = s.partyItemName(kind, int64(x.Code))
-		return x.Key, ok
+		base, name = x.Code, x.Key
+	} else {
+		name = mapload.FullItemName(t, c)
 	}
 	switch kind {
 	case "weapon":
-		v, e := data.WeaponFromCode(c, t.Shapes, t.Materials, t.Weapons)
-		return v.Name, e == nil
+		if base.Family() != data.ItemWeapon {
+			return "", false
+		}
 	case "shield":
-		v, e := data.ShieldFromCode(c, t.Shapes, t.Materials, t.Shields)
-		return v.Name, e == nil
-	default:
-		v, e := data.ArmorFromCode(c, t.Shapes, t.Materials, t.Armors)
-		return v.Name, e == nil
+		if base.Family() != data.ItemShield {
+			return "", false
+		}
+	case "armour":
+		if base.Family() != data.ItemArmour {
+			return "", false
+		}
 	}
+	item, ok := mapload.ItemByModName(name, t)
+	return name, ok && mapload.CodeOf(item) == base
 }

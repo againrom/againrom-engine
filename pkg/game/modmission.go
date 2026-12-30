@@ -694,7 +694,20 @@ func rowGear(g mod.RowGear, t *mapload.Table) (cells, worn map[int]string, pack 
 	if len(g.Wear) > 0 && t != nil {
 		worn, pack = mapload.PartyItemCells(g.Wear, t)
 	}
-	return gearCells(g), worn, append(pack, g.Pack...)
+	return gearCells(modCellNames(g, t)), worn, append(pack, g.Pack...)
+}
+
+func modCellNames(g mod.RowGear, t *mapload.Table) mod.RowGear {
+	g = g.Clone()
+	for _, cell := range []*string{g.Weapon, g.Shield} {
+		if cell != nil {
+			*cell = mapload.ModItemCell(*cell, t)
+		}
+	}
+	for i, cell := range g.Armour {
+		g.Armour[i] = mapload.ModItemCell(cell, t)
+	}
+	return g
 }
 
 // gearCells are the cells g names; nil when it names none.

@@ -142,6 +142,127 @@ enchant_item(hero,x,"bad3",1)`)
 	}
 	thing := emberThing(t, f.Table, piece)
 	original, ok := mapload.ItemByWord(thing.Key, f.Table)
+	t.Run("gear cells", func(t *testing.T) {
+		table := f.Table
+		const shown = "Shown Dagger"
+		table.Names[thing.Code] = shown
+		defer delete(table.Names, thing.Code)
+		rare := data.ComposeItemCode(0, 1, 1, 1)
+		table.Names[rare] = "Iron Dagger"
+		defer delete(table.Names, rare)
+		blade, _ := book.Enchant(piece, rules.Enchantment{Effect: 2, Amount: 3})
+		ember, _ := book.Enchant(original, wish)
+		for _, tc := range []struct {
+			name, full string
+			face       data.ItemCode
+			want       sim.ItemInstance
+		}{
+			{shown, "Common Iron Dagger", thing.Code, blade},
+			{"Iron Dagger", "Iron Dagger", thing.Code, blade},
+			{thing.Key, thing.Key, thing.Face, ember},
+			{thing.Name, thing.Name, thing.Face, ember},
+		} {
+			var cell string
+			check := func(got, want sim.ItemInstance) {
+				t.Helper()
+				if mapload.CodeOf(got) != thing.Code || mapload.ItemFace(table, got) != tc.face ||
+					!slices.Equal(got.Effects, want.Effects) || got.Price != want.Price {
+					t.Fatalf("%q: got %+v, want %+v", cell, got, want)
+				}
+			}
+			for _, tail := range []string{"  {body=3}", " {body=3,}"} {
+				cell = tc.name + tail
+				if got := mapload.ModItemCell(cell, table); got != tc.full+tail {
+					t.Fatalf("%q written as %q", cell, got)
+				}
+				word := tc.name == thing.Key || tc.name == "Iron Dagger"
+				if _, read := mapload.ItemByWord(tc.name, table); read != word {
+					t.Fatalf("script read %q: %t", tc.name, read)
+				}
+				got, read := mapload.ItemByWord(cell, table)
+				if read != word {
+					t.Fatalf("script read %q: %t", cell, read)
+				}
+				if read {
+					check(got, tc.want)
+				}
+				for _, gear := range []mod.RowGear{{Wear: []string{cell}}, {Weapon: &cell}} {
+					p := identityHero()
+					gear.Pack = []string{cell}
+					if spill, err := adjustMember(&p, mod.Adjustment{RowGear: gear}, table); err != nil || len(spill) != 0 {
+						t.Fatalf("%q: spill %v, error %v", cell, spill, err)
+					}
+					bag := mapload.MemberCarriedItems(p, table)
+					if len(bag) != 1 {
+						t.Fatal(cell, bag)
+					}
+					check(bag[0], tc.want)
+					worn := mapload.MemberItemEquipment(p, table)[0]
+					check(worn, tc.want)
+					raised, _ := book.Enchant(worn, wish)
+					word := mapload.ItemWord(&raised, table)
+					if word == "" || !slices.Equal(mapload.ItemBonuses(raised), []sim.ItemEffect{{Kind: 2, Operand: 4}}) {
+						t.Fatal(cell, word, raised)
+					}
+					script, _ := mapload.ItemByWord(word, table)
+					named, _ := mapload.ItemByModName(word, table)
+					check(script, raised)
+					check(named, raised)
+				}
+			}
+			for tail, reason := range map[string]string{
+				" {body=3,unknown=1}": `"unknown=1" names no effect or no spell of this game`,
+				" {body=abc}":         `operand "abc"`,
+			} {
+				bad := tc.name + tail
+				if _, read := mapload.ItemByWord(bad, table); read {
+					t.Fatal(bad)
+				}
+				for _, gear := range []mod.RowGear{{Wear: []string{bad}}, {Weapon: &bad}, {Pack: []string{bad}}} {
+					p := identityHero()
+					cells, worn, pack := rowGear(gear, table)
+					_, err := adjustMember(&p, mod.Adjustment{RowGear: gear}, table)
+					for _, got := range []error{err, checkGear(table, cells, worn, pack)} {
+						if got == nil || !strings.Contains(got.Error(), reason) {
+							t.Fatalf("%q in %+v: %v", bad, gear, got)
+						}
+					}
+				}
+			}
+		}
+	})
+	t.Run("implied words", func(t *testing.T) {
+		table, fix := enchantTable(), fixtureItemTable(4, 2, 2)
+		table.Armors, table.Shields, table.Weapons = fix.Armors, fix.Shields, fix.Weapons
+		table.Materials = fixtureScale{names: []string{"Iron", "Leather", "Wood"},
+			doubles: [][]float64{unitScale(1).EntryDoubles(0), unitScale(1).EntryDoubles(1), unitScale(1).EntryDoubles(2)}}
+		table.Armors.(*fixtureCollection).names[1] = "Wooden Mail"
+		table.Armors.(*fixtureCollection).names[2] = "Soft Cap"
+		table.Shields.(*fixtureCollection).names[1] = "Wooden Buckler"
+		table.Weapons.(*fixtureCollection).names[1] = "Wooden Staff"
+		for _, piece := range []struct{ material, slot, row int }{{2, 7, 1}, {1, 6, 2}, {2, 2, 1}, {2, 1, 1}} {
+			for shape := range table.Shapes.Len() {
+				code := data.ComposeItemCode(piece.material, piece.slot, shape, piece.row)
+				name := mapload.FullItemName(table, code)
+				if got, ok := mapload.ItemByModName(name, table); !ok || mapload.CodeOf(got) != code {
+					t.Errorf("%#04x: %q reads %t %#04x", uint16(code), name, ok, uint16(mapload.CodeOf(got)))
+				}
+			}
+		}
+		code := data.ComposeItemCode(1, 6, 0, 2)
+		table.Names = data.ItemNames{code: "Shown Cap"}
+		for _, cell := range []string{"Shown Cap", "Shown Cap {body=2}"} {
+			p := identityHero()
+			if spill, err := adjustMember(&p, mod.Adjustment{RowGear: mod.RowGear{Wear: []string{cell}}}, table); err != nil || len(spill) != 0 {
+				t.Fatalf("%q: spill %v, error %v", cell, spill, err)
+			}
+			worn := mapload.MemberItemEquipment(p, table)[5]
+			body := slices.ContainsFunc(worn.Effects, func(e sim.ItemEffect) bool { return e.Kind == 2 && e.Operand == 2 })
+			if mapload.CodeOf(worn) != code || body != strings.Contains(cell, "{") {
+				t.Fatalf("%q: worn %+v", cell, worn)
+			}
+		}
+	})
 	changed, _ := book.Enchant(original, rules.Enchantment{Effect: 15, Amount: 3, Replace: 2})
 	word := mapload.ItemWord(&changed, f.Table)
 	copyOf, read := mapload.ItemByWord(word, f.Table)

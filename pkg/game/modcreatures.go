@@ -213,6 +213,7 @@ func creatureArms(t *mapload.Table, c mod.Creature, id int32) ([]string, mapload
 	if c.Weapon == "" {
 		return nil, book, nil
 	}
+	c.Weapon = mapload.ModItemCell(c.Weapon, t)
 	if err := checkGear(t, gearCells(mod.RowGear{Weapon: &c.Weapon}), nil, nil); err != nil {
 		return nil, book, c.Errorf("weapon", "creature %q: weapon: %v", c.Key, err)
 	}

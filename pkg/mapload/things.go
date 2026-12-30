@@ -169,14 +169,62 @@ func (t *Table) installText(s string) string {
 	return t.EncodeName(s)
 }
 
-// itemHead is an item name's head with its effects. For a thing's name the
-// head is empty and code is the thing's.
-func itemHead(cell string, t *Table) (head string, code data.ItemCode, effects []sim.ItemEffect, err error) {
-	if x, ok := thingByName(cell, t); ok {
-		return "", x.Code, slices.Clone(x.Effects), nil
+type equipmentCell struct {
+	raw, head  string
+	code, face data.ItemCode
+	effects    []sim.ItemEffect
+	rejected   int
+	dropped    string
+	err        error
+}
+
+// droppedElement is the fault of a cell that lost an element of its braces.
+func (c equipmentCell) droppedElement() error {
+	if c.rejected == 0 {
+		return nil
 	}
-	head, effects, _, err = ParseItemCell(cell, t)
-	return head, 0, effects, err
+	return fmt.Errorf("%q: %q names no effect or no spell of this game", c.raw, c.dropped)
+}
+
+func itemHead(cell string, t *Table, order itemOrder) equipmentCell {
+	c := equipmentCell{raw: cell}
+	if order == shownFirst {
+		if x, ok := thingByName(cell, t); ok {
+			c.head, c.code, c.face = cell, x.Code, x.Face
+			return c
+		}
+	}
+	c.head, c.effects, c.rejected, c.dropped, c.err = parseItemCell(cell, t)
+	if order == shownFirst || c.err != nil || t == nil || t.Mods.Things == nil {
+		return c
+	}
+	var x Thing
+	var ok bool
+	if order == rowsOnly {
+		x, ok = t.Mods.Things.Named(c.head)
+	} else {
+		x, ok = thingByName(c.head, t)
+	}
+	if ok {
+		if c.rejected != 0 || len(c.effects) != 0 && !x.Code.Family().Equipment() {
+			c.err = fmt.Errorf("invalid effects for %q", c.head)
+		}
+		c.code, c.face = x.Code, x.Face
+	}
+	return c
+}
+
+func (c equipmentCell) item(code data.ItemCode, t *Table) sim.ItemInstance {
+	if c.face == 0 {
+		return equipmentInstance(code, c.effects, equipmentCollection(code, t), t)
+	}
+	item := MakeItem(c.face, t)
+	if len(c.effects) != 0 {
+		item.Effects = c.effects
+		item = markThing(item, c.face)
+		item.Price = RepriceItemInstance(item, t)
+	}
+	return item
 }
 
 func markThing(item sim.ItemInstance, face data.ItemCode) sim.ItemInstance {

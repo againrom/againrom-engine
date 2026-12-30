@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -237,8 +236,8 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 		// Resolve both hands together before sequential equips or single-item retries.
 		weapon, shield := step.cells[data.HumanCellWeapon], step.cells[data.HumanCellShield]
 		if weapon != "" && shield != "" {
-			w, weaponOK := mapload.CheatItem(weapon, table)
-			s, shieldOK := mapload.CheatItem(shield, table)
+			w, weaponOK := mapload.ItemByModName(weapon, table)
+			s, shieldOK := mapload.ItemByModName(shield, table)
 			_, added := mapload.PositionFor(table, s.Code)
 			if weaponOK && shieldOK && !added && mapload.WeaponBlocksShield(mapload.CodeOf(w), table) {
 				delete(step.cells, data.HumanCellShield)
@@ -263,9 +262,9 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 	}
 	var spill []sim.ItemInstance
 	for _, name := range out {
-		item, ok := mapload.CheatItem(name, table)
+		item, ok := mapload.ItemByModName(name, table)
 		if !ok {
-			return nil, fmt.Errorf("%q is no item of the item tables", name)
+			return nil, mapload.UnreadItem(name, table)
 		}
 		spill = append(spill, item)
 	}
@@ -286,7 +285,7 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 // the pack items added through the pack write (memberWithMore).
 func wearSourceCells(p *mapload.PartyMember, cells map[int]string, pack []string, table *mapload.Table) error {
 	for _, cell := range slices.Sorted(maps.Keys(cells)) {
-		item, ok := mapload.CheatItem(cells[cell], table)
+		item, ok := mapload.ItemByModName(cells[cell], table)
 		slot, worn := sourceWearSlot(item, table)
 		if !ok || !worn {
 			return fmt.Errorf("%q cannot be worn", cells[cell])
@@ -305,9 +304,9 @@ func wearSourceCells(p *mapload.PartyMember, cells map[int]string, pack []string
 	}
 	var items []sim.ItemInstance
 	for _, name := range pack {
-		item, ok := mapload.CheatItem(name, table)
+		item, ok := mapload.ItemByModName(name, table)
 		if !ok {
-			return fmt.Errorf("pack item %q is no item of the item tables", name)
+			return fmt.Errorf("pack item %w", mapload.UnreadItem(name, table))
 		}
 		items = append(items, item)
 	}
@@ -329,12 +328,8 @@ func checkGear(table *mapload.Table, cells, worn map[int]string, pack []string) 
 		return fmt.Errorf("wear %v", err)
 	}
 	for _, name := range pack {
-		if _, ok := mapload.CheatItem(name, table); !ok {
-			err := mapload.CheckCharacterCells(table, map[int]string{data.HumanCellWeapon: name})
-			if errors.Is(err, mapload.ErrHeldPair) {
-				return err
-			}
-			return fmt.Errorf("%q is no item of the item tables", name)
+		if _, ok := mapload.ItemByModName(name, table); !ok {
+			return mapload.UnreadItem(name, table)
 		}
 	}
 	return nil

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 )
@@ -261,6 +262,7 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 	}
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.warnings = append(r.warnings, r.offerWarnings...)
+	r.warnings = append(r.warnings, itemNameWarnings(f.Table, d)...)
 	r.warnings = append(r.warnings, f.idleWarnings(d, r.modMissions, views)...)
 	r.warnings = append(r.warnings, endlessTalks(r.modMissions, d.Towns.Dialogues)...)
 	r.warnings = append(r.warnings, longAnimations(d)...)
@@ -270,4 +272,50 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 		r.warnings = append(r.warnings, f.Campaign.Value().movedSideWarnings(mod.Source{Mod: id, File: file})...)
 	}
 	return r, nil
+}
+
+func itemNameWarnings(t *mapload.Table, d mod.Data) (warnings mod.Warnings) {
+	type key struct{ mod, file, name string }
+	seen := map[key]bool{}
+	check := func(id, file string, line int, names []string) {
+		for _, name := range names {
+			k := key{id, file, name}
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			now, ok := mapload.ItemByModName(name, t)
+			if !ok {
+				continue
+			}
+			old, ok := mapload.CheatItem(name, t)
+			if !ok || mapload.CodeOf(old) == mapload.CodeOf(now) {
+				continue
+			}
+			before := mapload.FullItemName(t, mapload.CodeOf(old))
+			after := mapload.FullItemName(t, mapload.CodeOf(now))
+			log := itemFileError(id, file, line, "%q used to give %q and now gives %q. Write the full name of the one you want.", name, before, after)
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.itemshape", log, id, file, line, name, before, after))
+		}
+	}
+	for _, m := range d.Missions.Missions {
+		for _, p := range m.Party {
+			check(m.Mod, m.File, m.PartyLine, p.Pack)
+		}
+		for _, a := range m.Adjust {
+			check(m.Mod, m.File, m.AdjustLine, a.Pack)
+		}
+	}
+	for _, c := range d.Characters.Rows {
+		line := c.PackLine
+		if line == 0 {
+			line = c.Line
+		}
+		check(c.Mod, c.File, line, c.Pack)
+	}
+	for _, r := range d.Towns.Offers {
+		line := mod.RowHead{Line: r.Line, Fields: r.Fields}.FieldLine("things")
+		check(r.Mod, r.File, line, r.Row.Things)
+	}
+	return warnings
 }

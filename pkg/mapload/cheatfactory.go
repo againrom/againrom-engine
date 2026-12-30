@@ -10,73 +10,97 @@ import (
 	"againrom/pkg/sim"
 )
 
-// CheatItem is the item name spells: a mod's thing by its key or shown name, a
-// magic item by its row, any item by its shown name, else an equipment name
-// with its braces.
-func CheatItem(name string, t *Table) (sim.ItemInstance, bool) { return readItem(name, t, true) }
+type itemOrder uint8
 
-// ItemByWord omits displayed names. The same text can select different items
-// in English and Russian, so scripts and checks use only this reader.
-func ItemByWord(word string, t *Table) (sim.ItemInstance, bool) { return readItem(word, t, false) }
+const (
+	shownFirst itemOrder = iota
+	shownLast
+	rowsOnly
+)
 
-// readItem is CheatItem; without shown it reads no shown name, which differs
-// by language.
-func readItem(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
-	item, ok := itemBeforeMasks(name, t, shown)
+func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
+	return readItem(name, t, shownFirst, nil)
+}
+
+// ItemByModName tries the install's displayed names last.
+func ItemByModName(name string, t *Table) (sim.ItemInstance, bool) {
+	return readItem(name, t, shownLast, nil)
+}
+
+// ItemByWord keeps scripts independent of the display language.
+func ItemByWord(word string, t *Table) (sim.ItemInstance, bool) {
+	return readItem(word, t, rowsOnly, nil)
+}
+
+// ModItemCell translates a shown alias for the row's typed equipment cells.
+func ModItemCell(name string, t *Table) string {
+	readItem(name, t, shownLast, &name)
+	return name
+}
+
+func readItem(name string, t *Table, order itemOrder, cell *string) (sim.ItemInstance, bool) {
+	item, ok := itemBeforeMasks(name, t, order, cell)
 	if !ok || t.HeldPairMissing(CodeOf(item)) {
 		return sim.ItemInstance{}, false
 	}
 	return item, true
 }
 
-func itemBeforeMasks(name string, t *Table, shown bool) (sim.ItemInstance, bool) {
+func itemBeforeMasks(name string, t *Table, order itemOrder, cell *string) (sim.ItemInstance, bool) {
 	if t == nil || name == "" || len(name) > 4096 {
 		return sim.ItemInstance{}, false
 	}
-	thing := thingByName
-	if !shown && t.Mods.Things != nil {
-		keys := t.Mods.Things
-		thing = func(name string, _ *Table) (Thing, bool) { return keys.Named(name) }
+	shown := func(name string) (data.ItemCode, bool) {
+		code, ok := ShippedItemCode(t, t.installText(name))
+		_, face := t.Mods.Things.Faced(code)
+		return code, ok && !face
 	}
-	if x, ok := thing(name, t); ok {
-		return SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t), true
+	c := itemHead(name, t, order)
+	if c.face != 0 && c.err == nil {
+		return SourceConstructedItem(c.item(c.code, t), t), true
 	}
 	if row := MagicItemRowByName(t, name); row != 0 {
 		return ItemInstanceFromCode(uint16(0x0e00|row), t), true
 	}
-	if shown {
-		if code, ok := ShippedItemCode(t, t.installText(name)); ok {
-			if _, face := t.Mods.Things.Faced(code); !face {
-				return SourceConstructedItem(MakeItem(code, t), t), true
+	if order == shownFirst {
+		if code, ok := shown(name); ok {
+			return SourceConstructedItem(MakeItem(code, t), t), true
+		}
+	}
+	bad := c.err != nil || c.rejected != 0
+	if !bad {
+		if item, ok := c.fromRows(t); ok || order != shownLast {
+			return item, ok
+		}
+	}
+	if order != shownLast {
+		return sim.ItemInstance{}, false
+	}
+	// A shown name as written may end in a blank or hold a brace.
+	code, ok := shown(name)
+	tail, effects := "", 0
+	if !ok && !bad {
+		code, ok = shown(c.head)
+		tail, effects = name[len(c.head):], len(c.effects)
+	}
+	if !ok {
+		return sim.ItemInstance{}, false
+	}
+	if code.Family().Equipment() && (cell != nil || effects != 0) {
+		if full := FullItemName(t, code); full != "" {
+			if cell != nil {
+				*cell = full + tail
+			}
+			if effects != 0 {
+				c.head = full
+				return c.fromRows(t)
 			}
 		}
 	}
-	head, effects, rejected, err := ParseItemCell(name, t)
-	if err != nil || rejected != 0 {
+	if effects != 0 {
 		return sim.ItemInstance{}, false
 	}
-	if !shown && t.Mods.Things != nil {
-		if x, ok := t.Mods.Things.Named(head); ok && x.Code.Family().Equipment() && len(effects) > 0 {
-			item := ItemInstanceFromCode(x.Face.Word(), t)
-			item.Effects = effects
-			item = markThing(item, x.Face)
-			item.Price = RepriceItemInstance(item, t)
-			return SourceConstructedItem(item, t), true
-		}
-		plain := *t
-		plain.Mods.Things = nil
-		t = &plain
-	}
-	if _, item, err := resolveWeaponCell(name, t); err == nil {
-		return item, true
-	}
-	if _, item, err := resolveShieldCell(name, t); err == nil {
-		return item, true
-	}
-	if _, item, err := resolveArmorCell(name, t); err == nil {
-		return item, true
-	}
-	return sim.ItemInstance{}, false
+	return SourceConstructedItem(MakeItem(code, t), t), true
 }
 
 type cheatDefinition struct {
