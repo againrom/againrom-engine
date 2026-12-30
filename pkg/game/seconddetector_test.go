@@ -192,7 +192,7 @@ func TestSecondDetectorAndHandOverMarkCrossSaveAndLoad(t *testing.T) {
 }
 
 // withSecondActions edits the current values of the engine document a
-// second-game file holds.
+// second-game file holds, which LOAD then reads.
 func withSecondActions(t *testing.T, raw []byte, edit func(map[string]any)) []byte {
 	t.Helper()
 	inner, err := sav.EngineDocument(raw)
@@ -207,7 +207,7 @@ func withSecondActions(t *testing.T, raw []byte, edit func(map[string]any)) []by
 	if doc, err = sav.StoreEngineDocument(doc, inner); err != nil {
 		t.Fatal(err)
 	}
-	out, err := sav.EncodeDocumentData(doc)
+	out, err := sav.EncodeDocumentData(asOlderBuild(doc))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,13 +17,14 @@ type BodyReferenceRecord struct {
 	Words      *BodyWords
 }
 
-// BodyWords are a body's attack charge, health hundredths and credit spell as
-// its loaded record holds them. The original runs no tick on a body that is
+// BodyWords are a body's attack charge, health hundredths, credit spell and,
+// where the record states it, facing as its loaded record holds them. The original runs no tick on a body that is
 // on the dead list and in no Group (SAV-1171), so the record's words are the
 // body's own.
 type BodyWords struct {
 	AttackCharge, HealthHundredths uint8
 	CreditSpell                    int8
+	Facing                         *uint8
 }
 
 // bodyReferences are the words the byte form carries: they end when the
@@ -72,6 +73,9 @@ func (w *World) RestoreBodyReferences(rows []BodyReferenceRecord) error {
 			}
 			e := &next[i]
 			e.AttackCharge, e.HealthHundredths, e.KillCreditSpell = int32(words.AttackCharge), words.HealthHundredths, words.CreditSpell
+			if words.Facing != nil {
+				e.Facing, e.DesiredFacing = *words.Facing, *words.Facing
+			}
 		}
 	}
 	w.entities = next

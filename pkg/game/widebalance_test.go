@@ -2,8 +2,10 @@ package game
 
 import (
 	"math"
+	"slices"
 	"testing"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
 
@@ -127,5 +129,84 @@ func TestWideSackMergeSurvivesSaveAndPickup(t *testing.T) {
 		if err := w.TakeSack(hero, at.X, at.Y); err != nil || w.Balance(e.Owner) != want || w.SackCount() != 0 {
 			t.Fatal("pickup", bound, err, w.Balance(e.Owner))
 		}
+	}
+}
+
+// Money above 32 bits comes through a mission of the second game by the rows,
+// for each Player and for a sack on the ground, with the copy and without it.
+func TestWideGoldOfASecondMissionHasRows(t *testing.T) {
+	content := secondGuardMission()
+	f, app, screen, _ := secondBagFrontOf(t, nil, content)
+	secondBagEnter(t, f, app, screen)
+	w, slot := f.live.world, f.live.localSlot
+	hero, _ := w.Entity(f.live.mission.ids[0])
+	const purse, dropped, foe = int64(1) << 34, 2*math.MaxInt32 + 5, int64(1)<<33 + 1
+	if !w.SetBalance(slot, purse) || !w.SetBalance(2, foe) {
+		t.Fatal("the World takes no wide balance")
+	}
+	for _, part := range []uint32{math.MaxInt32, math.MaxInt32, 5} {
+		f.live.pending = append(f.live.pending, sim.DropGold(slot, part, sim.CellPoint{X: hero.X, Y: hero.Y}))
+	}
+	f.live.tick()
+	raw := savedMission(t, f)
+	if ext := saveExtOf(raw); ext != ".savx" {
+		t.Fatal("the SAVE is a", ext)
+	}
+	for name, file := range map[string][]byte{"whole": raw, "a damaged copy": withoutEngineLeaf(t, raw)} {
+		cold := secondMissionLoadBytesOf(t, content, file)
+		got := cold.live.world
+		if s := got.Sacks(); len(s) != 1 || s[0].Gold != dropped || got.Balance(slot) != purse-dropped || got.Balance(2) != foe {
+			t.Fatalf("%s: sacks %+v, balances %d and %d", name, s, got.Balance(slot), got.Balance(2))
+		}
+		assertMissionWorldEqual(t, w, got, "wide gold, "+name)
+	}
+}
+
+// A cell with a unit and no cell record gets a record in our file and is
+// without one again after its LOAD. The original's file states the hero's cell.
+func TestMissionCellWithoutARecordStaysWithoutOne(t *testing.T) {
+	install := secondMissionContent{terrain: true}
+	original := secondMissionStatedFile(t, secondMissionRealHero())
+	f, _, _ := secondMissionLoadFileOf(t, install, original)
+	w := f.live.world
+	hero := secondMissionActor(t, w)
+	key := uint16(hero.Y)<<8 | uint16(hero.X)
+	recorded := func(w *sim.World) bool {
+		_, cells, _, _ := w.SavedActorMotions()
+		return slices.ContainsFunc(cells, func(c sim.SavedActorCell) bool { return c.Cell == key })
+	}
+	stated := func(w *sim.World) bool {
+		return slices.ContainsFunc(w.SavedCellRecords(), func(c sim.SavedCellRecord) bool { return c.Cell == key })
+	}
+	if _, planes := w.SavedCellPlanes(); !planes {
+		t.Fatal("the mission has no cell planes")
+	}
+	if !recorded(w) || !stated(w) {
+		t.Fatalf("the hero's cell has slots %v and a record %v before the removal", recorded(w), stated(w))
+	}
+	if err := restoreUnrecorded(w, []uint16{key}, nil, nil); err != nil || recorded(w) || stated(w) {
+		t.Fatal("the record stays:", err)
+	}
+	raw := savedMission(t, f)
+	if doc, err := sav.DecodeDocumentData(raw); err != nil || !slices.ContainsFunc(doc.World.Cells, func(c sav.DocumentCellData) bool { return c.Cell == key }) {
+		t.Fatal("our file has no record of the hero's cell:", err)
+	}
+	for name, file := range map[string][]byte{"whole": raw, "a damaged copy": withoutEngineLeaf(t, raw)} {
+		cold := secondMissionLoadBytesOf(t, install, file).live.world
+		if recorded(cold) || stated(cold) {
+			t.Errorf("%s: the LOAD gives the cell a record", name)
+		}
+		assertMissionWorldEqual(t, w, cold, "a cell without a record, "+name)
+	}
+
+	// The same cell with its slots and without a record.
+	f, _, _ = secondMissionLoadFileOf(t, install, original)
+	w = f.live.world
+	if err := restoreUnrecorded(w, nil, nil, []uint16{key}); err != nil || stated(w) || !recorded(w) {
+		t.Fatal("the slots stay with a record or are gone:", err)
+	}
+	cold := secondMissionLoadBytesOf(t, install, withoutEngineLeaf(t, savedMission(t, f))).live.world
+	if stated(cold) || !recorded(cold) {
+		t.Errorf("the LOAD gives a record %v and slots %v, want slots alone", stated(cold), recorded(cold))
 	}
 }

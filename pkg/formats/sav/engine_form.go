@@ -807,11 +807,21 @@ func (o *formOrder) writeCommands(out *DocumentData, keeps ProfileKeeps) {
 }
 
 // writeDamage writes a Unit record's damage pair as the two bytes that state
-// it; a pair no two bytes state keeps the record's nearest ones.
+// it, and a pair no two bytes state as the nearest below it in fifteens, by the
+// rule of a creature's row (R2-ENGINE-483, DIV-7020). No byte is negative, so a
+// negative number is written as 0. A pair the rule keeps in plain bytes keeps
+// the bytes the record holds.
 func writeDamage(r *DocumentRecordData, pair [2]int32) {
-	base, spread, ok := intmath.InFifteens(pair[0], pair[1])
+	pair = [2]int32{max(pair[0], 0), max(pair[1], 0)}
+	base, spread, stated := intmath.InFifteens(pair[0], pair[1])
+	if !stated {
+		if pair[0] < 0x80 && pair[1] <= pair[0]+0xff {
+			return
+		}
+		base, spread = byte(min(pair[0]/15, 0x7f))|0x80, byte(min(pair[1]/15, 0xff))
+	}
 	for i := range r.Raw {
-		if b := r.Raw[i].Bytes; ok && r.Raw[i].Name == "UA6" && len(b) == 24 {
+		if b := r.Raw[i].Bytes; r.Raw[i].Name == "UA6" && len(b) == 24 {
 			b[damageAt], b[damageAt+1] = base, spread
 		}
 	}

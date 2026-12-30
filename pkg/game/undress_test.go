@@ -334,6 +334,9 @@ func TestScriptUndressSettlesNumbersAndFigureOfEveryPerson(t *testing.T) {
 			requireShieldWearInstance(t, "after load", back.world.WornAt(id, 1), item)
 			after, _ := back.world.Entity(id)
 			got, _ := back.world.CarriedStacks(id)
+			if m.second {
+				pack, got = withoutNumbers(pack), withoutNumbers(got)
+			}
 			if !slices.EqualFunc(pack, got, sim.StackStateEqual) || numbers(before) != numbers(after) || before.SecondaryDamage != after.SecondaryDamage {
 				t.Errorf("pack %+v became %+v, numbers %v became %v, damage %+v became %+v", pack, got, numbers(before), numbers(after), before.SecondaryDamage, after.SecondaryDamage)
 			}
@@ -350,4 +353,14 @@ func TestScriptUndressSettlesNumbersAndFigureOfEveryPerson(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutNumbers is stacks without the numbers of things: the records of the
+// second game have none.
+func withoutNumbers(stacks []sim.ItemStack) []sim.ItemStack {
+	out := slices.Clone(stacks)
+	for i := range out {
+		out[i].ObjectID = 0
+	}
+	return out
 }

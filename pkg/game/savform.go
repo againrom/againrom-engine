@@ -38,6 +38,9 @@ type savedForm struct {
 	// players is each Player's tables in the profile's records; nil writes
 	// none.
 	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[archiveIndex]sav.PlayerKeep, error)
+	// rows puts in out, the profile's document, what its records cannot hold
+	// of w; a town's rows come after its records are encoded. nil writes none.
+	rows func(w *sim.World, table *mapload.Table, doc, out *sav.DocumentData)
 	// leaf is that the engine's own document travels in the AgainromForm
 	// leaf, which a LOAD reads.
 	leaf bool
@@ -58,7 +61,7 @@ var firstSavedForms = savedForms{
 // SAVE has no World (exportable refuses one); its records keep the members'
 // orders.
 var secondSavedForms = savedForms{
-	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
+	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, players: secondPlayerTables, rows: stateMissionRows, leaf: true},
 	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, keeps: secondTownKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
 }
 
@@ -129,6 +132,9 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 		if out.SecondTail, err = form.tail(s); err != nil {
 			return sav.DocumentData{}, false, err
 		}
+	}
+	if form.rows != nil && w != nil {
+		form.rows(w, f.Table, &doc, &out)
 	}
 	return out, form.leaf, nil
 }

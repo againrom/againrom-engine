@@ -945,6 +945,7 @@ func (w *World) closeStep(r *stepRun) {
 	w.syncAreaCosts()
 
 	w.releaseHeldOrders()
+	w.releaseLoadedCasts()
 	w.releaseBodyReferences()
 	tickClocks[w.game.tickClock].endStep(w, r.tr)
 	if w.savedObjects != nil && len(w.savedObjects.BookRoots) != 0 {

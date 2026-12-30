@@ -83,13 +83,11 @@ func TestReleaseSecondOriginalCorpseKeepsItsWeaponThroughSaveAndLoad(t *testing.
 		return cold, load(cold, out)
 	}
 	// The first LOAD of an engine save settles fields the original file never
-	// held, so the digest is compared across the next SAVE and LOAD.
+	// held, so the Worlds are compared across the next SAVE and LOAD.
 	second, again := reload(save(f))
 	_, third := reload(save(second))
 	if len(again.DeadBodies()) != len(w.DeadBodies()) || !reflect.DeepEqual(third.DeadBodies(), again.DeadBodies()) {
 		t.Fatalf("kept contents after LOAD = %+v, want %+v", third.DeadBodies(), w.DeadBodies())
 	}
-	if third.Hash() != again.Hash() {
-		t.Fatalf("digest after LOAD = %#x, want %#x", third.Hash(), again.Hash())
-	}
+	assertMissionWorldEqual(t, again, third, "the next SAVE and LOAD")
 }

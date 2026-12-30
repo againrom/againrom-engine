@@ -224,9 +224,7 @@ func TestReleaseSecondMissionThirtyStartsWithIglez(t *testing.T) {
 	secondMissionNamedSave(t, f, app, out, "Thirty Iglez")
 	cold, _ := secondMissionColdAt(t, out, secondSaveFile(t, out, "Thirty Iglez"), 30)
 	secondThirtyParty(t, cold, "cold mission 30")
-	if cold.live.world.Hash() != f.live.world.Hash() {
-		t.Fatal("the cold LOAD of mission 30 differs from its SAV")
-	}
+	assertMissionWorldEqual(t, f.live.world, cold.live.world, "the cold LOAD of mission 30")
 }
 
 // TestReleaseSecondIglezTalksDrawHisPortrait: every page of the stage-30

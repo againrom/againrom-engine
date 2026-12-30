@@ -165,6 +165,7 @@ type currentActionData struct {
 	CellPlaneResidue     currentCellPlaneResidues `json:",omitempty"`
 	SpellCasters         []currentSpellCaster
 	WorldEffectTokens    []currentWorldEffectToken        `json:",omitempty"`
+	ProjectileOwners     []sim.ProjectileOwner            `json:",omitempty"`
 	EffectWidths         []currentEffectWidth             `json:",omitempty"`
 	Values               map[sim.EntityID]sim.ActorValues `json:",omitempty"`
 	Policy               *sim.CurrentWorldPolicy          `json:",omitempty"`
@@ -176,6 +177,7 @@ type currentActionData struct {
 	NativeDeliveries     []currentNativeDelivery          `json:",omitempty"`
 	Session              *currentSessionData              `json:",omitempty"`
 	Town                 *currentTownRows                 `json:",omitempty"`
+	Mission              *currentMissionRows              `json:",omitempty"`
 	// Residue holds each keyed residue carrier's rows under its name.
 	Residue map[string]json.RawMessage `json:",omitempty"`
 }
@@ -849,6 +851,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	if err := captureCurrentWorldEffectTokens(state, w, &a); err != nil {
 		return err
 	}
+	a.ProjectileOwners = w.ProjectileOwners()
 	if err := captureCurrentNativeBasis(doc, &a); err != nil {
 		return err
 	}

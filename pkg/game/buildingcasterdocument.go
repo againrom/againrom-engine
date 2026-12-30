@@ -57,6 +57,31 @@ func virtualCasterRecords(w *sim.World, doc *sav.DocumentData) ([]sav.DocumentRe
 	return records, nil
 }
 
+// unownedBuildingCasters is the caster list of w where file, the records of its
+// SAVE, cannot state it: a record names the owner by his Player, and an owner
+// without one is lost, as is the cap on a power.
+func unownedBuildingCasters(w *sim.World, file *sav.DocumentData) []sim.BuildingCaster {
+	list := w.BuildingCasters()
+	if len(list) == 0 || !w.SavesBuildingCasters() {
+		return nil
+	}
+	players := map[uint32]bool{}
+	for i := range file.Objects {
+		if file.Objects[i].Class != "Player" {
+			continue
+		}
+		if slot, err := savedStructureValue(&file.Objects[i], "Slot"); err == nil {
+			players[slot] = true
+		}
+	}
+	for _, c := range list {
+		if !players[c.Owner] || c.Capped {
+			return list
+		}
+	}
+	return nil
+}
+
 // virtualCasterKeyBase opens the identity range the caster records take; no
 // other generated record writes this high byte.
 const virtualCasterKeyBase = 0x5f000000
@@ -64,11 +89,13 @@ const virtualCasterKeyBase = 0x5f000000
 // applyOriginalBuildingCasters replaces the world's caster list with the saved
 // one. A game that saves no list has none after a LOAD (UNIT-615). In the
 // second game the list is the one the engine's own document says it carried,
-// else the file's records, else the map's for the buildings still standing: an
-// original file where the list is empty, and every save this engine wrote
-// before it carried the list (DIV-4718). A file's caster whose reference names
-// no Player takes the owner of the map's caster on its cell word.
-func applyOriginalBuildingCasters(ms *Mission, a *currentActionData, casters []sav.VirtualCaster) {
+// else that of rows, the leaf of a file read by its records, else the file's
+// records, else the map's for the buildings still standing: an original file
+// where the list is empty, and every save this engine wrote before it carried
+// the list (DIV-4718). In a file with rows an empty list says that no tower is
+// left. A file's caster whose reference names no Player takes the owner of the
+// map's caster on its cell word.
+func applyOriginalBuildingCasters(ms *Mission, a *currentActionData, rows *currentMissionRows, casters []sav.VirtualCaster) {
 	if ms == nil || ms.Map == nil || ms.World == nil {
 		return
 	}
@@ -78,6 +105,10 @@ func applyOriginalBuildingCasters(ms *Mission, a *currentActionData, casters []s
 	}
 	if a != nil && a.BuildingCastersWritten {
 		ms.World.DeclareBuildingCasters(a.BuildingCasters)
+		return
+	}
+	if rows != nil && (len(casters) == 0 || len(rows.Casters) != 0) {
+		ms.World.DeclareBuildingCasters(rows.Casters)
 		return
 	}
 	fromMap := mapload.BuildingCasters(ms.Map, ms.World)

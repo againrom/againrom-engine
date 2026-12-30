@@ -157,7 +157,7 @@ func TestOriginalLoadRanksDeadRecordBodiesInRootOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc.DeadActors = []archiveIndex{3, 1, 2}
-	importSavedDeadList(w, &SnapshotSAVDocument{Document: doc})
+	importSavedDeadList(w, &SnapshotSAVDocument{Document: doc}, nil)
 	if got := w.DeadList(); !reflect.DeepEqual(got, []sim.EntityID{13, 11, 12}) {
 		t.Fatalf("dead list %v, want the root order [13 11 12]", got)
 	}

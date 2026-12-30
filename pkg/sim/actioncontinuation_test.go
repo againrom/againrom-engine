@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -363,11 +364,95 @@ func TestActionRowsStateTheSummonerAndTheWithdrawnStandDown(t *testing.T) {
 	if got := cold.savedOrder(1); got.stoodDown || cold.entities[i].summonKey != summonKeyOf(3) {
 		t.Fatalf("stood down %v, summon key %d", got.stoodDown, cold.entities[i].summonKey)
 	}
+	// A mark the order gives no more is stated too, with a Bless mark past its
+	// pause.
+	w.savedOrder(1).State, w.savedOrder(1).stoodDown = uint32(actorStateGuard), true
+	w.entities[i].blessPrepared = 1
+	for w.blessPaused(i) {
+		w.tick++
+	}
+	cold.tick, cold.savedOrder(1).State, cold.savedOrder(1).stoodDown = w.tick, uint32(actorStateGuard), false
+	if w.savedGroups.atStandDown(w.savedOrder(1)) {
+		t.Fatal("a guard's order gives the stand-down mark")
+	}
+	if err := cold.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !cold.savedOrder(1).stoodDown || cold.entities[i].blessPrepared != 1 {
+		t.Fatalf("stood down %v, Bless mark %d", cold.savedOrder(1).stoodDown, cold.entities[i].blessPrepared)
+	}
 	b := actionCopy(t, a)
 	if err := b.RemapActors(func(id EntityID, _ bool) (EntityID, error) { return id + 100, nil }); err != nil {
 		t.Fatal(err)
 	}
 	if got := b.Actors[i].Summoner; got == nil || *got != 103 || *a.Actors[i].Summoner != 3 {
 		t.Fatalf("remapped summoner %v, source %v", got, a.Actors[i].Summoner)
+	}
+}
+
+// The rows of a mission file state both words too, and a creature whose caster
+// no record holds stays a summoned one with his orders.
+func TestMissionRowsStateTheSummonerAndTheWithdrawnStandDown(t *testing.T) {
+	recorded := func(EntityID) SavedActorOrder { return SavedActorOrder{} }
+	w := refusedMove(t, 3)
+	for k := 0; k < 20*scriptCycle && !w.savedOrder(1).stoodDown; k++ {
+		Step(w, nil)
+	}
+	i := indexOfEntity(w.entities, 1)
+	w.entities[i].summonKey = summonKeyOf(3)
+	for _, down := range []bool{true, false} {
+		w.savedOrder(1).stoodDown = down
+		rows := w.MissionActions(recorded)
+		cold := *w
+		cold.entities = append([]Entity(nil), w.entities...)
+		cold.entities[i].summonKey = 0
+		if err := cold.restoreMissionActions(rows, recorded); err != nil {
+			t.Fatal(err)
+		}
+		if got := cold.savedOrder(1); got == nil || got.stoodDown != down || cold.entities[i].summonKey != summonKeyOf(3) {
+			t.Fatalf("order %+v, summon key %d, want stood down %v", got, cold.entities[i].summonKey, down)
+		}
+	}
+	other := *w
+	other.savedGroups, other.entities = cloneSavedGroups(w.savedGroups), slices.Clone(w.entities)
+	other.savedOrder(1).State, other.savedOrder(1).stoodDown, other.entities[i].blessPrepared = uint32(actorStateGuard), true, 1
+	other.tick += blessPauseTicks + 1
+	cold := other
+	cold.savedGroups, cold.entities = cloneSavedGroups(other.savedGroups), slices.Clone(other.entities)
+	cold.savedOrder(1).stoodDown, cold.entities[i].blessPrepared = false, 0
+	if err := cold.restoreMissionActions(other.MissionActions(recorded), recorded); err != nil {
+		t.Fatal(err)
+	}
+	if got := cold.savedOrder(1); got == nil || !got.stoodDown || cold.entities[i].blessPrepared != 1 {
+		t.Fatalf("order %+v, Bless mark %d", got, cold.entities[i].blessPrepared)
+	}
+	gone := w.MissionActions(recorded).Remapped(func(id EntityID, _ bool) (EntityID, error) {
+		if id == 3 {
+			return 0, errors.New("no record")
+		}
+		return id, nil
+	})
+	at := slices.IndexFunc(gone.Units, func(m MissionAction) bool { return m.Actor.Entity == 1 })
+	if at < 0 || gone.Units[at].Actor.Order == nil || gone.Units[at].Actor.Summoner == nil || *gone.Units[at].Actor.Summoner != goneSummoner {
+		t.Fatalf("the creature of a caster without a record: %+v", gone.Units)
+	}
+
+	// The creatures of two such casters do not count against one limit.
+	one, two := EntityID(3), EntityID(4)
+	var units []MissionAction
+	for i, by := range []*EntityID{&one, &two, &one} {
+		units = append(units, MissionAction{Actor: ActorContinuation{Entity: EntityID(10 + i), Summoner: by}})
+	}
+	apart := MissionActions{Units: units}.Remapped(func(id EntityID, _ bool) (EntityID, error) {
+		if id < 10 {
+			return 0, errors.New("no record")
+		}
+		return id, nil
+	})
+	if len(apart.Units) != 3 {
+		t.Fatalf("%d creatures, want 3", len(apart.Units))
+	}
+	if a, b, c := *apart.Units[0].Actor.Summoner, *apart.Units[1].Actor.Summoner, *apart.Units[2].Actor.Summoner; a == b || a != c {
+		t.Errorf("the creatures count against %d, %d and %d, want the first and the last against one", a, b, c)
 	}
 }

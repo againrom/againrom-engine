@@ -67,9 +67,9 @@ func secondRecordValue(r sav.DocumentRecordData, name string) (uint32, bool) {
 
 // A second-game mission LOADed from a file whose Building is row 330 holds
 // the row; its SAVE writes the row in the record's +0xc, a Pointer record
-// for the Building's Pointer kind, and the file's LOAD holds it again with
-// the World hash of the play that saved it. Its records alone LOAD the row
-// too. Fails while a structure keeps one byte of the row (330 > 74).
+// for the Building's Pointer kind, and the file's LOAD holds it again, as that
+// Pointer, and goes on as the play that saved it. Its records alone LOAD the
+// row too. Fails while a structure keeps one byte of the row (330 > 74).
 func TestSecondMissionKeepsABuildingRowAbove255(t *testing.T) {
 	p := pointerSaveRecord()
 	p.class, p.token0C, p.word = "Building", 330, 0
@@ -83,10 +83,8 @@ func TestSecondMissionKeepsABuildingRowAbove255(t *testing.T) {
 	if cold.live == nil {
 		t.Fatal("the SAVE does not LOAD")
 	}
-	checkSecondStructure(t, "the SAVE's LOAD", cold.live.world, sim.SavedBuilding, 330, 0)
-	if cold.live.world.Hash() != f.live.world.Hash() {
-		t.Fatalf("the SAVE's LOAD has World hash %x, the play that saved it %x", cold.live.world.Hash(), f.live.world.Hash())
-	}
+	checkSecondStructure(t, "the SAVE's LOAD", cold.live.world, sim.SavedPointer, 330, 1)
+	assertMissionWorldEqual(t, f.live.world, cold.live.world, "the SAVE's LOAD")
 	bare := secondMissionLoadBytesOf(t, pointerSaveMission(), withoutEngineDocument(t, raw))
 	if bare.live == nil {
 		t.Fatal("the SAVE's records alone do not LOAD")
@@ -126,9 +124,7 @@ func TestSecondMissionWritesAPointerBackAsAPointer(t *testing.T) {
 				t.Fatal("the SAVE does not LOAD")
 			}
 			held("the SAVE's LOAD", cold.live.world)
-			if cold.live.world.Hash() != f.live.world.Hash() {
-				t.Fatalf("the SAVE's LOAD has World hash %x, the play that saved it %x", cold.live.world.Hash(), f.live.world.Hash())
-			}
+			assertMissionWorldEqual(t, f.live.world, cold.live.world, "the SAVE's LOAD")
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), withoutEngineDocument(t, raw), 0o600); err != nil {
 				t.Fatal(err)

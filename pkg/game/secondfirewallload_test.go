@@ -16,7 +16,8 @@ func secondFireWallContent() secondMissionContent {
 	return secondMissionContent{spells: map[int]dbEntry{3: {name: "wall_of_fire", params: p}}}
 }
 
-// A fire wall goes on after SAVE and LOAD, twice, as in the run without one:
+// A fire wall goes on after SAVE and LOAD, by the whole file and then by its
+// records and leaves alone, as in the run without one:
 // the same cells, countdown, costs and health on every tick to its end.
 func TestSecondMissionFireWallGoesOnAfterLoad(t *testing.T) {
 	hero := secondMissionFixtureHero()
@@ -37,7 +38,7 @@ func TestSecondMissionFireWallGoesOnAfterLoad(t *testing.T) {
 		}
 		live.live.tick()
 	}
-	reload := func(f *FrontEnd) *FrontEnd {
+	reload := func(f *FrontEnd, bare bool) *FrontEnd {
 		t.Helper()
 		save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 		if _, err := save(true); err != nil {
@@ -46,6 +47,15 @@ func TestSecondMissionFireWallGoesOnAfterLoad(t *testing.T) {
 		entries, err := secondSaveFiles(dir)
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("the SAVE wrote %d files, %v", len(entries), err)
+		}
+		if path := filepath.Join(dir, entries[0].Name); bare {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, withoutEngineLeaf(t, raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		cold, _ := secondMissionLoadOf(t, secondFireWallContent(), dir, entries[0].Name)
 		if err := os.Remove(filepath.Join(dir, entries[0].Name)); err != nil {
@@ -61,7 +71,7 @@ func TestSecondMissionFireWallGoesOnAfterLoad(t *testing.T) {
 		t.Fatal("the wall holds no cell")
 	}
 	start := secondMissionActor(t, live.live.world).HP
-	cold := reload(live)
+	cold := reload(live, false)
 	for tick := 0; ; tick++ {
 		got, want := cold.live.world, live.live.world
 		if !reflect.DeepEqual(got.CellEffects(), want.CellEffects()) {
@@ -82,7 +92,7 @@ func TestSecondMissionFireWallGoesOnAfterLoad(t *testing.T) {
 			t.Fatal("the wall never ends")
 		}
 		if tick == 30 {
-			cold = reload(cold)
+			cold = reload(cold, true)
 		}
 		cold.live.tick()
 		live.live.tick()

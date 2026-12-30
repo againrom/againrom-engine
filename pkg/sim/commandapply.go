@@ -15,6 +15,21 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 	// runs marks the commands a listed-unit order has already taken.
 	var runs *orderRuns
 	places := w.repeatedPlaces(cmds)
+	// rearmed are the worn places a command of this advance has filled. The
+	// thing a later command saw there is off. A saved object says so by its
+	// number; a thing without one can look like the new one.
+	var rearmed map[wornPlace]bool
+	rearm := func(id EntityID, slot int) {
+		if rearmed == nil {
+			rearmed = map[wornPlace]bool{}
+		}
+		rearmed[wornPlace{id, slot}] = true
+	}
+	namesWorn := func(i int, c Command, slot int) bool {
+		id := w.entities[i].ID
+		return c.matchesWorn(w.equipment[i], slot, w.positions[id]...) &&
+			(c.Item == 0 || !rearmed[wornPlace{id, slot}] || w.wornItem(i, slot).ObjectID != 0)
+	}
 	defer func() { w.attackIssued = false }()
 	// dropped is where the commands of a refused reply end.
 	dropped := 0
@@ -30,7 +45,19 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			continue
 		}
 		if c.Kind == KindHandSet {
+			i := indexOfEntity(w.entities, c.Entity)
+			var held [handCount]ItemInstance
+			if i >= 0 {
+				copy(held[:], w.equipment[i][:])
+			}
 			w.applyHandSet(c)
+			if a := HandSetAction(c.X); i >= 0 && (a == HandSetTake || a == HandSetSwap) {
+				for hand := range held {
+					if w.equipment[i][hand].kit != held[hand].kit {
+						rearm(c.Entity, hand+1)
+					}
+				}
+			}
 			continue
 		}
 		if c.Kind == KindModSetting || c.Kind == KindHeroSetting {
@@ -308,12 +335,15 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if rule := w.equipmentDisplacement; rule != nil && c.Item != 0 && (slot == 2 || slot == 1 && displace == 0) {
 				displace = rule(slot, w.carried[i][c.X].ItemInstance, w.equipment[i])
 			}
-			if w.equip(i, int(c.X), slot, displace) && !w.equipment[i][0].Empty() {
-				w.spendStartingWeapon(c.Entity)
+			if w.equip(i, int(c.X), slot, displace) {
+				rearm(c.Entity, slot)
+				if !w.equipment[i][0].Empty() {
+					w.spendStartingWeapon(c.Entity)
+				}
 			}
 			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
-			if !c.matchesWorn(w.equipment[i], int(c.X), w.positions[w.entities[i].ID]...) {
+			if !namesWorn(i, c, int(c.X)) {
 				continue
 			}
 			// The move itself is equip.go's own unequip, on equip's own
@@ -346,7 +376,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		case KindRearrangeCarried:
 			w.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
 		case KindDropWorn:
-			if !c.matchesWorn(w.equipment[i], int(c.Spell), w.positions[w.entities[i].ID]...) {
+			if !namesWorn(i, c, int(c.Spell)) {
 				continue
 			}
 			// drop.go's own function again, restated over an equipment

@@ -479,7 +479,7 @@ func importSavedDocument(ms *Mission, state *SnapshotSAVDocument, origins []sav.
 // binding or, for a body an original SAV restored as a dead record with no
 // actor binding, by the record's class and Identity key, the key
 // rootDeadActors writes it under.
-func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument) {
+func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument, registry *originalActorRegistry) {
 	doc := state.bodyRecords()
 	if doc == nil {
 		return
@@ -489,6 +489,15 @@ func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument) {
 		identity uint32
 	}
 	records := map[sourceKey]sim.EntityID{}
+	if state.Document == nil && registry != nil {
+		// A partial state binds no actor; a body read as a whole one is in the
+		// registry.
+		for _, b := range registry.actors {
+			if b.Source.CurrentEntity && b.Source.Identity != 0 {
+				records[sourceKey{b.Source.Class, b.Source.Identity}] = b.ID
+			}
+		}
+	}
 	for _, d := range w.OriginalDeadActors() {
 		records[sourceKey{savedActorClass(d.Source.Class), d.Source.Identity}] = d.ID
 	}

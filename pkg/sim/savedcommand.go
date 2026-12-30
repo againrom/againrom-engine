@@ -108,6 +108,24 @@ func (w *World) noteSavedCommand(id EntityID, ordered, posted bool) {
 // noteCommandOrder marks a loaded command's order as replaced.
 func (w *World) noteCommandOrder(id EntityID) { w.noteSavedCommand(id, true, false) }
 
+// releaseLoadedCasts resets each loaded command of a retained cast, prepared
+// byte 8 or 9, whose cast has ended: an idle unit holds 0 there
+// (R2-ENGINE-5934). A SAVE would give the byte back, and LOAD the cast.
+func (w *World) releaseLoadedCasts() {
+	for _, r := range w.savedCommands {
+		if r.Ordered || r.Body || r.Bytes[8] != CastOrderKind(false) && r.Bytes[8] != CastOrderKind(true) {
+			continue
+		}
+		i := indexOfEntity(w.entities, r.Entity)
+		if i < 0 || w.entities[i].PendingOrder.Kind != PendingNone {
+			continue
+		}
+		if s := w.orderStateAt(i); s.book == castNone && s.scroll == scrollNone {
+			w.noteCommandOrder(r.Entity)
+		}
+	}
+}
+
 // noteCommandOffsets writes the members' new formation offsets into their
 // loaded commands too. A SAVE keeps the loaded pair where the current order
 // holds zero, so without this a zero the order stored would not be saved.

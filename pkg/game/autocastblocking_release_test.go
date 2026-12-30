@@ -59,7 +59,7 @@ func changeSavedStructureBlocking(t *testing.T, raw []byte, st sim.Structure, ma
 		file, err = sav.StoreEngineDocument(file, out)
 	}
 	if err == nil {
-		out, err = sav.EncodeDocumentData(file)
+		out, err = sav.EncodeDocumentData(asOlderBuild(file))
 	}
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -329,8 +330,11 @@ func TestSecondGameCollectContinuesAfterSAVLoad(t *testing.T) {
 					t.Fatal("SAVE changed the World, or the two runs differ before it")
 				}
 				cold, _ := loadCollectSAV(t, raw)
-				if e, _ := cold.live.world.Entity(hero.ID); !e.PendingOrder.Collect || !afterTake && cold.live.world.Hash() != saved {
-					t.Fatalf("LOAD: hero %+v, hash equal %v", e.PendingOrder, cold.live.world.Hash() == saved)
+				if e, _ := cold.live.world.Entity(hero.ID); !e.PendingOrder.Collect {
+					t.Fatalf("LOAD: hero %+v", e.PendingOrder)
+				}
+				if !afterTake {
+					assertMissionWorldEqual(t, w, cold.live.world, "LOAD")
 				}
 				runs[k] = cold.live
 			}
@@ -339,7 +343,10 @@ func TestSecondGameCollectContinuesAfterSAVLoad(t *testing.T) {
 			runs[0].tick()
 			runs[1].tick()
 			a, b := runs[0].world, runs[1].world
-			if !afterTake && a.Hash() != b.Hash() || !reflect.DeepEqual(a.EntityView(), b.EntityView()) || !reflect.DeepEqual(a.Sacks(), b.Sacks()) || a.Purse(sim.SelfSlot) != b.Purse(sim.SelfSlot) {
+			if !afterTake {
+				assertMissionWorldEqual(t, a, b, fmt.Sprintf("tick %d after LOAD", k))
+			}
+			if !reflect.DeepEqual(a.EntityView(), b.EntityView()) || !reflect.DeepEqual(a.Sacks(), b.Sacks()) || a.Purse(sim.SelfSlot) != b.Purse(sim.SelfSlot) {
 				t.Fatalf("after take %v, tick %d after LOAD: the loaded run left the unsaved one", afterTake, k)
 			}
 		}

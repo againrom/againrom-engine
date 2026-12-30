@@ -288,6 +288,10 @@ func worldCarrierSet() []worldCarrier {
 			capture: func(live *sim.World, s *Snapshot) { s.struck = live.StruckVictims() },
 			decode: map[carrierRecord]func(carrierDecode) error{
 				snapshotRecord: func(c carrierDecode) error { c.w.SetStruckVictims(c.s.struck); return nil }}},
+		{home: "World marks that decide nothing at its tick: old Bless marks and stand-downs, the owners of projectiles",
+			capture: func(live *sim.World, s *Snapshot) { s.idleMarks = live.IdleMarks() },
+			decode: map[carrierRecord]func(carrierDecode) error{
+				snapshotRecord: func(c carrierDecode) error { c.w.SetIdleMarks(c.s.idleMarks); return nil }}},
 		{home: "World held book Spells, the active Spell word past a cast's recovery", stage: lateStage,
 			capture: func(live *sim.World, s *Snapshot) { s.heldSpells = live.HeldSpells() },
 			decode: map[carrierRecord]func(carrierDecode) error{
@@ -439,7 +443,10 @@ func worldCarrierSet() []worldCarrier {
 			writer: func(c carrierSave) error { return keepLoadedDeadRecords(c.state, c.world, c.s.loadedDocument) }, stage: recordStage},
 		{home: "World dead list order, read from the dead-actor roots rootDeadActors writes",
 			decode: map[carrierRecord]func(carrierDecode) error{
-				entryRecord: func(c carrierDecode) error { importSavedDeadList(c.w, c.ms.savedDocument); return nil }}},
+				entryRecord: func(c carrierDecode) error {
+					importSavedDeadList(c.w, c.ms.savedDocument, c.ms.actorRegistry)
+					return nil
+				}}},
 		{home: "town spell-effect owners",
 			writer: func(c carrierSave) error {
 				if c.s.Mission == 0 {
@@ -479,7 +486,13 @@ func worldCarrierSet() []worldCarrier {
 			writer: func(c carrierSave) error { return c.f.finalizeCurrentPlaneResidue(c.doc, *c.s) }},
 		{home: "World spell-effect Tokens", stage: lateStage,
 			decode: map[carrierRecord]func(carrierDecode) error{
-				tokenRecord: func(c carrierDecode) error { return restoreCurrentWorldEffectTokens(c.ms, c.actions) }},
+				tokenRecord: func(c carrierDecode) error {
+					if err := restoreCurrentWorldEffectTokens(c.ms, c.actions); err != nil {
+						return err
+					}
+					c.ms.World.SetProjectileOwners(c.actions.ProjectileOwners)
+					return nil
+				}},
 			writer: func(c carrierSave) error { return finalizeCurrentWorldEffectTokens(c.doc) }},
 		{home: "World session entry, and the item Token T08 it publishes into the loaded record",
 			decode: map[carrierRecord]func(carrierDecode) error{
@@ -492,7 +505,8 @@ func worldCarrierSet() []worldCarrier {
 // seatTownPurse seeds a mission that does not resume a saved World with the
 // between-mission purse, a session with its players' own. Exact Player
 // bindings have already restored the current Money; a participant shortcut
-// must not overwrite it or invent a SelfSlot.
+// must not overwrite it or invent a SelfSlot. A balance above 32 bits whose
+// word the loaded purse is was restored too, and stays.
 func seatTownPurse(c carrierSeat) error {
 	r, ms := c.r, c.ms
 	if r.snap != nil || ms.savedDocument != nil && ms.savedDocument.PlayerPurses != nil {
@@ -504,7 +518,11 @@ func seatTownPurse(c carrierSeat) error {
 			ms.World.SetBalance(r.fill.localRosterSlot(), int64(r.town.Gold()))
 			return nil
 		}
-		seats = []seatRecord{{slot: r.fill.localRosterSlot(), purse: sim.GoldFromWord(*r.initialPurse)}}
+		slot := r.fill.localRosterSlot()
+		if ms.World.Purse(slot) == *r.initialPurse {
+			return nil
+		}
+		seats = []seatRecord{{slot: slot, purse: sim.GoldFromWord(*r.initialPurse)}}
 	}
 	for _, s := range seats {
 		ms.World.SetBalance(s.slot, s.purse)
@@ -794,6 +812,8 @@ func settleLoadedApplication(c carrierSeat) error {
 		}
 		mw.seedRestoredRuns()
 		mw.stampAfterLoad()
+		mw.takeWaiting(ms.waiting)
+		ms.waiting = nil
 	}
 	if !r.fresh() && len(mw.world.ActiveEffects()) != 0 {
 		mw.syncEffectMarks(false)

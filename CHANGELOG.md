@@ -32,10 +32,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A regeneration potion drunk in town now lasts its full time in the next mission, even after saving and loading.
 - [ROM1] Using a scroll without a spell in the town shop now consumes it and applies its effect.
 - [ROM2] Matching potions from different shelves now share a space on the deal table, even when it is full. Undo returns each potion to its shelf.
-- [ROM2] A game saved in a town now opens and goes on the same even when a part of the file is damaged. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
+- [ROM2] A game saved in a town or in a mission now opens in most cases even when a part of the file is damaged; if something is lost, the Load page says what. Loading a town no longer sets your kill count to zero, and a hero no longer carries the weight of the bag twice into the next mission.
 - [ROM2] After you load a game saved in a town, the hero's items stand in the same order in the next mission as without loading.
 - [BASE] Typing `x.ags` as a save name now creates `x.ags.sav` and leaves `x.sav` alone.
 - [BASE] Saving again keeps hidden entries in Valuable Documents in their original order.
+- [BASE] After you open a save of the original game, the dead of the map lie the way they fell. They used to lie the way the map had placed them.
 - [BASE] In the Drop Gold window, the first digit you type replaces the starting zero. Typing 12 gives 12.
 - [ROM2] F2 now explains why you cannot save during a conversation, behind a mission result, in a shop or inn, or on the world map.
 - [BASE] In town, drinking a potion of Body, Reaction, Mind or Spirit now raises that attribute permanently, up to its limit.
@@ -74,6 +75,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Clicking the same slot on two different heroes no longer uses an item or takes it off.
 - [BASE] In modded towns, renaming the school column picture no longer crashes the game and missing text no longer blocks later jobs. In the second game, reports show who gave the mission even if the offer disappeared after the talk. Shops stop piling up potions and scrolls or keeping them after the offer ends.
 - [BASE] When you rejoin a running map, your hero keeps the gold, items and experience earned with another host, even after losing the connection.
+- [ROM2] A shot still flying when you save a mission keeps its owner after the load.
 
 ### For map makers and modders
 

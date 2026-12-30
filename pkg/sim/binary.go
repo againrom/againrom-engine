@@ -2480,8 +2480,9 @@ func (w *World) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
-// formCopy is a World of its own decoded from w's byte form. A restore edits
-// the copy, so a refusal leaves w as it was.
+// formCopy is a World of its own decoded from w's byte form, with the marks
+// that form leaves out. A restore edits the copy, so a refusal leaves w as it
+// was.
 func (w *World) formCopy() (*World, error) {
 	form, err := w.MarshalBinary()
 	if err != nil {
@@ -2491,11 +2492,12 @@ func (w *World) formCopy() (*World, error) {
 	if err := n.UnmarshalBinary(form); err != nil {
 		return nil, err
 	}
+	n.SetIdleMarks(w.IdleMarks())
 	return &n, nil
 }
 
-// commitForm makes w the World n's byte form decodes back into; an n that does
-// not decode leaves w as it was.
+// commitForm makes w the World n's byte form decodes back into, with n's idle
+// marks; an n that does not decode leaves w as it was.
 func (w *World) commitForm(n *World) error {
 	checked, err := n.formCopy()
 	if err != nil {

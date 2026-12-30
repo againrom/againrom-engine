@@ -208,32 +208,40 @@ func (w *World) takePendingAttack(i int) {
 }
 
 func (w *World) pendingAttackFault() error {
-	for i, e := range w.entities {
-		if e.PendingAttackRow > QueuedIdles || e.PendingAttackRow != QueuedWalks && (!e.HasPendingAttackTarget || e.PendingAttackTargetKind != AttackTargetUnit) {
-			return fmt.Errorf("sim: a pending attack's order requires a unit victim")
+	for i := range w.entities {
+		if err := w.pendingAttackFaultAt(i); err != nil {
+			return err
 		}
-		if !e.HasPendingAttackTarget {
-			if e.PendingAttackTarget != 0 || e.PendingAttackTargetKind != AttackTargetUnit {
-				return fmt.Errorf("sim: absent pending attack carries operands")
-			}
-			continue
+	}
+	return nil
+}
+
+func (w *World) pendingAttackFaultAt(i int) error {
+	e := w.entities[i]
+	if e.PendingAttackRow > QueuedIdles || e.PendingAttackRow != QueuedWalks && (!e.HasPendingAttackTarget || e.PendingAttackTargetKind != AttackTargetUnit) {
+		return fmt.Errorf("sim: a pending attack's order requires a unit victim")
+	}
+	if !e.HasPendingAttackTarget {
+		if e.PendingAttackTarget != 0 || e.PendingAttackTargetKind != AttackTargetUnit {
+			return fmt.Errorf("sim: absent pending attack carries operands")
 		}
-		if e.PendingAttackTargetKind > AttackTargetStructure || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasTarget || e.TargetX != 0 || e.TargetY != 0 || e.Stall != 0 || len(w.routes[i]) != 0 || w.usingStructure(e.ID) {
-			return fmt.Errorf("sim: pending attack conflicts with actor or movement state")
+		return nil
+	}
+	if e.PendingAttackTargetKind > AttackTargetStructure || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasTarget || e.TargetX != 0 || e.TargetY != 0 || e.Stall != 0 || len(w.routes[i]) != 0 || w.usingStructure(e.ID) {
+		return fmt.Errorf("sim: pending attack conflicts with actor or movement state")
+	}
+	if e.HasAttackTarget && e.AttackTarget == e.PendingAttackTarget && e.AttackTargetKind == e.PendingAttackTargetKind {
+		return fmt.Errorf("sim: pending attack repeats its active victim")
+	}
+	if e.PendingAttackTargetKind == AttackTargetUnit {
+		at := indexOfEntity(w.entities, e.PendingAttackTarget)
+		if at < 0 || at == i {
+			return fmt.Errorf("sim: pending attack names an invalid actor")
 		}
-		if e.HasAttackTarget && e.AttackTarget == e.PendingAttackTarget && e.AttackTargetKind == e.PendingAttackTargetKind {
-			return fmt.Errorf("sim: pending attack repeats its active victim")
-		}
-		if e.PendingAttackTargetKind == AttackTargetUnit {
-			at := indexOfEntity(w.entities, e.PendingAttackTarget)
-			if at < 0 || at == i {
-				return fmt.Errorf("sim: pending attack names an invalid actor")
-			}
-		} else {
-			at := indexOfStructure(w.structures, StructureID(e.PendingAttackTarget))
-			if at < 0 || !w.structures[at].physicalTarget() {
-				return fmt.Errorf("sim: pending attack names an invalid structure")
-			}
+	} else {
+		at := indexOfStructure(w.structures, StructureID(e.PendingAttackTarget))
+		if at < 0 || !w.structures[at].physicalTarget() {
+			return fmt.Errorf("sim: pending attack names an invalid structure")
 		}
 	}
 	return nil

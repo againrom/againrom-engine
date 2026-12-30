@@ -21,9 +21,10 @@ const (
 	// NativeFormPath: the original loads a file with the leaf and drops it.
 	NativeFormPath = "/" + supplementDirectory + "/" + nativeFormName
 
-	// NativeActionsName and NativeModsName name these leaves in LoadSource.
+	// The names of these leaves in LoadSource.
 	NativeActionsName = nativeActionsName
 	NativeModsName    = nativeModsName
+	NativeSessionName = nativeSessionName
 )
 
 const (
@@ -205,12 +206,12 @@ func (s DocumentStateData) holds(d *supplementLeaf) bool {
 	return present || err != nil
 }
 
-// settleTownLeaves takes the leaves no reader has a form for out of a profile's
-// town store, so that one of them refuses no file: a leaf of an unknown name,
+// settleLeaves takes the leaves no reader has a form for out of a profile's
+// store, so that one of them refuses no file: a leaf of an unknown name,
 // and a known one that does not read. LoadDocument looks at them in the whole
 // store. An engine document that does not read stays and refuses, but where the
 // session leaf and every other leaf read.
-func settleTownLeaves(s *cityState) {
+func settleLeaves(s *cityState) {
 	const directory = "/" + supplementDirectory + "/"
 	known := func(name string) bool {
 		return slices.ContainsFunc(supplementLeaves, func(d *supplementLeaf) bool { return d.name == name })
@@ -234,7 +235,16 @@ func settleTownLeaves(s *cityState) {
 // LoadSource is the document a LOAD reads.
 type LoadSource struct {
 	Saved []byte
-	// Unread are the leaves of a town file that do not read and that no engine
+	// Mission is the payload of the actions leaf a mission file's records are
+	// read with. Saved is without the leaf, so no reader of the records takes it
+	// for the actions of an engine document.
+	Mission []byte
+	// Random is the random session the session leaf of such a file states.
+	Random *NativeSession
+	// Copy is the engine document of a file read by its records, for a game
+	// that finds the leaves do not fit them; nil without one that opens.
+	Copy []byte
+	// Unread are the leaves of a file that do not read and that no engine
 	// document stands in for. Their fields come from the records.
 	Unread []UnreadLeaf
 }
@@ -245,11 +255,12 @@ type UnreadLeaf struct {
 	Err  error
 }
 
-// LoadDocument is the one choice of what a LOAD reads. A town file of a profile
-// with the session leaf is read by its records and leaves where every leaf
-// reads; value is the game's reading of one leaf's payload. Every other file
-// is read by the engine document it carries, else by its records: a town file
-// then keeps the leaves that read, but a mod mark that does not read refuses.
+// LoadDocument is the one choice of what a LOAD reads. A file of a profile with
+// the session leaf is read by its records and leaves where every leaf reads;
+// value is the game's reading of one leaf's payload. Every other file is read
+// by the engine document it carries, else by its records with the leaves that
+// read, but a mod mark that does not read refuses. Without a session leaf a
+// town takes no leaf, and a mission its actions leaf alone.
 func LoadDocument(saved []byte, value func(doc DocumentData, leaf string) error) (LoadSource, error) {
 	if p, ok := ProfileOf(saved); !ok || p.form == nil {
 		return LoadSource{Saved: saved}, nil
@@ -259,41 +270,75 @@ func LoadDocument(saved []byte, value func(doc DocumentData, leaf string) error)
 		engine, _, err := engineBehind(saved, err)
 		return LoadSource{Saved: engine}, err
 	}
-	engine := func(state DocumentStateData) (LoadSource, error) {
-		engine, err := engineOf(saved, state)
-		return LoadSource{Saved: engine}, err
-	}
-	if doc.World != nil {
-		return engine(doc.State)
-	}
-	state, err := townFileState(saved)
+	state, err := fileState(saved)
 	if err != nil {
 		return LoadSource{}, err
 	}
-	copied := state.holds(nativeFormLeaf)
+	return loadSource(saved, doc, state, value)
+}
+
+// LoadRecords is the source of a file whose engine document does not open: what
+// LoadDocument answers for the same file without that document. A file whose
+// document opens, or that has none, is an error.
+func LoadRecords(saved []byte, value func(doc DocumentData, leaf string) error) (LoadSource, error) {
+	if p, ok := ProfileOf(saved); !ok || p.form == nil {
+		return LoadSource{}, errors.New("sav: the file is an engine document")
+	}
+	doc, err := DecodeDocumentData(saved)
+	if err != nil {
+		return LoadSource{}, err
+	}
+	state, err := fileState(saved)
+	if err != nil {
+		return LoadSource{}, err
+	}
+	if engine, err := engineOf(saved, state); err == nil {
+		if _, err = DecodeDocumentData(engine); err == nil {
+			return LoadSource{}, errors.New("sav: no engine document of the file fails to open")
+		}
+	}
+	nativeFormLeaf.remove(&doc.State)
+	nativeFormLeaf.remove(&state)
+	return loadSource(saved, doc, state, value)
+}
+
+// loadSource makes the choice of LoadDocument for the decoded file doc, whose
+// whole state store is state.
+func loadSource(saved []byte, doc DocumentData, state DocumentStateData, value func(doc DocumentData, leaf string) error) (LoadSource, error) {
+	engine := func() (LoadSource, error) {
+		engine, err := engineOf(saved, state)
+		return LoadSource{Saved: engine}, err
+	}
+	mission, copied := doc.World != nil, state.holds(nativeFormLeaf)
 	if !state.holds(nativeSessionLeaf) {
 		if copied || !doc.State.CarriesAgainromState() {
-			return engine(state)
+			return engine()
 		}
-		doc.State.dropAgainromState()
-		raw, err := EncodeDocumentData(doc)
-		return LoadSource{Saved: raw}, err
+		if !mission || !state.holds(nativeActionsLeaf) {
+			doc.State.dropAgainromState()
+			raw, err := EncodeDocumentData(doc)
+			return LoadSource{Saved: raw}, err
+		}
 	}
 	var out LoadSource
+	var err error
 	for _, d := range supplementLeaves {
 		if d == nativeFormLeaf {
 			continue
 		}
 		_, present, err := d.lookup(state)
 		framed := err == nil
-		if framed && present {
+		switch {
+		case framed && present:
 			err = value(doc, d.name)
+		case framed && mission && d == nativeActionsLeaf:
+			err = errors.New("sav: a mission file with the session leaf has no actions leaf")
 		}
 		if err == nil {
 			continue
 		}
 		if copied {
-			return engine(state)
+			return engine()
 		}
 		if d == nativeModsLeaf {
 			if framed {
@@ -306,12 +351,29 @@ func LoadDocument(saved []byte, value func(doc DocumentData, leaf string) error)
 		d.remove(&doc.State)
 	}
 	nativeFormLeaf.remove(&doc.State)
+	if copied {
+		if engine, err := engineOf(saved, state); err == nil {
+			out.Copy = engine
+		}
+	}
+	if mission {
+		if out.Mission, _, err = NativeActions(doc.State); err != nil {
+			return LoadSource{}, err
+		}
+		if session, ok, err := ReadNativeSession(doc.State); err != nil {
+			return LoadSource{}, err
+		} else if ok {
+			out.Random = &session
+		}
+		nativeActionsLeaf.remove(&doc.State)
+		nativeSessionLeaf.remove(&doc.State)
+	}
 	out.Saved, err = EncodeDocumentData(doc)
 	return out, err
 }
 
-// townFileState is the whole state store of a profile's town file.
-func townFileState(saved []byte) (DocumentStateData, error) {
+// fileState is the whole state store of a profile's file.
+func fileState(saved []byte) (DocumentStateData, error) {
 	f, err := Open(saved)
 	if err != nil {
 		return DocumentStateData{}, err

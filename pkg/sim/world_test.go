@@ -28,8 +28,13 @@ func init() {
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
 	worldMethods = append(worldMethods, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
-	worldMethods = append(worldMethods, "Actions", "RestoreActions")
-	worldWriters = append(worldWriters, "RestoreActions")
+	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing", "MissionBodies", "RestoreMissionBodies", "BodyClaims", "MissionMarks", "LoosePlanes")
+	worldMethods = append(worldMethods, "LooseCommand")
+	worldArgReaders["LooseCommand"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
+	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
+	worldArgReaders["LoosePlanes"] = []reflect.Value{reflect.ValueOf([]SavedActorBlock(nil))}
+	worldArgReaders["MissionActions"] = []reflect.Value{reflect.ValueOf(func(EntityID) SavedActorOrder { return SavedActorOrder{} })}
+	worldWriters = append(worldWriters, "RestoreActions", "RestoreActorKinds", "RestoreMissionContinuation", "RestoreNativeForm", "RestoreEffectForm", "RestorePlainSacks", "RestorePlainCodes", "ForgetAutoHealing", "RestoreMissionBodies")
 	worldMethods = append(worldMethods, "CurrentPolicy", "CurrentTerminalActors", "RestoreCurrentContinuation", "ReplaceCurrentObjects", "RestoreCurrentAreas", "RestoreCurrentSpellDeliveries", "RestoreCurrentPlayerSlots", "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
 	worldMethods = append(worldMethods, "RestoreCurrentSpellDurations")
 	worldWriters = append(worldWriters, "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
@@ -145,8 +150,8 @@ func init() {
 	// The loaded-record carrier the SAV LOAD writes and no tick reads.
 	worldMethods = append(worldMethods, "LoadedRecord", "SetLoadedRecord")
 	worldWriters = append(worldWriters, "SetLoadedRecord")
-	worldMethods = append(worldMethods, "ActiveVictim", "BetweenStrikes", "ProjectActorAcquireOrder", "QueuedVictimWord", "StruckVictims", "SetStruckVictims", "HeldSpells", "SetHeldSpells")
-	worldWriters = append(worldWriters, "SetStruckVictims", "SetHeldSpells")
+	worldMethods = append(worldMethods, "ActiveVictim", "BetweenStrikes", "ProjectActorAcquireOrder", "QueuedVictimWord", "StruckVictims", "SetStruckVictims", "HeldSpells", "SetHeldSpells", "ProjectileOwners", "SetProjectileOwners", "IdleMarks", "SetIdleMarks")
+	worldWriters = append(worldWriters, "SetStruckVictims", "SetHeldSpells", "SetProjectileOwners", "SetIdleMarks")
 	worldMethods = append(worldMethods, "NativeAreaSaveStates", "NativeCastContinuations", "RandomState", "ImportOriginalActionClocks")
 	worldMethods = append(worldMethods, "PendingSpellDeliveries")
 	worldMethods = append(worldMethods, "RandomMode", "SetRandom", "OriginalRand")
