@@ -128,7 +128,10 @@ func (t *townScreen) screenArtBundle(d *town.Description) *townArtLoads {
 	}
 	bundle := t.composed.artBundles[d]
 	if bundle == nil {
-		bundle = newTownArtLoads(d, t.in.Archives.artSource())
+		bundle = t.townBook().modTownArtOf(d, t.in.Archives)
+		if bundle == nil {
+			bundle = newTownArtLoads(d, t.in.Archives.artSource())
+		}
 		t.composed.artBundles[d] = bundle
 	}
 	return bundle

@@ -2,7 +2,8 @@ package mod
 
 import "fmt"
 
-// readPicture is the one read of a picture a row names: the bytes pending
+// readPicture is the one read of a picture a row names, and of a town's
+// description: the bytes pending
 // holds for a file not written yet, else the file in the mod at dir through
 // ref. A refusal is fail's error for "field "rel": cause", with the cause's
 // words kept.

@@ -2,13 +2,157 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/ui"
 )
+
+func TestReleaseSecondKaargPlace(t *testing.T) {
+	base := secondGameFront(t)
+	dump, err := base.WriteBaseDump(filepath.Join(t.TempDir(), "base-dump"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tables []byte
+	for _, e := range secondBook().catalog.Towns {
+		tables = fmt.Appendf(tables, "[[town]]\nid = %d\ndescription = \"assets/towns/%s.json\"\n", e.ID, e.Description)
+	}
+	writeFileAll(t, filepath.Join(dump.Dir, "data", "towns.toml"), tables)
+	if _, err := launchModsOn(t, base, dump.Dir, dump.Base); err != nil {
+		t.Fatal(err)
+	}
+
+	const rows = `[[town]]
+id = 2
+name = "Port"
+map-point = { point = [333, 267], rect = [320, 250, 32, 32] }
+picture = "assets/towns/lamp.png"
+description = "assets/towns/port.json"
+`
+	root := t.TempDir()
+	writeInnMod(t, root, "port", rows)
+	dir := filepath.Join(root, "port")
+	var data map[string]any
+	if err := json.Unmarshal(rom2Town2JSON, &data); err != nil {
+		t.Fatal(err)
+	}
+	data["host"].(map[string]any)["header-prefix"] = "Harbour"
+	track := secondTownDescription(1).Music.Track
+	data["host"].(map[string]any)["track-source"] = "description"
+	data["music"].(map[string]any)["track"] = track
+	raw, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFileAll(t, filepath.Join(dir, "assets", "towns", "port.json"), raw)
+	lamp := image.NewRGBA(image.Rect(0, 0, 9, 12))
+	lamp.Set(4, 4, image.White)
+	writeFramePNG(t, filepath.Join(dir, "assets", "towns", "lamp.png"), lamp)
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, dir, f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kaarg := partyPlace{placeTown, 2}
+	open := func(f *FrontEnd) (*ui.App, *townScreen) {
+		t.Helper()
+		app := f.App("port")
+		app.Layout(640, 480)
+		screen := f.TownScreen().(*townScreen)
+		app.SetTown(screen)
+		secondLaterChoose(t, app, "new game")
+		c := f.Town.second
+		c.current, c.available, c.bank[768] = partyPlace{}, []partyPlace{kaarg, secondMission(21)}, 30
+		c.openMap(secondMission(10))
+		screen.WorldMapHover(image.Pt(333, 267), true)
+		return app, screen
+	}
+	plain := func() []byte {
+		_, screen := open(secondGameFront(t))
+		v := screen.WorldMapView()
+		want, ok := worldMapDescriptions["rom2"].point(placeTown, 2)
+		if !ok || v.Problem != "" || v.Missions[0].Anchor != want || !v.Missions[0].MarkerAt.TopLeft {
+			t.Fatal("plain town marker changed")
+		}
+		return ui.ComposeWorldMap(v).Pix
+	}
+	before := plain()
+	f := secondGameFront(t)
+	prepare(f)
+	app, screen := open(f)
+	at := image.Pt(333, 267)
+	v := screen.WorldMapView()
+	if v.Hovered != 0 || v.Text == nil || v.Text.Name != "Port" || len(v.Route) == 0 || v.Route[len(v.Route)-1] != at {
+		t.Fatal("missing port or preview", v.Problem)
+	}
+	if m := v.Missions[0]; m.Anchor != at || m.Marker == nil || m.Marker.Bounds() != lamp.Bounds() || m.MarkerAt.TopLeft {
+		t.Fatal("wrong port picture")
+	}
+	screen.WorldMapClick(at)
+	if travel := screen.WorldMapView(); travel.Selected != 0 || travel.Missions[0].Marker != nil {
+		t.Fatal("travel kept a marker")
+	}
+	for tick := 0; tick < 400 && screen.AtWorldMap(); tick++ {
+		screen.WorldMapTick()
+	}
+	square := func(s *townScreen) {
+		t.Helper()
+		if !s.AtTownSquare() || s.Header() != "Harbour: town 2" || s.state().current != kaarg {
+			t.Fatal("wrong square", s.Header())
+		}
+		if got, ok := s.TownMusicTrack(); !ok || got != track {
+			t.Fatalf("square track %q, want %q", got, track)
+		}
+		s.TownSquareActive(true)
+	}
+	square(screen)
+	secondLaterChoose(t, app, "TAVERN")
+	screen.TownSquareActive(true)
+	if screen.Header() != "Harbour: tavern" || len(secondInnRows(screen)) == 0 {
+		t.Fatal("inn did not open")
+	}
+	secondLaterChoose(t, app, secondInnExit)
+	secondShopActivate(t, f, app, "SHOP")
+	if !screen.AtTownShop() || screen.Header() != "Harbour: shop" {
+		t.Fatal("shop did not open")
+	}
+	screen.CloseTip()
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	square(screen)
+	out := t.TempDir()
+	saved := secondTownNamedSave(t, f, app, out, "Port")
+	tail := townFieldsDoc(t, saved).SecondTail
+	if tail == nil || len(tail.Locations) == 0 || tail.Locations[0].ID != 2 || tail.Locations[0].Kind != placeTown {
+		t.Fatal("missing town location")
+	}
+	for i, want := range []uint32{370, 305, 370, 305} {
+		if got := binary.LittleEndian.Uint32(tail.Locations[0].Raw[4*i:]); got != want {
+			t.Fatalf("town coordinate %d = %d, want %d", i, got, want)
+		}
+	}
+	cold, loaded := secondTownCold(t, out, secondSaveFile(t, out, "Port"), prepare)
+	again := cold.TownScreen().(*townScreen)
+	loaded.SetTown(again)
+	square(again)
+	secondLaterChoose(t, loaded, "GATES")
+	if !again.AtWorldMap() || again.WorldMapView().Position != at {
+		t.Fatal("gates lost the moved town")
+	}
+	if !bytes.Equal(before, plain()) {
+		t.Fatal("the mod changed the plain map")
+	}
+}
 
 func TestReleaseSecondKaargMod(t *testing.T) {
 	plain, _, _, _ := secondTownTwo(t)

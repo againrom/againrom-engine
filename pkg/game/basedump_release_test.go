@@ -41,7 +41,7 @@ func releaseBaseDump(t *testing.T, f *FrontEnd, mods string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{mod.ManifestName, mod.TownsFile}; !slices.Equal(report.Files, want) || len(report.Notes) != 0 {
+	if want := []string{mod.ManifestName, mod.TownsFile, "assets/towns/rom1.json"}; !slices.Equal(report.Files, want) || len(report.Notes) != 0 {
 		t.Fatalf("report %+v, want files %v and no note", report, want)
 	}
 	if _, err := os.Stat(filepath.Join(mods, "base-dump", mod.EntryName)); !os.IsNotExist(err) {
@@ -299,6 +299,12 @@ func TestReleaseSecondTownBaseDumpListsItsThreeTowns(t *testing.T) {
 	}
 	if len(report.Notes) != 0 {
 		t.Fatalf("notes %q", report.Notes)
+	}
+	for _, e := range secondBook().catalog.Towns {
+		raw, err := os.ReadFile(filepath.Join(report.Dir, "assets", "towns", e.Description+".json"))
+		if err != nil || !bytes.Equal(raw, townDescriptionData[e.Description]) {
+			t.Fatalf("dump of %s: %v", e.Description, err)
+		}
 	}
 	towns, err := os.ReadFile(filepath.Join(mods, "base-dump", filepath.FromSlash(mod.TownsFile)))
 	if err != nil {

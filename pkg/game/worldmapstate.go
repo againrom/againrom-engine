@@ -385,6 +385,7 @@ func cloneWorldMapRoads(roads [][]image.Point) [][]image.Point {
 // its scroll cards draw with, the text block's name font and the task flag's
 // counter.
 type worldMapViewInput struct {
+	towns              *townBook
 	font, detail, name *rendertext.Font
 	words              ui.Words
 	task               int
@@ -448,7 +449,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	}
 	if mode.Markers && !s.travelling() {
 		for i := range v.Missions {
-			v.Missions[i].Marker, v.Missions[i].MarkerAt = s.marker(i)
+			v.Missions[i].Marker, v.Missions[i].MarkerAt = s.marker(i, in.towns)
 		}
 	}
 	if d.Text != nil && mode.Text && in.text != nil && s.hovered >= 0 && s.hovered < len(s.missions) {
@@ -467,7 +468,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 // marker is record i's marker by the description's rules (R2-ENGINE-430):
 // the target's rule at the target, the other rule at every other record not
 // at the party's point. A disabled record draws no marker.
-func (s *worldMapState) marker(i int) (image.Image, ui.WorldMapPlace) {
+func (s *worldMapState) marker(i int, towns *townBook) (image.Image, ui.WorldMapPlace) {
 	d := s.desc()
 	m := s.missions[i]
 	if !m.Enabled {
@@ -477,6 +478,15 @@ func (s *worldMapState) marker(i int) (image.Image, ui.WorldMapPlace) {
 		target := s.hovered >= 0 && s.hovered < len(s.missions) && s.missions[s.hovered].Anchor == m.Anchor
 		switch {
 		case r.Who == "target" && target, r.Who == "other" && !target && m.Anchor != s.current:
+			if m.Kind == placeTown && towns != nil {
+				e, _ := towns.catalog.Town(m.Number)
+				if pic := towns.pictures[e.Picture]; pic != nil {
+					if m.Anchor == s.current {
+						return nil, ui.WorldMapPlace{}
+					}
+					return pic, ui.WorldMapPlace{}
+				}
+			}
 			place := WorldMapPlace{At: &r.At}
 			return worldMapOptionalImage(worldMapPickFrame(s.assets.rules[k], worldMapWrap(s.marks, s.assets.markCycle))), place.place()
 		}

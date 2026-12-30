@@ -279,7 +279,7 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 		if err != nil {
 			return err
 		}
-		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view.drafts, look)
+		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view, look)
 	}
 	return nil
 }
@@ -287,14 +287,15 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 // withTownRows is result with its offer records replaced by the towns file
 // src, read as the game reads the file, so a check refuses a row with its
 // file and line: a tavern row's mission key and talk resolve against
-// result's missions and the mod's dialogue folder at dir under drafts.
-func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[string][]byte, look func(string) (string, bool)) error {
+// result's missions and the mod's dialogue folder at dir under view's drafts,
+// as the files its towns name do.
+func withTownRows(id, dir string, result *modrt.Result, src []byte, view draftView, look func(string) (string, bool)) error {
 	records, offers, err := mod.ParseTowns(id, mod.TownsFile, src)
 	if err != nil {
 		return err
 	}
 	mod.ResolveTownNames(records, look)
-	talks, err := mod.ModTalks(dir, drafts)
+	talks, err := mod.ModTalks(dir, view.drafts)
 	if err != nil {
 		return err
 	}
@@ -303,16 +304,12 @@ func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[s
 		result.Towns.Dialogues = map[string]map[string][]byte{}
 	}
 	result.Towns.Dialogues[id] = talks
-	if err := mod.ResolveTavernRows(mod.DataReader{Mod: id, Dir: dir}, &result.Data, mod.TownsFile, offers); err != nil {
+	files := mod.DataReader{Mod: id, Dir: dir, Draft: view.Draft}
+	if err := mod.ResolveTavernRows(files, &result.Data, mod.TownsFile, offers); err != nil {
 		return err
 	}
-	for i := range records {
-		if j := slices.IndexFunc(result.Towns.Records, func(o mod.TownRecord) bool { return o.Mod == id && o.Entry.ID == records[i].Entry.ID }); j >= 0 {
-			records[i].Dir, records[i].Description = result.Towns.Records[j].Dir, result.Towns.Records[j].Description
-			if records[i].Description != nil {
-				records[i].Entry.Description = result.Towns.Records[j].Entry.Description
-			}
-		}
+	if err := mod.ResolveTownFiles(files, mod.TownsFile, records); err != nil {
+		return err
 	}
 	towns := &result.Towns
 	towns.Records = append(slices.DeleteFunc(slices.Clone(towns.Records), func(r mod.TownRecord) bool { return r.Mod == id }), records...)

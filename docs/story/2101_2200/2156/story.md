@@ -1,8 +1,10 @@
-# New town names and companion talks in the second game
+# Moving towns, changing their squares and adding companion talks in the second game
 
 ## Result
 
 A mod can rename a town and describe it on the world map in two languages.
+A town can move, show its own flag and use a different square, inn and shop.
+Map makers can edit the room descriptions from the base dump.
 An innkeeper can wait for Iglez or Dina before offering a job.
 The first victory pays the gold the player saw in the offer, even after loading a town save.
 
@@ -10,6 +12,8 @@ The first victory pays the gold the player saw in the offer, even after loading 
 
 - Owner: towns, taverns and companions in mods of the second game stand on the list of mod work he began.
 - R2-ENGINE-434 gives the map text sections for destinations. Town 1 has no stock text.
+- R2-ENGINE-431 gives nearest selection. R2-ENGINE-430 limits flags to idle selection.
+- R2-SESSION-032 and R2-SESSION-033 cover the location record and its lookup by kind and ID on load.
 - DIV-4186 places the first join of Iglez at the end of his talk in Kaarg.
 - DIV-5434 covers conditions on inn offers. DIV-7123 covers taking a job in a dialogue.
 - DIV-7126 covers missions added to the second campaign.
@@ -25,6 +29,9 @@ The first victory pays the gold the player saw in the offer, even after loading 
 7. The Towns page saves the texts and can still switch off an inn talk.
 8. The base dump gives three reusable town tables. An unmodified game keeps its save bytes.
 9. A bank town keeps mission payments without chapter labels. Its actions leaf survives a cold load unchanged.
+10. The Towns page edits a point, PNG and room description and refuses a bad file. Both games dump the descriptions.
+11. The nearest point selects the town. Travel ends and starts there. Its PNG replaces only a visible flag.
+12. A destination needs a square, inn, shop and gates. A save keeps the stock point. A load shows the mod point.
 
 ## Code
 
@@ -33,9 +40,11 @@ The first victory pays the gold the player saw in the offer, even after loading 
 | inn conditions | `pkg/game/taverncatalog.go` layerOffers | Resolve companion keys from the shared character catalog for party and meeting conditions. |
 | campaign | `pkg/game/campaignservice.go` townData and `pkg/game/town.go` NewTown | Give bank towns the town catalog and mission payments on start and load. |
 | town layer | `pkg/game/townlayer.go` layerTownBook | Check destination fields before the shared merge. |
-| map text | `pkg/game/worldmapstate.go` worldMapRecordText | Read each field from the merged catalog first. |
-| Towns page | `pkg/game/mapeditormodtowns.go` townFieldRows | Expose name and brief on existing towns. |
-| town file | `pkg/mod/towns.go` WriteTownData | Write just the destination IDs and keys in the dump. |
+| map | `worldMapEntryBuilder.placePoint`, `worldMapState.marker`, `worldMapRecordText` | Read the merged point, marker and text. |
+| Towns page | `pkg/game/mapeditormodtowns.go` townFieldRows | Expose text, coordinates, picture and description. |
+| town file | `baseTownLayer` and `WriteTownData` | Dump JSON alongside the destination IDs and keys. |
+| files a town names | `pkg/mod/kindread.go` ResolveTownFiles | Read a PNG or JSON for the launch and for the page, an unsaved draft first. |
+| rooms | `checkTownCatalog` and `screenArtBundle` | Check destination controls and use the mod's art. |
 
 ## Proof
 
@@ -44,12 +53,16 @@ The first victory pays the gold the player saw in the offer, even after loading 
 | `TestDestinationTownLayers` | 2, 4, 5, 6 |
 | `TestSecondGameModEditsAnInnTalk` | 4, 7 |
 | `TestTownLayerRefusals` | 5 |
-| `TestInnTownsPageEditsTalkAndSwitchesOff` | 7 |
+| `TestInnTownsPageEditsTalkAndSwitchesOff` | 7, 10 |
 | `TestBaseDumpOfTheSecondGame` | 8 |
 | `TestReleaseSecondKaargMod` | 1, 2, 3, 4, 8, 9 |
-| `TestReleaseSecondTownBaseDumpListsItsThreeTowns` | 8 |
+| `TestReleaseSecondTownBaseDumpListsItsThreeTowns` | 8, 10 |
+| `TestBaseDumpLayersOverTheShippedCatalogUnchanged` | 10 |
+| `TestDestinationTownPlace` | 5, 11, 12 |
+| `TestReleaseSecondKaargPlace` | 11, 12 |
 
-Release tests at the release: `TestReleaseSecondKaargMod`, `TestReleaseSecondTownBaseDumpListsItsThreeTowns`.
+Release tests at the release: `TestReleaseSecondKaargMod`, `TestReleaseSecondKaargPlace`,
+`TestReleaseSecondTownBaseDumpListsItsThreeTowns`.
 
 ## Open debt
 

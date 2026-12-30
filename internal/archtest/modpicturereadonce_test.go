@@ -7,10 +7,8 @@ import (
 	"testing"
 )
 
-// The calls of ReadIn in pkg/mod outside the picture read: the town row's own
-// picture and description and the mission map.
+// The calls of ReadIn in pkg/mod outside the picture read: the mission map.
 var modReadInOutside = map[string]int{
-	"pkg/mod/kindread.go": 2,
 	"pkg/mod/missions.go": 2,
 }
 

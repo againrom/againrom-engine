@@ -4030,8 +4030,8 @@ classes); a new start of the mission gets the translated numbers.
 
 In the second game, use these forms instead.
 
-- To change a town, keep its ID and edit its map text. Only the first game
-  can add or remove a town, move it or replace its picture or rooms.
+- To change a town, keep its ID and edit its map text, point, picture or
+  rooms. Only the first game can add or remove a town.
 - Use `[[inn]]` in place of `[[tavern]]`. Give the mission number as
   `topic` with `kind = 3`. Leave out `mission`, `order`, `lasts` and `once`.
   Only the first game takes shop and school jobs or `[[join]]`.
@@ -5807,13 +5807,32 @@ In the second game use 1 (`plagat`), 2 (`kaarg`) or 3 (`druids`). The
 Towns page edits the world map name and description in both languages.
 Use `name`, `name-key`, `brief` and `brief-key` as below. The map uses the
 install's text for each missing value. It shows a description only with
-a name. Town 1 has no stock text. No town changes its square heading.
+a name. Town 1 has no stock text. Renaming a town keeps its square heading.
 The new name appears in the map text, while the painted lettering stays the same.
+
+The Towns page also edits these fields for the three destinations.
+
+- `map-point = { point = [333, 267], rect = [320, 250, 32, 32] }` moves the
+  town and its roads. Keep both inside the map. The pointer picks the nearest
+  point even inside another town's rectangle. Use `{ record = true }` to reset it.
+  Keep the point clear of other towns and missions because only one destination
+  at a shared point can be chosen.
+- `picture = "assets/towns/lantern.png"` replaces the flag while choosing a
+  destination, including the highlighted flag. It stays hidden at the party's
+  position and during travel.
+- `description` takes `"rom2-town1"`, `"rom2-town2"`, `"rom2-town3"` or a path
+  such as `"assets/towns/port.json"`. Start with a file from `-dump-base`.
+  Keep the `host` object as dumped, along with the inn seats, shop and gate clicks.
+  To play the installed track named in `music.track` on the square, change
+  `"track-source": "campaign"` to `"track-source": "description"` in `host`.
+  To repaint the same square, use the [picture example](examples/picture/)
+  instead.
 
 Keep the original `key`, `hooks = "destinations"`, `offers = "scenario-bank"`
 and `off = false` or leave them out. Other fields are refused. Remove
 the table to undo a change. Use `off = true` on an `[[inn]]` row to
-remove a talk. The save keeps the mod mark. The map reads the text anew.
+remove a talk. The save keeps the mod mark and the original location record.
+The map reads the point and text from the active catalog on load.
 
 With `applies-to = ["rom1", "rom2"]`, a table with `id = 1` and `name`
 renames the first game's home and the second game's first destination.
@@ -6941,12 +6960,13 @@ or beside `againrom.exe`. The game opens no window: it writes the folder,
 prints one line per file, and exits.
 
 The folder is a mod. Its name must be a valid [mod ID](#modtoml).
-The first game's dump contains these files.
+Both games write these files.
 
 | file | what it holds |
 |---|---|
 | `mod.toml` | the manifest: `id` (the folder's name), a title, version `1.0.0`, `applies-to` naming the install it was taken from; no `entry` key is written |
 | `data/towns.toml` | In the first game, full `[[town]]` tables followed by the scenario's `[[tavern]]` rows. In the second game, three `[[town]]` tables with `id` and `key`. |
+| `assets/towns/<name>.json` | Each square and its rooms as described by the engine. A file takes effect only when a table names its path. |
 
 In the first game, `description` names the installed description
 (`rom1`) and `map-point` the world-map object (`{ object = 1 }`); no picture

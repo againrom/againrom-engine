@@ -42,7 +42,8 @@ var townOfferHooks = map[string]string{
 // townHookSetRooms are the rooms a hook set's town screen composes: a
 // description under the set without one of them is not usable.
 var townHookSetRooms = map[string][]string{
-	townHooksChapters: {"tavern", "shop", "school", "gates"},
+	townHooksChapters:     {"tavern", "shop", "school", "gates"},
+	townHooksDestinations: {"inn", "shop"},
 }
 
 // townDescriptionData are the shipped town descriptions a catalog entry can
@@ -240,6 +241,8 @@ func checkTownCatalog(c *town.Catalog, data map[string][]byte, decoded map[strin
 			if err := checkChapterDescription(d); err != nil {
 				return town.EntryErrorf(e.ID, "town catalog %s: town %d has no usable description: %s %v", c.Catalog, e.ID, e.Description, err)
 			}
+		} else if err := checkDestinationDescription(d, nil); err != nil {
+			return town.EntryErrorf(e.ID, "town %d: %s %v", e.ID, e.Description, err)
 		}
 		if err := checkTownStateBinding(d, e.Offers); err != nil {
 			return town.EntryErrorf(e.ID, "town catalog %s: town %d: %v", c.Catalog, e.ID, err)
@@ -376,6 +379,55 @@ func (b *townBook) chapterTowns() []town.Entry {
 		return []town.Entry{chapterTownEntry}
 	}
 	return out
+}
+
+func checkDestinationDescription(d *town.Description, mask *image.Paletted) error {
+	h := d.Host
+	if h == nil || h.Inn != town.InnBank || h.Art != town.ArtManifest || h.Pages != town.PagesEntry || h.Rows != town.RowsHotspots {
+		return errors.New("needs a host with inn bank, manifest art, entry pages and hotspot rows")
+	}
+	if d.Square.Name != "square" || !runsHook(d.Square.Enter, "set-room") {
+		return errors.New("needs square with set-room on entry")
+	}
+	for _, name := range townHookSetRooms[townHooksDestinations] {
+		r := d.Room(name)
+		if r == nil || r.Page != name || r.Scene == nil || !runsHook(r.Enter, "set-room") {
+			return fmt.Errorf("needs room %q with its matching page, scene and set-room on entry", name)
+		}
+	}
+	inn, shop := d.Room("inn"), d.Room("shop")
+	if inn.Seats == nil || inn.Seats.Actor == "" || !runsHook(inn.Enter, "mission-report") {
+		return errors.New("inn needs seats with actor art and mission-report on entry")
+	}
+	if !runsHook(shop.Enter, "shop-open") || !runsHook(shop.Exit, "shop-leave") {
+		return errors.New("shop needs shop-open on entry and shop-leave on exit")
+	}
+	var enterInn, enterShop, leave bool
+	var click func([]town.Op)
+	click = func(ops []town.Op) {
+		for _, op := range ops {
+			enterInn = enterInn || op.Room == "inn"
+			enterShop = enterShop || op.Room == "shop"
+			leave = leave || op.Hook == "navigate"
+			if op.If == "gate-open" {
+				click(op.Then)
+			}
+		}
+	}
+	for _, m := range d.Mask.Bytes {
+		if m.Byte < 0 || m.Byte > 255 || mask != nil && !slices.Contains(mask.Pix, byte(m.Byte)) {
+			continue
+		}
+		for _, spot := range d.Hotspots {
+			if spot.Name == m.Hotspot {
+				click(spot.Click)
+			}
+		}
+	}
+	if d.Mask.Art == "" || !enterInn || !enterShop || !leave {
+		return errors.New("square mask needs clicks opening inn, shop and gates (navigate)")
+	}
+	return nil
 }
 
 // chapterSchoolActors are the actors, by name, that the first game's school

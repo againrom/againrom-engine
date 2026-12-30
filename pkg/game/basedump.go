@@ -27,10 +27,11 @@ var (
 // read is false when the base takes no layer of the kind: the file is
 // written for reading, and note says so.
 type baseDumpLayer struct {
-	file string
-	data []byte
-	read bool
-	note string
+	assets []baseDumpLayer
+	file   string
+	data   []byte
+	read   bool
+	note   string
 }
 
 // baseDumpLayers write layer 0 of each kind of mod.DataKinds that declares
@@ -89,6 +90,11 @@ func (f *FrontEnd) WriteBaseDump(dir string) (BaseDumpReport, error) {
 			return BaseDumpReport{}, fmt.Errorf("base dump: %w", err)
 		}
 		files[l.file], order = l.data, append(order, l.file)
+		for _, a := range l.assets {
+			if _, ok := files[a.file]; !ok {
+				files[a.file], order = a.data, append(order, a.file)
+			}
+		}
 		if !l.read {
 			report.Notes = append(report.Notes, l.note)
 		}

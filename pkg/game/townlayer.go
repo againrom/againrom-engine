@@ -63,7 +63,8 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 		return shown, nil
 	}
 	in := modTownInstall{
-		Warn: warn,
+		Archives: f.Archives,
+		Warn:     warn,
 		Entry: func(key string) bool {
 			_, err := f.Archives.Containers.ReadFile(key)
 			return !errors.Is(err, fs.ErrNotExist)
@@ -213,7 +214,12 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if r.PictureFile != nil {
 			img, err := decodeModPicture(r.PictureFile.Data, plainPictureRule)
 			if err != nil {
-				return nil, nil, r.Source.Errorf("picture %s: %v", r.PictureFile.Path, err)
+				if chapters {
+					return nil, nil, r.Source.Errorf("picture %s: %v", r.PictureFile.Path, err)
+				}
+				at := r.Source
+				at.Line = r.LineOf("picture")
+				return nil, nil, at.Errorf("picture %s: %v. Use a valid PNG.", r.PictureFile.Path, err)
 			}
 			pictures[r.Entry.Picture] = img
 		}
@@ -242,7 +248,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if src, off := l.Off[chapterTown]; off {
 			return src.Errorf("town %d is the campaign's starting town; it cannot be switched off", chapterTown)
 		}
-		blame := func(err error) error {
+		blame := func(err error, field string) error {
 			src := firstOf[modID]
 			var ce *townCheckError
 			var ee *town.EntryError
@@ -255,19 +261,36 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 					src = named
 				}
 			}
+			if !chapters && field != "" {
+				var name string
+				for _, r := range d.Records {
+					if r.Source == src {
+						src.Line, name = r.LineOf(field), r.Entry.Description
+						if r.Description != nil {
+							name = r.Description.Path
+						}
+						break
+					}
+				}
+				if field == "description" {
+					return mod.Refuse("editor.towns.err.description",
+						src.Errorf("description: %v. Start with this town's JSON from assets/towns in the base dump.", err), name, err.Error())
+				}
+				return src.Errorf("map-point: %v. Use { record = true } or a point and rect inside the map.", err)
+			}
 			return src.Errorf("%v", err)
 		}
 		cat := catalogOf(l.Records)
 		if err := cat.Check(townCatalogVocabulary); err != nil {
-			return blame(err)
+			return blame(err, "")
 		}
 		if err := checkTownCatalog(cat, data, decoded, hooks); err != nil {
-			return blame(err)
+			return blame(err, "description")
 		}
 		probe := c
 		probe.Towns = &townBook{catalog: cat, descriptions: decoded}
 		if err := probe.checkTowns(); err != nil {
-			return blame(err)
+			return blame(err, "")
 		}
 		for _, e := range cat.Towns {
 			p, r, stated := e.MapPoint.Stated()
@@ -277,9 +300,9 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 			b, ok := bounds()
 			switch {
 			case !ok:
-				return blame(town.EntryErrorf(e.ID, "town %d states a map point, but the world map has no picture to bound it", e.ID))
+				return blame(town.EntryErrorf(e.ID, "town %d states a map point, but the world map has no picture to bound it", e.ID), "map-point")
 			case !p.In(b) || !r.In(b):
-				return blame(town.EntryErrorf(e.ID, "town %d's map point %v or rect %v leaves the world map %v", e.ID, p, r, b))
+				return blame(town.EntryErrorf(e.ID, "town %d's map point %v or rect %v leaves the world map %v", e.ID, p, r, b), "map-point")
 			}
 		}
 		return nil
@@ -297,12 +320,20 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if file == nil || book.art[desc] != nil {
 			continue
 		}
-		if err := in.check(desc); err != nil {
-			return nil, nil, described[e.Description].Errorf("description %s: %v", file.Path, err)
+		refuse := func(err error) error {
+			msg := fmt.Sprintf("description %s: %v", file.Path, err)
+			if !chapters {
+				msg += ". Use the key the dumped description has, or name a file of the mod."
+				return mod.Refuse("editor.towns.err.description", described[e.Description].Errorf("%s", msg), file.Path, err.Error())
+			}
+			return mod.WithWords(described[e.Description].Errorf("%s", msg), err)
+		}
+		if err := in.check(desc, e.Offers); err != nil {
+			return nil, nil, refuse(err)
 		}
 		art, err := readModTownArt(desc, file)
 		if err != nil {
-			return nil, nil, mod.WithWords(described[e.Description].Errorf("description %s: %v", file.Path, err), err)
+			return nil, nil, refuse(err)
 		}
 		if len(art) != 0 && in.Warn != nil {
 			if warned == nil {
@@ -314,6 +345,23 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 			book.art = map[*town.Description]map[string][]byte{}
 		}
 		book.art[desc] = art
+		if !chapters && in.Archives != nil {
+			loads := book.modTownArtOf(desc, in.Archives)
+			for _, room := range []string{"square", "inn", "shop"} {
+				a := loads.room(room)
+				if a.err != nil {
+					return nil, nil, refuse(a.err)
+				}
+				if room == "square" {
+					if a.scene.Mask == nil {
+						return nil, nil, refuse(errors.New("square has no mask art"))
+					}
+					if err := checkDestinationDescription(desc, a.scene.Mask); err != nil {
+						return nil, nil, refuse(err)
+					}
+				}
+			}
+		}
 	}
 	overrides := l.Overrides
 	if len(d.Offers) > 0 {
@@ -338,7 +386,16 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
 	}
 	for _, f := range r.Fields {
 		switch f.Name {
-		case "name", "name-key", "brief", "brief-key":
+		case "name", "name-key", "brief", "brief-key", "picture":
+		case "description":
+			if r.Description == nil && !slices.ContainsFunc(c.Towns, func(e town.Entry) bool { return e.Description == r.Entry.Description }) {
+				return mod.Refuse("editor.towns.err.descriptionname",
+					bad(f.Name, "must name a destination description. Use %q or a .json file of the mod.", base.Description), r.Entry.Description)
+			}
+		case "map-point":
+			if r.Entry.MapPoint.Object != 0 {
+				return bad(f.Name, "has no object registry here. Use { record = true } or point and rect.")
+			}
 		case "key":
 			if r.Entry.Key != base.Key {
 				return bad(f.Name, "cannot change. Omit it or use %q.", base.Key)
@@ -378,12 +435,15 @@ func (f *FrontEnd) baseTownLayer(baseID string) (baseDumpLayer, error) {
 		return baseDumpLayer{}, fmt.Errorf("%s has no town catalog", baseID)
 	}
 	layer := baseDumpLayer{file: mod.TownsFile, read: true}
+	for _, e := range book.catalog.Towns {
+		layer.assets = append(layer.assets, baseDumpLayer{file: "assets/towns/" + e.Description + ".json", data: townDescriptionData[e.Description]})
+	}
 	if !townCatalogTakesLayer(book.catalog) {
 		var d mod.TownData
 		for _, e := range book.catalog.Towns {
 			d.Records = append(d.Records, mod.TownRecord{Entry: e, Fields: []mod.PatchField{{Name: "key"}}})
 		}
-		head := []byte("# Keep the towns you change. Add name or name-key and brief or brief-key.\n")
+		head := []byte("# Keep the towns you change. Add name, brief, map-point, picture or description. See assets/towns for the JSON files.\n")
 		data, err := mod.WriteTownData(head, mod.TownData{}, d)
 		layer.data = data
 		return layer, err
@@ -438,9 +498,11 @@ func readModTownArt(d *town.Description, file *mod.TownDescriptionFile) (map[str
 	}
 	out := map[string][]byte{}
 	for _, f := range files {
-		b, _, err := mod.TownArt.ReadIn(file.Dir, f.Path)
-		if err != nil {
-			return nil, fmt.Errorf("art %q: %w", f.Key, err)
+		b, drafted := file.Drafts[f.Path]
+		if !drafted {
+			if b, _, err = mod.TownArt.ReadIn(file.Dir, f.Path); err != nil {
+				return nil, fmt.Errorf("art %q: %w", f.Key, err)
+			}
 		}
 		out[f.Key] = b
 	}
@@ -502,6 +564,7 @@ func (s modTownArtSource) ReadFile(key string) ([]byte, error) {
 // names. A nil function skips its check: the install has no such archive, or
 // the caller is a test over a bare filesystem.
 type modTownInstall struct {
+	Archives        *Archives
 	Warn            func(error)
 	CustomInnStages func() bool
 	// Entry reports whether the install holds an art address.
@@ -535,7 +598,7 @@ type modTownInstall struct {
 // check refuses a description that names an art entry, a music track or a
 // sound the install does not hold, naming the field and the value. A "mod:"
 // key names a file of the mod and is read separately.
-func (in modTownInstall) check(d *town.Description) error {
+func (in modTownInstall) check(d *town.Description, offers string) error {
 	if in.Entry != nil {
 		for _, e := range d.ArtEntries() {
 			for _, key := range e.Keys() {
@@ -565,32 +628,43 @@ func (in modTownInstall) check(d *town.Description) error {
 			}
 		}
 	}
-	if in.Sound != nil {
-		sounds := func(where string, s town.SoundSpec) error {
-			for _, slot := range s.Slots {
-				if slot.Key != "" && !in.Sound(slot.Key) {
-					return fmt.Errorf("%s: slot %q key %q is not a sound of the install", where, slot.Name, slot.Key)
-				}
-			}
-			for _, t := range s.Triggers {
-				if t.Key != "" && !in.Sound(t.Key) {
-					return fmt.Errorf("%s: trigger %q key %q is not a sound of the install", where, t.On, t.Key)
-				}
-			}
-			return nil
-		}
-		if err := sounds("sounds", d.Sounds); err != nil {
-			return err
-		}
-		for _, r := range d.Rooms {
-			if r.Scene != nil {
-				if err := sounds("room "+r.Name+" sounds", r.Scene.Sounds); err != nil {
-					return err
-				}
+	if in.Sound == nil {
+		return nil
+	}
+	shipped := map[string]bool{}
+	for _, book := range townBooks {
+		for _, e := range book.catalog.Towns {
+			if e.Offers == offers {
+				visitTownSounds(book.descriptions[e.Description], func(_, _, _, key string) {
+					shipped[key] = true
+				})
 			}
 		}
 	}
-	return nil
+	var missing error
+	visitTownSounds(d, func(where, kind, name, key string) {
+		if missing == nil && key != "" && !shipped[key] && !in.Sound(key) {
+			missing = fmt.Errorf("%s: %s %q key %q is not a sound of the install", where, kind, name, key)
+		}
+	})
+	return missing
+}
+
+func visitTownSounds(d *town.Description, visit func(where, kind, name, key string)) {
+	sounds := func(where string, s town.SoundSpec) {
+		for _, slot := range s.Slots {
+			visit(where, "slot", slot.Name, slot.Key)
+		}
+		for _, t := range s.Triggers {
+			visit(where, "trigger", t.On, t.Key)
+		}
+	}
+	sounds("sounds", d.Sounds)
+	for _, r := range d.Rooms {
+		if r.Scene != nil {
+			sounds("room "+r.Name+" sounds", r.Scene.Sounds)
+		}
+	}
 }
 
 func shippedTownKey(key string) bool {

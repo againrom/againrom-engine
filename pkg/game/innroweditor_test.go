@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"image"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,6 +83,20 @@ func innEditor(t *testing.T, dir string) *mapInspectionEdits {
 	writeFileAll(t, filepath.Join(x.archives.Root, "world.res"),
 		synth.Archive([]synth.File{{Path: "data/itemname.bin", Data: []byte{1}}}))
 	x.archives.Base.Profile, _ = base.Find(base.ROM2EN)
+	background := synth.BMP24(image.NewRGBA(image.Rect(0, 0, 640, 480)))
+	for _, key := range []string{"main/graphics/global.map/gmap.bmp", "main/graphics/global.map/umoir.bmp"} {
+		x.archives.Containers.Overlay(key, func() ([]byte, error) { return background, nil })
+	}
+	// The third town's square has a mask; its other pictures do not read.
+	mask := image.NewPaletted(image.Rect(0, 0, 640, 480), synth.GrayRamp())
+	copy(mask.Pix, []byte{80, 96, 128, 144, 160})
+	for _, key := range shippedTownArtKeys(secondTownDescription(3)) {
+		b := []byte{0}
+		if strings.HasSuffix(key, "/townmask.bmp") {
+			b = synth.BMP8(mask)
+		}
+		x.archives.Containers.Overlay(key, func() ([]byte, error) { return b, nil })
+	}
 	var db synth.DataBin
 	x.archives.Containers.Overlay("world/data/data.bin", func() ([]byte, error) { return db.Bytes(), nil })
 	x.archives.Containers.Overlay("world/data/itemname.pkt", func() ([]byte, error) { return make([]byte, 9), nil })
@@ -107,6 +122,9 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 	root := t.TempDir()
 	writeInnMod(t, root, "inn", "# Inn rows.\n")
 	dir := filepath.Join(root, "inn")
+	writeFileAll(t, filepath.Join(dir, "assets", "towns", "port.json"),
+		bytes.ReplaceAll(rom2Town3JSON, []byte(`"required": true`), []byte(`"required": false`)))
+	writeFileAll(t, filepath.Join(dir, "assets", "towns", "broken.json"), []byte("{}"))
 	s := innEditor(t, dir)
 	prefix := townsOfferName(town.OfferKey{Table: town.InnTable, NPC: 2108, Topic: 31})
 	if got := townsField(t, s, prefix+"talk.en").TextValue; got != "Old words." {
@@ -114,6 +132,20 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 	}
 	setTowns(t, s, "town.2.name.en", "Harbor")
 	setTowns(t, s, "town.2.brief.en", "A quiet port.")
+	setTowns(t, s, "town.2.x", "333")
+	setTowns(t, s, "town.2.y", "267")
+	setTowns(t, s, "town.2.description", "rom2-town3")
+	for value, want := range map[string]string{
+		"assets/towns/absent.json": "the file assets/towns/absent.json is not in the mod folder",
+		"assets/towns/broken.json": "assets/towns/broken.json cannot be the square and rooms of this town",
+		"rom1":                     "rom1 is no square of this game",
+	} {
+		pageRefused(t, s, ui.ModTownsScope, "town.2.description", value, want)
+	}
+	setTowns(t, s, "town.2.description", "assets/towns/port.json")
+	path := filepath.Join(t.TempDir(), "lamp.png")
+	writeFramePNG(t, path, image.NewRGBA(image.Rect(0, 0, 9, 12)))
+	setTowns(t, s, "town.2.picture", path)
 	setTowns(t, s, prefix+"talk.en", "The new words.")
 	setTowns(t, s, prefix+"drop", "")
 	setTowns(t, s, "add", "4321")
@@ -124,6 +156,11 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := innEditor(t, dir)
+	for key, want := range map[string]string{"x": "333", "y": "267", "description": "assets/towns/port.json", "picture": "assets/towns/lamp.png"} {
+		if got := townsField(t, again, "town.2."+key).TextValue; got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
 	if name, brief := townsField(t, again, "town.2.name.en").TextValue, townsField(t, again, "town.2.brief.en").TextValue; name != "Harbor" || brief != "A quiet port." {
 		t.Fatalf("reopened town 2: %q, %q", name, brief)
 	}

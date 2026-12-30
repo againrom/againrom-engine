@@ -1402,7 +1402,8 @@ func placeBeside(m *ui.WorldMapMission, home image.Point) {
 // pointBefore is the world position of the mission that mod mission n follows,
 // else the first town's point.
 func (b worldMapEntryBuilder) pointBefore(n int) (image.Point, bool) {
-	home, ok := b.assets.desc.point(placeTown, 1)
+	start := b.placePoint(partyPlace{placeTown, 1})
+	home, ok := start.Anchor, start.Enabled
 	steps := 0
 	for row := b.missionRow(n); row != nil && row.After > 0; {
 		if p, found := b.assets.desc.point(placeMission, row.After); found {

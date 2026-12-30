@@ -351,10 +351,13 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 		in.name = t.worldMapFont(d.Text.NameFont)
 	}
 	if row.RecordText {
+		in.towns = t.townBook()
 		in.text = func(kind string, id int) (string, string) { return s.assets.worldMapRecordText(t.in, kind, id) }
 	}
 	v := s.view(in)
-	t.townPictures(&v)
+	if !v.MarkersOverRoute {
+		t.townPictures(&v)
+	}
 	if row.History && t.in.Archives != nil && t.in.Archives.Containers != nil {
 		a := s.assets
 		for i := range v.Missions {

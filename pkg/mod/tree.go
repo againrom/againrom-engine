@@ -304,6 +304,16 @@ func modFilePath(name string) (string, error) {
 	return rel, nil
 }
 
+// noModFile is the refusal of a path the mod holds no file at.
+func noModFile(rel string) error {
+	log := fmt.Errorf("%s: no such file in the mod folder", rel)
+	file := rel[strings.LastIndexAny(rel, " \t\r\n\f")+1:]
+	if file == "" || strings.Contains(rel, "\n") {
+		return log
+	}
+	return Refuse("editor.mod.why.nofile", log, file)
+}
+
 // ReadInside reads a regular file within the mod, returning its relative
 // slash path. Absolute paths, backslashes and paths that resolve outside the
 // mod are refused, and so is a file over MaxFileBytes.
@@ -312,14 +322,7 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	missing := func() error {
-		log := fmt.Errorf("%s: no such file in the mod folder", rel)
-		file := rel[strings.LastIndexAny(rel, " \t\r\n\f")+1:]
-		if file == "" || strings.Contains(rel, "\n") {
-			return log
-		}
-		return Refuse("editor.mod.why.nofile", log, file)
-	}
+	missing := func() error { return noModFile(rel) }
 	if t.packed != nil {
 		n, ok := t.packed.lookup(rel)
 		switch {

@@ -452,8 +452,8 @@ func TestTownLayerRefusals(t *testing.T) {
 		t.Fatalf("missing art: %v", err)
 	}
 	res := runTownMods(t, eastTownMods(t), "east-town")
-	if _, _, err := layerTownBook(townBooks["rom2"], res.Towns, Campaign{}, nil, func(s string) (string, error) { return s, nil }, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "data/towns.toml:11: town 2: description") {
-		t.Fatalf("destination description: %v", err)
+	if _, _, err := layerTownBook(townBooks["rom2"], res.Towns, Campaign{}, nil, func(s string) (string, error) { return s, nil }, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "data/towns.toml:12: town 2: hooks") {
+		t.Fatalf("destination hooks: %v", err)
 	}
 	res.Towns.Records[1].Entry.Key = "east"
 	for _, word := range []string{"plagat", "kaarg", "druids", "east", "missing"} {

@@ -258,6 +258,8 @@ type TownDescriptionFile struct {
 	Data []byte
 	// Dir is the mod's folder or RES file its "mod:" art keys read from.
 	Dir string
+	// Drafts are the art files the editor holds unsaved, by path in the mod.
+	Drafts map[string][]byte
 }
 
 // OfferRecord is one [[tavern]], [[shop]], [[school]] or [[inn]] table: the

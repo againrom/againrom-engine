@@ -118,13 +118,24 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 		return err
 	}
 	d.Towns.Offers = append(d.Towns.Offers, rows...)
+	if err := ResolveTownFiles(r, rel, records); err != nil {
+		return err
+	}
+	d.Towns.Records = append(d.Towns.Records, records...)
+	return nil
+}
+
+// ResolveTownFiles reads the picture and the description file each record
+// names, the editor's draft before the mod's file, and refuses a bad one at
+// its line.
+func ResolveTownFiles(r DataReader, rel string, records []TownRecord) error {
 	for i := range records {
 		t := &records[i]
 		t.Dir = r.Dir
 		if slices.ContainsFunc(t.Fields, func(f PatchField) bool { return f.Name == "picture" }) {
-			data, path, err := TownPicture.ReadIn(r.Dir, t.Entry.Picture)
+			data, path, err := r.named(TownPicture, "picture", t.Entry.Picture, pictureFailAt(rel, t.LineOf("picture")))
 			if err != nil {
-				return WithWords(&ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q: %v", t.Entry.Picture, err)}, err)
+				return err
 			}
 			if _, err := DecodePNG(data); err != nil {
 				if large := (*WordRefusal)(nil); errors.As(err, &large) {
@@ -139,15 +150,53 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 			!TownDescription.Names(t.Entry.Description) {
 			continue
 		}
-		data, path, err := TownDescription.ReadIn(r.Dir, t.Entry.Description)
+		data, path, err := r.named(TownDescription, "description", t.Entry.Description, pictureFailAt(rel, t.LineOf("description")))
 		if err != nil {
-			return WithWords(&ItemFileError{File: rel, Line: t.LineOf("description"), Msg: fmt.Sprintf("description %q: %v", t.Entry.Description, err)}, err)
+			return err
 		}
-		t.Description = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir}
+		t.Description = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir, Drafts: r.townArtDrafts(data)}
 		t.Entry.Description = ModDescriptionName(r.Mod, path)
 	}
-	d.Towns.Records = append(d.Towns.Records, records...)
 	return nil
+}
+
+// named is readPicture over r's drafts for the file a town's field names,
+// with its clean path; a draft that takes the file out is a missing file.
+func (r DataReader) named(ref Reference, field, value string, fail func(string) error) ([]byte, string, error) {
+	var pending func(string) ([]byte, bool)
+	rel, err := ref.Path(value)
+	if err == nil && r.Draft != nil {
+		b, drafted := r.Draft(rel)
+		if drafted && b == nil {
+			gone := noModFile(rel)
+			return nil, "", WithWords(fail(fmt.Sprintf("%s %q: %v", field, value, gone)), gone)
+		}
+		pending = func(string) ([]byte, bool) { return b, drafted }
+	}
+	b, err := readPicture(ref, r.Dir, field, value, pending, fail)
+	return b, rel, err
+}
+
+// townArtDrafts are the drafts of the art files the description data names.
+func (r DataReader) townArtDrafts(data []byte) map[string][]byte {
+	if r.Draft == nil {
+		return nil
+	}
+	d, err := town.Parse(data)
+	if err != nil {
+		return nil // the catalog check refuses it
+	}
+	files, _ := TownArtFiles(d)
+	var out map[string][]byte
+	for _, f := range files {
+		if b, _ := r.Draft(f.Path); b != nil {
+			if out == nil {
+				out = map[string][]byte{}
+			}
+			out[f.Path] = b
+		}
+	}
+	return out
 }
 
 // ResolveTavernRows gives each tavern row that names its mission by key

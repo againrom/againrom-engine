@@ -572,6 +572,10 @@ func (s *mapInspectionEdits) newCondition(w *editorWorkspaceState, r town.OfferR
 var townsRows = pageRows{files: heldFiles(), arrange: townsArranged,
 	after: func(k kindFiles, _ *mod.Data) error {
 		_, err := k.s.missionDraft(k.w)
+		// A refusal of the town layer in the page's own words reads so here.
+		if r := (*words.Refusal)(nil); errors.As(err, &r) && strings.HasPrefix(r.ID, "editor.towns.err.") {
+			return wordCause(err, r.ID, r.Args...)
+		}
 		return err
 	},
 	records: []pageRecords{&recordKind[mod.Data]{words: "editor.towns.", gone: townsGone, find: pageData, rows: []fieldRow[mod.Data]{
@@ -830,6 +834,13 @@ func townFieldRows() []fieldRow[townRow] {
 				return at.r.put(at.project)
 			}), err
 		}},
+		{key: "description", show: func(at *townAt) shown {
+			return at.typed(at.r.now.Description)
+		}, set: func(at *townAt) error {
+			at.r.rec.Entry.Description = at.value
+			at.r.states("description", at.value != "" && at.value != at.r.base.Description)
+			return at.r.put(at.project)
+		}},
 		{key: "opens", show: func(at *townAt) shown {
 			f := at.choice(int64(at.r.now.OpensAfter), at.x.wordChoice(0, "editor.towns.opens.start"))
 			f[0].Choices = append(f[0].Choices, at.missionChoices()...)
@@ -891,8 +902,10 @@ func townFieldRows() []fieldRow[townRow] {
 	for i := range part {
 		part[i].when = layer
 		switch part[i].key {
-		case "key", "name", "name.", "brief.", "reset":
+		case "key", "name", "name.", "brief.", "picture", "x", "y", "reset":
 			part[i].when = func(r *townRow) bool { return r.game || r.layer }
+		case "description":
+			part[i].when = func(r *townRow) bool { return r.game && !r.layer }
 		}
 		if set := part[i].set; set != nil {
 			part[i].set = func(at *townAt) error {

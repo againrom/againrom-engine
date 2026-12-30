@@ -665,7 +665,7 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 			if err != nil {
 				return err
 			}
-			if err := withTownRows(x.mod.id, x.mod.dir, &result, src, view.drafts, look); err != nil {
+			if err := withTownRows(x.mod.id, x.mod.dir, &result, src, view, look); err != nil {
 				return err
 			}
 		}

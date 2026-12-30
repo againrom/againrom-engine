@@ -36,7 +36,7 @@ func TestBaseDumpLayersOverTheShippedCatalogUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"mod.toml", "data/towns.toml"}; !slices.Equal(report.Files, want) || len(report.Notes) != 0 {
+	if want := []string{"mod.toml", "data/towns.toml", "assets/towns/rom1.json"}; !slices.Equal(report.Files, want) || len(report.Notes) != 0 {
 		t.Fatalf("report %+v, want files %v and no note", report, want)
 	}
 	towns, err := os.ReadFile(filepath.Join(mods, "base-dump", "data", "towns.toml"))

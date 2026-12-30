@@ -87,6 +87,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] A mod moves a town on the world map and gives it its own flag picture, square, inn, shop, sounds and music.
 - [BASE] A save made inside a mission opens after the mod's files, version, settings or order changed, and the load window names what was lost; a mod switched off, or a removed creature or building, still refuses the load (that comes next).
 - [BASE] A mod can keep its own numbers for a mission, a campaign or a hero: they are saved and shown in its windows, and a mod can read the elapsed mission time (example orc-hunt).
 - [ROM2] Mods may rename and describe the towns on the world map, and an inn talk may depend on whether you have met Iglez or Dina or have them in your party (example kaarg).

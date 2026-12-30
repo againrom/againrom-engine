@@ -2,6 +2,8 @@
 id = 2
 name-key = "port.name"
 brief-key = "port.brief"
+map-point = { point = [333, 267], rect = [320, 250, 32, 32] }
+picture = "assets/towns/lantern.png"
 
 [[inn]]
 topic = 39

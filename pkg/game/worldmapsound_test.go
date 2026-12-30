@@ -176,7 +176,7 @@ func TestSecondMapFramesWrapByTheNamedSheets(t *testing.T) {
 	s.aim(image.Pt(100, 100))
 	for tick := 0; tick < 12; tick++ {
 		wantMark := s.assets.rules[0][tick%3%len(s.assets.rules[0])]
-		if got, _ := s.marker(0); got != image.Image(wantMark) {
+		if got, _ := s.marker(0, nil); got != image.Image(wantMark) {
 			t.Fatalf("tick %d: marker is not frame %d of Flag1's cycle of 3", tick, tick%3)
 		}
 		party := s.assets.mode(s.mode).party
