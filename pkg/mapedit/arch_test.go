@@ -85,6 +85,9 @@ var almReferences = nameTable{
 	"innoffer.go/innOfferLayout":    {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondType11C"},
 	"innoffer.go/innOfferSection":   {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondTypeLists"},
 	"section.go/sectionFor":         {"alm.ScriptRecordTypeID"},
+	// The records that name an action by its place.
+	"section.go/(*Editor).linkWords":   {"alm.SecondFormat", "alm.SecondMeta10Count", "alm.SecondType10", "alm.SecondType11A", "alm.SecondType11B", "alm.SecondType11C", "alm.SecondTypeOutposts"},
+	"section.go/(*Editor).ActionLinks": {"alm.ShopStockID"},
 	// The second game's placed-element rows read its record layout from the
 	// format's exported constants.
 	"newunit.go/" + fileScope:           {"alm.SecondUnitHP", "alm.SecondUnitHPMax", "alm.SecondUnitSize"},

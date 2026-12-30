@@ -35,6 +35,7 @@ func scriptSection(name string, array int, texts []Field) *section {
 		length:   func(_ *Editor, b []byte) int { return fixedLength(b, size) },
 		cellless: func([]byte) bool { return true },
 		fields:   func(*Editor, []byte) []Field { return nil },
+		linked:   array == 0,
 	}
 	if array < 2 {
 		sec.fields = func(e *Editor, rec []byte) []Field { return append(nodeFields(e.Profile(), array == 1, rec), texts...) }
@@ -204,7 +205,7 @@ func (e *Editor) Reorder(k Kind, from, to int) error {
 	}
 	p := replace(start, e.data[start:end], next)
 	p.relocated = relocated
-	e.apply(edit{p})
+	e.apply(append(edit{p}, e.relinkParts(w, placeReordered(uint32(from), uint32(to)))...))
 	return nil
 }
 

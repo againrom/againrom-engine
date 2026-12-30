@@ -577,7 +577,7 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 	if err != nil {
 		return err
 	}
-	condRefs, actRefs := nodeRefs(sc, st.Dialogues)
+	condRefs, actRefs := nodeRefs(sc, m.ActionLinks(), st.Dialogues)
 	planned := map[[2]uint32]int{}
 	var gone []goneNode
 	if old := st.Dialogues[name]; old != nil {

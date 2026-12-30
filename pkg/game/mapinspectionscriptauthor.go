@@ -288,15 +288,31 @@ func scriptNodes(sc alm.Script, k mapedit.Kind) []alm.ScriptNode {
 // scriptReferenced reports that a trigger, or a reply of dialogues, names the
 // node of k with id.
 func scriptReferenced(sc alm.Script, dialogues map[string][]byte, k mapedit.Kind, id uint32) bool {
-	refs, acts := nodeRefs(sc, dialogues)
+	refs, acts := nodeRefs(sc, nil, dialogues)
 	if k == mapedit.KindAction {
 		refs = acts
 	}
 	return id != 0 && refs[id] != 0
 }
 
+// actionLinkAllowed refuses to delete action index, whose id is id, while a
+// pointer or an outpost names it by that place, and says which.
+func actionLinkAllowed(m *mapedit.Editor, index int, id uint32) error {
+	for _, l := range m.ActionLinks() {
+		switch {
+		case l.Action != index:
+		case l.Building < 0:
+			return wordErr("editor.err.nodeoutpost", id, l.Group)
+		default:
+			return wordErr("editor.err.nodepointer", id, l.Building)
+		}
+	}
+	return nil
+}
+
 // scriptDeleteAllowed refuses to delete a node something names: a trigger, a
-// dialogue's reply, or a variable of vars that shares the condition's register.
+// dialogue's reply, a pointer or an outpost, or a variable of vars that shares
+// the condition's register.
 func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, index int) error {
 	if !scriptKind(k) || k == mapedit.KindTrigger {
 		return nil
@@ -315,6 +331,9 @@ func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kin
 	}
 	if scriptReferenced(sc, vars.files(), k, nodes[index].ID) {
 		return wordErr("editor.err.noderef", nodes[index].ID)
+	}
+	if k == mapedit.KindAction {
+		return actionLinkAllowed(m, index, nodes[index].ID)
 	}
 	if k == mapedit.KindCondition && !sc.Extended {
 		if cell := vars.cellOf(nodes[index].ID); vars.uses(cell) {

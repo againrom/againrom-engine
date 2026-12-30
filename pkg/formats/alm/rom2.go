@@ -480,11 +480,17 @@ const (
 	// SecondTypeLists is the id of the record that holds the 11a, 11b and
 	// 11c lists, whose entry widths follow; SecondMeta11Count is the first
 	// of the three type-0 words that count them.
-	SecondTypeLists   = 11
-	SecondType11A     = rom2Type11A
-	SecondType11B     = rom2Type11B
-	SecondType11C     = rom2Type11C
-	SecondMeta11Count = 0x34
+	SecondTypeLists = 11
+	// SecondTypeOutposts is the id of the type-10 record, SecondType10 the
+	// width of its entries and SecondMeta10Count the type-0 word that counts
+	// them.
+	SecondTypeOutposts = TypeIDCount
+	SecondType10       = rom2Type10Size
+	SecondMeta10Count  = rom2CountsAt
+	SecondType11A      = rom2Type11A
+	SecondType11B      = rom2Type11B
+	SecondType11C      = rom2Type11C
+	SecondMeta11Count  = 0x34
 	// SecondMetaScriptCount is the type-0 word that equals the sum of the
 	// three type-7 counts (R2-ASSET-255).
 	SecondMetaScriptCount = 0x28

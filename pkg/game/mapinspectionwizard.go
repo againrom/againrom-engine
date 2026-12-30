@@ -61,10 +61,15 @@ func wizardScript(m *mapedit.Editor) (*alm.Map, alm.Script, error) {
 }
 
 // nodeRefs counts, per node id, what names it: conditions in the pairs of the
-// triggers and of the dialogues' replies, actions in the trigger slots and in
-// the replies' outcomes.
-func nodeRefs(sc alm.Script, dialogues map[string][]byte) (conds, acts map[uint32]int) {
+// triggers and of the dialogues' replies, actions in the trigger slots, in the
+// replies' outcomes and in links, the pointers and outposts.
+func nodeRefs(sc alm.Script, links []mapedit.ActionLink, dialogues map[string][]byte) (conds, acts map[uint32]int) {
 	conds, acts = dialogueRefs(dialogues)
+	for _, l := range links {
+		if l.Action >= 0 && l.Action < len(sc.Actions) && sc.Actions[l.Action].ID != 0 {
+			acts[sc.Actions[l.Action].ID]++
+		}
+	}
 	for _, tr := range sc.Triggers {
 		for k := range tr.Left {
 			for _, id := range []uint32{tr.Left[k], tr.Right[k]} {
@@ -134,7 +139,7 @@ func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTri
 	if t.Index >= 0 {
 		before = append(before, sc.Triggers[t.Index])
 	}
-	condRefs, actRefs := nodeRefs(sc, vars.files())
+	condRefs, actRefs := nodeRefs(sc, m.ActionLinks(), vars.files())
 	// planned counts each node's slots in the trigger before, times 0x100,
 	// plus its rows in the plan: a node rewritten in place is named once by
 	// each and by no other trigger.
@@ -478,6 +483,9 @@ func deleteDropZone(m *mapedit.Editor, zone int) error {
 	id := sc.Actions[at].ID
 	if nodeIndex(sc.Actions, id) < 0 {
 		return wordErr("editor.err.dropaction", zone+1, id)
+	}
+	if err := actionLinkAllowed(m, at, id); err != nil {
+		return err
 	}
 	for t := len(sc.Triggers) - 1; t >= 0; t-- {
 		tr := sc.Triggers[t]

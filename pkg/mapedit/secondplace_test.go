@@ -3,6 +3,7 @@ package mapedit_test
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -462,6 +463,97 @@ func TestSecondStructureDeleteTakesItsElementsAndListEntries(t *testing.T) {
 	// The unit ids and the sacks stay.
 	if len(m.Units) != 2 || m.Meta.Word2C != 2 {
 		t.Fatal("units or sacks changed")
+	}
+	secondActionLinksFollow(t)
+}
+
+// secondLinkedMap is the placed map with five actions, the Shop's type-11c
+// record naming the action at place pointer and an outpost entry of group 5
+// naming the one at place outpost.
+func secondLinkedMap(t *testing.T, pointer, outpost uint32) []byte {
+	t.Helper()
+	e, _ := secondOpen(t, secondPlacedMap())
+	var batch []mapedit.Placement
+	for id := uint32(1); id <= 5; id++ {
+		batch = append(batch, mapedit.Placement{Kind: mapedit.KindAction, Record: secondTextNode(t, "a", 2, id)})
+	}
+	if _, err := e.PlaceAll(batch); err != nil {
+		t.Fatal(err)
+	}
+	raw := bytes.Replace(e.Bytes(), secondCat(secondWord(1), secondWord(1), secondWord(9)),
+		secondCat(secondWord(1), secondWord(1), secondWord(pointer)), 1)
+	secondLE.PutUint32(raw[20+20+alm.SecondMeta10Count:], 1)
+	secondLE.PutUint32(raw[12:], secondLE.Uint32(raw[12:])+1)
+	head := secondCat(secondWord(7), secondWord(20), secondWord(alm.SecondType10), secondWord(alm.SecondTypeOutposts), secondWord(0x1234))
+	return secondCat(raw, head, secondWord(5), secondWord(100), secondWord(1), secondWord(outpost))
+}
+
+// secondActionLinksFollow holds each link to the action it names through
+// every edit that moves places.
+func secondActionLinksFollow(t *testing.T) {
+	t.Helper()
+	places := func(e *mapedit.Editor, pointer, outpost uint32) {
+		t.Helper()
+		m := secondReload(t, e)
+		a, _ := m.StructureActions()
+		o, _ := m.OutpostEntries()
+		if len(a) != 1 || len(o) != 1 || a[0].Position != pointer || uint32(o[0].Action) != outpost {
+			t.Fatalf("links %v %v, want places %d and %d", a, o, pointer, outpost)
+		}
+	}
+	raw := secondLinkedMap(t, 2, 3)
+	e, _ := secondOpen(t, raw)
+	want := []mapedit.ActionLink{{Action: 3, Group: 5, Building: -1}, {Action: 2, Building: 0}}
+	if got := e.ActionLinks(); !slices.Equal(got, want) || !bytes.Equal(e.Bytes(), raw) {
+		t.Fatalf("links %v, want %v on the bytes as they arrived", got, want)
+	}
+	for _, linked := range []int{2, 3} {
+		if err := e.Delete(mapedit.KindAction, linked); err == nil || !bytes.Equal(e.Bytes(), raw) {
+			t.Fatalf("delete of linked action %d: %v", linked, err)
+		}
+	}
+	if err := e.Delete(mapedit.KindAction, 0); err != nil {
+		t.Fatal(err)
+	}
+	places(e, 1, 2)
+	if !e.Undo() || !bytes.Equal(e.Bytes(), raw) {
+		t.Fatal("Undo of the delete does not give the bytes back")
+	}
+	if !e.Redo() {
+		t.Fatal("no Redo")
+	}
+	places(e, 1, 2)
+	e.Undo()
+	if err := e.Delete(mapedit.KindAction, 4); err != nil {
+		t.Fatal(err)
+	}
+	places(e, 2, 3)
+	e.Undo()
+	if err := e.Reorder(mapedit.KindAction, 0, 3); err != nil {
+		t.Fatal(err)
+	}
+	places(e, 1, 2)
+	e.Undo()
+	if err := e.Reorder(mapedit.KindAction, 4, 0); err != nil {
+		t.Fatal(err)
+	}
+	places(e, 3, 4)
+	// A place past the array names none, before an added action and after.
+	e, _ = secondOpen(t, secondLinkedMap(t, 5, 0xffffffff))
+	if _, err := e.Place(mapedit.KindAction, secondTextNode(t, "b", 2, 6)); err != nil {
+		t.Fatal(err)
+	}
+	places(e, 6, 0xffffffff)
+	// A new map has no link, and an action comes and goes as before.
+	made, err := mapedit.NewMap(alm.DefaultNewMapOf(alm.SecondFormat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := made.Place(mapedit.KindAction, secondTextNode(t, "c", 2, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := made.Delete(mapedit.KindAction, 0); err != nil || made.ActionLinks() != nil {
+		t.Fatalf("new map: %v, links %v", err, made.ActionLinks())
 	}
 }
 

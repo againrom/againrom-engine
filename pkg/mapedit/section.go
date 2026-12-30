@@ -102,6 +102,144 @@ type section struct {
 	extBit uint32
 	// identityKeys name the unit fields filled from UnitGiven.Keys, in order.
 	identityKeys [2]string
+	// linked: other records name a record of this row by its place in the
+	// array, and every edit that moves places rewrites them (relinkParts).
+	linked bool
+}
+
+// ActionLink is a record of the second game that names an action node by its
+// place in the action array, which may be past the array and then names none:
+// an outpost entry of Group, or the pointer record of structure Building
+// (R2-ENGINE-510, R2-ENGINE-512).
+type ActionLink struct {
+	Action   int
+	Group    uint32
+	Building int // -1 for an outpost entry
+}
+
+// linkWord is one place word a link holds: its offset, and the outpost's
+// group or, with pointer set, the id of the structure it names.
+type linkWord struct {
+	at      int
+	owner   uint32
+	pointer bool
+}
+
+// linkWords are the place words the game reads, the one list of them: of the
+// type-10 entries with flag bit 1 and of the type-11c records with a nonzero
+// gate. A map of the first game has none.
+func (e *Editor) linkWords() []linkWord {
+	if e.format != alm.SecondFormat {
+		return nil
+	}
+	f := e.locate()
+	var out []linkWord
+	var posts span
+	found := false
+	for _, p := range f.physical {
+		if e.u32(p.headerOff+alm.RecordTypeID) == alm.SecondTypeOutposts {
+			posts, found = p, true
+		}
+	}
+	if found {
+		n := int(int32(e.u32(f.required(alm.TypeMeta).abs(alm.SecondMeta10Count))))
+		for k := 0; k < n && posts.abs((k+1)*alm.SecondType10) <= len(e.data); k++ {
+			at := posts.abs(k * alm.SecondType10)
+			if e.u32(at+8)&1 != 0 {
+				out = append(out, linkWord{at: at + 12, owner: e.u32(at)})
+			}
+		}
+	}
+	lists, counts, ok, err := e.secondLists(f)
+	if !ok || err != nil {
+		return out
+	}
+	first := counts[0]*alm.SecondType11A + counts[1]*alm.SecondType11B
+	for k := range counts[2] {
+		at := lists.abs(first + k*alm.SecondType11C)
+		if e.u32(at+4) != 0 {
+			out = append(out, linkWord{at: at + 8, owner: e.u32(at), pointer: true})
+		}
+	}
+	return out
+}
+
+// ActionLinks are the links of the map, a pointer record once for each
+// structure it names.
+func (e *Editor) ActionLinks() []ActionLink {
+	words := e.linkWords()
+	if len(words) == 0 {
+		return nil
+	}
+	view, err := e.Map()
+	var out []ActionLink
+	for _, w := range words {
+		place := int(e.u32(w.at))
+		if !w.pointer {
+			out = append(out, ActionLink{Action: place, Group: w.owner, Building: -1})
+			continue
+		}
+		for i := 0; err == nil && i < len(view.Objects); i++ {
+			if alm.ShopStockID(view.Objects[i].Field12) == w.owner {
+				out = append(out, ActionLink{Action: place, Building: i})
+			}
+		}
+	}
+	return out
+}
+
+// relinkParts rewrites each link an edit of w's records moves: to gives a
+// place its new one. A row no record names by place has none.
+func (e *Editor) relinkParts(w walk, to func(uint32) uint32) []part {
+	if !w.sec.linked {
+		return nil
+	}
+	var parts []part
+	for _, l := range e.linkWords() {
+		old := e.u32(l.at)
+		if moved := to(old); moved != old {
+			var img [4]byte
+			binary.LittleEndian.PutUint32(img[:], moved)
+			parts = append(parts, replace(l.at, e.data[l.at:l.at+4], img[:]))
+		}
+	}
+	return parts
+}
+
+// placesAppended keeps a link past an array of n records past it when added
+// records join its end.
+func placesAppended(n, added int) func(uint32) uint32 {
+	return func(p uint32) uint32 {
+		if p >= uint32(n) && p < uint32(n+added) {
+			return p + uint32(added)
+		}
+		return p
+	}
+}
+
+// placeRemoved moves the links behind record i of n down with their records.
+func placeRemoved(i, n int) func(uint32) uint32 {
+	return func(p uint32) uint32 {
+		if p > uint32(i) && p < uint32(n) {
+			return p - 1
+		}
+		return p
+	}
+}
+
+// placeReordered moves the links with the records a move of from to to shifts.
+func placeReordered(from, to uint32) func(uint32) uint32 {
+	return func(p uint32) uint32 {
+		switch {
+		case p == from:
+			return to
+		case p > from && p <= to:
+			return p - 1
+		case p < from && p >= to:
+			return p + 1
+		}
+		return p
+	}
 }
 
 var sections map[Kind]*section
@@ -457,14 +595,16 @@ func (e *Editor) appendRecordParts(w walk, record []byte) (int, edit) {
 
 func (e *Editor) appendRecordsParts(w walk, record []byte, count int) (int, edit) {
 	if !w.frame.carries(w.sec.typeID) {
-		return 0, append(e.insertSectionParts(w, record, count), e.tallyParts(w, count)...)
+		ed := append(e.insertSectionParts(w, record, count), e.tallyParts(w, count)...)
+		return 0, append(ed, e.relinkParts(w, placesAppended(0, count))...)
 	}
 	n := w.n()
-	return n, append(edit{
+	ed := append(edit{
 		replace(w.span.abs(w.starts[n]), nil, record),
 		e.sizeWordPart(w.span, len(record)),
 		e.wordPart(w.countAt, count),
 	}, e.tallyParts(w, count)...)
+	return n, append(ed, e.relinkParts(w, placesAppended(n, count))...)
 }
 
 // tallyParts is the part that moves w's tally word by delta records; none
@@ -612,11 +752,15 @@ func (e *Editor) Move(k Kind, i int, x, y uint32) error {
 }
 
 // Delete removes k's record i, shrinking the payloadSize and count words and
-// shifting every later index down by one: the mirror of Place.
+// shifting every later index down by one: the mirror of Place. A record a
+// link names by its place is refused.
 func (e *Editor) Delete(k Kind, i int) error {
 	w, err := e.walkIndex(k, "delete", i)
 	if err != nil {
 		return err
+	}
+	if w.sec.linked && slices.ContainsFunc(e.ActionLinks(), func(l ActionLink) bool { return l.Action == i }) {
+		return fmt.Errorf("mapedit: cannot delete %s %d: a pointer or an outpost names it", w.sec.name, i)
 	}
 	var ed edit
 	if w.sec.removeParts != nil {
@@ -632,6 +776,7 @@ func (e *Editor) Delete(k Kind, i int) error {
 		}
 	}
 	ed = append(ed, e.tallyParts(w, -1)...)
+	ed = append(ed, e.relinkParts(w, placeRemoved(i, w.n()))...)
 	if w.sec.deleteParts != nil {
 		parts, err := w.sec.deleteParts(e, w, i)
 		if err != nil {
@@ -802,6 +947,10 @@ func (e *Editor) PlaceAll(batch []Placement) ([]int, error) {
 	}
 	for _, at := range tallyAt {
 		ed = append(ed, e.wordPart(at, tally[at]))
+	}
+	for _, k := range kinds {
+		w := walks[k]
+		ed = append(ed, e.relinkParts(w, placesAppended(w.n(), counts[k]))...)
 	}
 	e.apply(ed)
 	return index, nil
