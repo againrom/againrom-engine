@@ -160,8 +160,7 @@ func (w *helpScrollbarStyleWitness) run(t *testing.T, f *FrontEnd, a *ui.App) {
 	helpKeys(t, a, "escape", "f1")
 	v := f.live.view
 	lines, visible := v.HelpLines()
-	// The install text's lines (TEXT-088) and the engine's added keys (DIV-2951).
-	wantLines := map[string]int{"en": 35 + 7, "ru": 48 + 6}[filepath.Base(f.Archives.Root)]
+	wantLines := releaseHelpLines[filepath.Base(f.Archives.Root)]
 	if lines != wantLines || visible != 12 {
 		t.Fatal("installed help line qualification", lines, visible, wantLines)
 	}

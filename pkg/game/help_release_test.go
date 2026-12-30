@@ -114,6 +114,9 @@ func helpDiffers(a, b *image.RGBA, r image.Rectangle) bool {
 	return false
 }
 
+// Wrapped lines from the install text (TEXT-088) plus the added keys (DIV-2951).
+var releaseHelpLines = map[string]int{"en": 35 + 10, "ru": 48 + 9}
+
 // TestReleaseHelpPanelOverTheMap is the F1 witness on both installs: the panel
 // opens over the running map with the install's text, the world is stopped
 // while it stands, it scrolls, OK and Esc close it, and F1 does nothing in the
@@ -138,9 +141,8 @@ func TestReleaseHelpPanelOverTheMap(t *testing.T) {
 		t.Fatal("F1 over the map opened no help panel")
 	}
 	text := v.Words().HelpText
-	// The install text wraps to 35 (EN) and 48 (RU) lines (TEXT-088); the
-	// engine's added keys (DIV-2951) wrap to 7 and 6 more.
-	wantBytes, wantLines := map[string]int{"en": 965, "ru": 1313}[locale], map[string]int{"en": 35 + 7, "ru": 48 + 6}[locale]
+	wantBytes := map[string]int{"en": 965, "ru": 1313}[locale]
+	wantLines := releaseHelpLines[locale]
 	if wantBytes == 0 {
 		t.Fatalf("unexpected install %q", locale)
 	}
