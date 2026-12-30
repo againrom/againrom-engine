@@ -1073,6 +1073,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 		if names[code], err = shown(r.Mod, r.File, r.Line, r.Name); err != nil {
 			return nil, err
 		}
+		if err := checkRegisterLook(r); err != nil {
+			return nil, err
+		}
 		var icon []byte
 		if r.IconBytes != nil {
 			if icon, err = modIconSprite(r.IconBytes); err != nil {

@@ -1,0 +1,30 @@
+# The keeper's letters: a folder with its own sheet, buttons and text colour.
+[[register]]
+id          = 1
+name        = "letters.folder"
+sheet       = "assets/documents/sheet.png"        # 640x480
+left        = "assets/documents/left.png"         # 56x40
+left_hover  = "assets/documents/left_hover.png"
+left_press  = "assets/documents/left_press.png"
+right       = "assets/documents/right.png"        # 60x40
+right_hover = "assets/documents/right_hover.png"
+right_press = "assets/documents/right_press.png"
+ok          = "assets/documents/ok.png"           # 44x32
+ok_hover    = "assets/documents/ok_hover.png"
+ok_press    = "assets/documents/ok_press.png"
+text_color  = "#f2e4c0"
+
+[[entry]]
+register = 1
+id       = 1
+text     = "letters.first"
+
+[[entry]]
+register = 1
+id       = 2
+text     = "letters.second"
+
+[[entry]]
+register = 1
+id       = 3
+picture  = "assets/documents/chart.png"

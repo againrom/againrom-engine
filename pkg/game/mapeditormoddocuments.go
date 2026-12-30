@@ -26,7 +26,7 @@ var documentsRows = pageRows{files: heldFiles(documentFiles()...), save: "editor
 		&recordKind[mod.DocumentRegister]{pageKind: pageKind{name: "register"}, words: "editor.documents.",
 			list: func(at *fieldAt) *[]mod.DocumentRegister { return &at.d.Documents.Registers },
 			head: func(at *registerAt) string { return fmt.Sprintf("%s (%d)", at.text(at.r.NameKey), at.r.ID) },
-			rows: []fieldRow[mod.DocumentRegister]{
+			rows: slices.Concat([]fieldRow[mod.DocumentRegister]{
 				{key: "name", show: func(at *registerAt) shown { return at.typed(at.text(at.r.NameKey)) }, set: func(at *registerAt) error { return at.setText(at.r.NameKey) }},
 				{key: "id", show: func(at *registerAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.ID)) }},
 				{key: "icon", show: func(at *registerAt) shown { return at.typed(at.r.Icon, "png") },
@@ -34,6 +34,7 @@ var documentsRows = pageRows{files: heldFiles(documentFiles()...), save: "editor
 					file: func(at *registerAt) (pageImport, error) {
 						return importDocument(at, "", func(at *registerAt, rel string) error { at.r.Icon = rel; return nil })
 					}},
+			}, lookRows(), []fieldRow[mod.DocumentRegister]{
 				{key: "source", show: showDocumentSource, set: setDocumentSource},
 				{key: "users", show: func(at *registerAt) shown { return at.documentUse(at.r.ID, 0) }},
 				under(0, func(r *mod.DocumentRegister) *[]mod.DocumentEntry { return &r.Entries }, entryRecords),
@@ -54,8 +55,34 @@ var documentsRows = pageRows{files: heldFiles(documentFiles()...), save: "editor
 					}
 					return removeRecord(at)
 				}},
-			}},
+			})},
 	}}
+
+// lookRows are the pictures of a register's look and the colour of its text;
+// an empty value is the game's own.
+func lookRows() []fieldRow[mod.DocumentRegister] {
+	var rows []fieldRow[mod.DocumentRegister]
+	for k, key := range mod.DocumentLookKeys {
+		rows = append(rows, fieldRow[mod.DocumentRegister]{key: key,
+			show: func(at *registerAt) shown { return at.typed(at.r.Look[k].File, "png") },
+			set:  func(at *registerAt) error { at.r.Look[k] = mod.DocumentLook{}; return nil },
+			file: func(at *registerAt) (pageImport, error) {
+				return importDocumentAs(at, at.r.ID, "-"+key, key, func(at *registerAt, rel string) error {
+					at.r.Look[k] = mod.DocumentLook{File: rel}
+					return nil
+				})
+			}})
+	}
+	return append(rows, fieldRow[mod.DocumentRegister]{key: "text_color",
+		show: func(at *registerAt) shown { return at.typed(at.r.TextColor) },
+		set: func(at *registerAt) error {
+			if _, err := mod.ParseTerrainColour(at.value); err != nil && at.value != "" {
+				return wordErr("editor.mod.why.doc.textcolor", at.value)
+			}
+			at.r.TextColor = at.value
+			return nil
+		}})
+}
 
 func hasOwnEntries(r *mod.DocumentRegister) bool { return r.Source == "" }
 
@@ -153,7 +180,7 @@ var entryRecords = &recordKind[mod.DocumentEntry]{pageKind: pageKind{name: "entr
 			return pageImport{}, wordErr("editor.documents.err.nopath")
 		}
 		register := at.owner.(*mod.DocumentRegister)
-		return importDocumentAs(at, register.ID, fmt.Sprintf("-entry%d", at.r.ID), func(at *entryAt, rel string) error {
+		return importDocumentAs(at, register.ID, fmt.Sprintf("-entry%d", at.r.ID), noSlot, func(at *entryAt, rel string) error {
 			at.r.Picture, at.r.TextKey = rel, ""
 			return nil
 		})
@@ -229,11 +256,13 @@ func addEntry(at *registerAt, make func() mod.DocumentEntry) error {
 // importDocument is the host file value as a picture of the register, put
 // where put says; its file is named for the register and tail.
 func importDocument(at *registerAt, tail string, put func(at *registerAt, rel string) error) (pageImport, error) {
-	return importDocumentAs(at, at.r.ID, tail, put)
+	return importDocumentAs(at, at.r.ID, tail, noSlot, put)
 }
 
-func importDocumentAs[R any](at *recordAt[R], register int32, tail string, put func(at *recordAt[R], rel string) error) (pageImport, error) {
-	rel, data, err := at.s.modAssetDraft(documentAssets, at.value, fmt.Sprintf("register%d%s%s", register, tail, path.Ext(modAssetName(at.value))), noSlot)
+// importDocumentAs is importDocument for any record of the page; slot is the
+// sort of picture the file is held to.
+func importDocumentAs[R any](at *recordAt[R], register int32, tail, slot string, put func(at *recordAt[R], rel string) error) (pageImport, error) {
+	rel, data, err := at.s.modAssetDraft(documentAssets, at.value, fmt.Sprintf("register%d%s%s", register, tail, path.Ext(modAssetName(at.value))), slot)
 	return at.brings([]modDraftFile{{rel, data}}, true, func(at *recordAt[R], rels []string) error { return put(at, rels[0]) }), err
 }
 

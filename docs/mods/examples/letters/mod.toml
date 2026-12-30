@@ -1,0 +1,4 @@
+id = "letters"
+title = "The keeper's letters"
+version = "1.0"
+applies-to = ["rom1"]

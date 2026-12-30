@@ -367,7 +367,7 @@ var dataKinds = []DataKind{
 	},
 	// Each register's folder takes a carried item row in the item layer.
 	{
-		Format: "TOML subset; PNG", Language: "shared; text keys", Found: "held file; register icon and entry picture", State: true,
+		Format: "TOML subset; PNG", Language: "shared; text keys", Found: "held file; register icon and look, entry picture", State: true,
 		Paths: []string{"assets/documents/*.png"}, references: []Reference{DocumentPicture},
 		Name: "documents", Files: []string{DocumentsFile}, Key: "register `id`, from 1 to 64, within the mod; entry `id` within its register",
 		Class: ConfigurationData, Layer: LayerOwn,

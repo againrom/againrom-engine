@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,13 +19,29 @@ const (
 	MaxDocumentEntries   = 64
 )
 
-// DocumentPicture is a register's icon or an entry's picture: a PNG of the
-// mod.
-var DocumentPicture = Reference{Kind: "documents", tables: []string{"register", "entry"}, fields: []string{"icon", "picture"}, exts: []string{".png"}}
+// DocumentLookKeys are the picture keys of a register's own look: the sheet,
+// then the plain, hovered and pressed picture of each control.
+var DocumentLookKeys = [...]string{"sheet", "left", "left_hover", "left_press",
+	"right", "right_hover", "right_press", "ok", "ok_hover", "ok_press"}
+
+// DocumentLookStates is how many of DocumentLookKeys a control has.
+const DocumentLookStates = 3
+
+// DocumentPicture is a register's icon, a picture of its look or an entry's
+// picture: a PNG of the mod.
+var DocumentPicture = Reference{Kind: "documents", tables: []string{"register", "entry"},
+	fields: append([]string{"icon", "picture"}, DocumentLookKeys[:]...), exts: []string{".png"}}
+
+// The string keys of a register's and of an entry's table.
+var (
+	registerTexts = append([]string{"name", "icon", "source", "text_color"}, DocumentLookKeys[:]...)
+	entryTexts    = []string{"text", "picture"}
+)
 
 // DocumentRegister is one register a mod declares: its folder's id, shown
 // name and icon, and its entries in file order. Icon is "" for the stock
-// documents icon.
+// documents icon. Look holds the pictures of DocumentLookKeys and TextColor
+// the colour of the text as "#rrggbb", each empty for the game's own.
 type DocumentRegister struct {
 	Mod, File, Dir string
 	Line           int
@@ -34,7 +51,17 @@ type DocumentRegister struct {
 	Source         string
 	SourceLine     int
 	IconBytes      []byte
+	Look           [len(DocumentLookKeys)]DocumentLook
+	TextColor      string
 	Entries        []DocumentEntry
+}
+
+// DocumentLook is one picture of a register's look: the PNG File names at
+// Line of the documents file, and its bytes.
+type DocumentLook struct {
+	File  string
+	Line  int
+	Bytes []byte
 }
 
 // DocumentEntry is one entry of a register: a text (Text, from the text key
@@ -139,6 +166,10 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 			p.some("name", t.NameKey)
 			p.some("icon", t.Icon)
 			p.some("source", t.Source)
+			for i, key := range DocumentLookKeys {
+				p.some(key, t.Look[i].File)
+			}
+			p.some("text_color", t.TextColor)
 			return sourceRow{table: "register", identity: id}
 		}
 		n := strconv.Itoa(int(t.entry.ID))
@@ -151,9 +182,10 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 }
 
 // ParseDocuments reads data/documents.toml of the mod id at dir: [[register]]
-// tables (id, name, icon, source) and [[entry]] tables (register, id, and text or
-// picture). name and text are text keys of the mod's strings; icon and
-// picture are PNG files of the mod. A refusal names the file and the line.
+// tables (id, name, icon, source, DocumentLookKeys, text_color) and [[entry]]
+// tables (register, id, and text or picture). name and text are text keys of
+// the mod's strings; icon, picture and the look's keys are PNG files of the
+// mod. A refusal names the file and the line.
 func ParseDocuments(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (DocumentData, error) {
 	return parseDocumentsIn(id, dir, file, data, text, lang, nil)
 }
@@ -203,23 +235,23 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		lines := map[string]int{}
 		for _, p := range t.pairs {
 			lines[p.key] = p.line
-			switch p.key {
-			case "id", "register":
+			switch {
+			case p.key == "id" || p.key == "register":
 				if p.val.kind != tomlInt {
 					return DocumentData{}, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 				}
 				ints[p.key] = p.val.num
-			case "name", "icon", "source", "text", "picture":
+			case slices.Contains(registerTexts, p.key) || slices.Contains(entryTexts, p.key):
 				if p.val.kind != tomlString || p.val.str == "" {
 					return DocumentData{}, bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
 				}
 				strs[p.key] = p.val.str
 			default:
-				return DocumentData{}, bad(p.line, "doc.unknownkeykeysid", "unknown key %q (keys: id, name, icon, source in [[register]]; register, id, text, picture in [[entry]])", p.key)
+				return DocumentData{}, bad(p.line, "doc.unknownkeykeysid", "unknown key %q (keys: id, name, icon, source, sheet, left, left_hover, left_press, right, right_hover, right_press, ok, ok_hover, ok_press, text_color in [[register]]; register, id, text, picture in [[entry]])", p.key)
 			}
 		}
 		if t.name == "register" {
-			for _, k := range []string{"register", "text", "picture"} {
+			for _, k := range append([]string{"register"}, entryTexts...) {
 				if _, ok := lines[k]; ok {
 					return DocumentData{}, bad(lines[k], "doc.isakeyof", "%s is a key of [[entry]], not of [[register]]", k)
 				}
@@ -245,11 +277,31 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 					return DocumentData{}, err
 				}
 			}
+			for i, k := range DocumentLookKeys {
+				if strs[k] == "" {
+					continue
+				}
+				if i > 0 {
+					if plain := DocumentLookKeys[i-(i-1)%DocumentLookStates]; strs[plain] == "" {
+						return DocumentData{}, bad(lines[k], "doc.lookplain", "%s needs %s, the control's plain picture", k, plain)
+					}
+				}
+				b, err := picture(lines[k], strs[k])
+				if err != nil {
+					return DocumentData{}, err
+				}
+				reg.Look[i] = DocumentLook{File: strs[k], Line: lines[k], Bytes: b}
+			}
+			if reg.TextColor = strs["text_color"]; reg.TextColor != "" {
+				if _, err := ParseTerrainColour(reg.TextColor); err != nil {
+					return DocumentData{}, bad(lines["text_color"], "doc.textcolor", "text_color is %q; write a colour as \"#rrggbb\"", reg.TextColor)
+				}
+			}
 			at[reg.ID] = len(out.Registers)
 			out.Registers = append(out.Registers, reg)
 			continue
 		}
-		for _, k := range []string{"name", "icon", "source"} {
+		for _, k := range registerTexts {
 			if _, ok := lines[k]; ok {
 				return DocumentData{}, bad(lines[k], "doc.isakeyof2", "%s is a key of [[register]], not of [[entry]]", k)
 			}

@@ -40,7 +40,7 @@ const dollLayerSlot = "doll"
 // takes a file of each; a sort is added here, with its loader's own check.
 // The rows of one folder stand in the order of the extensions the tree takes
 // there, which is where each row's extension comes from.
-var modAssets = []modAsset{
+var modAssets = append([]modAsset{
 	{folder: "items", ref: mod.ItemSprite, check: func(b []byte) error { _, err := modIconSprite(b); return err }},
 	{folder: "bodies", ref: mod.BodySheetPicture, check: plainPictureRule.takes},
 	{folder: "bodies", ref: mod.BodySheetPicture, check: sheetCheck},
@@ -61,6 +61,16 @@ var modAssets = []modAsset{
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePalette, check: func(b []byte) error { _, err := pal.Decode(b); return err }},
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePicture, check: bmpPictureRule.takes},
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreatureSound, check: modSoundError},
+}, documentLookAssets()...)
+
+// documentLookAssets are the pictures of a register's look, each held to the
+// size of its slot.
+func documentLookAssets() []modAsset {
+	out := make([]modAsset, len(mod.DocumentLookKeys))
+	for k, key := range mod.DocumentLookKeys {
+		out[k] = modAsset{folder: documentAssets, slot: key, ref: mod.DocumentPicture, check: documentLookRule(k).takes}
+	}
+	return out
 }
 
 func init() {

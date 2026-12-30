@@ -32,7 +32,7 @@ mission number. Only the manifest is required.
 | weapon bodies | `data/wpnbodies.toml`, `data/weapon-bodies.toml` | TOML subset | held file | shared |
 | terrain | `data/terrain.toml` | TOML subset; 8-bit BMP or PNG strips | held file; strip group via install path | shared |
 | globals | `data/globals.toml` | TOML subset | held file | shared; a note per language |
-| documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and entry picture | shared; text keys |
+| documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and look, entry picture | shared; text keys |
 | dolls | `data/dolls.toml`, `assets/dolls/*.png` | TOML subset; PNG | held file; row picture | shared |
 | missions | `data/missions.toml` | TOML subset | held file; row map and texts | shared; {lang} in map |
 | towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp`, `assets/towns/**/*.png` | TOML subset; JSON; BMP; PNG; UTF-8 TXT | held file; description; mod: art; talk install path | shared; name, description and talk texts per language |
@@ -289,6 +289,46 @@ A register takes an `id` from 1 to 64 within the mod; an entry an `id` from
 of `text` and `picture`. Without `icon` the folder shows the stock documents
 icon. A refusal names the file and the line.
 
+A register can have its own look. Every key is optional; without them the
+panel is the game's.
+
+```toml
+[[register]]
+id          = 1
+name        = "letters.folder"
+sheet       = "assets/documents/sheet.png"
+left        = "assets/documents/left.png"
+left_hover  = "assets/documents/left_hover.png"
+left_press  = "assets/documents/left_press.png"
+text_color  = "#f2e4c0"
+```
+
+| keys | value |
+|---|---|
+| `sheet` | PNG of 640x480, the whole panel; its clear pixels are black |
+| `left`, `left_hover`, `left_press` | PNG of 56x40, the left arrow at 0,200 |
+| `right`, `right_hover`, `right_press` | PNG of 60x40, the right arrow at 576,200 |
+| `ok`, `ok_hover`, `ok_press` | PNG of 44x32, the OK button at 560,416 |
+| `text_color` | `"#rrggbb"`, the colour of the text |
+
+The game draws the plain picture, the `_hover` one under the pointer and the
+`_press` one while the button is held. A missing `_hover` is the plain
+picture; a missing `_press` is the `_hover` one, else the plain one. `_hover`
+and `_press` need the plain picture of their control. A control with none of
+the three keeps the game's. A clear pixel of a button shows the register's
+sheet. The size is exact, because the player clicks the whole picture: a
+picture of another size, a broken PNG or a missing file stops the launch and
+`-check` with the file and the line.
+
+The text starts at 92,72, is 456 pixels wide and has 21 lines a page; keep the
+sheet calm there. An entry's picture is drawn from 92,72. A copy has its own
+look and does not take its source's.
+
+[letters](examples/letters/) is such a folder for the first game and
+[letters-2](examples/letters-2/) the same for the second, because a map belongs
+to one game. Copy it into `mods/` and start its mission 25 from the starter, or
+win mission 20. The hero has the folder in his bag.
+
 The optional string `source` makes a register a copy. This folder shows
 register 2 of the required mod `other-mod` each time it opens.
 
@@ -327,7 +367,8 @@ panel on its register, the same panel the stock Valuable Documents open.
 
 The map editor's mod window has a Documents page that writes this file: Add
 a register, and per register its name (in the page's language), its icon (a
-PNG imported into `assets/documents/`; empty for the stock icon), its number,
+PNG imported into `assets/documents/`; empty for the stock icon), its sheet,
+the nine button pictures and the text colour (empty for the game's), its number,
 the triggers and mission starts that give its folder, its entries (a text in
 the page's language or an imported PNG) each with the triggers and mission
 starts that add it, Add a text entry, Add a picture entry and Remove.

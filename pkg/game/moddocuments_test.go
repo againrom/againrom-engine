@@ -2,10 +2,15 @@ package game
 
 import (
 	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/internal/synth"
@@ -20,6 +25,107 @@ import (
 func TestModDocumentRegistersRound(t *testing.T) {
 	t.Run("first", func(t *testing.T) { registerRound(t, sim.ScriptROM1) })
 	t.Run("second", func(t *testing.T) { registerRound(t, sim.ScriptROM2) })
+}
+
+// A register's look lies over the game's panel: its sheet, its buttons over
+// that sheet and its colour. What it does not name stays the game's.
+func TestModDocumentRegisterLook(t *testing.T) {
+	rects := ui.DocumentPanelRects()
+	flat := func(r image.Rectangle, c color.RGBA) *image.RGBA {
+		img := image.NewRGBA(image.Rectangle{Max: r.Size()})
+		draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+		return img
+	}
+	stock := &ui.DocumentPanelArt{Sheet: flat(rects[0], color.RGBA{1, 1, 1, 255}), ArrowLightsByPage: true}
+	for i := range stock.Left {
+		stock.Left[i], stock.Right[i] = flat(rects[1], color.RGBA{2, 1, 1, 255}), flat(rects[2], color.RGBA{3, 1, 1, 255})
+	}
+	for i := range stock.OK {
+		stock.OK[i] = flat(rects[3], color.RGBA{4, 1, 1, 255})
+	}
+	red, green, blue := color.RGBA{R: 200, A: 255}, color.RGBA{G: 200, A: 255}, color.RGBA{B: 200, A: 255}
+	png := func(part int, c color.RGBA) []byte {
+		size := rects[part].Size()
+		return assetPNG(t, size.X, size.Y, c)
+	}
+	give := func(r *mod.DocumentRegister, key string, b []byte) {
+		k := slices.Index(mod.DocumentLookKeys[:], key)
+		r.Look[k] = mod.DocumentLook{File: key + ".png", Line: 10 + k, Bytes: b}
+	}
+
+	own := mod.DocumentRegister{Mod: "letters", File: mod.DocumentsFile, ID: 1, TextColor: "#0a0b0c"}
+	give(&own, "sheet", png(0, red))
+	give(&own, "left", png(1, green))
+	give(&own, "left_press", png(1, blue))
+	give(&own, "ok", png(3, color.RGBA{})) // clear: the sheet shows
+	give(&own, "ok_hover", png(3, green))
+	bare := mod.DocumentRegister{Mod: "letters", File: mod.DocumentsFile, ID: 2}
+	copied := mod.DocumentRegister{Mod: "letters", File: mod.DocumentsFile, ID: 3, Source: "1"}
+	give(&copied, "right", png(2, color.RGBA{}))
+	clear := mod.DocumentRegister{Mod: "letters", File: mod.DocumentsFile, ID: 4}
+	give(&clear, "sheet", png(0, color.RGBA{}))
+
+	w, err := sim.NewWorld(1, sim.Bounds{Width: 4, Height: 4}, sim.ModeCanonical, make([]byte, 16), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := &mapload.Table{}
+	var seats []sim.DocumentRegister
+	for _, r := range []mod.DocumentRegister{own, bare, copied, clear} {
+		if err := checkRegisterLook(r); err != nil {
+			t.Fatal(err)
+		}
+		code := 0x0e40 + uint16(r.ID)
+		table.Mods.Documents.Registers = append(table.Mods.Documents.Registers, r)
+		table.Mods.Items = append(table.Mods.Items, mapload.ModItem{Mod: r.Mod, Key: mapload.FolderKey(r.ID), Code: code, Treasure: true, Register: r.ID})
+		seats = append(seats, sim.DocumentRegister{ID: r.ID, Code: code})
+	}
+	if err := w.SeatDocumentRegisters(seats); err != nil {
+		t.Fatal(err)
+	}
+	f := &FrontEnd{}
+	f.Table, f.live = table, &mapWorld{world: w}
+	f.docArtCache.begin()
+	f.docArtCache.store(stock)
+	before := w.Hash()
+
+	want := *stock
+	want.Ink, want.Sheet = color.RGBA{10, 11, 12, 255}, flat(rects[0], red)
+	want.Left = [3]*image.RGBA{flat(rects[1], green), flat(rects[1], green), flat(rects[1], blue)}
+	want.OK = [4]*image.RGBA{flat(rects[3], red), stock.OK[1], flat(rects[3], green), flat(rects[3], green)}
+	wantCopy := *stock
+	shown := flat(rects[2], color.RGBA{1, 1, 1, 255})
+	wantCopy.Right = [3]*image.RGBA{shown, shown, shown}
+	wantClear := *stock
+	wantClear.Sheet = flat(rects[0], color.RGBA{A: 255})
+	panel := documentSource{f}
+	for id, want := range []*ui.DocumentPanelArt{stock, &want, stock, &wantCopy, &wantClear} {
+		if got := panel.RegisterArt(int32(id)); !reflect.DeepEqual(got, want) {
+			t.Errorf("register %d draws other art than its own", id)
+		}
+	}
+	if w.Hash() != before {
+		t.Error("the look entered the World")
+	}
+
+	for k, key := range mod.DocumentLookKeys {
+		part := (k + 2) / 3
+		size := rects[part].Size()
+		for _, c := range []struct {
+			b    []byte
+			want string
+		}{
+			{assetPNG(t, size.X+1, size.Y, red), fmt.Sprintf("%dx%d; this one must be exactly %dx%d", size.X+1, size.Y, size.X, size.Y)},
+			{[]byte("broken"), "not a PNG"},
+		} {
+			r := bare
+			give(&r, key, c.b)
+			err := checkRegisterLook(r)
+			if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%s:%d: %s ", mod.DocumentsFile, 10+k, key)) || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("%s: %v, want %q", key, err, c.want)
+			}
+		}
+	}
 }
 
 func registerRound(t *testing.T, dialect sim.ScriptDialect) {

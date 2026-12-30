@@ -2,6 +2,8 @@ package game
 
 import (
 	"fmt"
+	"image"
+	"image/draw"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -194,6 +196,79 @@ func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 		out = append(out, ui.DocumentPage{Text: text, Entry: id})
 	}
 	return out
+}
+
+// RegisterArt is the art the panel of a mod register's folder draws: the
+// game's, with the folder's own look over it.
+func (s documentSource) RegisterArt(register int32) *ui.DocumentPanelArt {
+	stock := s.f.documentArt()
+	if folder, _, ok := s.liveRegister(register); ok && stock != nil {
+		return lookArt(stock, folder)
+	}
+	return stock
+}
+
+// documentLookRule is the rule of picture k of a register's look: the size
+// of the panel, or of the control, whose bitmap is what the player clicks.
+func documentLookRule(k int) modPictureRule {
+	r := modPictureRule{size: sizeExact, notPNG: wordRef("editor.speaker.err.notpng"), sizeWord: wordRef("editor.documents.err.size")}
+	part := 0
+	if k > 0 {
+		part = 1 + (k-1)/mod.DocumentLookStates
+	} else {
+		r.backing = backingBlack
+	}
+	size := ui.DocumentPanelRects()[part].Size()
+	r.w, r.h = size.X, size.Y
+	return r
+}
+
+// checkRegisterLook refuses the first picture of r's look that its rule does
+// not take, at the picture's line.
+func checkRegisterLook(r mod.DocumentRegister) error {
+	for k, p := range r.Look {
+		if p.File == "" {
+			continue
+		}
+		if err := documentLookRule(k).takes(p.Bytes); err != nil {
+			return itemFileError(r.Mod, r.File, p.Line, "%s %q: %v", mod.DocumentLookKeys[k], p.File, err)
+		}
+	}
+	return nil
+}
+
+// lookArt is stock with the look of register r over it. The panel draws
+// opaque bitmaps, so a button is laid over its piece of the register's sheet
+// here. A control without pictures of its own keeps the game's.
+func lookArt(stock *ui.DocumentPanelArt, r mod.DocumentRegister) *ui.DocumentPanelArt {
+	art := *stock
+	if c, err := mod.ParseTerrainColour(r.TextColor); err == nil {
+		art.Ink = c
+	}
+	if img, err := modPictureRGBA(r.Look[0].Bytes, documentLookRule(0)); err == nil {
+		art.Sheet = img
+	}
+	rects := ui.DocumentPanelRects()
+	for part, frames := range [][]**image.RGBA{
+		{&art.Left[0], &art.Left[1], &art.Left[2]},
+		{&art.Right[0], &art.Right[1], &art.Right[2]},
+		{&art.OK[0], &art.OK[2], &art.OK[3]},
+	} {
+		var last *image.RGBA
+		for state, frame := range frames {
+			k := 1 + part*mod.DocumentLookStates + state
+			if img, err := decodeModPicture(r.Look[k].Bytes, documentLookRule(k)); err == nil {
+				at := rects[1+part]
+				last = image.NewRGBA(image.Rectangle{Max: at.Size()})
+				draw.Draw(last, last.Bounds(), art.Sheet, at.Min, draw.Src)
+				draw.Draw(last, last.Bounds(), img, img.Bounds().Min, draw.Over)
+			}
+			if last != nil {
+				*frame = last
+			}
+		}
+	}
+	return &art
 }
 
 // RegisterClosed queues the close of a mod register's panel for the next

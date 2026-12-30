@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -236,6 +237,31 @@ func TestModDocumentTextEditsMultilineAndSavesUnchanged(t *testing.T) {
 	if _, err := s.SetWorkspaceField(scope, "register.0.remove", ""); err == nil {
 		t.Fatal("removed the source of a copy")
 	}
+	// The register takes a look: a picture of each key's own size, a hovered
+	// one after its plain one, and a colour.
+	picture := func(w, h int) string {
+		p := filepath.Join(t.TempDir(), "look.png")
+		if err := os.WriteFile(p, assetPNG(t, w, h, color.RGBA{R: 90, A: 255}), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	for _, c := range []struct{ key, value, refusal string }{
+		{"sheet", picture(640, 479), "640x480"},
+		{"sheet", picture(640, 480), ""},
+		{"left_hover", picture(56, 40), "left_hover"},
+		{"left", picture(56, 40), ""},
+		{"left_hover", picture(56, 40), ""},
+		{"left", "", "left_hover"},
+		{"left_hover", "", ""},
+		{"text_color", "brown", "#rrggbb"},
+		{"text_color", "#c0ffee", ""},
+	} {
+		_, err := s.SetWorkspaceField(scope, "register.0."+c.key, c.value)
+		if c.refusal == "" && err != nil || c.refusal != "" && (err == nil || !strings.Contains(err.Error(), c.refusal)) {
+			t.Fatalf("%s = %q: %v, want %q", c.key, c.value, err, c.refusal)
+		}
+	}
 	const body = "First line\nSecond line\n\n  indented line\n"
 	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.entry.0.text", body); err != nil {
 		t.Fatal(err)
@@ -257,7 +283,11 @@ func TestModDocumentTextEditsMultilineAndSavesUnchanged(t *testing.T) {
 	}
 	reopened := openInW(t, s, folder)
 	var copied bool
+	look := map[string]string{"sheet": "assets/documents/register1-sheet.png", "left": "assets/documents/register1-left.png", "left_hover": "", "text_color": "#c0ffee"}
 	for _, field := range reopened.WorkspaceFields(scope) {
+		if want, ok := look[strings.TrimPrefix(field.Key, "register.0.")]; ok && field.TextValue != want {
+			t.Fatalf("saved %s is %q, want %q", field.Key, field.TextValue, want)
+		}
 		switch field.Key {
 		case "register.1.source":
 			copied = field.Value == 2 && len(field.Choices) == 3

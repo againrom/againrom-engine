@@ -140,6 +140,17 @@ func TestDocumentsPanelDrawsTheTextPageAtItsOwnOriginAndPitch(t *testing.T) {
 	if !bytes.Equal(composeDocumentsPanel(p).Pix, want2.Pix) {
 		t.Fatal("the second page does not match the lines from 21 on, drawn from (92+docParagraphIndent,72)")
 	}
+
+	// Art with a colour of its own draws the same page in that colour.
+	own := color.RGBA{0xee, 0xdd, 0xaa, 0xff}
+	p.art.Ink = own
+	want3 := composeDocumentsPanel(newDocumentPanel(documentsTestArt(), nil, nil))
+	for i := docPageLines; i < len(lines); i++ {
+		font.Draw(want3, lines[i].text, 92+docParagraphIndent, 72+(i-docPageLines)*font.Height(), own)
+	}
+	if !bytes.Equal(composeDocumentsPanel(p).Pix, want3.Pix) || bytes.Equal(want3.Pix, want2.Pix) {
+		t.Fatal("the page is not drawn in the art's own colour")
+	}
 }
 
 // documentsTestBody is a 25-line text: more than one 21-line page, with a
@@ -368,7 +379,31 @@ func TestOpenDocumentsRefusesAnEmptyCollectionAndRebuildsAtEveryOpen(t *testing.
 	if f.cover.back != ScreenTown {
 		t.Fatalf("back = %v, want the screen this open was armed from", f.cover.back)
 	}
+	f.closeCover()
+
+	// A mod register opens on its own art, the stock register on the stock.
+	mods := &fakeRegisterSource{fakeDocumentSource: *src, art: documentsTestArt()}
+	f.docSrc, f.viewer = mods, &Viewer{}
+	for _, c := range []struct {
+		register int32
+		want     *DocumentPanelArt
+	}{{3, mods.art}, {0, f.docArt}} {
+		f.viewer.docRegister = c.register
+		if !f.openCover(CoverDocuments, ScreenTown) || f.docPanel.art != c.want {
+			t.Fatalf("register %d opened on other art", c.register)
+		}
+		f.closeCover()
+	}
 }
+
+type fakeRegisterSource struct {
+	fakeDocumentSource
+	art *DocumentPanelArt
+}
+
+func (s *fakeRegisterSource) RegisterDocuments(int32) []DocumentPage { return s.pages }
+func (s *fakeRegisterSource) RegisterArt(int32) *DocumentPanelArt    { return s.art }
+func (s *fakeRegisterSource) RegisterClosed(int32, []int32)          {}
 
 type fakeDocumentSource struct{ pages []DocumentPage }
 

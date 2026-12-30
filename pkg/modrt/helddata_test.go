@@ -24,11 +24,21 @@ func TestDocumentRegisterSources(t *testing.T) {
 	const game = "source = \"game\"\n"
 	const entry = "[[entry]]\nregister = 1\nid = 1\ntext = \"folder\"\n"
 	const direct = "requires = [\"base-art\"]\n"
+	const look = "sheet = \"assets/documents/a.png\"\nok = \"assets/documents/a.png\"\nok_press = \"assets/documents/a.png\"\ntext_color = \"#E0c080\"\n"
 	for _, tc := range []struct {
 		name, rows, dependencies, other, refusal string
 	}{
 		{"own", folder + entry, "", target, ""},
 		{"game", folder + game, "", target, ""},
+		{"look", folder + look + entry, "", target, ""},
+		{"look of a copy", folder + local + look + target, "", target, ""},
+		{"look key", folder + "sheets = \"a.png\"\n", "", target, ":4: unknown key \"sheets\" (keys: id, name, icon, source, sheet"},
+		{"look of an entry", folder + entry + "sheet = \"assets/documents/a.png\"\n", "", target, ":8: sheet is a key of [[register]]"},
+		{"look file", folder + "left = \"assets/documents/none.png\"\n", "", target, ":4: picture \"assets/documents/none.png\""},
+		{"look format", folder + "left = \"assets/documents/a.bmp\"\n", "", target, ":4: \"assets/documents/a.bmp\" is not a .png file"},
+		{"hover alone", folder + "right_hover = \"assets/documents/a.png\"\n", "", target, ":4: right_hover needs right"},
+		{"press alone", folder + "ok_press = \"assets/documents/a.png\"\n", "", target, ":4: ok_press needs ok"},
+		{"colour", folder + "text_color = \"#12345g\"\n", "", target, ":4: text_color is \"#12345g\""},
 		{"forward", folder + local + target, "", target, ""},
 		{"direct", folder + foreign, direct, target, ""},
 		{"indirect", folder + foreign, "requires = [\"bridge\"]\n", target, ""},
@@ -53,7 +63,7 @@ func TestDocumentRegisterSources(t *testing.T) {
 				"base-art": {mod.DocumentsFile: tc.other, mod.StringsFile("en"): "\"folder\" = \"Art\"\n"},
 				"bridge":   {mod.ManifestName: "id = \"bridge\"\ntitle = \"Bridge\"\nversion = \"1.0\"\n" + direct},
 				"copies": {mod.ManifestName: "id = \"copies\"\ntitle = \"Copies\"\nversion = \"1.0\"\n" + tc.dependencies,
-					mod.DocumentsFile: tc.rows, mod.StringsFile("en"): "\"folder\" = \"Folder\"\n"},
+					mod.DocumentsFile: tc.rows, mod.StringsFile("en"): "\"folder\" = \"Folder\"\n", "assets/documents/a.png": "bytes"},
 			})
 			if tc.other == "" {
 				entries = slices.DeleteFunc(entries, func(e mod.Entry) bool { return e.Manifest.ID != "copies" })

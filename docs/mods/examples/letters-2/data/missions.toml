@@ -1,0 +1,10 @@
+# A small meadow on a map of the second game. The hero starts with the folder. Reading to the chart and
+# closing the folder wins the mission.
+[[mission]]
+key      = "letters"
+number   = 25
+after    = 20
+map      = "maps/letters.almx"
+title    = "letters.title"
+briefing = "letters.briefing"
+adjust   = [{ hero = true, documents = ["1", "1.1", "1.2", "1.3"] }]

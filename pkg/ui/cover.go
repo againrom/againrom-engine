@@ -54,7 +54,7 @@ var coverRows = [coverKinds]coverRow{
 			if len(pages) == 0 {
 				return false
 			}
-			f.docPanel = newDocumentPanel(f.docArt, f.docFont, pages)
+			f.docPanel = newDocumentPanel(registerArt(f.docSrc, f.docArt, f.docRegister), f.docFont, pages)
 			f.setDocUp(true)
 			return true
 		},

@@ -90,6 +90,8 @@ type DocumentPanelArt struct {
 	Left  [3]*image.RGBA
 	Right [3]*image.RGBA
 	OK    [4]*image.RGBA
+	// Ink is the colour the text is drawn in; the zero colour is the game's.
+	Ink color.RGBA
 	// SpreadFullFirstLine spreads a paragraph's first line, its last too, when
 	// one space more would pass the text width (R2-ENGINE-6059).
 	SpreadFullFirstLine bool
@@ -97,6 +99,20 @@ type DocumentPanelArt struct {
 	// it the arrow asks for a document that way only (MENU-591,
 	// R2-ENGINE-6354).
 	ArrowLightsByPage bool
+}
+
+// ink is the colour a's text is drawn in.
+func (a *DocumentPanelArt) ink() color.RGBA {
+	if a == nil || a.Ink.A == 0 {
+		return docTextColor
+	}
+	return a.Ink
+}
+
+// DocumentPanelRects are where the panel draws its bitmaps: the sheet, then
+// the left arrow, the right arrow and OK.
+func DocumentPanelRects() [4]image.Rectangle {
+	return [4]image.Rectangle{docSheetRect, docLeftRect, docRightRect, docOKRect}
 }
 
 // DocumentPage is one element of the campaign document collection, already
@@ -125,12 +141,14 @@ type DocumentSource interface {
 
 // RegisterSource is a DocumentSource that also serves the mods' document
 // registers. The panel is the same panel: register 0 is the stock register
-// Documents answers, any other a mod register RegisterDocuments answers.
+// Documents answers, any other a mod register RegisterDocuments answers, drawn
+// with the art RegisterArt answers.
 // RegisterClosed is told on the panel's close of a mod register the entries
 // whose pages the player reached.
 type RegisterSource interface {
 	DocumentSource
 	RegisterDocuments(register int32) []DocumentPage
+	RegisterArt(register int32) *DocumentPanelArt
 	RegisterClosed(register int32, seen []int32)
 }
 
@@ -143,6 +161,15 @@ func registerPages(src DocumentSource, register int32) []DocumentPage {
 		return r.RegisterDocuments(register)
 	}
 	return nil
+}
+
+// registerArt is the art the panel of register on src draws: stock for the
+// stock register.
+func registerArt(src DocumentSource, stock *DocumentPanelArt, register int32) *DocumentPanelArt {
+	if r, ok := src.(RegisterSource); ok && register != 0 {
+		return r.RegisterArt(register)
+	}
+	return stock
 }
 
 // documentPanel is the panel's own state: which element is current, which line
@@ -502,7 +529,7 @@ func composeDocumentsPanel(p *documentPanel) *image.RGBA {
 			x += docParagraphIndent
 			width -= docParagraphIndent
 		}
-		drawDocumentLine(dst, p.font, line, x, docContentAt.Y+i*pitch, width, docTextColor)
+		drawDocumentLine(dst, p.font, line, x, docContentAt.Y+i*pitch, width, p.art.ink())
 	}
 	return dst
 }
