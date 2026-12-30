@@ -12,17 +12,12 @@ import (
 // credit spell (DIV-4059): they stay as the loaded record holds them.
 var loadedTerminalWords = []string{"U58", "U136", "U138", "U134", "UA2", "U48"}
 
-// recordBodyWords reads a body's attack charge, health hundredths, credit
-// spell and facing from its record; the map's placement faces another way. A body joined to an original dead record carries its
+// recordBodyWords reads a body's attack charge, health hundredths and credit
+// spell from its record. A body joined to an original dead record carries its
 // order words there, so the row's References stay empty.
 func recordBodyWords(r *sav.DocumentRecordData, id sim.EntityID) sim.BodyReferenceRecord {
 	value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
-	words := &sim.BodyWords{AttackCharge: uint8(value("U134")), HealthHundredths: uint8(value("UA2")), CreditSpell: int8(value("U48"))}
-	if mover, err := savedMotionRaw(r, "U154", 180); err == nil {
-		facing := sim.MoverHeadOf(mover).Facing
-		words.Facing = &facing
-	}
-	return sim.BodyReferenceRecord{ID: id, Words: words}
+	return sim.BodyReferenceRecord{ID: id, Words: &sim.BodyWords{AttackCharge: uint8(value("U134")), HealthHundredths: uint8(value("UA2")), CreditSpell: int8(value("U48"))}}
 }
 
 // restoreBodyWords gives each body the World holds as an entity the words of

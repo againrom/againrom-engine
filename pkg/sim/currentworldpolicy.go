@@ -271,34 +271,6 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 		w.savedGroups = nil
 		w.constructGroups(true)
 	}
-	w.restoreCarriers(p)
-	if !p.ObjectCarrier {
-		sackIDs := w.SackRuntimeIDs()
-		w.savedObjects = nil
-		w.settlePositions()
-		w.carried = slices.Clone(w.carried)
-		for i := range w.carried {
-			w.carried[i] = cloneStacks(w.carried[i])
-		}
-		w.equipment = slices.Clone(w.equipment)
-		w.sacks = cloneGroundSacks(w.sacks)
-		w.eachOwnedItem(func(_ uint32, at itemPlace, item *ItemInstance) {
-			if at.kind != itemInScroll { // the casts are not cloned here
-				item.ObjectID = 0
-			}
-		})
-		for i := range w.sacks {
-			w.sacks[i].ObjectID, w.sacks[i].runtimeID = 0, sackIDs[i]
-		}
-	}
-	w.restoreEffectCarriers(p)
-	return nil
-}
-
-// restoreCarriers takes from w the spatial forms p says the saved World held
-// none of: imported motion, cell planes with their records, and the roster of
-// structures.
-func (w *World) restoreCarriers(p CurrentWorldPolicy) {
 	if !p.MotionCarrier {
 		w.savedMotion = nil
 	}
@@ -340,11 +312,25 @@ func (w *World) restoreCarriers(p CurrentWorldPolicy) {
 		}
 	}
 	w.rebuildStructureSlots()
-}
-
-// restoreEffectCarriers takes from w the spell graph and the table of drivers
-// p says the saved World held none of.
-func (w *World) restoreEffectCarriers(p CurrentWorldPolicy) {
+	if !p.ObjectCarrier {
+		sackIDs := w.SackRuntimeIDs()
+		w.savedObjects = nil
+		w.settlePositions()
+		w.carried = slices.Clone(w.carried)
+		for i := range w.carried {
+			w.carried[i] = cloneStacks(w.carried[i])
+		}
+		w.equipment = slices.Clone(w.equipment)
+		w.sacks = cloneGroundSacks(w.sacks)
+		w.eachOwnedItem(func(_ uint32, at itemPlace, item *ItemInstance) {
+			if at.kind != itemInScroll { // the casts are not cloned here
+				item.ObjectID = 0
+			}
+		})
+		for i := range w.sacks {
+			w.sacks[i].ObjectID, w.sacks[i].runtimeID = 0, sackIDs[i]
+		}
+	}
 	order := w.CurrentWorldEffectOrder()
 	// An older engine SAV that marked the driver table absent held no
 	// projectile row, and its areas continue as the native areas: a
@@ -367,6 +353,7 @@ func (w *World) restoreEffectCarriers(p CurrentWorldPolicy) {
 	}
 	w.effectOrder = slices.DeleteFunc(order, func(r WorldEffectRef) bool { return !active[r] })
 	w.compactEffectOrder()
+	return nil
 }
 
 // cellPlaneRule selects when a LOAD without the plane mark drops the planes.

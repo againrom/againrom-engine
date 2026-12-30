@@ -13,10 +13,8 @@ import (
 // copy Cell.Cost into current cost. Later ordinary cell operations own those
 // writes. This does not replay the still-unknown pre-entry bootstrap tick.
 // A held document, which no claim admits as complete, supplies the same block
-// rows, so its saved cloud areas bind to the planes. native is that the World
-// which wrote the file held planes: an install without a cost table gives
-// them out of the map then.
-func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.TerrainData, held *heldDocument, native bool) error {
+// rows, so its saved cloud areas bind to the planes.
+func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.TerrainData, held *heldDocument) error {
 	if ms == nil || ms.World == nil || ms.savedDocument == nil {
 		return nil
 	}
@@ -34,7 +32,7 @@ func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.Terra
 		return err
 	}
 	if base == nil {
-		wantNative := fromHeld || native
+		wantNative := fromHeld
 		if !wantNative {
 			if actions, _ := readCurrentActions(doc); actions != nil && actions.Policy.PlaneCarrier {
 				wantNative = true
@@ -71,9 +69,6 @@ func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.Terra
 	ms.World.RewriteImportedLayerCosts()
 	return nil
 }
-
-// heldPlanes reports the rows of a World with cell planes (sim.NativeForm).
-func (r *currentMissionRows) heldPlanes() bool { return r != nil && r.Form == nil }
 
 func readOriginalCellPlanes(m *alm.Map, source entrySource, groups *mod.TerrainData) (*sim.SavedCellPlanes, error) {
 	if source == nil {

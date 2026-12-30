@@ -13,17 +13,11 @@ func TestSessionMapHasNoSaveAndNoLoad(t *testing.T) {
 			t.Fatalf("session menu lists %q", row.Label)
 		}
 	}
-	spy := &spySaveSeams{entries: []SaveEntry{{Name: "generated.sav"}}}
+	spy := &spySaveSeams{}
 	spy.install(h.a)
 	h.frame(appInput{SaveGame: true})
 	h.frame(appInput{QuickSave: true})
 	if len(spy.saved) != 0 {
 		t.Fatalf("session map saved: %v", spy.saved)
-	}
-	at := h.a.flow.screen
-	h.frame(appInput{LoadGame: true})
-	h.frame(appInput{QuickLoad: true})
-	if len(spy.loaded) != 0 || h.a.flow.screen != at {
-		t.Fatalf("session map loads: %v, screen %v, want %v", spy.loaded, h.a.flow.screen, at)
 	}
 }

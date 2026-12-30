@@ -14,8 +14,7 @@ func TestBodyWordsSetABodyAndSurviveBinary(t *testing.T) {
 		{ID: 2, X: 2, Y: 1, HP: -57, MaxHP: 20, Decay: DecayBones},
 	})
 	before := w.Hash()
-	facing := uint8(122)
-	words := BodyReferenceRecord{ID: 2, Words: &BodyWords{AttackCharge: 8, HealthHundredths: 60, CreditSpell: 1, Facing: &facing}}
+	words := BodyReferenceRecord{ID: 2, Words: &BodyWords{AttackCharge: 8, HealthHundredths: 60, CreditSpell: 1}}
 	for _, refused := range [][]BodyReferenceRecord{
 		{words, {ID: 1, Words: &BodyWords{AttackCharge: 8}}},
 		{{ID: 2, Words: &BodyWords{HealthHundredths: 100}}},
@@ -38,7 +37,7 @@ func TestBodyWordsSetABodyAndSurviveBinary(t *testing.T) {
 	}
 	again, err := cold.MarshalBinary()
 	e := cold.entities[1]
-	if err != nil || !bytes.Equal(again, form) || e.AttackCharge != 8 || e.HealthHundredths != 60 || e.KillCreditSpell != 1 || e.Facing != facing {
-		t.Fatalf("body words after the byte form: %d %d %d facing %d %v", e.AttackCharge, e.HealthHundredths, e.KillCreditSpell, e.Facing, err)
+	if err != nil || !bytes.Equal(again, form) || e.AttackCharge != 8 || e.HealthHundredths != 60 || e.KillCreditSpell != 1 {
+		t.Fatalf("body words after the byte form: %d %d %d %v", e.AttackCharge, e.HealthHundredths, e.KillCreditSpell, err)
 	}
 }

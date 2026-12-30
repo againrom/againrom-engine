@@ -754,16 +754,7 @@ func (f *FrontEnd) RestoreOriginal(saved []byte) (open ui.MapOpener, town bool, 
 // lost lists what a save loaded under changed mods no longer holds and the
 // worn things the load put in a pack.
 func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.MapOpener, town bool, lost []ui.ModMismatchRow, err error) {
-	err = readSave(saved, func(from sav.LoadSource) (err error) {
-		open, town, lost, err = f.restoreSource(from, guest)
-		return err
-	})
-	return open, town, lost, err
-}
-
-// restoreSource is restoreOriginal over what the LOAD reads of the file.
-func (f *FrontEnd) restoreSource(from sav.LoadSource, guest *guestMission) (open ui.MapOpener, town bool, lost []ui.ModMismatchRow, err error) {
-	src, err := f.sourceOf(from)
+	src, err := f.originalSourceOf(saved)
 	if err != nil {
 		return nil, false, nil, err
 	}
@@ -788,7 +779,6 @@ func (f *FrontEnd) restoreSource(from sav.LoadSource, guest *guestMission) (open
 	} else {
 		open, town, lost, err = f.restoreOriginalMission(src, in, selectedMarkers)
 	}
-	lost = append(src.leaves.lostRows(src.campaign.mission != 0), lost...)
 	// A file that lost its end loads without the campaign record and says so;
 	// one that needs what was lost is a damaged save (DIV-7379).
 	if src.sf.LostEnd() {
@@ -802,21 +792,16 @@ func (f *FrontEnd) restoreSource(from sav.LoadSource, guest *guestMission) (open
 
 // originalSourceOf is saved decoded as the LOAD reads it.
 func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
-	var out *originalSource
-	err := readSave(saved, func(from sav.LoadSource) (err error) {
-		out, err = f.sourceOf(from)
-		return err
-	})
-	return out, err
-}
-
-// sourceOf is from decoded.
-func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
-	leaves, err := fileLeavesOf(from)
+	// A file in the second game's records states the game itself or carries
+	// the engine's own document, which the LOAD then reads.
+	src, err := sav.LoadDocument(saved, townLeafValue)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
-	saved := from.Saved
+	for _, leaf := range src.Unread {
+		unreadTownLeaf(leaf.Name, leaf.Err)
+	}
+	saved = src.Saved
 	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs(), f.Table); err != nil {
 		return nil, err
 	}
@@ -827,23 +812,18 @@ func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
 	if f.Table != nil {
 		skills = f.Table.Rules
 	}
-	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed(), leaves)
+	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed())
 }
 
 // waitingRegistry is the party (each under his newest record) and records of
 // stash, less those keyed in fallen, who fell in a link and stay gone.
 func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []string) (ref, waiting []mapload.PartyMember, err error) {
-	var src *originalSource
-	var draft *CampaignSession
-	err = readSave(stash, func(from sav.LoadSource) (err error) {
-		if src, err = f.sourceOf(from); err != nil {
-			return err
-		}
-		draft = &CampaignSession{}
-		_, _, err = draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value())
-		return err
-	})
+	src, err := f.originalSourceOf(stash)
 	if err != nil {
+		return nil, nil, err
+	}
+	var draft CampaignSession
+	if _, _, err := draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value()); err != nil {
 		return nil, nil, err
 	}
 	ref, waiting = (campaignHeroes{waiting: draft.Carried, records: src.guest, won: won, fallen: fallen}).parties()
@@ -897,12 +877,12 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	// A file whose own tail states the session has no engine document.
 	if stated.session == nil {
 		if doc, err := sav.DecodeDocumentData(saved); err == nil {
-			recorded, ok, err := recordedSession(doc.State)
+			recorded, ok, err := sav.ReadNativeSession(doc.State)
 			if err != nil {
 				return nil, err
 			}
 			if ok {
-				savedRandom = recorded
+				savedRandom = random.Session{Seed: recorded.Seed, Mode: random.Mode(recorded.Mode), Shared: recorded.Shared, Reseeds: recorded.Reseeds}
 			}
 			a, err := readCurrentActions(&doc)
 			if err != nil {
@@ -917,21 +897,12 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 			}
 		}
 	} else if n == 0 {
-		doc, a, session, recorded, err := townFileState(saved, stated.session, base.Game(sf.EnvelopeGame()))
-		if err != nil {
-			if err := stated.leaves.misfit(err); err != nil {
-				return nil, err
-			}
-		}
+		doc, a, session, recorded := townFileState(saved, stated.session, base.Game(sf.EnvelopeGame()))
 		if recorded != nil {
 			savedRandom = *recorded
 		}
 		if session != nil {
 			currentSession, currentActions, currentDocument = session, a, doc
-		}
-	} else {
-		if currentSession, err = missionSession(stated.leaves, stated.session, base.Game(sf.EnvelopeGame())); err != nil {
-			return nil, err
 		}
 	}
 	if currentSession != nil && currentSession.Difficulty != nil {
@@ -1043,7 +1014,7 @@ func healGuestChapter(p *sav.CampaignProjection, s *currentSessionData, n int) {
 		len(s.Guest.Stash) == 0 {
 		return
 	}
-	raw, err := sav.LoadDocument(s.Guest.Stash, savedLeafValue)
+	raw, err := sav.LoadDocument(s.Guest.Stash, townLeafValue)
 	if err != nil {
 		return
 	}
@@ -1107,12 +1078,8 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	if candidate.town != nil {
 		candidate.town.guest = src.guest
 	}
-	var liveBank *[1024]int32
-	if file := src.campaign.fileSession; file.statesCampaign() {
-		liveBank = &file.Second.Bank
-	}
 	var lost []ui.ModMismatchRow
-	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse, liveBank: liveBank,
+	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse,
 		prepare: src.prepareMission(in, plan), activate: &candidate.activate, units: candidate.units,
 		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), fill: f.campaignFill(),
 		loaded: func(mw *mapWorld) { lost = missionPackedRows(mw, in.selector) }})

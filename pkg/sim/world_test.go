@@ -28,12 +28,8 @@ func init() {
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
 	worldMethods = append(worldMethods, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
-	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing")
-	worldMethods = append(worldMethods, "LooseCommand")
-	worldArgReaders["LooseCommand"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
-	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
-	worldArgReaders["MissionActions"] = []reflect.Value{reflect.ValueOf(func(EntityID) SavedActorOrder { return SavedActorOrder{} })}
-	worldWriters = append(worldWriters, "RestoreActions", "RestoreActorKinds", "RestoreMissionContinuation", "RestoreNativeForm", "RestoreEffectForm", "RestorePlainSacks", "RestorePlainCodes", "ForgetAutoHealing")
+	worldMethods = append(worldMethods, "Actions", "RestoreActions")
+	worldWriters = append(worldWriters, "RestoreActions")
 	worldMethods = append(worldMethods, "CurrentPolicy", "CurrentTerminalActors", "RestoreCurrentContinuation", "ReplaceCurrentObjects", "RestoreCurrentAreas", "RestoreCurrentSpellDeliveries", "RestoreCurrentPlayerSlots", "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
 	worldMethods = append(worldMethods, "RestoreCurrentSpellDurations")
 	worldWriters = append(worldWriters, "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")

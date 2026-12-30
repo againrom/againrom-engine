@@ -137,9 +137,6 @@ type fileApplication struct {
 	// unstated are the optional leaves the store lacks: the first frame keeps
 	// the running map's values (SAV-1485, R2-ENGINE-4602).
 	unstated []string
-	// session holds the view a mission file of the engine's own states beside
-	// its store; any other file's states none.
-	session *currentSessionData
 }
 
 // applicationStructureIDs is the runtime ID of each structure the World keeps
@@ -429,8 +426,8 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 	// The LOAD's own light follows the saved time-flow setting (DIV-779).
 	mw.view.RestoreLightClock(mw.world.Tick())
 	mw.setCadenceMode(s.View.PeriodUS, s.View.PlayerPaused, s.View.Unpaced, false)
-	if src != nil {
-		actions, err := src.actions()
+	if src != nil && src.document != nil {
+		actions, err := readCurrentActions(src.document.Document)
 		if err != nil {
 			return err
 		}

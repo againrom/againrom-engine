@@ -66,7 +66,7 @@ func parseCityState(raw []byte) (*cityState, error) { return parseCityStateFor(r
 func parseCityStateFor(raw []byte, p *Profile) (*cityState, error) {
 	return parseStateStore(raw, p.readsMarked, len(cityStateShape), -1, func(s *cityState) error {
 		if p.form != nil {
-			settleLeaves(s)
+			settleTownLeaves(s)
 		}
 		return validateCityStateFor(s, p)
 	})

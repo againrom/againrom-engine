@@ -2,7 +2,6 @@ package game
 
 import (
 	"math"
-	"slices"
 	"testing"
 
 	"againrom/pkg/sim"
@@ -128,63 +127,5 @@ func TestWideSackMergeSurvivesSaveAndPickup(t *testing.T) {
 		if err := w.TakeSack(hero, at.X, at.Y); err != nil || w.Balance(e.Owner) != want || w.SackCount() != 0 {
 			t.Fatal("pickup", bound, err, w.Balance(e.Owner))
 		}
-	}
-}
-
-// Money above 32 bits comes through a mission of the second game by the rows,
-// for each Player and for a sack on the ground, with the copy and without it.
-func TestWideGoldOfASecondMissionHasRows(t *testing.T) {
-	content := secondGuardMission()
-	f, app, screen, _ := secondBagFrontOf(t, nil, content)
-	secondBagEnter(t, f, app, screen)
-	w, slot := f.live.world, f.live.localSlot
-	hero, _ := w.Entity(f.live.mission.ids[0])
-	const purse, dropped, foe = int64(1) << 34, 2*math.MaxInt32 + 5, int64(1)<<33 + 1
-	if !w.SetBalance(slot, purse) || !w.SetBalance(2, foe) {
-		t.Fatal("the World takes no wide balance")
-	}
-	for _, part := range []uint32{math.MaxInt32, math.MaxInt32, 5} {
-		f.live.pending = append(f.live.pending, sim.DropGold(slot, part, sim.CellPoint{X: hero.X, Y: hero.Y}))
-	}
-	f.live.tick()
-	raw := savedMission(t, f)
-	if ext := saveExtOf(raw); ext != ".savx" {
-		t.Fatal("the SAVE is a", ext)
-	}
-	for name, file := range map[string][]byte{"whole": raw, "a damaged copy": withoutEngineLeaf(t, raw)} {
-		cold := secondMissionLoadBytesOf(t, content, file)
-		got := cold.live.world
-		if s := got.Sacks(); len(s) != 1 || s[0].Gold != dropped || got.Balance(slot) != purse-dropped || got.Balance(2) != foe {
-			t.Fatalf("%s: sacks %+v, balances %d and %d", name, s, got.Balance(slot), got.Balance(2))
-		}
-		assertMissionWorldEqual(t, w, got, "wide gold, "+name)
-	}
-}
-
-// A cell whose unit has no cell record, as LOAD of an original's file can leave
-// one, gets a record in our file and is without one again after its LOAD.
-func TestMissionCellWithoutARecordStaysWithoutOne(t *testing.T) {
-	install := secondMissionContent{terrain: true}
-	f, _, _ := secondMissionLoadFileOf(t, install, secondMissionFile(secondMissionRealHero(), secondMissionWholeStore(4, 0, -1)))
-	w := f.live.world
-	hero := secondMissionActor(t, w)
-	key := uint16(hero.Y)<<8 | uint16(hero.X)
-	recorded := func(w *sim.World) bool {
-		_, cells, _, _ := w.SavedActorMotions()
-		return slices.ContainsFunc(cells, func(c sim.SavedActorCell) bool { return c.Cell == key })
-	}
-	if _, planes := w.SavedCellPlanes(); !planes {
-		t.Fatal("the mission has no cell planes")
-	}
-	if err := restoreUnrecorded(w, []uint16{key}, nil); err != nil || recorded(w) {
-		t.Fatal("the record stays:", err)
-	}
-	raw := savedMission(t, f)
-	for name, file := range map[string][]byte{"whole": raw, "a damaged copy": withoutEngineLeaf(t, raw)} {
-		cold := secondMissionLoadBytesOf(t, install, file).live.world
-		if recorded(cold) {
-			t.Errorf("%s: the LOAD gives the cell a record", name)
-		}
-		assertMissionWorldEqual(t, w, cold, "a cell without a record, "+name)
 	}
 }

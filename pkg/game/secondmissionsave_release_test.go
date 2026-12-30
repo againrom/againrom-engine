@@ -771,7 +771,7 @@ func secondMissionSaveLosses(t *testing.T, mission int) {
 				if reflect.DeepEqual(cold.Town.second, f.Town.second) {
 					t.Fatal("campaign bank loss invisible")
 				}
-			} else if len(missionDifferences(f.live.world, cold.live.world)) == 0 {
+			} else if cold.live.world.Hash() == f.live.world.Hash() {
 				t.Fatal("simulation loss invisible")
 			}
 		})

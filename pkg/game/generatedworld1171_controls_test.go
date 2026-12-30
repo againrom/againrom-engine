@@ -22,15 +22,8 @@ func generatedCampaignEntity(t *testing.T, f *FrontEnd, id sim.EntityID) sim.Ent
 	return sim.Entity{}
 }
 
-// assertCurrentWorldEqual: got, the LOAD of a save, is the World want. The
-// second game's mission file states its World in records, so there the fields
-// are compared but for missionFields; the first game's hash must be equal.
 func assertCurrentWorldEqual(t *testing.T, want, got *sim.World, cut string) {
 	t.Helper()
-	if playsSecondGame(want) {
-		assertMissionWorldEqual(t, want, got, cut)
-		return
-	}
 	assertCurrentActorsEqual(t, want, got, cut)
 	if want = adoptLoadedAllocator(t, want, got); want.Hash() != got.Hash() {
 		currentMenuWorldDiagnostics(t, want, got)
@@ -38,14 +31,9 @@ func assertCurrentWorldEqual(t *testing.T, want, got *sim.World, cut string) {
 	}
 }
 
-// assertCurrentActorsEqual compares every exported field of every actor, in
-// the second game every field but missionFields.
+// assertCurrentActorsEqual compares every exported field of every actor.
 func assertCurrentActorsEqual(t *testing.T, want, got *sim.World, cut string) {
 	t.Helper()
-	if playsSecondGame(want) {
-		assertMissionActorsEqual(t, want, got, cut)
-		return
-	}
 	byID := map[sim.EntityID]sim.Entity{}
 	for _, e := range got.Entities() {
 		byID[e.ID] = e

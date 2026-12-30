@@ -239,7 +239,7 @@ func TestSecondCreatureThresholdsFollowTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	secondPlantCommandThresholds(t, &old, "URaw184", 0, 0)
-	b, err := sav.EncodeDocumentData(asOlderBuild(old))
+	b, err := sav.EncodeDocumentData(old)
 	if err != nil {
 		t.Fatal(err)
 	}

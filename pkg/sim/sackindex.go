@@ -81,21 +81,6 @@ func (w *World) addToSack(s Sack, items []ItemInstance) []ItemInstance {
 	return slices.Concat(places...)
 }
 
-// layByHand pours what a unit puts down by an order. A thing with a number
-// joins the first of the sack it equals (putGroundObjectAt, ITEM-256); in a
-// World without numbers, which a LOAD by the records gives, the units do the
-// same here and lie in the same order.
-func (w *World) layByHand(x, y int32, items []ItemInstance) {
-	j := w.savedGroundIndex(x, y)
-	if w.savedObjects != nil || j < 0 || w.sacks[j].ownIndex() != 0 {
-		w.pourSack(x, y, 0, items)
-		return
-	}
-	units := AddToPack(w.sacks[j].ItemInstances, 0, w.SpellGame(), cloneItems(items)...)
-	j, _ = w.pourSack(x, y, 0, items)
-	w.sacks[j].ItemInstances, w.sacks[j].Items = units, itemCodes(units)
-}
-
 // SackRecordIndex is the index field of a saved record of ground sack s that
 // lists each unit as an item of its own.
 func (w *World) SackRecordIndex(s Sack) uint32 {

@@ -33,9 +33,6 @@ const (
 	// holds; packed things may stand beside that row.
 	ModMismatchBodies
 	ModMismatchLostEnd
-	// ModMismatchLostPart: a completed load went on without a part of the
-	// file; other rows may stand beside its own.
-	ModMismatchLostPart
 	// ModMismatchUnbound: a load left script hero roles unbound.
 	ModMismatchUnbound
 )
@@ -93,15 +90,6 @@ const (
 	// ModMismatchSpell: Who lost spell What, which no mod brings now.
 	ModMismatchSpell
 	ModMismatchRoles
-	// ModMismatchPart: What, one of the Lost names, could not be read.
-	ModMismatchPart
-)
-
-// The parts of a file a ModMismatchPart row names: what its words say is lost.
-const (
-	LostTown    = "town"
-	LostMission = "mission"
-	LostChance  = "chance"
 )
 
 // ModMismatchRow is one difference: its kind, the mod's id, the setting's key
@@ -253,7 +241,7 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Title, w.Hint = f.word("load.mods.changed_title"), f.word("load.mods.changed_hint")
 		// The mods' hint does not hold for what the mods did not take.
 		if slices.ContainsFunc(m.Rows, func(r ModMismatchRow) bool {
-			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody || r.Kind == ModMismatchCampaignLost || r.Kind == ModMismatchRoles || r.Kind == ModMismatchPart
+			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody || r.Kind == ModMismatchCampaignLost || r.Kind == ModMismatchRoles
 		}) {
 			w.Hint = ""
 		}
@@ -263,8 +251,6 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Title, w.Hint = f.word("load.bodies.title"), ""
 	case ModMismatchLostEnd:
 		w.Title, w.Hint = f.word("load.lost.title"), ""
-	case ModMismatchLostPart:
-		w.Title, w.Hint = f.word("load.part.title"), ""
 	case ModMismatchUnbound:
 		w.Title, w.Hint = f.word("load.roles.title"), ""
 	}
@@ -272,11 +258,7 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		if r.Kind == ModMismatchSkill {
 			r.What = f.word("load.mods.skill." + r.What)
 		}
-		word := f.modMismatchWord(r.Kind)
-		if r.Kind == ModMismatchPart {
-			word = f.word("load.part." + r.What)
-		}
-		if word != "" {
+		if word := f.modMismatchWord(r.Kind); word != "" {
 			w.Runs = append(w.Runs, modMismatchRow(word, r))
 		}
 	}

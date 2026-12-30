@@ -188,7 +188,6 @@ func TestASeriesOfSupportOnAutomaticCasting(t *testing.T) {
 		want := map[string]string{
 			"sim.Entity": "AutoSpell", "sim.ActorDefinition": "AutoSpell", "sim.ActorContinuation": "AutoSpell",
 			"mapload.PartyMember": "AutoSpell,omitzero", "game.currentPartyPolicy": "AutoSpell,omitzero",
-			"game.currentMissionSeries": "AutoSpell", "sim.MissionContinuation": "",
 			"game.HeadlessUnitSpec": "autocast,omitzero", "game.HeadlessUnitAssertion": "autocast,omitempty",
 		}
 		if got := autoSpellKeys(t, "../../pkg", "../../cmd", "../../internal"); !maps.Equal(got, want) {

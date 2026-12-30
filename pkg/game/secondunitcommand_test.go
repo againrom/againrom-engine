@@ -598,7 +598,9 @@ func TestSecondUnitAndPlayerRecordsOnlyRoundTrip(t *testing.T) {
 		t.Fatalf("the engine document's SAVE holds\n%+v\nwant\n%+v", got, want)
 	}
 	second, _ := casterLoad(t, c, again)
-	assertMissionWorldEqual(t, first.live.world, second.live.world, "the LOADs of the two SAVEs")
+	if first.live.world.Hash() != second.live.world.Hash() {
+		t.Fatal("the engine document's LOADs hold different Worlds")
+	}
 }
 
 // A slot that names a spell of the actor's own book names that spell's record

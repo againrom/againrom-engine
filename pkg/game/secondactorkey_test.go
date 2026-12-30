@@ -148,7 +148,7 @@ func olderSecondMissionFile(t *testing.T, raw []byte, ours uint16, selected ...u
 	if native, err = sav.StoreEngineDocument(native, older); err != nil {
 		t.Fatal(err)
 	}
-	if file, err = sav.EncodeDocumentData(asOlderBuild(native)); err != nil {
+	if file, err = sav.EncodeDocumentData(native); err != nil {
 		t.Fatal(err)
 	}
 	return file, older, current

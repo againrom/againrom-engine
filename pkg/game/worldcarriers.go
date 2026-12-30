@@ -492,8 +492,7 @@ func worldCarrierSet() []worldCarrier {
 // seatTownPurse seeds a mission that does not resume a saved World with the
 // between-mission purse, a session with its players' own. Exact Player
 // bindings have already restored the current Money; a participant shortcut
-// must not overwrite it or invent a SelfSlot. A balance above 32 bits whose
-// word the loaded purse is was restored too, and stays.
+// must not overwrite it or invent a SelfSlot.
 func seatTownPurse(c carrierSeat) error {
 	r, ms := c.r, c.ms
 	if r.snap != nil || ms.savedDocument != nil && ms.savedDocument.PlayerPurses != nil {
@@ -505,11 +504,7 @@ func seatTownPurse(c carrierSeat) error {
 			ms.World.SetBalance(r.fill.localRosterSlot(), int64(r.town.Gold()))
 			return nil
 		}
-		slot := r.fill.localRosterSlot()
-		if ms.World.Purse(slot) == *r.initialPurse {
-			return nil
-		}
-		seats = []seatRecord{{slot: slot, purse: sim.GoldFromWord(*r.initialPurse)}}
+		seats = []seatRecord{{slot: r.fill.localRosterSlot(), purse: sim.GoldFromWord(*r.initialPurse)}}
 	}
 	for _, s := range seats {
 		ms.World.SetBalance(s.slot, s.purse)
@@ -799,8 +794,6 @@ func settleLoadedApplication(c carrierSeat) error {
 		}
 		mw.seedRestoredRuns()
 		mw.stampAfterLoad()
-		mw.takeWaiting(ms.waiting)
-		ms.waiting = nil
 	}
 	if !r.fresh() && len(mw.world.ActiveEffects()) != 0 {
 		mw.syncEffectMarks(false)

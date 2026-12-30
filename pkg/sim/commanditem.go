@@ -41,48 +41,7 @@ func looseItemMark(item ItemInstance) uint32 {
 	return itemMark(item)
 }
 
-// LooseCommand is c for a World that holds the things of w without their
-// numbers: the mark is the thing's loose one, and the place in the pack is
-// where the thing lies now, which tells it from an equal one beside it.
-func (w *World) LooseCommand(c Command) Command {
-	i := indexOfEntity(w.entities, c.Entity)
-	if c.Item == 0 || i < 0 || commandKinds[c.Kind].PlayerScoped {
-		return c
-	}
-	for k, s := range w.carried[i] {
-		if s.Count == 0 || s.ObjectID == 0 || itemMark(s.ItemInstance) != c.Item {
-			continue
-		}
-		switch commandKinds[c.Kind].CarriedItem {
-		case CommandItemNone:
-		case CommandItemSpell:
-			c = c.withPackPlace(ItemSlot(k))
-		default:
-			c.X = int32(k)
-		}
-		c.Item = looseItemMark(s.ItemInstance)
-		return c
-	}
-	worn := slices.Clone(w.equipment[i][:])
-	for _, p := range w.positions[c.Entity] {
-		worn = append(worn, w.wornItem(i, p.Slot))
-	}
-	for _, item := range worn {
-		if item.ObjectID != 0 && itemMark(item) == c.Item {
-			c.Item = looseItemMark(item)
-			break
-		}
-	}
-	return c
-}
-
 type packPlaces map[uint32][]int
-
-// wornPlace is one worn place of one unit.
-type wornPlace struct {
-	unit EntityID
-	slot int
-}
 
 func (c Command) matchesWorn(worn [EquipSlots]ItemInstance, slot int, extra ...Position) bool {
 	if c.Item == 0 {

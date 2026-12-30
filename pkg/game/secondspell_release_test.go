@@ -264,6 +264,9 @@ func TestReleaseSecondMissionTenHealSaveContinuation(t *testing.T) {
 		spent = e
 	}
 	assertCurrentWorldEqual(t, f.live.world, cold.live.world, "post-load continuation")
+	if f.live.world.Hash() != cold.live.world.Hash() {
+		t.Fatal("post-load continuation hashes differ")
+	}
 	t.Logf("M10 Heal cast -> named SAV -> cold LOAD -> 300 identical steps holding %d further cast(s)", casts)
 }
 

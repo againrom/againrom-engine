@@ -463,8 +463,21 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	if a.EffectCasters != nil {
 		// An effect without a row has no caster: an older save kept a second
 		// effect of a spell out of play and wrote none for it.
-		if err := n.restoreEffectCasters(a.EffectCasters); err != nil {
-			return err
+		n.attached = slices.Clone(w.attached)
+		rows := map[[2]uint32]int{}
+		for _, row := range a.EffectCasters {
+			key := [2]uint32{uint32(row.Target), uint32(row.Spell)}
+			i := attachedIndex(n.attached, row.Target, row.Spell, rows[key])
+			if i < 0 {
+				// Builds before 0.89.0 also wrote the row of a unit that is no
+				// actor any more.
+				if indexOfEntity(w.entities, row.Target) < 0 {
+					continue
+				}
+				return fmt.Errorf("sim: current effect caster lost its attachment")
+			}
+			rows[key]++
+			n.attached[i].Caster, n.attached[i].HasCaster = row.Caster, row.HasCaster
 		}
 	}
 	// A list is the game's width, or the first game's for a save written
@@ -534,20 +547,77 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 			e.HeldCastSpell, e.HeldCastLevel = c.HeldCastSpell, c.HeldCastLevel
 			e.SpellFX, e.SpellFXSpell = c.SpellFX, c.SpellFXSpell
 		}
-		e.X, e.Y, e.OffMap = v.X, v.Y, v.OffMap
-		e.restoreMovement(v)
-		if err := n.restoreAction(e, v); err != nil {
-			return err
+		e.X, e.Y, e.TargetX, e.TargetY = v.X, v.Y, v.TargetX, v.TargetY
+		e.HasTarget, e.OffMap, e.Stall = v.HasTarget, v.OffMap, v.Stall
+		e.Transit, e.TransitTotal, e.Stride = v.Transit, v.TransitTotal, v.Stride
+		e.GroupSpeed, e.Facing, e.DesiredFacing = v.GroupSpeed, v.Facing, v.DesiredFacing
+		e.TurnRemaining, e.TurnTotal = v.TurnRemaining, v.TurnTotal
+		e.TurnState = TurnState{}
+		if v.TurnState != nil {
+			e.TurnState = *v.TurnState
 		}
-		e.AutoSpells, e.ActionClock, e.Withdraw, e.Wimpy = v.AutoSpells, v.ActionClock, v.Withdraw, v.Wimpy
-		e.ClientClassFixed = v.ClientClassFixed
+		e.ActorState, e.AttackTarget, e.AttackTargetKind, e.HasAttackTarget = v.ActorState, v.AttackTarget, v.AttackTargetKind, v.HasAttackTarget
+		e.Retreat = RetreatContinuation{}
+		if v.Retreat != nil {
+			e.Retreat = *v.Retreat
+		}
+		e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = v.PendingAttackTarget, v.PendingAttackTargetKind, v.HasPendingAttackTarget
+		e.PendingAttackRow, e.PendingOrder = v.PendingAttackRow, v.PendingOrder
+		e.AcquirePursuit, e.PursuitIdle = v.AcquirePursuit, v.PursuitIdle
+		// A supplement without the search keeps the one the mover gave.
+		if v.Pursuit != nil {
+			e.Pursuit = *v.Pursuit
+		}
+		e.Walk = WalkRefresh{}
+		if v.Walk != nil {
+			e.Walk = *v.Walk
+		}
+		e.AttackPhase, e.AttackCountdown, e.CastWait, e.AutoSpells = v.AttackPhase, v.AttackCountdown, v.CastWait, v.AutoSpells
+		e.ActionClock, e.Withdraw, e.Wimpy = v.ActionClock, v.Withdraw, v.Wimpy
 		if (v.Current == nil || !v.Current.SprayAtStart) && n.sprayAtStart(*e) && !n.swingHasRay(*e) {
 			e.HeldCastSpell, e.HeldCastLevel = e.WeaponSpell, e.WeaponSpellLevel
 		}
+		if at := v.BlessPrepared; at != 0 && (at-1 > n.tick || n.tick-(at-1) > blessPauseTicks) {
+			return fmt.Errorf("sim: invalid Bless mark")
+		}
+		if at := v.TeleportPrepared; at != 0 && (at-1 > n.tick || v.BlessPrepared != 0) {
+			return fmt.Errorf("sim: invalid Teleport mark")
+		}
+		e.teleportPrepared = v.TeleportPrepared
+		e.blessPrepared = v.BlessPrepared
+		e.FlightRun = FlightRun{}
+		e.ClientClassFixed = v.ClientClassFixed
+		if v.FlightRun != nil {
+			e.FlightRun = *v.FlightRun
+			if !validFlightRun(e.FlightRun) {
+				return fmt.Errorf("sim: invalid flight release run")
+			}
+		}
+		e.PatrolHeadX, e.PatrolHeadY, e.PatrolTailX, e.PatrolTailY, e.PatrolLeg = v.PatrolHeadX, v.PatrolHeadY, v.PatrolTailX, v.PatrolTailY, v.PatrolLeg
+		e.PostX, e.PostY, e.EscortTarget, e.HasEscortTarget, e.EscortRange, e.CommandGroup = v.PostX, v.PostY, v.EscortTarget, v.HasEscortTarget, v.EscortRange, v.CommandGroup
+		e.EscortOrder, e.EscortTurnPending = v.EscortOrder, v.EscortTurnPending
 		if v.Order != nil {
 			if o := n.savedOrder(e.ID); o != nil {
-				if err := o.restoreContinuation(v.Order, n.entities); err != nil {
+				if err := v.Order.restoreProjected(o); err != nil {
 					return err
+				}
+				if v.Order.Authored {
+					o.authorNative()
+				}
+				o.State, o.Authored, o.RepairStage, o.settled = v.Order.State, v.Order.Authored, v.Order.RepairStage, v.Order.Settled
+				o.Raw[8], o.Raw[9], o.Raw[0x15] = v.Order.Inner, v.Order.Progress, v.Order.Retry
+				o.FallenSlot, o.FallenTarget = v.Order.FallenSlot, v.Order.FallenTarget
+				if o.FallenSlot != 0 && !o.validFallenSlot() {
+					return fmt.Errorf("sim: invalid fallen command slot")
+				}
+				if anchor := v.Order.AbsentSpellKey; anchor != nil && *anchor == binary.LittleEndian.Uint32(o.Raw[0x30:]) {
+					binary.LittleEndian.PutUint32(o.Raw[0x30:], 0)
+				}
+				if k := v.Order.Strike; k != nil {
+					if *k == (SavedStrike{}) || k.Attacker != 0 && indexOfEntity(n.entities, k.Attacker) < 0 {
+						return fmt.Errorf("sim: invalid order strike continuation")
+					}
+					o.Strike = *k
 				}
 			}
 		} else {
@@ -556,7 +626,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 				patrols = append(patrols, o)
 			}
 		}
-		n.routes[i] = v.routeCells()
+		n.routes[i] = nil
+		for _, p := range v.Route {
+			n.routes[i] = append(n.routes[i], cell{p[0], p[1]})
+		}
 		if m := n.motionFor(e.ID); m != nil {
 			if v.ImportedMotion {
 				m.Current = true
@@ -589,14 +662,34 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		} else if v.ImportedMotion {
 			return fmt.Errorf("sim: current action lost its imported motion")
 		}
-		if err := movementFault(*e); err != nil {
+		if err := transitFault(*e); err != nil {
 			return err
 		}
-		if err := n.actionFault(*e); err != nil {
+		if err := strideFault(*e); err != nil {
 			return err
 		}
-		if err := n.searchFault(*e); err != nil {
+		if err := turnFault(*e); err != nil {
 			return err
+		}
+		if err := escortResidueFault(*e); err != nil {
+			return err
+		}
+		if !e.AttackPhase.defined() || e.AttackTargetKind > AttackTargetStructure || !e.ActionClock.Known && e.ActionClock.End != 0 {
+			return fmt.Errorf("sim: invalid current action operands")
+		}
+		if e.AcquirePursuit && (!e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || indexOfEntity(n.entities, e.AttackTarget) < 0 || e.AttackTarget == e.ID) {
+			return fmt.Errorf("sim: acquisition pursuit requires a current unit victim")
+		}
+		if e.PursuitIdle && (!e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.AcquirePursuit) {
+			return fmt.Errorf("sim: idle pursuit requires a current unit victim")
+		}
+		_, endIn := cellIndexIn(n.bounds, e.Pursuit.EndX, e.Pursuit.EndY)
+		_, aimIn := cellIndexIn(n.bounds, e.Pursuit.AimX, e.Pursuit.AimY)
+		if p := e.Pursuit; p.Held && (!endIn || !aimIn || p.Victim == e.ID || indexOfEntity(n.entities, p.Victim) < 0) || !p.Held && p != (PursuitSearch{}) {
+			return fmt.Errorf("sim: invalid pursuit search record")
+		}
+		if e.Walk != (WalkRefresh{}) && !e.HasTarget {
+			return fmt.Errorf("sim: walk refresh state requires a walk")
 		}
 	}
 	if err := restoreActionOrderOrdinals(n.savedGroups, a.Actors); err != nil {
@@ -605,8 +698,25 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	if len(patrols) != 0 {
 		n.savedGroups.Orders = append(n.savedGroups.Orders, patrols...)
 	}
-	if err := n.restoreBooks(a.Books); err != nil {
-		return err
+	n.bookCasts = nil
+	for _, v := range a.Books {
+		c := bookCast{v.Caster, v.Target, v.Spell, v.X, v.Y, v.Remaining, bookPhase(v.Phase), v.Progress, v.Complete, v.AtCell, v.Retained, v.Paid, v.Repeats, v.Unbidden, ActorCast{}, false}
+		if v.Flight != nil {
+			c.Flight, c.HoldsFlight = *v.Flight, true
+		}
+		if fault := bookCastFault(c); fault != "" {
+			return fmt.Errorf("sim: current book: %s", fault)
+		}
+		if indexOfEntity(n.entities, c.Caster) < 0 {
+			return fmt.Errorf("sim: current book caster is absent")
+		}
+		n.bookCasts = append(n.bookCasts, c)
+	}
+	sort.Slice(n.bookCasts, func(i, j int) bool { return n.bookCasts[i].Caster < n.bookCasts[j].Caster })
+	for i := 1; i < len(n.bookCasts); i++ {
+		if n.bookCasts[i-1].Caster == n.bookCasts[i].Caster {
+			return fmt.Errorf("sim: repeated book caster")
+		}
 	}
 	n.casts = nil
 	for _, c := range a.Scripts {
@@ -620,8 +730,22 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n.scrollCasts = a.Scrolls
 	slices.SortStableFunc(n.scrollCasts, scrollOrder)
-	if err := n.restoreStructureUses(a.StructureUses); err != nil {
-		return err
+	n.structureUses = slices.Clone(a.StructureUses)
+	slices.SortFunc(n.structureUses, func(a, b StructureUse) int {
+		if a.Entity < b.Entity {
+			return -1
+		}
+		if a.Entity > b.Entity {
+			return 1
+		}
+		return 0
+	})
+	for i, use := range n.structureUses {
+		actor := indexOfEntity(n.entities, use.Entity)
+		structure := indexOfStructure(n.structures, use.Structure)
+		if i > 0 && n.structureUses[i-1].Entity == use.Entity || actor < 0 || structure < 0 || !n.entities[actor].Alive() && !n.entities[actor].HealthOnly() || n.entities[actor].OffMap {
+			return fmt.Errorf("sim: invalid current structure use")
+		}
 	}
 	buf := make([]byte, n.scrollSectionLen())
 	n.encodeScrolls(buf, 0)

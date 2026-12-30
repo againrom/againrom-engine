@@ -36,12 +36,8 @@ func checkSecondMissionFile(t *testing.T, raw []byte, mission int) sav.DocumentD
 	if v, found, err := doc.State.ReadLeaf("/SpellBook/Shortcuts"); err != nil || !found || len(v.Bytes) != 0 {
 		t.Fatalf("SpellBook/Shortcuts %+v found %v: %v", v, found, err)
 	}
-	if b, found, err := sav.NativeActions(doc.State); err != nil {
-		t.Fatal(err)
-	} else if found {
-		if _, err := readMissionRows(b); err != nil {
-			t.Fatalf("the second game's records carry another leaf than the mission rows: %v", err)
-		}
+	if _, found, _ := doc.State.ReadLeaf(sav.NativeActionsPath); found {
+		t.Fatal("the second game's records carry the engine's action leaf")
 	}
 	tail := doc.SecondTail
 	if tail == nil || int(tail.Current) >= len(tail.Locations) {
@@ -179,9 +175,9 @@ func TestSecondMissionSavePointsWriteTheSecondGameFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", point, err)
 		}
-		// The session leaf says that the file states the game without the engine's own document.
-		if len(townLeaf(t, raw, sav.NativeSessionPath)) == 0 {
-			t.Errorf("%s: no session leaf in the file", point)
+		// The session leaf says that a town file states the game without the engine's own document.
+		if held := len(townLeaf(t, raw, sav.NativeSessionPath)) != 0; held != (point == "town leave autosave") {
+			t.Errorf("%s: a session leaf in the file: %t", point, held)
 		}
 		if point == "town leave autosave" {
 			if doc, err := sav.DecodeDocumentData(raw); err != nil || doc.Game != "rom2" || doc.Head.Mission == 10 {
@@ -191,23 +187,11 @@ func TestSecondMissionSavePointsWriteTheSecondGameFile(t *testing.T) {
 		}
 		checkSecondMissionFile(t, raw, 10)
 		if point == "save page" {
-			got := secondMissionPositionOf(t, secondMissionLoadBytes(t, raw))
-			got.hash = 0
-			position := want
-			position.hash = 0
-			checkSecondMissionPosition(t, point, got, position)
 			// A LOAD records the runtime IDs the document names, which the
-			// uninterrupted World does not carry: the World hash of a file of
-			// an older build is that of a LOAD of the engine's own document.
-			doc, err := sav.DecodeDocumentData(raw)
-			if err != nil {
-				t.Fatal(err)
-			}
-			older, err := sav.EncodeDocumentData(asOlderBuild(doc))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got = secondMissionPositionOf(t, secondMissionLoadBytes(t, older))
+			// uninterrupted World does not carry: the World hash is that of
+			// a LOAD of the engine's own document.
+			cold := secondMissionLoadBytes(t, raw)
+			got := secondMissionPositionOf(t, cold)
 			own, err := sav.EngineDocument(raw)
 			if err != nil {
 				t.Fatal(err)

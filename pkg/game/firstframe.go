@@ -47,23 +47,13 @@ func (src *firstFrameSource) firstFrame(mw *mapWorld) (*SnapshotApplicationState
 	if err != nil {
 		return nil, err
 	}
-	actions, err := src.actions()
-	if err != nil {
-		return nil, err
-	}
-	applyCurrentView(&s.View, app.raw, actions)
-	s.Baseline = s.View
-	return s, nil
-}
-
-// actions are the actions whose session states the view and the animation
-// clock, nil where the source has none.
-func (src *firstFrameSource) actions() (*currentActionData, error) {
 	if src.document != nil {
-		return readCurrentActions(src.document.Document)
+		actions, err := readCurrentActions(src.document.Document)
+		if err != nil {
+			return nil, err
+		}
+		applyCurrentView(&s.View, app.raw, actions)
+		s.Baseline = s.View
 	}
-	if src.loaded == nil || src.loaded.session == nil {
-		return nil, nil
-	}
-	return &currentActionData{Session: src.loaded.session}, nil
+	return s, nil
 }

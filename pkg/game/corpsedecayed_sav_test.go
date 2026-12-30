@@ -106,7 +106,7 @@ func exportAndReloadCorpseSAV(t *testing.T, f *FrontEnd, second bool, mutate fun
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw, err = sav.EncodeDocumentData(asOlderBuild(outer))
+			raw, err = sav.EncodeDocumentData(outer)
 			if err != nil {
 				t.Fatal(err)
 			}

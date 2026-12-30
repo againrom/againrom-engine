@@ -10,7 +10,7 @@ func (w *World) dropToGround(i int, item ItemInstance, destX, destY int32) {
 	if !ok {
 		return
 	}
-	w.layByHand(x, y, []ItemInstance{item.Clone()})
+	w.pourSack(x, y, 0, []ItemInstance{item.Clone()})
 	w.keepSack(x, y)
 }
 
@@ -139,7 +139,7 @@ func (w *World) dropFromContainer(i, cindex int, destX, destY int32, whole bool)
 		for j := range items {
 			items[j] = item.Instance()
 		}
-		n.layByHand(x, y, items)
+		n.pourSack(x, y, 0, items)
 		n.keepSack(x, y)
 		*w = n
 		return

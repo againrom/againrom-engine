@@ -92,8 +92,6 @@ type Mission struct {
 	// runs here, before that tick's commands (MAGIC-420, DIV-4054).
 	resumeBookWalk bool
 	savedDocument  *SnapshotSAVDocument
-	// waiting is what a mission file's rows hold for the driver.
-	waiting *missionWaiting
 	// authoredUnits are the map's placements before any withdrawal. Nil
 	// when the mission did not open through startMission.
 	authoredUnits      []alm.Unit

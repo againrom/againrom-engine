@@ -69,12 +69,7 @@ func parseWorldStateFor(raw []byte, p *Profile) (*cityState, error) {
 	if len(raw) > MaxSaveData {
 		return nil, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(raw), MaxSaveData)
 	}
-	state, err := parseStateStore(raw, p.readsMarked, -1, -1, func(s *cityState) error {
-		if p.form != nil {
-			settleLeaves(s)
-		}
-		return validateWorldStateFor(s, p)
-	})
+	state, err := parseStateStore(raw, p.readsMarked, -1, -1, func(s *cityState) error { return validateWorldStateFor(s, p) })
 	if err != nil {
 		return nil, err
 	}

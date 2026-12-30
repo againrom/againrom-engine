@@ -29,7 +29,6 @@ func TestSecondSeatWorldKeepsTheEngineDocumentsLiveBank(t *testing.T) {
 	}{
 		{"engine document", missionRequest{prepare: prepare}, &SnapshotSAVDocument{Document: &sav.DocumentData{}}, sim.LoadedDocument, live},
 		{"original file", missionRequest{prepare: prepare}, &SnapshotSAVDocument{}, sim.LoadedWithoutDocument, campaign},
-		{"our file read by its records", missionRequest{prepare: prepare, liveBank: &live}, nil, sim.LoadedWithoutDocument, live},
 		{"fresh mission", missionRequest{}, nil, sim.NoLoadedRecord, fresh},
 		{"engine document in the World, none in the record", missionRequest{prepare: prepare}, nil, sim.LoadedDocument, live},
 		{"no document in the World, one in the record", missionRequest{prepare: prepare}, &SnapshotSAVDocument{Document: &sav.DocumentData{}}, sim.LoadedWithoutDocument, campaign},

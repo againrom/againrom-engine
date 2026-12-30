@@ -105,11 +105,7 @@ func originalFileSources() []originalFileSource {
 				}
 				rows := savedBookRows(data.SpellPresentationOf(ms.World.SpellGame()).BookRows, store)
 				origin := applicationOrigin{store: store, rows: rows, wordSelection: src.sf.WordSelection()}
-				app, err := origin.read(ms.World, func() (map[uint32]uint32, error) { return sourceBoundActorIDs(ms.World), nil })
-				if err == nil {
-					app.session = src.campaign.session
-				}
-				return app, err
+				return origin.read(ms.World, func() (map[uint32]uint32, error) { return sourceBoundActorIDs(ms.World), nil })
 			},
 		},
 		{
@@ -125,7 +121,7 @@ func originalFileSources() []originalFileSource {
 		{
 			name: "building caster list",
 			adoptMission: func(src *originalSource, ms *Mission) {
-				applyOriginalBuildingCasters(ms, src.campaign.actions, src.mission, src.virtualCasters)
+				applyOriginalBuildingCasters(ms, src.campaign.actions, src.virtualCasters)
 			},
 		},
 	}

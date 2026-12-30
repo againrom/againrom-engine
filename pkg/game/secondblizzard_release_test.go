@@ -342,7 +342,7 @@ func TestReleaseSecondGameBlizzardSaveContinuation(t *testing.T) {
 		secondBlizzardKeep(t, f.live.world, keep)
 		secondBlizzardKeep(t, cold.live.world, keep)
 		assertCurrentWorldEqual(t, f.live.world, cold.live.world, "post-load Blizzard")
-		proof.Hashes = append(proof.Hashes, cold.live.world.Hash())
+		proof.Hashes = append(proof.Hashes, f.live.world.Hash())
 		pulse, _ := secondBlizzardStage(t, f.live.world, key)
 		proof.Stages = append(proof.Stages, pulse)
 	}

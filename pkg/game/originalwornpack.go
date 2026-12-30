@@ -113,8 +113,7 @@ func missionPackedRows(mw *mapWorld, selector int) []ui.ModMismatchRow {
 	return rows
 }
 
-// loadNoticeReason is the window a completed load's rows open: a lost part of
-// the file stands first, then the changed
+// loadNoticeReason is the window a completed load's rows open: the changed
 // mods' list when any row is theirs, the bodies' when any row is one, else the
 // packed things' own.
 func loadNoticeReason(rows []ui.ModMismatchRow) ui.ModMismatchReason {
@@ -123,8 +122,6 @@ func loadNoticeReason(rows []ui.ModMismatchRow) ui.ModMismatchReason {
 		switch r.Kind {
 		case ui.ModMismatchCampaignLost:
 			return ui.ModMismatchLostEnd
-		case ui.ModMismatchPart:
-			return ui.ModMismatchLostPart
 		case ui.ModMismatchWornPacked:
 		case ui.ModMismatchBody:
 			reason = ui.ModMismatchBodies

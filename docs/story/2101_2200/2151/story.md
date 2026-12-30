@@ -64,11 +64,10 @@ The series lasts through saves, towns and missions.
 | `TestOnlyAnAutocastingCellCarriesTheDashedBorderAndItsDashesTravel` | 14 |
 | `TestSpellSwitchStopsAnAutocastOfAnOffSpell` | 12, 14 |
 | `TestSecondCommandSavesTheSelectedBookSpell` | 13 |
-| `TestSecondMissionFileKeepsTheKindOfItsUnits` | 5, 11, 13 |
 | `TestPassingCastRuleKeepsDrawsAndHash` | 10 |
 
 Release tests at the release: `TestReleaseASupportSeriesSurvivesSavesAndTowns`.
 
 ## Open debt
 
-- none
+- The second game's own record of a series follows once story 2137's mission rows are in main.

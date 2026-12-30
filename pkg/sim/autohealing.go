@@ -162,16 +162,6 @@ func (w *World) playerManaFloor(e Entity) int32 {
 	return manaFloorOf(e.MaxMana, percent)
 }
 
-// ForgetAutoHealing takes the policy off players: their mages heal by the rule
-// without one (unarmedHeal).
-func (w *World) ForgetAutoHealing(players ...uint32) {
-	for _, p := range players {
-		if p < w.players() {
-			w.autoHealing[p] = autoHealingPolicy{}
-		}
-	}
-}
-
 func (w *World) wearsNothing(id EntityID) bool {
 	i := indexOfEntity(w.entities, id)
 	if i < 0 || i >= len(w.equipment) {

@@ -168,7 +168,7 @@ func (m weaponMemoryMission) rewriteActions(t *testing.T, raw []byte, edit func(
 	if native, err = sav.StoreEngineDocument(native, engine); err != nil {
 		t.Fatal(err)
 	}
-	out, err := sav.EncodeDocumentData(asOlderBuild(native))
+	out, err := sav.EncodeDocumentData(native)
 	if err != nil {
 		t.Fatal(err)
 	}

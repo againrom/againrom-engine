@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -158,10 +157,10 @@ func TestSecondMissionFlightSavesAndColdLoads(t *testing.T) {
 		}
 		// The SAVE writes no retired record, so once the transport has
 		// fired the cold LOAD's spell graph numbers only the PointEffect,
-		// and the graph differs from the live one by that renumbering.
+		// and the hashed graph differs from the live one by that renumbering.
 		same := step == 0
-		if same {
-			assertMissionWorldEqual(t, w, cold.live.world, fmt.Sprintf("step %d: the cold LOAD", step))
+		if same && cold.live.world.Hash() != w.Hash() {
+			t.Fatalf("step %d: the cold LOAD changed the World", step)
 		}
 		for tick := range 3 {
 			f.live.tick()
@@ -170,8 +169,8 @@ func TestSecondMissionFlightSavesAndColdLoads(t *testing.T) {
 			if !slices.Equal(got.roots, want.roots) || got.countdown != want.countdown || !slices.Equal(got.shots, want.shots) || got.hp != want.hp {
 				t.Fatalf("step %d, tick %d: the cold LOAD runs to %+v, the live World to %+v", step, tick+1, got, want)
 			}
-			if same {
-				assertMissionWorldEqual(t, f.live.world, cold.live.world, fmt.Sprintf("step %d, tick %d: the cold LOAD", step, tick+1))
+			if same && cold.live.world.Hash() != f.live.world.Hash() {
+				t.Fatalf("step %d, tick %d: the cold LOAD's World diverged", step, tick+1)
 			}
 		}
 		// The live World goes back to the next step's tick: a fresh LOAD

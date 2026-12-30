@@ -439,17 +439,12 @@ func restoreLoadedRuntimeIDs(ms *Mission, state *SnapshotSAVDocument, origins []
 	}
 	ms.World.RestoreActorRuntimeIDs(actors)
 	if actions != nil && actions.RuntimeOrphans != nil {
-		restoreRuntimeOrphans(ms.World, *actions.RuntimeOrphans)
+		records := make([]sim.RuntimeIDLoad, len(*actions.RuntimeOrphans))
+		for i, id := range *actions.RuntimeOrphans {
+			records[i] = sim.RuntimeIDLoad{Saved: uint32(id)}
+		}
+		ms.World.RestoreRuntimeIDs(records)
 		return
 	}
 	ms.World.RestoreRuntimeIDs(runtimeIDLoads(state.Document, origins))
-}
-
-// restoreRuntimeOrphans gives w the orphans a file states.
-func restoreRuntimeOrphans(w *sim.World, ids []uint16) {
-	records := make([]sim.RuntimeIDLoad, len(ids))
-	for i, id := range ids {
-		records[i] = sim.RuntimeIDLoad{Saved: uint32(id)}
-	}
-	w.RestoreRuntimeIDs(records)
 }

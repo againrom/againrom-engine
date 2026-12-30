@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,7 +28,6 @@ func pointerSaveMission() secondMissionContent {
 		pointers: []alm.StructureAction{{ID: 42, Gate: 1, Position: 1}},
 		main:     []synth.File{{Path: "text/mission10.txt", Data: []byte(text)}},
 		font:     true,
-		terrain:  true,
 	}
 }
 
@@ -47,10 +45,10 @@ func pointerSaveRecord() secondSavedPointer {
 
 // pointerSaveFileOf is pointerSaveFile with p in the place of the Pointer.
 func pointerSaveFileOf(p secondSavedPointer) []byte {
-	hero := secondMissionRealHero()
+	hero := secondMissionFixtureHero()
 	body := secondSavedWorldOf(10, 44, &hero, true, 0, []secondSavedPointer{p})
 	return labelledContainer(sav.SecondGame.Magic, "mission", body,
-		append(secondMissionWholeStore(4, 0, -1), secondSavedTail(0, [2]uint32{10, placeMission})...))
+		append(secondMissionStore(4, 0, -1), secondSavedTail(0, [2]uint32{10, placeMission})...))
 }
 
 func pointerSaveSign(t *testing.T, w *sim.World) sim.Structure {
@@ -106,9 +104,8 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 	if msg := coldApp.HeadlessMessage(); cold.live == nil || cold.live.world == nil {
 		t.Fatalf("cold LOAD refused: %s", msg)
 	}
-	assertMissionWorldEqual(t, f.live.world, cold.live.world, "cold LOAD")
-	if uses := cold.live.world.StructureUses(); len(uses) != 1 {
-		t.Fatalf("cold LOAD: uses %v", uses)
+	if cold.live.world.Hash() != f.live.world.Hash() || len(cold.live.world.StructureUses()) != 1 {
+		t.Fatalf("cold LOAD: hash equal %v, uses %v", cold.live.world.Hash() == f.live.world.Hash(), cold.live.world.StructureUses())
 	}
 	opened := [2]int{-1, -1}
 	runs := [2]*FrontEnd{f, cold}
@@ -129,7 +126,9 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 				opened[i] = step
 			}
 		}
-		assertMissionWorldEqual(t, f.live.world, cold.live.world, fmt.Sprintf("the loaded run, step %d", step))
+		if f.live.world.Hash() != cold.live.world.Hash() {
+			t.Fatalf("the loaded run diverged at step %d", step)
+		}
 	}
 	if opened[0] < 0 || opened[0] != opened[1] {
 		t.Fatalf("event window opened at steps %v, want the same step", opened)
@@ -166,9 +165,9 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 			}
 		}
 	}
-	assertMissionWorldEqual(t, f.live.world, cold.live.world, "after the close")
-	if f.live.mission.open || cold.live.mission.open || f.live.world.Hash() == held {
-		t.Fatalf("after the close: open %v/%v, mission ran on %v", f.live.mission.open, cold.live.mission.open, f.live.world.Hash() != held)
+	if f.live.mission.open || cold.live.mission.open || f.live.world.Hash() != cold.live.world.Hash() || f.live.world.Hash() == held {
+		t.Fatalf("after the close: open %v/%v, hash equal %v, mission ran on %v", f.live.mission.open, cold.live.mission.open,
+			f.live.world.Hash() == cold.live.world.Hash(), f.live.world.Hash() != held)
 	}
 }
 

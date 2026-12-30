@@ -347,17 +347,6 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 	return validateAuthoredRecord(campaignOf(authored).continuations, doc, a)
 }
 
-// fileSecondShop is the shops as the records of a campaign tail state them.
-func fileSecondShop(tail *sav.SecondTail) *currentSecondShop {
-	shop := newSecondShop()
-	for l, record := range tail.Shops {
-		for k, cell := range record {
-			shop.records[l][k] = secondshop.Category(cell)
-		}
-	}
-	return captureSecondShop(shop, nil)
-}
-
 // secondFileSession is the current-session record a native second-game file
 // states through its campaign tail: the Scenario bank, the four shop
 // records (R2-SESSION-156, R2-SESSION-187), the availability records and
@@ -376,8 +365,14 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 	if uint64(tail.Current) >= uint64(len(available)) {
 		return nil, fmt.Errorf("second-game save names no current location")
 	}
+	shop := newSecondShop()
+	for l, record := range tail.Shops {
+		for k, cell := range record {
+			shop.records[l][k] = secondshop.Category(cell)
+		}
+	}
 	c := &currentSecondCampaign{Bank: tail.Bank, Current: available[tail.Current], Available: available,
-		Shop: fileSecondShop(&tail), Kept: &secondTailKept{Pairs: slices.Clone(tail.Pairs), PairTail: tail.PairTail}}
+		Shop: captureSecondShop(shop, nil), Kept: &secondTailKept{Pairs: slices.Clone(tail.Pairs), PairTail: tail.PairTail}}
 	if player, err := sf.Walk(); err == nil && player != nil {
 		if raw := player.Raw["Raw10"]; len(raw) == 8 && slices.ContainsFunc(raw, func(b byte) bool { return b != 0 }) {
 			c.Kept.PlayerRaw = slices.Clone(raw)

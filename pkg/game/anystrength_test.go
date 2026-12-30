@@ -92,8 +92,7 @@ func TestAFighterOf200StrengthPlaysSavesAndLoads(t *testing.T) {
 // checkCodedCreatures: a second-game save with creatures whose pair passes
 // what two plain bytes state is a .sav, its records hold the pair in fifteens,
 // and a LOAD of it, and of those records alone as the original writes them,
-// gives the pair back (DIV-7020). A pair no code states stands in its record
-// as the nearest below it, and the row beside the records gives it whole.
+// gives the pair back (DIV-7020).
 func checkCodedCreatures(t *testing.T) {
 	t.Helper()
 	row := func(name string, id, low, high int32) dbEntry {
@@ -173,38 +172,5 @@ func checkCodedCreatures(t *testing.T) {
 	}
 	if !a.exceeds(&doc, true) {
 		t.Fatal("a pair of 202 and 202, which no code states, does not exceed")
-	}
-
-	for _, c := range []struct {
-		pair   [2]int32
-		stored []byte
-	}{{[2]int32{202, 202}, coded[92]}, {[2]int32{262, -65}, []byte{0x91, 0}}, {[2]int32{20, -5}, []byte{20, 0}},
-		{[2]int32{255, 0}, []byte{0x91, 0}}, {[2]int32{300, 150}, []byte{0x94, 0x0a}}} {
-		held, _ := loadSecondMissionFixture(t, content, again)
-		id := poolEntity(t, held.live.world, 92).ID
-		for _, row := range held.live.world.ActorKinds() {
-			if row.ID == id {
-				row.Kind.Damage = &c.pair
-				if err := held.live.world.RestoreActorKinds([]sim.ActorKindRow{row}); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		for _, save := range []string{"the first SAVE", "the second SAVE"} {
-			raw = savedMission(t, held)
-			stored := false
-			for _, r := range checkSecondMissionFile(t, raw, 10).Objects {
-				if id, _ := secondRecordValue(r, "T08"); id == 92 && r.Class == "Unit" {
-					b, err := savedActorRaw(&r, "UA6", 24)
-					if stored = err == nil && bytes.Equal(b[14:16], c.stored); !stored {
-						t.Errorf("%s: the pair %v is stored as %x, want %x (%v)", save, c.pair, b[14:16], c.stored, err)
-					}
-				}
-			}
-			held, _ = loadSecondMissionFixture(t, content, withoutEngineLeaf(t, raw))
-			if e := poolEntity(t, held.live.world, 92); !stored || e.DamageBase != c.pair[0] || e.DamageSpread != c.pair[1] {
-				t.Errorf("%s: the records and their rows give damage %d and %d, want %v", save, e.DamageBase, e.DamageSpread, c.pair)
-			}
-		}
 	}
 }

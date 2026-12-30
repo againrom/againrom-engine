@@ -696,6 +696,9 @@ func TestReleaseSecondTownDruidColdLoadKeepsTheRoom(t *testing.T) {
 			}
 			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "druid town cold departure")
 			first := f.live.world.Hash()
+			if cold.live.world.Hash() != first {
+				t.Fatal("druid town cold departure World hash differs")
+			}
 			for range 8 {
 				if err := app.HeadlessStep(); err != nil {
 					t.Fatal(err)
@@ -704,6 +707,9 @@ func TestReleaseSecondTownDruidColdLoadKeepsTheRoom(t *testing.T) {
 					t.Fatal(err)
 				}
 				assertCurrentWorldEqual(t, f.live.world, cold.live.world, "druid town continuation ticks")
+				if f.live.world.Hash() != cold.live.world.Hash() {
+					t.Fatal("druid town continuation World hash differs")
+				}
 			}
 			t.Logf("%s: %d-byte SAV; mission 70 World hash %x equal after 8 ticks", name, len(raw), first)
 		})

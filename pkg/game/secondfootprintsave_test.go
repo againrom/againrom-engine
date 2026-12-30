@@ -108,7 +108,9 @@ func TestSecondMissionSaveNamesEachStandingUnitAsItsCellsFootprintOccupant(t *te
 		t.Fatal(err)
 	}
 	engine, _ := secondMageLoad(t, own)
-	assertMissionWorldEqual(t, engine.live.world, loaded.live.world, "the LOAD against the engine document's")
+	if got, want := loaded.live.world.Hash(), engine.live.world.Hash(); got != want {
+		t.Fatalf("the LOAD's World hash is %x, the engine document's LOAD %x", got, want)
+	}
 	if got := secondPlacedKeys(loaded.live.world); !maps.Equal(got, before) {
 		t.Fatalf("the LOAD holds keys %v, want %v", got, before)
 	}

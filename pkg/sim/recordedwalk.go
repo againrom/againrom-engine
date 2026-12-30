@@ -9,8 +9,7 @@ import (
 // the mover block and both route lists of Motion, the order code, the first 16
 // bytes of its command, the patrol ring, and the actors the pursuit key +0x7c
 // and the command's target +0x0c name. Collects marks the collect
-// order, Sack its cell. Own marks a record of a SAVE that states beside its
-// records what they cannot hold.
+// order, Sack its cell.
 type RecordedWalk struct {
 	Motion               SavedActorMotion
 	Order                uint32
@@ -21,7 +20,7 @@ type RecordedWalk struct {
 	Victim, Target       EntityID
 	HasVictim, HasTarget bool
 	Sack                 CellPoint
-	Collects, Own        bool
+	Collects             bool
 }
 
 // ImportRecordedWalks gives each actor the order, the step, the walk and the
@@ -34,7 +33,7 @@ func (w *World) ImportRecordedWalks(rows []RecordedWalk) {
 		if i >= 0 && w.motionFor(r.Motion.Entity) == nil {
 			w.adoptRecordedOrder(i, r)
 			w.importRecordedWalk(i, r)
-			w.entities[i].resumeRecordedTurn(&r.Motion, r.Own)
+			w.entities[i].resumeRecordedTurn(&r.Motion)
 			if r.Command[9] == 1 && r.Motion.ActorAction == 3 {
 				o := w.savedOrder(r.Motion.Entity)
 				if g := w.savedGroupFor(r.Motion.Entity); o == nil && g != nil && w.buildsMissingOrders(g) {
@@ -127,8 +126,17 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 		}
 		return
 	}
-	if !w.resumeRecordedStep(e, &m) {
+	lists := SavedActorMotion{Position: m.Position, StaticRoute: m.StaticRoute, DynamicRoute: m.DynamicRoute}
+	lists.Position.FineX, lists.Position.FineY = 128, 128
+	if w.motionAdmissionIssue(lists, *e) != "" {
 		return
+	}
+	if !m.Position.centred() {
+		s, total, elapsed, ok := m.recordedStride()
+		if !ok {
+			return
+		}
+		e.Stride, e.Transit, e.TransitTotal = s, total-elapsed, total
 	}
 	w.setWalkClaim(e.ID, readWalkClaim(&m.Mover))
 	if r.Collects {
@@ -139,8 +147,15 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 		}
 		return
 	}
+	// The attack order holds its target between two pursuits too, when the
+	// prepared byte is 0.
 	ordered := r.Order == uint32(actorStateEngage)
-	attacks := w.resumeRecordedPursuit(e, &r)
+	attacks := (r.Command[8] == 5 || ordered && r.Command[8] == 0) && r.HasTarget && r.Target != e.ID
+	if attacks && r.HasVictim && r.Victim == r.Target {
+		if p, ok := w.recordedPursuit(&m.Mover, r.Victim); ok {
+			e.Pursuit = p
+		}
+	}
 	if attacks && !w.attachAttack(i, r.Target, AttackTargetUnit, false) {
 		e.Pursuit = PursuitSearch{}
 		return
@@ -174,51 +189,20 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 	}
 	o := SavedActorOrder{Entity: e.ID}
 	copy(o.Raw[:], r.Command[:])
-	if route, ok := w.continueRecordedRoute(e, &m, &o); ok {
-		w.routes[i] = route
-	}
+	w.continueRecordedRoute(i, &m, &o)
 }
 
-// resumeRecordedStep puts e in the step m holds, if any; false for a movement
-// the World does not go on with.
-func (w *World) resumeRecordedStep(e *Entity, m *SavedActorMotion) bool {
-	lists := SavedActorMotion{Position: m.Position, StaticRoute: m.StaticRoute, DynamicRoute: m.DynamicRoute}
-	lists.Position.FineX, lists.Position.FineY = 128, 128
-	if w.motionAdmissionIssue(lists, *e) != "" {
-		return false
-	}
-	if m.Position.centred() {
-		return true
-	}
-	s, total, elapsed, ok := m.recordedStride()
-	if ok {
-		e.Stride, e.Transit, e.TransitTotal = s, total-elapsed, total
-	}
-	return ok
-}
-
-// resumeRecordedPursuit reports that r attacks a unit, and gives e the search
-// for it. The attack order holds its target between two pursuits too, when
-// the prepared byte is 0.
-func (w *World) resumeRecordedPursuit(e *Entity, r *RecordedWalk) bool {
-	attacks := (r.Command[8] == 5 || r.Order == uint32(actorStateEngage) && r.Command[8] == 0) && r.HasTarget && r.Target != e.ID
-	if attacks && r.HasVictim && r.Victim == r.Target {
-		if p, ok := w.recordedPursuit(&r.Motion.Mover, r.Victim); ok {
-			e.Pursuit = p
-		}
-	}
-	return attacks
-}
-
-// continueRecordedRoute sets e on the walk m holds for order o, from the cell
-// its step enters, and gives the route; false for no walk.
-func (w *World) continueRecordedRoute(e *Entity, m *SavedActorMotion, o *SavedActorOrder) ([]cell, bool) {
+// continueRecordedRoute sets actor i on the route m holds for order o, from
+// the cell its step enters.
+func (w *World) continueRecordedRoute(i int, m *SavedActorMotion, o *SavedActorOrder) {
+	e := &w.entities[i]
 	x, y := e.StepCell()
 	here := cell{x: x, y: y}
 	route, near, goal, anew, ok := w.savedWalkFrom(e, here, m, o)
 	if !ok {
-		return nil, false
+		return
 	}
+	w.routes[i] = route
 	e.HasTarget, e.TargetX, e.TargetY = true, goal.x, goal.y
 	moverBodies[w.game.movers].loadWalk(e, &m.Mover)
 	if anew {
@@ -227,7 +211,6 @@ func (w *World) continueRecordedRoute(e *Entity, m *SavedActorMotion, o *SavedAc
 	if e.Transit == 0 && len(near) > 0 && here.chebyshevTo(near[0]) == 1 {
 		e.Walk.list(near[0])
 	}
-	return route, true
 }
 
 // ProjectRecordedWalk is the movement a second-game record of actor e holds,

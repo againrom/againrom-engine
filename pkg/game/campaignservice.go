@@ -111,8 +111,6 @@ type originalFileState struct {
 	// fileView is that a mission file without a complete document gives the
 	// first frame from its own state store.
 	fileView bool
-	// leaves is what the file states beside its records.
-	leaves *fileLeaves
 }
 
 // fileCampaign is the campaign service of the game sf's envelope names;
@@ -242,16 +240,12 @@ func (*campaignService) enterMission(town *Town, n int) {
 // seatWorld gives a fresh mission's world the campaign's own state.
 func (*campaignService) seatWorld(r missionRequest, ms *Mission) error {
 	// A fresh mission clears its span of the campaign bank; an original
-	// mission file's bank is the live one it saved and is seated unchanged. Of
-	// our own file read by its records the campaign keeps a bank of its own.
+	// mission file's bank is the live one it saved and is seated unchanged.
 	// An engine document's policy record has already restored the live
 	// bank, which the campaign's copy of mission entry must not replace; the
 	// World's loaded-record carrier names that LOAD.
 	if r.snap == nil && r.town != nil && r.town.second != nil && (r.fresh() || ms.World.LoadedRecord() != sim.LoadedDocument) {
 		bank := r.town.second.bank
-		if r.liveBank != nil {
-			bank = *r.liveBank
-		}
 		if r.fresh() {
 			enterLocation(&bank)
 		}

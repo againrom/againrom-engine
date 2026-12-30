@@ -93,7 +93,7 @@ func checkSecondWideRowRecord(t *testing.T, name string, raw []byte) {
 
 // A second-game mission whose placed Human is Humans row 256 SAVEs a Bsg&
 // file whose Human record holds the whole row in +0xc and the row's type in
-// +0xe (R2-ENGINE-739). Its LOAD gives the World of a LOAD of the
+// +0xe (R2-ENGINE-739). Its LOAD has the World hash of a LOAD of the
 // engine's own document, and a LOAD of its records alone, as of an
 // original's file, SAVEs the row again. Fails while a row above 255
 // refuses the mission's actor construction.
@@ -112,7 +112,9 @@ func TestSecondMissionSavesAPlacedHumanAboveRow255(t *testing.T) {
 		t.Fatal(err)
 	}
 	engine := secondMissionLoadBytesOf(t, c, own)
-	assertMissionWorldEqual(t, engine.live.world, cold.live.world, "the file's LOAD against the engine document's")
+	if cold.live.world.Hash() != engine.live.world.Hash() {
+		t.Fatalf("the World hash is %x, the engine document's LOAD %x", cold.live.world.Hash(), engine.live.world.Hash())
+	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), withoutEngineDocument(t, raw), 0o600); err != nil {
 		t.Fatal(err)
