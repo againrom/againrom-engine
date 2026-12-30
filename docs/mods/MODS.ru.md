@@ -114,7 +114,9 @@ F5 запускает мод вместе с модами, которых он �
 - [The registry of met characters](MODS.md#the-registry-of-met-characters): что игра
   помнит о персонажах между миссиями.
 - [Character adjustments](MODS.md#character-adjustments): как изменить персонажа к
-  началу миссии.
+  началу миссии. `body = ">=45"` поднимает показатель «Тело» до 45, если он ниже.
+  После изменения навыка `blade_experience = "+5000"` добавляет опыт владения
+  клинком независимо от разума и в пределах установленного модом ограничения.
 - [Mission reports](MODS.md#mission-reports): разговор в городе после победы.
 - [The road to a mission](MODS.md#the-road-to-a-mission) и
   [Road colours](MODS.md#road-colours): дорога на карте мира и ее цвет.

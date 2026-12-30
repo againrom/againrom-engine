@@ -393,33 +393,18 @@ func (a townAct) GiveExperience(to modui.Target, amount int64, slot int32) ([]ru
 	}
 	t := a.screen
 	s := t.memberValues(*m, i)
-	if !sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false) || m.UnitMember() {
+	if !sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false) {
 		return nil, nil
 	}
-	var gains []rules.Gain
-	next, err := mapload.ChangeTownActor(*m, t.in.Table, false, func(w *sim.World, id sim.EntityID) bool {
-		gains = w.GiveExperience(id, amount, slot)
-		return true
-	})
-	if err != nil || len(gains) == 0 {
+	gains, apply, err := memberExperience(*m, t.in.Table, amount, slot)
+	if err != nil || apply == nil {
 		return nil, err
 	}
-	if !mapload.HasSourceActor(next) && next.Carry == nil {
-		return nil, fmt.Errorf("missing experience for %q", m.ID)
-	}
+	var next mapload.PartyMember
 	_, err = a.change(i, func(t *townScreen, m *mapload.PartyMember) bool {
-		if !mapload.HasSourceActor(next) {
-			k := int(gains[0].Skill)
-			setPartySkill(m, k, next.Hero.Skill[k], next.Carry.SkillXP[k], t.in.Table)
-			if m.Carry.NativeHistory != nil {
-				m.Carry.NativeHistory = next.Carry.NativeHistory
-			}
-			next = *m
-		} else {
-			refreshDerivedPartyBook(&next, t.in.Table)
-		}
-		next.KeepTownPools(t.in.Table, s.Hero.HP, s.Hero.Mana)
-		*m = next
+		apply(m)
+		m.KeepTownPools(t.in.Table, s.Hero.HP, s.Hero.Mana)
+		next = *m
 		return true
 	})
 	if err != nil {
@@ -431,4 +416,52 @@ func (a townAct) GiveExperience(to modui.Target, amount int64, slot int32) ([]ru
 		gains[k].Unit = u
 	}
 	return gains, nil
+}
+
+// Defer the write so a town can apply it inside its city book mutation.
+func memberExperience(m mapload.PartyMember, table *mapload.Table, amount int64, slot int32, mission ...mapload.ScriptCompiler) ([]rules.Gain, func(*mapload.PartyMember), error) {
+	if m.UnitMember() {
+		return nil, nil, nil
+	}
+	var gains []rules.Gain
+	next, err := mapload.ChangeTownActor(m, table, false, func(w *sim.World, id sim.EntityID) bool {
+		if len(mission) != 0 {
+			e, ok := w.Entity(id)
+			r := w.Rules()
+			if !ok || slot <= 0 || slot >= data.SkillSlots || e.SkillXP[slot] < 0 {
+				return true
+			}
+			amount = min(amount, int64(r.SkillXP(r.SkillCap())-e.SkillXP[slot]))
+		}
+		for amount > 0 {
+			paid := w.GiveExperience(id, amount, slot)
+			if len(paid) == 0 || paid[0].Amount <= 0 {
+				break
+			}
+			gains = paid
+			if len(mission) == 0 {
+				break
+			}
+			amount -= paid[0].Amount
+		}
+		return true
+	}, mission...)
+	if err != nil || len(gains) == 0 {
+		return nil, nil, err
+	}
+	if !mapload.HasSourceActor(next) && next.Carry == nil {
+		return nil, nil, fmt.Errorf("missing experience for %q", m.ID)
+	}
+	return gains, func(p *mapload.PartyMember) {
+		if mapload.HasSourceActor(next) {
+			refreshDerivedPartyBook(&next, table)
+			*p = next
+			return
+		}
+		k := int(gains[0].Skill)
+		setPartySkill(p, k, next.Hero.Skill[k], next.Carry.SkillXP[k], table)
+		if p.Carry.NativeHistory != nil {
+			p.Carry.NativeHistory = next.Carry.NativeHistory
+		}
+	}, nil
 }

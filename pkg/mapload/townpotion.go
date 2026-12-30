@@ -40,10 +40,22 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 	return townActorResult(p, next, t, w, id, true), nil
 }
 
-func townActor(p PartyMember, t *Table) (*sim.World, sim.EntityID, error) {
+func townActor(p PartyMember, t *Table, mission ...ScriptCompiler) (*sim.World, sim.EntityID, error) {
 	// The fallback drop cell lies in 30..99, so the blank map covers it.
 	m, local := scratchMap(128, t)
-	w, st, err := StartMission(m, local, DifficultyNormal, []PartyMember{p})
+	var w *sim.World
+	var st Start
+	var err error
+	if len(mission) == 0 {
+		w, st, err = StartMission(m, local, DifficultyNormal, []PartyMember{p})
+	} else {
+		// An empty program selects the mission's skill award profile.
+		var s *sim.Script
+		s, err = mission[0].build(nil, nil, nil)
+		if err == nil {
+			w, st, err = StartMissionScripted(m, local, DifficultyNormal, []PartyMember{p}, s)
+		}
+	}
 	if err != nil || len(st.IDs) != 1 {
 		return nil, 0, fmt.Errorf("party: town potion world: %v", err)
 	}
@@ -112,13 +124,13 @@ func (p *PartyMember) MaterializeHuman() {
 	applyHumanLoad(p, h)
 }
 
-func ChangeTownActor(p PartyMember, t *Table, potion bool, change func(*sim.World, sim.EntityID) bool) (PartyMember, error) {
+func ChangeTownActor(p PartyMember, t *Table, potion bool, change func(*sim.World, sim.EntityID) bool, mission ...ScriptCompiler) (PartyMember, error) {
 	next := clonePartyMember(p)
 	next.MaterializeHuman()
 	if next.Saved != nil {
 		next.Saved.Cell = Cell{}
 	}
-	w, id, err := townActor(next, t)
+	w, id, err := townActor(next, t, mission...)
 	if err != nil {
 		return p, err
 	}

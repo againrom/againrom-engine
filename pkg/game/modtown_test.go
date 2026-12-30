@@ -137,6 +137,17 @@ refuse("done")`, "done", ""},
 	}
 	f, s := shopRoom(t, nil)
 	townPotionMember(&f.Carried[0], f.Table)
+	var hero modui.Target
+	hero.ID, hero.Member = 1, f.Carried[0].ID
+	gains, err := s.ModAct().GiveExperience(hero, 5000, data.SkillAxe)
+	width := mapload.TableRules(f.Table).SkillXP(1)
+	if err != nil || len(gains) != 1 || gains[0].Amount != int64(width) || gains[0].Unit.ID != hero.ID ||
+		f.Carried[0].Carry.SkillXP[data.SkillAxe] != width || f.Carried[0].Hero.Skill[data.SkillAxe] != 1 ||
+		gains[0].Unit.HP != 17 || gains[0].Unit.Mana != 19 {
+		t.Fatalf("single town payment: %v, %v", gains, err)
+	}
+	f, s = shopRoom(t, nil)
+	townPotionMember(&f.Carried[0], f.Table)
 	entry := townCommandEntry(t, "rom1-en", `if pay(5) != press.view.gold - 5 or modify_gold(hero, 2) != press.view.gold - 3:
     fail("gold")
 if modify_skill(hero, "fire", 1) != hero.skills[0].level + 1:

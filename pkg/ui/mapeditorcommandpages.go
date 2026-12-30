@@ -164,6 +164,10 @@ func (a ModRowAdd) Name() string {
 	return a.In + ".N." + a.Key
 }
 
+const adjustNumberHelp = "body, reaction, mind, spirit, blade, axe, bludgeon, pike, shooting (45 sets, >=45 raises to at least 45, +10 adds, -10 subtracts, numbers 1 to 100), " +
+	"blade_experience, axe_experience, bludgeon_experience, pike_experience, shooting_experience (+N only, 1 to 2147483647, after the skill, up to the skill limit). " +
+	"Mage aliases in order are fire, water, air, earth, astral and fire_experience, water_experience, air_experience, earth_experience, astral_experience. Empty leaves a number unchanged"
+
 // modRowPages are the pages of rows, in tab order.
 var modRowPages = []ModRowPage{
 	{ModTerrainScope, "ground.GROUP (each ground the mod adds, by its tile group): name, kind (a choice of land kind), state (a line), remove (an action: remove instead); every ground is given, not only the one the page shows pressed",
@@ -172,7 +176,7 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: "new", Help: "a new character from an install one; value is its choice by number or label, as the page's new field lists it (with verbose)"},
 			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"},
 			{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
-	{ModAdjustmentsScope, "adjust.KEY.N (adjustment N of mission KEY): character (-1 main hero), the statistics and skills, the gear",
+	{ModAdjustmentsScope, "adjust.KEY.N (adjustment N of mission KEY): character (-1 main hero), " + adjustNumberHelp + ". Gear fields follow.",
 		nil, ""},
 	{ModItemsScope, "item.KEY (an armour row the mod adds): name.LANG (every language), slot, stand-in, for, shop (choices), defence, absorption, weight, price, sprite (a png, imported), off (an action: switches the row off or on); weapon.KEY: name.LANG, base (a choice), its numbers (empty: the game's), sprite, off; change.N (by its place in the file): item (a choice), defence, absorption, weight, price (empty: the game's), off; material.N: item, tier, material, allow (choices), name.LANG while allowed, sprite; treasure.KEY: name.LANG, price, sprite, off; thing.KEY: name.LANG, base, tier, material (choices), bonus, spell, power, chance, price, sprite, off; factor.ENTRY (each material and tier of the game, as material-steel or tier-veryrare): price, weight, damage, to-hit, defence, absorption, mana, the factors its items are counted by, each a number such as 0.5, empty for the game's; a material the mod adds is factor.material-own-KEY with name.LANG (its word, or up to four forms parted by |), base (a choice) and remove (an action) beside them",
 		[]ModRowAdd{{Key: "new.treasure", Help: "a treasure from a png"}, {Key: "new.thing", Help: "a finished thing: one item with its own magic; no value"},

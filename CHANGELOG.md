@@ -84,6 +84,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Mission adjustments can grant skill experience and set a minimum such as `">=45"`. In ROM2 they also work for Iglez and Dina.
+- [BASE] Adding `"+N"` to a skill now respects the mod's skill limit above 100 and leaves higher skills alone.
 - [BASE] New, copied and pasted units and buildings no longer inherit the name of a deleted one when they reuse its number.
 - [BASE] Deleting a player keeps relations and pasted units and buildings with the right players. Deleting a trap keeps every shared item enchantment linked.
 - [BASE] The trigger editor keeps row order and accepts all roster slots. Copying triggers between maps now separates local variables and updates attack targets.

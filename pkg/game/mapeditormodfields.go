@@ -565,12 +565,11 @@ func (s *mapInspectionEdits) firstFreeKey(hero bool, named func(key string) bool
 	return "", wordErr("editor.mod.err.nocharacter")
 }
 
-// adjustNumberKeys are the keys of an adjustment's numbers as the page names
-// them: the statistics, then each skill slot by its fighter's word.
+// Both pages show the fighter's words.
 func adjustNumberKeys() []string {
 	keys := slices.Clone(mod.AdjustStats[:])
 	for _, w := range mod.AdjustSkills {
-		keys = append(keys, w[0])
+		keys = append(keys, w[0], w[0]+mod.AdjustExperienceSuffix)
 	}
 	return keys
 }

@@ -29,8 +29,7 @@ const (
 	MaxFace = 127
 )
 
-// installCharacterKey is the key shape of the install's npc.reg records in
-// the character catalog; a mod's own character never takes it.
+// installCharacterKey reserves the install's NPC keys.
 var installCharacterKey = regexp.MustCompile(`^npc[0-9]+$`)
 
 // The two words a mission's party takes besides character keys: the main
@@ -40,7 +39,7 @@ const (
 	PartyHero = "hero"
 )
 
-// InstallCharacterKey is the catalog key of npc.reg record n.
+// InstallCharacterKey is the catalog key of NPC n.
 func InstallCharacterKey(n int32) string { return fmt.Sprintf("npc%d", n) }
 
 // CharacterRow is one [[character]] table: an edit of named definition rows
@@ -312,15 +311,11 @@ func stripGroups(file string, p tomlPair) ([]string, error) {
 	return out, nil
 }
 
-// Character is one record of the character catalog: a character a guest
-// party may name. Layer 0 is the install's npc.reg records, keyed npc<n>
-// (NPC); a mod's [[character]] with a key adds a character built from a
-// definition row (Row). Both are one record shape, so a party names either
-// the same way.
+// Character names an install NPC or a mod character built from a definition row.
 type Character struct {
 	Source
 	Key string
-	// NPC is the npc.reg record of an install character; zero for a mod's.
+	// NPC is a registry number or companion identity, zero for a mod character.
 	NPC int32
 	// Row is the definition row, or a family of tier rows, a mod's character
 	// is built from; RowLine the line that names it.
@@ -335,8 +330,7 @@ type Character struct {
 	Face int32
 }
 
-// InstallCharacters is layer 0 of the character catalog: one record per
-// npc.reg record n, in the registry's order.
+// InstallCharacters builds the base catalog in the supplied NPC order.
 func InstallCharacters(npcs []int32) []Character {
 	out := make([]Character, 0, len(npcs))
 	for _, n := range npcs {

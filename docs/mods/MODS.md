@@ -3515,7 +3515,7 @@ add a mission; see Campaign flow below.
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link; or a list of variants `[{ mission = 13, class = "fighter" }, { mission = 14, class = "mage" }]`, each `mission` with optional `class` and `sex`, the successor of the starting hero the variant admits (see Missions by starting hero) |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
-| `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character, with the same gear keys as a party member: what the mission's fresh start changes in him (see Character adjustments and Row gear) |
+| `adjust` | Optional on any row. One table per character in an array, for example `[{ character = "npc23", body = ">=45", fire = "+5", fire_experience = "+5000", pack = ["..."], wear = ["..."] }]`. A fresh start applies statistics, skills, then skill experience up to the skill limit, then gear and documents. See Character adjustments and Row gear. |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
 | `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
 | `class` | optional, a guest mission or a replacing mission; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
@@ -3793,6 +3793,7 @@ such a place. The rows hold with these differences:
   own places as they are.
 - The main party plays the mission. A row with `after` or of kind `campaign`
   that has a `party` or `guest` refuses launch.
+- `adjust` can change the main hero, Iglez (`npc22`) and Dina (`npc23`).
 - A `replace` row with a `party` or `guest` opens as an added mission does:
   the main party plays it, its `gold` is not used, and `-check` says so
   (`DIV-7212`).
@@ -4421,9 +4422,13 @@ by `character` (a catalog key: `npc<n>` or a mod character's key) or
 `hero = true` (the main hero), and any of:
 
 - `body`, `reaction`, `mind`, `spirit`: a statistic;
-- `blade`, `axe`, `bludgeon`, `pike`, `shooting`: a skill slot, which a
-  mage's book calls `fire`, `water`, `air`, `earth`, `astral` (`blade` and
-  `fire` name the same slot; a table names a slot once);
+- The five skills are `blade`, `axe`, `bludgeon`, `pike`, `shooting`. A mage
+  calls them `fire`, `water`, `air`, `earth`, `astral` in the same order.
+- Their experience fields are `blade_experience`, `axe_experience`,
+  `bludgeon_experience`, `pike_experience`, `shooting_experience`, also called
+  `fire_experience`, `water_experience`, `air_experience`, `earth_experience`,
+  `astral_experience`. A table can name each skill once and its experience
+  once. The editor writes the fighter's names.
 - the gear keys of Row gear: he wears the items the cells name over what
   he wears (an empty cell gives nothing), then wears `wear` and takes
   `pack`;
@@ -4431,9 +4436,32 @@ by `character` (a catalog key: `npc<n>` or a mod character's key) or
   registers), strings: `"R"` puts register R's folder into his pack unless
   he carries it, `"R.E"` adds entry E to register R.
 
-An integer sets the value; a string `"+N"` or `"-N"` adds or subtracts N.
-The value is kept within 1..100, or the field's own maximum where lower.
+For a statistic or skill, an integer sets the value, `"+N"` adds N and
+`"-N"` subtracts N. Use numbers from 1 to 100. `">=45"` raises a lower
+value to 45 and leaves 45 or more alone. Statistics stay within 1..100.
+The skill limit is 100 unless a mod sets `game.rules.skill_cap`. A lower
+limit also bounds a set value or a minimum. With a higher limit `"+N"`
+can raise a skill past 100. Neither an increase nor a minimum lowers a
+skill already at or above the limit. Subtraction still keeps the result
+between 1 and the lower of 100 and the skill limit.
+Bonuses from worn items do not count toward the skill limit or `">=N"`.
+
+The game applies statistics first, then skills, then experience, then
+gear and documents. Experience takes only a string `"+N"` with N from
+1 to 2147483647. It adds exactly N to the experience in that slot,
+regardless of Mind. The skill can rise several levels. Experience past
+the skill limit is lost. A character at or above the limit or unable to
+earn experience gains none.
+
 The load check refuses a character or an item the game does not hold.
+In the second game the only original characters `adjust` can name are the
+main hero (`hero = true`), Iglez (`npc22`) and Dina (`npc23`). The two
+companion keys come from the campaign, outside `npc.reg`.
+
+The map sets a placed character's health and mana even if he was met before.
+Each full pool stays full at his own maximum after the adjustment.
+A lower value stays as placed, capped at his maximum. The prisoner in
+mission 100 lies at zero health until raised, wearing the adjusted gear.
 
 The map sets a placed character's health and mana even if he was met before.
 Each full pool stays full at his own maximum after the adjustment.
@@ -4460,7 +4488,7 @@ In the map editor the Maps page shows each adjustment as rows
 The mod window's Character adjustments page lists every adjustment of the
 mod's missions as one block each (`adjust.KEY.N`), headed by its mission and
 character: its character (the main hero included), the four statistics, the
-five skills and the gear fields of Row gear. The page edits them in the
+five skills, each followed by its experience, and the gear fields of Row gear. The page edits them in the
 missions file; it adds, removes and moves no block, which the Maps page
 does.
 
@@ -4491,7 +4519,7 @@ both tables, each one undo step.
 kind   = "campaign"
 key    = "naira_trained"
 number = 70
-adjust = [{ character = "npc23", body = 45, blade = "+10", wear = ["Iron Short Sword"], pack = ["Hard Leather Mail"] },
+adjust = [{ character = "npc23", body = ">=45", blade = "+10", blade_experience = "+5000", wear = ["Iron Short Sword"], pack = ["Hard Leather Mail"] },
           { hero = true, spirit = "+5" }]
 ```
 

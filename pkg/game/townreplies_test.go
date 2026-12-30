@@ -358,7 +358,6 @@ set = [{ global = 1, value = 9 }]
 func TestSecondInnChecksCompanionsAtDisplayAndClick(t *testing.T) {
 	f, app, screen := secondModFront(t, 2108, 4321)
 	f.Table = identityTable()
-	f.Table.Mods.Catalog = mod.InstallCharacters([]int32{23})
 	dir := t.TempDir()
 	writeInnMod(t, dir, "probe", `[[inn]]
 topic = 31

@@ -50,8 +50,10 @@ func TestMissionWriterKeepsHeroWordsOfAReplacingMission(t *testing.T) {
 func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	empty := ""
 	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", RowGear: RowGear{Weapon: &empty, Armour: []string{}}}},
-		Adjust: []Adjustment{{Character: "npc23", Stats: [4]AdjustValue{{On: true, N: 45}, {}, {On: true, Add: true, N: -5}},
-			Skills: [5]AdjustValue{{On: true, Add: true, N: 10}}, RowGear: RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}}}, {Character: PartyHero, Stats: [4]AdjustValue{3: {On: true, N: 30}}}}}
+		Adjust: []Adjustment{{Character: "npc23", Stats: [4]AdjustValue{{On: true, AtLeast: true, N: 45}, {}, {On: true, Add: true, N: -5}},
+			Skills:     [5]AdjustValue{{On: true, Add: true, N: 10}, {On: true, AtLeast: true, N: 100}},
+			Experience: [5]AdjustValue{{On: true, Add: true, N: 5000}, {On: true, Add: true, N: 1}, {On: true, Add: true, N: 2}, {On: true, Add: true, N: 3}, {On: true, Add: true, N: 2147483647}},
+			RowGear:    RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}}}, {Character: PartyHero, Stats: [4]AdjustValue{3: {On: true, N: 30}}}}}
 	b := Mission{Kind: MissionGuest, Key: "second", Number: 26, Map: "b.alm", After: 25, Party: []GuestMember{{Character: "sellsword", Level: 2}}}
 	src, err := WriteMissions(nil, nil, []Mission{a, b})
 	if err != nil {
@@ -64,8 +66,13 @@ func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	if d.Missions[0].Party[0].Armour == nil || d.Missions[0].Party[0].Weapon == nil || d.Missions[1].Party[0].Weapon != nil {
 		t.Fatal("lost absence or empty")
 	}
-	if !reflect.DeepEqual(d.Missions[0].Adjust, a.Adjust) || !strings.Contains(string(src), `adjust = [{ character = "npc23", body = 45, mind = "-5", blade = "+10", pack = ["Hard Leather Mail"], wear = ["Iron Short Sword"] }, { hero = true, spirit = 30 }]`) {
+	if !reflect.DeepEqual(d.Missions[0].Adjust, a.Adjust) || !strings.Contains(string(src), `adjust = [{ character = "npc23", body = ">=45", mind = "-5", blade = "+10", axe = ">=100", blade_experience = "+5000", axe_experience = "+1", bludgeon_experience = "+2", pike_experience = "+3", shooting_experience = "+2147483647", pack = ["Hard Leather Mail"], wear = ["Iron Short Sword"] }, { hero = true, spirit = 30 }]`) {
 		t.Fatalf("adjust did not round-trip:\n%s\n%+v", src, d.Missions[0].Adjust)
+	}
+	mage := strings.NewReplacer("blade_experience", "fire_experience", "axe_experience", "water_experience", "bludgeon_experience", "air_experience", "pike_experience", "earth_experience", "shooting_experience", "astral_experience")
+	other, err := ParseMissions("m", MissionsFile, []byte(mage.Replace(string(src))), nil, "en")
+	if err != nil || !reflect.DeepEqual(other.Missions[0].Adjust, a.Adjust) {
+		t.Fatalf("mage experience names: %v, %v", other.Missions, err)
 	}
 	reordered, err := WriteMissions(src, d.Missions, []Mission{d.Missions[1], d.Missions[0]})
 	if err != nil {

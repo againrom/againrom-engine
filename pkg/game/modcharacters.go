@@ -88,8 +88,7 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 	return overrides, nil
 }
 
-// installCharacters is layer 0 of the character catalog: the npc.reg records
-// of the table's one NPC catalog.
+// installCharacters lists registry records followed by distinct companion identities.
 func installCharacters(t *mapload.Table) []mod.Character {
 	var npcs []int32
 	for _, e := range t.NPCCatalog.Records() {
@@ -97,12 +96,10 @@ func installCharacters(t *mapload.Table) []mod.Character {
 			npcs = append(npcs, e.ID)
 		}
 	}
-	return mod.InstallCharacters(npcs)
+	return mod.InstallCharacters(appendInstallCompanions(npcs, t))
 }
 
-// characterCatalog is the character catalog the session runs under: the
-// mods' merged catalog when a mod's characters file made one, else the
-// install's npc.reg records; nil with no table.
+// characterCatalog uses the merged catalog when present, else the install's.
 func characterCatalog(t *mapload.Table) []mod.Character {
 	if t == nil {
 		return nil
@@ -113,8 +110,8 @@ func characterCatalog(t *mapload.Table) []mod.Character {
 	return installCharacters(t)
 }
 
-// catalogCharacter is the character key names in the catalog the session
-// runs under.
+const missingCharacter = "character %q is not in the character catalog (npc<n> from the game or a mod's [[character]] key)"
+
 func catalogCharacter(t *mapload.Table, key string) (mod.Character, bool) {
 	for _, c := range characterCatalog(t) {
 		if c.Key == key {

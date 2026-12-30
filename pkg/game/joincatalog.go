@@ -171,6 +171,16 @@ func (f *FrontEnd) addChapterCompanions(chapter int) {
 	f.CampaignSession.addChapterCompanions(f.townInstall(), chapter)
 }
 
+func appendInstallCompanions(npcs []int32, t *mapload.Table) []int32 {
+	for _, row := range tableEdition(t).JoinRows() {
+		id := int32(row.Identity)
+		if _, ok := mapload.CompanionIdentity(row.Identity, t); ok && !slices.Contains(npcs, id) {
+			npcs = append(npcs, id)
+		}
+	}
+	return npcs
+}
+
 // joins is the companion catalog's one builder: the edition's profile rows,
 // every chapter's AddHero grant, the mods' talk joins in place of the grant
 // each holds, then handed, the map handovers a reader of where a companion is

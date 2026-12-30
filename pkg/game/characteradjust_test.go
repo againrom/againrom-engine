@@ -6,12 +6,179 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
+
+func TestAdjustMemberSkillAndExperience(t *testing.T) {
+	t.Run("companion catalog and fresh start", func(t *testing.T) {
+		first := base.GameROM1.Edition()
+		registry := &data.NPCCatalog{Entries: []data.NPCEntry{{ID: 51}, {ID: 27, Mod: "extra"}, {ID: 23}}}
+		table := &mapload.Table{Edition: &first, NPCCatalog: registry}
+		if got, want := installCharacters(table), mod.InstallCharacters([]int32{51, 23}); !reflect.DeepEqual(got, want) {
+			t.Fatalf("first game catalog %+v, want %+v", got, want)
+		}
+		f, _, _ := secondCampaignFixtureFiles(t, false, identityNames())
+		f.Table = identityTable()
+		table.Edition = f.Table.Edition
+		if got, want := installCharacters(table), mod.InstallCharacters([]int32{51, 23, 22}); !reflect.DeepEqual(got, want) {
+			t.Fatalf("registry and companions %+v, want %+v", got, want)
+		}
+		if got, want := characterCatalog(f.Table), mod.InstallCharacters([]int32{22, 23}); !reflect.DeepEqual(got, want) {
+			t.Fatalf("second game catalog %+v, want %+v", got, want)
+		}
+		f.Carried = []mapload.PartyMember{identityHero()}
+		if !f.addPartyIdentity(f.townInstall(), 22) {
+			t.Fatal("npc22 did not join")
+		}
+		p := &f.Carried[1]
+		p.Hero.Skill[1] = 1
+		p.Carry = &mapload.Carry{}
+		p.Carry.SkillXP[1] = 107
+		m := mod.Mission{Adjust: []mod.Adjustment{{Character: "npc22", Experience: [5]mod.AdjustValue{{On: true, Add: true, N: 5000}}}}}
+		if err := checkAdjust(f.Table, m); err != nil {
+			t.Fatal(err)
+		}
+		placed, _, _, err := placeParty(nil, f.Table, f.Carried, nil, rowAdjust{list: m.Adjust, hero: heroKey(f.Carried)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if placed[1].Carry == nil || placed[1].Carry.SkillXP[1] != 5107 || p.Carry.SkillXP[1] != 107 || !reflect.DeepEqual(placed[0], f.Carried[0]) {
+			t.Fatalf("want one grant to npc22 on the mission copy alone, placed %+v, carried %+v", placed[1].Carry, p.Carry)
+		}
+	})
+	for _, tc := range []struct {
+		name                    string
+		cap, level, mind        int32
+		skill, experience, stat string
+		wantLevel, wantMind     int32
+	}{
+		{"low mind", 100, 1, 1, "", "+5000", "", 0, 1},
+		{"high mind", 100, 1, 60, "", "+5000", "", 0, 60},
+		{"skill first", 100, 1, 25, "10", "+5000", "", 0, 25},
+		{"ordinary limit", 100, 1, 25, "", "+2147483647", "", 100, 25},
+		{"raised limit", 150, 1, 25, "", "+2147483647", "", 150, 25},
+		{"minimum", 100, 20, 20, ">=45", "", ">=45", 45, 45},
+		{"minimum met", 100, 55, 55, ">=45", "", ">=45", 55, 55},
+		{"lower limit", 30, 20, 25, ">=45", "", "", 30, 25},
+		{"above limit", 30, 55, 25, ">=45", "+5000", "", 55, 25},
+		{"cross 100", 150, 95, 25, "+10", "", "", 105, 25},
+		{"past 100", 150, 120, 25, "+10", "", "", 130, 25},
+		{"stop at limit", 150, 145, 25, "+10", "", "", 150, 25},
+		{"already higher", 100, 120, 25, "+10", "", "", 120, 25},
+		{"subtract", 150, 120, 25, "-10", "", "", 100, 25},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			table := shopTable()
+			if tc.cap != 100 {
+				r, err := sim.NewRules(sim.RulesParams{SkillCap: tc.cap})
+				if err != nil {
+					t.Fatal(err)
+				}
+				table.Rules = r
+			}
+			var p mapload.PartyMember
+			townPotionMember(&p, table)
+			p.Saved = nil
+			p.Hero.Skill[1], p.Hero.Mind = tc.level, tc.mind
+			if tc.skill == "10" {
+				p.Carry = &mapload.Carry{}
+				p.Carry.SkillXP[1] = 37
+			}
+			var a mod.Adjustment
+			for key, text := range map[string]string{"blade": tc.skill, "blade_experience": tc.experience, "mind": tc.stat} {
+				v, _ := a.Number(key)
+				n, err := mod.ParseAdjustValue(text, key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				*v = n
+			}
+			if _, err := adjustMember(&p, a, table); err != nil {
+				t.Fatal(err)
+			}
+			r := mapload.TableRules(table)
+			want := tc.wantLevel
+			if tc.experience != "" && tc.level < tc.cap {
+				xp := r.SkillXP(tc.cap)
+				if tc.experience == "+5000" {
+					start := tc.level
+					if tc.skill == "10" {
+						start = 10
+					}
+					xp = r.SkillXP(start) + 5000
+					want = sim.HeldSkillLevel(tableDialect(table), r, xp)
+				}
+				if p.Carry == nil || p.Carry.SkillXP[1] != xp {
+					t.Fatalf("carry %+v, want experience %d", p.Carry, xp)
+				}
+			}
+			if p.Hero.Skill[1] != want || p.Hero.Mind != tc.wantMind {
+				t.Fatalf("skill %d mind %d, want %d and %d", p.Hero.Skill[1], p.Hero.Mind, want, tc.wantMind)
+			}
+		})
+	}
+	table := shopTable()
+	withBonus := func(level int32) mapload.PartyMember {
+		var m mapload.PartyMember
+		townPotionMember(&m, table)
+		m.Hero.Skill[1] = level
+		m.WornItems[1] = sim.PlainItem(eqShieldCode)
+		m.WornItems[1].Effects = []sim.ItemEffect{{Kind: 33, Operand: 10}}
+		if shown, _, _ := mapload.PartySpawnWithTable(m, table); shown.Skill[1] != level+10 {
+			t.Fatalf("shown skill %d, want %d + 10", shown.Skill[1], level)
+		}
+		return m
+	}
+	worn := withBonus(95)
+	raise := mod.Adjustment{Skills: [5]mod.AdjustValue{{On: true, Add: true, N: 10}}}
+	if _, err := adjustMember(&worn, raise, table); err != nil || worn.Hero.Skill[1] != 100 {
+		t.Fatalf("increase with worn bonus: trained %d, want 100, %v", worn.Hero.Skill[1], err)
+	}
+	worn = withBonus(40)
+	minimum := mod.Adjustment{Skills: [5]mod.AdjustValue{{On: true, AtLeast: true, N: 45}}}
+	if _, err := adjustMember(&worn, minimum, table); err != nil || worn.Hero.Skill[1] != 45 {
+		t.Fatalf("minimum with worn bonus: trained %d, want 45, %v", worn.Hero.Skill[1], err)
+	}
+	worn = withBonus(95)
+	a := mod.Adjustment{Experience: [5]mod.AdjustValue{{On: true, Add: true, N: 5000}}}
+	r := mapload.TableRules(table)
+	wantXP := r.SkillXP(95) + 5000
+	wantLevel := sim.HeldSkillLevel(tableDialect(table), r, wantXP)
+	if _, err := adjustMember(&worn, a, table); err != nil || worn.Carry == nil || worn.Carry.SkillXP[1] != wantXP || worn.Hero.Skill[1] != wantLevel {
+		t.Fatalf("experience with worn bonus: trained %d, want %d, carry %+v, %v", worn.Hero.Skill[1], wantLevel, worn.Carry, err)
+	}
+	full := a
+	full.Experience[0].N = 2147483647
+	lower, upper := r.SkillXP(99), r.SkillXP(100)
+	if _, err := adjustMember(&worn, full, table); err != nil || worn.Carry == nil ||
+		worn.Carry.SkillXP[1] <= lower || worn.Carry.SkillXP[1] > upper || worn.Hero.Skill[1] != 100 {
+		t.Fatalf("limit with worn bonus: trained %d, want 100, carry %+v, want %d < XP <= %d, %v", worn.Hero.Skill[1], worn.Carry, lower, upper, err)
+	}
+	second := base.GameROM2.Edition()
+	table.Edition = &second
+	var p mapload.PartyMember
+	townPotionMember(&p, table)
+	p.Hero.Skill[1] = 1
+	p.Carry = &mapload.Carry{}
+	p.Carry.SkillXP[1] = 107
+	xp := p.Carry.SkillXP[1] + 5000
+	if _, err := adjustMember(&p, a, table); err != nil || p.Carry == nil || p.Carry.SkillXP[1] != xp ||
+		p.Hero.Skill[1] != sim.HeldSkillLevel(tableDialect(table), mapload.TableRules(table), xp) {
+		t.Fatalf("second profile: %+v, %v", p, err)
+	}
+	for _, unit := range []bool{false, true} {
+		hire := mapload.PartyMember{Temporary: true, CampaignHire: 1, CampaignUnit: unit, Class: 3, Hero: data.NewCampaignHero(1)}
+		before := hire
+		if _, err := adjustMember(&hire, a, table); err != nil || !reflect.DeepEqual(hire, before) {
+			t.Fatalf("hire (unit %t): %+v, %v", unit, hire, err)
+		}
+	}
+}
 
 func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 	for _, tc := range []struct {
@@ -35,7 +202,7 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 			for _, adjusted := range []bool{false, true} {
 				rows := campaignFlowRow(10, "guest = 22\nchapter = 30")
 				if adjusted {
-					rows += campaignFlowRow(20, `adjust = [{ character = "npc22", body = "+7", blade = 33, pack = ["Uncommon Dress"] }]`)
+					rows += campaignFlowRow(20, `adjust = [{ character = "npc22", body = "+7", blade = 33, water_experience = "+5000", pack = ["Uncommon Dress"] }]`)
 				}
 				d := campaignFlowRows(t, rows)
 				front := func() *FrontEnd {
@@ -71,6 +238,7 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 					body += 7
 					blade = 33
 					xp[data.SkillBlade] = mapload.TableRules(f.Table).SkillXP(blade)
+					xp[data.SkillAxe] += 5000
 					count++
 				}
 				openMissionFlow(t, f, 20)
@@ -416,6 +584,38 @@ func TestAdjustChangesAWaitingRecordOffTheMapOnce(t *testing.T) {
 		!slices.ContainsFunc(mapload.MemberCarriedItems(back, f.Table), func(i sim.ItemInstance) bool { return i.Code == dress.Code }) {
 		t.Fatalf("the hero the stash's save brought back (source state %t): body %d, axe %d, want %d+4, 20, a worn staff and a dress in the pack",
 			mapload.HasSourceActor(back), back.Hero.Body, back.Hero.Skill[data.SkillAxe], hero.Hero.Body)
+	}
+	gift := mod.Adjustment{Experience: [5]mod.AdjustValue{1: {On: true, Add: true, N: 5000}}}
+	wantXP := back.Carry.SkillXP[data.SkillAxe] + 5000
+	if _, err := adjustMember(&back, gift, f.Table); err != nil {
+		t.Fatal(err)
+	}
+	trained, source := mapload.SourceSkills(back)
+	if !source || back.Carry.SkillXP[data.SkillAxe] != wantXP || back.Carry.LiveLoad.Inventory.Source.SkillXP[data.SkillAxe] != uint32(wantXP) ||
+		trained[data.SkillAxe] != sim.HeldSkillLevel(tableDialect(f.Table), mapload.TableRules(f.Table), wantXP) {
+		t.Fatalf("source training %v, carry %+v, want axe experience %d", trained, back.Carry, wantXP)
+	}
+	if err := setMemberSkill(&back, data.SkillAxe, 95, f.Table); err != nil {
+		t.Fatal(err)
+	}
+	kind := uint8(34)
+	if back.Carry.LiveLoad.Inventory.Source.Fighter {
+		kind = 28
+	}
+	staff.Effects = []sim.ItemEffect{{Kind: kind, Operand: 10}}
+	worn, _, equipped := mapload.SourceTownEquipment(back, f.Table, -1, 1, staff, false)
+	if !equipped {
+		t.Fatal("could not equip the staff")
+	}
+	raise := mod.Adjustment{Skills: [5]mod.AdjustValue{1: {On: true, Add: true, N: 10}}}
+	for range 2 {
+		before := worn.Hero.Skill[data.SkillAxe]
+		if _, err := adjustMember(&worn, raise, f.Table); err != nil {
+			t.Fatal(err)
+		}
+		if trained, ok := mapload.SourceSkills(worn); !ok || trained[data.SkillAxe] != 100 || worn.Hero.Skill[data.SkillAxe] < before {
+			t.Fatalf("source training %v, want axe 100, shown skill %d, want at least %d", trained, worn.Hero.Skill[data.SkillAxe], before)
+		}
 	}
 	record, ok := f.Town.heroes(nil).lookup(companionKey(22))
 	if !ok {

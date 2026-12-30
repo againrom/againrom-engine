@@ -540,8 +540,7 @@ func (f *FrontEnd) checkGuestParty(m mod.Mission, town int) error {
 // L is the band of mission (L-1)*40.
 const guestLevelMissions = 40
 
-// guestMemberID is the party identity of a guest member: the npc record's
-// own for a record of npc.reg, else the mod character's key.
+// guestMemberID maps an NPC identity or a mod character key to a party ID.
 func guestMemberID(c mod.Character) string {
 	if c.NPC != 0 {
 		return (mapload.Membership{Kind: mapload.CompanionMember, Identity: int(c.NPC)}).ID(0)
@@ -562,7 +561,7 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	t := in.table
 	c, ok := catalogCharacter(t, g.Character)
 	if !ok {
-		return mapload.PartyMember{}, mod.Refuse("editor.mod.why.character", fmt.Errorf("character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", g.Character), g.Character)
+		return mapload.PartyMember{}, mod.Refuse("editor.mod.why.character", fmt.Errorf(missingCharacter, g.Character), g.Character)
 	}
 	cells, worn, pack := rowGear(g.RowGear, t)
 	s, err := guestSpec(t, c, g, cells, town)

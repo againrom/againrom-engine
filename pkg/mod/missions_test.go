@@ -73,10 +73,25 @@ func TestParseMissionsRefusalsNameFileAndLine(t *testing.T) {
 		{"adjust key", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ character = \"npc23\", luck = 5 }]", 1), `data/missions.toml:13: adjust entry 1: unknown key "luck"`},
 		{"adjust value", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, body = 101 }]", 1), `data/missions.toml:13: adjust entry 1: body is 101; set 1 to 100`},
 		{"adjust slot", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, fire = 5, blade = \"+1\" }]", 1), `data/missions.toml:13: adjust entry 1: fire and blade name one skill slot`},
+		{"experience slot", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, water_experience = \"+1\", axe_experience = \"+2\" }]", 1), `data/missions.toml:13: adjust entry 1: water_experience and axe_experience name one skill slot`},
 		{"after itself", strings.Replace(goodMission, "after    = 20", "after    = 25", 1), "data/missions.toml:2: mission 25 cannot play after itself"},
 		{"duplicate key", goodMission + strings.Replace(strings.Replace(goodMission, "25", "26", 1), "20", "21", 1), `data/missions.toml:15: mission key "prologue" is already used at line 2`},
 		{"duplicate number", goodMission + strings.Replace(strings.Replace(goodMission, "prologue", "b", 1), "20", "21", 1), "data/missions.toml:15: mission number 25 is already used at line 2"},
 		{"duplicate after", goodMission + strings.Replace(strings.Replace(goodMission, "prologue", "b", 1), "25", "26", 1), "data/missions.toml:15: a mission already plays after mission 20 at line 2"},
+	}
+	for _, field := range []string{`blade = ">=0"`, `body = ">=101"`, `axe = ">=+1"`, `fire = ">=-1"`} {
+		src := strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, "+field+" }]", 1)
+		_, err := ParseMissions("m", MissionsFile, []byte(src), missionText, "en")
+		if err == nil || !strings.Contains(err.Error(), "data/missions.toml:13:") || !strings.Contains(err.Error(), `">=N"`) {
+			t.Errorf("%s: %v", field, err)
+		}
+	}
+	for _, value := range []string{"1", `"1"`, `"-1"`, `"+0"`, `">=1"`, `"+2147483648"`, `""`} {
+		src := strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, blade_experience = "+value+" }]", 1)
+		_, err := ParseMissions("m", MissionsFile, []byte(src), missionText, "en")
+		if err == nil || !strings.Contains(err.Error(), `data/missions.toml:13: adjust entry 1: blade_experience must be written as "+N" with N from 1 to 2147483647`) {
+			t.Errorf("blade_experience = %s: %v", value, err)
+		}
 	}
 	for _, c := range cases {
 		_, err := ParseMissions("m", MissionsFile, []byte(c.src), missionText, "en")

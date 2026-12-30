@@ -111,19 +111,29 @@ func adjustFor(table *mapload.Table, list []mod.Adjustment, key, hero string) (m
 	return mod.Adjustment{}, false
 }
 
-// adjustCaps are the highest values of a statistic and of a skill: 100, or
-// the field's own maximum where lower.
 func adjustCaps(table *mapload.Table) (stat, skill int32) {
-	return mod.AdjustMost, min(mod.AdjustMost, mapload.TableRules(table).SkillCap())
+	return mod.AdjustMost, mapload.TableRules(table).SkillCap()
 }
 
-// adjustTo is the value v makes of cur, kept within 1..most.
 func adjustTo(v mod.AdjustValue, cur, most int32) int32 {
 	next := int32(v.N)
+	if v.AtLeast {
+		return max(cur, min(next, most))
+	}
 	if v.Add {
-		next = cur + int32(v.N)
+		next += cur
+		if v.N < 0 {
+			most = min(most, mod.AdjustMost)
+		}
 	}
 	return max(1, min(next, most))
+}
+
+func trainedMemberSkill(p *mapload.PartyMember, slot int) int32 {
+	if trained, ok := mapload.SourceSkills(*p); ok {
+		return trained[slot]
+	}
+	return p.Hero.Skill[slot]
 }
 
 // adjustMember changes member p as a says: his statistics, his skills
@@ -139,7 +149,7 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 	cur := [4]int32{p.Hero.Body, p.Hero.Reaction, p.Hero.Mind, p.Hero.Spirit}
 	var set [4]int32
 	for i, v := range a.Stats {
-		if v.On {
+		if v.On && (!v.AtLeast || cur[i] < int32(v.N)) {
 			set[i] = adjustTo(v, cur[i], statMost)
 		}
 	}
@@ -163,8 +173,33 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 		}
 	}
 	for i, v := range a.Skills {
-		if slot := i + 1; v.On && slot < data.SkillSlots {
-			setMemberSkill(p, slot, adjustTo(v, p.Hero.Skill[slot], skillMost), table)
+		if !v.On {
+			continue
+		}
+		slot := i + 1
+		from := p.Hero.Skill[slot]
+		raising := v.AtLeast || v.Add && v.N > 0
+		if raising {
+			from = trainedMemberSkill(p, slot)
+		}
+		delta := adjustTo(v, from, skillMost) - from
+		if raising && delta <= 0 {
+			continue
+		}
+		setMemberSkill(p, slot, p.Hero.Skill[slot]+delta, table)
+	}
+	for i, v := range a.Experience {
+		slot := i + 1
+		if !v.On {
+			continue
+		}
+		_, apply, err := memberExperience(*p, table, int64(v.N), int32(slot), tableFiles(table).scriptCompiler)
+		if err != nil {
+			return nil, err
+		}
+		if apply != nil {
+			apply(p)
+			source = mapload.HasSourceActor(*p)
 		}
 	}
 	cells, worn, pack := rowGear(a.RowGear, table)
@@ -305,7 +340,7 @@ func checkGear(table *mapload.Table, cells, worn map[int]string, pack []string) 
 func checkAdjust(table *mapload.Table, m mod.Mission) error {
 	for _, a := range m.Adjust {
 		if _, ok := catalogCharacter(table, a.Character); !ok && a.Character != mod.PartyHero {
-			return fmt.Errorf("adjust: character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", a.Character)
+			return fmt.Errorf("adjust: "+missingCharacter, a.Character)
 		}
 		cells, worn, pack := rowGear(a.RowGear, table)
 		if err := checkGear(table, cells, worn, pack); err != nil {

@@ -134,13 +134,17 @@ func linkHeroRow(key string, of func(l *mod.AutoLink) *string) fieldRow[mod.Auto
 // takes its mage's word.
 func adjustRows() []fieldRow[mod.Adjustment] {
 	number := func(key, word string) fieldRow[mod.Adjustment] {
+		help := "editor.mod.help.adjustvalue"
+		if strings.HasSuffix(key, mod.AdjustExperienceSuffix) {
+			help = "editor.mod.help.adjustexperience"
+		}
 		return fieldRow[mod.Adjustment]{key: key, show: func(at *recordAt[mod.Adjustment]) shown {
 			v, _ := at.r.Number(key)
-			return at.cell(ui.InspectionField{Label: at.x.word(word), Text: true, TextValue: v.String(), Meaning: at.x.word("editor.mod.help.adjustvalue")})
+			return at.cell(ui.InspectionField{Label: at.x.word(word), Text: true, TextValue: v.String(), Meaning: at.x.word(help)})
 		}, set: func(at *recordAt[mod.Adjustment]) error {
-			n, err := mod.ParseAdjustValue(at.value)
+			n, err := mod.ParseAdjustValue(at.value, key)
 			if err != nil {
-				return fmt.Errorf("%s %v", key, err)
+				return fmt.Errorf("%s %w", key, err)
 			}
 			v, _ := at.r.Number(key)
 			*v = n
@@ -148,12 +152,14 @@ func adjustRows() []fieldRow[mod.Adjustment] {
 		}}
 	}
 	var out []fieldRow[mod.Adjustment]
-	for i, key := range adjustNumberKeys() {
-		if i < len(mod.AdjustStats) {
+	var a mod.Adjustment
+	for _, key := range adjustNumberKeys() {
+		_, other := a.Number(key)
+		if other == "" {
 			out = append(out, number(key, "editor.unit.override."+key))
 			continue
 		}
-		mage := number(mod.AdjustSkills[i-len(mod.AdjustStats)][1], "")
+		mage := number(other, "")
 		mage.show = nil
 		out = append(out, number(key, "editor.unit.override.skill."+key), mage)
 	}

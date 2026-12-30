@@ -53,7 +53,8 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 		{"adjust.0.add", ""},
 		{"adjust.0.character", "npc23"},
 		{"adjust.0.body", "+5"},
-		{"adjust.0.blade", "45"},
+		{"adjust.0.blade", ">=45"},
+		{"adjust.0.fire_experience", "+5000"},
 		{"adjust.0.pack", "Hard Leather Mail"},
 		{"adjust.0.wear", "Iron Short Sword"},
 		{"adjust.0.add", ""},
@@ -69,7 +70,8 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 	}{
 		{"adjust.0.character", "", ""},
 		{"adjust.0.body", "adjust.0.", "+5"},
-		{"adjust.0.blade", "adjust.0.", "45"},
+		{"adjust.0.blade", "adjust.0.", ">=45"},
+		{"adjust.0.blade_experience", "adjust.0.", "+5000"},
 		{"adjust.0.pack", "adjust.0.", "Hard Leather Mail"},
 		{"adjust.0.wear", "adjust.0.", "Iron Short Sword"},
 		{"adjust.0.remove", "adjust.0.", ""},
@@ -89,6 +91,8 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 		{"adjust.0.body", "101"},
 		{"adjust.0.body", "+0"},
 		{"adjust.0.body", "bad"},
+		{"adjust.0.blade_experience", "5000"},
+		{"adjust.0.fire_experience", "-5"},
 		{"adjust.0.luck", "5"},
 	} {
 		if _, err := s.SetWorkspaceField("package", bad[0], bad[1]); err == nil {
@@ -101,10 +105,11 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 	}
 	wantAdjust := []mod.Adjustment{
 		{
-			Character: "npc23",
-			Stats:     [4]mod.AdjustValue{{On: true, Add: true, N: 5}},
-			Skills:    [5]mod.AdjustValue{{On: true, N: 45}},
-			RowGear:   mod.RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}},
+			Character:  "npc23",
+			Stats:      [4]mod.AdjustValue{{On: true, Add: true, N: 5}},
+			Skills:     [5]mod.AdjustValue{{On: true, AtLeast: true, N: 45}},
+			Experience: [5]mod.AdjustValue{{On: true, Add: true, N: 5000}},
+			RowGear:    mod.RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}},
 		},
 		{
 			Character: mod.PartyHero,

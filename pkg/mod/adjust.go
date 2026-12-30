@@ -19,9 +19,10 @@ import (
 // entry into its register. Mod is the mod whose row the game reads it from;
 // a file does not write it.
 type Adjustment struct {
-	Character string
-	Stats     [4]AdjustValue `json:",omitempty"`
-	Skills    [5]AdjustValue `json:",omitempty"`
+	Character  string
+	Stats      [4]AdjustValue `json:",omitempty"`
+	Skills     [5]AdjustValue `json:",omitempty"`
+	Experience [5]AdjustValue `json:",omitzero"`
 	RowGear
 	Documents []string `json:",omitempty"`
 	Mod       string   `json:"-"`
@@ -46,11 +47,10 @@ func DocumentGift(s string) (register, entry int32, ok bool) {
 	return int32(r), int32(e), true
 }
 
-// AdjustValue is one number an adjustment changes when On: N is the value
-// it sets, or with Add the amount it adds, negative to subtract.
+// AdjustValue sets N, adds N with Add or sets a minimum with AtLeast.
 type AdjustValue struct {
-	On, Add bool `json:",omitempty"`
-	N       int  `json:",omitempty"`
+	On, Add, AtLeast bool `json:",omitempty"`
+	N                int  `json:",omitempty"`
 }
 
 // AdjustStats are the keys of the four statistics, in the hero's order.
@@ -61,7 +61,8 @@ var AdjustStats = rules.StatWords
 var AdjustSkills = rules.SkillWords
 
 const (
-	// AdjustMost is the highest value a statistic or a skill is set to.
+	AdjustExperienceSuffix = "_experience"
+	// AdjustMost bounds the written statistic or skill number.
 	AdjustMost = 100
 	// maxAdjustItems bounds the items one adjustment puts in the pack, and
 	// those it wears.
@@ -125,12 +126,15 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					words := slices.Clone(AdjustStats[:])
 					for _, w := range AdjustSkills {
 						words = append(words, w[:]...)
+						for _, key := range w {
+							words = append(words, key+AdjustExperienceSuffix)
+						}
 					}
 					err = bad("adj.adjustentryunknownkey", "adjust entry %d: unknown key %q (character, hero, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
 				case has[other]:
 					err = bad("adj.adjustentryandname", "adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
 				default:
-					if *at, err = adjustNumber(f.val); err != nil {
+					if *at, err = adjustNumber(f.key, f.val); err != nil {
 						err = badIn(file, p.line, "adj.adjustentry2", err, "adjust entry %d: %s %v", i+1, f.key)
 					}
 				}
@@ -156,60 +160,78 @@ func (a *Adjustment) Number(key string) (*AdjustValue, string) {
 	if i := slices.Index(AdjustStats[:], key); i >= 0 {
 		return &a.Stats[i], ""
 	}
+	key, experience := strings.CutSuffix(key, AdjustExperienceSuffix)
 	for i, w := range AdjustSkills {
 		if k := slices.Index(w[:], key); k >= 0 {
+			if experience {
+				return &a.Experience[i], w[1-k] + AdjustExperienceSuffix
+			}
 			return &a.Skills[i], w[1-k]
 		}
 	}
 	return nil, ""
 }
 
-// String is v as a page shows it: "" when off, the value it sets, or the
-// amount it adds with its sign.
+// String is the text of the editor field.
 func (v AdjustValue) String() string {
 	switch {
 	case !v.On:
 		return ""
+	case v.AtLeast:
+		return ">=" + strconv.Itoa(v.N)
 	case v.Add:
 		return fmt.Sprintf("%+d", v.N)
 	}
 	return strconv.Itoa(v.N)
 }
 
-// ParseAdjustValue reads a number as a page shows it (String): "" is off,
-// "+N" or "-N" adds, an integer sets, as the mission file's reader reads it.
-func ParseAdjustValue(s string) (AdjustValue, error) {
+// ParseAdjustValue reads the editor field. Empty turns it off.
+func ParseAdjustValue(s, key string) (AdjustValue, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return AdjustValue{}, nil
 	}
-	if s[0] == '+' || s[0] == '-' {
-		return adjustNumber(tomlValue{kind: tomlString, str: s})
+	if strings.HasSuffix(key, AdjustExperienceSuffix) || s[0] == '+' || s[0] == '-' || strings.HasPrefix(s, ">=") {
+		return adjustNumber(key, tomlValue{kind: tomlString, str: s})
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		return AdjustValue{}, Refuse("editor.mod.why.adj.value", fmt.Errorf("is %q; set 1 to %d, or write \"+N\" or \"-N\"", s, AdjustMost), fmt.Sprintf("%q", s), AdjustMost)
+		return AdjustValue{}, badAdjustValue(fmt.Sprintf("%q", s))
 	}
-	return adjustNumber(tomlValue{kind: tomlInt, num: n})
+	return adjustNumber(key, tomlValue{kind: tomlInt, num: n})
 }
 
-// adjustNumber reads a number's value: an integer 1 to AdjustMost sets it,
-// a string "+N" or "-N" with N 1 to AdjustMost adds or subtracts N.
-func adjustNumber(v tomlValue) (AdjustValue, error) {
+func badAdjustValue(value any) error {
+	return Refuse("editor.mod.why.adj.value", fmt.Errorf("is %v; set 1 to %d or write \"+N\", \"-N\" or \">=N\"", value, AdjustMost), value, AdjustMost)
+}
+
+func adjustNumber(key string, v tomlValue) (AdjustValue, error) {
+	if strings.HasSuffix(key, AdjustExperienceSuffix) {
+		n, err := strconv.ParseInt(v.str, 10, 32)
+		if v.kind != tomlString || err != nil || n <= 0 || !strings.HasPrefix(v.str, "+") {
+			return AdjustValue{}, Refuse("editor.mod.why.adj.experience", fmt.Errorf("must be written as \"+N\" with N from 1 to 2147483647"))
+		}
+		return AdjustValue{On: true, Add: true, N: int(n)}, nil
+	}
 	switch v.kind {
 	case tomlInt:
 		if v.num < 1 || v.num > AdjustMost {
-			return AdjustValue{}, Refuse("editor.mod.why.adj.value", fmt.Errorf("is %d; set 1 to %d, or write \"+N\" or \"-N\"", v.num, AdjustMost), v.num, AdjustMost)
+			return AdjustValue{}, badAdjustValue(v.num)
 		}
 		return AdjustValue{On: true, N: int(v.num)}, nil
 	case tomlString:
+		if s, ok := strings.CutPrefix(v.str, ">="); ok {
+			if n, err := strconv.ParseUint(s, 10, 32); err == nil && n >= 1 && n <= AdjustMost {
+				return AdjustValue{On: true, AtLeast: true, N: int(n)}, nil
+			}
+		}
 		n, err := strconv.Atoi(v.str)
 		if err == nil && (v.str[0] == '+' || v.str[0] == '-') && n != 0 && n >= -AdjustMost && n <= AdjustMost {
 			return AdjustValue{On: true, Add: true, N: n}, nil
 		}
-		return AdjustValue{}, Refuse("editor.mod.why.adj.sign", fmt.Errorf("is %q; write \"+N\" or \"-N\" with N 1 to %d", v.str, AdjustMost), v.str, AdjustMost)
+		return AdjustValue{}, Refuse("editor.mod.why.adj.sign", fmt.Errorf("is %q; write \"+N\", \"-N\" or \">=N\" with N from 1 to %d", v.str, AdjustMost), v.str, AdjustMost)
 	}
-	return AdjustValue{}, Refuse("editor.mod.why.adj.type", fmt.Errorf("must be an integer or a \"+N\" or \"-N\" string, not %s", v.kind), v.kind)
+	return AdjustValue{}, Refuse("editor.mod.why.adj.type", fmt.Errorf("must be an integer or a string \"+N\", \"-N\" or \">=N\" instead of %s", v.kind), v.kind)
 }
 
 // adjustItems reads a list of item names.
@@ -239,7 +261,7 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 		number := func(key string, v AdjustValue) {
 			switch {
 			case !v.On:
-			case v.Add:
+			case v.Add || v.AtLeast:
 				fields = append(fields, key+" = "+quoteText(v.String()))
 			default:
 				fields = append(fields, key+" = "+v.String())
@@ -250,6 +272,9 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 		}
 		for i, v := range a.Skills {
 			number(AdjustSkills[i][0], v)
+		}
+		for i, v := range a.Experience {
+			number(AdjustSkills[i][0]+AdjustExperienceSuffix, v)
 		}
 		gear, err := a.RowGear.fields("adjust", str)
 		if err != nil {
