@@ -45,13 +45,11 @@ func popupEntities() []MapEntity {
 	}
 }
 
-// The three seams, recorded rather than answered. A case asserts on the LISTS:
-// "nothing reached the seam" and "the control reached it" are the same
-// assertion read twice, which is what makes the gate's absence visible.
 type popupSeams struct {
 	orders  []popupMove
 	attacks []popupStrike
 	blows   []popupBlow
+	marches int
 }
 
 type popupMove struct {
@@ -75,11 +73,9 @@ func (s *popupSeams) affect(entity uint32, kill bool) {
 }
 
 func (s *popupSeams) empty() bool {
-	return len(s.orders) == 0 && len(s.attacks) == 0 && len(s.blows) == 0
+	return len(s.orders) == 0 && len(s.attacks) == 0 && len(s.blows) == 0 && s.marches == 0
 }
 
-// popupFix is 0073's map-screen fixture with the three seams wired and a
-// snapshot of entities under it.
 type popupFix struct {
 	t *testing.T
 	a *App
@@ -124,7 +120,8 @@ func newPopupFix(t *testing.T, o haltOpts) *popupFix {
 				(*ran)()
 			}
 		}
-		return v, tick, s.order, cadence, s.affect, w.advance, s.attack, nil, nil, nil, nil
+		march := func(uint32, bool, int, int) { s.marches++ }
+		return v, tick, s.order, cadence, s.affect, w.advance, s.attack, nil, nil, march, nil
 	}
 
 	a := newTestApp(t, appRows(3), load)
@@ -288,8 +285,7 @@ func TestAPopupTakesEveryMapInput(t *testing.T) {
 				"held when it opened", got, popupAID)
 		}
 		if !f.s.empty() {
-			t.Errorf("a popup let something reach the world: orders %v, attacks %v, blows %v",
-				f.s.orders, f.s.attacks, f.s.blows)
+			t.Errorf("orders %v, attacks %v, blows %v, marches %d under popup", f.s.orders, f.s.attacks, f.s.blows, f.s.marches)
 		}
 		if f.v.AttackArmed() {
 			t.Error("the arming key reached the map through an open popup")

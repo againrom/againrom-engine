@@ -204,11 +204,8 @@ func TestTheArmsAreExclusive(t *testing.T) {
 		v.sel = selection{atLoID}
 		vocKey(a, v, func(in *appInput) { in.March = true })
 
-		// The modifier goes down and stays down — the level writer, which
-		// re-raises the attack mode on every frame it is held.
 		x, y := cellPoint(v, atFoeCol, atFoeRow)
-		in := atFrame(x, y)
-		in.AttackHeld = true
+		in := afHeld(x, y)
 		in.PrimaryPressed, in.PrimaryReleased = true, true
 		a.step(in, atAt)
 

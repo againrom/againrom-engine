@@ -24,6 +24,7 @@ func TestAttackCursorAddsNoTargetStrokeToMissionFrame(t *testing.T) {
 				fog[i] = FogVisible
 			}
 			v.SetFog(fog, cols, rows)
+			v.sel = selection{atLoID}
 			x, y := ptHover(a, v, atFoeCol, atFoeRow)
 			if _, id, hit := v.hoverMask(x, y); !hit || id != atFoeID {
 				t.Fatalf("visible enemy hover = %d/%v", id, hit)
@@ -41,7 +42,9 @@ func TestAttackCursorAddsNoTargetStrokeToMissionFrame(t *testing.T) {
 				return rects
 			}
 			want := unknowns()
-			a.step(afHeld(x, y), atAt)
+			in := atFrame(x, y)
+			in.Attack = true
+			a.step(in, atAt)
 			if _, _, shown := v.attackPointerPresent(); !shown {
 				t.Fatal("attack cursor is absent")
 			}

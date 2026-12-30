@@ -1489,7 +1489,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	g.held = v.held
 	// On the edge the click sends nothing and puts the armed order out
 	// (R2-ENGINE-1190); a spell chosen in the open book stays.
-	if g.tap && onEdge && v.missionMode() != modeNone {
+	if g.tap && onEdge && (v.ctrlLatch || v.missionMode() != modeNone) {
 		if v.castOnce && v.spellArmed {
 			v.endCastOnce()
 		}
@@ -1697,46 +1697,14 @@ func (v *Viewer) armCommand(command uint8) {
 // reader asks — the readout's row and the gesture alike.
 func (v *Viewer) aimedOrder() uint8 { return v.aimed }
 
-// setAttackHeld adopts this tick's modifier level.
-//
-// IT ASSIGNS RATHER THAN LATCHES, which is the whole of "it is a level": a tick
-// with the modifier up lowers the mode with no press and no second key, and the
-// next tick with it down raises it again. Nothing is remembered between ticks
-// except by the modifier still being held.
-//
-// It is UNGATED — no selection, no owner, no class — because the surface it
-// reconstructs consults none of them. The gate lives on armAttack, which is the
-// other surface, and this function deliberately does not call it.
-//
-// It is unexported for armAttack's own reason: cmd/mapview is another package
-// and cannot reach it, so the standalone viewer gaining no attack mode is Go's
-// export rule rather than a rule someone keeps.
-func (v *Viewer) setAttackHeld(held bool) { v.attackHeld = held }
-
-// clearAttackMode lowers BOTH writers at once.
-//
-// It exists because the two events that take the mode away — the window losing
-// focus and a popup standing over the map — take it away whole, and a caller
-// that lowered one of the two would leave a mode up that the player has no way
-// to see the reason for. One function, two assignments, and no caller has to
-// know there are two fields.
 func (v *Viewer) clearAttackMode() {
-	ruled := v.armed
-	v.armed, v.attackHeld = false, false
-	if ruled {
+	if v.armed {
+		v.armed = false
 		v.resumeBookCast()
 	}
 }
 
-// attackMode is whether an attack is armed, by EITHER surface, and it is the
-// one question every reader asks.
-//
-// Two writers and one predicate is what keeps the press, the pointer, the marker
-// and the readout from being able to disagree about which mode is up. The
-// difference between the surfaces is entirely in how each field comes to be set
-// — a gated toggle spent by a press, and an ungated level held by a key — and
-// nothing downstream of this line can tell which one raised it.
-func (v *Viewer) attackMode() bool { return v.armed || v.attackHeld }
+func (v *Viewer) attackMode() bool { return v.armed }
 
 // SetLocalOwner adopts which roster slot the local participant holds: the other
 // half of the arming gate's comparison. Zero is none established, and the gate
@@ -1750,14 +1718,7 @@ func (v *Viewer) SetSharedSight(fn func(owner uint32) bool) { v.sightShared = fn
 // LocalOwner is the slot last pushed.
 func (v *Viewer) LocalOwner() uint32 { return v.localOwner }
 
-// AttackArmed reports whether an attack is armed, mirroring EntityMarkers'
-// shape and reason: the state is observable without opening a window, and a
-// front-end that silently armed nothing is otherwise indistinguishable from one
-// that armed.
-//
-// It answers the PREDICATE and not the key's field, so an observer outside
-// this package sees the one mode the press, the pointer and the marker all
-// read, and cannot come to believe there are two.
+// AttackArmed reports whether the attack key or panel armed an attack.
 func (v *Viewer) AttackArmed() bool { return v.attackMode() }
 
 func (v *Viewer) continueMinimap(in appInput) ([]order, bool) {

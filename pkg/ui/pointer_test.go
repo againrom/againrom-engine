@@ -37,7 +37,8 @@ func TestThePointerIsDrawnExactlyWhileTheModeIsUp(t *testing.T) {
 		pic := ptPic()
 		v.SetAttackPointer(pic)
 		x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
-		a.step(afHeld(x, y), atAt)
+		v.sel = selection{atLoID}
+		atArm(a, v)
 
 		got, at, ok := v.attackPointerPresent()
 		if !ok {
@@ -54,8 +55,8 @@ func TestThePointerIsDrawnExactlyWhileTheModeIsUp(t *testing.T) {
 
 	t.Run("mode up with no picture is the authored mark", func(t *testing.T) {
 		a, v, _ := atOnMap(t)
-		x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
-		a.step(afHeld(x, y), atAt)
+		v.sel = selection{atLoID}
+		atArm(a, v)
 
 		got, _, ok := v.attackPointerPresent()
 		if !ok {
@@ -70,15 +71,12 @@ func TestThePointerIsDrawnExactlyWhileTheModeIsUp(t *testing.T) {
 		_, v, _ := atOnMap(t)
 		v.SetAttackPointer(ptPic())
 		v.hasCursor = false
-		v.attackHeld = true
+		v.armed = true
 		if _, _, ok := v.attackPointerPresent(); ok {
 			t.Error("a pointer is drawn at a cursor nobody has moved")
 		}
 	})
 
-	// The developer viewer has no route to the mode at all: both writers are
-	// unexported and its own Update never reaches either. This asserts the frame
-	// that follows from that.
 	t.Run("the standalone developer viewer draws no attack pointer", func(t *testing.T) {
 		v := newViewer(t, grid(60, 60))
 		v.SetEntities(atEntities())
@@ -93,7 +91,7 @@ func TestThePointerIsDrawnExactlyWhileTheModeIsUp(t *testing.T) {
 // story's own change creates, closed by one bool driving both.
 func TestTheSystemPointerIsHiddenExactlyWhenOursIsDrawn(t *testing.T) {
 	a, v, _ := atOnMap(t)
-	x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
+	ptHover(a, v, atEmptyCol, atEmptyRow)
 
 	// Down: nothing wanted, nothing to tell the engine.
 	_, _, shown := v.attackPointerPresent()
@@ -106,7 +104,8 @@ func TestTheSystemPointerIsHiddenExactlyWhenOursIsDrawn(t *testing.T) {
 
 	// Up: the wanted state follows the pointer's own bool, and the engine is
 	// told exactly once.
-	a.step(afHeld(x, y), atAt)
+	v.sel = selection{atLoID}
+	atArm(a, v)
 	_, _, shown = v.attackPointerPresent()
 	if !shown {
 		t.Fatal("premise: no pointer with the mode up")
@@ -122,10 +121,10 @@ func TestTheSystemPointerIsHiddenExactlyWhenOursIsDrawn(t *testing.T) {
 	}
 
 	// Down again: told once more, the other way.
-	a.step(atFrame(x, y), atAt)
+	atRightClick(a, v, atEmptyCol, atEmptyRow)
 	_, _, shown = v.attackPointerPresent()
 	if shown {
-		t.Fatal("premise: a pointer survives the modifier's release")
+		t.Fatal("premise: a pointer survives cancellation")
 	}
 	if !v.pointerModeChange(shown) {
 		t.Fatal("the engine was not told to show the system pointer again")
@@ -148,6 +147,8 @@ func TestAttackTargetHitNamesTheUnitAPressWouldName(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, v, _ := atOnMap(t)
+			v.sel = selection{atLoID}
+			atArm(a, v)
 			x, y := cellPoint(v, tc.col, tc.row)
 			a.step(afHeld(x, y), atAt)
 			id, hit := targetAt(v.entities, v.entityPickRect, float64(x), float64(y), false)
@@ -169,6 +170,8 @@ func TestAttackTargetHitNamesTheUnitAPressWouldName(t *testing.T) {
 			{ID: atHiID, Cell: image.Pt(atFoeCol, atFoeRow), Life: LifeAlive, HP: 100, MaxHP: 100},
 			{ID: atLoID, Cell: image.Pt(atFoeCol, atFoeRow), Life: LifeAlive, HP: 100, MaxHP: 100},
 		})
+		v.sel = selection{atHiID}
+		atArm(a, v)
 		x, y := cellPoint(v, atFoeCol, atFoeRow)
 		a.step(afHeld(x, y), atAt)
 		if id, hit := targetAt(v.entities, v.entityPickRect, float64(x), float64(y), false); !hit || id != atLoID {
@@ -190,6 +193,8 @@ func TestAttackTargetPickRectangleStaysUnclippedAtTheWorldViewport(t *testing.T)
 	if x >= v.cam.ViewW {
 		t.Fatal("fixture point lies outside the map surface")
 	}
+	v.sel = selection{atLoID}
+	atArm(a, v)
 	a.step(afHeld(x, y), atAt)
 	if id, hit := targetAt(v.entities, v.entityPickRect, float64(x), float64(y), false); !hit || id != atLoID {
 		t.Fatalf("on-map target hit = %d/%v, want %d", id, hit, atLoID)
@@ -214,7 +219,7 @@ func TestAPopupDrawsNoAttackPointer(t *testing.T) {
 	f.frame(f.at(popupACol, popupARow))
 	f.v.SetAttackPointer(ptPic())
 
-	f.v.attackHeld = true
+	f.v.armed = true
 	if _, _, ok := f.v.attackPointerPresent(); !ok {
 		t.Fatal("premise: no pointer with the mode up and no popup")
 	}

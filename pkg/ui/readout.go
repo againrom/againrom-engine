@@ -608,9 +608,6 @@ func (v *Viewer) ReadoutShown() bool { return !v.readoutHidden }
 // whole function is reachable with no engine: the one engine call lives at the
 // single call site in Draw.
 func (v *Viewer) readoutSubjectOf(frames int) readoutSubject {
-	// The armed row reads the PREDICATE, so the box states the mode whichever
-	// of its two surfaces raised it. A row that answered the key's field alone
-	// would read "not armed" with the modifier held and a sword on screen.
 	s := readoutSubject{Readout: v.readout, Entities: len(v.entities), Frames: frames, Armed: v.attackMode(), Aimed: v.aimedOrder()}
 
 	if v.hasCursor {

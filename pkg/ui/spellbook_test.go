@@ -269,9 +269,8 @@ func TestASelectedSpellNeedsNoSecondArmingKey(t *testing.T) {
 	if v.selectedSpell != book[0].ID {
 		t.Fatalf("setup: selectedSpell = %d after selecting entry 0, want %d", v.selectedSpell, book[0].ID)
 	}
-	if v.armed || v.attackHeld {
-		t.Fatalf("setup: selecting a spell raised the attack arm itself (armed=%v held=%v) — this case must run with both DOWN",
-			v.armed, v.attackHeld)
+	if v.AttackArmed() {
+		t.Fatal("selecting a spell armed an attack")
 	}
 
 	ords, ok2 := tapAt(v, vx, vy)

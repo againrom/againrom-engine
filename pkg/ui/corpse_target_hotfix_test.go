@@ -79,8 +79,7 @@ func TestFinishableBodyGetsAttackHoverAndTargetHit(t *testing.T) {
 
 	ents[1].HP, ents[1].Untargetable = -10, true
 	v.SetEntities(ents)
-	// Lower the held attack mode before asking the ordinary-hover cascade; an
-	// armed mode deliberately names its own cursor regardless of the hover.
+	// Release Ctrl before checking the ordinary hover.
 	a.step(atFrame(x, y), atAt)
 	if name, ok := v.missionHoverCursor(); !ok || name != "move" {
 		t.Fatalf("HP -10 corpse hover = %q/%v, want move", name, ok)

@@ -270,7 +270,14 @@ func TestAttackTargetHitAndHoverKeepTheirFogGates(t *testing.T) {
 	plane[atLoRow*cols+atLoCol] = FogVisible
 	v.SetFog(plane, cols, rows)
 	v.SetLocalOwner(fiOwner)
+	v.entities[0].Owner = fiOwner
+	v.sel = selection{atLoID}
 	x, y := ptHover(a, v, atFoeCol, atFoeRow)
+	a.step(afHeld(x, y), atAt)
+	if got := v.gestureCursorAt(x, y); got != "swarm" {
+		t.Fatalf("Ctrl in fog = %q, want swarm", got)
+	}
+	atArm(a, v)
 	a.step(afHeld(x, y), atAt)
 	if id, hit := targetAt(v.entities, v.entityPickRect, float64(x), float64(y), false); !hit || id != atFoeID {
 		t.Fatalf("raw target hit in fog = %d/%v, want %d", id, hit, atFoeID)
@@ -279,7 +286,7 @@ func TestAttackTargetHitAndHoverKeepTheirFogGates(t *testing.T) {
 		t.Fatalf("fogged hover names %d", id)
 	}
 	if name := v.gestureCursorAt(x, y); name != "attack" {
-		t.Fatalf("held attack cursor in fog = %q", name)
+		t.Fatalf("armed attack cursor in fog = %q", name)
 	}
 	bx, by := ptHover(a, v, atLoCol, atLoRow)
 	if _, id, hit := v.hoverMask(bx, by); !hit || id != atLoID {

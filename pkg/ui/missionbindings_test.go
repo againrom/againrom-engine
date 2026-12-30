@@ -102,7 +102,7 @@ func TestMissionPickupReplyObeysTheExistingInputGates(t *testing.T) {
 			in.missionKeyNamed(a.missionKeys, "p")
 			switch gate {
 			case "control":
-				in.Viewer.Ctrl, in.AttackHeld = true, true
+				in.Viewer.Ctrl = true
 			case "menu":
 				v.menuUp = true
 			case "no grab":

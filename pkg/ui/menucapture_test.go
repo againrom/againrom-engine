@@ -156,17 +156,17 @@ func menuMapSpot(t *testing.T, f *popupFix) image.Point {
 }
 
 // menuMapMoment is what a gesture on the map could change: the selection, the
-// three seams into the world, the armed attack and the camera.
+// orders, the armed attack and the camera.
 type menuMapMoment struct {
-	marked                 string
-	orders, attacks, blows int
-	armed                  bool
-	camera                 [3]float64
+	marked                          string
+	orders, attacks, blows, marches int
+	armed                           bool
+	camera                          [3]float64
 }
 
 func readMenuMapMoment(f *popupFix) menuMapMoment {
 	c := f.v.Camera()
-	return menuMapMoment{fmt.Sprint(f.v.marked()), len(f.s.orders), len(f.s.attacks), len(f.s.blows), f.v.AttackArmed(), [3]float64{c.X, c.Y, c.Zoom}}
+	return menuMapMoment{fmt.Sprint(f.v.marked()), len(f.s.orders), len(f.s.attacks), len(f.s.blows), f.s.marches, f.v.AttackArmed(), [3]float64{c.X, c.Y, c.Zoom}}
 }
 
 // TestAClickOutsideTheEscMenuReachesNoOrderOnTheMap runs each map gesture from a
@@ -200,6 +200,11 @@ func TestAClickOutsideTheEscMenuReachesNoOrderOnTheMap(t *testing.T) {
 			f.frame(release)
 		}},
 		{"tap on ground", func(f *popupFix, spot image.Point) { tap(f, spot.Add(image.Pt(1, 0))) }},
+		{"Ctrl on ground", func(f *popupFix, spot image.Point) {
+			in := f.at(spot.X+1, spot.Y)
+			in.Viewer.Ctrl, in.PrimaryPressed, in.PrimaryReleased = true, true, true
+			f.frame(in)
+		}},
 		{"secondary click", func(f *popupFix, spot image.Point) {
 			in := f.at(spot.X+1, spot.Y)
 			in.SecondaryPressed, in.SecondaryReleased = true, true

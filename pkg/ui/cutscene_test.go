@@ -235,9 +235,9 @@ func TestCutsceneDrainsHeldKeyboardAndMouseBeforeMapInput(t *testing.T) {
 	a.PlayCutscene("fixture")
 	a.step(appInput{AnyKey: true, AnyHeld: true}, time.Now())
 	for n := 0; n < 3; n++ {
-		a.step(appInput{AnyHeld: true, AttackHeld: true, Viewer: Input{PrimaryDown: true, PanRight: true}}, time.Now())
+		a.step(appInput{AnyHeld: true, Viewer: Input{Ctrl: true, PrimaryDown: true, PanRight: true}}, time.Now())
 	}
-	if ticks != 0 || !a.cutsceneDrain {
+	if ticks != 0 || !a.cutsceneDrain || a.flow.viewer.ctrlLatch {
 		t.Fatal("held skip gesture reached the map")
 	}
 	a.step(appInput{PrimaryReleased: true}, time.Now())

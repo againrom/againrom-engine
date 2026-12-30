@@ -534,7 +534,7 @@ func (in *appInput) missionKeyNamed(p missionKeyAction, name string) bool {
 		return false
 	}
 	if ctrl != in.Viewer.Ctrl || shift != in.Viewer.Shift {
-		in.AttackHeld, in.ShiftHeld = ctrl, shift
+		in.ShiftHeld = shift
 	}
 	in.Viewer.Ctrl, in.Viewer.Shift = ctrl, shift
 	in.readMissionKeys(p, key, in.Viewer.Ctrl)

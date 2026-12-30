@@ -140,11 +140,10 @@ item.
 `Viewer.drawPointer` and `flow.pointerWanted` read. It returns `false` while attack mode is shown
 (`attackShown`), while a drag is active (`dragActive`), while the cursor position has never been
 observed (`!hasCursor`), or while `v.cursorAttackFromMode` is set — reachable for one tick after
-attack mode is lowered, since `advanceCursorManager` runs before that tick's own input is
-processed and therefore names the cursor from the PREVIOUS tick's `attackHeld`
-(`TestLeavingAttackModeLowersTheMapsOwnCursor`, `pkg/ui/cursorlifecycle_test.go`, already covers
-this one-tick lag; `mapCursorPresent`'s own guard is what keeps `pointerWanted` correct during
-it). `cursorAttackFromMode` replaces an earlier guard that refused to draw whenever the manager's
+attack mode is lowered. The manager reads the armed attack before the click cancels
+or spends it. TestLeavingAttackModeLowersTheMapsOwnCursor covers this one-tick lag.
+Ctrl changes the ordinary hover cursor on the same tick.
+`cursorAttackFromMode` replaces an earlier guard that refused to draw whenever the manager's
 current NAME was `"attack"`, on the theory that only `attackShown` could have put it there. The
 theory was false: `hoverHostilityCursor` (B3) legitimately names `"attack"` on an unmodified
 hostile hover, through this same function's default branch, and the name-based guard refused that

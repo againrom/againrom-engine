@@ -207,7 +207,7 @@ type appInput struct {
 	// reaching the flip, 1 of 161 (ANIM-NUM-020, AI-KEYMOD-059, MENU-057).
 	//
 	// IT SHARES ITS LETTER WITH Load: bare L is the menu's, Ctrl+L this one,
-	// split at the binding by the same Ctrl read AttackHeld below makes.
+	// split at the binding by Viewer.Ctrl.
 	//
 	// It is a press edge and is read on the MAP ARM ALONE, beside the two above
 	// and for their reasons. Its zero value is "not pressed", which is NOT the
@@ -231,25 +231,6 @@ type appInput struct {
 	// Its zero value is "not pressed", so every existing literal that does not
 	// name it means what it always meant.
 	Attack bool
-
-	// AttackHeld is the map screen's attack MODIFIER, and it is the one member
-	// of this snapshot that is a LEVEL rather than a press edge.
-	//
-	// The exception is the point. What is being reconstructed gates its attack
-	// cursor on a global set when a modifier key goes down and cleared when that
-	// same key comes up — a key-held latch, and a latch needs a level. An edge
-	// here would need a toggle behind it, and a toggle is the thing this
-	// replaces.
-	//
-	// IT IS IN THIS SNAPSHOT AND NOT IN Viewer.Input, which is where the other
-	// modifier level lives. Input is read by the standalone developer viewer too,
-	// so a modifier there would give that viewer a mode; here, read on the map
-	// arm alone, "the developer viewer has no attack pointer" is a property of
-	// where the read stands rather than a rule someone keeps.
-	//
-	// Its zero value is "not held", so every existing literal that does not name
-	// it means what it always meant.
-	AttackHeld bool
 
 	// HighlightHeld is the level of the sack highlight key (Z, with neither
 	// group modifier down). It only changes how the map is drawn.
@@ -493,18 +474,6 @@ type appInput struct {
 	// ShiftHeld is the shop screen's quantity modifier (owner, DIV-046,
 	// DIV-047): a move from a shelf, table or pack cell takes one
 	// unit of the stack, and with ShiftHeld the whole stack.
-	//
-	// IT IS A LEVEL LIKE AttackHeld ABOVE AND UNLIKE EVERY PRESS-EDGE KEY IN
-	// THIS SNAPSHOT, for AttackHeld's own reason: the release is what acts, and
-	// this states only whether the physical key is down when it lands.
-	//
-	// It is read on the TOWN ARM'S SHOP BRANCH ALONE. Viewer.Input already
-	// carries its own Shift for the map screen's box-select-or-pan choice
-	// (readInput, viewer.go); this is the same physical key read a second
-	// time, because the map's Input is not reached from the town arm.
-	//
-	// Its zero value is "not held", so every existing literal that does not
-	// name it means what it always meant.
 	ShiftHeld bool
 }
 
@@ -585,15 +554,7 @@ func (in *appInput) readKeys(keys missionKeyAction, pressed, held func(ebiten.Ke
 	in.Load = pressed(ebiten.KeyL) && !ctrl
 	// Tab, the character pane's own mode key — see the PaneMode field.
 	in.PaneMode = pressed(ebiten.KeyTab)
-	// THE MODIFIER, and Ctrl is a BINDING rather than a reading. What is
-	// decoded is the latch and which of three globals gates the attack cursor;
-	// naming that global's virtual key Ctrl is the Windows platform contract,
-	// which the claim carrying it labels as such and says every clause
-	// survives the withdrawal of. So this line is the replaceable part, and it
-	// is the only line that has to change to move the modifier elsewhere.
-	//
-	// EITHER Ctrl or Shift key, the two of each being one modifier.
-	in.AttackHeld, in.ShiftHeld = ctrl, in.Viewer.Shift
+	in.ShiftHeld = in.Viewer.Shift
 	in.repeatOtherKeys()
 	in.readMissionKeyRows(keys, pressed, held, ctrl)
 	in.Enter, in.WindowToggle = splitAltEnter(in.Viewer.Alt, in.Enter)
@@ -1529,33 +1490,12 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		a.shopStars.reset()
 	}
 
-	// FOCUS FIRST, ABOVE EVERYTHING. What is being reconstructed clears all
-	// three of its modifier gates from one routine reached off the window's
-	// focus-loss message, and it is right to: a mode held by a key the window
-	// can no longer see the release of is a mode that never comes down.
-	//
-	// It stands ABOVE the Escape branch and above the screen switch, so "on every
-	// screen and whatever else the tick is doing" is where the statement is
-	// rather than a case list somebody maintains — Escape returns, and a clear
-	// below it would be skipped on the tick it fires.
-	//
-	// It does NOT return: an unfocused tick is otherwise an ordinary tick, and
-	// the engine keeps calling Update while the window is in the background. The
-	// world must go on advancing.
-	//
-	// IT ALSO DROPS THE MODIFIER OUT OF THE SNAPSHOT, and that second line is
-	// not belt and braces — without it the map arm below reads the level again
-	// and raises the mode straight back, one statement later, on the very tick
-	// this one lowered it. What a keyboard reports while the window cannot see
-	// its key-ups is precisely what must not be believed, so the frame is made
-	// to carry no modifier rather than the clear being made to fight it. It is
-	// the notice's own consume of a press, applied to a level.
+	// Focus loss cancels attack and defend even if this frame leaves the map.
 	if v := a.flow.viewer; v != nil {
 		v.playerRetreatBlocked = in.Unfocused
 		v.setSackHighlight(false)
 	}
 	if in.Unfocused {
-		in.AttackHeld = false
 		in.Defend = false
 		if v := a.flow.viewer; v != nil {
 			v.clearAttackMode()
@@ -1770,7 +1710,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// v.command's below, and this call touches neither.
 	stepped := !a.flow.popupOpen()
 	a.stepSpeedKeys(in, in.Pause && !quickBlocked)
-	if stepped && in.Faster != in.Slower && !in.AttackHeld && a.flow.viewer != nil {
+	if stepped && in.Faster != in.Slower && !in.Viewer.Ctrl && a.flow.viewer != nil {
 		a.flow.viewer.postSpeedNotice(a.flow.rung)
 	}
 	if in.SpeedReset && a.flow.resetCadence() && a.flow.viewer != nil {
@@ -1803,23 +1743,12 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		return false
 	}
 	if v := a.flow.viewer; v != nil {
-		// The same method the standalone viewer's Update calls. Routing the
-		// map screen through it is what makes the two entry points' camera
-		// behaviour one thing rather than two that must be kept in step.
-		//
-		// ITS ORDER AGAINST THE ADVANCE ABOVE IS NOW LOAD-BEARING, and until 0077
-		// it was not: this comment said the two were independent because neither
-		// read what the other wrote, and that was true while the step only moved
-		// a camera. A POPUP IS RAISED INSIDE THE ADVANCE — the far side settles
-		// its notices inside the tick loop — so the step's own gate below sees
-		// it on the very frame it is raised on. Reversing these two statements
-		// would leave a selection rectangle latched into the first frame the box
-		// is drawn on, and nothing else in the tree would fail.
-		//
-		// It is also why it stands FIRST among the viewer's statements now,
-		// where the lattice used to: the popup gate below has to be one
-		// statement, and the step must run under it rather than beside it.
-		v.step(in.Viewer, now)
+		// Ignore held modifiers while the map lacks focus.
+		mapInput := in.Viewer
+		if in.Unfocused {
+			mapInput.Ctrl, mapInput.Alt, mapInput.Shift = false, false, false
+		}
+		v.step(mapInput, now)
 
 		if a.flow.popupOpen() {
 			return false
@@ -2191,23 +2120,6 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 			v.castKey()
 		}
 
-		// THE MODIFIER, beside the key and under the same two rules: read before
-		// the gesture, and on this arm alone.
-		//
-		// Before, so that a modifier pressed and a press made in one frame
-		// arm and then spend in that order — the same reading the key's own
-		// position rests on.
-		//
-		// On this arm alone, and BELOW the popup gate above, which is the whole
-		// of "a popup takes it too": the viewer's step has already lowered the
-		// mode by the time that gate returns, and this line is never reached to
-		// raise it again.
-		//
-		// It ASSIGNS the level rather than testing it, so a tick with the
-		// modifier up is what lowers the mode. That is why there is no `if`
-		// here and why there must not be one: a guarded call would make the
-		// latch a one-way raise.
-		v.setAttackHeld(in.AttackHeld)
 		v.setSackHighlight(in.HighlightHeld && !in.Unfocused)
 
 		// THE CHARACTER PANE'S MENU CORNER IS DRAINED HERE, immediately after the

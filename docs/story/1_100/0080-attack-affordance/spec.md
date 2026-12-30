@@ -9,34 +9,21 @@ the pointer never changes, nothing marks what a press would hit, and the only st
 is one row of a diagnostic box that also carries a frame rate and a world digest. The player is
 being asked to know.
 
-What is being reconstructed answers differently, and the answer is the pointer: a click becomes an
-attack **by the cursor it was made under**, and that cursor is produced by a modifier key held down.
-Hold the key, the pointer becomes a sword, and while it is a sword a press is an attack. This story
-builds that, keeps the shipped key beside it, and draws what a press would name.
+A click becomes an attack by the cursor it was made under. The attack key arms a single
+attack. With no armed order, Ctrl changes the cursor according to the selection and target.
 
 It changes nothing about what an attack IS. The order, the seam, the victim rule, the approach and
 the blow are 0075's and 0064's and are untouched here.
 
 ## Functional requirements
 
-- **FR-1 — a HELD MODIFIER raises the attack mode, and it is a latch.**
-  The map screen reads one modifier as a LEVEL, every tick, not as an edge: the mode is up on every
-  tick the modifier is down and down on every tick it is not. There is no toggle in it — releasing
-  the key lowers the mode with no second press, and pressing it again raises the mode again.
-
-  **The modifier surface is UNGATED.** No selection, no ownership, no unit class and no capability is
-  consulted when it raises the mode. It may be raised over an empty selection and over a selection
-  the local participant does not own, and it is then a mode under which a press names orders for
-  whatever the selection holds — which is nothing, in the empty case.
-
-  Which physical key it is, is a BINDING and not a contract: it lives in the one place this
-  front-end's key bindings live, it is Ctrl (either Ctrl key, the two being one modifier), and
-  changing it changes no statement in this document.
+- **FR-1 — Ctrl changes the mission pointer while held.**
+  With owned units selected, Ctrl over ground or a sack shows swarm. Over a hostile unit it
+  shows attack in the first game and swarm in the second. A hostile structure gives select.
+  Other units and structures give attack. The left release uses the same cursor rules.
 
 - **FR-2 — the mode does not survive the window losing focus.**
-  A tick on which the front-end does not hold the window's focus lowers the mode — both the modifier
-  latch and the key toggle of FR-6 — on every screen and whatever else that tick is doing. Regaining
-  focus does not restore it: the modifier must be pressed again, or the key.
+  An unfocused frame clears the map modifiers and cancels an armed attack.
 
 - **FR-3 — while the mode is up, the pointer IS the attack pointer.**
   The map screen draws an attack pointer at the cursor, and the system pointer is hidden underneath
@@ -47,12 +34,8 @@ the blow are 0075's and 0064's and are untouched here.
   strokes, the unit panel and the debug readout — because a pointer that a box can cover is a
   pointer the player loses.
 
-  **The pointer does not change with what is under it.** It is the attack pointer for as long as the
-  mode is up, over a unit and over empty ground alike. *This is a disclosed divergence.* What is
-  being reconstructed swaps to a SECOND cursor over ground holding no unit and issues a different
-  order — a swarm — under it. This build has no swarm order, so a second pointer here would name an
-  order that cannot be issued; the press over empty ground does what 0075 already says it does, a
-  plain move to the cell.
+  An armed attack shows attack over both units and ground. Over empty ground it gives a
+  plain move. Ctrl alone over that ground gives a swarm order with owned units selected.
 
 - **FR-4 — the attack pointer is the GAME'S OWN ART when the front-end was given it, and an
   authored mark when it was not.**
@@ -77,23 +60,13 @@ the blow are 0075's and 0064's and are untouched here.
   cannot come apart. It marks at most one unit, and it marks none when the cursor names none.
   The marker is OURS. Nothing decoded describes one.
 
-- **FR-6 — TWO ARMING SURFACES, AND THEY ARE GATED DIFFERENTLY. This is a ruling, not an accident.**
-  The key of 0075 FR-1 is KEPT, with its ownership gate and its toggle and its one-press spend
-  exactly as they are. The modifier of FR-1 is added beside it, ungated. The mode is up when either
-  says so, and the whole of the rest of this front-end asks only whether the mode is up.
+- **FR-6 — An armed order takes precedence over Ctrl.**
+  A and the Attack button require an owned selection. A click spends the armed order.
+  Ctrl follows the current key level and arms no order.
 
-  The difference is the decode's, not ours: the ownership gate is what the COMMAND PANEL's arming
-  path reads, and the shipped key is this build's stand-in for that path; the MODIFIER path reads no
-  player value anywhere, at the hover or at the click. A build that gated both would be inventing a
-  refusal the original does not make, and a build that gated neither would be dropping one it does.
-
-  The two spend differently for the same reason: the key's mode is spent by the press that consumes
-  it, and the modifier's is not — while the modifier is held, every secondary press is an attack.
-
-- **FR-7 — a popup takes ALL of it.**
-  While a popup stands over the map, the modifier raises nothing, the mode is DOWN, no attack
-  pointer is drawn, no marker is drawn, and the system pointer is visible. A mode that was up when
-  the popup opened is lowered by it and is not restored when it is dismissed.
+- **FR-7 — A popup cancels an armed attack.**
+  The popup takes the gesture. Its first frame keeps the last pointer and the next shows default.
+  The first map frame reads Ctrl, Alt and Shift afresh. The attack stays cancelled.
 
 - **FR-8 — nothing else changes.** The unarmed secondary press, the armed press's two outcomes, the
   selecting tap, the box and its modifier, the two blow keys, the cadence keys, the notice, the unit
@@ -103,15 +76,10 @@ the blow are 0075's and 0064's and are untouched here.
 
 ## Acceptance criteria
 
-- **AC-1** With the modifier down the mode is up; with it up the mode is down; and a tick with the
-  modifier down after one with it up raises it again, with no press anywhere.
-- **AC-2** The modifier raises the mode over an empty selection and over a selection whose primary
-  present unit the local participant does not own — the two cases the key of FR-6 refuses.
-- **AC-3** A secondary press made with the modifier down over a drawn unit yields one attack per
-  selected present unit naming that unit, and the modifier still being down on the next tick leaves
-  the mode up, so a second press yields attacks again.
-- **AC-4** A tick on which the window is not focused leaves the mode down, whether it was raised by
-  the modifier or by the key, and a following focused tick with the modifier up leaves it down.
+- **AC-1** Holding Ctrl over ground with owned units selected shows swarm. Releasing it restores move.
+- **AC-2** Ctrl over ground with no selection or a foreign selection leaves the default pointer.
+- **AC-3** Repeated Ctrl clicks on another owned unit issue an attack per selected unit each time.
+- **AC-4** Losing focus clears the armed attack and the map modifiers.
 - **AC-5** With the mode up and a picture supplied, the frame draws that picture at the cursor and
   nothing else at the cursor; with the mode up and no picture, it draws the authored mark; with the
   mode down it draws neither.
@@ -124,11 +92,11 @@ the blow are 0075's and 0064's and are untouched here.
   rectangles hold the cursor the marked unit is the lower id, and it is the id a press at that point
   would name; a dead unit under the cursor is not marked; with the cursor over no unit, and with the
   mode down, nothing is marked.
-- **AC-9** With a popup open: a tick with the modifier down leaves the mode down; a mode raised
-  before the popup opened is down on the first tick under it and is still down after the popup is
-  dismissed; and no attack pointer and no marker is drawn while it is open.
-- **AC-10** The key of FR-6 arms and spends exactly as it does today, and its ownership gate answers
-  as it does today; the modifier does not spend on a press and the key does.
+- **AC-9** Hold Ctrl over open ground with an owned unit selected. Open a popup with or without
+  an attack armed. The first frame keeps the attack or swarm pointer and the next shows default.
+  Press under the popup and release on the first map frame with Ctrl still held. The pointer
+  shows swarm, the attack stays cancelled and the release gives no order.
+- **AC-10** A arms an attack over an owned selection. A click spends it even with Ctrl held.
 - **AC-11** A front-end whose install has no readable cursor art still opens its mission, reports
   the reason, and shows the authored mark when the mode is up.
 - **AC-12** The developer viewer — the one built with no front-end around it — draws no attack
@@ -138,8 +106,7 @@ the blow are 0075's and 0064's and are untouched here.
 
 - **P-1** `pkg/ui` imports the render tier and no other, and names no simulation type; what crosses
   into it for the pointer is one picture.
-- **P-2** The mode is one predicate with two writers, so no surface can read a mode a different
-  surface raised differently.
+- **P-2** The attack mode and the readout report only an attack armed by the key or panel.
 - **P-3** The world's field set, its byte form and its version are unchanged by this story, and no
   hashed simulation state is reached.
 - **P-4** The full local gate is clean: build, vet, gofmt, the whole test suite, and the three repo
@@ -147,6 +114,5 @@ the blow are 0075's and 0064's and are untouched here.
 
 ## Out of scope
 
-The swarm cursor and its order; the second and third input surfaces; retaliation and anything an
-unordered or a struck unit does; the other two modifier latches and the marquee's own use of Shift;
-the command panel itself; the cursor art's animation; the debug readout's contents.
+Retaliation, autonomous unit behaviour, Shift selection, the command panel, cursor animation
+and the other readout fields.

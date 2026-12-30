@@ -147,14 +147,14 @@ func TestTheSystemPointerIsHiddenExactlyWhenThisBuildDrawsOne(t *testing.T) {
 	}
 	frame("entering the map", false)
 
-	x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
-	a.step(afHeld(x, y), atAt)
+	v.sel = selection{atLoID}
+	atArm(a, v)
 	if _, _, shown := v.attackPointerPresent(); !shown {
 		t.Fatal("setup: the attack pointer is not shown with the mode up")
 	}
 	frame("raising attack mode on the map", true)
 
-	a.step(atFrame(x, y), atAt)
+	atRightClick(a, v, atEmptyCol, atEmptyRow)
 	if _, _, shown := v.attackPointerPresent(); shown {
 		t.Fatal("setup: the attack pointer is still shown with the mode down")
 	}
@@ -177,16 +177,14 @@ func TestLeavingAttackModeLowersTheMapsOwnCursor(t *testing.T) {
 	a, v, _ := atOnMap(t)
 	a.SetCursorRegistry(clRegistry())
 	x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
-	// Two frames: the manager's clock stands above the map arm's own popup
-	// return, and the attack mode is raised below it, so the selection is one
-	// frame behind the mode (advanceCursorManager's own header). Neither edge
-	// is visible — the fallback picture is frame 0 of the same sheet.
-	a.step(afHeld(x, y), atAt)
-	a.step(afHeld(x, y), atAt)
+	v.sel = selection{atLoID}
+	atArm(a, v)
+	a.step(atFrame(x, y), atAt)
 	if got := a.flow.cursor.CurrentName(); got != "attack" {
 		t.Fatalf("with the mode up the cursor is %q, want attack", got)
 	}
-	a.step(atFrame(x, y), atAt)
+	atRightClick(a, v, atEmptyCol, atEmptyRow)
+	v.sel = nil
 	a.step(atFrame(x, y), atAt)
 	if got := a.flow.cursor.CurrentName(); got != "default" {
 		t.Fatalf("with the mode down the cursor is %q, want the map's own default", got)
@@ -454,11 +452,9 @@ func TestTheMapsAnimatedPointerIsPlacedByTheRegistrationsOwnHotspot(t *testing.T
 	v.SetAttackPointer(still)
 
 	x, y := ptHover(a, v, atEmptyCol, atEmptyRow)
-	// Two frames: the manager's clock stands above the map arm's own popup
-	// return and the mode is raised below it, so the selection is one frame
-	// behind the mode (advanceCursorManager's own header).
-	a.step(afHeld(x, y), atAt)
-	a.step(afHeld(x, y), atAt)
+	v.sel = selection{atLoID}
+	atArm(a, v)
+	a.step(atFrame(x, y), atAt)
 	if got := a.flow.cursor.CurrentName(); got != "attack" {
 		t.Fatalf("with the mode up the manager's cursor is %q, want attack", got)
 	}

@@ -190,6 +190,8 @@ func TestHoverAndAttackCursorsRequireTheMapSurfaceAtAPannedCamera(t *testing.T) 
 		t.Errorf("missionHoverCursor over the panel at a panned camera = %q,%v, want default,true", name, ok)
 	}
 
+	v.sel = selection{mcHostileID}
+	atArm(a, v)
 	a.step(afHeld(cx, cy), atAt)
 	if _, _, shown := v.attackPointerPresent(); shown {
 		t.Error("attack pointer shown over the panel at a panned camera")
@@ -318,21 +320,21 @@ func TestMapCursorNamePrecedenceEdgeBeatsMinimapBeatsHover(t *testing.T) {
 	}
 
 	v.armed = false
-	v.setAttackHeld(true)
-	if got := shownCursor(v); got != "attack" {
-		t.Fatalf("Ctrl alone: pointer %q, want attack", got)
+	v.ctrlLatch = true
+	if got := shownCursor(v); got != "attack" || v.AttackArmed() {
+		t.Fatalf("Ctrl over own unit: pointer %q, want attack without arming", got)
 	}
 	for _, tc := range []struct {
 		order uint8
 		want  string
-	}{{commandMove, "move"}, {commandDefend, "defend"}, {commandSwarm, "swarm"}} {
+	}{{commandMove, "move"}, {commandDefend, "defend"}, {commandSwarm, "swarm"}, {commandPatrol, "patrol"}} {
 		v.aimed = tc.order
 		if got := shownCursor(v); got != tc.want {
 			t.Errorf("Ctrl with %s: pointer %q", tc.want, got)
 		}
 	}
 	v.aimed = commandNone
-	v.setAttackHeld(false)
+	v.ctrlLatch = false
 
 	// None of the three: default. The mode comes down with the selection it
 	// was armed for, so the cascade runs, finds nothing selected and nothing
@@ -430,7 +432,7 @@ func TestOrdinaryHoverHidesTheSystemPointerThroughTheFrontEnd(t *testing.T) {
 // is about which name is chosen, not about where the picture lands.
 func mcRegistry() *CursorRegistry {
 	names := []string{
-		"default", "select", "attack",
+		"default", "select", "attack", "move", "swarm", "pickup",
 		"arrow0", "arrow1", "arrow2", "arrow3", "arrow4", "arrow5", "arrow6", "arrow7",
 		"sdefault", "smove", "sattack", "spatrol", "scast",
 	}
@@ -490,7 +492,7 @@ func TestTheMapCursorNameFollowsThisTicksPositionAndNotTheLast(t *testing.T) {
 // MUTATION: dropping the primaryDown term from edgeScrollBands makes the
 // second assertion read "arrow6".
 func TestTheEdgeArrowShowsOnlyOnTicksTheEdgeScrollTermRuns(t *testing.T) {
-	a, v, _ := atOnMap(t)
+	a, v, s := atOnMap(t)
 	a.SetCursorRegistry(mcRegistry())
 	win := v.place.WindowSize()
 
@@ -512,6 +514,19 @@ func TestTheEdgeArrowShowsOnlyOnTicksTheEdgeScrollTermRuns(t *testing.T) {
 	a.step(atFrame(0, win.Y/2), atAt)
 	if got := a.flow.cursor.CurrentName(); got != "arrow6" {
 		t.Fatalf("the same position with the button up: manager holds %q, want arrow6", got)
+	}
+
+	v.sel = selection{atLoID}
+	in := afHeld(0, win.Y/2)
+	in.PrimaryPressed, in.Viewer.PrimaryDown = true, true
+	a.step(in, atAt)
+	if got := shownCursor(v); got != "swarm" {
+		t.Fatalf("Ctrl on the map with the button down: pointer %q", got)
+	}
+	in.PrimaryPressed, in.Viewer.PrimaryDown, in.PrimaryReleased = false, false, true
+	a.step(in, atAt)
+	if got := shownCursor(v); got != "arrow6" || len(s.marches)+len(s.orders)+len(s.attacks) != 0 {
+		t.Fatalf("Ctrl on the edge: pointer %q, marches %v moves %v attacks %v", got, s.marches, s.orders, s.attacks)
 	}
 }
 

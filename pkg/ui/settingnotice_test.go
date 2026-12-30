@@ -174,7 +174,7 @@ func TestSpeedStepPostsAndDropsDuplicates(t *testing.T) {
 
 	// Ctrl held posts nothing.
 	n := len(got)
-	a.step(appInput{Faster: true, AttackHeld: true}, now)
+	a.step(appInput{Faster: true, Viewer: Input{Ctrl: true}}, now)
 	if len(noticeTexts(v)) != n {
 		t.Errorf("a Ctrl-held speed press posted a line")
 	}

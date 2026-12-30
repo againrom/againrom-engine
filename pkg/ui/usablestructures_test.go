@@ -144,15 +144,15 @@ func TestZeroMaximumStructureCtrlClickUsesGroundOrder(t *testing.T) {
 				a.flow.order = func(actor uint32, col, row int) { moves++ }
 				for _, edge := range []bool{true, false} {
 					in := atFrame(x, y)
-					in.Viewer.Ctrl, in.AttackHeld = true, true
+					in.Viewer.Ctrl = true
 					in.PrimaryPressed, in.PrimaryReleased, in.Viewer.PrimaryDown = edge, !edge, edge
 					a.step(in, atAt)
 				}
 				if attacks != 0 || moves != 1 {
 					t.Fatalf("Ctrl zero maximum: attack sink=%d ground move=%d", attacks, moves)
 				}
-				if cursor, ok := v.missionHoverCursor(); !ok || cursor != "attack" {
-					t.Fatalf("held attack cursor=%q,%v", cursor, ok)
+				if cursor, ok := v.missionHoverCursor(); !ok || cursor != "attack" || v.AttackArmed() {
+					t.Fatalf("Ctrl cursor=%q,%v armed=%v", cursor, ok, v.AttackArmed())
 				}
 			})
 		}

@@ -1337,47 +1337,8 @@ type Viewer struct {
 	// the far side cannot ask whether it is up.
 	armed bool
 
-	// command is the ARMED AIMED STANDING ORDER — none, patrol or march. It
-	// lives here beside armed, for armed's own reasons: it is raised over the
-	// selection this object holds, and a viewer dropped on leaving the map
-	// screen takes it away with no statement anywhere having to lower it.
-	//
-	// IT IS ONE BYTE AND NOT TWO FLAGS. Two flags could both be up, and there
-	// is no press defined for that; one byte cannot express it.
-	//
-	// It is named aimed and not command because this type already has a method
-	// of that name — the impure shell around decide.
-	//
-	// IT IS A SEPARATE FIELD FROM armed AND THE TWO ARE NEVER MERGED, for the
-	// reason attackHeld is separate from armed: they are raised by different
-	// keys, through different gates, and the attack arm has a second writer
-	// that is a LEVEL. What keeps them from both claiming one press is not this
-	// field's type — it is armCommand lowering the attack mode, armAttack
-	// lowering this, and command's own gesture treating an armed order as the
-	// answer whatever the modifier is doing.
+	// aimed holds the order waiting for a target. Arming it clears armed.
 	aimed uint8
-
-	// attackHeld is the MODIFIER LATCH — the second writer of the attack
-	// mode, and the one the decode describes.
-	//
-	// IT IS A LEVEL AND NOT A TOGGLE: it is assigned this tick's modifier state
-	// whole, so releasing the key lowers the mode with no second press. What is
-	// being reconstructed sets its gate on the key going down, clears it on the
-	// same key coming up, and clears every gate together on focus loss — a
-	// key-held latch by construction, with no second model fitting it.
-	//
-	// IT IS A SEPARATE FIELD FROM armed AND THE TWO ARE NEVER MERGED. The key's
-	// mode is SPENT by the press that consumes it; this one is not, because the
-	// player is still holding the key. One field would make the consuming press
-	// lower a mode the modifier is still asserting, which is a toggle a press
-	// cancels — exactly the shape this is not. Kept apart, the one-line spend in
-	// command is correct unedited.
-	//
-	// IT IS UNGATED, and that asymmetry is the decode's rather than ours: the
-	// ownership gate is what the COMMAND PANEL's arming path reads, and the key
-	// is this build's stand-in for that path; the modifier path reads no player
-	// value at the hover or at the click.
-	attackHeld bool
 
 	// The attack pointer. The picture pushed for it, its upload cache, and what
 	// the engine was last asked for.
@@ -2936,42 +2897,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 
 	v.primaryDown = in.PrimaryDown
 
-	// A POPUP PINS THE MAP AND DROPS THE GESTURE. All four of the player's ways
-	// to the camera are below this line — the pan keys and the edge-scroll
-	// term inside panIntent, the drag, and the wheel — so ONE return holds
-	// every one of them, where a guard on the two camera calls would have to be
-	// two guards and would still leave the drag anchored behind the box.
-	//
-	// The clock call above is deliberately NOT below it: it takes its baseline
-	// before deciding whether to advance, so the held span is skipped rather
-	// than banked, and skipping the call would bank it.
-	//
-	// BOTH LATCHES GO, and the second is not this method's own. dragging is the
-	// pan/rectangle anchor, and clearing it is the shipped rule that nothing
-	// survives a release, applied to a popup opening: a drag interrupted by a
-	// box must not resume from where it was pressed, and the rectangle's outline
-	// is drawn from this flag, so it also stops being drawn. held is the gesture
-	// resolver's press latch, and the resolver is what the map arm's own gate
-	// skips — so a press taken before the popup opened would otherwise still be
-	// outstanding after it went, and a release with no press would then be
-	// judged a tap at a stale press point.
-	//
-	// A button still HELD across the dismissal anchors afresh here on the next
-	// frame, and may draw a rectangle that selects nothing, because its release
-	// finds no press latch. That is the shape a button already held when a map
-	// opens has always had, and closing it would mean a third latch carried
-	// only to suppress an outline. THE ATTACK MODE GOES WITH THEM. It is state
-	// a gesture was holding in exactly the sense the two latches above are: the
-	// player was mid-way through aiming an order, and a box has taken the map
-	// from under him. Both writers are lowered — the held modifier and the
-	// key's own toggle — because a popup takes every map-screen input and not
-	// a selected subset of them.
-	//
-	// LOWERING IT HERE IS WHAT MAKES IT STAY DOWN. The front-end runs this method
-	// BEFORE its own popup gate, so the modifier is never read on a frame a popup
-	// stands on, and there is no tick on which the raise can outrun this clear.
-	// Dismissing the box therefore leaves the mode down until the player asks for
-	// it again, which is the same answer focus loss gives.
+	// A popup takes the camera and cancels any press waiting for a release.
 	if v.popupOpen() {
 		v.stepAmbient(now)
 		v.dragging, v.held = false, false
@@ -2984,15 +2910,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 		return
 	}
 
-	// THE THREE MODIFIER LATCHES, and the secondary button's own level, stored
-	// beside primaryDown above (`AI-KEYMOD-059`). They are assigned rather than
-	// tested, so a tick with the key up is what lowers the latch, which is the
-	// one-way-raise failure `setAttackHeld`'s own doc names.
-	//
-	// THEY ARE BELOW THE POPUP RETURN DELIBERATELY. A popup takes every
-	// map-screen input, so a modifier held while a box stands must not reach
-	// the cursor cascade; the return above leaves them where they were and the
-	// clear beside `clearAttackMode` lowers them.
+	// Read the current levels only while the map owns input.
 	v.ctrlLatch, v.altLatch, v.shiftLatch = in.Ctrl, in.Alt, in.Shift
 	// THE DRAG MARK OUTLIVES THE RELEASE BY EXACTLY ONE TICK, and it has to
 	// (`AI-INPUT-127`: "a marked drag performs no cancel"). `command` reads

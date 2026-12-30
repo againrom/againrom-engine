@@ -158,7 +158,7 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 	f := a.flow
 	a.updateModLines(v)
 	o := &f.modUI.dynamic.overlay
-	if in.Unfocused || v.popupOpen() || v.goldModalOpen() || a.cheatChatOpen() || v.invGrab || v.goldInHand() || v.held || v.dragActive || v.dragging || v.rightDragging || v.middleDragging || v.missionMode() != modeNone && !(v.attackHeld && !v.armed && in.modKey != "") {
+	if in.Unfocused || v.popupOpen() || v.goldModalOpen() || a.cheatChatOpen() || v.invGrab || v.goldInHand() || v.held || v.dragActive || v.dragging || v.rightDragging || v.middleDragging || v.missionMode() != modeNone {
 		o.press.Clear()
 		o.hover = 0
 		return false

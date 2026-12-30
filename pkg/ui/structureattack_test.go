@@ -42,6 +42,106 @@ func TestStructureAttackProductionPointerIsExplicitAndKeepsSelection(t *testing.
 	}
 }
 
+func TestCtrlClickFollowsMissionPointer(t *testing.T) {
+	unit := InspectionSubject{InspectionUnit, 7}
+	building := InspectionSubject{InspectionStructure, 7}
+	for _, game := range []struct {
+		name string
+		keys PointerKeys
+		foe  string
+	}{
+		{"first", PointerKeys{}, "attack"},
+		{"second", PointerKeys{CtrlSwarmsFoe: true, AltFirst: true}, "swarm"},
+	} {
+		for _, tc := range []struct {
+			name           string
+			target         InspectionSubject
+			hostile, armed bool
+			want           string
+		}{
+			{"ground", InspectionSubject{}, false, false, "swarm"},
+			{"sack", InspectionSubject{}, false, false, "swarm"},
+			{"enemy unit", unit, true, false, game.foe},
+			{"enemy structure", building, true, false, "select"},
+			{"own unit", unit, false, false, "attack"},
+			{"own structure", building, false, false, "attack"},
+			{"A then enemy unit", unit, true, true, "attack"},
+		} {
+			t.Run(game.name+"/"+tc.name, func(t *testing.T) {
+				a, v := inspectionFixture(t, image.Pt(1024, 768))
+				a.SetCursorRegistry(mcRegistry())
+				v.SetCursorManager(a.flow.cursor)
+				v.missionScreen.Pointer = game.keys
+				v.entities[0].PlayerCharacter = true
+				v.entities[1].Hostile = tc.hostile
+				v.structureStates[0].Hostile = tc.hostile
+				if !tc.hostile {
+					v.entities[1].Owner = v.entities[0].Owner
+				}
+				var x, y int
+				var err error
+				if tc.target.Kind == InspectionNone {
+					cell := image.Pt(10, 8)
+					if tc.name == "sack" {
+						v.SetSacks([]MapSack{{Cell: cell}})
+					}
+					x, y, err = a.HeadlessGroundPoint(cell)
+				} else {
+					x, y, err = v.InspectionPoint(tc.target)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if tc.name == "sack" {
+					a.step(atFrame(x, y), atAt)
+					if got := shownCursor(v); got != "pickup" {
+						t.Fatalf("sack without Ctrl: pointer %q", got)
+					}
+				}
+				var calls []string
+				a.flow.order = func(uint32, int, int) { t.Fatal("unexpected move") }
+				a.flow.grab = func(uint32, int, int, GrabAction) { t.Fatal("unexpected pickup") }
+				a.flow.attack = func(actor, victim, spell uint32, _, _ int, structure bool) {
+					if actor != 1 || victim != tc.target.ID || spell != 0 || structure != (tc.target.Kind == InspectionStructure) {
+						t.Fatalf("attack by %d on %d, spell %d, structure %v", actor, victim, spell, structure)
+					}
+					calls = append(calls, "attack")
+				}
+				a.flow.march = func(actor uint32, patrol bool, col, row int) {
+					fx, fy := v.windowToFrame(x, y)
+					c, r, ok := v.groundCellAt(float64(fx), float64(fy))
+					if actor != 1 || patrol || !ok || col != c || row != r {
+						t.Fatalf("march by %d to %d,%d, patrol %v, want swarm to %d,%d", actor, col, row, patrol, c, r)
+					}
+					calls = append(calls, "swarm")
+				}
+				if tc.armed {
+					atArm(a, v)
+				}
+				in := afHeld(x, y)
+				a.step(in, atAt)
+				pointer := a.flow.cursor.CurrentName()
+				if pointer != tc.want || pointer != shownCursor(v) || v.AttackArmed() != tc.armed || v.readoutSubjectOf(0).Armed != tc.armed {
+					t.Fatalf("pointer %q, armed %v, readout %v, want %q, %v", pointer, v.AttackArmed(), v.readoutSubjectOf(0).Armed, tc.want, tc.armed)
+				}
+				in.PrimaryPressed, in.Viewer.PrimaryDown = true, true
+				a.step(in, atAt)
+				if len(calls) != 0 {
+					t.Fatalf("before release: %v", calls)
+				}
+				in.PrimaryPressed, in.Viewer.PrimaryDown, in.PrimaryReleased = false, false, true
+				a.step(in, atAt)
+				if ref, ok := v.selectedStructure(); ok && ref == building {
+					calls = append(calls, "select")
+				}
+				if !reflect.DeepEqual(calls, []string{pointer}) || v.AttackArmed() {
+					t.Fatalf("pointer %q, got %v, armed %v", pointer, calls, v.AttackArmed())
+				}
+			})
+		}
+	}
+}
+
 // hideCellQuad gives cell (col,row) of a 32-wide fog plane and the three cells
 // its sight state is read with one state.
 func hideCellQuad(fog []byte, col, row int, state byte) {

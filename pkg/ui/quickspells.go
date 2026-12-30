@@ -241,7 +241,7 @@ func (v *Viewer) armBookSpell() {
 func (v *Viewer) armSpell() {
 	v.armSpellCast()
 	v.castOnce = false
-	v.armed, v.attackHeld, v.aimed = false, false, commandNone
+	v.armed, v.aimed = false, commandNone
 	v.cmdOverlayHidden = false
 }
 
