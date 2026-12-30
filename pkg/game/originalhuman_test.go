@@ -389,7 +389,7 @@ func TestTrainedHumanPanelsUseStoredSpeedAndIndependentAggregate(t *testing.T) {
 	h := p.OriginalHuman.State
 	h.Experience = 1500 // deliberately not sum(SkillXP), which is 1400
 	h.InventoryWeight, h.Modifier.Speed, h.Modifier.Capacity = 900, 2, 1000
-	h, err := h.Train(1)
+	h, err := h.Train(1, 1)
 	if err != nil || h.Experience != 1694 || h.Speed != 20 {
 		t.Fatalf("independent aggregate/order fixture: %+v %v", h, err)
 	}

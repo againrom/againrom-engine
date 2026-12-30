@@ -74,7 +74,7 @@ func (b originalCityBinding) expectedMember() (mapload.PartyMember, error) {
 // originalCityLesson is the lesson of a member trained by his Human state: a
 // source Human, or a retained SAV Human whose binding records the lesson.
 // False leaves the member to the native level table.
-func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (schoolLesson, string, bool) {
+func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember, amount int32) (schoolLesson, string, bool) {
 	if mapload.HasSourceActor(*member) {
 		h, _, ok := currentCityHuman(*member)
 		if !ok {
@@ -86,7 +86,7 @@ func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (
 		if err := h.ProjectionError(); err != nil {
 			return schoolLesson{}, err.Error(), true
 		}
-		candidate, price, err := mapload.TrainSourceParty(*member, slot, mapload.TableRules(t.in.Table))
+		candidate, price, err := mapload.TrainSourceParty(*member, slot, amount, mapload.TableRules(t.in.Table))
 		if err != nil {
 			return schoolLesson{}, err.Error(), true
 		}
@@ -96,9 +96,6 @@ func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (
 		}
 		if err := next.ProjectionError(); err != nil {
 			return schoolLesson{}, err.Error(), true
-		}
-		if price <= 0 {
-			return schoolLesson{}, "training price is outside the supported purse domain", true
 		}
 		if candidate.OriginalHuman != nil {
 			candidate.OriginalHuman = mapload.BindOriginalHuman(candidate, next)
@@ -192,18 +189,22 @@ func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (
 		if err != nil {
 			return schoolLesson{}, err.Error(), true
 		}
-		next, err := h.WithRules(mapload.TableRules(t.in.Table)).Train(slot)
-		if err != nil {
-			return schoolLesson{}, err.Error(), true
+		step, count := int32(1), amount
+		if amount < 0 {
+			step, count = -1, -amount
 		}
-		if err := next.ProjectionError(); err != nil {
-			return schoolLesson{}, err.Error(), true
-		}
-		if price <= 0 {
-			return schoolLesson{}, "SAV training price is outside the supported purse domain", true
-		}
-		if len(b.training) >= maxCityTraining {
+		if len(b.training)+int(count) > maxCityTraining {
 			return schoolLesson{}, "SAV training history exceeds the save bound", true
+		}
+		next := h
+		for range count {
+			next, err = next.WithRules(mapload.TableRules(t.in.Table)).Train(slot, step)
+			if err != nil {
+				return schoolLesson{}, err.Error(), true
+			}
+			if err := next.ProjectionError(); err != nil {
+				return schoolLesson{}, err.Error(), true
+			}
 		}
 		candidate := mapload.CloneParty([]mapload.PartyMember{*member})[0]
 		if candidate.Carry == nil {
@@ -221,14 +222,24 @@ func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (
 		return schoolLesson{price: int(price), learn: func() {
 			*member = candidate
 			t.sess.Town.cityObjects = graph
-			b.training = append(b.training, uint8(slot))
+			for range count {
+				b.training = append(b.training, uint8(int32(slot)*step))
+			}
 		}}, "", true
 	}
 	return schoolLesson{}, "", false
 }
 
+func trainingHumanState(m mapload.PartyMember) (data.HumanState, bool) {
+	if mapload.HasSourceActor(m) {
+		h, _, ok := currentCityHuman(m)
+		return h, ok
+	}
+	return m.OriginalHumanState()
+}
+
 func memberSchoolPrice(m mapload.PartyMember, slot int) int {
-	if h, ok := m.OriginalHumanState(); ok {
+	if h, ok := trainingHumanState(m); ok {
 		price, err := h.TrainingPrice(slot)
 		if err == nil && price > 0 {
 			return int(price)

@@ -194,6 +194,7 @@ type modTownFixture struct {
 	waiting bool
 }
 
+func (t *modTownFixture) ModAct() modui.Act    { return nil }
 func (t *modTownFixture) ModTurnWaiting() bool { return t.waiting }
 func (t *modTownFixture) ModPlace() string     { return t.place }
 func (t *modTownFixture) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
@@ -573,7 +574,7 @@ ui.entry("panel", "Hunt", show)
 	labels := []string{"Alex 3", "Sam 5", "Max 7"}
 	pick := modui.Entry{Mod: "hunt", Name: "pick", Place: "panel", Caption: "Pick", Fill: func(modui.View) (modui.Row, error) {
 		return modui.Row{Kind: "window", Label: "Pick", Children: []modui.Row{{Kind: "list", ID: "who", Labels: labels}, {Kind: "button", ID: "take", Label: "Take"}}}, nil
-	}, Press: func(view modui.View, row modui.Row, _ int) (modui.Row, error) {
+	}, Press: func(view modui.View, row modui.Row, _ int, _ modui.Press) (modui.Row, error) {
 		id := row.ID
 		if view.Local["who"] != 2 {
 			t.Fatalf("%s got row %d of a list lit at 2", id, view.Local["who"])
@@ -691,7 +692,7 @@ func TestTownRoomFromSquareToExit(t *testing.T) {
 				{Kind: "button", ID: "next", Label: "Hello"},
 			}}, nil
 		},
-		Press: func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+		Press: func(v modui.View, row modui.Row, i int, _ modui.Press) (modui.Row, error) {
 			id := row.ID
 			if id != "next" || v.Hero.ID != 2 {
 				t.Fatalf("%s member %d", id, v.Hero.ID)
@@ -837,7 +838,7 @@ func TestTownRoomFromSquareToExit(t *testing.T) {
 			{Kind: "button", Style: "frame", ID: "raise", Label: names[at] + values[at]},
 		}}, nil
 	}
-	e.Press = func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+	e.Press = func(v modui.View, row modui.Row, i int, _ modui.Press) (modui.Row, error) {
 		id := row.ID
 		if id != "raise" || v.Local["skill"] != 2 {
 			t.Fatal(id, v.Local)
@@ -902,7 +903,9 @@ def leave(p):
     ui.close()
 def show(p):
     ui.set("show", True)
+    ui.message("changed")
     ui.close()
+    fail("after close")
 def again(p):
     ui.close()
     ui.open(skills)
@@ -938,7 +941,7 @@ ui.entry("town","Skills",skills)
 				t.Fatal("focus after changing member", at, f.modUI.dynamic.focused)
 			}
 			a.step(appInput{Enter: true}, atAt)
-			if town.value != 1 {
+			if town.value != 1 || !strings.Contains(f.msg, "changed") || !strings.Contains(f.msg, "after close") {
 				t.Fatal("setting before close", town.value, f.msg)
 			}
 		} else if err := a.HeadlessActivate(id); err != nil {

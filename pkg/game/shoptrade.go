@@ -324,6 +324,13 @@ func (t *shopController) movePlaces(kept []ShopPlace, move func(ShopPlace) error
 	return nil
 }
 
+func (t *shopController) checkPackSize() error {
+	if t.row.packUnits != 0 && !t.packHolds(len(t.shopPackItemInstances())) {
+		return shopRefusal("the pack holds no more")
+	}
+	return nil
+}
+
 func (t *shopController) buyPlaces() (ui.TownAction, error) {
 	decision := cloneShopMutation(t.deal())
 	_, spend, ok := decision.Buy(int64(t.sess.Town.Gold()))
@@ -338,10 +345,10 @@ func (t *shopController) buyPlaces() (ui.TownAction, error) {
 	if err != nil {
 		return ui.TownAction{}, err
 	}
-	if t.row.packUnits != 0 && !t.packHolds(len(t.shopPackItemInstances())) {
-		return ui.TownAction{}, shopRefusal("the pack holds no more")
+	if err := t.checkPackSize(); err != nil {
+		return ui.TownAction{}, err
 	}
-	t.sess.Town.gold = saleCredit(t.sess.Town.gold, -spend)
+	t.sess.Town.credit(-spend)
 	return ui.TownInfo(fmt.Sprintf("bought %d item(s) for %d gold; you have %d left", units, spend, t.sess.Town.Gold())), nil
 }
 
@@ -388,7 +395,7 @@ func (t *shopController) sellPlaces() (ui.TownAction, error) {
 	if err != nil {
 		return ui.TownAction{}, err
 	}
-	t.sess.Town.gold = saleCredit(t.sess.Town.gold, paid)
+	t.sess.Town.credit(int64(paid))
 	msg := fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())
 	if left := len(shop.table); left > 0 {
 		msg += fmt.Sprintf("   (%d place(s) still on the table)", left)
@@ -485,7 +492,7 @@ func (t *shopController) merchantSells(item ShopItem) bool {
 
 // shopPaidUse debits the one unit of the merchant's that was used.
 func (t *shopController) shopPaidUse(done string, price int32) ui.TownAction {
-	t.sess.Town.gold = saleCredit(t.sess.Town.gold, -int64(price))
+	t.sess.Town.credit(-int64(price))
 	return ui.TownInfo(fmt.Sprintf("bought and %s for %d gold; you have %d left", done, price, t.sess.Town.Gold()))
 }
 

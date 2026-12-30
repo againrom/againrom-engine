@@ -164,7 +164,8 @@ func originalCityFromSnapshot(s Snapshot, campaign *campaignService) (*originalC
 		if binding.SalesVersion > 1 {
 			return nil, fmt.Errorf("original city sale history version %d", binding.SalesVersion)
 		}
-		for _, slot := range binding.Training {
+		for _, code := range binding.Training {
+			slot, _ := cityTrainingStep(code)
 			if slot < 1 || slot > 5 {
 				return nil, fmt.Errorf("original city training contains invalid skill slot %d", slot)
 			}

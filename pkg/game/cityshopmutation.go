@@ -81,11 +81,16 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 	if t.sess == nil || t.sess.Town == nil {
 		return ui.TownAction{}
 	}
-	if slices.ContainsFunc(t.shopParty(), func(m mapload.PartyMember) bool { return m.ID == "" }) {
-		mapload.NameParty(t.sess.Carried)
-	}
+	before := t.shopParty()
 	n := *t
 	n.sess = t.sess.cityBookCandidate()
+	if slices.ContainsFunc(before, func(m mapload.PartyMember) bool { return m.ID == "" }) {
+		before = slices.Clone(before)
+		mapload.NameParty(before)
+		for i := range before {
+			n.sess.Carried[i].ID = before[i].ID
+		}
+	}
 	var roots []cityPartyObjectRoots
 	if n.sess.Town.cityObjects != nil {
 		roots = n.sess.Town.cityObjects.Roots
@@ -113,7 +118,7 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 	n.sess.Town.cityObjects = projection.graph
 	result, err := action(&n)
 	if err == nil {
-		n.sess.Town.cityObjects, err = prepareCityPartyBookChanges(n.sess.Town.cityObjects, t.sess.Carried, n.sess.Carried, n.in.Table)
+		n.sess.Town.cityObjects, err = prepareCityPartyBookChanges(n.sess.Town.cityObjects, before, n.sess.Carried, n.in.Table)
 	}
 	if err == nil {
 		err = n.validateCityShopRoots()

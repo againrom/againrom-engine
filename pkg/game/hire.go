@@ -362,7 +362,7 @@ func departHires(bank *[innBankSlots]int32, fallen []int) {
 type hireDeal struct {
 	fire    bool
 	cost    hireCost
-	purse   *int
+	purse   *Town
 	price   int
 	talk    *secondCampaign
 	word    innOffer
@@ -388,7 +388,7 @@ func (d hireDeal) run() (string, bool, []string) {
 	if !d.fire && d.refusal != "" {
 		return d.refusal, false, nil
 	}
-	if d.cost == hireGold && (d.purse == nil || !d.fire && (d.price < 0 || *d.purse < d.price)) {
+	if d.cost == hireGold && (d.purse == nil || !d.fire && (d.price < 0 || d.purse.Gold() < d.price)) {
 		return "", false, nil
 	}
 	if d.held != nil && *d.held != d.fire {
@@ -418,9 +418,9 @@ func (d hireDeal) run() (string, bool, []string) {
 	}
 	switch {
 	case d.cost == hireGold && d.fire:
-		*d.purse += d.price
+		d.purse.credit(int64(d.price))
 	case d.cost == hireGold:
-		*d.purse -= d.price
+		d.purse.credit(-int64(d.price))
 	case d.talk != nil:
 		d.talk.talkTo(d.word)
 	}

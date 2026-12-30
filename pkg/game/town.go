@@ -527,7 +527,7 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 		// The restored record supplies ROM1's scenario payment. Againrom's
 		// separately authored transition reward remains a product rule and is
 		// applied on the same boundary as it is for a fresh campaign.
-		t.gold += payment + t.camp.TransitionRewards[n]
+		t.credit(int64(payment + t.camp.TransitionRewards[n]))
 		// Announced records are the restored availability source. A main
 		// advance may age children out and load new unannounced candidates, so
 		// rebuild the set from the records that survived the transition.
@@ -537,7 +537,7 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 	t.won[n] = true
 	t.collectGrants(n)
 	delete(t.available, n)
-	t.gold += t.camp.Reward(n)
+	t.credit(int64(t.camp.Reward(n)))
 	t.applyMercenaryUnlocks(n)
 	side = t.records.removeChild(n)
 	before, camp := t.currentMain(), t.campaign()
@@ -750,11 +750,13 @@ func (s *townState) mercenaryBoundary(live [16]int) {
 	s.mercHired = [16]bool{}
 }
 
+func (t *Town) credit(delta int64) { t.gold = saleCredit(t.gold, delta) }
+
 func (t *Town) spend(cost int) bool {
 	if t == nil || cost < 0 || t.gold < cost {
 		return false
 	}
-	t.gold -= cost
+	t.credit(-int64(cost))
 	return true
 }
 

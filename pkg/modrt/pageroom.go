@@ -14,25 +14,6 @@ import (
 const outsideAction = "Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press."
 const duplicateTip = "ui.tip and tip= on one element"
 
-type action struct {
-	lang     string
-	calls    int
-	messages []string
-	answers  []*pageToken
-}
-
-func acting(t *starlark.Thread) (*action, error) {
-	a, _ := t.Local("action").(*action)
-	if a == nil {
-		return nil, errors.New(outsideAction)
-	}
-	a.calls++
-	if a.calls > 64 {
-		return nil, errors.New("at most 64 acting calls")
-	}
-	return a, nil
-}
-
 func actingPageCall(name string) bool {
 	switch name {
 	case "message", "close", "open", "set", "reset", "swap", "take":
@@ -41,27 +22,17 @@ func actingPageCall(name string) bool {
 	return false
 }
 
-func (a *action) result(returned *pageToken, pages []registration, place string) (modui.Row, error) {
-	const invalid = "expected None, close, set, reset, swap, take or open in this place"
+const invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"
+
+func (a *action) result(returned *pageToken) (modui.Row, error) {
 	out := modui.Row{Messages: a.messages}
-	var err error
-	if returned != nil && returned.row.Kind != "" && !slices.Contains(a.answers, returned) {
-		err = errors.New(invalid)
-	}
 	for _, answer := range a.answers {
-		row := answer.row
-		if row.Kind == "open" {
-			i := slices.IndexFunc(pages, func(dest registration) bool {
-				return dest.fn == answer.fn && dest.entry.Place == place
-			})
-			if i < 0 {
-				return out, errors.New(invalid)
-			}
-			row.ID = pages[i].entry.Name
-		}
-		out.Children = append(out.Children, row)
+		out.Children = append(out.Children, answer.row)
 	}
-	return out, err
+	if returned != nil && returned.row.Kind != "" && !slices.Contains(a.answers, returned) {
+		return out, errors.New(invalidAnswer)
+	}
+	return out, nil
 }
 
 func takesHint(name string) bool {

@@ -124,7 +124,7 @@ func checkNativeCityKnownFields(t *testing.T, f *FrontEnd, p *sav.CityProvenance
 		if next, derived, err := h.RefreshInventoryLoad(); err != nil || derived || next != h {
 			t.Fatal("equal-load sale changed Human", err)
 		}
-		trained, err := h.Train(3)
+		trained, err := h.Train(3, 1)
 		if err != nil || trained.Base.Skill[3] != h.Base.Skill[3]+1 || trained.Attack.Skill[3] != h.Attack.Skill[3]+1 {
 			t.Fatal("school loses maintained base or equipment bonus", err)
 		}

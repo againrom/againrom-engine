@@ -30,6 +30,7 @@ type Rating struct {
 }
 
 type Snapshot struct {
+	Member  string
 	Gold    int64
 	MaxMana int32
 	Stats   [4]Rating
@@ -65,7 +66,7 @@ type Cell struct {
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Gold == t.Gold && s.MaxMana == t.MaxMana && s.Stats == t.Stats && s.Skills == t.Skills && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
+	return s.Member == t.Member && s.Gold == t.Gold && s.MaxMana == t.MaxMana && s.Stats == t.Stats && s.Skills == t.Skills && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {
@@ -90,6 +91,32 @@ type Row struct {
 	Cells []Cell
 }
 
+// Each successful call takes effect before the next call.
+type Act interface {
+	Spend(int) (int64, bool)
+	Modify(unit Target, field Field, amount int64) (int64, bool)
+	GiveItem(unit Target, name string) (bool, error)
+	GiveExperience(to Target, amount int64, slot int32) ([]rules.Gain, error)
+}
+
+type Target struct {
+	rules.Recipient
+	Member string
+}
+
+type Field struct {
+	Kind string
+	Slot int
+	Mage bool
+}
+
+type Press struct {
+	State       Act
+	Word        func(string) string
+	Unavailable string
+	Here        func(*Entry) bool
+}
+
 type Entry struct {
 	Town, Hint, Source, Style       string
 	At                              *image.Point
@@ -98,5 +125,5 @@ type Entry struct {
 	Fill                            func(View) (Row, error)
 	// Press returns the calls in Children and the messages in Messages, with
 	// an error those made before it.
-	Press func(View, Row, int) (Row, error)
+	Press func(View, Row, int, Press) (Row, error)
 }

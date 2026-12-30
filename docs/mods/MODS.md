@@ -601,7 +601,17 @@ blows, so the example pays the whole value at the kill, at least 1 XP.
 The award comes when the enemy dies for good, about 0.6 to 1 second after
 the last blow or up to about 3 seconds if left lying at 0 to −9 health.
 
-Put `api = 2` in `mod.toml`. Here is the whole script in `killxp/main.star`.
+Put `api = 2` in `mod.toml`. The choice stands in `killxp/settings.toml`.
+
+```toml
+[credit]
+type = "choice"
+choices = ["killer", "party"]
+label = { en = "Kills (killer or equal party shares)", ru = "За убийство (убийце или поровну отряду)" }
+default = "killer"
+```
+
+Here is the whole script in `killxp/main.star`.
 
 ```python
 def on_experience(e):
@@ -629,6 +639,12 @@ without needing `load-after`. Return nothing. An answer, including
 Attacks on buildings and casts, including attacks that start as weapon
 spells, have no swing facts. A saved swing resumes without another start.
 Excess facts of each kind are skipped and the limit is reported once.
+
+```python
+def on_attack_started(e):
+    if e.target and e.target.hp * 2 < e.target.max_hp:
+        ui.float_text(e.attacker, "Finish him")
+```
 
 All three have `attacker`, `target`, `party` and this mod's `settings`.
 If the mod has no settings, `settings` is `None`.
@@ -1113,6 +1129,13 @@ and to resume a mission.
 
 ### Try it
 
+The game discards `print` output, in `-check` and in play. To see a value,
+use `ui.float_text` in an event or `ui.message` in a handler.
+
+`-check` runs the top level of the scripts. It names syntax errors, unknown names,
+event fields and settings, but calls no handler. A wrong number of arguments or a value out of
+bounds shows only when the handler runs.
+
 Copy [practice](examples/practice/) to `mods/practice/`. Choose the two
 percentages in the starter. In a separate terminal launch, pass each
 setting you want to change from its default of 50% for a miss or 5% for a wound.
@@ -1165,7 +1188,6 @@ available at its definition. Use `tr("Hunt", "Охота")` wherever a label is 
 | Call at the top level of the main file | Effect |
 |---|---|
 | `ui.entry(place, caption, fill, hero=None, key=False, tip=None)` | Offer a window. The name of the fill function identifies the entry. |
-| [`ui.float_text(unit, part, ...)`](#rising-text-with-uifloat_text) | Draw rising text above a unit during a mission event. |
 | `ui.hud(fill)` | Offer one line on the map. Return text, a value, a progress bar or `None` to leave it blank. |
 
 | Place | Button |
@@ -1243,8 +1265,8 @@ individual lines for this run. The lines take no clicks.
 | `ui.list("skill", [(s.name, s.level) for s in v.hero.skills])` | A pair puts text on the left and a value (text or integer) on the right. Only lists take pairs. `rows=5` shows five rows at once, 1 to 12, 4 without it. |
 | `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
 | `ui.check("show")` | Check box of a live `bool` setting |
-| `ui.slider("credit")` | Slider of a live `int` setting |
-| `ui.number("credit")` | The same setting by typed digits and `-`, `+`, which count from the field |
+| `ui.slider("miss_share")` | Slider of a live `int` setting |
+| `ui.number("miss_share")` | The same setting by typed digits and `-`, `+`, which count from the field |
 | `ui.select("mode", ["One", "Two"])` | A live `choice` setting by arrows or a drop-down list |
 | `ui.radio("mode", ["One", "Two"])` | The same as a group of radio buttons, at most 10 choices. A group taller than the window scrolls |
 | `ui.field("note", "Note")` | A local line of text, 64 characters. Enter or leaving the field commits it to `v.local`. It changes no rule |
@@ -1270,6 +1292,19 @@ Define a common `on_press(p)` for the remaining controls if needed. Only one
 handler runs per press. Every button needs one. A list without a handler just
 changes the selection. Read `p.id`, `p.view`, `p.hero` (the same as `p.view.hero`)
 and `p.index` (list position starting at zero, otherwise `None`).
+
+```python
+def note(v):
+    return ui.window("Note", ui.button("hello", "Hello"), ui.button("leave", "Leave"))
+
+def on_press(p):
+    if p.id == "leave":
+        ui.close()
+    else:
+        ui.message("Hello!")
+
+ui.entry("panel", "Note", note)
+```
 
 Call any of these in a handler. An optional `return` before a call
 ends the function and runs the command once. With no `open` or `close` the page stays open.
@@ -1394,6 +1429,79 @@ In a [headless run](#headless-runs), use `frame` on the square, `activate`
 with target `mod:trainer/room`, then `frame`, then `activate` with target
 `heal`. Read `message` in the state.
 
+### Change something in a town
+
+Use a button or list handler in town. Drawing, loading and mission pages
+(including shops on a mission) cannot run these commands. Combat events
+keep their own [experience rules](#methods).
+
+| Command | Bounds and result | When it stops the handler |
+|---|---|---|
+| `pay(sum)` | 0 to 2147483647 gold. Returns the balance after payment. | Too little gold. |
+| `modify_skill(unit, skill, amount)` | Adds to the trained level, from 1 to `skill.limit` (100). Sets experience for that level. Returns the level. | Wrong class or level outside the range. |
+| `modify_stat(unit, stat, amount)` | Adds to `stat.value`, from 1 to `stat.limit`. Returns the value. | The result falls outside the range. |
+| `modify_hp(unit, amount)` | Adds to current health, from 1 to `unit.max_hp`. Returns health. | Would kill the unit or exceed the maximum. |
+| `modify_mana(unit, amount)` | Adds to current mana, from 0 to `unit.max_mana`. Returns mana. | Would go below zero or above the maximum. |
+| `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
+| `give_item(unit, name)` | Puts one item in the pack by its exact name. Returns `None`. | The pack cannot take it. |
+| `give_experience(to, amount, skill=None)` | 0 to 2147483647 for a unit. Returns a list of gains with `unit` and `amount`. | Caps reduce the award. An empty list is a valid result. |
+| `refuse(reason)` | Text or `tr`, 1 to 256 characters. | Always stops and shows the reason. |
+
+Use `press.hero` for the unit. Changes need a living unit with that value.
+Use signed whole numbers for `modify_*`. Zero does nothing and is no refusal.
+A higher maximum leaves current health or mana alone. A lower one cuts it to fit.
+
+Use `body`, `reaction`, `mind` or `spirit` for a stat. The five skills in order
+are `blade`, `axe`, `bludgeon`, `pike`, `shooting` for fighters and `fire`, `water`,
+`air`, `earth`, `astral` for mages. Experience takes a skill word or slot 1 to 5.
+Omit it for the unit's own skill. Use `-check` to find commands reached from
+a fill and unknown skill, stat and item names written as string literals.
+
+Check the limit, pay first, then make the change. The [school](examples/school/)
+in Plagat computes its own price of 200 times 1.1 to the power of the level,
+dropping the fraction at the end. The script below charges 25 gold per level reached.
+
+```python
+def lessons(v):
+    return ui.window("Lessons",
+                     ui.value("Gold", v.gold),
+                     ui.button("one", "One lesson", on_press=buy_one),
+                     ui.button("many", "As many as I can pay", on_press=buy_lessons))
+
+ui.entry("town", "Lessons", lessons)
+
+def lesson_price(level):
+    return 25 * (level + 1)
+
+def buy_one(press):
+    skill = press.hero.skills[0]
+    if skill.level >= skill.limit:
+        refuse(tr("This skill is at its limit.", "Этот навык уже на пределе."))
+    pay(lesson_price(skill.level))
+    modify_skill(press.hero, skill.id, 1)
+
+def buy_lessons(press):
+    skill = press.hero.skills[0]
+    level = skill.level
+    gold = press.view.gold
+    for step in range(32):
+        if level >= skill.limit:
+            return
+        price = lesson_price(level)
+        if gold < price:
+            return
+        gold = pay(price)
+        level = modify_skill(press.hero, skill.id, 1)
+```
+
+Each command takes effect at once. A refusal stops the handler, shows the
+reason and refreshes the open page. An error closes the page and reports the
+file and line, keeping earlier changes, messages and UI calls.
+
+`press.hero` and `press.view` show the moment of the press. The next press
+sees the changes. To buy every lesson the gold lasts for, `buy_lessons` uses the balance
+and level returned by the commands. Two calls per lesson allow up to 32 lessons per press.
+
 ### Count monsters
 
 Copy [count](examples/count/) to `mods/count/`. These three files are the
@@ -1503,14 +1611,14 @@ ui.hud(warning)
 ```python
 def on_training(e):
     if e.miss:
-        return change("credit", min(e.settings.credit + 1, 100), e.settings.credit)
+        return change("miss_share", min(e.settings.miss_share + 1, 100), e.settings.miss_share)
 ```
 
 Each miss pays the hero's own percentage and raises it by one. The setting
 stands in `settings.toml`, and the manifest needs `api = 2`.
 
 ```toml
-[credit]
+[miss_share]
 scope = "hero"
 type = "int"
 label = { en = "Credit for a miss (%)", ru = "Опыт за промах (%)" }

@@ -205,6 +205,49 @@ def word():
 }
 
 func TestTownRoomCalls(t *testing.T) {
+	{
+		files := map[string]string{"mod.toml": practiceManifest, "main.star": `ui.entry("town","W",room)
+def room(view):
+    draw(view.hero)
+    return ui.room()
+def draw(hero):
+    charge = pay
+    charge(1)
+    modify_skill(hero, "fire", 1)
+    modify_stat(hero, "body", 1)
+    modify_hp(hero, 1)
+    modify_mana(hero, 1)
+    modify_gold(hero, 1)
+    give_item(hero, "Axe")
+    give_experience(hero, 1)
+    refuse("stop")
+def on_press(press):
+    modify_skill(press.hero, "mist", 1)
+    modify_stat(press.hero, stat="wit", amount=1)
+    give_experience(press.hero, 1, skill="rain")
+    give_item(press.hero, name="Missing")
+`}
+		run, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		issues := append(run.PageErrors, run.CheckPageItems(func(name string) bool { return name == "Axe" })...)
+		want := []string{"mist", "wit", "rain", "pay", "modify_skill", "modify_stat", "modify_hp",
+			"modify_mana", "modify_gold", "give_item", "give_experience", "refuse", "Missing"}
+		if len(issues) != len(want) {
+			t.Fatal(issues)
+		}
+		for i, word := range want {
+			if !strings.Contains(issues[i], "practice/main.star:") || !strings.Contains(issues[i], word) ||
+				i >= 3 && i < 12 && !strings.Contains(issues[i], outsideAction) {
+				t.Fatal(word, issues)
+			}
+		}
+		answer, err := run.Views[0].Press(modui.View{}, modui.Row{ID: "test"}, -1, modui.Press{Unavailable: "unavailable"})
+		if err != nil || strings.Join(answer.Messages, "") != "unavailable" {
+			t.Fatal(answer, err)
+		}
+	}
 	for _, c := range []struct{ body, want string }{
 		{`ui.room(ui.panel((0,0),(108,108),ui.tip(ui.row(ui.text("hi",tip="child")),"row")),pack=True)`, ""},
 		{`ui.room(ui.panel((0,0),(107,108)))`, "at least 108x108"},
@@ -324,7 +367,7 @@ def factory():
 		}
 		row, err := res.Views[0].Fill(modui.View{})
 		if err == nil && c.arg == "" {
-			_, err = res.Views[0].Press(modui.View{}, row.Children[0], -1)
+			_, err = res.Views[0].Press(modui.View{}, row.Children[0], -1, modui.Press{})
 		}
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Fatal(c.arg, err)
@@ -381,16 +424,16 @@ load("scripts/action.star","broken")
 			t.Fatal(row, err)
 		}
 		list := row.Children[0]
-		if got, err := e.Press(view, list, 1); err != nil || strings.Join(got.Messages, "") != "picked" {
+		if got, err := e.Press(view, list, 1, modui.Press{}); err != nil || strings.Join(got.Messages, "") != "picked" {
 			t.Fatal(got, err)
 		}
-		if got, err := e.Press(view, row.Children[1], -1); err != nil || len(got.Messages) != 0 || len(got.Children) != 1 || got.Children[0].Kind != "close" {
+		if got, err := e.Press(view, row.Children[1], -1, modui.Press{}); err != nil || len(got.Messages) != 0 || len(got.Children) != 1 || got.Children[0].Kind != "close" {
 			t.Fatal(got, err)
 		}
-		if got, err := e.Press(view, row.Children[2], -1); err != nil || strings.Join(got.Messages, "") != "ok" {
+		if got, err := e.Press(view, row.Children[2], -1, modui.Press{}); err != nil || strings.Join(got.Messages, "") != "ok" {
 			t.Fatal(got, err)
 		}
-		if got, err := e.Press(view, row.Children[3], -1); err == nil || strings.Join(got.Messages, "") != "lost" || !strings.Contains(err.Error(), "scripts/action.star:3: own error") || strings.Contains(err.Error(), "on_press") {
+		if got, err := e.Press(view, row.Children[3], -1, modui.Press{}); err == nil || strings.Join(got.Messages, "") != "lost" || !strings.Contains(err.Error(), "scripts/action.star:3: own error") || strings.Contains(err.Error(), "on_press") {
 			t.Fatal(got, err)
 		}
 		if len(list.Labels) != 2 || list.Labels[1] != "Sword" || len(list.Values) != 2 || list.Values[0] != "" || list.Values[1] != "3" || row.Children[1].Style != "frame" || row.Children[2].Style != "plate" || row.Children[3].Style != "button" {
@@ -398,7 +441,7 @@ load("scripts/action.star","broken")
 		}
 	}
 	press := func(v modui.View, id string, i int) (modui.Row, error) {
-		return res.Views[0].Press(v, modui.Row{ID: id}, i)
+		return res.Views[0].Press(v, modui.Row{ID: id}, i, modui.Press{})
 	}
 	if row, err := press(view, "yes", -1); err != nil || strings.Join(row.Messages, "") != "ok" {
 		t.Fatal(row, err)
@@ -446,14 +489,18 @@ def answer(p):
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := pair.Views[0].Press(view, first.Children[0], -1); err != nil || len(got.Children) != 1 || got.Children[0].Kind != "close" {
+	if got, err := pair.Views[0].Press(view, first.Children[0], -1, modui.Press{}); err != nil || len(got.Children) != 1 || got.Children[0].Kind != "close" {
 		t.Fatal(got, err)
 	}
-	if got, err := pair.Views[0].Press(view, first.Children[1], 0); err != nil || len(got.Children)+len(got.Messages) != 0 {
+	if got, err := pair.Views[0].Press(view, first.Children[1], 0, modui.Press{}); err != nil || len(got.Children)+len(got.Messages) != 0 {
 		t.Fatal(got, err)
 	}
-	if got, err := pair.Views[1].Press(view, second.Children[0], -1); err != nil || strings.Join(got.Messages, "") != "B" {
+	if got, err := pair.Views[1].Press(view, second.Children[0], -1, modui.Press{}); err != nil || strings.Join(got.Messages, "") != "B" {
 		t.Fatal(got, err)
+	}
+	school, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"school"})
+	if err != nil {
+		t.Fatal(err)
 	}
 	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"trainer"})
 	if err != nil {
@@ -463,6 +510,19 @@ def answer(p):
 		view.Skills[i] = modui.Rating{ID: string(rune('a' + i)), Name: "Skill", Value: 1, Limit: 100, Price: 100}
 	}
 	for _, base := range []string{"rom1-en", "rom2-ru"} {
+		lessons, err := Load(school, base, nil, Options{})
+		if err != nil || len(lessons.PageErrors) != 0 || len(lessons.Views) != 2 {
+			t.Fatal(base, lessons.PageErrors, err)
+		}
+		for _, room := range lessons.Views {
+			page, err := room.Fill(view)
+			if err != nil || page.Kind != "room" || !page.Book {
+				t.Fatal(page, err)
+			}
+			if room.Name == "school_room" && page.Children[0].Children[1].Children[1].Label != "220" {
+				t.Fatal(page)
+			}
+		}
 		res, err := Load(mods, base, nil, Options{})
 		if err != nil || len(res.PageErrors) != 0 || len(res.Views) != 1 {
 			t.Fatal(base, err, res.PageErrors)
@@ -472,14 +532,14 @@ def answer(p):
 		if err != nil || row.Kind != "room" || !row.Book || !row.Pack || len(row.Children) != 5 {
 			t.Fatal(base, err, row.Kind)
 		}
-		if got, err := e.Press(view, row.Children[2], -1); err != nil || len(got.Messages) != 1 {
+		if got, err := e.Press(view, row.Children[2], -1, modui.Press{}); err != nil || len(got.Messages) != 1 {
 			t.Fatal(got, err)
 		}
 		skill := row.Children[0].Children[1].Children[1]
 		if skill.Label != "100" {
 			t.Fatal(skill)
 		}
-		if row, err := e.Press(view, skill, -1); err != nil || strings.Join(row.Messages, "") != "Skill" {
+		if row, err := e.Press(view, skill, -1, modui.Press{}); err != nil || strings.Join(row.Messages, "") != "Skill" {
 			t.Fatal(base, err, row)
 		}
 	}

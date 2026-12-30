@@ -18,7 +18,7 @@ func trainingHuman() HumanState {
 
 func TestHumanTrainingWholeCoupledState(t *testing.T) {
 	h := trainingHuman()
-	n, err := h.Train(1)
+	n, err := h.Train(1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestHumanTrainingWholeCoupledState(t *testing.T) {
 	if err != nil || price != 518 {
 		t.Fatalf("base10/live12 price %d %v", price, err)
 	}
-	second, err := n.Train(1)
+	second, err := n.Train(1, 1)
 	if err != nil || second.Base.Skill[1] != 11 || second.Attack.Skill[1] != 13 || second.SkillXP[1] != 1854 {
 		t.Fatalf("repeat %+v %v", second, err)
 	}
@@ -59,7 +59,7 @@ func TestHumanSecondPhysicalProjectsCurrentThenTrainsModifier(t *testing.T) {
 	if d.Combat.SecondBase != 231 || d.Combat.SecondSpread != 249 || h.ProjectionError() != nil {
 		t.Fatal("LOAD did not project current bytes")
 	}
-	n, err := h.Train(1)
+	n, err := h.Train(1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestHumanTrainingPreservesShadowsAndTheStoredStatistic(t *testing.T) {
 	h.Body, h.Modifier.StatCap[0] = 80, -20
 	h.Modifier.Speed = 65506 // -30; clears modifier, not wrapped live speed
 	h.Base.Skill[1], h.Modifier.Attack.Skill[1] = 99, 32767
-	n, err := h.Train(1)
+	n, err := h.Train(1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +97,14 @@ func TestHumanTrainingRefusesUnsupportedInputsTransactionally(t *testing.T) {
 	} {
 		h := trainingHuman()
 		mutate(&h)
-		got, err := h.Train(1)
+		got, err := h.Train(1, 1)
 		if err == nil || got != h {
 			t.Fatalf("unsupported mutation committed: %+v %v", got, err)
 		}
 	}
 	for _, slot := range []int{-1, 0, 6} {
 		h := trainingHuman()
-		got, err := h.Train(slot)
+		got, err := h.Train(slot, 1)
 		if err == nil || got != h {
 			t.Fatal("unsupported school slot admitted")
 		}

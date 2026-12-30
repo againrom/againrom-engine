@@ -49,48 +49,56 @@ func (w *World) deed(ai, ti int, c skillCredit, offer bool, cause string) rules.
 		e.Value = w.targetWorth(c, ti)
 	}
 	e.Give = func(to rules.Recipient, n int64, slot int32) []rules.Gain {
-		if n <= 0 || n > math.MaxInt32 || slot < 0 || slot >= skillSlots {
-			return nil
-		}
-		var receivers []skillCredit
-		add := func(id uint32) {
-			i := indexOfEntity(w.entities, EntityID(id))
-			if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
-				return
-			}
-			opponent := ti
-			if i == ti {
-				opponent = ai
-			}
-			if cause == "blow" && opponent >= 0 && !w.computerControlledUnit(w.entities[opponent]) {
-				return
-			}
-			named := slot
-			if named == 0 {
-				if i == ai {
-					named = e.Skill
-					if named == 0 {
-						return
-					}
-				} else {
-					named = w.ownSkill(i)
-				}
-			}
-			if rec, ok := w.skillCredit(i, named, opponent, true, true); ok && rec.payable {
-				receivers = append(receivers, rec)
-			}
-		}
-		if to.Party {
-			for _, u := range e.Party {
-				add(u.ID)
-			}
-		} else {
-			add(to.ID)
-		}
-		paid, _ := w.payShares(receivers, n, false)
-		return paid
+		return w.giveExperience(e, ai, ti, to, n, slot)
 	}
 	return e
+}
+
+func (w *World) GiveExperience(id EntityID, amount int64, slot int32) []rules.Gain {
+	return w.giveExperience(rules.Event{}, -1, -1, rules.Recipient{ID: uint32(id)}, amount, slot)
+}
+
+func (w *World) giveExperience(e rules.Event, ai, ti int, to rules.Recipient, n int64, slot int32) []rules.Gain {
+	if n <= 0 || n > math.MaxInt32 || slot < 0 || slot >= skillSlots {
+		return nil
+	}
+	var receivers []skillCredit
+	add := func(id uint32) {
+		i := indexOfEntity(w.entities, EntityID(id))
+		if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
+			return
+		}
+		opponent := ti
+		if i == ti {
+			opponent = ai
+		}
+		if e.Cause == "blow" && opponent >= 0 && !w.computerControlledUnit(w.entities[opponent]) {
+			return
+		}
+		named := slot
+		if named == 0 {
+			if i == ai {
+				named = e.Skill
+				if named == 0 {
+					return
+				}
+			} else {
+				named = w.ownSkill(i)
+			}
+		}
+		if rec, ok := w.skillCredit(i, named, opponent, true, true); ok && rec.payable {
+			receivers = append(receivers, rec)
+		}
+	}
+	if to.Party {
+		for _, u := range e.Party {
+			add(u.ID)
+		}
+	} else {
+		add(to.ID)
+	}
+	paid, _ := w.payShares(receivers, n, false)
+	return paid
 }
 
 func (w *World) payShares(receivers []skillCredit, amount int64, ordinary bool) ([]rules.Gain, bool) {

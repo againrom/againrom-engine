@@ -149,10 +149,13 @@ func sameControl(a, b modLine) bool {
 	return x.Kind == y.Kind && x.ID == y.ID && len(x.Children) == len(y.Children) && len(x.Labels) == len(y.Labels) && len(x.Cells) == len(y.Cells)
 }
 
-func (f *flow) viewError(err error) {
-	f.modUI.list = nil
-	f.closeModScreen()
-	f.sayView(f.word("mods.failed")+": "+collapseGaps(err.Error()), MessageRed)
+func (f *flow) viewError(err error, prior ...string) {
+	if f.screen == ScreenMod {
+		f.modUI.list = nil
+		f.closeModScreen()
+	}
+	msg := f.word("mods.failed") + ": " + collapseGaps(err.Error())
+	f.sayView(strings.Join(append(prior, msg), " "), MessageRed)
 }
 
 func (f *flow) sayView(msg string, ink MessageInk) {
@@ -384,13 +387,16 @@ func (f *flow) pressView(row modui.Row, index int) {
 		return
 	}
 	f.clearMessage()
-	answer, err := e.Press(d.view, row, index)
-	say := func() {
-		for _, msg := range answer.Messages {
-			f.sayView(msg, MessageWhite)
-		}
+	press := modui.Press{Word: f.word, Here: f.here}
+	if host := f.townModHost(); host != nil {
+		press.State = host.ModAct()
 	}
-	if d.room != nil {
+	if press.State == nil {
+		press.Unavailable = f.word("mods.act.unavailable")
+	}
+	answer, err := e.Press(d.view, row, index, press)
+	town := press.State != nil || d.room != nil
+	if town {
 		d.changed = true
 	}
 	var leave modui.Row
@@ -403,11 +409,6 @@ func (f *flow) pressView(row modui.Row, index int) {
 		case "open", "close":
 			leave = call
 		}
-	}
-	if err != nil {
-		say()
-		f.viewError(err)
-		return
 	}
 	switch leave.Kind {
 	case "close":
@@ -422,11 +423,24 @@ func (f *flow) pressView(row modui.Row, index int) {
 			return
 		}
 		f.showModPage(i)
-		if f.screen != ScreenMod || m.open != i {
+		if err == nil && (f.screen != ScreenMod || m.open != i) {
 			return
 		}
 	}
-	say()
+	if town {
+		if err != nil {
+			f.viewError(err, answer.Messages...)
+		} else if len(answer.Messages) > 0 {
+			f.sayView(strings.Join(answer.Messages, " "), MessageWhite)
+		}
+		return
+	}
+	for _, msg := range answer.Messages {
+		f.sayView(msg, MessageWhite)
+	}
+	if err != nil {
+		f.viewError(err)
+	}
 }
 
 func (a *App) viewLines(children []modui.Row, width int) []modLine {

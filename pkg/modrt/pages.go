@@ -41,7 +41,6 @@ type registration struct {
 type pageToken struct {
 	row          modui.Row
 	count, cells int
-	fn           *starlark.Function
 }
 
 // gearValue is one entry of v.items or v.book.
@@ -246,7 +245,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	var act *action
 	var err error
 	if actingPageCall(name) {
-		act, err = acting(t)
+		act, err = acting(t, false)
 		if err != nil {
 			return nil, err
 		}
@@ -367,9 +366,13 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		*tok = *child
 		r.Hint, err = pageLabel(a[1], ctx.lang)
 	case "open":
-		tok.fn, _ = a[0].(*starlark.Function)
-		if tok.fn == nil {
+		fn, _ := a[0].(*starlark.Function)
+		if fn == nil {
 			return nil, errors.New("expected a fill function")
+		}
+		r.ID = act.open(fn)
+		if r.ID == "" {
+			return nil, errors.New(invalidAnswer)
 		}
 	case "close", "reset", "swap":
 	case "kit", "take":
@@ -685,7 +688,8 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				if index >= 0 {
 					pos = starlark.MakeInt(index)
 				}
-				input = record(starlark.StringDict{"hero": hero, "view": input, "id": starlark.String(id), "index": pos})
+				act.fields = starlark.StringDict{"hero": hero, "view": input, "id": starlark.String(id), "index": pos}
+				input = record(act.fields)
 			}
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}
@@ -697,6 +701,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			t.SetLocal("view", &live)
 			if act != nil {
 				t.SetLocal("action", act)
+				t.SetLocal("experience", act.experience(t))
 			}
 			args := starlark.Tuple{input}
 			if _, closeButton := fn.(*starlark.Builtin); closeButton {
@@ -734,7 +739,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			return modui.Row{}, pageFault(e.Mod, p.fn.Position(), e.Name, err)
 		}
-		e.Press = func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+		e.Press = func(v modui.View, row modui.Row, i int, caller modui.Press) (modui.Row, error) {
 			fn, _ := row.OnPress.(starlark.Callable)
 			if fn == nil && press != nil {
 				fn = press
@@ -745,13 +750,27 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				}
 				return modui.Row{}, fmt.Errorf("%s/%s %q: %s", e.Mod, p.fn.Position(), row.ID, noPress)
 			}
-			act := &action{lang: ctx.lang}
+			act := &action{Press: caller, lang: ctx.lang, members: map[uint32]string{v.Hero.ID: v.Member}}
+			act.open = func(fn *starlark.Function) string {
+				for _, dest := range pages {
+					entry := dest.entry
+					entry.Mod = e.Mod
+					if dest.fn == fn && entry.Place == e.Place && (caller.Here == nil || caller.Here(&entry)) {
+						return entry.Name
+					}
+				}
+				return ""
+			}
 			tok, err := call(v, fn, row.ID, i, act)
-			result, fault := act.result(tok, pages, e.Place)
+			result, fault := act.result(tok)
 			if err == nil {
 				err = fault
 			}
 			if err != nil {
+				if act.notice != "" {
+					result.Messages = append(result.Messages, act.notice)
+					return result, nil
+				}
 				pos := p.fn.Position()
 				if handler, ok := fn.(*starlark.Function); ok {
 					pos = handler.Position()

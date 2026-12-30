@@ -237,7 +237,8 @@ func replayCityMember(b originalCityBinding) (mapload.PartyMember, error) {
 			break
 		}
 		var err error
-		h, err = h.WithRules(b.gameRules).Train(int(b.training[trained]))
+		slot, step := cityTrainingStep(b.training[trained])
+		h, err = h.WithRules(b.gameRules).Train(slot, step)
 		if err != nil {
 			return m, err
 		}
@@ -267,4 +268,13 @@ func bindCityInventory(document originalCityDocument, b *originalCityBinding) {
 	if p, ok := document.(*sav.CityProvenance); ok {
 		b.inventory, b.inventoryErr = p.Inventory(b.character.Identity)
 	}
+}
+
+// Each history byte is a signed slot. Sales count individual steps.
+func cityTrainingStep(code uint8) (int, int32) {
+	slot := int(int8(code))
+	if slot < 0 {
+		return -slot, -1
+	}
+	return slot, 1
 }

@@ -337,7 +337,7 @@ func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 	firstCompletion := !town.won[in.n]
 	town.won[in.n] = true
 	if firstCompletion {
-		town.gold += town.camp.Reward(in.n)
+		town.credit(int64(town.camp.Reward(in.n)))
 		f.CampaignSession.completeFame(f.Campaign.Value(), in.n, in.party, in.w, in.ids, in.roster)
 	}
 	f.Offered = 0

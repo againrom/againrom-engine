@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math"
+	"slices"
 
 	"againrom/pkg/shopstock"
 )
@@ -61,37 +62,53 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 				continue
 			}
 		}
-		row := WornEffectOf(effect.Kind)
-		if row.DirectPool() {
-			if !w.applyUntimedPotionPool(i, effect.Kind, amount) {
-				return false
-			}
-			continue
-		}
-		if e.ActorLoad.Source.Class == 2 {
-			if !w.sourcePotion(i, effect.Kind, amount) {
-				return false
-			}
-			continue
-		}
-		if row.Field == WornStat {
-			slot := row.Slot
-			if amount > e.PotionHeadroom[slot] {
-				amount = e.PotionHeadroom[slot]
-			}
-			if amount > 100-e.PotionStats[slot] {
-				amount = 100 - e.PotionStats[slot]
-			}
-			amount = max(amount, potionGainFloor-e.PotionStats[slot])
-			e.PotionStats[slot] += amount
-			e.PotionHeadroom[slot] = min(100, e.PotionHeadroom[slot]-amount)
-			if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
-				e.NativeBasis.Body += amount
-			}
+		if !w.applyPermanentPotion(i, effect.Kind, amount) {
+			return false
 		}
 	}
 	w.entities[i].refreshExperienceValue()
 	return w.consumeCarriedUnit(i, index)
+}
+
+func (w *World) ChangeStat(id EntityID, slot int, amount int32) bool {
+	kind := slices.IndexFunc(wornEffects[:], func(r WornEffect) bool { return r.Field == WornStat && r.Slot == slot })
+	i := indexOfEntity(w.entities, id)
+	if kind < 0 || i < 0 || !w.entities[i].Alive() {
+		return false
+	}
+	w.deriveAuthored(i)
+	if !w.applyPermanentPotion(i, uint8(kind), amount) {
+		return false
+	}
+	w.entities[i].refreshExperienceValue()
+	return true
+}
+
+func (w *World) applyPermanentPotion(i int, kind uint8, amount int32) bool {
+	e := &w.entities[i]
+	row := WornEffectOf(kind)
+	if row.DirectPool() {
+		return w.applyUntimedPotionPool(i, kind, amount)
+	}
+	if e.ActorLoad.Source.Class == 2 {
+		return w.sourcePotion(i, kind, amount)
+	}
+	if row.Field == WornStat {
+		slot := row.Slot
+		if amount > e.PotionHeadroom[slot] {
+			amount = e.PotionHeadroom[slot]
+		}
+		if amount > 100-e.PotionStats[slot] {
+			amount = 100 - e.PotionStats[slot]
+		}
+		amount = max(amount, potionGainFloor-e.PotionStats[slot])
+		e.PotionStats[slot] += amount
+		e.PotionHeadroom[slot] = min(100, e.PotionHeadroom[slot]-amount)
+		if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
+			e.NativeBasis.Body += amount
+		}
+	}
+	return true
 }
 
 func (w *World) applyUntimedPotionPool(i int, kind uint8, amount int32) bool {
@@ -99,6 +116,10 @@ func (w *World) applyUntimedPotionPool(i int, kind uint8, amount int32) bool {
 	if e.ActorLoad.Source.Class == 2 {
 		return w.sourcePotion(i, kind, amount)
 	}
+	return e.ChangePool(kind, amount)
+}
+
+func (e *Entity) ChangePool(kind uint8, amount int32) bool {
 	switch WornEffectOf(kind).pool {
 	case capHealth:
 		e.setCurrentHealth(potionPool(e.HP, e.MaxHP, amount))

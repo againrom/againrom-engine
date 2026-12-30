@@ -66,12 +66,16 @@ func (p *PartyMember) RetireOriginalHuman() {
 // ApplyOriginalHuman changes only the coupled fields a retained Human derive
 // owns. Equipment, identity, effects and every unrelated party field remain.
 func ApplyOriginalHuman(p *PartyMember, state data.HumanState) {
+	p.applyHumanValues(state)
+	p.OriginalHuman = BindOriginalHuman(*p, state)
+}
+
+func (p *PartyMember) applyHumanValues(state data.HumanState) {
 	p.Hero = state.Hero()
 	for i, xp := range state.SkillXP {
 		p.Carry.SkillXP[i] = int32(xp)
 	}
-	p.Saved.HP, p.Saved.MaxHP, p.Saved.Mana, p.Saved.MaxMana = state.Health, state.HealthMax, state.Mana, state.ManaMax
-	p.OriginalHuman = BindOriginalHuman(*p, state)
+	p.mirrorPools(state.Health, state.HealthMax, state.Mana, state.ManaMax)
 	applyHumanLoad(p, state)
 }
 

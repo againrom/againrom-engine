@@ -145,11 +145,15 @@ func humanFTOL(v float64) (int32, error) {
 	return intmath.Trunc32(v), nil
 }
 
+func (h HumanState) TrainedSkill(slot int) int32 {
+	return humanSigned(h.Base.Skill[slot])
+}
+
 func (h HumanState) TrainingPrice(slot int) (int32, error) {
 	if slot < 1 || slot > 5 {
 		return 0, fmt.Errorf("school training requires slot 1 through 5")
 	}
-	return rules.SchoolPrice(humanSigned(h.Base.Skill[slot]))
+	return rules.SchoolPrice(h.TrainedSkill(slot))
 }
 
 // ProjectionError validates the source-backed current combat projection.
@@ -178,12 +182,15 @@ func (h HumanState) FighterProjectionError() error {
 
 // Train applies R0838 -> R0280 -> R0840 to a value copy. It is
 // transactional: no receiver changes survive any unsupported arithmetic.
-func (h HumanState) Train(slot int) (HumanState, error) {
+func (h HumanState) Train(slot int, amount int32) (HumanState, error) {
 	if slot < 1 || slot > 5 {
 		return h, fmt.Errorf("unsupported Human skill index")
 	}
 	var skills [SkillSlots]int32
-	skills[slot] = int32(h.Base.Skill[slot]) + 1
+	skills[slot] = int32(h.Base.Skill[slot]) + amount
+	if amount < 0 && skills[slot] < 1 {
+		return h, fmt.Errorf("unsupported Human skill level")
+	}
 	return h.Earn([4]int32{}, skills)
 }
 

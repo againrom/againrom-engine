@@ -134,13 +134,13 @@ func experienceFields(e rules.Event) starlark.StringDict {
 }
 
 type experienceCall struct {
+	admit        func(starlark.Value) (int32, error)
 	event        *starlarkstruct.Struct
 	fields       starlark.StringDict
 	units        map[*unitRecord]bool
-	give         func(rules.Recipient, int64, int32) []rules.Gain
+	give         func(rules.Recipient, int64, int32) ([]rules.Gain, error)
 	current      func() []rules.Gain
 	trace        func([]rules.Gain, int64)
-	calls        int
 	called, paid bool
 }
 
@@ -163,10 +163,18 @@ func (c *experienceCall) allows(u *unitRecord) bool {
 	return false
 }
 
+func experienceSlot(skill starlark.Value) (int32, error) {
+	var slot int32
+	if skill != nil && (starlark.AsInt(skill, &slot) != nil || slot < 1 || slot > 5) {
+		return 0, errors.New("expected skill in 1..5")
+	}
+	return slot, nil
+}
+
 func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	c, _ := t.Local("experience").(*experienceCall)
 	if c == nil {
-		return nil, fmt.Errorf("%s is only available in a combat fact or on_experience", b.Name())
+		return nil, fmt.Errorf("%s is unavailable here", b.Name())
 	}
 	var gains []rules.Gain
 	if b.Name() == "current_action" {
@@ -183,16 +191,13 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 		if err := starlark.UnpackArgs(b.Name(), a, kw, "to", &to, "amount", &amount, "skill?", &skill); err != nil {
 			return nil, err
 		}
-		var n, slot int32
+		var n int32
 		if starlark.AsInt(amount, &n) != nil || n < 0 {
 			return nil, errors.New("expected experience in 0..2147483647")
 		}
-		if skill != nil && (starlark.AsInt(skill, &slot) != nil || slot < 1 || slot > 5) {
-			return nil, errors.New("expected skill in 1..5")
-		}
-		c.calls++
-		if c.calls > 4 {
-			return nil, errors.New("at most four give_experience calls")
+		slot, err := c.admit(skill)
+		if err != nil {
+			return nil, err
 		}
 		var rec rules.Recipient
 		switch {
@@ -202,14 +207,19 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 		default:
 			u, ok := to.(*unitRecord)
 			if !ok || !c.allows(u) {
-				return nil, errors.New("expected a unit or party from this event")
+				return nil, errors.New("expected a unit or party")
 			}
 			rec.ID = u.unit.ID
 		}
 		if to != starlark.None && n > 0 && c.give != nil {
-			gains = c.give(rec, int64(n), slot)
+			gains, err = c.give(rec, int64(n), slot)
+			if err != nil {
+				return nil, err
+			}
 			c.paid = c.paid || len(gains) > 0
-			c.trace(gains, int64(n))
+			if c.trace != nil {
+				c.trace(gains, int64(n))
+			}
 		}
 	}
 	list := make([]starlark.Value, len(gains))
@@ -454,7 +464,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if name == "init" {
 			continue
 		}
-		if name == "on_press" && len(l.script.pages) > 0 {
+		if len(l.script.pages) > 0 && name == "on_press" {
 			press = fn
 			continue
 		}
@@ -582,7 +592,18 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		t.SetLocal("eventTexts", &texts)
 		var call experienceCall
 		if p.answer == nil {
-			call = experienceCall{event: event, fields: fields, units: map[*unitRecord]bool{}, give: e.Give}
+			call = experienceCall{event: event, fields: fields, units: map[*unitRecord]bool{}}
+			calls := 0
+			call.admit = func(skill starlark.Value) (int32, error) {
+				calls++
+				if calls > 4 {
+					return 0, errors.New("at most four give_experience calls")
+				}
+				return experienceSlot(skill)
+			}
+			if e.Give != nil {
+				call.give = func(to rules.Recipient, n int64, slot int32) ([]rules.Gain, error) { return e.Give(to, n, slot), nil }
+			}
 			call.trace = func(gains []rules.Gain, asked int64) {
 				if opt.Trace != nil {
 					for _, g := range gains {

@@ -227,7 +227,7 @@ func init() {
 	worldArgReaders["CarriesRune"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(1)}
 	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
-	worldMethods = append(worldMethods, "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
+	worldMethods = append(worldMethods, "ChangeStat", "GiveExperience", "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
 	worldMethods = append(worldMethods, "SetWearRule", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
 	worldWriters = append(worldWriters, "SetWearRule", "SetHandCombat", "ForgetHandSets", "SeatHandSets")
 	worldArgReaders["HandSetFacts"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
@@ -235,7 +235,7 @@ func init() {
 	worldArgReaders["MayHandSet"] = []reflect.Value{reflect.ValueOf(HandSetOrder(SelfSlot, 7, HandSetTake, 1, 0))}
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "ImportOriginalStructures", "ImportSavedGroupPlayers", "ImportOriginalActorMotions", "ImportOriginalCellPlanes", "ImportSavedObjects", "SetRawSessionHead", "SetRawSessionMid", "ImportOriginalCellRecords", "SetSavedCellRecords", "SetSavedSpellEffects", "SetSkillLevels", "ImportOriginalProjectiles", "SetSavedProjectiles", "ImportOriginalDiaries", "SetSavedDiaries")
-	worldWriters = append(worldWriters, "SetPositionRule", "SetPositions")
+	worldWriters = append(worldWriters, "SetPositionRule", "SetPositions", "ChangeStat", "GiveExperience")
 }
 
 // worldArgReaders supplies arguments for every reader that needs them. Arity

@@ -175,6 +175,11 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			return lines, nil, err
 		}
 		if f != nil {
+			if !preview {
+				if err := f.checkPageItems(result); err != nil {
+					return lines, nil, err
+				}
+			}
 			a, err := f.checkPageApp(result.Views)
 			if err != nil {
 				return lines, nil, err

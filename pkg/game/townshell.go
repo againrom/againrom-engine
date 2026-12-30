@@ -518,16 +518,17 @@ func (t *townScreen) trainHeroSkillValues(slot int) string {
 		return "there is no hero to train"
 	}
 	m := &party[i]
-	lesson, refusal := t.schoolLesson(slot, m)
+	lesson, refusal := t.schoolLesson(slot, m, 1)
 	if lesson.learn == nil {
 		return refusal
+	}
+	if lesson.price <= 0 {
+		return "cannot train that skill"
 	}
 	if !t.sess.Town.spend(lesson.price) {
 		return fmt.Sprintf("training costs %d", lesson.price)
 	}
-	value := m.KillValue()
-	lesson.learn()
-	holdKillValue(m, value)
+	lesson.teach(m)
 	if t.room == roomSchool {
 		// TOWN-379: an admitted purchase arms the animation; a refusal
 		// leaves any running animation alone.
@@ -537,27 +538,30 @@ func (t *townScreen) trainHeroSkillValues(slot int) string {
 	return fmt.Sprintf("trained %s to %d for %d", schoolSkillName(m.Mage, slot), m.Hero.Skill[slot], lesson.price)
 }
 
-// schoolLesson is one lesson the school sells a member: its price and the
-// change that teaches it once the purse has paid.
+// A lesson prepares the write before the school takes payment.
 type schoolLesson struct {
 	price int
 	learn func()
 }
 
-// schoolLesson is the lesson in slot for member m, or no lesson and the
-// refusal shown. The member's storage is the row: a source Human and a
-// retained SAV Human train by their Human state, any other member by the
-// native level table.
-func (t *townScreen) schoolLesson(slot int, m *mapload.PartyMember) (schoolLesson, string) {
-	if lesson, refusal, ok := t.originalCityLesson(slot, m); ok {
+func (l schoolLesson) teach(m *mapload.PartyMember) {
+	value := m.KillValue()
+	l.learn()
+	holdKillValue(m, value)
+}
+
+// Source and retained Humans train on their base skills. Native members use the level table.
+func (t *townScreen) schoolLesson(slot int, m *mapload.PartyMember, amount int32) (schoolLesson, string) {
+	if lesson, refusal, ok := t.originalCityLesson(slot, m, amount); ok {
 		return lesson, refusal
 	}
 	price := schoolPrice(m.Hero.Skill[slot])
-	xp, err := rules.SchoolTrainedXP(m.Hero.Skill[slot] + 1)
-	if price <= 0 || err != nil {
+	level := m.Hero.Skill[slot] + amount
+	xp, err := rules.SchoolTrainedXP(level)
+	if err != nil {
 		return schoolLesson{}, "cannot train that skill"
 	}
-	return schoolLesson{price: price, learn: func() { setPartySkill(m, slot, m.Hero.Skill[slot]+1, xp, t.in.Table) }}, ""
+	return schoolLesson{price: price, learn: func() { setPartySkill(m, slot, level, xp, t.in.Table) }}, ""
 }
 
 // setPartySkill writes level and its experience xp into slot of member m: the

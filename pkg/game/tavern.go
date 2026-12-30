@@ -296,7 +296,7 @@ func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
 	if t == nil || !ok || typ >= len(t.mercPool) {
 		return d
 	}
-	d.purse, d.held = &t.gold, &t.mercHired[typ]
+	d.purse, d.held = t, &t.mercHired[typ]
 	if t.mercenaryHiredElsewhere(typ) || t.mercPool[typ] <= 0 {
 		d.refusal = "the squad cannot be hired"
 	}

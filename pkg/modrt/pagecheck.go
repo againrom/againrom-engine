@@ -2,6 +2,7 @@ package modrt
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.starlark.net/starlark"
@@ -21,7 +22,20 @@ type drawCall struct {
 // parameterPress is a handler the caller of a helper chooses.
 const parameterPress = "?"
 
+type pageItem struct{ source, name string }
+
+func (r Result) CheckPageItems(known func(string) bool) []string {
+	var issues []string
+	for _, item := range r.pageItems {
+		if !known(item.name) {
+			issues = append(issues, fmt.Sprintf("%s: unknown item %q", item.source, item.name))
+		}
+	}
+	return issues
+}
+
 type drawChecks struct {
+	words        []drawCall
 	calls        map[drawName][]drawCall
 	aliases      map[drawName]drawName
 	handlers     map[drawName]bool
@@ -122,6 +136,20 @@ func (d *drawChecks) read(f *syntax.File) error {
 					if target.file == key.file {
 						call.name = target.name
 					}
+					var word syntax.Expr
+					switch target.name {
+					case "modify_skill":
+						word = elementArgument(x, "skill", 1)
+					case "modify_stat":
+						word = elementArgument(x, "stat", 1)
+					case "give_experience":
+						word = elementArgument(x, "skill", 2)
+					case "give_item":
+						word = elementArgument(x, "name", 1)
+					}
+					if lit, ok := word.(*syntax.Literal); ok && lit.Token == syntax.STRING {
+						d.words = append(d.words, drawCall{name: target.name, pos: syntax.Start(lit), id: lit.Value.(string)})
+					}
 					if arg := elementArgument(x, "on_press", -1); arg != nil {
 						call.supplied = true
 						call.handler = localCallee(pageCallee(arg), values)
@@ -198,8 +226,23 @@ func (d *drawChecks) target(key drawName) drawName {
 	return key
 }
 
-func (d *drawChecks) errors(mod string, pages []registration) []string {
+func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem) []string {
 	var out []string
+	for _, word := range d.words {
+		source := fmt.Sprintf("%s/%s", mod, word.pos)
+		var err error
+		switch word.name {
+		case "modify_stat":
+			_, err = statField(word.id)
+		case "give_item":
+			*items = append(*items, pageItem{source, word.id})
+		default:
+			_, err = skillField(word.id)
+		}
+		if err != nil {
+			out = append(out, fmt.Sprintf("%s: %v", source, err))
+		}
+	}
 	seen := map[drawName]bool{}
 	var walk func(drawName)
 	walk = func(key drawName) {
@@ -223,8 +266,9 @@ func (d *drawChecks) errors(mod string, pages []registration) []string {
 					}
 				}
 			}
-			if name, ok := strings.CutPrefix(callee.name, "ui."); ok && actingPageCall(name) {
-				c.fault = outsideAction
+			name, ui := strings.CutPrefix(callee.name, "ui.")
+			if ui && actingPageCall(name) || slices.Contains(actionCalls, callee.name) || callee.name == "give_experience" {
+				c.fault = callee.name + ": " + outsideAction
 			}
 			if c.fault != "" {
 				out = append(out, fmt.Sprintf("%s/%s: %s", mod, c.pos, c.fault))

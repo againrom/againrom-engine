@@ -51,6 +51,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Town buttons can charge gold, change skills, stats, health, mana or gold, and give items or experience. The school example sells lessons in Plagat.
+- [BASE] `-check` names commands used while drawing and unknown skill, stat and item names written in quotes.
 - [BASE] Buttons and lists can each name their own handler. The common handler still answers the others.
 - [BASE] Functions can appear in any order in a script. Define constants before the lines that read them during loading.
 - [BASE] A button can run several commands in one press without `return`. Changes take effect before the page closes or another one opens.

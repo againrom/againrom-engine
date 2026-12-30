@@ -43,7 +43,7 @@ func TestTrainedHumanMissionUsesOriginalFoldOrderAndCombat(t *testing.T) {
 				Fighter: true, TypeID: 33, InventoryWeight: tc.weight, Experience: 1400, SkillXP: [6]uint32{0, 1400},
 				Attack: data.HumanAttack{Active: 1}, Base: data.HumanAttack{Skill: [6]uint16{0, 9}},
 				Modifier: data.HumanModifier{Speed: tc.modifier, Capacity: 1000, Attack: data.HumanAttack{DamageBase: 40}}}
-			h, err := h.Train(1)
+			h, err := h.Train(1, 1)
 			if err != nil {
 				t.Fatal(err)
 			}

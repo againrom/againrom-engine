@@ -8,14 +8,14 @@ import (
 
 // TrainSourceParty keeps a post-equipment source basis on the established
 // Human school path. Unsupported class/slot/domain fails before purse commit.
-func TrainSourceParty(p PartyMember, slot int, r sim.Rules) (PartyMember, int32, error) {
+func TrainSourceParty(p PartyMember, slot int, amount int32, r sim.Rules) (PartyMember, int32, error) {
 	var price int32
 	out, err := changeSourceHuman(p, r, func(h data.HumanState) (data.HumanState, error) {
 		var err error
 		if price, err = h.TrainingPrice(slot); err != nil {
 			return h, err
 		}
-		return h.Train(slot)
+		return h.Train(slot, amount)
 	})
 	if err != nil {
 		return p, 0, err
@@ -37,7 +37,7 @@ func SourceSkills(p PartyMember) (out [data.SkillSlots]int32, ok bool) {
 	}
 	h := SourceHumanState(p.Carry.LiveLoad.Inventory.Source, 0)
 	for i := range out {
-		out[i] = int32(int16(h.Base.Skill[i]))
+		out[i] = h.TrainedSkill(i)
 	}
 	return out, true
 }
@@ -56,14 +56,7 @@ func changeSourceHuman(p PartyMember, r sim.Rules, change func(data.HumanState) 
 		return p, err
 	}
 	out := clonePartyMember(p)
-	applyHumanLoad(&out, n)
-	out.Hero = n.Hero()
-	for i, xp := range n.SkillXP {
-		out.Carry.SkillXP[i] = int32(xp)
-	}
-	if out.Saved != nil {
-		out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = n.Health, n.HealthMax, n.Mana, n.ManaMax
-	}
+	out.applyHumanValues(n)
 	out.RetireOriginalHuman()
 	return out, nil
 }
@@ -155,9 +148,7 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 	out.Carry.SkillXP = a.SkillXP
 	out.Hero = SourceHumanState(a.SourceNow(), a.ActorLoad.Accumulator).Hero()
 	out.Book, out.KnownSpells = a.Book, a.KnownSpells
-	if out.Saved != nil {
-		out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = a.HP, a.MaxHP, a.Mana, a.MaxMana
-	}
+	out.mirrorPools(a.HP, a.MaxHP, a.Mana, a.MaxMana)
 	out.RetireOriginalHuman()
 	if destination != nil {
 		*destination = receipt

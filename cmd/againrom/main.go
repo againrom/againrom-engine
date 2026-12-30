@@ -1023,7 +1023,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 				fmt.Fprintln(stderr, "againrom: error:", issue)
 				broken = true
 			}
-			warnings, err := front.CheckModPages(modRun.Views)
+			warnings, err := front.CheckModPages(modRun)
 			if err != nil {
 				fmt.Fprintln(stderr, "againrom: error:", err)
 				broken = true

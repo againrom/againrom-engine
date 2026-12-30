@@ -44,6 +44,7 @@ var laterIDs = map[string]bool{
 	"menu.mods": true, "menu.mod_close": true,
 	"mods.room.body": true, "mods.room.reaction": true, "mods.room.mind": true, "mods.room.spirit": true,
 	"mods.room.exit": true, "mods.room.pack": true, "mods.room.book": true, "mods.room.previous": true,
+	"mods.act.pay": true, "mods.act.value": true, "mods.act.item": true, "mods.act.unavailable": true,
 	"mods.room.next": true, "mods.room.character": true,
 	"mods.town.any": true, "mods.town.fighter": true, "mods.town.mage": true,
 	"mods.all_lines": true, "mods.set.name": true, "mods.set.record": true, "mods.set.clear": true, "mods.set.take": true, "mods.set.held": true, "mods.failed": true, "mods.map_lines": true, "mods.need.any": true, "mods.need.fighter": true, "mods.need.mage": true, "mods.number": true, "mods.refused": true, "mods.settings": true,
@@ -211,7 +212,7 @@ func TestLanguageReadsTheInstallEntry(t *testing.T) {
 	}
 }
 
-// TestEveryUsedIDIsInTheEnglishTable reads the production sources of pkg/ui and
+// TestEveryUsedIDIsInTheEnglishTable reads the production sources of pkg/ui, pkg/modrt and
 // pkg/game for word lookups by a literal id: Text, word and menuWord, and a
 // literal id in a field word or ...Word, or in a list whose name ends in
 // Words. Every id read is in the English table, and every English id is read.
@@ -228,7 +229,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 	// Ids built as a literal prefix plus a key (`"editor.mod." + key`) are
 	// read by prefix; the scan cannot see which keys reach them.
 	var prefixes []string
-	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile", "../mod"} {
+	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile", "../mod", "../modrt"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
@@ -289,7 +290,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if ok && sel.Sel.Name == "tail" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])
 					}
-					if ok && len(n.Args) == 1 && (sel.Sel.Name == "Text" || sel.Sel.Name == "word" || sel.Sel.Name == "plainWord" || sel.Sel.Name == "menuWord" || sel.Sel.Name == "goldWord") {
+					if ok && len(n.Args) == 1 && (sel.Sel.Name == "Text" || sel.Sel.Name == "word" || sel.Sel.Name == "Word" || sel.Sel.Name == "plainWord" || sel.Sel.Name == "menuWord" || sel.Sel.Name == "goldWord") {
 						args = append(args, n.Args[0])
 					}
 					if fn, ok := n.Fun.(*ast.Ident); ok && (fn.Name == "wordChoices" || fn.Name == "num" || fn.Name == "choice") {

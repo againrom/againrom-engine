@@ -1,9 +1,11 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
@@ -81,7 +83,22 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 	return a, a.SetModScreens(nil, views...)
 }
 
-func (f *FrontEnd) CheckModPages(views []modui.Entry) ([]string, error) {
+func (f *FrontEnd) checkPageItems(run modrt.Result) error {
+	issues := run.CheckPageItems(func(name string) bool {
+		_, ok := mapload.CheatItem(name, f.Table)
+		return ok
+	})
+	if len(issues) > 0 {
+		return errors.New(strings.Join(issues, "\n"))
+	}
+	return nil
+}
+
+func (f *FrontEnd) CheckModPages(run modrt.Result) ([]string, error) {
+	if err := f.checkPageItems(run); err != nil {
+		return nil, err
+	}
+	views := run.Views
 	for _, e := range views {
 		if e.At != nil {
 			a, err := f.checkPageApp(views)

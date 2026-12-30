@@ -441,7 +441,7 @@ func TestReleaseHeadlessPointerActionsReachTheTown(t *testing.T) {
 				{Kind: "panel", Rect: image.Rect(16, 10, 448, 260), Children: []modui.Row{{Kind: "button", ID: "hello", Label: "Hello"}}},
 			}}, nil
 		},
-		Press: func(v modui.View, row modui.Row, i int) (modui.Row, error) {
+		Press: func(v modui.View, row modui.Row, i int, _ modui.Press) (modui.Row, error) {
 			return modui.Row{Messages: []string{row.ID}}, nil
 		}}
 	if err := app.SetModScreens(nil, entry); err != nil {

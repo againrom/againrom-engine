@@ -81,6 +81,11 @@ func (g unitGoods) mark() (undo func()) {
 	page, party := *t, mapload.CloneParty(t.shopParty())
 	shop := cloneShopState(t.deal())
 	gold, graph := t.sess.Town.gold, t.sess.Town.cityObjects
+	departure := t.sess.partyItems(nil).departure()
+	var prior []mapload.PartyMember
+	if departure != nil {
+		prior = departure.party
+	}
 	var held []sim.ItemInstance
 	if bag := t.shopBag(); bag != nil {
 		held = *bag
@@ -101,6 +106,9 @@ func (g unitGoods) mark() (undo func()) {
 		copy(t.sess.Carried, party)
 		if bag := t.shopBag(); bag != nil {
 			*bag = held
+		}
+		if departure != nil && len(prior) == 0 {
+			departure.party = prior
 		}
 		*t.deal() = *shop
 		t.sess.Town.gold, t.sess.Town.cityObjects = gold, graph

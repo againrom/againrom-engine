@@ -130,20 +130,36 @@ func cityBookMutation[T any](t *T, sess func(*T) **CampaignSession, in *InstallR
 	if s.Town == nil || s.Town.cityObjects == nil {
 		return action(t)
 	}
-	if err := s.Town.cityObjects.Validate(); err != nil {
+	candidate, err := s.beginCityBookMutation()
+	if err != nil {
 		return ui.TownAction{Msg: err.Error()}
 	}
 	n := *t
-	*sess(&n) = s.cityBookCandidate()
+	*sess(&n) = candidate
 	result := action(&n)
-	c := *sess(&n)
-	graph, err := prepareCityPartyBookChanges(c.Town.cityObjects, s.Carried, c.Carried, in.Table)
-	if err != nil {
+	if err := s.adoptCityBookMutation(*sess(&n), in.Table); err != nil {
 		return ui.TownAction{Msg: "cannot update city book: " + err.Error()}
 	}
-	c.Town.cityObjects = graph
-	s.commitCityBookCandidate(c)
 	*sess(&n) = s
 	*t = n
 	return result
+}
+
+func (s *CampaignSession) beginCityBookMutation() (*CampaignSession, error) {
+	if g := s.Town.cityObjects; g != nil {
+		if err := g.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	return s.cityBookCandidate(), nil
+}
+
+func (s *CampaignSession) adoptCityBookMutation(c *CampaignSession, table *mapload.Table) error {
+	graph, err := prepareCityPartyBookChanges(c.Town.cityObjects, s.Carried, c.Carried, table)
+	if err != nil {
+		return err
+	}
+	c.Town.cityObjects = graph
+	s.commitCityBookCandidate(c)
+	return nil
 }

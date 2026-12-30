@@ -170,9 +170,7 @@ func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, deri
 		s.Movement = sim.HumanMovement{Present: true, RawSpeed: int16(h.Speed), NativeSpeed: s.Speed, Load: s.Load, Capacity: s.Capacity}
 		p.Carry.LiveLoad = &s
 		p.Hero = h.Hero()
-		if p.Saved != nil {
-			p.Saved.HP, p.Saved.MaxHP, p.Saved.Mana, p.Saved.MaxMana = h.Health, h.HealthMax, h.Mana, h.ManaMax
-		}
+		p.mirrorPools(h.Health, h.HealthMax, h.Mana, h.ManaMax)
 		if reconcile {
 			reconcilePartyStacks(before, p, t)
 		}
@@ -310,6 +308,12 @@ func ValidatePartyLoad(p PartyMember) error {
 		}
 	}
 	return nil
+}
+
+func (p *PartyMember) mirrorPools(hp, maxHP, mana, maxMana int32) {
+	if p.Saved != nil {
+		p.Saved.HP, p.Saved.MaxHP, p.Saved.Mana, p.Saved.MaxMana = hp, maxHP, mana, maxMana
+	}
 }
 
 func applyHumanLoad(p *PartyMember, state data.HumanState) {

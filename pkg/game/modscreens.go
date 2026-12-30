@@ -70,7 +70,7 @@ func setRatings(s *modui.Snapshot, r rules.Rules, book words.Book, m mapload.Par
 		id := pair[class]
 		level := h.Skill[i+1]
 		if stored {
-			level = int32(int16(source.Base.Skill[i+1]))
+			level = source.TrainedSkill(i + 1)
 		}
 		s.Skills[i] = modui.Rating{ID: id, Name: book.Text("load.mods.skill." + id), Value: level, Limit: r.SkillCap(), Price: int32(schoolPrice(level))}
 	}

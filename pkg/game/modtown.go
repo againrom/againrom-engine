@@ -1,7 +1,9 @@
 package game
 
 import (
+	"fmt"
 	"maps"
+	"math"
 	"slices"
 
 	"againrom/pkg/data"
@@ -91,8 +93,8 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject) {
 	m := t.sess.Carried[i]
 	in := t.in
-	card := partyPanelSubject(m, in.Table, in.Words)
-	unit := rules.Unit{ID: uint32(i + 1), HP: int32(card.HP), MaxHP: int32(card.MaxHP), Mana: int32(card.Mana)}
+	snap := t.memberValues(m, i)
+	unit := snap.Hero
 	shop := t.shopController
 	shop.shopMember = i
 	start := func() (data.ItemCode, bool) { return shop.shopWeaponFallbackCode(i) }
@@ -106,17 +108,25 @@ func (t *townScreen) memberSnapshot(i int) (modui.Snapshot, ui.InventorySubject)
 	}
 	fillInventoryPack(&subject, src, in.Table, stacks, shop.shopIcons(), func(data.ItemCode) bool { return false })
 	subject.PackInfo = packInfoLines(stacks, in.Table, in.Words)
-	gold := int64(t.sess.Town.Gold())
+	gold := snap.Gold
 	appendInventoryGold(&subject, gold, loadInventoryGoldIcon(src), purseInfo(nil, in.Words, gold))
 	book, _ := shop.shownBook().entries()
 	g := modGear{text: headlessText(in.textSelector())}
 	gear := &modui.Gear{Figure: subject.Figure, Items: g.gearItems(subject), Book: g.bookCells(book)}
-	snap := modui.Snapshot{Gold: gold, Hero: unit, HasHero: true, Mage: m.Mage, Gear: gear, Live: t.campaignValues(m.ID)}
+	snap.Gear, snap.Live = gear, t.campaignValues(m.ID)
+	return snap, subject
+}
+
+func (t *townScreen) memberValues(m mapload.PartyMember, i int) modui.Snapshot {
+	in := t.in
+	card := partyPanelSubject(m, in.Table, in.Words)
+	unit := rules.Unit{ID: uint32(i + 1), HP: int32(card.HP), MaxHP: int32(card.MaxHP), Mana: int32(card.Mana)}
+	snap := modui.Snapshot{Member: m.ID, Gold: int64(t.sess.Town.Gold()), Hero: unit, HasHero: true, Mage: m.Mage}
 	h := m.Hero
 	h.Body, h.Reaction, h.Mind, h.Spirit = int32(card.Char.Body), int32(card.Char.Reaction), int32(card.Char.Mind), int32(card.Char.Spirit)
-	source, stored := m.OriginalHumanState()
+	source, stored := trainingHumanState(m)
 	setRatings(&snap, mapload.TableRules(in.Table), in.Words.Engine, m, h, int32(card.MaxMana), source, stored)
-	return snap, subject
+	return snap
 }
 
 func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
@@ -192,4 +202,221 @@ func (t *townScreen) modStacks(shop *shopController, m mapload.PartyMember) []si
 		stacks = shop.shopPackStacks()
 	}
 	return stacks
+}
+
+type townAct struct {
+	screen *townScreen
+}
+
+func (t *townScreen) ModAct() modui.Act {
+	if t == nil || t.visit != nil || t.sess == nil || t.sess.Town == nil || t.in == nil {
+		return nil
+	}
+	return townAct{screen: t}
+}
+
+func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) bool) (bool, error) {
+	parent := a.screen.sess
+	c, err := parent.beginCityBookMutation()
+	if err != nil {
+		return false, err
+	}
+	t := *a.screen
+	t.sess = c
+	if !apply(&t, &c.Carried[i]) {
+		return false, nil
+	}
+	if err := parent.adoptCityBookMutation(c, t.in.Table); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (a townAct) Spend(sum int) (int64, bool) {
+	town := a.screen.sess.Town
+	ok := sum == 0 || town.spend(sum)
+	return int64(town.Gold()), ok
+}
+
+func (a townAct) member(unit modui.Target) (int, *mapload.PartyMember) {
+	party := a.screen.sess.Carried
+	i, err := shopOwnerMember(party, shopOwnerQuantity{PartyID: unit.Member, Member: int(unit.ID) - 1})
+	if err != nil || unit.Party {
+		return -1, nil
+	}
+	return i, &party[i]
+}
+
+func (a townAct) Modify(unit modui.Target, field modui.Field, amount int64) (int64, bool) {
+	i, m := a.member(unit)
+	if m == nil {
+		return 0, false
+	}
+	t := a.screen
+	s := t.memberValues(*m, i)
+	var value, low, high int64
+	var kind uint8
+	switch field.Kind {
+	case "skill":
+		if field.Slot < 1 || field.Slot >= data.SkillSlots || field.Mage != s.Mage || m.UnitMember() {
+			return 0, false
+		}
+		r := s.Skills[field.Slot-1]
+		value, low, high = int64(r.Value), 1, int64(r.Limit)
+	case "stat":
+		if field.Slot < 0 || field.Slot >= len(s.Stats) || m.UnitMember() {
+			return 0, false
+		}
+		r := s.Stats[field.Slot]
+		value, low, high = int64(r.Value), 1, int64(r.Limit)
+	case "hp":
+		value, low, high, kind = int64(s.Hero.HP), 1, int64(s.Hero.MaxHP), 6
+	case "mana":
+		value, high, kind = int64(s.Hero.Mana), int64(s.MaxMana), 9
+	case "gold":
+		value, high = s.Gold, math.MaxInt32
+	default:
+		return 0, false
+	}
+	if amount == 0 {
+		return value, true
+	}
+	if !sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false) || amount < math.MinInt32 || amount > math.MaxInt32 || value < low-amount || value > high-amount {
+		return 0, false
+	}
+	want := value + amount
+	switch field.Kind {
+	case "gold":
+		t.sess.Town.credit(amount)
+	case "skill", "stat":
+		ok, _ := a.change(i, func(t *townScreen, m *mapload.PartyMember) bool {
+			if field.Kind == "skill" {
+				lesson, _ := t.schoolLesson(field.Slot, m, int32(amount))
+				if lesson.learn == nil {
+					return false
+				}
+				lesson.teach(m)
+				m.KeepTownPools(t.in.Table, s.Hero.HP, s.Hero.Mana)
+				return t.memberValues(*m, i).Skills[field.Slot-1].Value == int32(want)
+			}
+			next, err := mapload.ChangeTownActor(*m, t.in.Table, true, func(w *sim.World, id sim.EntityID) bool {
+				return w.ChangeStat(id, field.Slot, int32(amount))
+			})
+			if err != nil {
+				return false
+			}
+			next.KeepTownPools(t.in.Table, s.Hero.HP, s.Hero.Mana)
+			refreshDerivedPartyBook(&next, t.in.Table)
+			*m = next
+			return t.memberValues(next, i).Stats[field.Slot].Value == int32(want)
+		})
+		if !ok {
+			return 0, false
+		}
+	default:
+		e := sim.Entity{HP: s.Hero.HP, MaxHP: s.Hero.MaxHP, Mana: s.Hero.Mana, MaxMana: s.MaxMana}
+		next := mapload.CloneParty([]mapload.PartyMember{*m})[0]
+		if !next.ChangeTownPool(e, kind, int32(amount)) {
+			return 0, false
+		}
+		pools := t.memberValues(next, i).Hero
+		if field.Kind == "hp" && pools.HP != int32(want) || field.Kind == "mana" && pools.Mana != int32(want) {
+			return 0, false
+		}
+		*m = next
+	}
+	return want, true
+}
+
+func (a townAct) GiveItem(unit modui.Target, name string) (bool, error) {
+	t := a.screen
+	item, ok := mapload.CheatItem(name, t.in.Table)
+	if !ok {
+		return false, fmt.Errorf("unknown item %q", name)
+	}
+	i, m := a.member(unit)
+	if m == nil {
+		return false, nil
+	}
+	before := t.memberValues(*m, i)
+	if !sim.LifeStanding.Holds(int64(before.Hero.HP), 0, false) {
+		return false, nil
+	}
+	shop := t.shopController
+	if shop.row.goods == nil {
+		shop.row = t.hostShopRow()
+	}
+	shop.shopMember, shop.detachedHolder = i, true
+	home := t.sess.partyItems(t.in.Table)
+	if home.profile.kept != nil {
+		item, ok = home.profile.keptForm(item, t.in.Table)
+		if !ok {
+			return false, nil
+		}
+	}
+	kept := m.Kept != nil && m.Kept.HealthMax > 0
+	done := shop.goods().act(func(n *shopController) (ui.TownAction, error) {
+		n.sess.Carried[i].MaterializeHuman()
+		if err := n.goods().putPack(shopItemFromInstance(item, 1), true); err != nil {
+			return ui.TownAction{}, err
+		}
+		if err := n.checkPackSize(); err != nil {
+			return ui.TownAction{}, err
+		}
+		return ui.TownAction{Info: true}, nil
+	})
+	if !done.Info {
+		return false, nil
+	}
+	if kept && (m.Kept == nil || m.Kept.HealthMax == 0) {
+		m.KeepTownPools(t.in.Table, before.Hero.HP, before.Hero.Mana)
+	}
+	return true, nil
+}
+
+func (a townAct) GiveExperience(to modui.Target, amount int64, slot int32) ([]rules.Gain, error) {
+	i, m := a.member(to)
+	if m == nil || amount == 0 {
+		return nil, nil
+	}
+	t := a.screen
+	s := t.memberValues(*m, i)
+	if !sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false) || m.UnitMember() {
+		return nil, nil
+	}
+	var gains []rules.Gain
+	next, err := mapload.ChangeTownActor(*m, t.in.Table, false, func(w *sim.World, id sim.EntityID) bool {
+		gains = w.GiveExperience(id, amount, slot)
+		return true
+	})
+	if err != nil || len(gains) == 0 {
+		return nil, err
+	}
+	if !mapload.HasSourceActor(next) && next.Carry == nil {
+		return nil, fmt.Errorf("missing experience for %q", m.ID)
+	}
+	_, err = a.change(i, func(t *townScreen, m *mapload.PartyMember) bool {
+		if !mapload.HasSourceActor(next) {
+			k := int(gains[0].Skill)
+			setPartySkill(m, k, next.Hero.Skill[k], next.Carry.SkillXP[k], t.in.Table)
+			if m.Carry.NativeHistory != nil {
+				m.Carry.NativeHistory = next.Carry.NativeHistory
+			}
+			next = *m
+		} else {
+			refreshDerivedPartyBook(&next, t.in.Table)
+		}
+		next.KeepTownPools(t.in.Table, s.Hero.HP, s.Hero.Mana)
+		*m = next
+		return true
+	})
+	if err != nil {
+		return nil, err
+	}
+	u := t.memberValues(next, i).Hero
+	u.ID = to.ID
+	for k := range gains {
+		gains[k].Unit = u
+	}
+	return gains, nil
 }

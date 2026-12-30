@@ -12,6 +12,7 @@ import (
 type townModHost interface {
 	ModPlace() string
 	ModTurnWaiting() bool
+	ModAct() modui.Act
 	TownModSnapshot(bool) (uint64, modui.Snapshot)
 	TownModOptions(bool, uint32) []LiveOption
 }

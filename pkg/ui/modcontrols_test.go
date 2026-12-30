@@ -423,7 +423,7 @@ func TestModWindowResumesListAndSendsVisibleText(t *testing.T) {
 			{Kind: "button", ID: "send", Label: "Send"},
 			{Kind: "list", ID: "who", Labels: labels},
 		}}, nil
-	}, Press: func(view modui.View, row modui.Row, _ int) (modui.Row, error) {
+	}, Press: func(view modui.View, row modui.Row, _ int, _ modui.Press) (modui.Row, error) {
 		id := row.ID
 		if id == "send" {
 			sent = view.Texts["note"]

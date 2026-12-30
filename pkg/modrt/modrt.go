@@ -57,6 +57,7 @@ type Options struct {
 type Result struct {
 	Views      []modui.Entry
 	PageErrors []string
+	pageItems  []pageItem
 	// Rules are the parameters the mods set; the original game's when no mod
 	// sets one.
 	Rules rules.Rules
@@ -139,6 +140,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	set := mod.Set{Base: base}
 	var live []rules.LiveField
 	var warnings, pageErrors []string
+	var pageItems []pageItem
 	for _, m := range ordered {
 		id := m.Manifest.ID
 		decl, err := mod.LoadSettings(m.Dir, m.Manifest.API)
@@ -223,7 +225,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)
-			pageErrors = append(pageErrors, script.draw.errors(id, script.pages)...)
+			pageErrors = append(pageErrors, script.draw.errors(id, script.pages, &pageItems)...)
 		}
 		set.Mods = append(set.Mods, entry)
 	}
@@ -281,7 +283,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	if !sh.files.Empty() {
 		sh.files.Order = precedence
 	}
-	return Result{Views: sh.views, PageErrors: pageErrors, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
+	return Result{Views: sh.views, PageErrors: pageErrors, pageItems: pageItems, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
 }
 
 // LanguageFor is the language a mod's text is read in on a base: the locale

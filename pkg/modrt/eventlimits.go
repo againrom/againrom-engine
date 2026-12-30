@@ -293,6 +293,8 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "refuse"}
+
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
 	ui := starlark.StringDict{}
@@ -300,6 +302,9 @@ var eventEnv = func() starlark.StringDict {
 		ui[name] = starlark.NewBuiltin(name, pageCall)
 	}
 	env["ui"] = record(ui)
+	for _, name := range actionCalls {
+		env[name] = starlark.NewBuiltin(name, actCall)
+	}
 	env["give_experience"] = starlark.NewBuiltin("give_experience", experienceMethod)
 	env["current_action"] = starlark.NewBuiltin("current_action", experienceMethod)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
