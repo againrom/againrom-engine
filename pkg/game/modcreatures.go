@@ -266,7 +266,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 			return err
 		}
 		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params, Strings: arms}
-		words[n+i] = mapload.NewModCreature(c.Key, c.Name, c.Origin, int32(c.Face))
+		words[n+i] = mapload.NewModCreature(c.Key, c.Name, c.Origin, c.Kind, int32(c.Face))
 		if len(book.Spells) > 0 || len(c.Skills) > 0 {
 			books = append(books, book)
 		}

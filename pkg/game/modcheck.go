@@ -3,12 +3,14 @@ package game
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
+	"againrom/pkg/rules"
 	"againrom/pkg/ui"
 )
 
@@ -83,30 +85,40 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 	return a, a.SetModScreens(nil, views...)
 }
 
-func (f *FrontEnd) checkPageItems(run modrt.Result) error {
-	issues := run.CheckPageItems(func(name string) bool {
-		_, ok := mapload.ItemByWord(name, f.Table)
-		return ok
+func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
+	issues, warnings := run.CheckPageItems(func(field, word string) bool {
+		switch field {
+		case "item":
+			_, ok := mapload.ItemByWord(word, f.Table)
+			return ok
+		case "item kind":
+			return mapload.KnownItemKind(word)
+		case "spell":
+			return slices.Contains(rules.SpellCatalog(), word)
+		default:
+			return mapload.KnownUnitWord(f.Table, field, word)
+		}
 	})
 	if len(issues) > 0 {
-		return errors.New(strings.Join(issues, "\n"))
+		return warnings, errors.New(strings.Join(issues, "\n"))
 	}
-	return nil
+	return warnings, nil
 }
 
 func (f *FrontEnd) CheckModPages(run modrt.Result) ([]string, error) {
-	if err := f.checkPageItems(run); err != nil {
-		return nil, err
+	warnings, err := f.checkPageItems(run)
+	if err != nil {
+		return warnings, err
 	}
 	views := run.Views
 	for _, e := range views {
 		if e.At != nil {
 			a, err := f.checkPageApp(views)
 			if err != nil {
-				return nil, err
+				return warnings, err
 			}
-			return a.ModEntryWarnings(), nil
+			return append(warnings, a.ModEntryWarnings()...), nil
 		}
 	}
-	return nil, nil
+	return warnings, nil
 }

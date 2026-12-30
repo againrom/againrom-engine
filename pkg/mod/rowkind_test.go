@@ -55,6 +55,9 @@ func TestANewRowKindIsData(t *testing.T) {
 	}
 
 	for value, want := range map[string]string{
+		"kind = \"\"":                    "data/creatures.toml:3: kind must be a non-empty string",
+		"kind = 3":                       "data/creatures.toml:3: kind must be a non-empty string",
+		"kind = \"Bad\"":                 "data/creatures.toml:3: kind \"Bad\" must be 1 to 32 of a-z, 0-9 and '_', starting with a letter",
 		"stats = [1, 9999999999]":        "data/creatures.toml:3: stats is 9999999999; use -2147483648 to 2147483647",
 		"class = { Width = 9999999999 }": "data/creatures.toml:3: Width is 9999999999; use -2147483648 to 2147483647",
 		"class = { Width = \"a\" }":      "data/creatures.toml:3: class key Width must be an integer or a list of integers",
@@ -66,6 +69,20 @@ func TestANewRowKindIsData(t *testing.T) {
 	entry := DocumentRegister{ID: 5, Entries: []DocumentEntry{{ID: 3, TextKey: "\xff"}}}
 	if _, err := documentSourceRows([]DocumentRegister{entry}); err == nil || !strings.HasPrefix(err.Error(), "[[entry]] register = 5, id = 3, text: ") {
 		t.Errorf("an entry that cannot be written: %v", err)
+	}
+
+	first := Creature{RowHead: RowHead{Mod: "m"}, Key: "wolf", Name: "Wolf", Kind: "beast", Face: 1, SheetBytes: []byte{1}, Stats: []int32{1}}
+	for _, key := range []string{"name", "sheet", "face", "stats", "kind"} {
+		first.SetField(key)
+	}
+	patch, err := ParseCreatures("n", CreaturesFile, []byte("[[creature]]\nkey = \"wolf\"\nkind = \"hound\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch.Creatures = append([]Creature{first}, patch.Creatures...)
+	patch.Order = Precedence{"n": {"m"}}
+	if rows, changes, err := MergeCreatures(patch); err != nil || len(rows) != 1 || rows[0].Kind != "hound" || rows[0].Name != "Wolf" || len(changes) != 1 {
+		t.Fatalf("creature kind: %+v %+v %v", rows, changes, err)
 	}
 
 	later := lamp{RowHead: RowHead{Mod: "n", File: file, Line: 7}, Key: "oil", Light: 5}
@@ -100,7 +117,7 @@ func TestRowKindsWriteTheirKeysInOrder(t *testing.T) {
 		StructuresFile: "[[structure]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\npicture = \"a.png\"\ndestroyed = \"b.png\"\ninfo_picture = \"c.png\"\n" +
 			"width = 2\nheight = 2\nfull_height = 3\nhealth = 0\nhover = false\noff = true\n",
 		ObjectsFile: "[[object]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\npicture = \"a.png\"\ntree = true\noff = false\n",
-		CreaturesFile: "[[creature]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\nsheet = \"s.256\"\ninfo_picture = \"i.bmp\"\nsounds = [\"x.wav\", \"\"]\n" +
+		CreaturesFile: "[[creature]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\nkind = \"forest\"\nsheet = \"s.256\"\ninfo_picture = \"i.bmp\"\nsounds = [\"x.wav\", \"\"]\n" +
 			"face = 2\nclass = { Width = 16, MoveAnimTime = [2, 3] }\nstats = [1, -2]\noff = false\n",
 		SpeakersFile: "[[speaker]]\nid = 20001\nname = \"A\"\npicture = \"a.png\"\nmap = \"maps/a.alm\"\nunit = 5\nfigure = \"Unit3\"\noff = false\n",
 	} {
@@ -122,6 +139,20 @@ func TestRowKindsWriteTheirKeysInOrder(t *testing.T) {
 		}
 		if out, err := k.Write(file, nil, d); err != nil || string(out) != src {
 			t.Errorf("%s (%v):\n%s\nwant:\n%s", file, err, out, src)
+		}
+		if file == CreaturesFile {
+			d.Creatures.Creatures[0].Kind = ""
+			without := strings.Replace(src, "kind = \"forest\"\n", "", 1)
+			if out, err := k.Write(file, []byte(src), d); err != nil || string(out) != without {
+				t.Fatalf("cleared kind: %s (%v)", out, err)
+			}
+			old, err := ParseCreatures("", file, []byte(without))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out, err := k.Write(file, nil, Data{Creatures: old}); err != nil || string(out) != without {
+				t.Fatalf("omitted kind: %s (%v)", out, err)
+			}
 		}
 	}
 }

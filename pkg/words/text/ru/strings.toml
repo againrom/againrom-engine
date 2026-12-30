@@ -4867,6 +4867,8 @@
 "editor.creatures.set.save" = "Первое сохранение запишет новых файлов: %d. Оно может занять до полуминуты."
 "editor.creatures.isoff" = "Это существо выключено."
 "editor.creatures.name" = "Имя"
+"editor.creatures.kind" = "Вид в скриптах"
+"editor.creatures.kind.help" = "От 1 до 32 знаков (a-z, 0-9, _), первый — буква. Оставьте пустым, чтобы взять исходный вид или ключ существа."
 "editor.creatures.name.help" = "Имя существа, которое показывает игра."
 "editor.creatures.figure.help" = "Целое число от 0. Пустое поле оставляет начальное значение игры."
 "editor.creatures.healthregen" = "Период восстановления здоровья"

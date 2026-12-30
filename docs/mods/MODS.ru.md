@@ -288,10 +288,9 @@ F5 запускает мод вместе с модами, которых он �
 `tr("Hunt", "Охота")`. В миссии с `hero="any"`, `"fighter"` или `"mage"` окно
 открывается для одного выбранного своего героя.
 
-Функция окна получает `v`: `v.hero`, `v.settings`, `v.kills`,
-`v.local`, `v.items` (надетое по местам, затем сумка по порядку; поля
-`name`, `count`, `worn`) и `v.book` (известные заклинания по порядку
-книги; поля `id`, `name`).
+В окне `v.items` даёт надетые вещи по местам, затем сумку по порядку. У кошелька
+`count` показывает сумму. В `v.book` известные заклинания идут по порядку книги.
+Без героя оба списка пусты. См. [поля окна, вещей и заклинаний](#поля-в-скриптах).
 
 | Вызов | Что на экране |
 |---|---|
@@ -454,12 +453,12 @@ I или мешок открывает сумку, B или угол панел�
 | `modify_hp(unit, amount)` | Меняет текущее здоровье от 1 до `unit.max_hp`. Возвращает здоровье. | Здоровье упало бы ниже единицы или превысило максимум. |
 | `modify_mana(unit, amount)` | Меняет текущую ману от 0 до `unit.max_mana`. Возвращает ману. | Мана стала бы отрицательной или превысила максимум. |
 | `modify_gold(unit, amount)` | Меняет запас золота в общем кошельке от 0 до 2147483647. Возвращает остаток. | Выход за пределы. |
-| `give_item(unit, name)` | Кладёт в мешок одну вещь по точному имени. Возвращает `None`. | Мешок не принимает вещь. |
+| `give_item(unit, name)` | Кладёт в мешок одну вещь. Передайте её `word`. Видимое имя `name` зависит от языка. Возвращает `None`. | Мешок не принимает вещь. |
 | `give_experience(to, amount, skill=None)` | От 0 до 2147483647 единиц опыта бойцу. Возвращает список начислений с полями `unit` и `amount`. | Пределы уменьшают начисление. Пустой список допустим. |
 | `refuse(reason)` | Текст или `tr` длиной от 1 до 256 знаков. | Всегда останавливает и показывает причину. |
 
-Передайте бойца `press.hero`. Для изменения нужен живой боец с таким
-показателем. Команды `modify_*` прибавляют целое число, можно отрицательное.
+Передайте `press.hero` или одного героя из `press.party`. Боец должен быть жив.
+Команды `modify_*` прибавляют целое число, можно отрицательное.
 Ноль ничего не меняет и не вызывает отказа. При росте максимума текущее
 здоровье или мана остаются прежними. Если максимум упал, излишек пропадает.
 
@@ -586,6 +585,109 @@ ui.hud(warning)
 - [Missions in the second game](MODS.md#missions-in-the-second-game): миссия на карте
   мира и в городе.
 
+## Поля в скриптах
+
+В событии читайте поля у `e`, в окне и строке на карте у `v`, при нажатии у `p`.
+Поля и списки показывают начало вызова. Даже после команды `p.hero` и `p.view.party`
+сохраняют прежние значения. Команда возвращает новые. Следующий мод видит изменения первого.
+
+| Объект | Поля |
+|---|---|
+| Боец и герой | `id`, `hp`, `max_hp`, `mana`, `max_mana`, `kind`, `type`, `tier`, `owner`, `hired`, `summoned`, `flying`, `x`, `y`, `defence`, `armor`, `speed`, `sight`, `effects`, `mage`, `stats`, `skills`, `experience`, `worn`, `pack` |
+| Характеристика | `id`, `name`, `value`, `limit` |
+| Навык | `id`, `name`, `level`, `limit`, `school_price` |
+| Вещь | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects` |
+| Эффект на бойце | `word`, `seconds` |
+| Эффект вещи | `word`, `value` |
+| Заклинание в on_cast | `id`, `name`, `word`, `cost`, `school`, `level`, `range`, `attack`, `targets` |
+| Заклинание в v.book | `id`, `name`, `word`, `cost`, `school`, `level`, `range` |
+| on_attack_started | `mission`, `settings`, `attacker`, `target`, `party`, `skill` |
+| on_attack_finished | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
+| on_kill | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
+| on_experience | `mission`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
+| on_training | `mission`, `settings`, `hero`, `enemy`, `amount`, `miss` |
+| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost` |
+| Вариант атаки | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
+| on_weapon | `mission`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
+| Набор оружия | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
+| Окно | `mission`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
+| Нажатие | `mission`, `party`, `hero`, `view`, `id`, `index` |
+
+`mission` — номер миссии, в городе и сетевой игре 0. В окне и при нажатии `party` —
+постоянные герои игрока, предводитель первый. `p.party` и `p.view.party` дают один список.
+В событии флаги равны 1 или 0, в окне и при нажатии — `True` или `False`.
+
+`owner` — номер игрока, `x` и `y` — клетка, `defence` — защита, `armor` — поглощение.
+`hired` отмечает бойца игрока, кроме постоянного героя и призванного существа.
+У чудовища `mage` ложен, списки характеристик, навыков и вещей пусты. Только у
+постоянных героев есть содержимое `worn` и `pack`. Пустое поле даёт 0, `None` или пустой список.
+
+`name` зависит от языка и доступно только в окне и при нажатии. В событии берите
+`id` характеристики или навыка, `word` вещи или заклинания. Слово вещи пишется как
+в файлах мода, у вещи без такого слова оно равно `None`. Слово заклинания дано в
+[таблице](MODS.md#spell-names), например `Fire_Arrow`. `range` — дальность в клетках.
+У эффекта на бойце `seconds` округляется вверх (16 тактов в секунде), у зелья
+`word` равно `"Potion"`. У эффекта вещи `value` — число, слово заклинания или интервал текстом.
+
+Вид вещи — `weapon`, `shield`, `armor`, `potion`, `scroll`, `book` или `other`.
+`worn` вещи — номер места, в сумке 0. Кошелёк в `pack` не входит.
+`count_item(unit, word)` считает надетые вещи и вещи в сумке, складывая `count`.
+Если такой вещи у бойца нет, ответ 0. Неизвестное слово вызывает ошибку.
+Вызов работает и при отрисовке, ничего не меняет и стоит 16 шагов даже при полной сумке.
+Цикл тратит около 17 шагов на вещь. При 1024 шагах хватит примерно на 58 вещей, при 512 — на 28.
+
+Оба примера можно поместить в `main.star`. Первый отмечает начало атаки на орка.
+Второй отмечает убийцу, если у него в руках двуручное оружие.
+
+```python
+def on_attack_started(e):
+    if e.target and e.target.kind == "orc":
+        ui.float_text(e.target, "Orc")
+```
+
+```python
+def on_kill(e):
+    if e.attacker:
+        for item in e.attacker.worn:
+            if item.two_handed:
+                ui.float_text(e.attacker, "2H")
+                return
+```
+
+У строки `Orc_Bow.3` вид `kind` равен `"orc"`, тип `type` — `"orc_bow"`, ступень `tier` — 3.
+Тип берётся до точки в нижнем регистре, без номера ступень равна 1.
+Вне таблицы вид равен типу. У человека вид `human`, тип `None`, ступень 0.
+У существа мода тип и ступень задают `key` и `face`. Введите `forest` в поле «Вид в скриптах»
+на странице «Существа» или добавьте `kind = "forest"` в строку `[[creature]]` файла `data/creatures.toml`.
+От 1 до 32 знаков (a-z, 0-9, _), первый — буква. Без поля берётся вид исходного
+существа, если он известен, иначе `key`.
+
+| Вид | Имена строк до точки, в том же порядке |
+|---|---|
+| `goblin` | Goblin_Pike, Goblin_Sling |
+| `orc` | Orc_Sword, Orc_Bow, Orc_Shaman, Orc_ShamanLeader, MercenaryOrc, MercenaryOrcBase, MercenaryOrc60/70/80/90/100/110 |
+| `ogre` | Ogre |
+| `troll` | Troll, MercenaryTroll, MercenaryTrollBase, MercenaryTroll70/80/90/100/110 |
+| `bat` | Bat_Sonic |
+| `ghost`, `bee`, `squirrel`, `turtle` | Ghost, Bee, Squirrel, Turtle |
+| `dragon`, `daemon`, `wolf`, `spider` | Dragon, Daemon, Wolf, Spider |
+| `succubus`, `dino`, `sheep`, `urd`, `root` | Succubus, Dino, Sheep, Urd, Root |
+| `caterpillar` | Foot_Animated |
+| `skeleton` | F_Skeleton, A_Skeleton, M_Skeleton |
+| `zombie` | F_Zombie, A_Zombie |
+| `necromancer` | Necromancer, GoodNecro, GoodNecroLeader, Necro_Air, Necro_Astral, Necro_Earth, Necro_Fire, Necro_Water, Necro_Female1–5, Necro_Male1–5, Necro_Leader1–5 |
+| `druid` | Druid, Druid_Female2–5, Druid_Male2–5, Druid_Leader2–5, Druid_Mercenary, Druid_Preacher, MercenaryDruidBase, MercenaryDruid60/70/80/90/100/110 |
+| `catapult` | Catapult, CatapultBase, MercenaryCatapult |
+| `ballista` | Ballista |
+| `human` | Human |
+
+`-check` предупреждает о неизвестных словах в кавычках в `count_item` и в сравнениях
+`==` и `!=` с видом и типом бойца, видом вещи, словом вещи или заклинания. В событии он отмечает чтение `name`.
+Источник должен быть виден, например `e.target.kind`, `v.book[0].word` или `i.word` в цикле по `v.items`.
+Слова из переменных и выражений он пропускает. Виды, типы и заклинания сверяются с общими
+таблицами обеих игр, вещи и дополнительные строки — с установленной игрой и загруженными модами.
+Эти предупреждения не мешают загрузке.
+
 ## Опыт за бой
 
 Скопируйте [killxp](examples/killxp/) в `mods/killxp/` и включите мод в
@@ -650,7 +752,7 @@ def on_attack_started(e):
 Во всех трёх событиях есть `attacker` (нападающий), `target` (цель),
 `party` (отряд нападающего) и `settings` (настройки этого мода).
 Если у мода нет настроек, поле `settings` равно `None`.
-У бойца есть `id`, `hp`, `max_hp` и `mana`. Если бойца нет, поле равно
+См. [поля бойца](#поля-в-скриптах). Если бойца нет, поле равно
 `None`. Так бывает, когда убийство никому не засчитали.
 
 В отряде живые постоянные герои игрока на карте, включая спутников.
@@ -757,7 +859,7 @@ def on_weapon(e):
 | Поле | Что получает скрипт |
 |---|---|
 | `e.phase` | `"attack"` для конкретного врага, `"idle"` для ближайшего видимого врага свободного бойца |
-| `e.hero`, `e.enemy` | У каждого есть `id`, `hp`, `max_hp`, `mana` |
+| `e.hero`, `e.enemy` | У каждого есть [поля бойца](#поля-в-скриптах) |
 | `e.settings.name` | Настройка мода |
 | `e.distance` | Расстояние до врага в клетках, рядом будет `1` |
 | `e.casting` | `1`, если колдует любой видимый враг, даже за спиной цели |

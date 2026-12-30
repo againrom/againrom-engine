@@ -15,6 +15,11 @@ import (
 
 func townCommandEntry(t *testing.T, base, body string) modui.Entry {
 	t.Helper()
+	return townCommandMod(t, base, body).Views[0]
+}
+
+func townCommandMod(t *testing.T, base, body string) modrt.Result {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "practice")
 	writeFileAll(t, filepath.Join(dir, mod.ManifestName), []byte("id='practice'\ntitle='Practice'\nversion='1'\napi=2\n"))
 	writeFileAll(t, filepath.Join(dir, modrt.EntryName), []byte(`ui.entry("town", "Practice", room, hero="any")
@@ -27,10 +32,27 @@ def buy(press):
 	if err != nil || len(run.Views) != 1 {
 		t.Fatal(base, err, run.PageErrors)
 	}
-	return run.Views[0]
+	return run
 }
 
 func TestTownCommandsStopAtTheFailingLine(t *testing.T) {
+	{
+		f, _ := shopRoom(t, nil)
+		f.Table.Units = shopCollection{{}, {name: "Wolf.3"}}
+		f.Table.Mods.Creatures = map[int]mapload.ModCreature{1: mapload.NewModCreature("white", "Wolf.3", "other", "hound", 3)}
+		for _, base := range []string{"rom1-en", "rom2-ru"} {
+			run := townCommandMod(t, base, `if hero.kind == "hound" or hero.type == "white" or hero.kind == "druid":
+    count_item(hero,"axe")
+if press.view.book[0].word == "Blizzard" or press.view.items[0].kind == "armor":
+    count_item(hero,"typo")
+if hero.kind == "wrong":
+    give_item(hero,"missing")`)
+			warnings, err := f.CheckModPages(run)
+			if err == nil || !strings.Contains(err.Error(), "missing") || len(warnings) != 2 || !strings.Contains(warnings[0], "typo") || !strings.Contains(warnings[1], "wrong") {
+				t.Fatal(base, warnings, err)
+			}
+		}
+	}
 	const prefix = `if press.view.gold == 495:
     ui.message("next")
     return
@@ -54,6 +76,7 @@ if pay(5) != 495:
 		{"negative", "pay(-1)", "", "pay needs"},
 		{"word", `give_item(hero, "missing")`, "", "unknown item"},
 		{"experience", "give_experience(hero, -1)", "", "expected experience"},
+		{"party", "give_experience(press.view.party, 1)", "", "one hero at a time"},
 		{"zero", `if pay(0) != 495 or modify_gold(hero, 0) != 495 or modify_hp(hero, 0) != hero.hp or modify_mana(hero, 0) != hero.mana:
     fail("pools")
 if modify_skill(hero, "fire", 0) != hero.skills[0].level or modify_stat(hero, "body", 0) != hero.stats[0].value or give_experience(hero, 0):

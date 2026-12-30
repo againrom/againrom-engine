@@ -293,7 +293,7 @@ ui.hud(line)
 	if !full.Read.Changed(probe) {
 		t.Fatal("missed a changed stack")
 	}
-	v := newView(starlark.StringDict{}, &view, probe)
+	v := newView(&view, probe, "game", starlark.None, starlark.None)
 	party, _ := v.Attr("party")
 	for i, id := range []uint32{7, 9} {
 		if unit, ok := unitFromValue(party.(starlark.Tuple)[i]); !ok || unit.ID != id {
@@ -395,6 +395,58 @@ def word():
 
 func TestTownRoomCalls(t *testing.T) {
 	{
+		source := `def on_kill(e):
+    if e.target.kind == "ogree" or "woolf" != e.target.type:
+        return
+    for i in e.attacker.worn:
+        if i.word == "Missing":
+            fail(i.name)
+    key = "dynamic"
+    count_item(e.attacker, key)
+    count_item(e.attacker, "a" + "b")
+    count_item(e.attacker, "Lost")
+    if e.target.kind == key or e.attacker.effects[0].word == "Potion":
+        return
+def on_cast(e):
+    spell = e.spells[0]
+    if "Wrong" == spell.word:
+        fail(spell.name)
+def panel(v):
+    return ui.window("W", ui.text(v.book[0].name if v.book[0].word != "Oops" else v.items[0].name))
+def press(p):
+    for item in p.view.items:
+        if item.word == "Gone" or item.kind == "weaponn":
+            return
+    if p.hero.kind == "friend":
+        count_item(p.hero,"Gift")
+def on_training(e):
+    names = [s.name for s in e.hero.skills]
+    if e.hero.stats[0].name == "Body":
+        return 0
+`
+		files := map[string]string{"mod.toml": practiceManifest, "main.star": source}
+		run, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
+		if err != nil || len(run.PageErrors) != 0 {
+			t.Fatal(err, run.PageErrors)
+		}
+		issues, warnings := run.CheckPageItems(func(field, word string) bool {
+			return field == "kind" && word == "friend" || field == "item" && word == "Gift"
+		})
+		want := []struct{ line, message string }{
+			{"2", "kind \"ogree\""}, {"2", "type \"woolf\""}, {"5", "item \"Missing\""}, {"6", "use word"}, {"10", "item \"Lost\""},
+			{"15", "spell \"Wrong\""}, {"16", "use word"}, {"18", "spell \"Oops\""}, {"21", "item \"Gone\""}, {"21", "item kind \"weaponn\""},
+			{"26", "use id"}, {"27", "use id"},
+		}
+		if len(issues) != 0 || len(warnings) != len(want) {
+			t.Fatal(issues, warnings)
+		}
+		for i, w := range want {
+			if !strings.HasPrefix(warnings[i], "practice/main.star:"+w.line+":") || !strings.Contains(warnings[i], w.message) {
+				t.Error(warnings[i], w)
+			}
+		}
+	}
+	{
 		files := map[string]string{"mod.toml": practiceManifest, "main.star": `ui.entry("town","W",room)
 def room(view):
     draw(view.hero)
@@ -420,7 +472,11 @@ def on_press(press):
 		if err != nil {
 			t.Fatal(err)
 		}
-		issues := append(run.PageErrors, run.CheckPageItems(func(name string) bool { return name == "Axe" })...)
+		items, warnings := run.CheckPageItems(func(_, name string) bool { return name == "Axe" })
+		if len(warnings) != 0 {
+			t.Fatal(warnings)
+		}
+		issues := append(run.PageErrors, items...)
 		want := []string{"mist", "wit", "rain", "pay", "modify_skill", "modify_stat", "modify_hp",
 			"modify_mana", "modify_gold", "give_item", "give_experience", "refuse", "Missing"}
 		if len(issues) != len(want) {

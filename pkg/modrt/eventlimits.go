@@ -45,7 +45,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		}
 	}
 	for _, spec := range events {
-		for name, v := range spec.input(rules.Event{}) {
+		for name, v := range spec.input(rules.Event{}, nil) {
 			fields[name] = true
 			if obj, ok := v.(starlark.HasAttrs); ok {
 				for _, n := range obj.AttrNames() {
@@ -101,7 +101,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			} else if len(x.Params) == 1 {
 				if spec, known := eventByName(x.Name.Name); known {
 					if id, ok := x.Params[0].(*syntax.Ident); ok {
-						handler, param, input = x, id.Name, spec.input(rules.Event{})
+						handler, param, input = x, id.Name, spec.input(rules.Event{}, nil)
 						aliases = map[string]string{}
 					}
 				}
@@ -246,7 +246,7 @@ func (l *scriptLimits) guard(x syntax.Expr) syntax.Expr {
 		}
 	case *syntax.DotExpr:
 		if !l.writes[e] {
-			return call("@field", e.X, &syntax.Literal{Token: syntax.STRING, TokenPos: e.NamePos, Raw: strconv.Quote(e.Name.Name), Value: e.Name.Name})
+			return call("@field", e.X, &syntax.Literal{Token: syntax.STRING, TokenPos: e.Name.NamePos, Raw: strconv.Quote(e.Name.Name), Value: e.Name.Name})
 		}
 	case *syntax.DictEntry:
 		e.Key = call("@key", e.Key)

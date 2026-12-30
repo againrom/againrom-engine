@@ -27,7 +27,17 @@ type fieldValue interface {
 
 // shownName is the answer for a shown name in an event: it differs by language
 // and would part two machines of one game.
-func shownName(what, use string) error {
+func shownName(source string) error {
+	what, use := "a "+source, "word"
+	switch source {
+	case "item":
+		what = "an item"
+	case "spell":
+	case "stat", "skill":
+		use = "id"
+	default:
+		return nil
+	}
 	return fmt.Errorf("the name of %s differs by language: use %s in an event", what, use)
 }
 
@@ -239,7 +249,7 @@ func (v *ratingValue) Attr(name string) (starlark.Value, error) {
 	case name == "name" && v.page:
 		return starlark.String(v.row.Name), nil
 	case name == "name":
-		return nil, shownName("a "+v.Type(), "id")
+		return nil, shownName(v.Type())
 	case name == "limit":
 		return starlark.MakeInt64(int64(v.row.Limit)), nil
 	case name == "level" && v.skill, name == "value" && !v.skill:
@@ -326,7 +336,7 @@ func (v *itemValue) Attr(name string) (starlark.Value, error) {
 		if v.page != nil {
 			return starlark.String(v.page.ItemName(v.ref)), nil
 		}
-		return nil, shownName("an item", "word")
+		return nil, shownName(v.Type())
 	case "word":
 		return textValue(v.from.ItemWord(v.ref)), nil
 	case "count":
@@ -440,7 +450,7 @@ func (v *spellValue) Attr(name string) (starlark.Value, error) {
 	s := v.spell
 	switch name {
 	case "name":
-		return nil, shownName("a spell", "word")
+		return nil, shownName(v.Type())
 	case "id":
 		return starlark.MakeInt(int(s.ID)), nil
 	case "cost":
@@ -567,16 +577,28 @@ type viewValue struct {
 
 var noList = starlark.Tuple{}
 
-func newView(fields starlark.StringDict, view *modui.View, units modui.Units) *viewValue {
-	for _, name := range []string{"party", "items", "book"} {
-		fields[name] = noList
-	}
-	v := &viewValue{fields: record(fields), units: units}
+func newView(view *modui.View, units modui.Units, place string, settings, local starlark.Value) *viewValue {
+	v := &viewValue{units: units}
+	var hero starlark.Value = starlark.None
 	if view.HasHero {
 		v.unit, v.gear = view.Hero.ID, view.Gear
+		hero = &unitRecord{unit: view.Hero, from: units, page: units}
 	}
+	v.fields = record(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
+		"kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "party": noList, "items": noList, "book": noList})
 	v.fields.Freeze()
 	return v
+}
+
+func (v *viewValue) press(act *action, id string, index int) *viewValue {
+	var pos starlark.Value = starlark.None
+	if index >= 0 {
+		pos = starlark.MakeInt(index)
+	}
+	hero, _ := v.fields.Attr("hero")
+	mission, _ := v.fields.Attr("mission")
+	act.fields = starlark.StringDict{"hero": hero, "view": v, "id": starlark.String(id), "index": pos}
+	return &viewValue{pressView: v, fields: record(starlark.StringDict{"hero": hero, "view": v, "id": starlark.String(id), "index": pos, "party": noList, "mission": mission})}
 }
 
 func (v *viewValue) String() string      { return v.fields.String() }

@@ -56,6 +56,8 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For map makers and modders
 
 - [BASE] Scripts can read a unit's kind, place and effects and what a hero wears and carries, and `count_item` tells how many of one thing he has. Events, windows and lines on the map give the same answers.
+- [BASE] You can name the kind of your own creature for scripts, on the Creatures page or in its row.
+- [BASE] `-check` warns about misspelled kinds, types, items and spells in scripts, and the modding guide lists every field a script can read.
 - [BASE] Town buttons can charge gold, change skills, stats, health, mana or gold, and give items or experience. The school example sells lessons in Plagat.
 - [BASE] `-check` names commands used while drawing and unknown skill, stat and item names written in quotes.
 - [BASE] Buttons and lists can each name their own handler. The common handler still answers the others.

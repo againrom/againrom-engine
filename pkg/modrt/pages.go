@@ -637,10 +637,6 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 					defer picture.Close()
 				}
 			}
-			var hero starlark.Value = starlark.None
-			if view.HasHero {
-				hero = &unitRecord{unit: view.Hero, from: units, page: units}
-			}
 			local := starlark.NewDict(len(view.Local) + len(view.Texts))
 			for _, key := range slices.Sorted(maps.Keys(view.Local)) {
 				n := view.Local[key]
@@ -660,17 +656,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			live := *ctx
 			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod), view.HasHero, view.Hero.ID, view.Gear
 			settings := withLive(settings, live.live, read, live.hero)
-			page := newView(starlark.StringDict{"gold": starlark.MakeInt64(view.Gold), "place": starlark.String(e.Place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
-				"kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local}, &view, units)
-			var input starlark.Value = page
+			input := newView(&view, units, e.Place, settings, local)
 			if act != nil {
-				var pos starlark.Value = starlark.None
-				if index >= 0 {
-					pos = starlark.MakeInt(index)
-				}
-				act.fields = starlark.StringDict{"hero": hero, "view": page, "id": starlark.String(id), "index": pos}
-				input = &viewValue{pressView: page, fields: record(starlark.StringDict{"hero": hero, "view": page, "id": starlark.String(id), "index": pos,
-					"party": noList, "mission": starlark.MakeInt64(int64(view.Mission))})}
+				input = input.press(act, id, index)
 			}
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}

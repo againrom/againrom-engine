@@ -587,6 +587,110 @@ value and maximum health even when the hero takes the blow. The game
 rounds the share down before applying Mind, reward restrictions and
 the skill cap. It trains the weapon in hand and keeps normal awards.
 
+### Fields in scripts
+
+Read `e` in an event, `v` in a window or map line and `p` in a press.
+Fields and lists show the start of the call. Even after a command, `p.hero` and
+`p.view.party` keep their old values. The command returns new values.
+The next mod sees the first mod's changes.
+
+| Object | Fields |
+|---|---|
+| Unit and hero | `id`, `hp`, `max_hp`, `mana`, `max_mana`, `kind`, `type`, `tier`, `owner`, `hired`, `summoned`, `flying`, `x`, `y`, `defence`, `armor`, `speed`, `sight`, `effects`, `mage`, `stats`, `skills`, `experience`, `worn`, `pack` |
+| stat | `id`, `name`, `value`, `limit` |
+| skill | `id`, `name`, `level`, `limit`, `school_price` |
+| item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects` |
+| unit effect | `word`, `seconds` |
+| item effect | `word`, `value` |
+| spell in on_cast | `id`, `name`, `word`, `cost`, `school`, `level`, `range`, `attack`, `targets` |
+| spell in v.book | `id`, `name`, `word`, `cost`, `school`, `level`, `range` |
+| on_attack_started | `mission`, `settings`, `attacker`, `target`, `party`, `skill` |
+| on_attack_finished | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
+| on_kill | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
+| on_experience | `mission`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
+| on_training | `mission`, `settings`, `hero`, `enemy`, `amount`, `miss` |
+| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost` |
+| attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
+| on_weapon | `mission`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
+| hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
+| view | `mission`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
+| press | `mission`, `party`, `hero`, `view`, `id`, `index` |
+
+`mission` is the mission number, zero in town and in network play. In a window or press,
+`party` lists the player's permanent heroes, leader first. `p.party` and `p.view.party` share that list.
+Flags are 1 or 0 in events and `True` or `False` in windows and presses.
+
+`owner` is the player number, `x` and `y` the cell, `defence` the defence score and `armor` absorption.
+`hired` marks a human player's unit except a permanent hero or a summon.
+A monster has a false `mage` and empty stat, skill and item lists. Only permanent heroes
+have things in `worn` and `pack`. Missing values give 0, `None` or an empty list.
+
+`name` depends on language. Only windows and presses can read it. In events use
+`id` for stats and skills and `word` for items and spells. Use the item word from
+the mod files. An item without a word gives `None`. Spell words are in the
+[table](#spell-names), for example `Fire_Arrow`. Spell `range` counts cells.
+A unit effect rounds `seconds` up (16 ticks per second). A potion effect has
+`word` equal to `"Potion"`. An item effect gives a number, spell word or range as text in `value`.
+
+Item kinds are `weapon`, `shield`, `armor`, `potion`, `scroll`, `book` and `other`.
+An item's `worn` is its slot number, zero in the pack. The purse stays out of `pack`.
+`count_item(unit, word)` sums `count` for matching worn and packed items.
+It returns zero if the unit has none. An unknown word raises an error.
+It works while drawing, changes nothing and costs 16 steps even for a full pack.
+A loop costs about 17 steps per item. Allow about 58 items in 1024 steps or 28 in 512.
+
+Put either example in `main.star`. The first marks an attack on an orc.
+The second marks the killer if a two-handed weapon is equipped.
+
+```python
+def on_attack_started(e):
+    if e.target and e.target.kind == "orc":
+        ui.float_text(e.target, "Orc")
+```
+
+```python
+def on_kill(e):
+    if e.attacker:
+        for item in e.attacker.worn:
+            if item.two_handed:
+                ui.float_text(e.attacker, "2H")
+                return
+```
+
+For `Orc_Bow.3`, `kind` is `"orc"`, `type` is `"orc_bow"` and `tier` is 3.
+Use the lower-case part before the dot for the type. The tier defaults to 1.
+Outside this table the kind equals the type. A person has kind `human`, type `None` and tier 0.
+A mod creature takes its type and tier from `key` and `face`. Enter `forest` under Kind in scripts
+on the Creatures page or add `kind = "forest"` to a `[[creature]]` row of `data/creatures.toml`.
+Use 1 to 32 characters (a-z, 0-9, _) starting with a letter. Omit the field for
+the imported creature's kind if known, otherwise its `key`.
+
+| Kind | Row names before the dot, in the same order |
+|---|---|
+| `goblin` | Goblin_Pike, Goblin_Sling |
+| `orc` | Orc_Sword, Orc_Bow, Orc_Shaman, Orc_ShamanLeader, MercenaryOrc, MercenaryOrcBase, MercenaryOrc60/70/80/90/100/110 |
+| `ogre` | Ogre |
+| `troll` | Troll, MercenaryTroll, MercenaryTrollBase, MercenaryTroll70/80/90/100/110 |
+| `bat` | Bat_Sonic |
+| `ghost`, `bee`, `squirrel`, `turtle` | Ghost, Bee, Squirrel, Turtle |
+| `dragon`, `daemon`, `wolf`, `spider` | Dragon, Daemon, Wolf, Spider |
+| `succubus`, `dino`, `sheep`, `urd`, `root` | Succubus, Dino, Sheep, Urd, Root |
+| `caterpillar` | Foot_Animated |
+| `skeleton` | F_Skeleton, A_Skeleton, M_Skeleton |
+| `zombie` | F_Zombie, A_Zombie |
+| `necromancer` | Necromancer, GoodNecro, GoodNecroLeader, Necro_Air, Necro_Astral, Necro_Earth, Necro_Fire, Necro_Water, Necro_Female1–5, Necro_Male1–5, Necro_Leader1–5 |
+| `druid` | Druid, Druid_Female2–5, Druid_Male2–5, Druid_Leader2–5, Druid_Mercenary, Druid_Preacher, MercenaryDruidBase, MercenaryDruid60/70/80/90/100/110 |
+| `catapult` | Catapult, CatapultBase, MercenaryCatapult |
+| `ballista` | Ballista |
+| `human` | Human |
+
+`-check` warns about unknown quoted words in `count_item` and in `==` or `!=` comparisons
+with a unit kind or type, item kind, item word or spell word. It flags reads of `name` in events.
+Show the source, as in `e.target.kind`, `v.book[0].word` or `i.word` in a loop over `v.items`.
+It skips words in variables and expressions. It checks kinds, types and spells against
+both games' shared tables, items and extra rows against the installed game and loaded mods.
+These warnings allow the mod to load.
+
 ### Combat experience
 
 Copy [killxp](examples/killxp/) into `mods/killxp/` and enable it in the
@@ -648,8 +752,8 @@ def on_attack_started(e):
 
 All three have `attacker`, `target`, `party` and this mod's `settings`.
 If the mod has no settings, `settings` is `None`.
-A missing unit is `None`, including an uncredited killer. A unit has
-`id`, `hp`, `max_hp` and `mana`. The party lists the player's living
+A missing unit is `None`, including an uncredited killer. See [unit fields](#fields-in-scripts).
+The party lists the player's living
 permanent heroes on the map, including companions but excluding hired
 mercenaries. The actor comes first, then ascending unit number. A monster,
 a hired mercenary or a summoned creature has `party = None`.
@@ -761,10 +865,11 @@ give the rule more chances.
 
 | Read | Meaning |
 |---|---|
-| `e.hero` | Mage with `id`, `hp`, `max_hp` and `mana` as above |
+| `e.hero` | Mage with the [unit fields](#fields-in-scripts) |
 | `e.settings.name` | This mod's starter value |
 | `e.spells` | Known automatic book spells the mage can pay for, in ascending spell number order |
 | `s.id`, `s.cost` | Spell number and mana cost from the mage's book |
+| `s.word`, `s.range` | Spell word and range in cells |
 | `s.school`, `s.level` | School number and the mage's current skill in that school |
 | `s.attack` | 1 for an attack aimed at enemies, 0 otherwise |
 | `s.targets` | Up to 20 units with the same fields as the hero, nearest first, ties by map number |
@@ -1043,7 +1148,7 @@ order. A nearer enemy on the ground does not replace the flyer in the question.
 |---|---|
 | `e.phase` | `"attack"` for a specific enemy or `"idle"` for the nearest visible enemy of a free fighter |
 | `e.settings.name` | A setting of this mod |
-| `e.hero`, `e.enemy` | `id`, `hp`, `max_hp`, `mana` |
+| `e.hero`, `e.enemy` | Each has the [unit fields](#fields-in-scripts) |
 | `e.distance` | Gap to that enemy in cells, `1` beside it |
 | `e.casting` | `1` if any visible enemy is casting, including one behind the target |
 | `e.current`, `e.first`, `e.second` | Hands now, set I and set II. Each has `ready`, `worn`, `weapon` and `shield` (item codes, `0` for none), `allowed` and `reach` |
@@ -1248,10 +1353,11 @@ individual lines for this run. The lines take no clicks.
 | `v.place` | Entry place, or `"hud"` for a map line |
 | `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value in the mission or campaign. The main menu uses defaults for live values. A hero's setting is `None` while `v.hero` is |
 | `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
-| `v.hero` | Hero in the pane of a room, otherwise the bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
+| `v.hero` | Hero in the pane of a room, otherwise the bound hero or `None`. See [fields](#fields-in-scripts). |
+| `v.mission`, `v.party` | Mission number and permanent heroes, leader first |
 | `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero, or the committed text of a `ui.field` |
-| `v.items` | What the bound hero wears, in slot order, then his pack in its order. Read `name`, `count` (the sum for money) and `worn` (slot number, `0` in the pack). Empty without a hero |
-| `v.book` | The spells he knows, in the book's order. Read `id` and `name`. Empty without a hero |
+| `v.items` | Worn items by slot, then the pack in order. The purse has the balance in `count`. Empty without a hero. See [item fields](#fields-in-scripts). |
+| `v.book` | Known spells in book order. Empty without a hero. See [spell fields](#fields-in-scripts). |
 
 | Return or include in a window | Result |
 |---|---|
@@ -1443,11 +1549,11 @@ keep their own [experience rules](#methods).
 | `modify_hp(unit, amount)` | Adds to current health, from 1 to `unit.max_hp`. Returns health. | Would kill the unit or exceed the maximum. |
 | `modify_mana(unit, amount)` | Adds to current mana, from 0 to `unit.max_mana`. Returns mana. | Would go below zero or above the maximum. |
 | `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
-| `give_item(unit, name)` | Puts one item in the pack by its exact name. Returns `None`. | The pack cannot take it. |
+| `give_item(unit, name)` | Puts one item in the pack. Pass its `word`. The shown `name` depends on language. Returns `None`. | The pack cannot take it. |
 | `give_experience(to, amount, skill=None)` | 0 to 2147483647 for a unit. Returns a list of gains with `unit` and `amount`. | Caps reduce the award. An empty list is a valid result. |
 | `refuse(reason)` | Text or `tr`, 1 to 256 characters. | Always stops and shows the reason. |
 
-Use `press.hero` for the unit. Changes need a living unit with that value.
+Pass `press.hero` or one hero from `press.party` at a time. Changes need a living unit.
 Use signed whole numbers for `modify_*`. Zero does nothing and is no refusal.
 A higher maximum leaves current health or mana alone. A lower one cuts it to fit.
 
@@ -6222,7 +6328,7 @@ list at once and can be placed before the mod is saved. A save writes the rows a
 ## Creatures
 
 The mod window's Creatures page shows each creature with its pictures, edits
-its name and its figures, and removes it with its files. If a map of the mod
+its name, [kind](#fields-in-scripts) and figures, and removes it with its files. If a map of the mod
 places the creature, or one after it whose number the removal changes, the page
 asks first and names the maps.
 

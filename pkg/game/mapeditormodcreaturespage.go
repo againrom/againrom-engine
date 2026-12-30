@@ -66,6 +66,14 @@ var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.
 				at.r.SetField("name")
 				return nil
 			}},
+			{key: "kind", show: func(at *creatureRowAt) shown { return at.typed(at.r.Kind) }, set: func(at *creatureRowAt) error {
+				if at.value != "" && !mod.ValidRecordKey(at.value) {
+					return wordErr("editor.creatures.kind.help")
+				}
+				at.r.Kind = at.value
+				at.r.SetField("kind")
+				return nil
+			}},
 			{key: "look", show: showCreature},
 			{key: "info.look", show: func(at *creatureRowAt) shown {
 				pic, err := modPictureRGBA(at.r.InfoPicBytes, bmpPictureRule)

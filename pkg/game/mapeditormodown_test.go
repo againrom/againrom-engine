@@ -138,10 +138,11 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 		t.Helper()
 		must("set", map[string]any{"at": "mod/" + ui.ModCreaturesScope, "fields": map[string]any{"creature.0." + key: value}})
 	}
+	set("kind", "forest")
 	set("health", "777")
 	set("name", "Grey")
-	if r := held("Grey", "Second")[0]; r.Stats[4] != 777 {
-		t.Fatalf("the mod holds health %d", r.Stats[4])
+	if r := held("Grey", "Second")[0]; r.Stats[4] != 777 || r.Kind != "forest" {
+		t.Fatalf("health %d, kind %q", r.Stats[4], r.Kind)
 	}
 	// The last step is the mod's: the Mod mode takes it back.
 	if _ = e.Key("undo"); held(otherCreatureName, "Second") == nil {

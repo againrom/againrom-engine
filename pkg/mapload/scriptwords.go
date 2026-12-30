@@ -155,27 +155,23 @@ func spellToken(t *Table, id uint16) string {
 	return ""
 }
 
-// itemKindWord is what sort of thing an item is.
+var gearKindWords = [...]string{data.ItemWeapon: "weapon", data.ItemShield: "shield", data.ItemArmour: "armor"}
+var carriedKindWords = [...]string{0: "other", 3: "potion", 4: "scroll", 5: "book"}
+
+func KnownItemKind(word string) bool {
+	return word != "" && (slices.Contains(gearKindWords[:], word) || slices.Contains(carriedKindWords[:], word))
+}
+
 func itemKindWord(item *sim.ItemInstance, t *Table) string {
-	switch CodeOf(*item).Family() {
-	case data.ItemWeapon:
-		return "weapon"
-	case data.ItemShield:
-		return "shield"
-	case data.ItemArmour:
-		return "armor"
+	if family := CodeOf(*item).Family(); int(family) < len(gearKindWords) && gearKindWords[family] != "" {
+		return gearKindWords[family]
 	}
 	kind := item.Kind
 	if kind == 0 {
 		kind = shopstock.MagicItemKind(carriedRowName(t, CodeOf(*item)))
 	}
-	switch kind {
-	case 3:
-		return "potion"
-	case 4:
-		return "scroll"
-	case 5:
-		return "book"
+	if int(kind) < len(carriedKindWords) && carriedKindWords[kind] != "" {
+		return carriedKindWords[kind]
 	}
-	return "other"
+	return carriedKindWords[0]
 }

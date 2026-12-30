@@ -176,7 +176,7 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 		}
 		if f != nil {
 			if !preview {
-				if err := f.checkPageItems(result); err != nil {
+				if _, err := f.checkPageItems(result); err != nil {
 					return lines, nil, err
 				}
 			}

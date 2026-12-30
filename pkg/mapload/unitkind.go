@@ -107,17 +107,35 @@ type ModCreature struct {
 	Face      int32
 }
 
-// NewModCreature names the creature a mod's row brings. A row made from a
-// class of the other game has that row's name and so its kind; any other is a
-// kind of its own.
-func NewModCreature(key, name, origin string, face int32) ModCreature {
-	kind := key
-	if origin != "" {
-		if known, ok := unitKindOf()[rowFamily(name)]; ok {
-			kind = known
-		}
+// NewModCreature uses the declared kind, the imported family or the key.
+func NewModCreature(key, name, origin, kind string, face int32) ModCreature {
+	if kind == "" && origin != "" {
+		kind = unitKindOf()[rowFamily(name)]
+	}
+	if kind == "" {
+		kind = key
 	}
 	return ModCreature{Key: key, Kind: kind, Face: face}
+}
+
+func KnownUnitWord(t *Table, field, word string) bool {
+	matches := func(kind, typ string) bool {
+		return word != "" && (field == "kind" && word == kind || field == "type" && word == typ)
+	}
+	for family, kind := range unitKindOf() {
+		if matches(kind, namefold.Archive(family)) {
+			return true
+		}
+	}
+	if t != nil && t.Units != nil {
+		for row := 1; row < t.Units.Len(); row++ {
+			kind, typ, _ := unitFamily(t, row)
+			if matches(kind, typ) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // rowFamily is a Units row name before the dot.

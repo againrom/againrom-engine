@@ -2,6 +2,7 @@ package modrt
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -22,16 +23,29 @@ type drawCall struct {
 // parameterPress is a handler the caller of a helper chooses.
 const parameterPress = "?"
 
-type pageItem struct{ source, name string }
+type pageItem struct{ source, field, name string }
 
-func (r Result) CheckPageItems(known func(string) bool) []string {
-	var issues []string
+func (r Result) CheckPageItems(known func(field, word string) bool) (issues, warnings []string) {
 	for _, item := range r.pageItems {
-		if !known(item.name) {
-			issues = append(issues, fmt.Sprintf("%s: unknown item %q", item.source, item.name))
+		field := item.field
+		switch field {
+		case "name":
+			warnings = append(warnings, item.source+": "+item.name)
+			continue
+		case "count_item", "give_item":
+			field = "item"
+		}
+		if known(field, item.name) {
+			continue
+		}
+		message := fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name)
+		if item.field == "give_item" {
+			issues = append(issues, message)
+		} else {
+			warnings = append(warnings, message)
 		}
 	}
-	return issues
+	return issues, warnings
 }
 
 type drawChecks struct {
@@ -84,6 +98,67 @@ func doubleHint(x syntax.Expr) bool {
 	return tip != nil && pageCallee(tip) != "None"
 }
 
+func (d *drawChecks) literal(field string, word syntax.Expr) {
+	if lit, ok := word.(*syntax.Literal); ok && lit.Token == syntax.STRING {
+		d.words = append(d.words, drawCall{name: field, pos: syntax.Start(lit), id: lit.Value.(string)})
+	}
+}
+
+type wordSources map[string]string
+
+func (s wordSources) of(expr syntax.Expr) string {
+	switch x := expr.(type) {
+	case *syntax.Ident:
+		return s[x.Name]
+	case *syntax.IndexExpr:
+		return s.of(x.X)
+	case *syntax.DotExpr:
+		if s.of(x.X) == "settings" {
+			return ""
+		}
+		switch x.Name.Name {
+		case "items", "pack", "worn":
+			return "item"
+		case "spells", "book":
+			return "spell"
+		case "stats":
+			return "stat"
+		case "skills":
+			return "skill"
+		case "hero", "enemy", "attacker", "target", "party", "targets", "unit":
+			return "unit"
+		case "settings":
+			return "settings"
+		}
+	}
+	return ""
+}
+
+func (s wordSources) bind(dst, src syntax.Expr) {
+	if id, ok := dst.(*syntax.Ident); ok {
+		s[id.Name] = s.of(src)
+	}
+}
+
+func (d *drawChecks) comparison(s wordSources, field, word syntax.Expr) {
+	x, ok := field.(*syntax.DotExpr)
+	if !ok {
+		return
+	}
+	switch source := s.of(x.X); x.Name.Name {
+	case "kind", "type":
+		if source == "unit" {
+			d.literal(x.Name.Name, word)
+		} else if source == "item" && x.Name.Name == "kind" {
+			d.literal("item kind", word)
+		}
+	case "word":
+		if source == "spell" || source == "item" {
+			d.literal(source, word)
+		}
+	}
+}
+
 func (d *drawChecks) read(f *syntax.File) error {
 	if d.calls == nil {
 		d.calls = map[drawName][]drawCall{}
@@ -123,9 +198,44 @@ func (d *drawChecks) read(f *syntax.File) error {
 					values[id.Name] = id
 				}
 			}
+			_, event := eventByName(key.name)
+			sources := wordSources{}
+			depth := 0
+			outer := map[int]wordSources{}
 			syntax.Walk(v, func(node syntax.Node) bool {
+				if node == nil {
+					if before := outer[depth]; before != nil {
+						sources = before
+						delete(outer, depth)
+					}
+					depth--
+					return false
+				}
+				depth++
 				switch x := node.(type) {
+				case *syntax.Comprehension:
+					outer[depth] = sources
+					sources = maps.Clone(sources)
+					for _, clause := range x.Clauses {
+						if loop, ok := clause.(*syntax.ForClause); ok {
+							sources.bind(loop.Vars, loop.X)
+						}
+					}
+				case *syntax.ForStmt:
+					sources.bind(x.Vars, x.X)
+				case *syntax.BinaryExpr:
+					if x.Op == syntax.EQL || x.Op == syntax.NEQ {
+						d.comparison(sources, x.X, x.Y)
+						d.comparison(sources, x.Y, x.X)
+					}
+				case *syntax.DotExpr:
+					if event && x.Name.Name == "name" {
+						if err := shownName(sources.of(x.X)); err != nil {
+							d.words = append(d.words, drawCall{name: "name", pos: x.Name.NamePos, id: err.Error()})
+						}
+					}
 				case *syntax.AssignStmt:
+					sources.bind(x.LHS, x.RHS)
 					if id, ok := x.LHS.(*syntax.Ident); ok {
 						values[id.Name] = x.RHS
 					}
@@ -144,12 +254,10 @@ func (d *drawChecks) read(f *syntax.File) error {
 						word = elementArgument(x, "stat", 1)
 					case "give_experience":
 						word = elementArgument(x, "skill", 2)
-					case "give_item":
+					case "give_item", "count_item":
 						word = elementArgument(x, "name", 1)
 					}
-					if lit, ok := word.(*syntax.Literal); ok && lit.Token == syntax.STRING {
-						d.words = append(d.words, drawCall{name: target.name, pos: syntax.Start(lit), id: lit.Value.(string)})
-					}
+					d.literal(target.name, word)
 					if arg := elementArgument(x, "on_press", -1); arg != nil {
 						call.supplied = true
 						call.handler = localCallee(pageCallee(arg), values)
@@ -234,8 +342,8 @@ func (d *drawChecks) errors(mod string, pages []registration, items *[]pageItem)
 		switch word.name {
 		case "modify_stat":
 			_, err = statField(word.id)
-		case "give_item":
-			*items = append(*items, pageItem{source, word.id})
+		case "give_item", "count_item", "item", "item kind", "spell", "kind", "type", "name":
+			*items = append(*items, pageItem{source, word.name, word.id})
 		default:
 			_, err = skillField(word.id)
 		}

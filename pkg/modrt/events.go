@@ -36,9 +36,12 @@ var events = []eventSpec{
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber},
 }
 
-// input is the record a function of the event is given, but for the settings.
-func (s eventSpec) input(e rules.Event) starlark.StringDict {
+// input omits settings during source checks.
+func (s eventSpec) input(e rules.Event, settings starlark.Value) starlark.StringDict {
 	f := s.fields(e)
+	if settings != nil {
+		f["settings"] = settings
+	}
 	f["mission"] = starlark.MakeInt64(int64(e.Mission))
 	return f
 }
@@ -194,6 +197,9 @@ func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple,
 		default:
 			u, ok := to.(*unitRecord)
 			if !ok || !c.allows(u) {
+				if c.page != nil {
+					return nil, errors.New("give_experience: give experience to one hero at a time in a press")
+				}
 				return nil, errors.New("expected a unit or party")
 			}
 			rec.ID = u.unit.ID
@@ -562,13 +568,12 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			seen.Units = e.Units.Open()
 			defer seen.Units.Close()
 		}
-		fields := p.input(seen)
 		settings := withLive(p.settings, p.live, e.Read, e.Read != nil && !e.NoHero)
+		var values starlark.Value = settings
 		if p.answer == nil && len(settings.AttrNames()) == 0 {
-			fields["settings"] = starlark.None
-		} else {
-			fields["settings"] = settings
+			values = starlark.None
 		}
+		fields := p.input(seen, values)
 		event := record(fields)
 		var input starlark.Value = event
 		if p.kind == rules.Casting {

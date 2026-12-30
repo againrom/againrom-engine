@@ -75,6 +75,7 @@ type Creature struct {
 	Spells []string
 	Skills []int32
 	Origin string
+	Kind   string
 }
 
 // CreatureData is the creature rows the mods declare, in load order.
@@ -96,6 +97,7 @@ var creatureKind = rowKind[string, Creature]{
 		keyField(func(c *Creature) *string { return &c.Key }),
 		textField("name", func(c *Creature) *string { return &c.Name }),
 		textField("origin", func(c *Creature) *string { return &c.Origin }),
+		nameField("kind", func(c *Creature) *string { return &c.Kind }),
 		creatureSheetField(),
 		fileField("info_picture", CreaturePicture, func(c *Creature) (*string, *[]byte) { return &c.InfoPicture, &c.InfoPicBytes }),
 		{name: "sounds",

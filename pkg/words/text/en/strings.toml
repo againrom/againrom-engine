@@ -4870,6 +4870,8 @@
 "editor.creatures.set.save" = "The first save writes %d new files and may take up to half a minute."
 "editor.creatures.isoff" = "This creature is switched off."
 "editor.creatures.name" = "Name"
+"editor.creatures.kind" = "Kind in scripts"
+"editor.creatures.kind.help" = "Use 1 to 32 characters (a-z, 0-9, _) starting with a letter. Leave blank for the original kind or the creature key."
 "editor.creatures.name.help" = "The name the game shows for this creature."
 "editor.creatures.figure.help" = "A whole number from 0. Empty keeps the game's starting value."
 "editor.creatures.healthregen" = "Health recovery period"
