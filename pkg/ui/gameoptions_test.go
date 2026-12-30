@@ -413,7 +413,8 @@ func TestGameOptionHints(t *testing.T) {
 	a := optionsApp(t, &values, &log, nil)
 	a.tooltip.baseFont = a.flow.menuFont
 	w := &a.flow.gameOptions.Words
-	w.SpeedHint = "speed"
+	w.SpeedHint, w.TipsHint = "speed", "tips"
+	w.Hints[GameOptionDamage] = "damage"
 	w.Hints[GameOptionDayNight] = "day"
 	w.Hints[GameOptionFormation] = "formation"
 	for _, tc := range []struct {
@@ -422,6 +423,8 @@ func TestGameOptionHints(t *testing.T) {
 	}{
 		{gameOptionRect(gameMenuSpeedDown).Min, "speed"},
 		{gameOptionRect(gameMenuDayNight).Min, "day"},
+		{gameOptionRect(gameMenuDamage).Min, "damage"},
+		{gameOptionRect(gameMenuToggleTips).Min, "tips"},
 		{gameOptionChoiceRect(gameMenuFormation, 0).Min, "formation"},
 		{gameOptionChoiceRect(gameMenuFormation, 2).Min, "formation"},
 		{gameOptionRect(gameMenuFormation).Min, ""},

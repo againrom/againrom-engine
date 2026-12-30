@@ -152,7 +152,7 @@ type gameFiles struct {
 	// dialogue, as its original draws them (R2-ASSET-148).
 	missionSelectedStarts []int
 	// optionHints loads Game Options hints for the speed slider,
-	// six check boxes and three radio groups in the first game (MENU-073, MENU-280).
+	// eight check boxes and three radio groups in the first game (MENU-073, MENU-280).
 	optionHints bool
 	// fallenAirPassed is the game's ui.HoverProfile.FallenAirPassed.
 	fallenAirPassed bool

@@ -216,7 +216,7 @@ func gameOptionsBy(rank func(gameOptionDefinition) int) []GameOption {
 
 type GameOptionWords struct {
 	Title, Tips, OK, Cancel, Speed string
-	SpeedHint                      string
+	SpeedHint, TipsHint            string
 	Labels                         [gameOptionCount]string
 	// Choices are a row's captions per value, per option.
 	Choices [gameOptionCount][4]string

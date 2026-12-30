@@ -58,6 +58,8 @@ func gameOptionPointerCaptions() []pointerCaption {
 		{image.Pt(110, 116), 54},
 		{image.Pt(110, 140), 52},
 		{image.Pt(330, 60), 56},
+		{image.Pt(330, 88), 78},
+		{image.Pt(330, 116), 156},
 		{image.Pt(330, 168), 164},
 		{image.Pt(120, 284), 59},
 		{image.Pt(120, 256), -1},

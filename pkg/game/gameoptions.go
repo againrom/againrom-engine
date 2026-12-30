@@ -147,7 +147,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 			}
 		},
 		leaf:     "/GameOptions/FlyingHP",
-		captions: gameOptionCaptions{label: "Show flying damage", lines: []int{78}}},
+		captions: gameOptionCaptions{label: "Show flying damage", lines: []int{78}, hint: 78}},
 	ui.GameOptionFormation: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		session:  func(f *FrontEnd) int { return f.labels.formation.setting() },
 		town:     (*secondCampaign).takeTownFormation,
@@ -598,6 +598,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 	hints := files != nil && files.optionHints
 	if hints {
 		w.SpeedHint, _ = t.At(51)
+		w.TipsHint, _ = t.At(156)
 	}
 	patched := false
 	for o, r := range gameOptionRows {

@@ -100,7 +100,7 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 		c.kind = settingsCheck
 		switch row.Action {
 		case gameMenuToggleTips:
-			c.label, c.on = w.Tips, d.tips
+			c.label, c.on, c.hint = w.Tips, d.tips, w.TipsHint
 		case gameMenuTimedAutosave:
 			c.label, _ = f.timedAutosaveLabels(d)
 			c.on = d.autosave.Enabled
