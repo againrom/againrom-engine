@@ -86,18 +86,19 @@ func TestTheExampleModRaisesTheSkillCapToItsDefaultAndToAGivenValue(t *testing.T
 	}
 }
 
-func TestModsDocTrainingExample(t *testing.T) {
+func modsDocExample(t *testing.T, heading string, names ...string) map[string]string {
+	t.Helper()
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, example, ok := strings.Cut(strings.ReplaceAll(string(doc), "\r\n", "\n"), "\n#### Training example\n")
+	_, example, ok := strings.Cut(strings.ReplaceAll(string(doc), "\r\n", "\n"), "\n"+heading+"\n")
 	if !ok {
-		t.Fatal("missing training example")
+		t.Fatal("missing example", heading)
 	}
-	example, _, _ = strings.Cut(example, "\n## ")
+	example, _, _ = strings.Cut(example, "\n##")
 	files := map[string]string{}
-	for _, name := range []string{"mod.toml", "settings.toml", "data/spells.toml", "main.star"} {
+	for _, name := range names {
 		_, rest, found := strings.Cut(example, "`"+name+"`\n\n```")
 		_, body, opened := strings.Cut(rest, "\n")
 		src, _, closed := strings.Cut(body, "\n```")
@@ -106,6 +107,11 @@ func TestModsDocTrainingExample(t *testing.T) {
 		}
 		files[name] = src + "\n"
 	}
+	return files
+}
+
+func TestModsDocTrainingExample(t *testing.T) {
+	files := modsDocExample(t, "#### Training example", "mod.toml", "settings.toml", "data/spells.toml", "main.star")
 	entries := makeMods(t, map[string]map[string]string{"training": files})
 	for _, base := range []string{"rom1-en", "rom2-ru"} {
 		for _, tc := range []struct {

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"image"
+
 	"againrom/pkg/data"
 	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
@@ -146,7 +148,7 @@ func (mw *mapWorld) eachQueued(visit func([]sim.Command)) {
 func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 	var row ui.KitRow
 	mw := f.live
-	if mw == nil || mw.world == nil || mw.mission == nil {
+	if mw == nil || mw.world == nil || mw.mission == nil || set < 1 || set > 2 {
 		return row, false
 	}
 	w, id := mw.world, sim.EntityID(actor)
@@ -155,26 +157,60 @@ func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 	}
 	unbind := mw.bindHandRule()
 	defer unbind()
-	view := w.HandSets(id)[set-1]
+	sets := w.HandSets(id)
+	view := sets[set-1]
+	active := 0
+	for i, s := range sets {
+		if s.Worn {
+			active = i + 1
+			break
+		}
+		if !s.Recorded && active == 0 {
+			active = i + 1
+		}
+	}
+	row.Active = active == set
+	pair := [2]sim.ItemInstance{view.Weapon, view.Shield}
+	if row.Active && !view.Recorded {
+		worn, _ := w.EquippedItems(id)
+		pair = [2]sim.ItemInstance{worn[0], worn[1]}
+		if pair[0].InnateWeapon() {
+			pair[0] = sim.ItemInstance{}
+		}
+	}
 	table := mw.mission.table
-	for hand, item := range [2]sim.ItemInstance{view.Weapon, view.Shield} {
+	if mw.invIconCache == nil {
+		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
+	}
+	for hand, item := range pair {
 		if item.Empty() {
 			continue
 		}
-		row.Cells[hand].Cell.Info = itemInstanceInfoLines(item, table, mw.view.Words())
-		row.Cells[hand].Cell.Icon, _ = itemIcon(mw.mission.src, table, mapload.ItemFace(table, item), mw.invIconCache)
+		face := mapload.ItemFace(table, item)
+		icon, _ := itemIcon(mw.mission.src, table, face, mw.invIconCache)
+		if hand == 0 {
+			row.Pair.Weapon = icon
+			row.Pair.Name = itemName(face, table)
+			row.Pair.TwoHanded = !mapload.WeaponAllowsShield(mapload.CodeOf(item), table)
+		} else {
+			row.Pair.Shield = icon
+			row.Pair.ShieldName = itemName(face, table)
+		}
+		if view.Recorded {
+			row.Cells[hand].Cell.Info = itemInstanceInfoLines(item, table, mw.view.Words())
+			row.Cells[hand].Cell.Icon = icon
+		}
 	}
 	row.Recorded, row.Worn = view.Recorded, view.Worn
 	// A set order waits for the World before the next is offered.
-	waiting := false
 	mw.eachQueued(func(cmds []sim.Command) {
 		for _, c := range cmds {
-			waiting = waiting || c.Kind == sim.KindHandSet && c.Entity == id
+			row.Pending = row.Pending || c.Kind == sim.KindHandSet && c.Entity == id
 		}
 	})
 	order := func(action sim.HandSetAction, hand int) func() {
 		c := sim.HandSetOrder(mw.localSlot, id, action, set, hand)
-		if waiting || !w.MayHandSet(c) {
+		if row.Pending || !w.MayHandSet(c) {
 			return nil
 		}
 		return func() {
@@ -190,9 +226,17 @@ func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 	}
 	if view.Ready && !view.Worn {
 		row.Take = order(sim.HandSetTake, 0)
+		row.ReserveTake = order(sim.HandSetReserveTake, 0)
+	}
+	if sets[0].Recorded || sets[1].Recorded {
+		row.Reverse = order(sim.HandSetReverse, 0)
 	}
 	for hand := range row.Cells {
 		row.Cells[hand].Previous, row.Cells[hand].Next = order(sim.HandSetPrevious, hand), order(sim.HandSetNext, hand)
+		if !row.Active && (hand == 0 || !view.Weapon.Empty() && !row.Pair.TwoHanded) {
+			row.ReservePrevious[hand] = order(sim.HandSetReservePrevious, hand)
+			row.ReserveNext[hand] = order(sim.HandSetReserveNext, hand)
+		}
 	}
 	return row, true
 }

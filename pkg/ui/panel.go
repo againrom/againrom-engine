@@ -2161,6 +2161,7 @@ type panelKey struct {
 	figure          *image.RGBA
 	packOpen        bool
 	bookOpen        bool
+	weaponSets      bool
 	selectionStatus [3]string
 }
 
@@ -2313,7 +2314,7 @@ func (v *Viewer) panelPresent() (*image.RGBA, image.Point, bool) {
 	view := v.characterPaneView(true)
 	key := panelKey{subject: view.Subject, serial: v.panelSerial, area: area,
 		statistics: view.Statistics, figure: view.Figure,
-		packOpen: view.PackOpen, bookOpen: view.BookOpen,
+		packOpen: view.PackOpen, bookOpen: view.BookOpen, weaponSets: view.WeaponSets,
 		selectionStatus: view.SelectionStatus}
 	panel := v.panelHUD.present(key, recorded(func() *image.RGBA {
 		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))

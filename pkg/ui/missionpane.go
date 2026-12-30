@@ -175,6 +175,9 @@ func (v *Viewer) characterPaneView(local bool) TownCharacterView {
 	case 1:
 		s := v.panelSubjectFromPresent(present)
 		view.Subject, view.HasSubject = s, true
+		if p := v.modPortrait(); p != nil {
+			view.WeaponSets, view.BookOpen = p.entry().Icon == "weapons", p.open
+		}
 	default:
 		if status, ok := SelectionStatusLines(v.words, len(present)); ok {
 			view.SelectionStatus = status
@@ -235,7 +238,11 @@ func (v *Viewer) pressCharacterPaneCorner(x, y int) bool {
 		case CharacterPaneBackpack:
 			v.toggleHudPanel(hudPanelPack)
 		case CharacterPaneBook:
-			v.toggleHudPanel(hudPanelBook)
+			if p := v.modPortrait(); p != nil {
+				p.toggle(v)
+			} else {
+				v.toggleHudPanel(hudPanelBook)
+			}
 		case CharacterPaneMode:
 			v.PlayUISound(UISoundCampaignPanel)
 			v.toggleHudPanel(hudPanelDoll)

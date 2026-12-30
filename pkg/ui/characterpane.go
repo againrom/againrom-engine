@@ -1,6 +1,12 @@
 package ui
 
-import "image"
+import (
+	"image"
+	"image/color"
+	"image/draw"
+
+	"againrom/pkg/render/catmullrom"
+)
 
 // The character figure widget's six corner rectangles, their gates and their
 // art, shared by every screen that draws the pane.
@@ -303,7 +309,8 @@ type CharacterPaneCornerArt struct {
 	BackpackOpen, BackpackClosed image.Image
 	// BookOpened and BookClosed are rect B's pair, selected by whether the
 	// spellbook is on screen.
-	BookOpened, BookClosed image.Image
+	BookOpened, BookClosed     image.Image
+	WeaponsOpen, WeaponsClosed image.Image
 	// HumanMode and TextMode are rect C's pair, selected by the pane's own
 	// presentation mode. `L11935`..`L13189` reads `this+0x70` and takes
 	// HumanMode when it is NON-ZERO, TextMode when it is zero; the same
@@ -319,6 +326,69 @@ type CharacterPaneCornerArt struct {
 	// blits are pixel-exact with their own hit rectangles (`TOWN-354`), which
 	// is the clause `SHOP-PICKER-043` recorded as missing.
 	Ar1, Ar2 image.Image
+}
+
+func (a *CharacterPaneCornerArt) SetWeaponIcons(bow, sword image.Image) {
+	book := a.BookClosed
+	if book == nil {
+		return
+	}
+	var gold color.RGBA
+	b := book.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := color.RGBAModel.Convert(book.At(x, y)).(color.RGBA)
+			if c.R >= c.G && int(c.G) > 2*int(c.B) && int(c.R)+int(c.G) > int(gold.R)+int(gold.G) {
+				gold = c
+			}
+		}
+	}
+	if gold.R == 0 {
+		return
+	}
+	closed := image.NewRGBA(image.Rect(0, 0, 28, 32))
+	open := image.NewRGBA(closed.Bounds())
+	for i, picture := range []image.Image{bow, sword} {
+		icon, _ := picture.(*image.RGBA)
+		used := opaqueBounds(icon)
+		if used.Empty() {
+			return
+		}
+		const side = 24
+		large := image.NewRGBA(image.Rect(0, 0, 2*side, 2*side))
+		layer := image.NewRGBA(image.Rect(0, 0, side, side))
+		scale := float64(2*side) / float64(max(used.Dx(), used.Dy()))
+		catmullrom.Mitchell.Resample(large, icon.SubImage(used).(*image.RGBA), scale, 0, 0)
+		catmullrom.Mitchell.Resample(layer, large, 0.5, 0, 0)
+		paintCornerWeapon(closed, layer, gold, i == 0, 0)
+		paintCornerWeapon(open, layer, gold, i == 0, 52)
+	}
+	a.WeaponsClosed, a.WeaponsOpen = closed, open
+}
+
+func paintCornerWeapon(dst, layer *image.RGBA, gold color.RGBA, mirror bool, highlight int) {
+	ink := image.NewRGBA(layer.Bounds())
+	for y := range layer.Rect.Dy() {
+		for x := range layer.Rect.Dx() {
+			c := layer.RGBAAt(x, y)
+			if c.A == 0 {
+				continue
+			}
+			dx := x
+			if mirror {
+				dx = layer.Rect.Max.X - 1 - x
+			}
+			light := 110 + 145*int(max(c.R, c.G, c.B))/int(c.A) + highlight
+			alpha := min(255, int(c.A)*2)
+			shade := func(ch uint8) uint8 {
+				return uint8(min(255, int(ch)*light/255) * alpha / 255)
+			}
+			ink.SetRGBA(dx, y, color.RGBA{R: shade(gold.R), G: shade(gold.G), B: shade(gold.B), A: uint8(alpha)})
+		}
+	}
+	at := ink.Bounds().Add(image.Pt(1, 2))
+	draw.DrawMask(dst, at.Add(image.Pt(1, 1)), image.Black, image.Point{}, ink, image.Point{}, draw.Over)
+	draw.Draw(dst, at, ink, image.Point{}, draw.Over)
 }
 
 // characterPaneCornerPicture is the bitmap corner c blits given the pane's own

@@ -252,7 +252,13 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		shared, hero := false, false
 		for i, s := range live {
 			sh.live = append(sh.live, boundSetting{int32(i), s})
-			shared, hero = shared || !s.Hero, hero || s.Hero
+			if s.Hero {
+				hero = hero || !slices.ContainsFunc(sh.views, func(e modui.Entry) bool {
+					return e.ReplacesHero(s.Mod, s.Key)
+				})
+			} else {
+				shared = true
+			}
 		}
 		if shared {
 			sh.views = append(sh.views, modui.Entry{Place: "settings", Live: true})

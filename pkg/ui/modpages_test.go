@@ -320,7 +320,7 @@ func TestTownModButtonAndList(t *testing.T) {
 		if f.menuPlacement().backdrop != townBackdrop {
 			t.Fatal("lost room backdrop")
 		}
-		f.changeLive("practice", modui.Row{Kind: "set", ID: "show", Value: 1 - town.value})
+		f.applyModCalls("practice", modui.Row{Children: []modui.Row{{Kind: "set", ID: "show", Value: 1 - town.value}}}, f.modUI.dynamic.view, f.pageOptions, false)
 		a.step(appInput{}, atAt)
 		a.step(appInput{}, atAt)
 		if fills != before+2 || f.modUI.dynamic.page.Children[0].Labels[0] != fmt.Sprint(town.value) {
@@ -395,6 +395,44 @@ func TestTownModButtonAndList(t *testing.T) {
 	}
 	if err := a.HeadlessKey("alt-m"); err != nil || f.modUI.list == nil || f.modUI.list.Len() != 2 {
 		t.Fatal("shared button", err)
+	}
+}
+
+func TestMissionModWindowPointerFollowsControls(t *testing.T) {
+	a, v, seam := atOnMap(t)
+	a.SetCursorRegistry(clRegistry())
+	a.deviceScale = 1.5
+	a.Layout(3440, 1440)
+	a.flow.menuFont = gameMenuTestFont()
+	entry := modui.Entry{Mod: "hunt", Name: "show", Place: "panel", Caption: "Hunt", Fill: func(modui.View) (modui.Row, error) {
+		return modui.Row{Kind: "window", Label: "Hunt"}, nil
+	}}
+	if err := a.SetModScreens(nil, entry); err != nil {
+		t.Fatal(err)
+	}
+	x, y, ok := v.place.FrameToWindow(midOf(a.modButtons(v).Controls[0].Rect))
+	if !ok {
+		t.Fatal("opener outside the window")
+	}
+	a.step(atFrame(x, y), atAt)
+	atTapPoint(a, x, y)
+	if a.Screen() != ScreenMod {
+		t.Fatal("missing window")
+	}
+	x, y, err := a.HeadlessModBackPoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.step(atFrame(x, y), atAt)
+	want, inside := v.place.WindowToFrame(x, y)
+	_, at, shown := v.mapCursorPresent()
+	_, hot, _ := a.flow.cursor.Current()
+	if !shown || !inside || at.Add(hot) != want || a.flow.cursor.CurrentName() != "default" {
+		t.Fatalf("cursor %q shown %v at %v, want the arrow over Close at %v", a.flow.cursor.CurrentName(), shown, at.Add(hot), want)
+	}
+	atTapPoint(a, x, y)
+	if a.Screen() != ScreenMap || v.held || v.dragging || len(seam.orders)+len(seam.attacks)+len(seam.grabs) != 0 {
+		t.Fatal("the click must only close the window")
 	}
 }
 

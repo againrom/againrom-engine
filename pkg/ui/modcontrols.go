@@ -668,9 +668,13 @@ func (f *flow) resumeModPage() bool {
 // modTip is the whole caption of the map button under the cursor, when the
 // button shows less.
 func (a *App) modTip(v *Viewer, p image.Point) tooltipTarget {
-	x, y := v.windowToFrame(p.X, p.Y)
+	if panel := v.modPortrait(); panel != nil {
+		if tip, ok := panel.tooltip(v, p); ok {
+			return tip
+		}
+	}
 	w := a.modButtons(v)
-	id, ok := w.at(image.Pt(x, y), true)
+	id, ok := w.at(p, true)
 	if !ok {
 		return tooltipTarget{}
 	}

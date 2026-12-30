@@ -6,13 +6,23 @@ import (
 	"againrom/pkg/modui"
 )
 
+type WeaponPair struct {
+	Weapon, Shield   *image.RGBA
+	Name, ShieldName string
+	TwoHanded        bool
+}
+
 // KitRow is one of a hero's two hand sets as a mod's page draws it. A nil
 // action shows its button disabled.
 type KitRow struct {
-	Cells               [2]KitCell
-	Recorded, Worn      bool
-	Record, Clear, Take func()
-	Swap                func()
+	Cells                        [2]KitCell
+	Recorded, Worn               bool
+	Record, Clear, Take          func()
+	Swap                         func()
+	Pair                         WeaponPair
+	Active, Pending              bool
+	Reverse, ReserveTake         func()
+	ReservePrevious, ReserveNext [2]func()
 }
 
 // KitCell is one hand of a set, the weapon first, as a page's item cell.
@@ -43,12 +53,11 @@ func (f *flow) kitRow(set int) (KitRow, bool) {
 	return f.gameOptions.Kit(f.modUI.screens[f.modUI.open].Mod, d.view.Hero.ID, set)
 }
 
-func (f *flow) orderKit(mod string, answer modui.Row) {
-	set := max(1, answer.Value)
-	if f.gameOptions.Kit == nil || !f.overMission() || !f.modUI.dynamic.view.HasHero {
+func (g *GameOptionControls) orderKit(mod string, actor uint32, answer modui.Row) {
+	if g.Kit == nil {
 		return
 	}
-	row, ok := f.gameOptions.Kit(mod, f.modUI.dynamic.view.Hero.ID, set)
+	row, ok := g.Kit(mod, actor, max(1, answer.Value))
 	switch {
 	case !ok:
 	case answer.Kind == "swap" && row.Swap != nil:

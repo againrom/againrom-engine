@@ -18,6 +18,9 @@ func (a *App) holdModMap(in appInput, now time.Time) {
 	if v == nil {
 		return
 	}
+	v.trackCursor(in.CursorX, in.CursorY)
+	v.cursorMgr.SetCursor("default")
+	v.cursorAttackFromMode = false
 	a.updateModLines(v)
 	a.runMapUnder(in, now)
 }
@@ -84,7 +87,11 @@ func (f *flow) liveEntryOpens(place string) bool {
 	} else if f.menuBack != ScreenMap {
 		return false
 	}
-	return f.gameOptions.Live != nil && len(f.gameOptions.Live(place == "hero", id)) != 0
+	options := f.gameOptions.liveRows(place == "hero", id)
+	if place == "hero" {
+		options = f.visibleHeroOptions(options)
+	}
+	return len(options) != 0
 }
 
 func (f *flow) overMission() bool {
@@ -393,17 +400,7 @@ func (f *flow) pressView(row modui.Row, index int) {
 	if d.room != nil {
 		d.changed = true
 	}
-	var leave modui.Row
-	for _, call := range answer.Children {
-		switch call.Kind {
-		case "set", "reset":
-			f.changeLive(e.Mod, call)
-		case "swap", "take":
-			f.orderKit(e.Mod, call)
-		case "open", "close":
-			leave = call
-		}
-	}
+	leave := f.applyModCalls(e.Mod, answer, d.view, f.pageOptions, f.overMission())
 	if err != nil {
 		say()
 		f.viewError(err)
@@ -427,6 +424,25 @@ func (f *flow) pressView(row modui.Row, index int) {
 		}
 	}
 	say()
+}
+
+func (f *flow) applyModCalls(mod string, answer modui.Row, view modui.View, options func(bool) []LiveOption, mission bool) modui.Row {
+	var leave modui.Row
+	for _, call := range answer.Children {
+		switch call.Kind {
+		case "set", "reset":
+			if !applyLive(mod, call, view.HasHero, options) {
+				f.sayView(f.word("mods.refused"), MessageWhite)
+			}
+		case "swap", "take":
+			if mission && view.HasHero {
+				f.gameOptions.orderKit(mod, view.Hero.ID, call)
+			}
+		case "open", "close":
+			leave = call
+		}
+	}
+	return leave
 }
 
 func (a *App) viewLines(children []modui.Row, width int) []modLine {

@@ -24,13 +24,14 @@ type modMapHost interface {
 }
 
 type mapOverlay struct {
-	host   modMapHost
-	hud    hudPicture[modHUDKey]
-	viewer *Viewer
-	period uint64
-	dirty  bool
-	press  windowRun
-	hover  int
+	portrait portraitPanel
+	host     modMapHost
+	hud      hudPicture[modHUDKey]
+	viewer   *Viewer
+	period   uint64
+	dirty    bool
+	press    windowRun
+	hover    int
 }
 
 type modHUDKey struct {
@@ -51,6 +52,9 @@ func (a *App) updateModLines(v *Viewer) {
 	if o.viewer != v {
 		*o = mapOverlay{host: a, viewer: v, dirty: true}
 		v.modOverlay = o
+		for _, i := range a.flow.placeEntries("portrait") {
+			o.portrait.entries = append(o.portrait.entries, a.flow.modUI.screens[i].Entry)
+		}
 	}
 	if len(d.hud) == 0 || d.hidden {
 		return
@@ -128,13 +132,17 @@ func (a *App) modButtons(v *Viewer) windowSpec {
 	if tip.Showing() {
 		taken = tip.Rect
 	}
+	var panel image.Rectangle
+	if p := v.modPortrait(); p != nil && p.open {
+		panel = p.box
+	}
 	view := image.Rect(0, 0, v.frameW, v.modFloor())
 	for i, place := range mapPlaces {
 		if len(a.flow.placeEntries(place)) == 0 {
 			continue
 		}
 		rect := v.modPlaceRect(place, view.Max.Y)
-		if !rect.Empty() && clearIn(view, rect, taken) {
+		if !rect.Empty() && clearIn(view, rect, taken, panel) {
 			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
 		}
 	}
@@ -147,6 +155,11 @@ func (v *Viewer) modButtonCaptures(x, y int) bool {
 	if o == nil || o.viewer != v || v.missionMode() != modeNone {
 		return false
 	}
+	if p := v.modPortrait(); p != nil && p.open {
+		if _, ok := p.rows.hit(image.Pt(x, y)); ok {
+			return true
+		}
+	}
 	_, ok := o.host.modButtons(v).at(image.Pt(x, y), true)
 	return ok
 }
@@ -155,8 +168,12 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 	f := a.flow
 	a.updateModLines(v)
 	o := &f.modUI.dynamic.overlay
+	if !o.portrait.open && (in.modKey != "" || in.PrimaryPressed) {
+		a.refreshPortrait(v)
+	}
 	if in.Unfocused || v.popupOpen() || v.goldModalOpen() || a.cheatChatOpen() || v.invGrab || v.goldInHand() || v.held || v.dragActive || v.dragging || v.rightDragging || v.middleDragging || v.missionMode() != modeNone && !(v.attackHeld && !v.armed && in.modKey != "") {
 		o.press.Clear()
+		o.portrait.press.Clear()
 		o.hover = 0
 		return false
 	}
@@ -165,10 +182,18 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 			if s.Entry != nil && s.Entry.Key && s.pageKey() == in.modKey {
 				o.press.Clear()
 				v.clearAttackMode()
+				if s.Entry.Place == "portrait" {
+					a.portraitShortcut(v, s.Entry)
+					return true
+				}
 				f.openModScreen(i, ScreenMap, 0)
 				return true
 			}
 		}
+	}
+	if !o.press.Holds() && a.portraitGesture(v, in) {
+		o.hover = 0
+		return true
 	}
 	w := a.modButtons(v)
 	x, y := v.windowToFrame(in.CursorX, in.CursorY)

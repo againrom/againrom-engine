@@ -113,6 +113,9 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 			t.Fatal("the button is off")
 		}
 		do()
+		if r := row(2); !r.Pending || r.ReservePrevious[0] != nil || r.ReserveTake != nil || r.Reverse != nil {
+			t.Fatal("a second order was available before the first ran")
+		}
 		cmds := slices.Clone(a.live.pending)
 		a.live.pending = a.live.pending[:0]
 		tick(cmds...)
@@ -142,6 +145,32 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 		t.Fatal("a mission with no set left the SAV bytes")
 	}
 	setting("distance", 0)
+	before := a.live.world.Hash()
+	if first, second := row(1), row(2); !first.Active || first.Recorded || len(first.Cells[0].Cell.Info) != 0 || second.Active || second.ReserveNext[1] != nil || before != a.live.world.Hash() {
+		t.Fatal("reading the initial pair changed the equipment or enabled an empty shield slot")
+	}
+	press(row(2).ReservePrevious[0])
+	if r := row(2); !r.Pair.TwoHanded || r.ReserveTake == nil || r.ReserveNext[1] != nil || !row(1).Worn {
+		t.Fatal("the spare bow needs a two-handed cell and a recorded first set")
+	}
+	press(row(1).Reverse)
+	if !row(2).Active || row(1).Active {
+		t.Fatal("reversing the numbers lost the active pair")
+	}
+	expect(a, "numbering", eqSwordCode, eqShieldCode)
+	press(row(1).ReserveTake)
+	expect(a, "reserve", swLongbowCode, 0)
+	press(row(2).ReserveTake)
+	expect(a, "back", eqSwordCode, eqShieldCode)
+	press(row(2).Clear)
+	press(row(1).ReserveTake)
+	expect(a, "reserve with no second set", swLongbowCode, 0)
+	press(func() {
+		a.live.swapWeapons([]uint32{uint32(id)})
+	})
+	expect(a, "W restores the old hands", eqSwordCode, eqShieldCode)
+	press(row(1).Clear)
+	press(row(2).Clear)
 	press(row(1).Record)
 	if r := row(1); !r.Recorded || !r.Worn || r.Clear == nil || len(r.Cells[0].Cell.Info) == 0 || r.Cells[1].Cell.Icon == nil && len(r.Cells[1].Cell.Info) == 0 {
 		t.Fatalf("set I row %+v", r)

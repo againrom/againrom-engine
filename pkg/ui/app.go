@@ -1594,6 +1594,12 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			v.cancelGold()
 			return false
 		}
+		if v := a.flow.viewer; v != nil && a.flow.screen == ScreenMap && !a.flow.popupOpen() && !in.Unfocused {
+			if p := v.modPortrait(); p != nil && p.open {
+				p.close()
+				return false
+			}
+		}
 		if a.flow.screen == ScreenSave || a.flow.screen == ScreenMod && a.flow.modUI.back == ScreenGameMenu {
 			a.holdMapUnderMenu(in, now)
 		}
@@ -1667,6 +1673,13 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// across every destination a notice can choose: did THIS statement change
 	// what viewer is adopted.
 	viewer := a.flow.viewer
+	if viewer != nil && a.flow.modUI.dynamic != nil {
+		defer func() {
+			if a.flow.screen == ScreenMap && a.flow.viewer == viewer {
+				a.refreshPortrait(viewer)
+			}
+		}()
+	}
 	if viewer != nil && a.flow.modUI.dynamic != nil && a.flow.resumeModPage() {
 		a.holdModMap(in, now)
 		return false

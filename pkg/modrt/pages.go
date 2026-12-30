@@ -23,14 +23,14 @@ import (
 	"againrom/pkg/modui"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text", "room", "panel", "message"}
+var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "cycle", "kit", "swap", "take", "float_text", "room", "panel", "message"}
 
-var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "kit": 1, "swap": 0, "take": 1}
+var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "cycle": 3, "kit": 1, "swap": 0, "take": 1}
 
 // maxRadio is the most choices a radio group stands on one page.
 const maxRadio, maxCells = 10, 256
 
-var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio", "kit"}
+var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio", "cycle", "kit"}
 
 type registration struct {
 	entry         modui.Entry
@@ -128,7 +128,7 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 		e.Place = "hud"
 	} else {
 		var hero starlark.Value = starlark.None
-		var style starlark.Value
+		var style, icon, replaces starlark.Value
 		var at, town starlark.Value = starlark.None, starlark.None
 		r.hint = starlark.None
 		args := []any{"place", &e.Place, "caption", &r.caption, "fill", &fill, "hero?", &hero}
@@ -137,9 +137,12 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 		} else {
 			args = append(args, "key?", &e.Key, "tip?", &r.hint, "at?", &at, "town?", &town)
 		}
-		args = append(args, "style?", &style)
+		args = append(args, "style?", &style, "icon?", &icon, "replaces?", &replaces)
 		if err := starlark.UnpackArgs(name, a, kw, args...); err != nil {
 			return nil, err
+		}
+		if (icon != nil || replaces != nil) && e.Place != "portrait" {
+			return nil, errors.New("icon and replaces need a portrait entry")
 		}
 		if style != nil {
 			if e.Place != "town" {
@@ -171,6 +174,24 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 		case "main", "settings":
 			if hero != starlark.None || e.Key {
 				return nil, fmt.Errorf("%s takes no hero or key", e.Place)
+			}
+		case "portrait":
+			if hero != starlark.String("fighter") {
+				return nil, errors.New("portrait needs hero=\"fighter\"")
+			}
+			e.Icon = "book"
+			if icon != nil {
+				e.Icon, _ = starlark.AsString(icon)
+				if e.Icon != "book" && e.Icon != "weapons" {
+					return nil, errors.New("portrait icon must be book or weapons")
+				}
+			}
+			if replaces != nil {
+				keys, err := s.replacedSettings(replaces)
+				if err != nil {
+					return nil, err
+				}
+				e.Replaces = keys
 			}
 		case "game", "panel", "hero", "inventory", "book":
 		default:
@@ -211,11 +232,31 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 	return starlark.None, nil
 }
 
+func (s *scriptLimits) replacedSettings(v starlark.Value) ([]string, error) {
+	list, ok := v.(*starlark.List)
+	if !ok || list.Len() > len(s.decl) {
+		return nil, errors.New("replaces needs a list of distinct hero settings")
+	}
+	var keys []string
+	for i := range list.Len() {
+		key, _ := starlark.AsString(list.Index(i))
+		hero := slices.ContainsFunc(s.decl, func(d mod.Setting) bool {
+			return d.Scope == "hero" && d.Key == key
+		})
+		if !hero || slices.Contains(keys, key) {
+			return nil, fmt.Errorf("replaces item %d must name a distinct hero setting of this mod", i+1)
+		}
+		keys = append(keys, key)
+	}
+	return keys, nil
+}
+
 type pageContext struct {
 	lang     string
 	pictures map[string]*image.RGBA
 	live     []boundSetting
 	hero     bool
+	portrait bool
 	unit     uint32
 	gear     *modui.Gear
 }
@@ -273,6 +314,9 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	ctx, _ := t.Local("view").(*pageContext)
 	if ctx == nil && name != "tr" && name != "art" {
 		return nil, errors.New("UI call outside a view")
+	}
+	if name == "cycle" && !ctx.portrait {
+		return nil, errors.New("cycle needs a portrait entry")
 	}
 	if err := charge(t, len(a), 192+len(a)*192); err != nil {
 		return nil, err
@@ -402,7 +446,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		}
 		r.ID = id
 		r.Label, err = pageLabel(a[1], ctx.lang)
-	case "check", "slider", "set", "number", "select", "radio":
+	case "check", "slider", "set", "number", "select", "radio", "cycle":
 		key, _ := starlark.AsString(a[0])
 		i := slices.IndexFunc(ctx.live, func(s boundSetting) bool { return s.Key == key })
 		if i < 0 {
@@ -424,11 +468,18 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 			r.Value = int(n)
 			break
 		}
+		r.Label, r.Value, r.Min, r.Max = s.Label, int(s.Default), int(s.Min), int(s.Max)
+		if name == "cycle" {
+			r.Label, err = pageLabel(a[1], ctx.lang)
+			if err == nil {
+				err = cycleOptions(t, r, s, a[2], ctx.lang)
+			}
+			break
+		}
 		choice := name == "select" || name == "radio"
 		if len(s.Choices) > 0 != choice || s.Boolean != (name == "check") {
 			return nil, fmt.Errorf("%s: wrong type of %q", name, key)
 		}
-		r.Label, r.Value, r.Min, r.Max = s.Label, int(s.Default), int(s.Min), int(s.Max)
 		if !choice {
 			break
 		}
@@ -566,6 +617,61 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	return tok, nil
 }
 
+func cycleOptions(t *starlark.Thread, r *modui.Row, setting boundSetting, options starlark.Value, lang string) error {
+	list, ok := options.(*starlark.List)
+	if !ok || list.Len() < 2 || list.Len() > 32 {
+		return errors.New("cycle: expected a list of 2..32 pairs")
+	}
+	if err := charge(t, list.Len(), list.Len()*24); err != nil {
+		return err
+	}
+	r.Cycle = make([]int, list.Len())
+	r.Labels = make([]string, list.Len())
+	for i := range list.Len() {
+		pair, ok := list.Index(i).(starlark.Tuple)
+		if !ok || len(pair) != 2 {
+			return errors.New("cycle: expected a (value, label) pair")
+		}
+		value, ok := setting.value(pair[0])
+		if !ok || slices.Contains(r.Cycle[:i], int(value)) {
+			return fmt.Errorf("cycle: invalid or repeated value for %q", setting.Key)
+		}
+		label, err := pageLabel(pair[1], lang)
+		if err != nil {
+			return err
+		}
+		r.Cycle[i], r.Labels[i] = int(value), label
+	}
+	return nil
+}
+
+func checkPortraitRows(rows []modui.Row) error {
+	if len(rows) > 0 && rows[0].Kind == "row" {
+		kits := rows[0].Children
+		if len(kits) != 2 || kits[0].Kind != "kit" || kits[0].Value != 1 || kits[1].Kind != "kit" || kits[1].Value != 2 {
+			return errors.New("portrait: only ui.row(ui.kit(1), ui.kit(2)) may come first as a group")
+		}
+		rows = rows[1:]
+	}
+	if len(rows) > modui.MaxPortraitRows {
+		return fmt.Errorf("portrait: at most %d rows", modui.MaxPortraitRows)
+	}
+	for _, r := range rows {
+		switch r.Kind {
+		case "button":
+			if r.Line != "" || r.Style != "" {
+				return errors.New("portrait: button takes no line or style")
+			}
+		case "cycle", "text", "heading", "value":
+		case "row":
+			return errors.New("portrait: a group must come first")
+		default:
+			return fmt.Errorf("portrait: unsupported control %q", r.Kind)
+		}
+	}
+	return nil
+}
+
 // pageChildren takes a list of rows as its rows and None as no row: a script
 // builds a variable number of rows with a comprehension.
 func pageChildren(t *starlark.Thread, args starlark.Tuple) (starlark.Tuple, error) {
@@ -673,6 +779,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				read = func(i int32) int32 { return view.Live[i] }
 			}
 			live := *ctx
+			live.portrait = e.Place == "portrait"
 			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod), view.HasHero, view.Hero.ID, view.Gear
 			var gear modui.Gear
 			if view.HasHero && view.Gear != nil {
@@ -725,6 +832,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 					err = errors.New("expected a map line")
 				} else if tok.row.Kind == "window" || tok.row.Kind == "room" && e.Place == "town" {
 					err = checkPageIDs(tok.row, map[string]bool{})
+					if err == nil && e.Place == "portrait" {
+						err = checkPortraitRows(tok.row.Children)
+					}
 					if err == nil {
 						return tok.row, nil
 					}

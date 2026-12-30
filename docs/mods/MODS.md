@@ -989,8 +989,8 @@ out or gone leaves its set empty. Sets last for one mission. A saved game and
 a player who joins keep them.
 
 Put `ui.kit(1)` and `ui.kit(2)` in a window of an entry with `hero`, or in a
-`ui.row`. A mod window is too narrow for two of them side by side, so the row
-places one under the other. Each is the row of one set:
+`ui.row`. [Portrait panels](#portrait-panels) show a pair side by side.
+An ordinary window stacks these rows. Each row represents one set.
 
 | Part of the row | What it does |
 |---|---|
@@ -1175,6 +1175,7 @@ available at its definition. Use `tr("Hunt", "Охота")` wherever a label is 
 | `"settings"` | Mods in Game Options |
 | `"panel"` | Beside the command panel |
 | `"hero"` | Beside the selected hero's card |
+| `"portrait"` | In a fighter's spellbook corner. Opens a [compact panel](#portrait-panels) on the map |
 | `"inventory"`, `"book"` | Above the open strips |
 | `"town"` | Square in either game. A free `at=` position puts a button on the square at every size. With `at=` omitted or the spot occupied, only Alt+M opens the entry at 640×480, 800×600 and 1024×768. |
 | `"shop"` | Shop in either game |
@@ -1194,7 +1195,7 @@ A long side caption becomes Mods on a plain button or frame. On the world map, p
 will neither start a mission nor start or skip a journey.
 The [practice](examples/practice/) button shows both training percentages.
 
-On game, panel, hero, inventory and book, add `key=True` to offer a shortcut in
+On game, panel, hero, portrait, inventory and book, add `key=True` to offer a shortcut in
 Keys. It starts unassigned. Taking a key moves it from its previous
 action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
@@ -1240,7 +1241,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
 | `ui.picture(ui.art("2.3"))` | The picture of entry 3 in document register 2 of this mod, fitted to the row |
 | `ui.list("choice", ["One", "Two"])` | Select locally. Enter or double-click sends a press. |
-| `ui.list("skill", [(s.name, s.level) for s in v.hero.skills])` | A pair puts text on the left and a value (text or integer) on the right. Only lists take pairs. `rows=5` shows five rows at once, 1 to 12, 4 without it. |
+| `ui.list("skill", [(s.name, s.level) for s in v.hero.skills])` | A pair puts text on the left and a value (text or integer) on the right. `rows=5` shows five rows at once, 1 to 12, 4 without it. |
 | `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
 | `ui.check("show")` | Check box of a live `bool` setting |
 | `ui.slider("credit")` | Slider of a live `int` setting |
@@ -1292,10 +1293,10 @@ closes the page. Calls above that line still count. The limit is 64 calls per pr
 place of a row and skip `None`, so a comprehension makes a grid:
 `ui.row([ui.item(i) for i in v.items])`. There is no `*list`.
 `item`, `spell` and `hero` accept only what `v.items`, `v.book` and
-`v.hero` give. The `id` of a check box, slider, number, select or radio
+`v.hero` give. The `id` of a check box, slider, number, select, radio or cycle
 is its setting, so bind a setting once per window.
 
-The window body scrolls. A portrait, a row of cells or a group that does
+An ordinary window scrolls. A portrait, a row of cells or a group that does
 not fit is cut at its edge and never covers the way out.
 
 Tab and Shift+Tab walk the controls, close an open drop-down list and
@@ -1334,6 +1335,69 @@ Pictures come from the mod's document registers in file order, up to
 1024 pixels per side and 4,194,304 pixels in total. A fill or press
 gets 32,768 steps, a line 2,048. A bad page closes with a message.
 A broken line disappears.
+
+### Portrait panels
+
+A `"portrait"` entry opens a compact panel beside the selected fighter's
+card. Play continues. Click the corner again or press Escape to close it.
+Selecting another unit closes the panel. Every portrait entry requires
+`hero="fighter"`. Mages keep the spellbook.
+
+These three files in `mods/vitals/` let the player show or hide a fighter's
+health in the panel.
+
+`mod.toml`
+
+```toml
+id = "vitals"
+title = "Vitals"
+version = "1"
+api = 2
+```
+
+`settings.toml`
+
+```toml
+[show]
+scope = "hero"
+type = "bool"
+default = true
+```
+
+`main.star`
+
+```python
+def vitals(v):
+    return ui.window("Vitals",
+        ui.cycle("show", "Health", [(False, "Hide"), (True, "Show")]),
+        ui.value("HP", v.hero.hp) if v.settings.show else None,
+        ui.button("done", "Done", on_press=ui.close))
+
+ui.entry("portrait", "Vitals", vitals, hero="fighter", key=True, replaces=["show"])
+```
+
+The corner takes `icon="book"` (default) or `icon="weapons"`. Multiple
+entries share the corner and add a page selector. A button can call
+`ui.open(other_fill)` only for another portrait entry of the same mod.
+
+Use up to five single-line rows of `ui.heading`, `ui.text`, `ui.value`,
+`ui.button` or `ui.cycle`. Buttons take no `line` or `style` here.
+`ui.cycle(key, label, options)` takes an editable live setting of this mod
+and a list of 2 to 32 `(value, label)` pairs with distinct values.
+Use booleans, integers within bounds or choice keys as for `ui.set`.
+The arrows follow list order. Clicking the value advances it. The panel
+shows pending changes even while the game is paused.
+
+An optional first `ui.row(ui.kit(1), ui.kit(2))` sits above those five rows.
+It requires this mod's [weapon decision](#two-weapon-sets-with-on_weapone).
+Choose a spare weapon and shield with the arrows. Click the spare set's
+heading or icon to equip it. The button below the active set exchanges
+the set numbers.
+
+By default the hero settings beside the card stay available to all heroes.
+`replaces` removes only the named hero settings of this mod from that page
+for **all** heroes, including mages. Omit keys that mages still need there.
+The list may include read-only values. They remain read-only.
 
 ### A room in a town
 
@@ -1536,7 +1600,8 @@ the file and the line. The starter does not list live settings, and
 
 During a mission the player finds shared settings in the game options
 under Mods, and a hero's settings under the button beside the card of
-the selected hero. With pages of mods at the same place both buttons open a
+the selected hero unless a [portrait panel](#portrait-panels) replaces them.
+With pages of mods at the same place both buttons open a
 list, where this page is called Mod settings. Whole numbers are sliders, `bool` is a check box and
 `choice` a list. Give a choice key its own caption with a text of the same
 key in `text/<lang>/strings.toml`. Defaults returns every setting the
