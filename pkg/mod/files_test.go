@@ -70,7 +70,7 @@ func TestInstallFilesTakeTheInstallLanguageOverCommon(t *testing.T) {
 		"ru":        "common:graphics/interface/a.bmp ru:main/text/sites.txt ru:sfx/ui/click.wav",
 		CommonFiles: "common:graphics/interface/a.bmp common:main/text/sites.txt",
 	} {
-		files, err := ReadInstallFiles("m", dir, lang)
+		files, err := ReadInstallFiles("m", 1, dir, lang)
 		if err != nil {
 			t.Fatalf("%s: %v", lang, err)
 		}
@@ -84,13 +84,13 @@ func TestInstallFilesTakeTheInstallLanguageOverCommon(t *testing.T) {
 	if _, ok := InstallFileKind("graphics/interface/a.PNG"); ok {
 		t.Fatal("an archive PNG was listed as replaceable")
 	}
-	files, _ := ReadInstallFiles("m", dir, "ru")
+	files, _ := ReadInstallFiles("m", 1, dir, "ru")
 	for _, f := range files {
 		if f.Address == "main/text/sites.txt" && (string(f.Bytes) != "Восток\r\n" || f.Kind != FileText || f.File != "files/ru/main/text/sites.txt" || f.Mod != "m") {
 			t.Errorf("the Russian file reads %+v", f)
 		}
 	}
-	none, err := ReadInstallFiles("m", t.TempDir(), "en")
+	none, err := ReadInstallFiles("m", 1, t.TempDir(), "en")
 	if err != nil || len(none) != 0 {
 		t.Fatalf("a mod with no files folder: %v %v", none, err)
 	}
@@ -105,11 +105,11 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 		"files/common/graphics/interface/b.bmp": "BM",
 		"files/ru/main/text/sites.txt":          "Восток\r\n",
 	})
-	files, err := ReadInstallFiles("m", dir, "ru")
+	files, err := ReadInstallFiles("m", 1, dir, "ru")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := OverlayInstallFiles("m", "ru", files, foldedDrafts{
+	got, err := OverlayInstallFiles("m", 1, "ru", files, foldedDrafts{
 		"files/common/graphics/interface/a.bmp": []byte("BMnew"),
 		"files/common/graphics/interface/b.bmp": nil,
 		"files/common/graphics/terrain/c.png":   []byte("PNG"),
@@ -129,7 +129,7 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 		"files/common/c.bmp":                    "names no archive",
 		"files/xx/graphics/c.bmp":               "not a language folder",
 	} {
-		if _, err := OverlayInstallFiles("m", "ru", files, foldedDrafts{rel: []byte("BM")}); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), rel) {
+		if _, err := OverlayInstallFiles("m", 1, "ru", files, foldedDrafts{rel: []byte("BM")}); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), rel) {
 			t.Errorf("%s: %v, want %q", rel, err, want)
 		}
 	}
@@ -149,25 +149,25 @@ func TestInstallFilesRefuseWhatTheGameCannotUse(t *testing.T) {
 		{map[string]string{"files/ru/graphics/units/a.gif": "x"}, `mod "m": files/ru/graphics/units/a.gif: the game takes no install file of this kind`},
 		{map[string]string{"files/ru/main/text/a.txt": "\xff\xfe"}, `mod "m": files/ru/main/text/a.txt: is not UTF-8 text`},
 	} {
-		_, err := ReadInstallFiles("m", writeFiles(t, c.files), "en")
+		_, err := ReadInstallFiles("m", 1, writeFiles(t, c.files), "en")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: %v, want %q", c.files, err, c.want)
 		}
 	}
 	native := writeFiles(t, map[string]string{"files/ru/graphics/units/a.256": "x"})
-	files, err := ReadInstallFiles("m", native, "ru")
+	files, err := ReadInstallFiles("m", 1, native, "ru")
 	if err != nil || len(files) != 1 || files[0].Kind != FilePicture || FilesChangeState(files) {
 		t.Fatalf("native sheet: %+v, %v", files, err)
 	}
 	dir := writeFiles(t, map[string]string{"files": "not a folder"})
-	if _, err := ReadInstallFiles("m", dir, "en"); err == nil || !strings.Contains(err.Error(), `mod "m": files: is not a folder`) {
+	if _, err := ReadInstallFiles("m", 1, dir, "en"); err == nil || !strings.Contains(err.Error(), `mod "m": files: is not a folder`) {
 		t.Errorf("a files file: %v", err)
 	}
 	big := writeFiles(t, map[string]string{"files/en/main/text/a.txt": ""})
 	if err := os.Truncate(filepath.Join(big, "files", "en", "main", "text", "a.txt"), MaxInstallFileBytes+1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ReadInstallFiles("m", big, "en"); err == nil || !strings.Contains(err.Error(), "is larger than") {
+	if _, err := ReadInstallFiles("m", 1, big, "en"); err == nil || !strings.Contains(err.Error(), "is larger than") {
 		t.Errorf("a large file: %v", err)
 	}
 }
@@ -198,7 +198,7 @@ func TestInstallFilesTakeALanguageFolderInAnyCase(t *testing.T) {
 		"files/EN/main/text/sites.txt":          "East\r\n",
 		"files/Ru/main/text/sites.txt":          "x\r\n",
 	})
-	files, err := ReadInstallFiles("m", dir, "en")
+	files, err := ReadInstallFiles("m", 1, dir, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,17 +222,17 @@ func TestOnlyATextAndTheRegistryChangeState(t *testing.T) {
 
 func TestInstallFilesAdmitTheInstallsRegistries(t *testing.T) {
 	dir := writeFiles(t, map[string]string{"files/common/world/data/Map.REG": "\xff\x00\xfe"})
-	files, err := ReadInstallFiles("m", dir, "en")
+	files, err := ReadInstallFiles("m", 1, dir, "en")
 	if err != nil || len(files) != 1 || files[0].Kind != FileRegistry || files[0].Address != "world/data/Map.REG" {
 		t.Fatalf("the registry: %+v %v", files, err)
 	}
 	for _, rel := range []string{"files/common/scenario/npc.reg", "files/common/scenario/scenario.reg", "files/common/scenario/globalmap.reg"} {
-		files, err = ReadInstallFiles("m", writeFiles(t, map[string]string{rel: "x"}), "en")
+		files, err = ReadInstallFiles("m", 1, writeFiles(t, map[string]string{rel: "x"}), "en")
 		if err != nil || len(files) != 1 || files[0].Kind != FileRegistry || files[0].Address != strings.TrimPrefix(rel, "files/common/") {
 			t.Fatalf("%s: %+v %v", rel, files, err)
 		}
 	}
-	_, err = ReadInstallFiles("m", writeFiles(t, map[string]string{"files/common/scenario/units.reg": "x"}), "en")
+	_, err = ReadInstallFiles("m", 1, writeFiles(t, map[string]string{"files/common/scenario/units.reg": "x"}), "en")
 	if err == nil || !strings.Contains(err.Error(), "the game takes no install file of this kind") {
 		t.Fatalf("units.reg: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestInstallFilesRefuseTwoSpellingsOfALanguageFolder(t *testing.T) {
 		"files/EN/main/text/a.txt": {Data: []byte("x")},
 		"files/en/main/text/b.txt": {Data: []byte("y")},
 	}
-	_, err := readInstallFiles("m", fsys, []string{CommonFiles, "en", "ru"}, "en")
+	_, err := readInstallFiles("m", 1, fsys, []string{CommonFiles, "en", "ru"}, "en")
 	if err == nil || !strings.Contains(err.Error(), `is the language folder "en"`) || !strings.Contains(err.Error(), "files/EN") || !strings.Contains(err.Error(), "files/en") {
 		t.Fatalf("two spellings: %v", err)
 	}

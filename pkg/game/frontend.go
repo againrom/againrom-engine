@@ -836,7 +836,7 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 		// package says which container they come from. The graphics handle this
 		// line used to stand beside is gone with the teardown: nothing in this
 		// package holds a `*res.Archive` any more.
-		Tiles: terrain.LoadTileset(archives.Containers),
+		Tiles: loadTiles(archives),
 		// The campaign's speaker table: the portrait half of the one NPC
 		// catalog the placement table was built from (0141), and the
 		// Humans rows where the game's files add them.

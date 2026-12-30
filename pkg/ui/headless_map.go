@@ -8,6 +8,8 @@ import (
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"againrom/pkg/render/terrain"
 )
 
 // HeadlessMapFrame composes a w by h map window centred on cell on the CPU:
@@ -57,10 +59,29 @@ func (r *headlessTerrainTarget) source(texture *ebiten.Image) *image.RGBA {
 		r.sources[texture] = pixels
 		return pixels
 	}
+	for key, cached := range r.v.denseCells {
+		if cached.img == texture {
+			r.sources[texture] = r.v.denseCellPixels(key)
+			return r.sources[texture]
+		}
+	}
 	return nil
 }
 
-func (r *headlessTerrainTarget) DrawTriangles(vertices []ebiten.Vertex, indices []uint16, texture *ebiten.Image, _ *ebiten.DrawTrianglesOptions) {
+func (r *headlessTerrainTarget) DrawTriangles(vertices []ebiten.Vertex, indices []uint16, texture *ebiten.Image, op *ebiten.DrawTrianglesOptions) {
+	r.fill(vertices, indices, texture, op.Filter, [3]uint8{})
+}
+
+// DrawTrianglesShader draws a dense ground cell by denseGroundShader's rule.
+func (r *headlessTerrainTarget) DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Shader, op *ebiten.DrawTrianglesShaderOptions) {
+	var tint [3]uint8
+	for i, t := range op.Uniforms["Tint"].([]float32) {
+		tint[i] = uint8(t)
+	}
+	r.fill(vertices, indices, op.Images[0], ebiten.FilterNearest, tint)
+}
+
+func (r *headlessTerrainTarget) fill(vertices []ebiten.Vertex, indices []uint16, texture *ebiten.Image, filter ebiten.Filter, tint [3]uint8) {
 	src := r.source(texture)
 	if src == nil {
 		r.err = errors.New("headless map: unidentified terrain texture")
@@ -85,19 +106,46 @@ func (r *headlessTerrainTarget) DrawTriangles(vertices []ebiten.Vertex, indices 
 					continue
 				}
 				at := func(a, b, c float32) float64 { return wa*float64(a) + wb*float64(b) + wc*float64(c) }
-				s := src.RGBAAt(int(math.Floor(at(a.SrcX, b.SrcX, c.SrcX))), int(math.Floor(at(a.SrcY, b.SrcY, c.SrcY))))
-				scale := func(ch uint8, a, b, c float32) uint8 {
-					return uint8(math.Round(min(255, max(0, float64(ch)*at(a, b, c)))))
+				s := samplePicture(src, at(a.SrcX, b.SrcX, c.SrcX), at(a.SrcY, b.SrcY, c.SrcY), filter)
+				scale := func(i int, a, b, c float32) uint8 {
+					ch := s[i]
+					if tint[i] != 0 {
+						ch = float64(terrain.TintChannel(uint8(ch), tint[i]))
+					}
+					return uint8(math.Round(min(255, max(0, ch*at(a, b, c)))))
 				}
-				r.pix.SetRGBA(x, y, color.RGBA{scale(s.R, a.ColorR, b.ColorR, c.ColorR), scale(s.G, a.ColorG, b.ColorG, c.ColorG),
-					scale(s.B, a.ColorB, b.ColorB, c.ColorB), 255})
+				r.pix.SetRGBA(x, y, color.RGBA{scale(0, a.ColorR, b.ColorR, c.ColorR), scale(1, a.ColorG, b.ColorG, c.ColorG),
+					scale(2, a.ColorB, b.ColorB, c.ColorB), 255})
 			}
 		}
 	}
 }
 
+// samplePicture is src at (x, y): the texel there, or, for FilterLinear, the
+// mean of the four nearest by distance, src's edge texels repeated past it.
+func samplePicture(src *image.RGBA, x, y float64, filter ebiten.Filter) [4]float64 {
+	texel := func(x, y float64) [4]float64 {
+		b := src.Rect
+		c := src.RGBAAt(max(b.Min.X, min(b.Max.X-1, b.Min.X+int(math.Floor(x)))), max(b.Min.Y, min(b.Max.Y-1, b.Min.Y+int(math.Floor(y)))))
+		return [4]float64{float64(c.R), float64(c.G), float64(c.B), float64(c.A)}
+	}
+	if filter != ebiten.FilterLinear {
+		return texel(x, y)
+	}
+	x0, y0 := math.Floor(x-0.5), math.Floor(y-0.5)
+	fx, fy := x-0.5-x0, y-0.5-y0
+	var out [4]float64
+	for _, p := range [4][3]float64{{0, 0, (1 - fx) * (1 - fy)}, {1, 0, fx * (1 - fy)}, {0, 1, (1 - fx) * fy}, {1, 1, fx * fy}} {
+		for i, c := range texel(x0+p[0], y0+p[1]) {
+			out[i] += c * p[2]
+		}
+	}
+	return out
+}
+
 // compositeHeadlessArt draws one art submission source-over through its
-// geometry's inverse and its colour scale.
+// geometry's inverse and its colour scale. Above density 1 a picture that is
+// not smoothed is read at the centre of each world pixel's block.
 func compositeHeadlessArt(dst *image.RGBA, d HeadlessArtDraw) {
 	inv := d.Geometry
 	if !inv.IsInvertible() {
@@ -110,20 +158,26 @@ func compositeHeadlessArt(dst *image.RGBA, d HeadlessArtDraw) {
 		x, y := d.Geometry.Apply(p[0], p[1])
 		minX, minY, maxX, maxY = min(minX, x), min(minY, y), max(maxX, x), max(maxY, y)
 	}
-	box := image.Rect(int(math.Floor(minX)), int(math.Floor(minY)), int(math.Ceil(maxX)), int(math.Ceil(maxY))).Intersect(dst.Bounds())
+	block := 1
+	if d.Filter != ebiten.FilterLinear {
+		block = max(d.Density, 1)
+	}
+	centre := func(at int) float64 { return (math.Floor(float64(at)/float64(block)) + 0.5) * float64(block) }
+	box := image.Rect(int(math.Floor(minX)), int(math.Floor(minY)), int(math.Ceil(maxX)), int(math.Ceil(maxY))).Inset(1 - block).Intersect(dst.Bounds())
 	cs := [4]float64{float64(d.ColorScale.R()), float64(d.ColorScale.G()), float64(d.ColorScale.B()), float64(d.ColorScale.A())}
 	for y := box.Min.Y; y < box.Max.Y; y++ {
 		for x := box.Min.X; x < box.Max.X; x++ {
-			sx, sy := inv.Apply(float64(x)+0.5, float64(y)+0.5)
-			p := image.Pt(sb.Min.X+int(math.Floor(sx)), sb.Min.Y+int(math.Floor(sy)))
-			if !p.In(sb) {
+			sx, sy := inv.Apply(centre(x), centre(y))
+			if sx < 0 || sy < 0 || sx >= float64(sb.Dx()) || sy >= float64(sb.Dy()) {
 				continue
 			}
-			s := d.Pixels.RGBAAt(p.X, p.Y)
-			if s.A == 0 {
+			src := samplePicture(d.Pixels, sx, sy, d.Filter)
+			if src[3] == 0 {
 				continue
 			}
-			src := [4]float64{float64(s.R) * cs[0], float64(s.G) * cs[1], float64(s.B) * cs[2], float64(s.A) * cs[3]}
+			for i := range src {
+				src[i] *= cs[i]
+			}
 			o := dst.RGBAAt(x, y)
 			keep := 1 - min(src[3], 255)/255
 			mix := func(sc float64, dc uint8) uint8 { return uint8(math.Round(min(255, max(0, sc+float64(dc)*keep)))) }

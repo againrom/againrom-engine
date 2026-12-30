@@ -1,5 +1,11 @@
 package mod
 
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
 // ManifestValue is the kind of value a manifest key takes: a string, a list
 // of strings or an integer.
 type ManifestValue int
@@ -22,13 +28,14 @@ const (
 
 // ManifestKey is one top-level key of mod.toml. Lenient skips a malformed
 // value in a lax read; Continued spans bracketed lines; Bases offers
-// base.ModBases.
+// base.ModBases; Numbers are the only values an integer key takes, nil for any.
 type ManifestKey struct {
 	Name      string
 	Value     ManifestValue
 	Lenient   bool
 	Continued bool
 	Bases     bool
+	Numbers   []int
 	Edit      ManifestEdit
 	Get       func(m Manifest) any
 	Set       func(m *Manifest, v any)
@@ -59,6 +66,8 @@ var ManifestKeys = []ManifestKey{
 		Get: func(m Manifest) any { return m.AppliesTo }, Set: func(m *Manifest, v any) { m.AppliesTo = v.([]string) }},
 	{Name: "entry", Value: ManifestString,
 		Get: func(m Manifest) any { return m.Entry }, Set: func(m *Manifest, v any) { m.Entry = v.(string) }},
+	{Name: "picture-density", Value: ManifestInt, Numbers: []int{1, 2, 4}, Edit: EditField,
+		Get: func(m Manifest) any { return m.Density() }, Set: func(m *Manifest, v any) { m.PictureDensity = v.(int) }},
 	{Name: "requires", Value: ManifestList, Continued: true, Edit: EditField,
 		Get: func(m Manifest) any { return m.Requires }, Set: func(m *Manifest, v any) { m.Requires = v.([]string) }},
 	{Name: "conflicts", Value: ManifestList, Continued: true, Edit: EditField,
@@ -75,6 +84,18 @@ func ManifestKeyNamed(key string) (ManifestKey, bool) {
 		}
 	}
 	return ManifestKey{}, false
+}
+
+// takes is the refusal of an integer the key does not take.
+func (k ManifestKey) takes(n int) error {
+	if k.Numbers == nil || slices.Contains(k.Numbers, n) {
+		return nil
+	}
+	names := make([]string, len(k.Numbers))
+	for i, v := range k.Numbers {
+		names[i] = strconv.Itoa(v)
+	}
+	return refuseWords("value.oneof", "%d is not one of %s", n, strings.Join(names, ", "))
 }
 
 // manifestKeyNames are the names of ManifestKeys in their order.

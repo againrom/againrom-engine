@@ -114,6 +114,10 @@ type InstallFile struct {
 	Address string
 	Kind    FileKind
 	Bytes   []byte
+	// Density is the picture density of the mod's manifest, 1 or more.
+	Density int
+	// Read reads the file again through the mod's tree.
+	Read func() ([]byte, error)
 }
 
 // Errorf is a refusal of the file, naming the mod and the file.
@@ -141,7 +145,8 @@ func FoldAddress(a string) string {
 	return namefold.Archive(strings.ReplaceAll(a, `\`, "/"))
 }
 
-// ReadInstallFiles reads the files/ folder of mod id at dir and answers the
+// ReadInstallFiles reads the files/ folder of mod id at dir, whose manifest
+// states density, and answers the
 // files that apply on an install of language lang: per install path the
 // language folder's file, else the common folder's. Every file of every
 // language folder is held to the folder's rules, so a mod refused on one
@@ -150,7 +155,7 @@ func FoldAddress(a string) string {
 // game takes no file of, a file larger than MaxInstallFileBytes, a text that
 // is not UTF-8, two files one install path names, and anything that is not a
 // regular file. A mod with no files/ folder carries none.
-func ReadInstallFiles(id, dir, lang string) ([]InstallFile, error) {
+func ReadInstallFiles(id string, density int, dir, lang string) ([]InstallFile, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.os", "%v", err)
@@ -164,7 +169,7 @@ func ReadInstallFiles(id, dir, lang string) ([]InstallFile, error) {
 	case !st.IsDir():
 		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.notfolder", "is not a folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
 	}
-	return readInstallFiles(id, t.FS(), InstallLanguages(), lang)
+	return readInstallFiles(id, density, t.FS(), InstallLanguages(), lang)
 }
 
 // InstallLanguages is the language folders of files/: common, then each locale.
@@ -178,7 +183,7 @@ func InstallLanguages() []string {
 
 // installFileAt is the file at rel in files/, held to the rules of one
 // file; the folder walk and the editor's drafts both ask it.
-func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (InstallFile, error) {
+func installFileAt(id string, density int, rel string, size int64, read func() ([]byte, error)) (InstallFile, error) {
 	bad := func(why, format string, args ...any) (InstallFile, error) {
 		return InstallFile{}, refuseSource(Source{Mod: id, File: rel}, why, format, args...)
 	}
@@ -204,13 +209,14 @@ func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (Ins
 	if kind == FileText && !utf8.Valid(b) {
 		return bad("file.notutf8", "is not UTF-8 text")
 	}
-	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: address, Kind: kind, Bytes: b}, nil
+	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: address, Kind: kind, Bytes: b, Density: max(density, 1), Read: read}, nil
 }
 
 // DraftInstallFile is the editor's draft b of the file at rel in files/ of
-// mod id, held to the rules of one file and of the language folders.
-func DraftInstallFile(id, rel string, b []byte) (InstallFile, error) {
-	f, err := installFileAt(id, rel, int64(len(b)), func() ([]byte, error) { return b, nil })
+// mod id, whose manifest states density, held to the rules of one file and of
+// the language folders.
+func DraftInstallFile(id string, density int, rel string, b []byte) (InstallFile, error) {
+	f, err := installFileAt(id, density, rel, int64(len(b)), func() ([]byte, error) { return b, nil })
 	if err != nil {
 		return InstallFile{}, err
 	}
@@ -231,9 +237,13 @@ type DraftView interface {
 
 // OverlayInstallFiles is the install files of mod id on language lang with
 // view's drafts of files/ put over them, held to the language layers: a
-// file view drafts is replaced by its draft or taken out.
-func OverlayInstallFiles(id, lang string, files []InstallFile, view DraftView) ([]InstallFile, error) {
+// file view drafts is replaced by its draft or taken out. density is the
+// draft manifest's, which the folder's files take too.
+func OverlayInstallFiles(id string, density int, lang string, files []InstallFile, view DraftView) ([]InstallFile, error) {
 	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted })
+	for i := range out {
+		out[i].Density = max(density, 1)
+	}
 	for _, rel := range view.Drafted() {
 		if !strings.HasPrefix(namefold.ModTree(rel), FilesDir+"/") || keptPath(rel, false) {
 			continue
@@ -242,7 +252,7 @@ func OverlayInstallFiles(id, lang string, files []InstallFile, view DraftView) (
 		if b == nil {
 			continue
 		}
-		f, err := DraftInstallFile(id, FilesDir+rel[len(FilesDir):], b)
+		f, err := DraftInstallFile(id, density, FilesDir+rel[len(FilesDir):], b)
 		if err != nil {
 			return nil, err
 		}
@@ -265,7 +275,7 @@ func OverlayInstallFiles(id, lang string, files []InstallFile, view DraftView) (
 
 // readInstallFiles is ReadInstallFiles over the mod folder fsys, whose files/
 // folder exists.
-func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]InstallFile, error) {
+func readInstallFiles(id string, density int, fsys fs.FS, langs []string, lang string) ([]InstallFile, error) {
 	byLang := map[string][]InstallFile{}
 	spelled := map[string]string{}
 	err := fs.WalkDir(fsys, FilesDir, func(rel string, d fs.DirEntry, err error) error {
@@ -306,7 +316,7 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 		if err != nil {
 			return bad("file.os", "%v", err)
 		}
-		f, err := installFileAt(id, rel, info.Size(), func() ([]byte, error) { return fs.ReadFile(fsys, rel) })
+		f, err := installFileAt(id, density, rel, info.Size(), func() ([]byte, error) { return fs.ReadFile(fsys, rel) })
 		if err != nil {
 			return err
 		}

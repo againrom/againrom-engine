@@ -3,6 +3,7 @@ package game
 import (
 	"maps"
 	"reflect"
+	"slices"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -99,7 +100,10 @@ func (k *modMapChecks) within(c modMapContext) *modMapChecks {
 }
 
 func equalFiles(a, b []mod.InstallFile) bool {
-	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
+	return slices.EqualFunc(a, b, func(x, y mod.InstallFile) bool {
+		x.Read, y.Read = nil, nil // a function equals none
+		return reflect.DeepEqual(x, y)
+	})
 }
 
 // settle drops the answers given under another mod set.

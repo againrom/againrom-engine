@@ -75,9 +75,9 @@ func TestMapTextureBudget(t *testing.T) {
 		previous = own
 
 		want := min(i+1, keep)
-		counts := [7]int{len(v.cache), len(v.staticImages), len(v.stoneImages), len(v.tintedImages),
-			len(v.sackOutlineImages), len(v.shadowMasks), len(v.effectImages)}
-		if counts != [7]int{want, want, want, want, want, 1, 2} {
+		counts := [8]int{len(v.cache), len(v.staticImages), len(v.stoneImages), len(v.tintedImages),
+			len(v.sackOutlineImages), len(v.shadowMasks), len(v.effectImages), len(v.denseCells)}
+		if counts != [8]int{want, want, want, want, want, 1, 2, 0} {
 			t.Fatalf("frame %d cache sizes %v, want %d lights, one mask and two effects", i+1, counts, want)
 		}
 		lit := mapTextureBytes(v.cache) + mapTextureBytes(v.staticImages) + mapTextureBytes(v.stoneImages) +

@@ -192,7 +192,7 @@ func (s *mapInspectionEdits) ImportVoice(source string) (_ string, _ *ui.Inspect
 	}
 	rel := mod.FilesDir + "/" + mod.CommonFiles + "/" + address
 	check := func(data []byte) error {
-		if _, err := mod.DraftInstallFile(x.mod.id, rel, data); err != nil {
+		if _, err := mod.DraftInstallFile(x.mod.id, s.pictureDensity(), rel, data); err != nil {
 			return err
 		}
 		return modSoundError(data)

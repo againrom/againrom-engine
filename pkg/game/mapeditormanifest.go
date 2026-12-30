@@ -15,7 +15,7 @@ import (
 // defaultPackageManifest is a new package's manifest: it applies to game's
 // family and names no author or description, which the modder writes.
 func defaultPackageManifest(game base.Game) mod.Manifest {
-	return mod.Manifest{Version: "1.0.0", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}}
+	return mod.Manifest{Version: "1.0.0", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}, PictureDensity: 1}
 }
 
 // secondGameKey is the manifest key naming the other game's install,
@@ -28,8 +28,10 @@ const (
 )
 
 // manifestOmitted are the string keys a new mod's manifest leaves out when
-// empty.
+// empty. pictureDensityKey is left out too while it is 1.
 var manifestOmitted = []string{"author", "description", secondGameKey}
+
+const pictureDensityKey = "picture-density"
 
 // installGame is the game of the open install, the first game with none.
 func (x *MapInspector) installGame() base.Game {
@@ -80,6 +82,9 @@ func (p editorPackageSpec) manifestBytes(source []byte) ([]byte, error) {
 			if text, ok := values[k.Name].(string); ok && text == "" && slices.Contains(manifestOmitted, k.Name) {
 				delete(values, k.Name)
 			}
+		}
+		if p.Manifest.Density() == 1 {
+			delete(values, pictureDensityKey)
 		}
 	}
 	out, err := mod.WriteManifest(source, values)
@@ -135,6 +140,14 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 	var fields []ui.InspectionField
 	for _, k := range mod.ManifestKeys {
 		if k.Edit != mod.EditField {
+			continue
+		}
+		if n, ok := values[k.Name].(int); ok {
+			f := ui.InspectionField{Key: k.Name, Label: s.inspector.modFieldLabel(k.Name), Value: int64(n)}
+			for _, v := range k.Numbers {
+				f.Choices = append(f.Choices, s.inspector.textChoice(int64(v), strconv.Itoa(v)))
+			}
+			fields = append(fields, f)
 			continue
 		}
 		value, ok := values[k.Name].(string)
@@ -256,6 +269,12 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 				return wordErr("editor.mod.err.appliesto")
 			}
 			value = []string{text}
+		case row.Value == mod.ManifestInt:
+			n, err := strconv.Atoi(strings.TrimSpace(text))
+			if err != nil {
+				return wordErr("editor.handout.err.number", wordRef("editor.mod."+key))
+			}
+			value = n
 		case row.Value == mod.ManifestList:
 			var list []string
 			if strings.TrimSpace(text) != "" {

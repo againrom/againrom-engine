@@ -55,6 +55,6 @@ func (v *Viewer) drawHealArt(target imageTarget) {
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(zoom, zoom)
 		op.GeoM.Translate(s.X, s.Y)
-		target.DrawImage(v.effectImage(s.Frame), &op)
+		v.drawMapPicture(target, v.effectImage(s.Frame), &op)
 	}
 }

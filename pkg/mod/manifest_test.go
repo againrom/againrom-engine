@@ -14,7 +14,7 @@ func TestParseManifestReadsTheFourFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Manifest{ID: "dark-rules", Title: `Dark "rules"`, Version: "1.2.0", Author: "A", AppliesTo: []string{"en", "ru"}, API: 1, Requires: []string{"base", "other"}}
+	want := Manifest{ID: "dark-rules", Title: `Dark "rules"`, Version: "1.2.0", Author: "A", AppliesTo: []string{"en", "ru"}, API: 1, PictureDensity: 1, Requires: []string{"base", "other"}}
 	if !reflect.DeepEqual(m, want) {
 		t.Fatalf("got %+v", m)
 	}
@@ -33,9 +33,10 @@ func TestParseManifestDefaultsAndScalarAppliesTo(t *testing.T) {
 
 func TestParseManifestRefusals(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"unknown key", "id = \"a\"\ntitle = \"A\"\nversion = \"1\"\nbogus = 1\n", `line 4: "bogus" is not a mod.toml key; the keys are id, title, version, author, description, second-game, api, applies-to, entry, requires, conflicts, load-after`},
+		{"unknown key", "id = \"a\"\ntitle = \"A\"\nversion = \"1\"\nbogus = 1\n", `line 4: "bogus" is not a mod.toml key; the keys are id, title, version, author, description, second-game, api, applies-to, entry, picture-density, requires, conflicts, load-after`},
 		{"no id", "title = \"A\"\nversion = \"1\"\n", "id is missing"},
 		{"no version", "id = \"a\"\ntitle = \"A\"\n", "version is missing"},
+		{"picture-density of no kind", "id = \"a\"\ntitle = \"A\"\nversion = \"1\"\npicture-density = 3\n", "line 4: picture-density: 3 is not one of 1, 2, 4"},
 		{"bad id", "id = \"../x\"\ntitle = \"A\"\nversion = \"1\"\n", "not valid"},
 		{"upper id", "id = \"Abc\"\ntitle = \"A\"\nversion = \"1\"\n", "not valid"},
 		{"not a string", "id = 5\ntitle = \"A\"\nversion = \"1\"\n", "line 1"},

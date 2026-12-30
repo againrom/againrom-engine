@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,9 +31,19 @@ var packedFixture = map[string]string{
 }
 
 // withoutDirs is r with every field that names where the mod lies cleared:
-// the rest is what the mod gave.
-func withoutDirs(r Result) Result {
+// the rest is what the mod gave. An install file's Read must give its bytes
+// and is cleared too, since functions do not compare.
+func withoutDirs(t *testing.T, r Result) Result {
+	t.Helper()
 	r.Ordered = nil
+	r.Files.Files = slices.Clone(r.Files.Files)
+	for i := range r.Files.Files {
+		f := &r.Files.Files[i]
+		if b, err := f.Read(); err != nil || !bytes.Equal(b, f.Bytes) {
+			t.Errorf("%s reads again as %q %v, want %q", f.File, b, err, f.Bytes)
+		}
+		f.Read = nil
+	}
 	for i := range r.Items.Rows {
 		r.Items.Rows[i].Dir = ""
 	}
@@ -97,7 +108,7 @@ func TestPackedModRunsAsItsFolder(t *testing.T) {
 		if got.Rules.SkillCap() != 130 || len(got.Items.Rows) != 1 || len(got.Towns.Records) != 1 || len(got.Files.Files) != 2 {
 			t.Fatalf("%s: the packed mod gave too little: %+v", base, got)
 		}
-		if !reflect.DeepEqual(withoutDirs(want), withoutDirs(got)) || want.Set.Digest() != got.Set.Digest() {
+		if !reflect.DeepEqual(withoutDirs(t, want), withoutDirs(t, got)) || want.Set.Digest() != got.Set.Digest() {
 			t.Fatalf("%s: the packed mod runs otherwise than its folder:\nfolder %+v\npacked %+v", base, want, got)
 		}
 		plain, err := Load(packed, base, nil, Options{})

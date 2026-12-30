@@ -177,7 +177,7 @@ func (x *MapInspector) eventTextFile(a textAddress, source string) ([]byte, erro
 	}
 	if ui.ParseMapSource(source).Kind == ui.SourceHost {
 		if folder, ok := modFolderOf(source); ok {
-			files, err := mod.ReadInstallFiles(filepath.Base(folder), folder, x.pageLanguage())
+			files, err := mod.ReadInstallFiles(filepath.Base(folder), mod.Load(folder).Manifest.Density(), folder, x.pageLanguage())
 			if err != nil {
 				return nil, err
 			}

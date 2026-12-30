@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -80,8 +81,15 @@ func viewOf(t *testing.T, dir string) readerView {
 		t.Fatal(err)
 	}
 	for _, lang := range []string{"en", "ru"} {
-		if v.Files[lang], err = ReadInstallFiles(e.Manifest.ID, dir, lang); err != nil {
+		if v.Files[lang], err = ReadInstallFiles(e.Manifest.ID, e.Manifest.Density(), dir, lang); err != nil {
 			t.Fatal(err)
+		}
+		for i := range v.Files[lang] {
+			f := &v.Files[lang][i]
+			if b, err := f.Read(); err != nil || !bytes.Equal(b, f.Bytes) {
+				t.Errorf("%s reads again as %q %v, want %q", f.File, b, err, f.Bytes)
+			}
+			f.Read = nil // functions do not compare
 		}
 		if v.Strings[lang], err = LoadStrings(dir, lang); err != nil {
 			t.Fatal(err)
@@ -168,7 +176,7 @@ func TestPackedModIsHeldToTheFolderRules(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "files", "de"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, want := ReadInstallFiles("rules", dir, "en")
+	_, want := ReadInstallFiles("rules", 1, dir, "en")
 	_, _, refused := Pack(dir)
 	if want == nil || refused == nil || want.Error() != refused.Error() {
 		t.Fatalf("folder %v, packing %v", want, refused)
@@ -184,7 +192,7 @@ func TestPackedModIsHeldToTheFolderRules(t *testing.T) {
 	if err := os.WriteFile(packed, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, got := ReadInstallFiles("rules", packed, "en")
+	_, got := ReadInstallFiles("rules", 1, packed, "en")
 	if want == nil || got == nil || want.Error() != got.Error() {
 		t.Fatalf("folder %v, packed %v", want, got)
 	}

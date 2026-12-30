@@ -155,6 +155,7 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	m.base = base
 	if draft != nil && draft.Project != nil {
 		e.Manifest.Requires = draft.Package.Manifest.Requires
+		e.Manifest.PictureDensity = draft.Package.Manifest.Density()
 	}
 	result, err := x.loadProject(e, base, false)
 	if err != nil {
@@ -171,7 +172,7 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 			return err
 		}
 	}
-	if err := draftTerrain(&result, m, lang, view); err != nil {
+	if err := draftTerrain(&result, m, e.Manifest.Density(), lang, view); err != nil {
 		return err
 	}
 	m.loaded = &result
@@ -223,17 +224,18 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 }
 
 // draftTerrain puts the project's drafts of files/ over result, the run of
-// mod m's folder on an install of language lang with the drafts of the data
-// kinds over it, and counts the strips m holds. With drafts, a group whose
-// four strips are not all held stays out of the context with its strips:
+// mod m's folder, whose manifest states density, on an install of language
+// lang with the drafts of the data kinds over it, and counts the strips m
+// holds. With drafts, a group whose four strips are not all held stays out of
+// the context with its strips:
 // the brush offers a group once it is whole, and the save's admission
 // refuses it in the check's words.
-func draftTerrain(result *modrt.Result, m *editorMod, lang string, view draftView) error {
+func draftTerrain(result *modrt.Result, m *editorMod, density int, lang string, view draftView) error {
 	files := result.Files.Files
 	drafted := view.drafts != nil
 	if drafted {
 		var err error
-		if files, err = overlayProjectFiles(m.id, lang, files, view); err != nil {
+		if files, err = overlayProjectFiles(m.id, density, lang, files, view); err != nil {
 			return err
 		}
 	}

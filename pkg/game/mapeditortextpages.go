@@ -317,7 +317,7 @@ func (p *textPass) installText(tab *mapInspectionEdits, src string, b []byte) []
 	if tab.inspector.mod != nil {
 		id = tab.inspector.mod.id
 	}
-	f, err := mod.DraftInstallFile(id, src, b)
+	f, err := mod.DraftInstallFile(id, tab.pictureDensity(), src, b)
 	if err != nil {
 		p.unread(src, err)
 		return b
@@ -390,7 +390,7 @@ func (p *textPass) installText(tab *mapInspectionEdits, src string, b []byte) []
 	if bytes.Equal(out, b) {
 		return b
 	}
-	if _, err := mod.DraftInstallFile(id, src, out); err != nil {
+	if _, err := mod.DraftInstallFile(id, tab.pictureDensity(), src, out); err != nil {
 		p.fail(src, err)
 		return b
 	}

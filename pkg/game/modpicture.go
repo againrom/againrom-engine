@@ -375,7 +375,7 @@ func checkReplacementSheet(address, ext string, installed, replacement []byte) e
 		return words.Refuse("editor.files.err.extrapalette")
 	}
 	for i, size := range want {
-		rule := replacementSize(size)
+		rule := replacementSize(size, 1)
 		if err := rule.checkSize(got[i], nil); err != nil {
 			return words.Refuse("editor.files.err.frame", i, got[i].X, got[i].Y, rule.w, rule.h)
 		}
@@ -383,12 +383,14 @@ func checkReplacementSheet(address, ext string, installed, replacement []byte) e
 	return nil
 }
 
-func replacementSize(size image.Point) modPictureRule {
-	return modPictureRule{size: sizeExact, w: size.X, h: size.Y}
+// replacementSize is the size of a picture of density pixels a side for one of
+// the install's, whose picture is size.
+func replacementSize(size image.Point, density int) modPictureRule {
+	return modPictureRule{size: sizeExact, w: size.X * density, h: size.Y * density}
 }
 
 func replacementPictureRule(installed image.Image, bits int, address string) modPictureRule {
-	r := replacementSize(installed.Bounds().Size())
+	r := replacementSize(installed.Bounds().Size(), 1)
 	r.bmpBits = bits
 	if bits == bmp.BitsPerPixel {
 		r.backing = backingBlack
@@ -398,8 +400,17 @@ func replacementPictureRule(installed image.Image, bits int, address string) mod
 	return r
 }
 
+// pictureFormat is the format of the mod file name that stands for an
+// install's BMP: a PNG by its name, else a BMP.
+func pictureFormat(name string) modPictureFormat {
+	if mod.InstallAddress(name) != name {
+		return picturePNG
+	}
+	return pictureBMP
+}
+
 func (r modPictureRule) installBytes(f mod.InstallFile) ([]byte, error) {
-	if mod.InstallAddress(f.File) == f.File {
+	if pictureFormat(f.File) == pictureBMP {
 		if r.size == sizeExact {
 			r.format = pictureBMP
 			return f.Bytes, r.takes(f.Bytes)

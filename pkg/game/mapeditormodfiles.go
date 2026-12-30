@@ -112,6 +112,14 @@ func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]s
 	return held
 }
 
+// pictureDensity is the density the manifest of the mod in work states.
+func (s *mapInspectionEdits) pictureDensity() int {
+	if s.workspace == nil {
+		return 1
+	}
+	return s.workspace.Package.Manifest.Density()
+}
+
 func installFileKey(name string) string {
 	rest, ok := strings.CutPrefix(name, mod.FilesDir+"/")
 	lang, address, two := strings.Cut(rest, "/")
@@ -149,7 +157,7 @@ func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 		}
 	}
 	check := func(data []byte) error {
-		_, err := mod.DraftInstallFile(x.mod.id, rel, data)
+		_, err := mod.DraftInstallFile(x.mod.id, at.s.pictureDensity(), rel, data)
 		return err
 	}
 	data, err := x.hostFileBytes(at.value, mod.MaxInstallFileBytes, check, wordErr("editor.files.err.file", at.value))
@@ -287,7 +295,7 @@ func showFileOverrides(at *pageAt) shown {
 func (s *mapInspectionEdits) filesOverrides(d *editorModDocument) []string {
 	m := s.inspector.mod
 	if m.filesCheck == nil {
-		lines := s.inspector.modFileOverrides(m, projectView(m.files, d.Files))
+		lines := s.inspector.modFileOverrides(m, s.pictureDensity(), projectView(m.files, d.Files))
 		m.filesCheck = &lines
 	}
 	return *m.filesCheck
@@ -363,9 +371,10 @@ func (x *MapInspector) loadProject(project mod.Entry, base string, all bool, dra
 }
 
 // modFileOverrides serves the install files of the enabled mods, with drafts
-// over m's when m is enabled, as the game's launch serves them, and answers
+// over m's, at its draft's picture density, when m is enabled, as the game's
+// launch serves them, and answers
 // its override lines, or the refusal as the one line.
-func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
+func (x *MapInspector) modFileOverrides(m *editorMod, density int, view draftView) []string {
 	h := x.testPlay
 	if h == nil || h.StarterMods == nil || x.archives == nil || x.archives.Containers == nil {
 		return nil
@@ -395,7 +404,7 @@ func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 			}
 		}
 		if e.Manifest.ID == m.id {
-			if of, err = mod.OverlayInstallFiles(m.id, lang, of, view); err != nil {
+			if of, err = mod.OverlayInstallFiles(m.id, density, lang, of, view); err != nil {
 				return []string{err.Error()}
 			}
 		}

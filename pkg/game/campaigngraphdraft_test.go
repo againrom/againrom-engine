@@ -245,7 +245,7 @@ func TestGraphDraftOfferText(t *testing.T) {
 			if err := s.references(w).moveMission(32, 34); err != nil || string(w.Project.Files[next]) != body || w.Project.Files[old] != nil {
 				t.Fatalf("move dialogue %s to %s: %v", old, next, err)
 			}
-			files, err := mod.OverlayInstallFiles("route", "en", nil, projectView(nil, w.Project.Files))
+			files, err := mod.OverlayInstallFiles("route", 1, "en", nil, projectView(nil, w.Project.Files))
 			a := s.inspector.archives
 			if err != nil {
 				t.Fatal(err)

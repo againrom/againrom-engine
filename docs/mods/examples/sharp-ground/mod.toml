@@ -1,0 +1,6 @@
+id = "sharp-ground"
+title = "Sharp ground"
+version = "1.0"
+description = "The first game's plain grass drawn at two pixels for one. A full HD window shows it at zoom 1, a smaller one when you zoom in."
+api = 2
+picture-density = 2

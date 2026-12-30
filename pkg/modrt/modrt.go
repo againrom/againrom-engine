@@ -180,7 +180,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, mod.InMod(id, err)
 		}
-		files, err := mod.ReadInstallFiles(id, m.Dir, sh.lang)
+		files, err := mod.ReadInstallFiles(id, m.Manifest.Density(), m.Dir, sh.lang)
 		if err != nil {
 			return Result{}, err
 		}

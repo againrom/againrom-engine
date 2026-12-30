@@ -65,7 +65,9 @@ func (m *mapTextures) drop(t *mapTexture) {
 	t.img.Deallocate()
 }
 
-func (m *mapTextures) trim() {
+// trim drops the textures no recent frame used while the ledger is above its
+// limit, and reports that those left are still above it.
+func (m *mapTextures) trim() (pressed bool) {
 	limit := m.limit
 	if limit == 0 {
 		limit = mapTextureBudget
@@ -73,6 +75,7 @@ func (m *mapTextures) trim() {
 	for m.bytes > limit && m.oldest != nil && m.frame-m.oldest.frame >= mapTextureKeepFrames {
 		m.drop(m.oldest)
 	}
+	return m.bytes > limit
 }
 
 func uploadMapTexture[K comparable](m *mapTextures, cache *map[K]*mapTexture, key K, pixels *image.RGBA) *ebiten.Image {

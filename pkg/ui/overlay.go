@@ -41,7 +41,7 @@ type screenRect struct {
 type overlayPass struct {
 	HalfAdd bool
 	// Frame says the rectangles are frame pixels, not map cells under the
-	// camera: the pass never enters the zoom-1 map composition.
+	// camera: the pass never enters the map's composition.
 	Frame bool
 	Color color.RGBA
 	Rects []screenRect

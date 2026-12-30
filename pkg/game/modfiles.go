@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"image"
 	"io/fs"
 	"maps"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 )
 
 // modFiles is the one boundary through which a front end's mods reach the
@@ -31,15 +33,19 @@ type modFiles struct {
 	fs, sounds *vfs.FS
 	order      mod.Precedence
 	owners     map[string]modFileEntry
+	dense      map[string]modFileEntry // the dense pictures, which cover no path
 	overrides  []string
 }
 
 // modFileEntry is one file served at an install path. mod and file name the
 // mod and the file in it that serve it; mod is empty for a file the mods'
-// tables compose together, which no other entry shares.
+// tables compose together, which no other entry shares. An entry with dense
+// stands beside the file of its path and is drawn where the map is composed
+// at a density above 1.
 type modFileEntry struct {
 	mod, file, address string
 	read               func() ([]byte, error)
+	dense              *densePicture
 }
 
 // newModFileLayer is the one builder of a layer: entries go to archives'
@@ -78,20 +84,38 @@ func (f *FrontEnd) ModFileOverrides() []string {
 	return slices.Clone(f.Archives.mods.overrides)
 }
 
-// serve puts e on the boundary under the mod order.
+// serve puts e on the boundary under the mod order. A later file of the
+// install's size hides an earlier dense one; an earlier such file stays under
+// a later dense one.
 func (b *modFiles) serve(e modFileEntry) error {
 	key := mod.FoldAddress(e.address)
-	if prior, ok := b.owners[key]; ok && prior.mod != "" && e.mod != "" && prior.mod != e.mod {
+	for _, held := range []map[string]modFileEntry{b.owners, b.dense} {
+		prior, ok := held[key]
+		if !ok || prior.mod == "" || e.mod == "" || prior.mod == e.mod {
+			continue
+		}
 		switch {
 		case b.order.After(e.mod, prior.mod):
+			if prior.dense != nil {
+				delete(b.dense, key)
+			}
 			b.overrides = append(b.overrides, fmt.Sprintf("install file %s: mod %q (%s) overrides mod %q (%s)", e.address, e.mod, e.file, prior.mod, prior.file))
 		case b.order.After(prior.mod, e.mod):
 			b.overrides = append(b.overrides, fmt.Sprintf("install file %s: mod %q (%s) overrides mod %q (%s)", e.address, prior.mod, prior.file, e.mod, e.file))
-			return nil
+			if e.dense != nil || prior.dense == nil {
+				return nil
+			}
 		default:
 			return mod.Source{Mod: e.mod, File: e.file}.Errorf("install file %s is served by mod %q (%s) and by mod %q, and neither loads after the other: add load-after to one of them",
 				e.address, prior.mod, prior.file, e.mod)
 		}
+	}
+	if e.dense != nil {
+		if b.dense == nil {
+			b.dense = map[string]modFileEntry{}
+		}
+		b.dense[key] = e
+		return nil
 	}
 	b.owners[key] = e
 	target := b.fs
@@ -133,7 +157,8 @@ func modSource(a *Archives, address string) (modID, file string, ok bool) {
 // install of a and serves it: a file the install holds by the row of its kind
 // (modFileKinds), a file it does not hold by the row of the family of new
 // files its kind and path fall in (modNewFiles). A file the game cannot use
-// is refused, naming the mod, the file and the reason.
+// is refused, naming the mod, the file and the reason. A picture of a mod with
+// a density above 1 is a dense strip the install holds or is refused.
 func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error {
 	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
 	// A later mask needs the install's indices even if an earlier mod replaces it.
@@ -141,6 +166,19 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 	for _, file := range files {
 		installed, err := b.installed(file, pictures)
 		c.installed = installed
+		if file.Kind == mod.FilePicture && file.Density > 1 && (err == nil || errors.Is(err, fs.ErrNotExist)) {
+			if err != nil || !terrain.IsTileStrip(mod.FoldAddress(file.Address)) {
+				return file.Refusal(words.Refuse("editor.files.err.densekind", file.Density))
+			}
+			p, err := newDensePicture(c, file)
+			if err != nil {
+				return file.Refusal(err)
+			}
+			if err := b.serve(modFileEntry{mod: file.Mod, file: file.File, address: file.Address, dense: p}); err != nil {
+				return err
+			}
+			continue
+		}
 		var check func(modFileCheck, mod.InstallFile) ([]byte, error)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -403,11 +441,20 @@ func shadowedArchives() []string {
 	return out
 }
 
-func checkModBitmap(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+// installedPicture is the install's own picture of c and its bits per pixel.
+func installedPicture(c modFileCheck) (image.Image, int, error) {
 	bits := bmpDepth(c.installed)
-	want, err := decodeModPicture(c.installed, modPictureRule{format: pictureBMP, bmpBits: bits})
+	pic, err := decodeModPicture(c.installed, modPictureRule{format: pictureBMP, bmpBits: bits})
 	if err != nil {
-		return nil, fmt.Errorf("the install's picture at this path is not one the game decodes (%v)", err)
+		return nil, 0, fmt.Errorf("the install's picture at this path is not one the game decodes (%v)", err)
+	}
+	return pic, bits, nil
+}
+
+func checkModBitmap(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+	want, bits, err := installedPicture(c)
+	if err != nil {
+		return nil, err
 	}
 	body, err := replacementPictureRule(want, bits, f.Address).installBytes(f)
 	if err != nil {

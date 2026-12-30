@@ -39,7 +39,7 @@ func TestDraftKeyedInAnotherCaseReadsTheSameThroughEveryOverlay(t *testing.T) {
 		var result modrt.Result
 		err = mod.OverlayDrafts(mod.DataReader{Mod: "m", Dir: t.TempDir(), Lang: "en"}, &result.Data, view)
 		fmt.Fprintf(&b, "sprites %v %d;", err, len(result.Items.Pictures))
-		files, err := mod.OverlayInstallFiles("m", "en", nil, view)
+		files, err := mod.OverlayInstallFiles("m", 1, "en", nil, view)
 		fmt.Fprintf(&b, "files %v", err)
 		for _, f := range files {
 			fmt.Fprintf(&b, " %s:%s=%q", f.Lang, mod.FoldAddress(f.Address), f.Bytes)

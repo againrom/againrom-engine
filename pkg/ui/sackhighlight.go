@@ -100,5 +100,5 @@ func (v *Viewer) drawSackOutline(target imageTarget, s staticScreenRect) {
 	op.Filter = ebiten.FilterNearest
 	op.GeoM.Scale(zoom, zoom)
 	op.GeoM.Translate(s.X-float64(width)*zoom, s.Y-float64(width)*zoom)
-	target.DrawImage(v.sackOutlineImage(s.Frame, width), &op)
+	v.drawMapPicture(target, v.sackOutlineImage(s.Frame, width), &op)
 }

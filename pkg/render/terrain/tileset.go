@@ -72,6 +72,7 @@ type EntrySource interface {
 type Tileset struct {
 	Slots   [SlotCount]*Strip // tiles[(G-1)*16 + V]; nil means absent
 	Dirt    *Strip            // DirtPath's strip
+	Dense   []DensePicture    // the mods' dense pictures by slot; nil with none
 	Loaded  int               // populated tile slots (Dirt not counted)
 	Missing []string          // entries that were absent or would not decode
 }
@@ -88,9 +89,9 @@ func SlotAdmitted(mask uint32, i int) bool {
 
 // Admit is the tileset a map with metadata mask mask binds: the slots the
 // mask enables, and nil in every slot it excludes, whatever ts held there. The
-// result shares ts's strips; ts is not changed, so one loaded set serves every
-// map. A slot the mask enables but ts does not hold stays nil, as ts reports
-// it. A nil ts gives nil.
+// result shares ts's strips and dense pictures; ts is not changed, so one
+// loaded set serves every map. A slot the mask enables but ts does not hold
+// stays nil, as ts reports it. A nil ts gives nil.
 func (ts *Tileset) Admit(mask uint32) *Tileset {
 	if ts == nil {
 		return nil
@@ -100,6 +101,14 @@ func (ts *Tileset) Admit(mask uint32) *Tileset {
 		if s := ts.Slot(i); s != nil && SlotAdmitted(mask, i) {
 			out.Slots[i] = s
 			out.Loaded++
+		}
+	}
+	if ts.Dense != nil {
+		out.Dense = make([]DensePicture, SlotCount)
+		for i := range out.Dense {
+			if out.Slots[i] != nil {
+				out.Dense[i] = ts.DenseSlot(i)
+			}
 		}
 	}
 	return out

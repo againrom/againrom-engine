@@ -26,7 +26,7 @@ func TestManifestDraftFieldsUndoAndOneSave(t *testing.T) {
 	s := e.Document().Edits.(*mapInspectionEdits)
 	for _, row := range []struct{ key, value string }{
 		{"id", "manifest-project"}, {"title", "Project title"}, {"version", "2.3.4"}, {"author", "A writer"}, {"description", "Two\nlines"},
-		{"applies-to", "common"}, {"requires", "rules>=1.2, extra"}, {"conflicts", "other"}, {"load-after", "rules"},
+		{"applies-to", "common"}, {"picture-density", "2"}, {"requires", "rules>=1.2, extra"}, {"conflicts", "other"}, {"load-after", "rules"},
 	} {
 		before := workspaceBytes(s.workspace)
 		if _, err := s.SetWorkspaceField("package", row.key, row.value); err != nil {
@@ -52,7 +52,7 @@ func TestManifestDraftFieldsUndoAndOneSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := mod.ParseManifest(b)
-	if err != nil || m.Title != "Project title" || m.Version != "2.3.4" || m.Author != "A writer" || m.Description != "Two\nlines" || !reflect.DeepEqual(m.AppliesTo, []string{"common"}) || !reflect.DeepEqual(m.Requires, []string{"rules>=1.2", "extra"}) || !reflect.DeepEqual(m.Conflicts, []string{"other"}) || !reflect.DeepEqual(m.LoadAfter, []string{"rules"}) {
+	if err != nil || m.Title != "Project title" || m.Version != "2.3.4" || m.Author != "A writer" || m.Description != "Two\nlines" || m.PictureDensity != 2 || !reflect.DeepEqual(m.AppliesTo, []string{"common"}) || !reflect.DeepEqual(m.Requires, []string{"rules>=1.2", "extra"}) || !reflect.DeepEqual(m.Conflicts, []string{"other"}) || !reflect.DeepEqual(m.LoadAfter, []string{"rules"}) {
 		t.Fatalf("%+v %v", m, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, mod.EntryName)); !os.IsNotExist(err) {

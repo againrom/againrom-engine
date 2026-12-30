@@ -166,10 +166,10 @@ type Viewer struct {
 	statusBarScratch *ebiten.Image
 
 	// windowMap is drawMap's answer to Draw for the frame being drawn, and
-	// marksComposed says the map marks went into the zoom-1 composition.
+	// marksComposed says the map marks went into the map's composition.
 	windowMap     windowMap
 	marksComposed bool
-	// composedFrom holds the player's camera during the zoom-1 composition.
+	// composedFrom holds the player's camera during the map's composition.
 	// A zero zoom means no active camera swap.
 	composedFrom  camera.Camera
 	paintCells    image.Rectangle
@@ -290,9 +290,11 @@ type Viewer struct {
 	// game front-end never touches it, mirroring unshaded.
 	flat bool
 
-	// All seven maps share one budget. The placeholder stays outside it.
-	textures mapTextures
-	cache    map[cacheKey]*mapTexture
+	// All eight maps share one budget. The placeholder stays outside it.
+	textures    mapTextures
+	cache       map[cacheKey]*mapTexture
+	denseCells  map[denseCellKey]*mapTexture
+	densityHold densityHold
 
 	placeholder *ebiten.Image
 
@@ -1494,7 +1496,7 @@ type Viewer struct {
 	ambientStatics  []ambientStaticCell
 	ambientWallFire []image.Point
 
-	// smoothMap is the retained zoom-1 composition of the map that drawMap
+	// smoothMap is the retained composition of the map that drawMap
 	// scales when smoothMapPlacement answers.
 	smoothMap *ebiten.Image
 
@@ -3370,7 +3372,7 @@ func (v *Viewer) paintMapMarks(dst markCanvas, part marksPart) {
 
 // marksPart selects which map marks one paintMapMarks call paints. marksAll is
 // every mark, on the canvas under the player's camera. marksMap is the marks
-// in map coordinates, for the zoom-1 composition. marksFrame is the marks in
+// in map coordinates, for the map's composition. marksFrame is the marks in
 // frame pixels, which stay on the canvas when the rest is composed.
 type marksPart uint8
 
@@ -3722,16 +3724,19 @@ func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func
 	}
 	var op ebiten.DrawTrianglesOptions
 	op.Filter = ebiten.FilterNearest
+	dense := v.denseGround(target)
+	if dense != nil && v.graphics.Smoothing {
+		op.Filter = ebiten.FilterLinear
+	}
 
 	each(func(tx, ty int) {
-		img := v.cellImage(v.tileWord(tx, ty), tx, ty)
 		var corners [4]ebiten.Vertex
 		if displaced {
 			corners = tileVertices(v.cam, v.proj, tx, ty)
 		} else {
 			corners = flatTileVertices(v.cam, tx, ty)
 		}
-		verts := terrainTextureVertices(withScales(corners, v.cornerScales(tx, ty)))
+		verts := withScales(corners, v.cornerScales(tx, ty))
 		if alpha != 1 {
 			for i := range verts {
 				verts[i].ColorR *= alpha
@@ -3740,7 +3745,11 @@ func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func
 				verts[i].ColorA *= alpha
 			}
 		}
-		target.DrawTriangles(verts[:], quadIndices[:], img, &op)
+		if dense != nil && dense.draw(v, tx, ty, verts) {
+			return
+		}
+		verts = terrainTextureVertices(verts)
+		target.DrawTriangles(verts[:], quadIndices[:], v.cellImage(v.tileWord(tx, ty), tx, ty), &op)
 	})
 }
 

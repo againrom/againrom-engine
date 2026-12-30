@@ -19,6 +19,7 @@ type HeadlessArtDraw struct {
 	ColorScale ebiten.ColorScale
 	Filter     ebiten.Filter
 	Shading    int
+	Density    int // of the map's composition: the side of one world pixel
 }
 
 type headlessArtTarget struct {
@@ -28,7 +29,7 @@ type headlessArtTarget struct {
 }
 
 func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOptions) {
-	d := HeadlessArtDraw{Geometry: op.GeoM, ColorScale: op.ColorScale, Filter: op.Filter}
+	d := HeadlessArtDraw{Geometry: op.GeoM, ColorScale: op.ColorScale, Filter: op.Filter, Density: r.v.composedDensity()}
 	for f, tex := range r.v.effectImages {
 		if tex.img == img {
 			d.Kind, d.Effect, d.Pixels = "effect", f, f.RGBA()

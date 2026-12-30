@@ -248,7 +248,7 @@ func (v *Viewer) drawShadow(target imageTarget, d shadowDraw) {
 	op.Blend = shadowBlend
 	op.ColorScale.ScaleAlpha(d.Alpha)
 	op.GeoM = shadowGeoM(d, zoom)
-	target.DrawImage(v.shadowMask(d.Frame), &op)
+	v.drawMapPicture(target, v.shadowMask(d.Frame), &op)
 }
 
 func shadowGeoM(d shadowDraw, zoom float64) ebiten.GeoM {

@@ -131,8 +131,8 @@ func (v *Viewer) headlessMissionFrame(win image.Point) (*image.RGBA, []string, e
 	return f.out, f.stages, nil
 }
 
-// cpuPass is what the CPU executor's steps pass on. comp is the zoom-1
-// composition, nil when the map is drawn at the camera's zoom.
+// cpuPass is what the CPU executor's steps pass on. comp is the
+// map's composition, nil when the map is drawn at the camera's zoom.
 type cpuPass struct {
 	win         image.Point
 	canvas, out *image.RGBA
@@ -141,6 +141,7 @@ type cpuPass struct {
 	stages      []string
 	comp        *image.RGBA
 	mapOp       ebiten.DrawImageOptions
+	density     int // comp's
 	remapped    bool
 	mapStage    string
 	native      bool
@@ -163,7 +164,7 @@ func (v *Viewer) cpuMap(f *cpuPass) error {
 		if err != nil {
 			return err
 		}
-		f.mapOp, f.remapped = op, v.canvasRemapsMap()
+		f.mapOp, f.density, f.remapped = op, int(unit.Zoom), v.canvasRemapsMap()
 		if f.remapped {
 			v.cpuPlaceMap(f, f.canvas.SubImage(f.mapRect).(*image.RGBA), "canvas", 1, 0, 0)
 		}
@@ -177,12 +178,12 @@ func (v *Viewer) cpuMap(f *cpuPass) error {
 	return nil
 }
 
-// cpuPlaceMap scales the zoom-1 composition onto target by the map's own
+// cpuPlaceMap scales the map's composition onto target by the map's own
 // placement times placement, shifted by x, y.
 func (v *Viewer) cpuPlaceMap(f *cpuPass, target *image.RGBA, targetName string, placement, x, y float64) {
 	sc := f.mapOp.GeoM.Element(0, 0) * placement
 	filter := referenceFinalFrame(target, f.comp, sc, f.mapOp.GeoM.Element(0, 2)*placement+x, f.mapOp.GeoM.Element(1, 2)*placement+y, v.mapFilter())
-	f.mapStage = fmt.Sprintf("map with status bars and marks %dx%d at zoom 1 -> %s: %s x%.4f", f.comp.Rect.Dx(), f.comp.Rect.Dy(), targetName, filter, sc)
+	f.mapStage = fmt.Sprintf("map with status bars and marks %dx%d at zoom %d -> %s: %s x%.4f", f.comp.Rect.Dx(), f.comp.Rect.Dy(), f.density, targetName, filter, sc)
 }
 
 func (v *Viewer) cpuMarks(f *cpuPass) error {

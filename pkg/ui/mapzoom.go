@@ -11,52 +11,57 @@ import (
 	"againrom/pkg/render/camera"
 )
 
-// smoothMapApron is the margin in world pixels the zoom-1 composition keeps
+// smoothMapApron is the margin in world pixels the map's composition keeps
 // on every side of the view, so the Catmull-Rom taps at the view's edge read
 // map content rather than the composition's clamped edge.
 const smoothMapApron = 2
 
-// smoothMapMaxSide bounds each side of the zoom-1 composition in pixels. A
+// smoothMapMaxSide bounds each side of the map's composition in pixels. A
 // zoom far enough out to need more draws the map as with Smoothing off.
 const smoothMapMaxSide = 4096
 
 // smoothMapPlacement is the one rule of the smooth zoomed map (DIV-4876).
-// At a drawn zoom other than 1, or unit zoom with Smoothing off,
-// it answers the camera the map's world layers are composed under (zoom 1,
-// its origin the view's floored to a whole world pixel less the apron, its
-// size the view's at zoom 1 plus the apron) and the blit that places that
-// composition on the map surface: Scale by the zoom, then Translate by the
-// origin's remainder at the zoom. ok is false where the map draws as before.
+// At a drawn zoom other than 1, or unit zoom with Smoothing off or a density
+// above 1, it answers the camera the map's world layers are composed under
+// (zoom the density of mapDensity, its origin the view's floored to a whole
+// world pixel less the apron, its size the view's at that zoom plus the
+// apron) and the blit that places that composition on the map surface: Scale
+// by the zoom over the density, then Translate by the origin's remainder at
+// the zoom. ok is false where the map draws as before.
 func (v *Viewer) smoothMapPlacement() (unit camera.Camera, op ebiten.DrawImageOptions, ok bool) {
 	c := v.cam
 	if c == nil || (v.editorView && !v.graphics.Smoothing) || c.ViewW <= 0 || c.ViewH <= 0 {
 		return unit, op, false
 	}
 	z := c.DrawnZoom()
-	if z == 1 && (v.graphics.Smoothing || v.editorView) {
+	d := v.mapDensity()
+	if z == 1 && d == 1 && (v.graphics.Smoothing || v.editorView) {
 		return unit, op, false
 	}
-	w := int(math.Ceil(float64(c.ViewW)/z)) + 2*smoothMapApron + 1
-	h := int(math.Ceil(float64(c.ViewH)/z)) + 2*smoothMapApron + 1
+	w, h := smoothMapSize(c, z)
 	if w > smoothMapMaxSide || h > smoothMapMaxSide {
 		return unit, op, false
 	}
 	unit = *c
-	unit.Zoom = 1
+	unit.Zoom = float64(d)
 	unit.X, unit.Y = math.Floor(c.X)-smoothMapApron, math.Floor(c.Y)-smoothMapApron
-	unit.ViewW, unit.ViewH = w, h
-	op.GeoM.Scale(z, z)
+	unit.ViewW, unit.ViewH = w*d, h*d
+	op.GeoM.Scale(z/float64(d), z/float64(d))
 	op.GeoM.Translate((unit.X-c.X)*z, (unit.Y-c.Y)*z)
 	return unit, op, true
 }
 
+// smoothMapSize is the world pixels a composition of c's view at zoom z spans.
+func smoothMapSize(c *camera.Camera, z float64) (w, h int) {
+	return int(math.Ceil(float64(c.ViewW)/z)) + 2*smoothMapApron + 1, int(math.Ceil(float64(c.ViewH)/z)) + 2*smoothMapApron + 1
+}
+
 // drawMap draws the map's world layers onto dst: at the camera's zoom, or,
-// where smoothMapPlacement answers, once at zoom 1 into the retained
+// where smoothMapPlacement answers, once at its density into the retained
 // composition, which drawFinalFrame then scales onto dst. The map editor's
 // frame draws them through the kept pictures (drawKeptMap).
 func (v *Viewer) drawMap(dst *ebiten.Image) {
-	v.textures.frame++
-	v.textures.trim()
+	v.beginMapFrame()
 	v.marksComposed = false
 	v.mapKeep.overDrawn = false
 	if unit, op, ok := v.smoothMapPlacement(); ok {
@@ -226,7 +231,7 @@ func (v *Viewer) drawSmoothMap(dst *ebiten.Image, unit camera.Camera, op ebiten.
 	blitSmoothMap(dst, v.smoothMap, &op, v.mapFilter())
 }
 
-// windowMap carries the zoom-1 composition from drawMap to Viewer.Draw.
+// windowMap carries the map's composition from drawMap to Viewer.Draw.
 // deferred asks drawMap to leave the map surface of the canvas empty and
 // answer the composition's placement on that surface in op; composed says it
 // did.
@@ -235,7 +240,7 @@ type windowMap struct {
 	op                 ebiten.DrawImageOptions
 }
 
-// mapFilter is the filter of the zoom-1 composition: the pixel filter with
+// mapFilter is the filter of the map's composition: the pixel filter with
 // the game's Smoothing option off, the Catmull-Rom kernel otherwise. The map
 // editor has no Smoothing option.
 func (v *Viewer) mapFilter() frameFilter {
@@ -248,7 +253,7 @@ func (v *Viewer) canvasFilter() frameFilter {
 }
 
 // playerZoom is the zoom the player set, also while the map is composed
-// under the zoom-1 camera.
+// under another camera.
 func (v *Viewer) playerZoom() float64 {
 	return v.playerCamera().Zoom
 }
@@ -270,9 +275,10 @@ func (v *Viewer) canvasRemapsMap() bool {
 	return v.noticeOpen && v.font != nil && v.noticeLayout().shadowsOnScene()
 }
 
-// blitMapToWindow scales the zoom-1 composition onto the window once, by the
-// zoom times the window scale, under the canvas that Draw places after it.
-// op is the composition's placement on the canvas's map surface. The apron
+// blitMapToWindow scales the map's composition onto the window once, by the
+// zoom over the density times the window scale, under the canvas that Draw
+// places after it. op is the composition's placement on the canvas's map
+// surface. The apron
 // that lands outside the placed frame is painted over in black.
 func (v *Viewer) blitMapToWindow(screen *ebiten.Image, op ebiten.DrawImageOptions) {
 	s := v.place.Scale()
@@ -338,7 +344,7 @@ func (v *Viewer) drawMapLayers(dst *ebiten.Image) {
 	v.drawShroud(dst)
 }
 
-// blitSmoothMap places the zoom-1 composition on the map surface through the
+// blitSmoothMap places the map's composition on the map surface through the
 // final-frame scaler's Catmull-Rom kernel; the builder's own fallback runs
 // when the shader is unavailable. It is a variable so a test can record the
 // placement drawMap requests; production never replaces it.

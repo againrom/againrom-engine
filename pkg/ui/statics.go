@@ -377,7 +377,7 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 		var op ebiten.DrawImageOptions
 		op.Filter = ebiten.FilterNearest
 		op.GeoM = spriteGeoM(s, zoom)
-		target.DrawImage(v.effectImage(s.Effect), &op)
+		v.drawMapPicture(target, v.effectImage(s.Effect), &op)
 		return
 	}
 	if s.Frame.Width <= 0 || s.Frame.Height <= 0 {
@@ -410,7 +410,7 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 	if s.Tint.On {
 		img = v.tintedImage(s.Frame, s.Stone, s.Tint.Color, s.Tint.Focus, row)
 	}
-	target.DrawImage(img, &op)
+	v.drawMapPicture(target, img, &op)
 }
 
 func (v *Viewer) stoneImage(f *terrain.StaticFrame, rows ...int) *ebiten.Image {

@@ -1,0 +1,189 @@
+package ui
+
+import (
+	"image"
+	"image/color"
+	"slices"
+	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"againrom/pkg/render/terrain"
+)
+
+// repeatedStrip is a dense picture made of a strip's own pixels, each a
+// square of density by density.
+type repeatedStrip struct {
+	strip   *terrain.Strip
+	density int
+}
+
+func (r repeatedStrip) Density() int { return r.density }
+
+func (r repeatedStrip) Frame(i, density int) *image.RGBA {
+	cell := r.strip.SubCell(i)
+	out := image.NewRGBA(image.Rect(0, 0, terrain.CellSize*density, terrain.CellSize*density))
+	for y := range out.Rect.Dy() {
+		for x := range out.Rect.Dx() {
+			out.SetRGBA(x, y, paletteRGBA(cell, x/density, y/density))
+		}
+	}
+	return out
+}
+
+// denseViewer is a lit 24 by 24 cell map of two strips with burnt ground, a
+// body, a sack and their shadows, its light tinted, seen at zoom z with
+// Smoothing off. The strips stand in slots 0 and 4, those of the words'
+// groups 0 and 1; pack gives the ones it names their own pixels as dense
+// pictures.
+func denseViewer(t *testing.T, z float64, altitude func(x int) uint8, density int, pack ...int) *Viewer {
+	t.Helper()
+	pal := make(color.Palette, 200)
+	for i := range pal {
+		pal[i] = color.RGBA{R: uint8(i * 37), G: uint8(i * 91), B: uint8(i*53 + 7), A: 255}
+	}
+	strip := func(seed, n int) *terrain.Strip {
+		s := &terrain.Strip{}
+		for k := range n {
+			c := image.NewPaletted(image.Rect(0, 0, terrain.CellSize, terrain.CellSize), pal)
+			for i := range c.Pix {
+				c.Pix[i] = uint8((i*seed + i/32*11 + k*29) % len(pal))
+			}
+			s.SubCells = append(s.SubCells, c)
+		}
+		return s
+	}
+	ts := &terrain.Tileset{Dirt: strip(3, 4)}
+	ts.Slots[0], ts.Slots[4] = strip(7, 2), strip(13, 2)
+	for _, slot := range pack {
+		if ts.Dense == nil {
+			ts.Dense = make([]terrain.DensePicture, terrain.SlotCount)
+		}
+		ts.Dense[slot] = repeatedStrip{ts.Slots[slot], density}
+	}
+	words := make([]uint16, 24*24)
+	for i := range words {
+		words[i] = slotWord(i/24%2) + uint16(i%2)
+	}
+	g := grid(24, 24, words...)
+	g.Altitudes = make([]uint8, len(words))
+	for i := range g.Altitudes {
+		g.Altitudes[i] = altitude(i % 24)
+	}
+	v, err := NewViewer("dense", g, ts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layoutViewport(v, 640, 480)
+	v.SetGraphicsOptions(GraphicsOptions{})
+	v.sun.SkyTint = [3]uint8{90, 0, 200}
+	v.SetScorchedCells([]uint16{11<<8 | 12, 12<<8 | 11})
+	art := spriteLightUnitArt()
+	v.SetEntities([]MapEntity{{ID: 1, Cell: image.Pt(12, 12), Art: art, Frame: art.Frames[0]}})
+	v.SetSackFrames([]*terrain.StaticFrame{spriteLightFrame(9, 7)})
+	v.SetSacks([]MapSack{{Cell: image.Pt(13, 11)}})
+	v.cam.Zoom = z
+	v.cam.CenterOn(v.cellWorldCentre(image.Pt(12, 12)))
+	return v
+}
+
+// denseComposition is the map's composition of v on the CPU and its density.
+func denseComposition(t *testing.T, v *Viewer) (pix *image.RGBA, density int) {
+	t.Helper()
+	unit, op, ok := v.smoothMapPlacement()
+	if !ok || op.GeoM.Element(0, 0) != v.cam.Zoom/unit.Zoom {
+		t.Fatalf("placement %v, scale %v at zoom %v of a composition at %v", ok, op.GeoM.Element(0, 0), v.cam.Zoom, unit.Zoom)
+	}
+	kinds := map[string]int{}
+	v.underCamera(unit, func() {
+		var draws []HeadlessArtDraw
+		var err error
+		if pix, draws, err = v.headlessMapLayers(); err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range draws {
+			kinds[d.Kind]++
+		}
+	})
+	if kinds["sprite"] != 2 || kinds["shadow"] != 2 {
+		t.Fatalf("the frame draws %v, want a body, a sack and their shadows", kinds)
+	}
+	return pix, int(unit.Zoom)
+}
+
+func sameBlocks(t *testing.T, name string, got, want *image.RGBA, k int) {
+	t.Helper()
+	if got.Rect.Dx() != want.Rect.Dx()*k || got.Rect.Dy() != want.Rect.Dy()*k {
+		t.Fatalf("%s: composition %v, want %d times %v", name, got.Rect, k, want.Rect)
+	}
+	for y := range got.Rect.Dy() {
+		for x := range got.Rect.Dx() {
+			if g, w := got.RGBAAt(x, y), want.RGBAAt(x/k, y/k); g != w {
+				t.Fatalf("%s: pixel (%d,%d) is %v, want %v", name, x, y, g, w)
+			}
+		}
+	}
+}
+
+// A mod's ground pictures raise the density the map is composed at from 1.5
+// window pixels for one of the map's, here at a zoom of 1.5. Pictures that repeat the original's pixels change nothing the
+// eye can see: on flat ground every pixel of the frame at density 1 becomes a
+// block, with a pack of every strip and with one that lacks a strip, and on a
+// slope the frame is that of the original's pictures drawn at the density.
+// Textures that do not fit the ledger lower the density until the zoom
+// changes.
+func TestMapIsComposedAtTheDensityOfAModsGround(t *testing.T) {
+	flat := func(int) uint8 { return 0 }
+	for _, tc := range []struct {
+		zoom       float64
+		pack, want int
+	}{{1, 4, 1}, {1.4, 4, 1}, {1.5, 4, 2}, {2, 2, 2}, {2, 4, 2}, {3, 4, 4}, {4, 2, 2}, {4, 4, 4}} {
+		plain, d := denseComposition(t, denseViewer(t, tc.zoom, flat, 1))
+		if d != 1 {
+			t.Fatalf("zoom %v without a pack is composed at %d", tc.zoom, d)
+		}
+		for _, slots := range [][]int{{0, 4}, {0}} {
+			v := denseViewer(t, tc.zoom, flat, tc.pack, slots...)
+			got, d := denseComposition(t, v)
+			if d != tc.want || (len(v.denseCells) != 0) != (d > 1) {
+				t.Fatalf("zoom %v, pack of %d: density %d with %d dense cells, want %d", tc.zoom, tc.pack, d, len(v.denseCells), tc.want)
+			}
+			for key := range v.denseCells {
+				if !slices.Contains(slots, key.slot) {
+					t.Fatalf("a dense cell %+v of a strip the pack lacks", key)
+				}
+			}
+			sameBlocks(t, "flat", got, plain, d)
+		}
+	}
+	// A rise of an odd number of pixels a cell puts no pixel's centre on the
+	// edge of a texel.
+	slope := func(x int) uint8 { return uint8(5 * x) }
+	want, _ := denseComposition(t, denseViewer(t, 4, slope, 4, 0))
+	for _, slots := range [][]int{{0, 4}, {4}} {
+		got, _ := denseComposition(t, denseViewer(t, 4, slope, 4, slots...))
+		sameBlocks(t, "slope", got, want, 1)
+	}
+
+	blit := blitSmoothMap
+	t.Cleanup(func() { blitSmoothMap = blit })
+	blitSmoothMap = func(_, _ *ebiten.Image, _ *ebiten.DrawImageOptions, _ frameFilter) {}
+	v := denseViewer(t, 4, flat, 4, 0, 4)
+	v.SetGraphicsOptions(GraphicsOptions{Smoothing: true})
+	v.textures.limit = 1
+	dst := ebiten.NewImage(v.cam.ViewW, v.cam.ViewH)
+	var seen []int
+	for range 3*mapTextureKeepFrames + 3 {
+		v.drawMap(dst)
+		if d := v.mapDensity(); len(seen) == 0 || seen[len(seen)-1] != d {
+			seen = append(seen, d)
+		}
+	}
+	if len(seen) != 3 || seen[0] != 4 || seen[1] != 2 || seen[2] != 1 {
+		t.Fatalf("under pressure the density went %v, want 4, 2, 1", seen)
+	}
+	v.cam.Zoom = 3.5
+	if v.drawMap(dst); v.mapDensity() != 4 {
+		t.Fatalf("after a zoom the density is %d, want 4", v.mapDensity())
+	}
+}

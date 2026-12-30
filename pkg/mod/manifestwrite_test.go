@@ -15,6 +15,9 @@ func TestWriteManifestPreservesEveryOtherByte(t *testing.T) {
 			if key == "api" {
 				value, old = 1, "2"
 			}
+			if key == "picture-density" {
+				value, old = 4, "1"
+			}
 			if key == "requires" || key == "conflicts" || key == "load-after" || key == "applies-to" {
 				value, old = []string{"a", "b"}, "['old']"
 			}
@@ -40,7 +43,7 @@ func TestWriteManifestPreservesEveryOtherByte(t *testing.T) {
 }
 
 func TestWriteManifestAddsKeysBeforeTablesAndRoundTrips(t *testing.T) {
-	values := map[string]any{"id": "sample", "title": "Sample", "version": "2.1", "author": "Writer", "description": "Two\nlines", "api": 1,
+	values := map[string]any{"id": "sample", "title": "Sample", "version": "2.1", "author": "Writer", "description": "Two\nlines", "api": 1, "picture-density": 2,
 		"applies-to": []string{"rom1-en", "rom2-ru"}, "requires": []string{"rules>=1.2"}, "conflicts": []string{"other"}, "load-after": []string{"rules"}}
 	out, err := WriteManifest([]byte("# source\r\n[ignored]\r\nunknown = 'kept'\r\n"), values)
 	if err != nil {
@@ -50,7 +53,7 @@ func TestWriteManifestAddsKeysBeforeTablesAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Manifest{ID: "sample", Title: "Sample", Version: "2.1", Author: "Writer", Description: "Two\nlines", API: 1,
+	want := Manifest{ID: "sample", Title: "Sample", Version: "2.1", Author: "Writer", Description: "Two\nlines", API: 1, PictureDensity: 2,
 		AppliesTo: []string{"rom1-en", "rom2-ru"}, Requires: []string{"rules>=1.2"}, Conflicts: []string{"other"}, LoadAfter: []string{"rules"}}
 	if !reflect.DeepEqual(m, want) || strings.Contains(string(out), "entry =") {
 		t.Fatalf("%+v\n%s", m, out)

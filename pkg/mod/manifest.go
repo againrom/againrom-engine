@@ -70,7 +70,13 @@ type Manifest struct {
 	// for a mod without one. The manifest default is main.star when that file
 	// exists, applied by the loader, not here.
 	Entry string
+	// PictureDensity is how many pixels a side the mod's pictures under files/
+	// have for one of the install's: 1, 2 or 4; 1 when absent.
+	PictureDensity int
 }
+
+// Density is PictureDensity, 1 for a manifest that states none.
+func (m Manifest) Density() int { return max(m.PictureDensity, 1) }
 
 // ParseManifest reads a manifest; authoring also checks metadata and IDs.
 func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
@@ -113,6 +119,7 @@ func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 	if !seen["api"] {
 		m.API = 1
 	}
+	m.PictureDensity = m.Density()
 	if len(m.AppliesTo) == 0 {
 		return Manifest{}, Refuse("editor.mod.why.man.appliesempty", errors.New("applies-to is empty"))
 	}
@@ -151,7 +158,7 @@ func manifestValue(row ManifestKey, p tomlPair) (any, error) {
 		if v.kind != tomlInt || int64(int(v.num)) != v.num {
 			return nil, Refuse("editor.mod.why.value.integer", errors.New("expected an integer"))
 		}
-		return int(v.num), nil
+		return int(v.num), row.takes(int(v.num))
 	}
 	if p.last > p.line && !row.Continued {
 		return nil, Refuse("editor.mod.why.value.oneline", errors.New("the array must be on one line"))

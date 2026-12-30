@@ -241,6 +241,12 @@ func TestManifestChoiceOptionsNeverWriteAnUnknownChoiceNumber(t *testing.T) {
 				dir := filepath.Join(root, p.ID)
 				writeTestPlayInput(t, filepath.Join(dir, mod.ManifestName), out)
 				entry := mod.Load(dir)
+				if field.Key == pictureDensityKey {
+					if entry.Err != nil || int64(entry.Manifest.PictureDensity) != choice.Value {
+						t.Fatalf("%s %d: %+v", field.Key, choice.Value, entry)
+					}
+					continue
+				}
 				base := manifestBases()[choice.Value]
 				switch base {
 				case "common", "rom1":

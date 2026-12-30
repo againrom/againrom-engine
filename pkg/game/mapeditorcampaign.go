@@ -229,7 +229,7 @@ func (s *mapInspectionEdits) missionFork(w *editorWorkspaceState) (*FrontEnd, Mo
 	}
 	// The project's install files stand over the mod's own, so a talk text
 	// the draft holds is served to the check.
-	files, err := overlayProjectFiles(x.mod.id, modrt.LanguageFor(x.mod.base), result.Files.Files, view)
+	files, err := overlayProjectFiles(x.mod.id, w.Package.Manifest.Density(), modrt.LanguageFor(x.mod.base), result.Files.Files, view)
 	if err != nil {
 		return nil, ModDataReport{}, err
 	}
@@ -237,7 +237,7 @@ func (s *mapInspectionEdits) missionFork(w *editorWorkspaceState) (*FrontEnd, Mo
 	return x.admittedFork(result, x.mod.checks)
 }
 
-func overlayProjectFiles(id, lang string, files []mod.InstallFile, view draftView) ([]mod.InstallFile, error) {
+func overlayProjectFiles(id string, density int, lang string, files []mod.InstallFile, view draftView) ([]mod.InstallFile, error) {
 	var own, rest []mod.InstallFile
 	for _, f := range files {
 		if f.Mod == id {
@@ -246,7 +246,7 @@ func overlayProjectFiles(id, lang string, files []mod.InstallFile, view draftVie
 			rest = append(rest, f)
 		}
 	}
-	own, err := mod.OverlayInstallFiles(id, lang, own, view)
+	own, err := mod.OverlayInstallFiles(id, density, lang, own, view)
 	if err != nil {
 		return nil, err
 	}

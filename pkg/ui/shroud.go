@@ -68,8 +68,9 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 
 var shroudProgram *ebiten.Shader
 
-// shroudTarget takes the shroud pass's quads.
-type shroudTarget interface {
+// shaderTarget takes quads a shader draws: the shroud pass's and those of a
+// map composed at a density above 1.
+type shaderTarget interface {
 	DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, shader *ebiten.Shader, options *ebiten.DrawTrianglesShaderOptions)
 }
 
@@ -130,7 +131,7 @@ func (v *Viewer) shroudUniforms() map[string]any {
 // drawShroudTiles submits every drawn cell with a shrouded corner as its
 // terrain quad. A cell whose four corners are visible draws nothing
 // (TERR-FOG-083).
-func (v *Viewer) drawShroudTiles(dst shroudTarget, op *ebiten.DrawTrianglesShaderOptions) {
+func (v *Viewer) drawShroudTiles(dst shaderTarget, op *ebiten.DrawTrianglesShaderOptions) {
 	v.forEachDrawnTile(func(col, row int) {
 		if verts, ok := v.shroudVertices(col, row); ok {
 			dst.DrawTrianglesShader(verts[:], quadIndices[:], shroudProgram, op)

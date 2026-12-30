@@ -85,6 +85,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Game Options now shows hints for Game Speed, Day/Night, Smoothing, Show Health, AutoHealing, Formation and Retreat in the language of your installation.
 - [BASE] The scroll bar of a list in a mod window no longer covers the next column.
 - [BASE] Long walks over the largest maps no longer fill the memory with map pictures.
+- [BASE] A long stay on a large map no longer fills memory with pictures of the map at every hour of the day.
 
 ### For map makers and modders
 
@@ -152,6 +153,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod may open an enchanter in town, where an effect of a worn thing is bought, raised or replaced within its magic capacity (example `enchant`).
 - [ROM1] -check names a town picture of a wrong size, with the file, its size and the one wanted.
 - [BASE] A mod may let a computer fighter finish a fallen unit that blocks his way (on_clear_path, example `clearway`).
+- [BASE] A mod can bring ground pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 
 ## 0.183.0
 

@@ -38,7 +38,7 @@ func PackReporting(dir string, skipped func(string)) (Manifest, []byte, error) {
 		return Manifest{}, nil, refuseIn("editor.mod.wrap.modfolder", fmt.Errorf("mod folder %s: %v", dir, e.Err), e.Err, dir)
 	}
 	id := e.Manifest.ID
-	if _, err := ReadInstallFiles(id, dir, CommonFiles); err != nil {
+	if _, err := ReadInstallFiles(id, e.Manifest.Density(), dir, CommonFiles); err != nil {
 		return Manifest{}, nil, err
 	}
 	description, err := t.Describe()

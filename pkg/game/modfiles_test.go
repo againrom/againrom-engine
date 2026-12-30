@@ -210,7 +210,7 @@ func TestInstallSheetsKeepFramesAndPalettes(t *testing.T) {
 			b := modFilesOver(t, nil)
 			b.fs.Overlay(tt.address, func() ([]byte, error) { return tt.base, nil })
 			name := "files/common/" + tt.address
-			f, err := mod.DraftInstallFile("paint", name, tt.modded)
+			f, err := mod.DraftInstallFile("paint", 1, name, tt.modded)
 			if err != nil || f.Kind != mod.FilePicture || f.Address != tt.address || f.Kind.ChangesState() {
 				t.Fatalf("%s: kind %q address %q, error %v", name, f.Kind, f.Address, err)
 			}
@@ -287,7 +287,7 @@ func TestInstallPNGUsesMaskIndicesOrStripColours(t *testing.T) {
 				files = append(files, mod.InstallFile{Mod: "earlier", File: "files/common/" + tt.path, Address: tt.path, Kind: mod.FilePicture, Bytes: mask(2, 0)})
 			}
 			name := "files/common/" + strings.TrimSuffix(tt.path, ".bmp") + ".png"
-			f, err := mod.DraftInstallFile("paint", name, encodePNG(t, tt.pic))
+			f, err := mod.DraftInstallFile("paint", 1, name, encodePNG(t, tt.pic))
 			if err != nil {
 				t.Fatal(err)
 			}
