@@ -56,7 +56,6 @@ func enchantmentDeleteParts(e *Editor, recipes walk, index int) ([]part, error) 
 		return nil, err
 	}
 	var out []part
-	last := map[uint32]int{}
 	for i := 0; i < loot.n(); i++ {
 		at, size := loot.at(i)
 		for p := at + e.lootHead() + 6; p < at+size; p += alm.LootElementSize {
@@ -65,15 +64,7 @@ func enchantmentDeleteParts(e *Editor, recipes walk, index int) ([]part, error) 
 				return nil, fmt.Errorf("mapedit: recipe %d is still linked by loot record %d; clear its item recipe link first", index+1, i)
 			}
 			if link > uint32(index)+1 && (!spatial || link <= uint32(recipes.n())) {
-				var b [4]byte
-				binary.LittleEndian.PutUint32(b[:], link-1)
-				change := replace(p, e.data[p:p+4], b[:])
-				if previous, ok := last[link]; spatial && ok {
-					out[previous] = change
-				} else {
-					last[link] = len(out)
-					out = append(out, change)
-				}
+				out = append(out, e.wordPart(p, -1))
 			}
 		}
 	}

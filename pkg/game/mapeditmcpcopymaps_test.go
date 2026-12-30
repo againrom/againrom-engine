@@ -358,6 +358,82 @@ func TestCopyModMapsReadsTheOtherModAsDiffModsDoes(t *testing.T) {
 	}
 }
 
+func TestCopyBetweenMapsKeepsVariablesAndAttackTargets(t *testing.T) {
+	actions := []scriptNode{{label: "score", opcode: 3, id: 1, values: []uint32{50, 1}, tags: []uint32{1, 1}}}
+	conditions := []scriptNode{
+		{label: "target", opcode: 9, id: 1, values: []uint32{10}, tags: []uint32{mapload.ScriptUnit}},
+		{label: "victim", opcode: mapload.ScriptConstant, id: 2, values: []uint32{11}, tags: []uint32{mapload.ScriptInt}},
+		{label: "other", opcode: mapload.ScriptConstant, id: 3, values: []uint32{11}, tags: []uint32{mapload.ScriptInt}},
+		{label: "shared", opcode: mapload.ScriptConstant, id: 4, values: []uint32{11}, tags: []uint32{mapload.ScriptInt}},
+		{label: "absent", opcode: mapload.ScriptConstant, id: 5, values: []uint32{99}, tags: []uint32{mapload.ScriptInt}},
+		{label: "quest", opcode: 19, id: 6, values: []uint32{50}, tags: []uint32{mapload.ScriptInt}},
+	}
+	triggers := []goalTrigger{
+		{name: "Equal", left: 1, right: 2, actions: []uint32{1}},
+		{name: "Unequal", left: 3, right: 1, cmp: 1, actions: []uint32{1}},
+		{name: "Shared", left: 1, right: 4},
+		{name: "Absent", left: 1, right: 5},
+		{name: "Quest", left: 6, right: 4},
+	}
+	raw := built(t, synth.ALMOptions{Width: 32, Height: 32, Type7Payload: goalScript(actions, conditions, triggers),
+		Units: []synth.ALMUnit{
+			{X: 10*256 + 128, Y: 10*256 + 128, ClassID: 40, ClassSubID: 2, UnitID: 10},
+			{X: 11*256 + 128, Y: 10*256 + 128, ClassID: 40, ClassSubID: 2, UnitID: 11},
+		}}, nil, nil).Bytes()
+	c := newCopyMapsOf(t, raw)
+	before := c.both()
+	old := cloneWorkspace(c.target.workspace)
+	args := map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true, "dry": true}
+	preview := commandReport(t, c.must("copy", args))
+	if !bytes.Equal(before, c.both()) || !bytes.Equal(workspaceBytes(old), workspaceBytes(c.target.workspace)) {
+		t.Fatal("dry copy wrote data")
+	}
+	delete(args, "dry")
+	report := commandReport(t, c.must("copy", args))
+	rows, _ := report["variables"].([]any)
+	if len(rows) != 1 || fmt.Sprint(rows) != fmt.Sprint(preview["variables"]) || fmt.Sprint(report["triggers"]) != fmt.Sprint(preview["triggers"]) {
+		t.Fatalf("dry %v, copy %v", preview, report)
+	}
+	move := rows[0].(map[string]any)
+	fresh := uint32(move["to"].(float64))
+	if move["from"] != float64(50) || fresh == 50 {
+		t.Fatalf("variable %v", move)
+	}
+	placed, sc := c.copiedMap(t)
+	if len(placed.Units) != 4 || len(sc.Triggers) != 9 {
+		t.Fatalf("copy %v", report)
+	}
+	vars := c.target.numbers()
+	for _, tr := range sc.Triggers[5:7] {
+		node := wizNode(t, sc.Actions, tr.Acts[0])
+		if got := vars.number(node.Value[0]); got != fresh {
+			t.Fatalf("variable %d, want %d", got, fresh)
+		}
+	}
+	if vars.number(wizNode(t, sc.Conditions, 6).Value[0]) != 50 {
+		t.Fatal("target variable moved")
+	}
+	victim := uint32(placed.Units[3].UnitID)
+	if victim == 11 {
+		t.Fatal("victim kept its number")
+	}
+	for i, want := range []uint32{victim, victim, 11, 99} {
+		tr := sc.Triggers[5+i]
+		a, b := tr.Left[0], tr.Right[0]
+		if i == 1 {
+			a, b = b, a
+		}
+		if wizNode(t, sc.Conditions, a).Value[0] != uint32(placed.Units[2].UnitID) || wizNode(t, sc.Conditions, b).Value[0] != want {
+			t.Fatalf("target pair %d, want %d", i, want)
+		}
+	}
+	shared, _ := report["triggers"].([]any)[2].(map[string]any)["shared_constants"].([]any)
+	if len(shared) != 1 || shared[0].(map[string]any)["condition"] != float64(4) {
+		t.Fatalf("shared %v", shared)
+	}
+	undoneOnce(t, c.must, c.both, before, "copy with triggers")
+}
+
 // A dry call answers each record's cell and the triggers that would come
 // and changes nothing.
 func TestCopyBetweenMapsDryRunChangesNothing(t *testing.T) {

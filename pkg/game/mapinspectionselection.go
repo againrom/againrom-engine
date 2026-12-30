@@ -21,13 +21,14 @@ import (
 // and the origin is the rectangle's top-left cell. host is the edits of the
 // map copied from, whose pages and dialogues a trigger copy reads.
 type selectionClip struct {
-	source  *mapedit.Editor
-	from    string
-	host    *mapInspectionEdits
-	records []clipRecord
-	origin  image.Point
-	patch   *mapedit.Patch
-	region  *regionPlan
+	source      *mapedit.Editor
+	from        string
+	host        *mapInspectionEdits
+	records     []clipRecord
+	origin      image.Point
+	patch       *mapedit.Patch
+	region      *regionPlan
+	triggerPlan *regionPlan
 	// table is the document of the source map, built when a trigger copy first
 	// asks for it.
 	table *ui.InspectionDocument
@@ -76,6 +77,9 @@ type clipRecord struct {
 }
 
 func (s *mapInspectionEdits) newClip() *selectionClip {
+	for i := range s.model.Count(mapedit.KindPlayer) {
+		s.model.RecordKey(mapedit.KindPlayer, i)
+	}
 	source := s.model.Clone()
 	source.ForgetHistory()
 	return &selectionClip{source: source, from: s.source, host: s}
@@ -471,7 +475,11 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 	if !ok || clip == nil || clip.Len() == 0 {
 		return ui.SelectionEdit{}, wordErr("editor.err.pastenone")
 	}
-	same := s.model.SharesRecordKeys(clip.source) ||
+	live := s.model
+	if s.batch != nil {
+		live = s.batch
+	}
+	same := live.SharesRecordKeys(clip.source) ||
 		clip.from == s.source && s.source != "" && ui.ParseMapSource(s.source).Kind != ui.SourceNew
 	groups, err := s.pasteGroups(clip, same)
 	if err != nil {
@@ -486,6 +494,11 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 	var items []groupPlacement
 	for _, r := range clip.records {
 		r := r
+		if same {
+			if old := live.MissingCopyOwner(clip.source, r.kind, r.ref.Index); old != 0 {
+				return ui.SelectionEdit{}, wordErr("editor.err.pasteplayer", old)
+			}
+		}
 		target := r.cell.Add(offset)
 		items = append(items, groupPlacement{ref: r.ref, kind: r.kind, cell: target, foot: groupFoot(feet, r.kind, r.ref.Index, r.cell, target), apply: func(m *mapedit.Editor) (int, error) {
 			owner, remap, err := s.pasteOwner(m, clip, r, same)
@@ -599,8 +612,7 @@ const neutralPlayerSlot = 1
 
 // pasteOwner answers the owner word the paste of r into m takes: the owner it
 // was copied with when m has a player with that number, else the neutral
-// player. A same-map paste keeps the owner word its clone copies, and a record
-// kind without an owner field is left alone.
+// player. CloneFromCopy follows the owner on the same map.
 func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, clip *selectionClip, r clipRecord, same bool) (int64, bool, error) {
 	if same {
 		return 0, false, nil

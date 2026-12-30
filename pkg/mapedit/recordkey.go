@@ -46,9 +46,13 @@ func (e *Editor) SectionKey(index int) uint64 {
 	return e.recordKey(f.physical[index].headerOff, false)
 }
 
+func (e *Editor) knownRecordKey(at int) uint64 {
+	return e.keysAt[e.cursor][at].key
+}
+
 func (e *Editor) recordKey(at int, cell bool) uint64 {
-	if identity := e.keysAt[e.cursor][at]; identity.key != 0 {
-		return identity.key
+	if key := e.knownRecordKey(at); key != 0 {
+		return key
 	}
 	*e.nextKey++
 	e.keysAt[e.cursor][at] = recordIdentity{key: *e.nextKey, cell: cell}

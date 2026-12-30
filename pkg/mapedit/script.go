@@ -99,7 +99,7 @@ func nodeFields(p scriptprofile.Profile, condition bool, rec []byte) []Field {
 		case paramGroup:
 			f.Label, f.Min, f.Max, f.Check = "group id", 0, math.MaxUint32, CheckScriptGroup
 		case paramPlayer:
-			f.Label, f.Min, f.Max, f.Check = "player slot", 1, 8, CheckScriptPlayer
+			f.Label, f.Min, f.Max, f.Check = "player slot", 1, playerLimit, CheckScriptPlayer
 		case paramUnit:
 			f.Label, f.Min, f.Max, f.Check = "unit id", 1, math.MaxUint16, CheckScriptUnit
 		case paramX:

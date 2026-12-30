@@ -2235,6 +2235,7 @@
 "editor.err.placementincomplete" = "incomplete placement"
 "editor.err.noedit" = "mapedit: %s does not open for editing"
 "editor.err.pastenone" = "Nothing to paste."
+"editor.err.pasteplayer" = "Cannot paste. The original owner in player slot %d has been deleted."
 "editor.err.copyform" = "The two maps hold triggers in different forms, one in the original trigger record and one in the extended record; a trigger is not copied between them."
 "editor.err.scenerycell" = "Scenery %d is not a cell of the %dx%d map."
 "editor.err.cellsmove" = "The cells %v moved by %v leave the %dx%d map."

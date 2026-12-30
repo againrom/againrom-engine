@@ -160,9 +160,7 @@ func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTri
 	for _, a := range t.Actions {
 		planned[[2]uint32{0, a.ID}]++
 	}
-	// Rows fill the trigger's used slots in order, then its empty ones; a
-	// slot no row reaches keeps what the map holds, and a used slot left
-	// without a row is cleared. An extended trigger holds the rows alone.
+	// Keep occupied slots, adding only as many gaps as the new rows need.
 	pairs, acts := limits.Pairs, limits.Actions
 	if extended {
 		pairs, acts = len(t.Pairs), len(t.Actions)
@@ -213,6 +211,8 @@ func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTri
 			actSlots = append(actSlots, k)
 		}
 	}
+	slices.Sort(pairSlots)
+	slices.Sort(actSlots)
 	for k, p := range t.Pairs {
 		slot := pairSlots[k]
 		keepsCmp := false

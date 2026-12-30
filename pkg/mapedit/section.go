@@ -78,6 +78,7 @@ type section struct {
 	// changes.
 	locked      func(i int, f Field) bool
 	deleteParts func(e *Editor, w walk, i int) ([]part, error)
+	players     *playerWords
 	// removeParts, when set, builds the whole edit that removes record i in
 	// place of the plain removal: the record, the section's size and count
 	// words and what its removal carries with it.
@@ -314,7 +315,8 @@ func init() {
 			fields:        playerFields,
 			validatePlace: validatePlayerPlacement,
 			blank:         blankPlayer,
-			deleteParts:   playerDelete(firstPlayerWords),
+			players:       &firstPlayerWords,
+			deleteParts:   playerDeleteParts,
 		},
 		KindEnchantment: enchantmentSection(enchantmentFields),
 	}
@@ -694,6 +696,15 @@ func (e *Editor) cloneFrom(src *Editor, copyOf bool, k Kind, i int, x, y uint32)
 	}
 	binary.LittleEndian.PutUint32(rec[w.sec.x:], x)
 	binary.LittleEndian.PutUint32(rec[w.sec.y:], y)
+	if copyOf {
+		at, old, next := e.copyOwner(src, k, i)
+		if old != next {
+			if next == 0 {
+				return -1, fmt.Errorf("mapedit: missing copied player %d", old)
+			}
+			binary.LittleEndian.PutUint32(rec[at:], binary.LittleEndian.Uint32(rec[at:])-old+next)
+		}
+	}
 	if w.sec.renumber != nil {
 		if err := w.sec.renumber(e, w, rec); err != nil {
 			return -1, fmt.Errorf("mapedit: cannot clone %s %d: %w", w.sec.name, i, err)

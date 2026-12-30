@@ -272,6 +272,75 @@ func TestMapEditorPasteEqualsOneClonePerRecord(t *testing.T) {
 		t.Fatal("control: the clones wrote nothing")
 	}
 
+	t.Run("owner follows a player through deletion and undo", func(t *testing.T) {
+		m, err := mapedit.New(groupMap(t, 3))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.SetField(mapedit.KindStructure, 0, "owner", 3); err != nil {
+			t.Fatal(err)
+		}
+		h := formHost(groupEditor(t, m.Bytes()))
+		refs := []ui.RecordRef{{Kind: ui.KindUnit, Index: 1}, {Kind: ui.KindStructure, Index: 0}}
+		clip, _, err := h.CopyRecords(refs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := h.model.Bytes()
+		if _, err := h.Delete(ui.KindPlayer, 1); err != nil {
+			t.Fatal(err)
+		}
+		after := h.model.Bytes()
+		paste := func(y int, want int64) {
+			t.Helper()
+			edit, err := h.PasteRecords(clip, image.Pt(10, y))
+			if err != nil || len(edit.Selected) != 2 {
+				t.Fatalf("paste: %v, %v", edit.Refusals, err)
+			}
+			for k, kind := range []mapedit.Kind{mapedit.KindUnit, mapedit.KindStructure} {
+				got, err := h.model.FieldValue(kind, edit.Selected[k].Index, "owner")
+				if err != nil || got != want {
+					t.Fatalf("owner %d, want %d: %v", got, want, err)
+				}
+			}
+		}
+		undo := func(want []byte) {
+			t.Helper()
+			if _, err := h.Undo(); err != nil || !bytes.Equal(h.model.Bytes(), want) {
+				t.Fatal("owner undo", err)
+			}
+		}
+		paste(9, 2)
+		once := h.model.Bytes()
+		paste(21, 2)
+		undo(once)
+		undo(after)
+		undo(before)
+		paste(9, 3)
+		undo(before)
+		if _, err := h.DeleteRecords(refs); err != nil {
+			t.Fatal(err)
+		}
+		cut := h.model.Bytes()
+		if _, err := h.Delete(ui.KindPlayer, 2); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.AddPlayer(); err != nil {
+			t.Fatal(err)
+		}
+		gone := h.model.Bytes()
+		if _, err := h.PasteRecords(clip, image.Pt(10, 9)); err == nil || !strings.Contains(err.Error(), "deleted") || !bytes.Equal(gone, h.model.Bytes()) {
+			t.Fatalf("paste without owner: %v", err)
+		}
+		if _, err := h.Undo(); err != nil {
+			t.Fatal(err)
+		}
+		undo(cut)
+		paste(9, 3)
+		undo(cut)
+		undo(before)
+	})
+
 	// Another map, opened in the same window, takes the same clip.
 	second := groupMap(t, 2)
 	m, _ := mapedit.New(second)

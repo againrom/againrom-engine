@@ -229,7 +229,7 @@ func (p *regionPlan) references(clip *selectionClip, to *mapInspectionEdits, tar
 		}
 	}
 	if includeTriggers {
-		if err := p.triggerReferences(clip, to, plan); err != nil {
+		if err := p.planTriggerNumbers(clip, to, plan); err != nil {
 			return err
 		}
 	}
@@ -296,8 +296,6 @@ func (p *regionPlan) checkReferences(clip *selectionClip, to *mapInspectionEdits
 			used.Materials[material] = material
 		case ui.ScriptSpellParameter, ui.ScriptAreaSpellParameter, ui.ScriptEntrySpellParameter:
 			p.spells[uint16(v)] = true
-		case ui.ScriptVariableParameter:
-			p.used[p.vars.number(v)] = true
 		case ui.ScriptMessageParameter:
 			text, exists := from.messagePage(v)
 			if !exists && !slices.Contains(from.row().messages.reserved, v) {
@@ -319,7 +317,7 @@ func (p *regionPlan) checkReferences(clip *selectionClip, to *mapInspectionEdits
 				name := map[uint32]string{ui.ScriptGlobalParameter: "global", ui.ScriptRegisterParameter: "register", ui.ScriptEntryParameter: "entry", ui.ScriptDollParameter: "doll"}
 				p.block(fmt.Sprintf("%s %d", name[ref.kind], v))
 			}
-		case copySpeaker, mapload.ScriptX, mapload.ScriptY:
+		case copySpeaker, mapload.ScriptX, mapload.ScriptY, ui.ScriptVariableParameter:
 		default:
 			p.block(fmt.Sprintf("unknown parameter %d/%d", ref.kind, v))
 		}
@@ -360,6 +358,7 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 		return err
 	}
 	held := from.dialogueHeld()
+	region := p.refs != nil
 	dst := to.references(to.workspace)
 	read := func(name string) (ui.DialogueData, error) {
 		return p.source.clipDialogue(held, name).dialogueData()
@@ -368,14 +367,19 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 		file := p.source.clipDialogue(held, name)
 		d, err := file.dialogueData()
 		if err != nil {
-			p.block("dialogue: " + name + " (" + to.inspector.inLanguage(unreadRef(file.rel, err)).Error() + ")")
+			if region {
+				p.block("dialogue: " + name + " (" + to.inspector.inLanguage(unreadRef(file.rel, err)).Error() + ")")
+			}
 			return d, err
-		}
-		for id := range file.speakerRefs(from.inspector) {
-			p.speaker(id)
 		}
 		for _, mark := range file.marks {
 			p.used[p.vars.number(mark)] = true
+		}
+		if !region {
+			return d, nil
+		}
+		for id := range file.speakerRefs(from.inspector) {
+			p.speaker(id)
 		}
 		if from.inspector.mod != to.inspector.mod {
 			for _, voice := range file.voices {
@@ -392,14 +396,27 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 	if err != nil {
 		return err
 	}
-	named := map[int]bool{}
-	for _, t := range plan {
-		named[t.Index] = len(t.Left) == 0
+	named := map[int]*ui.ClipTrigger{}
+	for i := range plan {
+		named[plan[i].Index] = &plan[i]
+	}
+	refs, _ := nodeRefs(sc, nil, held)
+	units := scriptRecordValues(table)[mapload.ScriptUnit]
+	copied := map[uint32]bool{}
+	for _, r := range clip.records {
+		if id := units[r.ref]; id != 0 {
+			copied[id] = true
+		}
 	}
 	for i, t := range sc.Triggers {
-		local, mentioned := named[i]
+		row, mentioned := named[i]
+		local := mentioned && len(row.Left) == 0
+		if !region && !local {
+			continue
+		}
 		lookup := read
 		if local {
+			p.attackTargets(sc, t, row, refs, copied)
 			lookup = dialogue
 		}
 		checks, actions := triggerNodeIDs(sc, t, lookup)
@@ -412,7 +429,7 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 			for id := range set.used {
 				at := nodeIndex(set.nodes, id)
 				if at < 0 {
-					if local {
+					if local && region {
 						kind := ui.KindAction
 						if set.condition {
 							kind = ui.KindCondition
@@ -424,6 +441,12 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 				n := set.nodes[at]
 				params := copyParameters(clip.source.Profile(), set.condition, n)
 				for k, ref := range params {
+					if local && ref.kind == ui.ScriptVariableParameter {
+						p.used[p.vars.number(ref.value)] = true
+					}
+					if !region {
+						continue
+					}
 					switch ref.kind {
 					case mapload.ScriptX:
 						if k+1 < len(params) && params[k+1].kind == mapload.ScriptY {

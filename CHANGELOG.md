@@ -64,6 +64,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Deleting a player keeps relations and pasted units and buildings with the right players. Deleting a trap keeps every shared item enchantment linked.
+- [BASE] The trigger editor keeps row order and accepts all roster slots. Copying triggers between maps now separates local variables and updates attack targets.
 - [BASE] Scripts can read a unit's kind, place and effects and what a hero wears and carries, and `count_item` tells how many of one thing he has. Events, windows and lines on the map give the same answers.
 - [BASE] You can name the kind of your own creature for scripts, on the Creatures page or in its row.
 - [BASE] `-check` warns about misspelled kinds, types, items and spells in scripts, and the modding guide lists every field a script can read.

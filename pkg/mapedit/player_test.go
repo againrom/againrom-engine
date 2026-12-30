@@ -329,6 +329,63 @@ func TestPlayerDeletePreservesOwnerAndRelationIdentitiesInOneEdit(t *testing.T) 
 			t.Fatalf("second-format player %d holds number %d, want %d", i, got, n)
 		}
 	}
+	if !s.Undo() {
+		t.Fatal("undo player deletion")
+	}
+	for _, tc := range []struct {
+		m    *mapedit.Editor
+		slot uint32
+	}{{newEditor(t, b), 2}, {s, 3}} {
+		m, slot := tc.m, tc.slot
+		add := func(a, b uint32) int {
+			rec, err := mapedit.NewScriptNode("Relation", 10, uint32(100+m.Count(mapedit.KindAction)),
+				mapedit.ScriptParam{Type: 1, Value: a}, mapedit.ScriptParam{Type: 1, Value: b}, mapedit.ScriptParam{Type: 1, Value: slot})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i, err := m.Place(mapedit.KindAction, rec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return i
+		}
+		a, z := add(4, slot+1), add(0, 5)
+		variable, err := mapedit.NewScriptNode("Score", 3, 120, mapedit.ScriptParam{Type: 1, Value: slot}, mapedit.ScriptParam{Type: 1, Value: 4})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cell, err := m.Place(mapedit.KindAction, variable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := m.Bytes()
+		if err := m.Delete(mapedit.KindPlayer, int(slot)-1); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := m.Record(mapedit.KindAction, cell); err != nil || !bytes.Equal(got, variable) {
+			t.Fatal("variable changed", err)
+		}
+		for i, values := range map[int][]uint32{a: {3, slot, slot}, z: {0, 5, slot}} {
+			rec, err := m.Record(mapedit.KindAction, i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for j, want := range values {
+				if binary.LittleEndian.Uint32(rec[alm.ScriptNodeValues+4*j:]) != want || binary.LittleEndian.Uint32(rec[alm.ScriptNodeTypes+4*j:]) != 1 {
+					t.Fatalf("relation %d parameter %d should be plain %d", i, j, want)
+				}
+			}
+		}
+		if !m.Undo() || !bytes.Equal(before, m.Bytes()) {
+			t.Fatal("relation undo")
+		}
+		i := add(1, slot)
+		before = m.Bytes()
+		mark := m.Mark()
+		if err := m.Delete(mapedit.KindPlayer, int(slot)-1); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("action %d parameter 1 names it", i)) || m.Mark() != mark || !bytes.Equal(before, m.Bytes()) {
+			t.Fatalf("referenced player %d: %v", slot, err)
+		}
+	}
 }
 
 func TestPlayerDeleteKeepsScriptPlayerGroups(t *testing.T) {

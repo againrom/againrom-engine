@@ -81,9 +81,10 @@ func (e *MapEditor) takesSelection(kind RecordKind) bool {
 // of the clip: its index and name there, and Left, the records it names that
 // the clip does not hold.
 type ClipTrigger struct {
-	Index int
-	Name  string
-	Left  []RecordRef
+	Index           int
+	Name            string
+	Left            []RecordRef
+	SharedConstants []map[string]uint32
 }
 
 // InspectionClipTriggers is the optional seam of a host that pastes a clip of
@@ -95,6 +96,7 @@ type ClipTrigger struct {
 // answers the copy's index.
 type InspectionClipTriggers interface {
 	ClipTriggers(clip InspectionClip) ([]ClipTrigger, error)
+	PlanClipTriggers(clip InspectionClip, plan []ClipTrigger) (RegionReport, error)
 	CopyClipTrigger(clip InspectionClip, placed []RecordRef, offset image.Point, trigger int) (int, *InspectionDocument, error)
 }
 

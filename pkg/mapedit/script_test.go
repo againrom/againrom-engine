@@ -104,6 +104,16 @@ func TestScriptNodesAreRowsOfTheSectionTable(t *testing.T) {
 	if fields, _ = e.Fields(mapedit.KindAction, 0); find(fields, "value0").Max != 255 || find(fields, "value1").Max != 255 {
 		t.Fatalf("fields of the drop action: %+v", fields)
 	}
+	if err := e.SetScriptNode(mapedit.KindCondition, 0, "Population", 8, mapedit.ScriptParam{Type: 3, Value: 1}); err != nil {
+		t.Fatal(err)
+	}
+	fields, err = e.Fields(mapedit.KindCondition, 0)
+	if f := find(fields, "value0"); err != nil || f.Max != 16 || f.Check != mapedit.CheckScriptPlayer {
+		t.Fatalf("player field %+v, %v", f, err)
+	}
+	if err := e.SetField(mapedit.KindCondition, 0, "value0", 9); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestSetScriptTargetWritesOneWordAndUndoRestoresTheBytes(t *testing.T) {

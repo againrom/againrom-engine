@@ -106,7 +106,7 @@ func TestCellSpellTemplateAndDeleteRenumberLinks(t *testing.T) {
 	}
 }
 
-func TestCellSpellDeleteUsesLastLoadedBackReference(t *testing.T) {
+func TestCellSpellDeleteRenumbersEverySharedLink(t *testing.T) {
 	e := freshRecords(t)
 	if _, err := e.Place(mapedit.KindEnchantment, castRecord(0)); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestCellSpellDeleteUsesLastLoadedBackReference(t *testing.T) {
 	if err := e.Delete(mapedit.KindEnchantment, 0); err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []uint32{2, 1, 1, 99} {
+	for i, want := range []uint32{1, 1, 1, 99} {
 		rec, err := e.Record(mapedit.KindLoot, i)
 		if err != nil || binary.LittleEndian.Uint32(rec[26:]) != want {
 			t.Fatal("back-reference", i, rec, want, err)

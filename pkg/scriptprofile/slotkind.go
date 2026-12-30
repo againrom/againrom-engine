@@ -48,6 +48,12 @@ func objectiveKind(condition bool, opcode uint32, types [10]uint32, slot int) ui
 // which both games read as one (TRIG-PARAM-030, R2-ENGINE-1680).
 func plainNumber(t uint32) bool { return t == slotInt || t == 0 }
 
+// NamesPlayer covers plain numbers the operation reads as roster slots.
+func (s Slot) NamesPlayer(tag uint32) bool {
+	return tag == slotPlayer || (plainNumber(tag) || tag == slotConst) &&
+		(s.Type == slotPlayer || s.Role == "player" || s.Role == "player2")
+}
+
 // SlotTypes are the type codes a node's slots have in the vocabulary of p. A
 // slot that stores no type reads as the cell axis the operation's row states
 // for it: a plain number, which the operation's arm reads as that cell. Every

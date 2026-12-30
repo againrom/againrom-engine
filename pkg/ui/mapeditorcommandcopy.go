@@ -173,18 +173,25 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 			return refused(errNoEditHost)
 		}
 		report, err = host.PlanRegion(clip, plan, c.Triggers, c.region.Players)
-		if err != nil {
-			return refused(err)
-		}
-		if len(report.Refused) != 0 {
-			if c.Dry {
-				detail, _ := e.copyReport(c, refs, cells, SelectionEdit{}, plan, nil, nil)
+	} else if c.Triggers {
+		report, err = carry.PlanClipTriggers(clip, plan)
+	}
+	if err != nil {
+		return refused(err)
+	}
+	if len(report.Refused) != 0 {
+		if c.Dry {
+			detail, _ := e.copyReport(c, refs, cells, SelectionEdit{}, plan, nil, nil)
+			if c.region != nil {
 				c.region.describe(detail, report, nil)
-				detail["dry"] = true
-				return editorChange{detail: detail}, nil
+			} else {
+				detail["variables"], detail["refusals"] = report.Variables, report.Refused
+				e.ShowOpenMap(shown)
 			}
-			return refused(words.Refuse("editor.refusal.copy_between_maps_changed", strings.Join(report.Refused, "; ")))
+			detail["dry"] = true
+			return editorChange{detail: detail}, nil
 		}
+		return refused(words.Refuse("editor.refusal.copy_between_maps_changed", strings.Join(report.Refused, "; ")))
 	}
 	paste, copied, next, refusals, err := target.pasteWithTriggers(group, carry, clipPaste{clip: clip, cell: origin.Add(c.Offset), offset: c.Offset, records: len(refs), plan: plan, dry: c.Dry})
 	if err != nil {
@@ -193,6 +200,8 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 	detail, problems := e.copyReport(c, refs, cells, paste, plan, copied, refusals)
 	if c.region != nil {
 		c.region.describe(detail, report, problems)
+	} else if c.Triggers {
+		detail["variables"] = report.Variables
 	}
 	if c.Dry {
 		detail["dry"] = true
@@ -258,6 +267,9 @@ func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point
 			row["names"] = named
 			left = append(left, row)
 			continue
+		}
+		if len(t.SharedConstants) > 0 {
+			row["shared_constants"] = t.SharedConstants
 		}
 		if at, ok := copied[k]; ok {
 			row["copy"] = to + recordPath(RecordRef{Kind: KindTrigger, Index: at})

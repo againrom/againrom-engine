@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 )
 
 const (
@@ -182,13 +183,53 @@ var firstPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.UnitOwner,
 // R2-ENGINE-3530.
 var secondPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.SecondUnitOwner, 0xffff}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: renumberRosterNumbers}
 
-func playerDelete(words playerWords) func(*Editor, walk, int) ([]part, error) {
-	return func(e *Editor, roster walk, index int) ([]part, error) {
-		return playerDeleteParts(e, roster, index, words)
+// MissingCopyOwner is the deleted player's slot, or zero.
+func (e *Editor) MissingCopyOwner(src *Editor, k Kind, i int) uint32 {
+	_, old, next := e.copyOwner(src, k, i)
+	if next == 0 {
+		return old
 	}
+	return 0
 }
 
-func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]part, error) {
+func (e *Editor) copyOwner(src *Editor, k Kind, i int) (offset int, old, next uint32) {
+	if !e.SharesRecordKeys(src) {
+		return 0, 0, 0
+	}
+	for _, owner := range src.rowOf(KindPlayer).players.owners {
+		if k != owner.kind {
+			continue
+		}
+		w, err := src.walkIndex(k, "identify owner", i)
+		if err != nil {
+			return 0, 0, 0
+		}
+		at, _ := w.at(i)
+		slot := src.u32(at+owner.offset) & owner.mask
+		roster, err := src.walkSection(KindPlayer, "identify owner")
+		if err != nil || slot == 0 || slot > uint32(roster.n()) {
+			return 0, 0, 0
+		}
+		player, _ := roster.at(int(slot) - 1)
+		key := src.knownRecordKey(player)
+		if key == 0 {
+			return 0, 0, 0
+		}
+		if live, err := e.walkSection(KindPlayer, "find owner"); err == nil {
+			for j := range live.n() {
+				start, _ := live.at(j)
+				if e.knownRecordKey(start) == key {
+					return owner.offset, slot, uint32(j + 1)
+				}
+			}
+		}
+		return owner.offset, slot, 0
+	}
+	return 0, 0, 0
+}
+
+func playerDeleteParts(e *Editor, roster walk, index int) ([]part, error) {
+	words := roster.sec.players
 	if index == 0 {
 		return nil, fmt.Errorf("mapedit: cannot delete the first player")
 	}
@@ -223,18 +264,19 @@ func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]
 			}
 			for i := 0; i < w.n(); i++ {
 				at, _ := w.at(i)
+				row, _ := scriptprofile.OpRow(profile.Ops, kind == KindCondition, e.u32(at+alm.ScriptNodeOpcode))
+				sig, _ := row.Slots(e.u32(at + alm.ScriptNodeValues))
 				for j := 0; j < alm.ScriptParams; j++ {
 					p := at + alm.ScriptNodeValues + 4*j
 					value := e.u32(p)
-					switch e.u32(at + alm.ScriptNodeTypes + 4*j) {
-					case paramPlayer:
-					case paramGroup:
+					tag := e.u32(at + alm.ScriptNodeTypes + 4*j)
+					if tag == paramGroup {
 						player, ok := profile.PlayerGroupOf(value)
 						if !ok {
 							continue
 						}
 						value = player
-					default:
+					} else if !sig[j].NamesPlayer(tag) {
 						continue
 					}
 					if value == slot {

@@ -638,6 +638,14 @@ those that also name a record left behind. That copy is one Undo step, a record 
 refuses it whole, and `dry` answers what would come. Each of its `records` gives `at` on the map it comes
 from and `placed`, the address of its copy.
 
+With `triggers:true`, the answer and the `dry` preview list each local variable number
+already taken on the target under `variables`, with `from` and `to`. All copied triggers
+that use the same variable get the same new number. Campaign globals keep their numbers.
+When a trigger tests whom a unit attacks with `=` or `!=`, a plain constant naming a copied
+unit takes that unit's new number. A constant used in another comparison keeps its
+value. The trigger lists it in `shared_constants` with its source `condition` ID,
+zero-based `pair` and `value`. Numbers outside the copied units stay unchanged.
+
 Every record an answer names is an address that `at` and `records` take: `selected` of a `copy` goes to
 `move` as it stands. An answer about an address under `tabs/N/` gives each address with that prefix.
 `records` also takes the prefix of the shown map or, in a copy, of the map `from`.

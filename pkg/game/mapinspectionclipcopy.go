@@ -4,10 +4,12 @@ import (
 	"image"
 	"maps"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -79,6 +81,52 @@ func (s *mapInspectionEdits) ClipTriggers(c ui.InspectionClip) (_ []ui.ClipTrigg
 	return out, nil
 }
 
+// PlanClipTriggers assigns numbers once for the whole paste between tabs.
+func (s *mapInspectionEdits) PlanClipTriggers(c ui.InspectionClip, plan []ui.ClipTrigger) (_ ui.RegionReport, said error) {
+	defer s.worded(&said)
+	clip, err := clipOf(c)
+	if err != nil {
+		return ui.RegionReport{}, err
+	}
+	p := newTriggerPlan(clip)
+	if err := p.planTriggerNumbers(clip, s, plan); err != nil {
+		return ui.RegionReport{}, err
+	}
+	clip.triggerPlan = p
+	return p.RegionReport, nil
+}
+
+func (p *regionPlan) attackTargets(sc alm.Script, t alm.ScriptTrigger, row *ui.ClipTrigger, refs map[uint32]int, copied map[uint32]bool) {
+	row.SharedConstants = nil
+	for k := range t.Pairs() {
+		left, right, cmp := t.Pair(k)
+		if cmp > 1 || left == 0 || right == 0 {
+			continue
+		}
+		a, b := nodeIndex(sc.Conditions, left), nodeIndex(sc.Conditions, right)
+		if a < 0 || b < 0 {
+			continue
+		}
+		if sc.Conditions[a].Opcode == mapload.ScriptConstant {
+			a, b = b, a
+		}
+		check, number := sc.Conditions[a], sc.Conditions[b]
+		if check.Opcode != uint32(sim.ScriptCheckTargetID) || number.Opcode != mapload.ScriptConstant ||
+			(number.Type[0] != mapload.ScriptInt && number.Type[0] != mapload.ScriptConst) || !copied[number.Value[0]] ||
+			!sc.Extended && p.vars.uses(uint32(b)) {
+			continue
+		}
+		if refs[number.ID] > 1 {
+			row.SharedConstants = append(row.SharedConstants, map[string]uint32{"condition": number.ID, "value": number.Value[0], "pair": uint32(k)})
+			continue
+		}
+		if p.victims == nil {
+			p.victims = map[uint32]bool{}
+		}
+		p.victims[number.ID] = true
+	}
+}
+
 const copySpeaker = ^uint32(0)
 
 type copyReference struct{ kind, value uint32 }
@@ -90,7 +138,7 @@ func copyParameters(profile scriptprofile.Profile, condition bool, n alm.ScriptN
 	for slot, value := range n.Value {
 		kind := scriptKindIn(profile, condition, n.Opcode, n.Type, slot)
 		switch {
-		case sig[slot].Role == "player" || sig[slot].Role == "player2" || sig[slot].Type == mapload.ScriptPlayer:
+		case sig[slot].NamesPlayer(n.Type[slot]):
 			kind = mapload.ScriptPlayer
 		case kind == mapload.ScriptInt && (sig[slot].Type == mapload.ScriptX || sig[slot].Type == mapload.ScriptY):
 			kind = sig[slot].Type
@@ -151,7 +199,22 @@ func (s *mapInspectionEdits) CopyClipTrigger(c ui.InspectionClip, placed []ui.Re
 			}
 		}
 	}
+	plan := clip.triggerPlan
+	if plan == nil {
+		plan = newTriggerPlan(clip)
+		if err := plan.planTriggerNumbers(clip, s, []ui.ClipTrigger{{Index: trigger}}); err != nil {
+			return -1, nil, err
+		}
+		if len(plan.Refused) > 0 {
+			return -1, nil, wordErr("editor.refusal.copy_between_maps_changed", strings.Join(plan.Refused, "; "))
+		}
+	}
 	rename := func(condition bool, n *alm.ScriptNode) error {
+		if condition && plan.victims[n.ID] {
+			if v, ok := renamed[copyReference{mapload.ScriptUnit, n.Value[0]}]; ok {
+				n.Value[0] = v
+			}
+		}
 		for slot, ref := range copyParameters(m.Profile(), condition, *n) {
 			v, checked := renamed[ref]
 			if ref.kind == mapload.ScriptX || ref.kind == mapload.ScriptY {
@@ -173,12 +236,7 @@ func (s *mapInspectionEdits) CopyClipTrigger(c ui.InspectionClip, placed []ui.Re
 		}
 		return nil
 	}
-	var vars *variableNumbers
-	if clip.region != nil {
-		vars = clip.region.vars
-	} else {
-		vars = numbersOf(clip.source, clip.host.workspace)
-	}
+	vars := plan.vars
 	d, at, err := s.copyTrigger(trigger, &triggerSource{host: clip.host, model: numberedModel(clip.source, vars), vars: vars, rename: rename})
 	if err == nil && clip.region != nil && s.batch != nil {
 		clip.region.countStaged(s)

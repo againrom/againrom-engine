@@ -29,12 +29,14 @@ func gapTriggerMap(t *testing.T) []byte {
 // Apply with no edit writes nothing: the empty slots and the slots the
 // trigger's rows sit in stay as the map has them.
 func TestTriggerWizardApplyWithoutEditKeepsTheBytes(t *testing.T) {
-	e, _ := openGoalMap(t, gapTriggerMap(t))
-	before := append([]byte(nil), e.Document().SourceBytes...)
-	e.Select(trigRecord(t, e, "Trigger", 0), true)
-	wizApply(t, e)
-	if !bytes.Equal(before, e.Document().SourceBytes) {
-		t.Fatalf("Apply without an edit changed the map:\nbefore %+v\nafter  %+v", wizScript(t, before).Triggers[0], wizScript(t, e.Document().SourceBytes).Triggers[0])
+	for _, raw := range [][]byte{triggerMap(t), gapTriggerMap(t)} {
+		e, _ := openGoalMap(t, raw)
+		before := append([]byte(nil), e.Document().SourceBytes...)
+		e.Select(trigRecord(t, e, "Trigger", 0), true)
+		wizApply(t, e)
+		if !bytes.Equal(before, e.Document().SourceBytes) {
+			t.Fatalf("Apply without an edit changed the map:\nbefore %+v\nafter  %+v", wizScript(t, before).Triggers[0], wizScript(t, e.Document().SourceBytes).Triggers[0])
+		}
 	}
 }
 
@@ -51,6 +53,23 @@ func TestTriggerWizardEditKeepsSlotPositions(t *testing.T) {
 	}
 	if tr.Acts[0] != 0 || tr.Acts[1] == 0 || tr.Acts[2] != 0 || tr.Acts[3] != 2 {
 		t.Fatalf("the actions moved: %v", tr.Acts)
+	}
+	e, _ = openGoalMap(t, gapTriggerMap(t))
+	h := formHost(e)
+	before := h.model.Bytes()
+	keep := func(id uint32) ui.WizardNode { return ui.WizardNode{ID: id, Keep: true} }
+	d, err := h.WriteTrigger(ui.WizardTrigger{Index: 0,
+		Pairs:   []ui.WizardPair{{Left: keep(1), Right: keep(2), Cmp: 5}, {Left: keep(2), Right: keep(1), Cmp: 1}},
+		Actions: []ui.WizardNode{keep(1), keep(2), keep(1)}})
+	if err != nil || d == nil {
+		t.Fatalf("add rows: %v", err)
+	}
+	tr = wizScript(t, d.SourceBytes).Triggers[0]
+	if tr.Left[0] != 1 || tr.Cmp[0] != 5 || tr.Left[1] != 2 || tr.Cmp[1] != 1 || tr.Acts[0] != 1 || tr.Acts[1] != 2 || tr.Acts[2] != 0 || tr.Acts[3] != 1 {
+		t.Fatalf("rows out of order: %+v", tr)
+	}
+	if _, err := h.Undo(); err != nil || !bytes.Equal(before, h.model.Bytes()) {
+		t.Fatal("row undo", err)
 	}
 }
 

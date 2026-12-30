@@ -75,7 +75,8 @@ func init() {
 			locked:        secondPlayerLocked,
 			validatePlace: validateSecondPlayerPlacement,
 			blank:         blankSecondPlayer,
-			deleteParts:   playerDelete(secondPlayerWords),
+			players:       &secondPlayerWords,
+			deleteParts:   playerDeleteParts,
 		},
 	}
 	// A node's ten text fields are the loader's (R2-ENGINE-1681).

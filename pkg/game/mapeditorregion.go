@@ -79,6 +79,7 @@ type regionPlan struct {
 	ui.RegionReport
 	refs     map[copyReference]uint32
 	vars     *variableNumbers
+	victims  map[uint32]bool
 	source   *modRefs
 	speakers []mod.Speaker
 	units    map[int32]int
@@ -101,14 +102,14 @@ func (s *mapInspectionEdits) PlanRegion(c ui.InspectionClip, triggers []ui.ClipT
 	if err := clip.host.prepareWorkspace(); err != nil {
 		return ui.RegionReport{}, err
 	}
-	p := &regionPlan{vars: numbersOf(clip.source, clip.host.workspace), units: map[int32]int{}, used: map[uint32]bool{}, spells: map[uint16]bool{}}
+	p := newTriggerPlan(clip)
+	p.units, p.spells = map[int32]int{}, map[uint16]bool{}
 	if clip.patch == nil {
 		return ui.RegionReport{}, wordErr("editor.err.pastenone")
 	}
-	p.source = clip.host.references(clip.host.workspace).forChange()
 	p.refs = map[copyReference]uint32{}
 	p.Players = []map[string]int64{}
-	p.Groups, p.Variables = []map[string]int64{}, []map[string]int64{}
+	p.Groups = []map[string]int64{}
 	p.Counts = map[string]int{}
 	p.Refused, p.Imports, p.Missing = []string{}, []string{}, []string{}
 	groups, err := s.pasteGroups(clip, false)
@@ -148,14 +149,31 @@ func (s *mapInspectionEdits) PlanRegion(c ui.InspectionClip, triggers []ui.ClipT
 			delete(groups, r.group)
 		}
 	}
-	p.renumber(s.numbers())
 	p.planSpeakers(clip, s)
 	for _, list := range []*[]string{&p.Imports, &p.Missing, &p.Refused} {
 		slices.Sort(*list)
 		*list = slices.Compact(*list)
 	}
-	clip.region = p
+	clip.region, clip.triggerPlan = p, p
 	return p.RegionReport, nil
+}
+
+func newTriggerPlan(clip *selectionClip) *regionPlan {
+	p := &regionPlan{source: clip.host.references(clip.host.workspace).forChange(),
+		vars: numbersOf(clip.source, clip.host.workspace), used: map[uint32]bool{}}
+	p.Variables = []map[string]int64{}
+	return p
+}
+
+func (p *regionPlan) planTriggerNumbers(clip *selectionClip, to *mapInspectionEdits, plan []ui.ClipTrigger) error {
+	if err := p.triggerReferences(clip, to, plan); err != nil {
+		return err
+	}
+	p.renumber(to.numbers())
+	if p.refs == nil && len(p.Refused) != 0 {
+		p.Refused = []string{to.inspector.inLanguage(variablesFull(to.model.Profile(), len(p.Refused), 0)).Error()}
+	}
+	return nil
 }
 
 func (p *regionPlan) renumber(here *variableNumbers) {
