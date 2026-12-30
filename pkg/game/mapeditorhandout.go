@@ -252,11 +252,11 @@ var handoutOffers = &recordKind[townOffer]{words: "editor.handout.", gone: func(
 		}, handoutQuestRows())}
 
 // handoutQuestRows are the quest values the hand-out takes; a topic row shows
-// its mission's key and how often it plays, which no other line of it says.
+// its mission's key, its lifetime and how often it plays.
 func handoutQuestRows() []fieldRow[townOffer] {
 	rows := offerQuestRows()
 	for i := range rows {
-		shows := rows[i].key == "missionkey" || rows[i].key == "once"
+		shows := slices.Contains([]string{"missionkey", "lasts", "once"}, rows[i].key)
 		showFor(func(o *townOffer) bool { return shows && o.table.Topics }, rows[i:i+1]...)
 	}
 	return rows
@@ -302,12 +302,12 @@ func setOfferMission(at *offerAt) error {
 	return offerNumber("mission", func(o *townOffer, n int) { o.Topic, o.Kind, o.MissionKey = n, town.MissionKind(n), "" })(at)
 }
 
-// offerOrderRows are a tavern talk row's place among its NPC record's rows of
-// the chapter and the field that adds the next, as add does.
+// offerOrderRows are a talk row's place among its NPC record's rows of the
+// stage and a tavern's field that adds the next, as add does.
 func offerOrderRows(add func(at *offerAt) error) []fieldRow[townOffer] {
 	ordered := func(o *townOffer) bool { return o.Place == "" && o.table.Ordered }
 	return []fieldRow[townOffer]{
-		{key: "order", word: "editor.handout.order", when: ordered, show: func(at *offerAt) shown { return at.number(int64(at.r.Order)) }, set: func(at *offerAt) error {
+		{key: "order", word: "editor.handout.order", when: offerIsTalk, show: func(at *offerAt) shown { return at.number(int64(at.r.Order)) }, set: func(at *offerAt) error {
 			n, err := at.s.number("order", at.value)
 			if err == nil && (n < -town.MaxOfferOrder || n > town.MaxOfferOrder) {
 				_, err = at.s.number("order", "")
@@ -933,7 +933,7 @@ func offerQuestRows() []fieldRow[townOffer] {
 			at.r.Speaker = n
 			return nil
 		}},
-		{key: "lasts", word: "editor.towns.offer.lasts", when: offerIsQuest, show: func(at *offerAt) shown {
+		{key: "lasts", word: "editor.towns.offer.lasts", when: offerIsTalk, show: func(at *offerAt) shown {
 			lasts, _ := mod.OfferValue(at.r.k.Table, "lasts", at.r.OfferRow)
 			return at.typed(lasts)
 		}, set: func(at *offerAt) error {
@@ -1067,11 +1067,15 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 				if field = "kind"; next.MissionKey != "" {
 					field = "mission"
 				}
-			case "global", "globalcmp", "globalvalue", town.FormClass, town.FormSex:
+			case "global", "globalcmp", "globalvalue", town.FormClass, town.FormSex, "order", "lasts":
 				stated := next.Global().Set()
 				field = "global"
-				if op == town.FormClass || op == town.FormSex {
+				switch op {
+				case town.FormClass, town.FormSex:
 					field, stated = op, len(next.Stated(op)) > 0
+				case "order", "lasts":
+					field = op
+					_, stated = mod.OfferValue(table, op, next)
 				}
 				if rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }); !stated {
 					if len(rec.Fields) == 0 && i >= 0 {

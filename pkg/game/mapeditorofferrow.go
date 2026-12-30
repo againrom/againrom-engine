@@ -23,10 +23,9 @@ type offerTableRow struct {
 	ID func(k *town.OfferKey) []*int
 	// Name is the page name of an offer's fields.
 	Name func(k town.OfferKey) string
-	// Ordered rows hold a place among their record's rows: the order and
-	// more fields.
+	// Ordered rows hold their order in the key and have the more field.
 	Ordered bool
-	// Quest rows carry the tavern quest values (payment, lasts) and may leave
+	// Quest rows carry the tavern quest's payment and may leave
 	// their town to the game's default.
 	Quest bool
 	// Topics rows are keyed by character and topic, state the stages they

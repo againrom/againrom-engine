@@ -15,10 +15,12 @@ import (
 // R2-ENGINE-221). Kinds 0 and 3 are talks, 1 and 2 hires. A squad hire
 // also carries its size, capacity and price and whether the purse affords it.
 type innOffer struct {
-	live                   *town.OfferRow
-	kind, topic, npc       int
-	place                  string
-	high                   bool
+	live             *town.OfferRow
+	kind, topic, npc int
+	place            string
+	high             bool
+	// turn marks a talk whose NPC record's rows take turns (seatOnce).
+	turn                   bool
 	count, capacity, price int
 	affordable             bool
 }
@@ -35,6 +37,7 @@ func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 // is won; nil admits every row whatever is won, which is the census of a
 // stage's rows. globals reads a row's global condition; nil admits it, as
 // won does. heard answers whether a once row has played; nil admits every one.
+// handed answers whether an inn's mission is won or was taken before the visit.
 type innState struct {
 	town    int
 	every   bool
@@ -42,6 +45,7 @@ type innState struct {
 	won     func(mission int) bool
 	globals *globalReader
 	heard   func(r town.OfferRow) bool
+	handed  func(mission int) bool
 	// A census and the entry list defer companion and global checks.
 	deferLive bool
 
@@ -149,7 +153,20 @@ func (s innState) standsHere(r town.OfferRow) bool {
 }
 
 func (s innState) admits(r town.OfferRow) bool {
-	return s.standsHere(r) && !s.spent(r) && s.passesGates(r)
+	return s.standsHere(r) && !s.spent(r) && s.passesGates(r) &&
+		(s.handed == nil || r.Kind != town.OfferMission || r.Lasts == 0 || !s.handed(r.Topic))
+}
+
+// turns are the NPC records whose talk rows take turns where s stands: one
+// of those rows states an order.
+func (s innState) turns(rows []town.OfferRow) map[int]bool {
+	out := map[int]bool{}
+	for _, r := range rows {
+		if r.Place == "" && r.Order != 0 && s.standsHere(r) {
+			out[r.NPC] = true
+		}
+	}
+	return out
 }
 
 func (s innState) passesGates(r town.OfferRow) bool {
@@ -179,10 +196,14 @@ func (s innState) passesGates(r town.OfferRow) bool {
 // hire. It changes no state.
 func innOffers(rows []town.OfferRow, s innState) []innOffer {
 	var out []innOffer
+	turns := s.turns(rows)
 	for i, r := range rows {
 		if s.admits(r) {
 			o := innOffer{kind: r.Kind, topic: r.Topic, npc: r.NPC, place: r.Place}
 			o.bindConditions(&rows[i])
+			if r.Place == "" && turns[r.NPC] {
+				o.turn, o.live = true, &rows[i]
+			}
 			out = append(out, o)
 		}
 	}

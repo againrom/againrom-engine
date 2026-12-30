@@ -872,60 +872,68 @@ func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 	if b != TownTavern || len(out) == 0 {
 		return out
 	}
-	return t.seatOnce(out, heard)
-}
-
-// seatOnce keeps one offer of each NPC record holding ordered tavern rows
-// in the chapter: the lowest order whose mission is not won, taken or
-// heard, else the last heard, whose talk stands until the visit ends; a
-// record whose rows are all done leaves (DIV-6355).
-func (t *Town) seatOnce(offers []TownOffer, heard []int) []TownOffer {
+	// The scenario's pairs state no order.
 	n := t.ChapterData().Mission
-	// A record holds several rows when one of its rows of the chapter
-	// states an order; the scenario's pairs state none.
-	ordered := map[int]bool{}
 	rows, _ := t.camp.Towns.tavernRows()
-	at := stageCensus(n)
-	for _, r := range rows {
-		if r.Place == "" && r.Order != 0 && at.admits(r) {
-			ordered[r.NPC] = true
-		}
-	}
-	if len(ordered) == 0 {
-		return offers
-	}
-	order := func(o TownOffer) int {
-		r, _ := t.chapterRow(n, TownTavern, o.NPC, o.Mission)
-		return r.Order
+	turns := stageCensus(n).turns(rows)
+	if len(turns) == 0 {
+		return out
 	}
 	available := t.Available()
-	open := func(o TownOffer) bool {
-		return o.Mission <= 0 || !t.Done(o.Mission) && !slices.Contains(available, o.Mission) && !slices.Contains(heard, o.Mission)
+	return seatOnce(out, heard, func(mission int) bool { return t.Done(mission) || slices.Contains(available, mission) },
+		func(o TownOffer) (seatTurn, bool) {
+			if !turns[o.NPC] {
+				return seatTurn{}, false
+			}
+			row, _ := t.chapterRow(n, TownTavern, o.NPC, o.Mission)
+			return seatTurn{npc: o.NPC, order: row.Order, mission: o.Mission}, true
+		})
+}
+
+// seatTurn is an offer of an NPC record whose rows take turns: its order and
+// the mission it gives, 0 for a talk with nothing to give.
+type seatTurn struct{ npc, order, mission int }
+
+// seatOnce keeps one offer of each NPC record whose rows take turns, in the
+// first game's tavern and the second's inn: the lowest order whose mission is
+// neither handed out nor heard in the visit, else the one heard last, whose
+// talk stands until the visit ends; a record whose rows are all done leaves
+// (DIV-6355). turnOf answers false for any other offer, which stays.
+func seatOnce[O any](offers []O, heard []int, handed func(mission int) bool, turnOf func(O) (seatTurn, bool)) []O {
+	type seat struct {
+		seatTurn
+		at, heard int
+		open      bool
 	}
-	pick := map[int]TownOffer{}
-	for _, o := range offers {
-		if !ordered[o.NPC] {
+	picks := map[int]seat{}
+	for i, o := range offers {
+		turn, takes := turnOf(o)
+		if !takes {
 			continue
 		}
-		p, held := pick[o.NPC]
-		switch {
-		case !held:
-			pick[o.NPC] = o
-		case open(o):
-			if !open(p) || order(o) < order(p) {
-				pick[o.NPC] = o
-			}
-		case !open(p) && slices.Contains(heard, o.Mission) && (!slices.Contains(heard, p.Mission) || order(o) > order(p)):
-			pick[o.NPC] = o
+		next := seat{seatTurn: turn, at: i, heard: -1, open: true}
+		if turn.mission > 0 {
+			next.heard = slices.Index(heard, turn.mission)
+			next.open = next.heard < 0 && !handed(turn.mission)
+		}
+		pick, held := picks[turn.npc]
+		if !held || next.open && (!pick.open || next.order < pick.order) || !next.open && !pick.open && next.heard > pick.heard {
+			picks[turn.npc] = next
 		}
 	}
-	return slices.DeleteFunc(offers, func(o TownOffer) bool {
-		if !ordered[o.NPC] {
-			return false
+	if len(picks) == 0 {
+		return offers
+	}
+	out := make([]O, 0, len(offers))
+	for i, o := range offers {
+		if turn, takes := turnOf(o); takes {
+			if pick := picks[turn.npc]; pick.at != i || !pick.open && pick.heard < 0 {
+				continue
+			}
 		}
-		p := pick[o.NPC]
-		return p.Index != o.Index || !open(p) && !slices.Contains(heard, p.Mission)
-	})
+		out = append(out, o)
+	}
+	return out
 }
 
 // chapterOffers is the live chapter's un-taken rows for one building, every

@@ -419,7 +419,7 @@ var offerTalk = offerKey{name: "talk",
 	write: func(r town.OfferRow) string { return quoteText(r.Talk.Name) },
 	has:   func(r town.OfferRow) bool { return r.Talk.Name != "" }}
 
-// offerLasts is a tavern row's lifetime in main missions; 0 lasts until
+// offerLasts is a talk row's lifetime in main missions; 0 lasts until
 // the row's mission is won.
 var offerLasts = offerKey{name: "lasts",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
@@ -712,14 +712,14 @@ func offerMission(key bool, min int64) offerKey {
 		write: func(r town.OfferRow) string { return strconv.Itoa(r.Topic) }}
 }
 
-// offerOrder is a tavern row's place among its NPC record's rows of one
-// chapter, part of its key; absent, 0, the order of the scenario's rows; a
-// negative order stands before them (DIV-6355).
-var offerOrder = func() offerKey {
-	k := offerInt("order", true, -town.MaxOfferOrder, func(r *town.OfferRow) *int { return &r.Order })
-	k.optional, k.has = true, func(r town.OfferRow) bool { return r.Order != 0 }
+// offerOrder is a talk row's place among its NPC record's rows of one
+// stage, key part of a tavern row's key; absent, 0, the order of the game's
+// rows; a negative order stands before them (DIV-6355).
+func offerOrder(key bool) offerKey {
+	k := offerInt("order", key, -town.MaxOfferOrder, func(r *town.OfferRow) *int { return &r.Order })
+	k.optional, k.has = key, func(r town.OfferRow) bool { return r.Order != 0 }
 	return k
-}()
+}
 
 var innStages = func() offerKey {
 	k := offerList("stages", 1, func(r *town.OfferRow) *[]int { return &r.Stages })
@@ -793,7 +793,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerChapter,
 		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
-		offerOrder,
+		offerOrder(true),
 		offerNamedMission(0),
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
 	town.ShopTable:   append(slices.Clone(buildingOffers), offerThings),
@@ -803,6 +803,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerInnMission,
 		offerInt("npc", true, 1, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerInnKind,
+		offerOrder(false),
 		offerInt("town", false, 0, func(r *town.OfferRow) *int { return &r.Town }),
 		innStages,
 		offerFloor("stages"),
@@ -813,7 +814,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("one", 0, func(r *town.OfferRow) *[]int { return &r.One }),
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
-	), offerTalk, offerOnce, offerSpeaker),
+	), offerTalk, offerLasts, offerOnce, offerSpeaker),
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of
@@ -1318,7 +1319,7 @@ func OfferRecordOf(table town.OfferTable, row town.OfferRow, off bool) OfferReco
 	r := OfferRecord{Table: table, Row: row, Off: off}
 	if off {
 		r.Row = town.ChapterOffer(row.Town, row.Chapter(), row.NPC, row.Topic)
-		r.Row.Place, r.Row.Order = row.Place, row.Order
+		r.Row.Place, r.Row.Order = row.Place, table.Key(row).Order
 		r.Fields = []PatchField{{Name: OffField}}
 		return r
 	}

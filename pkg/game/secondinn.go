@@ -24,14 +24,29 @@ func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
 	at := innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
 		globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero, campaign: c.campaign}}
+	at.handed = func(n int) bool { return c.handedOut(n) && !slices.Contains(c.innTaken, n) }
 	if c.campaign != nil && c.campaign.Town != nil {
 		at.heard = c.campaign.Town.heardIn(town.InnTable)
 	}
 	return at
 }
 
-// offerRows are the inn rows the campaign admits: the rows of the book its
-// town screen composes, the shipped catalog's before a screen binds one.
+// handedOut reports that mission n is on the map or won.
+func (c *secondCampaign) handedOut(n int) bool {
+	return c.has(secondMission(n)) || secondMissionWon(&c.bank, n)
+}
+
+// bindRows takes the inn rows of layered book b; the shipped book's are the
+// default.
+func (c *secondCampaign) bindRows(b *townBook) {
+	c.offers = nil
+	if b != nil && b.catalog != secondBook().catalog {
+		c.offers = b.offerRows()
+	}
+}
+
+// offerRows are the inn rows the campaign admits: the rows of the book bound
+// last, the shipped catalog's before one is.
 func (c *secondCampaign) offerRows() []town.OfferRow {
 	if c.offers != nil {
 		return c.offers
@@ -68,6 +83,7 @@ func (c *secondCampaign) talkTo(o innOffer) {
 	if !c.has(mission) {
 		c.available = append(c.available, mission)
 	}
+	c.innTaken = append(c.innTaken, o.topic)
 	if o.topic == 10 {
 		sim.SetScenario(&c.bank, 769, 1)
 	}
@@ -103,6 +119,7 @@ func (c *secondCampaign) hires() []innOffer {
 // enterInn starts a visit of the inn page: the page's options and its copy of
 // the high bits are the campaign's again.
 func (c *secondCampaign) enterInn() {
+	c.innTaken = nil
 	s := c.offerState()
 	s.hire, s.deferLive = &bankHires, true
 	c.innBits, c.innPage = nil, append([]innOffer{}, innOffers(c.offerRows(), s)...)
@@ -115,15 +132,26 @@ func (c *secondCampaign) staleInnSeats(now []innOffer) bool {
 		(slices.ContainsFunc(c.innShown, innOffer.checksLiveConditions) || slices.ContainsFunc(now, innOffer.checksLiveConditions))
 }
 
+// pageOptions are the options the open page shows now: those of its entry whose
+// live conditions hold, one for each NPC record whose rows take turns.
 func (c *secondCampaign) pageOptions() []innOffer {
-	if c.innPage == nil {
-		return c.innOptions()
-	}
-	if slices.ContainsFunc(c.innPage, innOffer.checksLiveConditions) {
+	page := c.innPage
+	if page == nil {
+		page = c.innOptions()
+	} else if slices.ContainsFunc(page, innOffer.checksLiveConditions) {
 		s := c.offerState()
-		return slices.DeleteFunc(slices.Clone(c.innPage), func(o innOffer) bool { return !o.offeredTo(s) })
+		page = slices.DeleteFunc(slices.Clone(page), func(o innOffer) bool { return !o.offeredTo(s) })
 	}
-	return c.innPage
+	return seatOnce(page, c.innTaken, c.handedOut, func(o innOffer) (seatTurn, bool) {
+		if !o.turn {
+			return seatTurn{}, false
+		}
+		turn := seatTurn{npc: o.npc, order: o.live.Order}
+		if o.kind == town.OfferMission {
+			turn.mission = o.topic
+		}
+		return turn, true
+	})
 }
 
 // innWord is the copied option an inn action on low ID npc takes: the first

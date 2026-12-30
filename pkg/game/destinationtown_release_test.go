@@ -321,6 +321,98 @@ ru = "Охраняйте пристань."
 	}
 }
 
+// Two jobs of one NPC record come in turn, the second in the visit that takes
+// the first; the first lasts one main mission and leaves the map when mission
+// 30 is won, in a mission a cold load opened, and the second stays.
+func TestReleaseSecondInnJobsTakeTurnsAndTheFirstLeavesTheMap(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "pier", `[[inn]]
+topic = 31
+npc = 2108
+off = true
+
+[[inn]]
+mission = "pier"
+npc = 2108
+town = 2
+stages = [30, 40]
+order = 2
+talk = "pier"
+
+[[inn]]
+mission = "jetty"
+npc = 2108
+town = 2
+stages = [30]
+order = 1
+lasts = 1
+talk = "jetty"
+`)
+	dir := filepath.Join(root, "pier")
+	rows := ""
+	for name, n := range map[string]int{"jetty": 33, "pier": 35} {
+		writeFileAll(t, filepath.Join(dir, "maps", name+".alm"), secondMissionMap(128, 128))
+		writeFileAll(t, filepath.Join(dir, "dialogs", name+".toml"), fmt.Appendf(nil, "[[node]]\nid = 1\nen = %q\nru = %q\n", "Guard the "+name+".", "Guard the "+name+"."))
+		rows += fmt.Sprintf("[[mission]]\nkind = \"campaign\"\nkey = %q\nnumber = %d\nmap = \"maps/%s.alm\"\nmap-point = { point = [%d, 300], rect = [%d, 290, 20, 20] }\n", name, n, name, n*10, n*10-10)
+	}
+	writeFileAll(t, filepath.Join(dir, "data", "missions.toml"), []byte(rows))
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, dir, f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := secondGameFront(t)
+	prepare(f)
+	_, app, screen, _ := secondTownTwoOf(t, f)
+	speaks := func(s *townScreen, want ...int) {
+		t.Helper()
+		if got := secondTopics(s, 2108); !slices.Equal(got, want) {
+			t.Fatalf("npc 2108 speaks of %v, want %v", got, want)
+		}
+	}
+	secondLaterChoose(t, app, "TAVERN")
+	screen.TownSquareActive(true)
+	speaks(screen, 33)
+	if body := secondTopicTalk(t, app, screen, 2108, 33); !strings.Contains(body, "Guard the jetty.") {
+		t.Fatalf("the first job says %q", body)
+	}
+	speaks(screen, 35)
+	if err := app.HeadlessKey("escape"); err != nil || !screen.AtTownSquare() {
+		t.Fatal("the page did not close", err)
+	}
+	out := t.TempDir()
+	secondTownNamedSave(t, f, app, out, "Jobs")
+
+	cold, loaded := secondTownCold(t, out, secondSaveFile(t, out, "Jobs"), prepare)
+	again := cold.TownScreen().(*townScreen)
+	loaded.SetTown(again)
+	again.TownSquareActive(true)
+	secondLaterChoose(t, loaded, "TAVERN")
+	again.TownSquareActive(true)
+	speaks(again, 35)
+	if body := secondTopicTalk(t, loaded, again, 2108, 35); !strings.Contains(body, "Guard the pier.") {
+		t.Fatalf("the second job says %q", body)
+	}
+	c := cold.Town.second
+	if !c.has(secondMission(33)) || !c.has(secondMission(35)) {
+		t.Fatalf("the map holds %v", c.available)
+	}
+	if !c.has(secondMission(30)) {
+		c.available = append(c.available, secondMission(30))
+	}
+	// A mission a load opened has no town screen behind it.
+	c.current, c.offers = secondMission(30), nil
+	w := secondGameScriptWorld(t, nil, nil)
+	w.SetROM2ScenarioState(c.bank)
+	if line := bankComplete(cold, winInput{n: 30, w: w}, &winState{}); line != "" || c.bank[768] != 40 {
+		t.Fatalf("the win: %s, stage %d", line, c.bank[768])
+	}
+	if c.has(secondMission(33)) || !c.has(secondMission(35)) || cold.Offered == 33 {
+		t.Fatalf("after mission 30 the map holds %v and offers %d", c.available, cold.Offered)
+	}
+}
+
 // In the inn of town 2 one record speaks of two topics and one of them plays
 // once: heard, it is gone from the open page, from the next visit and from a
 // cold load, and the other stays. A mission the mod's row names by its key is

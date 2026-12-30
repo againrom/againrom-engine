@@ -29,13 +29,24 @@ func newCampaignRecords(c Campaign, main int) campaignRecords {
 // original: it leaves the list at the second main mission after its own.
 const originalSideLife = 2
 
+// jobRows are the rows that hand mission out: a taken job of either game reads
+// its lifetime from them.
+func jobRows(rows []town.OfferRow, mission int) []town.OfferRow {
+	var out []town.OfferRow
+	for _, r := range rows {
+		if r.Kind == town.OfferMission && r.Topic == mission {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // sideLife is the main missions a side record of mission lives: the lasts
-// of the tavern row that hands it out, else the original's; 0 lives until
-// the mission is won.
+// of a tavern row that hands it out, else the original's; 0 lives until won.
 func (c Campaign) sideLife(mission int) int {
 	rows, _ := c.Towns.tavernRows()
-	for _, r := range rows {
-		if r.Kind == town.OfferMission && r.Topic == mission && r.Lasts != 0 {
+	for _, r := range jobRows(rows, mission) {
+		if r.Lasts != 0 {
 			return max(r.Lasts, 0)
 		}
 	}

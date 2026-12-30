@@ -243,6 +243,7 @@ func (w *missionWalk) bank(c Campaign, k herokind.Kind, named map[int]bool) {
 			continue
 		}
 		b := secondCampaignAt(n, c.missionBefore(n, w.rows))
+		b.bindRows(c.Towns)
 		link, exits := c.modExits(n, w.rows, k)
 		b.depart(b.bank, exits, nil)
 		r := missionResult{number: n, next: b.destination(link), ending: b.ended()}

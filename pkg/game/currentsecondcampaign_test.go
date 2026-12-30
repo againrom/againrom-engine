@@ -87,6 +87,10 @@ func TestCurrentSecondTownRoomAndAvailabilityBounds(t *testing.T) {
 			c.room = room
 			if unlocked {
 				c.talkTo(innOffer{kind: 3, topic: 10, npc: 517})
+				// The visit's note of jobs taken is not saved. talkTo keeps it with
+				// no page open too: a town without a description loads into its inn
+				// with none.
+				c.innTaken = nil
 			}
 			a := captureSecondCampaign(c)
 			raw, err := json.Marshal(a)

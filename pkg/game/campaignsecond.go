@@ -140,13 +140,8 @@ func (c destinationTownCampaign) bank() *secondCampaign {
 		if tw.bankOffers != nil {
 			s = tw.bankOffers
 		}
-		// The campaign binds the rows of a layered book; the shipped
-		// book's are its default.
-		s.offers = nil
 		b := c.book()
-		if b != nil && b.catalog != secondBook().catalog {
-			s.offers = b.offerRows()
-		}
+		s.bindRows(b)
 		s.globals = *b.globalsOver(tw.globals)
 		s.campaign = c.t.sess
 	}
@@ -190,7 +185,7 @@ func (c destinationTownCampaign) setRoom(name string) {
 		if r, ok := secondTownRooms[name]; ok {
 			s.room = r
 			// The page copies its options at each entry (R2-ENGINE-5838).
-			s.innBits, s.innPage, s.innShown = nil, nil, nil
+			s.innBits, s.innPage, s.innShown, s.innTaken = nil, nil, nil, nil
 			if c.t.sess != nil && (r == secondTownShop || r == secondTownInn) {
 				c.t.sess.Town.closeSpellBook()
 			}

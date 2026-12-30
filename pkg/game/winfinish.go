@@ -325,6 +325,8 @@ func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 	town := f.Town
 	link, exits := f.modExits(in.n)
 	s.link = link
+	// A mission a LOAD opened has shown no town, so its rows bind here.
+	town.second.bindRows(f.Campaign.Value().Towns)
 	// The output reads the bank before the case stores (R2-ENGINE-148).
 	output := town.second.complete(in.w, in.party, in.ids, exits...)
 	f.CampaignSession.leftLocation(f.townInstall(), true)

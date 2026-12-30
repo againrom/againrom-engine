@@ -4182,8 +4182,8 @@ In the second game, use these forms instead.
 
 - To change a town, keep its ID and edit its map text, point, picture or
   rooms. Only the first game can add or remove a town.
-- Use `[[inn]]` in place of `[[tavern]]`, with `mission` and `once` as there.
-  Leave out `order` and `lasts`.
+- Use `[[inn]]` in place of `[[tavern]]`, with `mission`, `once`, `order` and
+  `lasts` as there; `stages` stands for `chapter` (see "Inn rows").
   Only the first game takes shop and school jobs or `[[join]]`.
 - `passage`, `road-from` and `briefing-screen` do nothing on any mission, and the check
   warns of each row that asks for a road, text screen or scroll. Write the map card in `briefing`.
@@ -4352,7 +4352,8 @@ such a place. The rows hold with these differences:
   `briefmap.txt` in the row's `texts` folder serve while the row has no key.
 - An `[[inn]]` row hands out the added campaign mission it names:
   `mission = "<key>"`, the key of the mission row, or its number. Give the row
-  a `talk` dialogue or supply its town text section.
+  a `talk` dialogue or supply its town text section. A taken mission stays on
+  the map until it is won, or for the row's `lasts`.
 - A mod dialogue quotes the mission's `Payment`. The first win pays it
   once, including after loading a town save. A repeat win pays nothing.
 - A win that ends the campaign opens no mission.
@@ -6176,8 +6177,8 @@ install), each in the part form of the install's talk texts
 ### Tavern quests
 
 A tavern row hands out a mission of its mod as a quest (`DIV-6058`, first
-game; an `[[inn]]` row of the second game takes the same `mission`, `talk`
-and `when`, see "Inn rows"):
+game; an `[[inn]]` row of the second game takes the same `mission`, `talk`,
+`when` and `lasts`, see "Inn rows"):
 
 - `mission = "<key>"` names the mission row of the same mod with that
   `key`; the row gives that row's `number`. A key no mission row of the mod
@@ -6203,9 +6204,10 @@ and `when`, see "Inn rows"):
   talk stands in N main missions and is not offered while its quest is on
   the available list; a taken mission not yet won stays on that list as
   long. Absent, the talk stands in its chapter and a taken mission stays two
-  main missions, as an original side mission does; `lasts = 0` stands until
-  its mission is won. When the check compares two rows of one NPC record, a
-  row with `lasts` counts as standing from its chapter on.
+  main missions, as an original side mission does (in the second game it
+  stays until won); `lasts = 0` stands until its mission is won. When the
+  check compares two rows of one NPC record, a row with `lasts` counts as
+  standing from its chapter on.
 - `speaker = N` names a speaker record of a loaded mod, 20000 to 99999
   (see "Speakers"), that speaks for the row's `npc` (`DIV-6108`): the
   talk's pages that name no speaker show its face, the row's talk cell
@@ -6472,7 +6474,9 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `npc` | part of the key; the NPC record that speaks, from 1 |
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
 | `town` | the town whose inn shows the row; 0 or absent shows it in every town |
-| `stages` | the stages the row shows at, each from 1. Omit for every stage. A job gets a warning if none allows a visit to that inn |
+| `stages` | the stages the row shows at, each from 1. Omit for every stage. The stage is the number of the next main mission, 30, 40 and so on. A job gets a warning if none allows a visit to that inn |
+| `order` | -64 to 64; absent, 0, as every row of the game. Once a row of an `npc` in an inn states an order, the talks of that `npc` there take turns (see below) |
+| `lasts` | the row's lifetime in main missions from the one number in its `stages`; `0` until its mission is won (see below) |
 | `from` | first stage at which the row shows, inclusive. Replaces `stages`. A mission talk with this floor closes after its own win |
 | `when` | conditions including `{ companion = "npc22", in = "party" }` or `in = "met"`. See Campaign companions in the second game |
 | `won` | missions that must all be won before the row shows, also after a town save and load |
@@ -6486,7 +6490,48 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `speaker` | a mod's speaker record, 20000 to 99999, whose face stands for the row's `npc`: on the pages of `talk` that name no speaker, or on that record's own pages of the town text. The figure at the inn's seat stays the NPC record's, and a speaker with a `figure` of its own brings a warning |
 | `off` | `true` switches the row off and stands alone in its table |
 
-In the editor, the Towns page edits inn rows (character, town, stage, conditions, mission key, talk dialogue, speaker, how often the talk plays) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
+An `npc` whose talks take turns has one seat (`DIV-6355`). It offers the row of
+the lowest `order` whose mission is neither won nor on the map, or whose talk
+gives nothing and still holds. Take the job, and the next one shows in the same
+visit. When none is left, the last job taken stays until the player leaves the
+inn, and then the seat goes. A talk without `once` never ends, so put it last.
+The game's own rows are order 0: a job that should come before a plain talk of
+the game takes a negative order.
+An `npc` without an `order` keeps a seat for each row. Hires do not take turns.
+Two rows of one `npc` with the same `order` other than 0, a common town and a
+common stage are refused at launch.
+
+`lasts = N` offers the job from its stage through N main missions (`DIV-6058`).
+A taken job is not offered again, and it leaves the map when the N-th main
+mission is won. A job that two rows give stays while either row stands. Without
+`lasts` the offer goes with its stage and a taken job stays. `lasts` needs one
+number in `stages`. Any value but 0 is refused on a mission whose number ends
+in 0: its win moves the campaign, and without it the player could never go on.
+For the check of equal orders, a row with `lasts` counts as standing from its
+stage on.
+
+```toml
+# NPC record 2108 gives his own job 31 first, then these two in turn. The
+# first of them is lost once mission 30 is won.
+[[inn]]
+mission = "jetty"
+npc     = 2108
+town    = 2
+stages  = [30]
+order   = 1
+lasts   = 1
+talk    = "jetty"
+
+[[inn]]
+mission = "pier"
+npc     = 2108
+town    = 2
+stages  = [30]
+order   = 2
+talk    = "pier"
+```
+
+In the editor, the Towns page edits inn rows (character, town, stage, conditions, order, lifetime, mission key, talk dialogue, speaker, how often the talk plays) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
 Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
 A list a table sets replaces the row's list. Without `talk` the row uses

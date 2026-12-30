@@ -276,7 +276,6 @@ func TestAnInnRowNamesItsMissionByKeyAndPlaysOnce(t *testing.T) {
 		{"mission = \"jetty\"\nnpc = 4321\ntalk = \"song\"\nonce = true\n", "once is stated on a row that gives mission 33"},
 		{"topic = 140\nnpc = 4321\nonce = true\n", "once is stated on a row without a talk"},
 		{"topic = 140\nnpc = 4321\nonce = 1\n", "data/towns.toml:4: once must be true or false"},
-		{"topic = 140\nnpc = 4321\nlasts = 1\n", `unknown key "lasts"`},
 	} {
 		if _, err := read("[[inn]]\n" + bad.src); err == nil || !strings.Contains(err.Error(), bad.want) {
 			t.Errorf("%q: %v, want %q", bad.src, err, bad.want)
@@ -331,8 +330,8 @@ map-point = { point = [300, 300], rect = [290, 290, 20, 20] }
 				}
 			}
 			for _, key := range []string{"lasts", "order"} {
-				if _, ok := held[key]; ok {
-					t.Fatalf("the hand-out of topic %d shows %s", topic, key)
+				if _, ok := held[key]; !ok {
+					t.Fatalf("the hand-out of topic %d does not show %s", topic, key)
 				}
 			}
 		}
@@ -362,6 +361,183 @@ map-point = { point = [300, 300], rect = [290, 290, 20, 20] }
 		t.Fatalf("the saved towns file:\n%s", got)
 	}
 	shows(innEditor(t, dir), 35)
+}
+
+// Jobs of one NPC record take turns by their order: over a talk heard, a job
+// taken or won and a condition that fails; `lasts` ends an offer and takes its
+// job off the map at the departure that moves the stage. The editor shows and
+// writes both keys, and what a row may not state is refused.
+func TestInnJobsTakeTurnsAndLastATerm(t *testing.T) {
+	layer := func(src string) (*townBook, error) {
+		_, rows, err := mod.ParseTowns("inn", mod.TownsFile, []byte(src))
+		if err != nil {
+			return nil, err
+		}
+		book, _, err := layerTownBook(townBooks["rom2"], mod.TownData{Offers: rows}, Campaign{}, nil, nil, modTownInstall{})
+		return book, err
+	}
+	const job = "[[inn]]\nkind = 3\nnpc = 4321\ntopic = "
+	for _, tc := range []struct{ src, want string }{
+		{job + "33\norder = 65\n", "order 65 is outside the range -64 to 64"},
+		{job + "33\norder = 1\nstages = [30, 40]\n" + job + "35\norder = 1\nfrom = 40\n", "order 1 is taken by the row topic 33 npc 4321"},
+		{job + "33\norder = 1\ntown = 2\n" + job + "35\norder = 1\n", "order 1 is taken by the row"},
+		{job + "33\norder = 1\ntown = 2\n" + job + "35\norder = 1\ntown = 3\n", ""},
+		{job + "33\norder = 1\nstages = [30, 40]\n" + job + "35\norder = 1\nstages = [50]\n", ""},
+		{job + "33\norder = 1\nstages = [30]\n" + job + "35\norder = 1\nafter = 30\n", ""},
+		{job + "33\nstages = [30]\n" + job + "35\nstages = [30]\n", ""},
+		{job + "33\nlasts = 1\n", "lasts is stated on a row that does not name one stage"},
+		{job + "33\nlasts = 1\nstages = [30, 40]\n", "lasts is stated on a row that does not name one stage"},
+		{job + "33\nlasts = 0\nfrom = 30\n", "lasts is stated on a row that does not name one stage"},
+		{"[[inn]]\ntopic = 30\nnpc = 22\nlasts = 2\n", "lasts 2 is stated on mission 30, whose win moves the campaign on"},
+		{"[[inn]]\ntopic = 30\nnpc = 22\nlasts = 0\n", ""},
+	} {
+		if _, err := layer(tc.src); tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%q: %v, want %q", tc.src, err, tc.want)
+		}
+	}
+
+	book, err := layer("[[inn]]\ntopic = 140\nnpc = 4321\ntalk = \"song\"\nonce = true\norder = -1\n" +
+		job + "39\nglobal = { id = 3, cmp = 0, value = 1 }\n" +
+		job + "33\norder = 1\nstages = [30]\nlasts = 1\n" +
+		job + "35\norder = 2\nwon = [36]\n" +
+		job + "37\norder = 3\nstages = [30, 40]\n" +
+		"[[inn]]\ntopic = 141\nnpc = 4322\nkind = 0\n[[inn]]\ntopic = 142\nnpc = 4322\nkind = 0\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := innAt(2, 30, nil)
+	c.campaign = &CampaignSession{Town: &Town{}}
+	c.bindRows(book)
+	topics := func(npc int) []int {
+		var out []int
+		for _, o := range c.pageOptions() {
+			if o.npc == npc && o.speaker() {
+				out = append(out, o.topic)
+			}
+		}
+		return out
+	}
+	seated := func(when string, want ...int) {
+		t.Helper()
+		if got := topics(4321); !slices.Equal(got, want) {
+			t.Fatalf("%s: npc 4321 speaks of %v, want %v", when, got, want)
+		}
+		if got := topics(4322); !slices.Equal(got, []int{141, 142}) {
+			t.Fatalf("%s: npc 4322 without an order speaks of %v", when, got)
+		}
+	}
+	take := func() {
+		t.Helper()
+		word, ok := c.innWord(4321)
+		if !ok {
+			t.Fatal("no seat to take a job from")
+		}
+		c.innShown = c.pageOptions()
+		c.talkTo(word)
+		if now := c.pageOptions(); !slices.Equal(now, c.innShown) && !c.staleInnSeats(now) {
+			t.Fatal("a click may still reach the seat that left")
+		}
+	}
+	c.enterInn()
+	seated("at entry", 140)
+	song := slices.IndexFunc(c.offers, func(r town.OfferRow) bool { return r.Topic == 140 })
+	c.campaign.Town.hearOnce(town.InnTable, c.offers[song])
+	seated("the talk is heard and the first job's condition fails", 33)
+	take()
+	seated("33 is taken and 35 waits for a win", 37)
+	c.globals = globalReader{store: offerFameStore("inn", 1), declared: fameGlobal("inn", 0)}
+	seated("the condition holds", 39)
+	take()
+	seated("39 is taken", 37)
+	take()
+	seated("every job is taken in this visit", 37)
+	c.enterInn()
+	seated("the next visit")
+	c.bank[896+36] = 1
+	c.enterInn()
+	seated("36 is won", 35)
+	c.bank[896+35] = 1
+	c.enterInn()
+	seated("35 is won")
+
+	c.available = append(c.available, secondMission(30), secondMission(31))
+	c.current = secondMission(30)
+	c.completeBank(c.bank)
+	if c.bank[768] != 40 || c.has(secondMission(33)) || !c.has(secondMission(31)) || !c.has(secondMission(37)) || !c.has(secondMission(39)) {
+		t.Fatalf("at stage %d the map holds %v", c.bank[768], c.available)
+	}
+	// The restore of the original's list brings no ended job back.
+	c.available = append(c.available, secondMission(33))
+	c.current, c.bank[775] = secondMission(39), 1
+	c.completeBank(c.bank)
+	if c.bank[768] != 40 || c.has(secondMission(33)) || !c.has(secondMission(31)) || !c.has(secondMission(37)) {
+		t.Fatalf("after the restore the map holds %v", c.available)
+	}
+
+	root := t.TempDir()
+	writeInnMod(t, root, "inn", `# Two talks.
+[[inn]]
+topic  = 140
+npc    = 4321
+stages = [30]
+talk   = "song"
+
+[[inn]]
+topic  = 141
+npc    = 4321
+stages = [30]
+talk   = "song"
+`)
+	dir := filepath.Join(root, "inn")
+	writeFileAll(t, filepath.Join(dir, "dialogs", "song.toml"), []byte("[[node]]\nid = 1\nen = \"La.\"\nru = \"La.\"\n"))
+	key := func(topic int) town.OfferKey {
+		return town.OfferKey{Table: town.InnTable, NPC: 4321, Topic: topic}
+	}
+	at := func(topic int) string { return townsOfferName(key(topic)) }
+	shows := func(s *mapInspectionEdits, topic int, order, lasts string) {
+		t.Helper()
+		if o, l := townsField(t, s, at(topic)+"order").TextValue, townsField(t, s, at(topic)+"lasts").TextValue; o != order || l != lasts {
+			t.Fatalf("the Towns page shows order %q and lasts %q of topic %d, want %q and %q", o, l, topic, order, lasts)
+		}
+		if _, err := s.SetWorkspaceField("handout", "select", rowPick(key(topic))); err != nil {
+			t.Fatal(err)
+		}
+		held := map[string]string{}
+		for _, f := range s.handoutFields() {
+			held[f.Key] = f.TextValue
+		}
+		if _, more := held["more"]; more || held["order"] != order || held["lasts"] != lasts {
+			t.Fatalf("the hand-out of topic %d shows %q, want order %q and lasts %q", topic, held, order, lasts)
+		}
+	}
+	saved := func(s *mapInspectionEdits) []mod.OfferRecord {
+		t.Helper()
+		if _, err := s.SaveIntoMod(); err != nil {
+			t.Fatal(err)
+		}
+		_, rows, err := mod.ParseTowns("inn", mod.TownsFile, []byte(tree(t, dir)[mod.TownsFile]))
+		if err != nil || len(rows) != 2 {
+			t.Fatal(rows, err)
+		}
+		return rows
+	}
+	s := innEditor(t, dir)
+	shows(s, 140, "0", "")
+	setTowns(t, s, at(140)+"order", "1")
+	pageRefused(t, s, ui.ModTownsScope, at(141)+"order", "1", "order 1 is taken by the row")
+	setTowns(t, s, at(141)+"order", "2")
+	setTowns(t, s, at(140)+"lasts", "1")
+	rows := saved(s)
+	if a, b := rows[0].Row, rows[1].Row; a.Order != 1 || a.Lasts != 1 || b.Order != 2 || b.Lasts != 0 {
+		t.Fatalf("saved %+v and %+v", a, b)
+	}
+	again := innEditor(t, dir)
+	shows(again, 140, "1", "1")
+	shows(again, 141, "2", "")
+	setTowns(t, again, at(140)+"lasts", "")
+	if rows := saved(again); rows[0].Row.Lasts != 0 || rows[0].Row.Order != 1 {
+		t.Fatalf("a cleared lifetime is saved as %+v", rows[0].Row)
+	}
 }
 
 func TestInnGraphDistinguishesTopics(t *testing.T) {

@@ -54,11 +54,13 @@ type secondCampaign struct {
 	// innPage freezes the bank options at entry (R2-ENGINE-5838).
 	// innShown holds the last visible options.
 	innPage, innShown []innOffer
+	// innTaken are the missions the visit's talks gave, in their order.
+	innTaken []int
 	// talking is the inn talk the open conversation shows, nil when none
 	// is open; its end runs endInnTalk.
 	talking *innOffer
-	// offers are the inn rows of the mods' layered book the town screen
-	// binds, nil for the shipped book's; they are not saved.
+	// offers are the inn rows of the mods' layered book (bindRows), nil for
+	// the shipped book's; they are not saved.
 	offers []town.OfferRow
 	// The screen binds the global and companion readers with the rows.
 	globals  globalReader
@@ -193,7 +195,7 @@ func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []in
 	n := c.current.id
 	output := -1
 	c.bank = bank
-	c.restoreAvailable()
+	restored := c.restoreAvailable()
 	secondDepartureReset(&c.bank)
 	departHires(&c.bank, fallen)
 	sim.SetScenario(&c.bank, int64(896+n), 1)
@@ -204,6 +206,13 @@ func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []in
 		}
 	}
 	c.available = remaining
+	stage := int(c.bank[768])
+	if n%mainMissionStride == 0 {
+		stage += mainMissionStride
+	}
+	if restored || stage != int(c.bank[768]) {
+		c.dropEndedJobs(stage)
+	}
 	add := func(l partyPlace) {
 		if !c.has(l) {
 			c.available = append(c.available, l)
@@ -229,12 +238,25 @@ func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []in
 	return output
 }
 
+// dropEndedJobs takes off the map each mission whose rows all state a lifetime
+// that is over at stage (DIV-6058). A job of a row without one stays
+// (R2-SESSION-174).
+func (c *secondCampaign) dropEndedJobs(stage int) {
+	c.available = slices.DeleteFunc(c.available, func(l partyPlace) bool {
+		if l.kind != placeMission {
+			return false
+		}
+		rows := jobRows(c.offerRows(), l.id)
+		return len(rows) > 0 && !slices.ContainsFunc(rows, func(r town.OfferRow) bool { return !r.Ended(stage, mainMissionStride) })
+	})
+}
+
 // restoreAvailable is the departure's bank 775 branch: it clears the slot and
 // replaces the list by the 43 records of R2-ENGINE-419, a mod's own missions
-// kept after them.
-func (c *secondCampaign) restoreAvailable() {
+// kept after them. It reports whether the slot was set.
+func (c *secondCampaign) restoreAvailable() bool {
 	if c.bank[775] == 0 {
-		return
+		return false
 	}
 	sim.SetScenario(&c.bank, 775, 0)
 	arm := 93
@@ -254,6 +276,7 @@ func (c *secondCampaign) restoreAvailable() {
 		}
 	}
 	c.available = append(c.available, own...)
+	return true
 }
 
 func (f *FrontEnd) startSecondCampaign() error {

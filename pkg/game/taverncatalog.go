@@ -367,6 +367,9 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 		return bad("chapter %d is not a main mission of the campaign", r.Chapter())
 	}
 	if r.Kind == town.OfferMission {
+		if table == town.InnTable && r.Lasts > 0 && r.Topic%mainMissionStride == 0 {
+			return bad("lasts %d is stated on mission %d, whose win moves the campaign on; without it the player could never go on. Write lasts = 0 or leave lasts out", r.Lasts, r.Topic)
+		}
 		if rules.mission != nil && !rules.mission(r.Topic) {
 			return bad("mission %d is not %s", r.Topic, rules.missions)
 		}

@@ -55,18 +55,17 @@ type OfferRow struct {
 	// and on the pages the install's text gives that record, and its figure
 	// in the tavern's talk cell. NPC still names the row.
 	Speaker int `json:"speaker,omitempty"`
-	// Order places a tavern talk row among the rows of its NPC record in
-	// one chapter and names it beside the town, chapter and NPC: the
-	// tavern seats the record once and offers the lowest order whose
-	// mission is not yet taken, won or heard (DIV-6355). The scenario's
-	// rows are order 0; a negative order stands before them.
+	// Order places a talk row among the rows of its NPC record in one stage
+	// (DIV-6355): the record sits once and offers the lowest order not yet
+	// taken, won or heard. In a tavern it is part of the row's key. The
+	// game's own rows are order 0; a negative order stands before them.
 	Order int `json:"order,omitempty"`
 	// Things makes a shop row a goods row: the items the shops always have
 	// while the row stands. It hands out no mission and joins no catalog.
 	Things []string `json:"things,omitempty"`
 }
 
-// MaxOfferOrder bounds a tavern row's order on both sides of 0.
+// MaxOfferOrder bounds a row's order on both sides of 0.
 const MaxOfferOrder = 64
 
 // LastsUntilWon is the Lasts of a row that stands until its mission is won.
@@ -196,6 +195,12 @@ func (r OfferRow) span(stride int) (lo, hi int) {
 	return r.Stages[0], r.Stages[0] + 1
 }
 
+// Ended reports that the row's lifetime in main missions is over at stage.
+func (r OfferRow) Ended(stage, stride int) bool {
+	_, hi := r.span(stride)
+	return r.Lasts > 0 && hi > 0 && stage >= hi
+}
+
 // UntilWon reports that the row stands until its own mission is won.
 func (r OfferRow) UntilWon() bool {
 	return r.Kind == OfferMission && (len(r.Stages) == 0 && r.From > 0 || r.Lasts == LastsUntilWon)
@@ -312,14 +317,21 @@ func (r OfferRow) Chapter() int {
 	return 0
 }
 
-// meets reports whether r and o, rows of one tavern catalog, stand in a
-// common chapter.
-// A row with a lifetime counts as standing from its chapter on: the
+// meets reports whether r and o, rows of one catalog, stand in a common stage.
+// A row with a lifetime counts as standing from its stage on: the
 // catalog does not know the step between main missions.
 func (r OfferRow) meets(o OfferRow) bool {
+	after := max(r.After, o.After)
+	if len(r.Stages) < 2 {
+		r, o = o, r
+	}
+	if len(r.Stages) > 1 {
+		return slices.ContainsFunc(r.Stages, func(s int) bool { return s > after && o.StandsAt(s, 0) })
+	}
 	rlo, rhi := r.span(0)
 	olo, ohi := o.span(0)
-	return (rhi == 0 || olo < rhi) && (ohi == 0 || rlo < ohi)
+	lo := max(rlo, olo, after+1)
+	return (rhi == 0 || lo < rhi) && (ohi == 0 || lo < ohi)
 }
 
 func MissionKind(mission int) int {
@@ -433,7 +445,9 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 		switch {
 		case r.Lasts < LastsUntilWon:
 			return bad("lasts %d is negative", r.Lasts)
-		case r.Lasts != 0 && (!tavern || len(r.Stages) != 1):
+		case r.Lasts != 0 && len(r.Stages) != 1 && !tavern:
+			return bad("lasts is stated on a row that does not name one stage; write one number in stages, and the row lasts from it")
+		case r.Lasts != 0 && len(r.Stages) != 1:
 			return bad("lasts is stated on a row without one chapter; a tavern row with a chapter lasts from it")
 		case r.Talk != (TalkDialogue{}) && (!talk || r.Talk.Name == ""):
 			return bad("talk %q is stated on a row that is not a talk", r.Talk.Name)
@@ -477,12 +491,19 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 		switch {
 		case r.Order < -MaxOfferOrder || r.Order > MaxOfferOrder:
 			return bad("order %d is outside the range %d to %d", r.Order, -MaxOfferOrder, MaxOfferOrder)
-		case r.Order != 0 && (!tavern || !talk):
-			return bad("order %d is stated on a row that is not a tavern talk", r.Order)
+		case r.Order != 0 && !talk:
+			return bad("order %d is stated on a row that is not a talk", r.Order)
 		}
-		if tavern && talk {
+		if talk {
 			for _, prior := range speaks[r.NPC] {
-				if r.meets(prior) && (prior.Town != r.Town || prior.Order == r.Order) {
+				if !r.meets(prior) {
+					continue
+				}
+				if !tavern && r.Order != 0 && prior.Order == r.Order && (r.Town == 0 || prior.Town == 0 || prior.Town == r.Town) {
+					return bad("order %d is taken by the row %v; the jobs of npc %d in one inn and stage take turns, each with its own order",
+						r.Order, t.Key(prior), r.NPC)
+				}
+				if tavern && (prior.Town != r.Town || prior.Order == r.Order) {
 					return bad("npc %d already speaks in chapter %d, in the row %v; an NPC record speaks in one town in a chapter, each further row with its own order",
 						r.NPC, max(r.Chapter(), prior.Chapter()), t.Key(prior))
 				}
