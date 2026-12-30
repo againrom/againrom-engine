@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"againrom/pkg/intmath"
+	"againrom/pkg/rowtable"
 )
 
 // FixedEffect selects how effect kind 1 changes an equipment price.
@@ -39,7 +40,10 @@ type ItemPriceRow struct {
 }
 
 // ItemPriceRows are the games' effect-price rows by their edition's name.
-var ItemPriceRows = map[string]ItemPriceRow{"rom1": FirstItemPrice, "rom2": SecondItemPrice}
+var ItemPriceRows = rowtable.New("item prices", "ItemPrices",
+	rowtable.Row[ItemPriceRow]{Name: "rom1", Value: FirstItemPrice},
+	rowtable.Row[ItemPriceRow]{Name: "rom2", Value: SecondItemPrice},
+)
 
 // FirstItemPrice is the first game's effect-price row.
 var FirstItemPrice = ItemPriceRow{

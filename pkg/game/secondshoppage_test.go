@@ -345,7 +345,11 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 	wantLabels := [4]image.Point{{554, 34}, {553, 84}, {553, 133}, {554, 179}}
 	wantValues := [4]image.Point{{554, 52}, {553, 99}, {553, 148}, {554, 197}}
 	for id := 1; id <= 3; id++ {
-		r := secondTownDescription(id).Room("shop")
+		d := secondTownDescription(id)
+		if d.RoomButtons == nil || !d.RoomButtons.BuyDebit {
+			t.Fatalf("town %d: set BuyDebit to show a pending purchase below zero", id)
+		}
+		r := d.Room("shop")
 		l := ui.FirstShopLayout()
 		l.Character, l.Book = false, false
 		for i := range l.LabelOffset {
@@ -353,7 +357,7 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 			l.ValueOffset[i] = r.Shop.ValueOffset[i].Pt()
 		}
 		l.CentreCaptions = r.Shop.CentreCaptions
-		v := ui.ShopScreenView{Font: font, Layout: &l, Purse: 1000, Buy: 1000, Sell: 1000, Total: 1000,
+		v := ui.ShopScreenView{Font: font, Layout: &l, BuyDebit: d.RoomButtons.BuyDebit, Purse: 1000, Buy: 1000, Sell: 1000, Total: 1000,
 			Words: ui.Words{ShopUndo: labels[0], ShopBuy: labels[1], ShopSell: labels[2], ShopExit: labels[3]},
 			Live:  [4]bool{true, true, true, true}}
 		calls := text.Record(func() { ui.ComposeShopScreen(v, image.Point{}, false, nil, false) })
@@ -376,6 +380,12 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 				caption := labels[i]
 				if row == 1 {
 					caption = "1,000"
+					if i == 1 {
+						caption = "-1,000"
+						if rows[tops[row]][0].Glyph != font.GlyphFor('-') {
+							t.Errorf("town %d: draw the minus before the pending buy amount", id)
+						}
+					}
 				}
 				w, _ := font.Measure(caption)
 				line := rows[tops[row]]

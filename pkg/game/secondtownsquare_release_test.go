@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -402,7 +403,24 @@ func TestReleaseSecondTownOneInnPage(t *testing.T) {
 	if !c.has(partyPlace{1, 10}) || c.bank[769] != 1 || f.Town.talk.payload == nil {
 		t.Fatal("TALK 517 did not run TalkTo or show its section")
 	}
-	for app.HeadlessActivate("notice") == nil {
+	want := []int{517, 517, 21, 517, 21, 517, 21, 21}
+	var faces []int
+	for f.Town.talk.payload != nil {
+		if len(faces) >= len(want) {
+			t.Fatal("end the mage dialogue after the eighth page")
+		}
+		id := want[len(faces)]
+		face, _, ok := s.talkFace(id)
+		if page := s.view().Page; !ok || face == nil || !page.Portrait || page.Face == nil || !imagesEqual(page.Face, face) {
+			t.Errorf("page %d: show the portrait of speaker %d", len(faces)+1, id)
+		}
+		faces = append(faces, s.dialogue.speaker)
+		if err := app.HeadlessActivate("notice"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(faces, want) {
+		t.Errorf("speaker order %v, restore the mage and fighter faces %v", faces, want)
 	}
 	if err := app.HeadlessActivate("EXIT"); err != nil || c.room != secondTownSquare || !s.AtTownSquare() {
 		t.Fatalf("EXIT: %v room %v", err, c.room)

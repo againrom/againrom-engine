@@ -6,7 +6,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"testing"
@@ -31,7 +30,6 @@ func TestARefusalReadsInTheBooksLanguage(t *testing.T) {
 	}
 
 	en, ru := For("en"), For("ru")
-	verbs := regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z]`)
 	files, err := filepath.Glob(filepath.Join("../ui", "mapeditorcommand*.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no map editor command files: %v", err)
@@ -66,11 +64,11 @@ func TestARefusalReadsInTheBooksLanguage(t *testing.T) {
 	}
 	for id := range ids {
 		e, r := en.Text(id), ru.Text(id)
-		if e == id || r == id || r == e && verbs.ReplaceAllString(e, "") != ": " {
+		if e == id || r == id || r == e && wordVerb.ReplaceAllString(e, "") != ": " {
 			t.Errorf("refusal %s lacks an English or a Russian row: %q / %q", id, e, r)
 			continue
 		}
-		if !slices.Equal(verbs.FindAllString(e, -1), verbs.FindAllString(r, -1)) {
+		if !slices.Equal(wordFigures(e), wordFigures(r)) {
 			t.Errorf("refusal %s: English %q and Russian %q take other figures", id, e, r)
 		}
 	}

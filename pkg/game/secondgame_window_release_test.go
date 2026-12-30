@@ -111,6 +111,13 @@ func TestReleaseSecondGameWindowStartsMissionTen(t *testing.T) {
 	if f.live.mission.number != 10 {
 		t.Fatalf("mission %d, want 10", f.live.mission.number)
 	}
+	if len(f.live.mission.ids) == 0 {
+		t.Fatal("supply the starting hero for mission 10")
+	}
+	id := f.live.mission.ids[0]
+	if got := app.HeadlessSelection(); len(got) != 1 || got[0] != uint32(id) {
+		t.Fatalf("mission 10 opens with selection %v, select hero %d before the first click", got, id)
+	}
 	w := f.live.world
 	if len(w.Entities()) != 30 {
 		t.Errorf("%d entities, want 30", len(w.Entities()))
@@ -134,7 +141,6 @@ func TestReleaseSecondGameWindowStartsMissionTen(t *testing.T) {
 	if f.live.mission.open {
 		t.Fatal("unexpected notice before the movement check")
 	}
-	id := f.live.mission.ids[0]
 	e, _ := w.Entity(id)
 	cam := f.live.view.Camera()
 	cam.CenterOn(float64(e.X*32), float64(e.Y*32))

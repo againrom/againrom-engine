@@ -190,6 +190,19 @@ func TestAppDispatch(t *testing.T) {
 		if got := a.sel.State().Selected; got != 0 {
 			t.Errorf("a letterbox position selected button %d, want none", got)
 		}
+		x, y := centreOf(menu.NewGameButton)
+		x, y, ok := a.place.FrameToWindow(image.Pt(x, y))
+		if !ok {
+			t.Fatal("place the New Game button inside the frame")
+		}
+		a.step(appInput{CursorX: x, CursorY: y}, now)
+		if got := a.sel.State().Selected; got != menu.NewGameButton {
+			t.Fatalf("hover New Game before leaving the page, lit %d", got)
+		}
+		a.step(appInput{CursorX: 10, CursorY: 10}, now)
+		if got := a.sel.State().Selected; got != menu.NewGameButton {
+			t.Errorf("letterbox left %d lit, keep New Game lit until the pointer returns", got)
+		}
 	})
 
 	t.Run("press and release on NEW GAME opens the picker", func(t *testing.T) {

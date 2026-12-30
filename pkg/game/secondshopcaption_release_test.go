@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 
@@ -111,6 +112,23 @@ func TestReleaseSecondShopShelfCaptions(t *testing.T) {
 				c.shop.filled = 0
 			}
 			secondShopEnter(t, f, app, s)
+			if id == 1 {
+				for _, p := range []struct{ x, y, shelf int }{
+					{435, 140, 0}, {410, 190, 0}, {385, 255, 0}, {370, 190, 0},
+					{200, 180, 1}, {240, 240, 1}, {255, 200, 1}, {280, 90, 3}, {350, 60, 2},
+				} {
+					other := (p.shelf + 1) % 4
+					secondShopActivate(t, f, app, fmt.Sprintf("SHELF %d", other+1))
+					if got := s.ShopScreen().Chosen; got != other {
+						t.Fatalf("start the click on shelf %d, got %d", other, got)
+					}
+					at := image.Pt(p.x, p.y)
+					shopTap(t, app, at, "press", "release")
+					if got := s.ShopScreen().Chosen; got != p.shelf {
+						t.Errorf("click at %v selected shelf %d, map that room point to %d", at, got, p.shelf)
+					}
+				}
+			}
 			captions := map[string]int{}
 			for k := 0; k < 4; k++ {
 				want := secondShelfCaptionWant[id][k]

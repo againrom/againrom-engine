@@ -233,12 +233,9 @@ func itemClass(code data.ItemCode) shopstock.ItemClass {
 }
 
 // itemPriceRow is the effect-price row of the table's edition, the first
-// game's for an edition that names none.
+// game's when there is no table.
 func itemPriceRow(table *Table) shopstock.ItemPriceRow {
-	if row, ok := shopstock.ItemPriceRows[TableEdition(table).ItemPrices]; ok {
-		return row
-	}
-	return shopstock.FirstItemPrice
+	return shopstock.ItemPriceRows.Of(TableEdition(table).ItemPrices)
 }
 
 // storedItemPrice prices base and effects through the shared effect-price rule

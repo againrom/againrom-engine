@@ -46,6 +46,23 @@ func TestReleaseSecondGamePreviewPools(t *testing.T) {
 			t.Errorf("%s shows %v, want %v", name, got, pools)
 		}
 	}
+	c := ui.NewChargen(f.ChargenSetup())
+	if !c.ChooseHero(false, false) {
+		t.Fatal("open the male fighter detail page")
+	}
+	for _, step := range []struct{ delta, body, hp, maxHP int }{{-1, 39, 132, 135}, {1, 40, 139, 142}} {
+		if !c.AdjustStat(0, step.delta) {
+			t.Fatalf("allow the fighter Body step to %d", step.body)
+		}
+		res, ok := c.Result()
+		if !ok || len(res.Stats) == 0 || res.Stats[0] != step.body {
+			t.Fatalf("set Body to %d, got %v", step.body, res.Stats)
+		}
+		got := c.Preview().Subject
+		if got.HP != step.hp || got.MaxHP != step.maxHP {
+			t.Errorf("Body %d shows %d/%d, rebuild the preview to show %d/%d", step.body, got.HP, got.MaxHP, step.hp, step.maxHP)
+		}
+	}
 }
 
 // secondGeneratorStage is the generator page showing, or "" off it.
