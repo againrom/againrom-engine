@@ -11,6 +11,7 @@ import (
 
 type LiveOption struct {
 	Mod, Key, Label          string
+	Field                    int
 	Boolean, Pending         bool
 	Min, Max, Default, Value int
 	Choices                  []string
@@ -40,18 +41,29 @@ func (f *flow) pageOptions(hero bool) []LiveOption {
 		}
 		return rows
 	}
-	if f.gameOptions.Live == nil || !f.overMission() {
+	if !f.overMission() {
+		return nil
+	}
+	return f.gameOptions.liveRows(hero, view.Hero.ID)
+}
+
+func (g *GameOptionControls) liveRows(hero bool, id uint32) []LiveOption {
+	if g.Live == nil {
 		return nil
 	}
 	if !hero {
-		return f.gameOptions.Live(false, 0)
+		id = 0
 	}
-	return f.gameOptions.Live(true, view.Hero.ID)
+	return g.Live(hero, id)
 }
 
 func (f *flow) pageOption(r modui.Row) LiveOption {
 	mod := f.modUI.screens[f.modUI.open].Mod
-	for _, o := range append(f.pageOptions(false), f.pageOptions(true)...) {
+	return liveRow(mod, r, append(f.pageOptions(false), f.pageOptions(true)...))
+}
+
+func liveRow(mod string, r modui.Row, options []LiveOption) LiveOption {
+	for _, o := range options {
 		if o.Mod == mod && o.Key == r.ID {
 			return o
 		}
@@ -63,19 +75,17 @@ func (f *flow) pageOption(r modui.Row) LiveOption {
 	return o
 }
 
-func (f *flow) changeLive(mod string, r modui.Row) {
-	sent := false
+func applyLive(mod string, r modui.Row, hero bool, options func(bool) []LiveOption) bool {
 	if r.Kind == "reset" {
-		own := f.pageOptions(f.modUI.dynamic.view.HasHero)
+		own := slices.Clone(options(hero))
 		own = slices.DeleteFunc(own, func(o LiveOption) bool { return o.Mod != mod })
-		sent = resetLive(own)
-	} else if o := f.pageOption(r); o.Set != nil {
+		return resetLive(own)
+	}
+	if o := liveRow(mod, r, append(options(false), options(true)...)); o.Set != nil {
 		o.Set(r.Value)
-		sent = true
+		return true
 	}
-	if !sent {
-		f.sayView(f.word("mods.refused"), MessageWhite)
-	}
+	return false
 }
 
 func resetLive(opts []LiveOption) bool {
@@ -129,9 +139,29 @@ func (a *App) liveControl(o LiveOption, label string, r image.Rectangle, at int)
 	return c
 }
 
+func (f *flow) visibleHeroOptions(options []LiveOption) []LiveOption {
+	copied := false
+	for _, s := range f.modUI.screens {
+		if s.Entry == nil || len(s.Entry.Replaces) == 0 {
+			continue
+		}
+		if !copied {
+			options = slices.Clone(options)
+			copied = true
+		}
+		options = slices.DeleteFunc(options, func(o LiveOption) bool {
+			return s.Entry.ReplacesHero(o.Mod, o.Key)
+		})
+	}
+	return options
+}
+
 func (a *App) liveRows(page *livePage, g dialogGeometry, close settingsControl) []settingsControl {
 	f := a.flow
 	opts := f.pageOptions(page.hero)
+	if page.hero {
+		opts = f.visibleHeroOptions(opts)
+	}
 	const count = 5
 	if len(opts) == 0 {
 		return []settingsControl{close}

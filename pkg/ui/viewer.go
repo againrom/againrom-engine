@@ -2753,6 +2753,15 @@ func (v *Viewer) windowToFrame(x, y int) (int, int) {
 	return p.X, p.Y
 }
 
+// Keep the window position for edge scrolling and the frame position for
+// drawing, even when a page takes all gestures over the mission.
+func (v *Viewer) trackCursor(x, y int) (int, int) {
+	v.winCursorX, v.winCursorY, v.hasWinCursor = x, y, true
+	v.cursorX, v.cursorY = v.windowToFrame(x, y)
+	v.hasCursor = true
+	return v.cursorX, v.cursorY
+}
+
 // applyStartView scales the view to the authored extent and centres it on the
 // armed cell, once.
 //
@@ -2914,26 +2923,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 	}
 	v.dropUnseenStructures()
 
-	// Where the cursor is, remembered for the readout to resolve a cell from at
-	// the draw. It is stored HERE, in the one method both entry points call, so
-	// the standalone viewer and the map screen cannot come to disagree about
-	// it; it is a raw screen position and nothing is derived from it on this
-	// line, so no camera state can be read at the wrong moment.
-	//
-	// It stays live under a popup, alone among the statements below: it moves
-	// no camera, and the readout is still on screen behind the dim. THE FIRST
-	// OF THE THREE DOORS (1026 B4). in.CursorX/CursorY arrive in WINDOW pixels,
-	// from ebiten.CursorPosition or from a scenario, and everything below this
-	// line — v.cursorX, v.pressX/pressY, panIntent's edge-scroll test and
-	// dragIntent's travel — reads them as FRAME pixels. Mapping once here is
-	// what leaves every one of those unchanged. The window position is kept
-	// FIRST, because the line below overwrites the only copy of it.
-	v.winCursorX, v.winCursorY, v.hasWinCursor = in.CursorX, in.CursorY, true
-
-	in.CursorX, in.CursorY = v.windowToFrame(in.CursorX, in.CursorY)
-
-	v.cursorX, v.cursorY, v.hasCursor = in.CursorX, in.CursorY, true
-
+	in.CursorX, in.CursorY = v.trackCursor(in.CursorX, in.CursorY)
 	v.primaryDown = in.PrimaryDown
 
 	// A POPUP PINS THE MAP AND DROPS THE GESTURE. All four of the player's ways

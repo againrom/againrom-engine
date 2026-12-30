@@ -40,6 +40,7 @@ var recaptioned = map[string]bool{"load.mods.layer": true, "keys.action.spell": 
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
+	"mods.set.pending": true, "mods.set.active_hint": true, "mods.set.take_hint": true, "mods.set.empty": true, "mods.set.choose": true, "mods.set.no_shield": true, "mods.set.no_shield_hint": true, "mods.set.empty_hint": true, "mods.set.reverse": true, "mods.set.reverse_hint": true, "mods.set.weapon_hint": true, "mods.set.shield_hint": true,
 	"load.roles.title": true, "load.roles.row": true,
 	"menu.mods": true, "menu.mod_close": true,
 	"mods.room.body": true, "mods.room.reaction": true, "mods.room.mind": true, "mods.room.spirit": true,

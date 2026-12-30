@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/modui"
 	"againrom/pkg/namefold"
+	"againrom/pkg/render/frame"
 )
 
 type ModScripts interface {
@@ -171,6 +172,18 @@ func (e *MapEditor) scriptPicture(entry modui.Entry) (*image.RGBA, error) {
 	})
 	if err := a.SetModScreens(nil, entry); err != nil {
 		return nil, err
+	}
+	if entry.Place == "portrait" {
+		v := f.viewer
+		v.font, v.dialogFrame, v.engineText, v.words = f.menuFont, f.menuArt, f.menuText, f.words
+		_, sample := v.pageSnapshot(0, false)
+		page, err := entry.Fill(modui.View{Snapshot: sample})
+		if err != nil {
+			return nil, err
+		}
+		panel := portraitPanel{entries: []*modui.Entry{&entry}}
+		panel.layout(v, frame.W, 0, frame.H, page, nil, nil)
+		return panel.picture(v), nil
 	}
 	return a.previewPage(0, ScreenMap, nil)
 }

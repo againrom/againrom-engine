@@ -217,7 +217,7 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 				return held.Allowed && held.Reach == event.Sets[answer-1].Reach
 			}
 		}
-		taken, falls := w.takeHandSet(i, int(answer)-1, true, check)
+		taken, falls := w.takeHandSet(i, int(answer)-1, handSetAutomatic, check)
 		if falls && d.Reject != nil {
 			d.Reject(event, "the change would put the hero down")
 		}

@@ -5,6 +5,112 @@ import (
 	"testing"
 )
 
+func TestHandSetReserveOrders(t *testing.T) {
+	hero := spEnt(1, 5, 5)
+	hero.Owner = SelfSlot
+	item := func(code uint16) ItemInstance {
+		return ItemInstance{Code: code, Kind: 2}
+	}
+	start := func() *World {
+		w := hlWorld(t, 5, acEnemies(t), nil, hero)
+		w.SetMainHeroes([]EntityID{hero.ID})
+		w.SetRules(w.Rules().WithDecision(ruleWeapon, RuleDecision{Calls: handRuleBatch, Decide: func(RuleEvent, bool) int64 {
+			return 0
+		}}))
+		w.SetWearRule(func(_ bool, v ItemInstance) WearItem {
+			if v.Code == 2 {
+				return WearItem{Slot: 2}
+			}
+			return WearItem{Slot: 1, TwoHanded: v.Code == 4}
+		})
+		w.equipment[0][0], w.equipment[0][1] = item(1), item(2)
+		w.carried[0] = []ItemStack{StackItem(item(3), 1), StackItem(item(4), 1)}
+		return w
+	}
+	var w *World
+	order := func(action HandSetAction, set, hand int) {
+		Step(w, []Command{HandSetOrder(SelfSlot, hero.ID, action, set, hand)})
+	}
+	sets := func() [2]HandSetView {
+		return w.HandSets(hero.ID)
+	}
+	for _, action := range []HandSetAction{HandSetTake, HandSetSwap} {
+		w = start()
+		order(HandSetPrevious, 1, 0)
+		order(action, 1, 0)
+		if s := sets(); !s[0].Worn || s[1].Recorded {
+			t.Fatal("an ordinary order recorded the other set", action, s)
+		}
+	}
+	w = start()
+	order(HandSetReserveNext, 2, 0)
+	if s := sets(); !s[0].Worn || s[0].Weapon.Code != 1 || s[0].Shield.Code != 2 || s[1].Weapon.Code != 3 || !s[1].Ready {
+		t.Fatal("first reserve choice", s)
+	}
+	order(HandSetReservePrevious, 2, 1)
+	if s := sets(); s[1].Shield.kit == 0 || s[1].Shield.kit != s[0].Shield.kit {
+		t.Fatal("one shield should serve both sets", s)
+	}
+	order(HandSetReserveNext, 2, 0)
+	order(HandSetReserveNext, 2, 1)
+	if s := sets(); !s[0].Worn || s[1].Weapon.Code != 4 || !s[1].Shield.Empty() {
+		t.Fatal("two-handed reserve", s)
+	}
+	order(HandSetReserveNext, 2, 0)
+	if s := sets(); !s[0].Worn || s[1].Recorded {
+		t.Fatal("empty reserve", s)
+	}
+	order(HandSetReservePrevious, 2, 0)
+	order(HandSetReverse, 1, 0)
+	if s := sets(); !s[1].Worn || s[0].Weapon.Code != 4 || w.equipment[0][0].Code != 1 {
+		t.Fatal("renumbering changed equipment", s)
+	}
+	order(HandSetReserveTake, 1, 0)
+	order(HandSetReserveNext, 1, 0)
+	if s := sets(); !s[0].Worn || s[1].Weapon.Code != 1 {
+		t.Fatal("a stale reserve order changed the active set", s)
+	}
+	order(HandSetRecord, 2, 0)
+	order(HandSetReserveNext, 2, 0)
+	if s := sets(); !s[0].Worn || s[1].Worn || !s[1].Ready {
+		t.Fatal("duplicate records prevented editing the spare", s)
+	}
+
+	w = start()
+	order(HandSetPrevious, 1, 0)
+	order(HandSetReserveTake, 1, 0)
+	if s := sets(); !s[0].Worn || s[0].Weapon.Code != 4 || s[1].Weapon.Code != 1 || s[1].Shield.Code != 2 {
+		t.Fatal("a single saved reserve lost the old hands", s)
+	}
+	w = start()
+	order(HandSetPrevious, 1, 0)
+	order(HandSetPrevious, 2, 0)
+	order(HandSetPrevious, 2, 0)
+	order(HandSetReservePrevious, 2, 0)
+	order(HandSetReserveNext, 2, 1)
+	if s := sets(); !s[1].Worn || s[0].Weapon.Code != 4 {
+		t.Fatal("neither record matched the current hands and the arrows could not select them", s)
+	}
+	order(HandSetNext, 2, 0)
+	order(HandSetReserveTake, 1, 0)
+	if s := sets(); !s[0].Worn || s[1].Weapon.Code != 3 {
+		t.Fatal("taking a saved set overwrote another", s)
+	}
+	innate := item(1)
+	innate.SourceEquipment.Class = SourceWeapon
+	innate.SourceEquipment.Definition.Present = true
+	for _, bare := range []ItemInstance{{}, innate} {
+		w = start()
+		w.equipment[0][0], w.equipment[0][1] = bare, ItemInstance{}
+		order(HandSetReserveNext, 2, 0)
+		order(HandSetReserveTake, 2, 0)
+		order(HandSetReserveNext, 1, 0)
+		if s := sets(); !s[1].Worn || s[1].Weapon.Code != 3 || s[0].Weapon.Code != 4 {
+			t.Fatal("first weapon from the pack", s)
+		}
+	}
+}
+
 // Five fighters with a set and one enemy: the rule asks four in a tick by
 // rotation, leaves an ordered one alone, and only the owner records.
 func TestHandSetRuleTakesTurnsAndYieldsToOrders(t *testing.T) {

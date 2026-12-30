@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,207 @@ import (
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
+
+func TestPortraitExampleKeepsOtherHeroSettings(t *testing.T) {
+	files := modsDocExample(t, "### Portrait panels", "mod.toml", "settings.toml", "main.star")
+	load := func() []modui.Entry {
+		t.Helper()
+		result, err := Load(makeMods(t, map[string]map[string]string{"vitals": files}), "rom1-en", nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Views
+	}
+	entries := load()
+	if len(entries) != 1 || !entries[0].ReplacesHero("vitals", "show") {
+		t.Fatalf("unexpected shortcuts %+v", entries)
+	}
+	for i, count := range []int{2, 3} {
+		page, err := entries[0].Fill(modui.View{Snapshot: modui.Snapshot{HasHero: true, Live: []int32{int32(i)}}})
+		if err != nil || len(page.Children) != count {
+			t.Fatalf("show %d: %+v, %v", i, page, err)
+		}
+	}
+	files["settings.toml"] += portraitSettings
+	entries = load()
+	if len(entries) != 2 || !entries[1].Live || entries[1].Place != "hero" || entries[1].Hero != "any" || entries[0].ReplacesHero("vitals", "stance") {
+		t.Fatalf("missing other hero settings %+v", entries)
+	}
+}
+
+const portraitSettings = `[stance]
+scope = "hero"
+type = "choice"
+choices = ["guard", "wait"]
+default = "guard"
+[distance]
+scope = "hero"
+type = "int"
+min = 1
+max = 40
+default = 3
+[follow]
+scope = "hero"
+type = "bool"
+default = false
+[locked]
+scope = "hero"
+type = "bool"
+default = false
+editable = false
+`
+
+func TestPortraitPageUsesTheModsSettings(t *testing.T) {
+	mods := map[string]map[string]string{"practice": {
+		mod.ManifestName: practiceManifest,
+		"settings.toml":  portraitSettings,
+		EntryName: `def orders(v):
+    return ui.window("Orders",
+        ui.tip(ui.cycle("stance", "Stance", [("wait", tr("Wait", "Ждать")), ("guard", "Guard")]), "Orders"),
+        ui.cycle("distance", "Distance", [(1, "Near"), (3, "Normal"), (12, "Far")]),
+        ui.cycle("follow", "Follow", [(False, "No"), (True, "Yes")]),
+        ui.value("HP", v.hero.hp), ui.button("close", "Done", on_press=ui.close))
+ui.entry("portrait", "Orders", orders, hero="fighter", key=True, tip="Click", replaces=["stance", "follow", "distance", "locked"])
+`,
+	}}
+	load := func() []modui.Entry {
+		t.Helper()
+		result, err := Load(makeMods(t, mods), "rom2-ru", nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.PageErrors) != 0 {
+			t.Fatalf("unexpected page errors %v", result.PageErrors)
+		}
+		return result.Views
+	}
+	entries := load()
+	if len(entries) != 1 || entries[0].Place != "portrait" || !entries[0].Key || entries[0].Icon != "book" || entries[0].Hero != "fighter" || entries[0].Hint != "Click" {
+		t.Fatalf("unexpected shortcuts %+v", entries)
+	}
+	view := modui.View{Snapshot: modui.Snapshot{HasHero: true, Hero: rules.Unit{ID: 2, HP: 30}}}
+	page, err := entries[0].Fill(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Children) != 5 || page.Children[0].ID != "stance" || page.Children[0].Label != "Stance" || page.Children[0].Hint != "Orders" || !slices.Equal(page.Children[0].Labels, []string{"Ждать", "Guard"}) {
+		t.Fatalf("unexpected controls %+v", page)
+	}
+	for i, values := range [][]int{{1, 0}, {1, 3, 12}, {0, 1}} {
+		if row := page.Children[i]; row.Kind != "cycle" || !slices.Equal(row.Cycle, values) {
+			t.Fatalf("cycle %d: %+v", i, row)
+		}
+	}
+	reply, err := entries[0].Press(view, page.Children[4], -1)
+	if err != nil || len(reply.Children) != 1 || reply.Children[0].Kind != "close" {
+		t.Fatalf("close: %+v, %v", reply, err)
+	}
+	if !entries[0].ReplacesHero("practice", "stance") || entries[0].ReplacesHero("other", "stance") {
+		t.Fatalf("unexpected replacements %+v", entries[0])
+	}
+	mods["other"] = map[string]string{mod.ManifestName: strings.Replace(practiceManifest, "practice", "other", 1), "settings.toml": portraitSettings}
+	entries = load()
+	if len(entries) != 2 || !entries[1].Live || entries[1].Place != "hero" {
+		t.Fatalf("missing hero settings for the second mod %+v", entries)
+	}
+}
+
+func TestPortraitPageValidation(t *testing.T) {
+	const portrait = `"portrait", "Orders", orders, hero="fighter", icon="weapons"`
+	const panel = `"panel", "Orders", orders, hero="fighter"`
+	const kits = `ui.row(ui.kit(1), ui.kit(2))`
+	const cycle = `ui.cycle("distance", "Distance", [(1, "One"), (2, "Two")])`
+	const settings = portraitSettings + `[shared]
+scope = "mod"
+type = "bool"
+default = false
+`
+	for _, test := range []struct {
+		entry, rows, want string
+	}{
+		{portrait, kits + `, ui.heading("Orders"), ui.text("Follow"), ui.tip(` + cycle + `, "Range"), ui.text("Ready"), ui.value("HP", v.hero.hp)`, ""},
+		{portrait, `ui.cycle("distance", "Steps", [(n, "Option") for n in range(1, 33)])`, ""},
+		{`"portrait", "Orders", orders`, "", "fighter"},
+		{`"portrait", "Orders", orders, hero="mage"`, "", "fighter"},
+		{`"portrait", "Orders", orders, hero="fighter", icon="shield"`, "", "book or weapons"},
+		{panel + `, icon="book"`, "", "portrait"},
+		{panel, cycle, "portrait"},
+		{panel + `, replaces=["stance"]`, "", "portrait"},
+		{portrait + `, replaces="stance"`, "", "distinct hero"},
+		{portrait + `, replaces=["stance", "stance"]`, "", "distinct hero"},
+		{portrait + `, replaces=["unknown"]`, "", "distinct hero"},
+		{portrait + `, replaces=["shared"]`, "", "distinct hero"},
+		{portrait + `, replaces=[1]`, "", "distinct hero"},
+		{portrait + `, at=(0, 0)`, "", "town"},
+		{portrait + `, style="button"`, "", "town"},
+		{portrait, `ui.slider("distance")`, "unsupported"},
+		{portrait, `ui.kit(1)`, "unsupported"},
+		{portrait, `ui.text("Header"), ` + kits, "first"},
+		{portrait, `ui.row(ui.kit(2), ui.kit(1))`, "first"},
+		{portrait, `ui.button("done", "OK", line="line", on_press=ui.close)`, "no line or style"},
+		{portrait, `ui.button("done", "OK", style="plate", on_press=ui.close)`, "no line or style"},
+		{portrait, `[ui.text("Row") for i in range(6)]`, "at most 5"},
+		{portrait, cycle + `, ui.button("distance", "Done", on_press=ui.close)`, "duplicate control ID"},
+		{portrait, `ui.cycle("locked", "Locked", [(False, "No"), (True, "Yes")])`, "only rules"},
+		{portrait, `ui.cycle("stance", "Stance", [(0, "One"), (1, "Two")])`, "invalid"},
+		{portrait, `ui.cycle("distance", "Steps", [(1, "One"), (41, "Far")])`, "invalid"},
+		{portrait, `ui.cycle("follow", "Follow", [(True, "Yes"), (1, "One")])`, "repeated"},
+		{portrait, `ui.cycle("distance", "Steps", [(1, "One")])`, "2..32"},
+		{portrait, `ui.cycle("distance", "Steps", [(n, "Option") for n in range(1, 34)])`, "2..32"},
+		{portrait, `ui.cycle("distance", "Steps", [1, 2])`, "pair"},
+		{portrait, `ui.cycle("distance", "Steps", [(1, ""), (2, "Two")])`, "label"},
+	} {
+		script := "def orders(v):\n    return ui.window('Orders', " + test.rows + ")\nui.entry(" + test.entry + ")\n"
+		entries := makeMods(t, map[string]map[string]string{"practice": {mod.ManifestName: practiceManifest, "settings.toml": settings, EntryName: script}})
+		result, err := Load(entries, "rom1-en", nil, Options{})
+		if err == nil {
+			_, err = result.Views[0].Fill(modui.View{Snapshot: modui.Snapshot{HasHero: true}})
+		}
+		if test.want == "" {
+			if err != nil || len(result.Views) != 3 || result.Views[0].Icon != "weapons" || result.Views[1].Place != "settings" || result.Views[2].Place != "hero" {
+				t.Errorf("%s: %v, views %+v", script, err, result.Views)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: %v, want %q", script, err, test.want)
+		}
+	}
+}
+
+func TestPortraitOpenStaysInTheSamePlace(t *testing.T) {
+	const source = `def first(v):
+    return ui.window("One", ui.button("next", "Next"), ui.button("town", "Town"))
+def second(v):
+    return ui.window("Two", ui.text("Start"))
+def shop(v):
+    return ui.window("Shop")
+def on_press(p):
+    if p.id == "next":
+        return ui.open(second)
+    return ui.open(shop)
+ui.entry("portrait", "One", first, hero="fighter")
+ui.entry("portrait", "Two", second, hero="fighter")
+ui.entry("town", "Shop", shop, at=(0, 0))
+`
+	files := map[string]string{mod.ManifestName: practiceManifest, EntryName: source}
+	result, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := result.Views[0]
+	view := modui.View{Snapshot: modui.Snapshot{HasHero: true}}
+	page, err := first.Fill(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := first.Press(view, page.Children[0], -1)
+	if err != nil || len(answer.Children) != 1 || answer.Children[0].Kind != "open" || answer.Children[0].ID != "second" {
+		t.Fatalf("open: %+v, %v", answer, err)
+	}
+	answer, err = first.Press(view, page.Children[1], -1)
+	if err == nil || !strings.Contains(err.Error(), "in this place") || len(answer.Children) != 0 {
+		t.Fatalf("open town: %+v, %v", answer, err)
+	}
+}
 
 func TestTheCardExampleShowsOnlyTheBoundHeroesGear(t *testing.T) {
 	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"card"})

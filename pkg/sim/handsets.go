@@ -22,6 +22,8 @@ const ruleWeapon = rules.Weapon
 // HandSetAction is the X of a KindHandSet order.
 type HandSetAction int32
 
+const handSetAutomatic HandSetAction = 0
+
 const (
 	HandSetRecord HandSetAction = iota + 1
 	HandSetClear
@@ -30,6 +32,10 @@ const (
 	HandSetSwap
 	HandSetNext
 	HandSetPrevious
+	HandSetReverse
+	HandSetReserveTake
+	HandSetReserveNext
+	HandSetReservePrevious
 )
 
 // WearItem gives the slot for this class, or zero when it cannot wear the item.
@@ -191,7 +197,7 @@ func (w *World) MayHandSet(c Command) bool {
 		return false
 	}
 	action, set, hand := HandSetAction(c.X), int(c.Y), int(c.Spell)
-	if action < HandSetRecord || action > HandSetPrevious || set < 1 || set > 2 || hand >= handCount {
+	if action < HandSetRecord || action > HandSetReservePrevious || set < 1 || set > 2 || hand >= handCount {
 		return false
 	}
 	i := indexOfEntity(w.entities, c.Entity)
@@ -206,23 +212,25 @@ func (w *World) applyHandSet(c Command) {
 	i := indexOfEntity(w.entities, c.Entity)
 	set, hand := int(c.Y)-1, int(c.Spell)
 	row := w.handMarks(c.Entity)
-	switch HandSetAction(c.X) {
+	action := HandSetAction(c.X)
+	switch action {
 	case HandSetRecord:
 		w.recordHands(i, set)
 	case HandSetClear:
 		w.clearHandSet(i, set)
-	case HandSetTake:
-		w.takeHandSet(i, set, false, nil)
+	case HandSetTake, HandSetReserveTake:
+		w.takeHandSet(i, set, action, nil)
 	case HandSetSwap:
 		next := 0
 		if w.handSetView(i, row.marks[0]).Worn || row.marks[0] == [handCount]uint32{} {
 			next = 1
 		}
-		w.takeHandSet(i, next, false, nil)
-	case HandSetNext:
-		w.cycleHandSet(i, set, hand, 1)
-	case HandSetPrevious:
-		w.cycleHandSet(i, set, hand, -1)
+		w.takeHandSet(i, next, action, nil)
+	case HandSetReverse:
+		row.marks[0], row.marks[1] = row.marks[1], row.marks[0]
+		w.setHandMarks(row)
+	case HandSetNext, HandSetPrevious, HandSetReserveNext, HandSetReservePrevious:
+		w.cycleHandSet(i, set, hand, action)
 	}
 }
 
@@ -277,11 +285,25 @@ func (w *World) recordHands(i, set int) {
 	w.dropStrayMarks()
 }
 
-// cycleHandSet moves one hand of a set to the next object the hero owns and
-// may hold there: none, the one in that hand, then his pack in order.
-func (w *World) cycleHandSet(i, set, hand, step int) {
+// The reserve skips the active set's weapon but can share its shield.
+func (w *World) cycleHandSet(i, set, hand int, action HandSetAction) {
+	step := 1
+	if action == HandSetPrevious || action == HandSetReservePrevious {
+		step = -1
+	}
+	reserve := action == HandSetReserveNext || action == HandSetReservePrevious
 	row := w.handMarks(w.entities[i].ID)
 	old := row.marks[set]
+	includeHeld := !reserve || hand == 1
+	if reserve {
+		current, other := w.handSetView(i, old), w.handSetView(i, row.marks[1-set])
+		if hand == 1 && old[0] == 0 || current.Worn && !other.Worn {
+			return
+		}
+		if current.Recorded && other.Recorded && !other.Worn {
+			includeHeld = true
+		}
+	}
 	if hand == 1 && old[0] != 0 {
 		if weapon, ok := w.markedItem(i, old[0]); ok && w.wearTarget(i, weapon).TwoHanded {
 			return
@@ -300,7 +322,7 @@ func (w *World) cycleHandSet(i, set, hand, step int) {
 	// A place is -1 for none, 0 for the hand itself and k+1 for pack cell k.
 	places := []int{-1}
 	current := 0
-	if worn := n.equipment[i][hand]; n.wearTarget(i, worn).Slot == hand+1 {
+	if worn := n.equipment[i][hand]; includeHeld && n.wearTarget(i, worn).Slot == hand+1 {
 		places = append(places, 0)
 		if old[hand] != 0 && released < 0 {
 			current = 1
@@ -342,18 +364,27 @@ func (w *World) cycleHandSet(i, set, hand, step int) {
 	}
 	row = n.handMarks(row.actor)
 	row.marks[set][hand] = mark
-	if hand == 0 && mark != 0 {
-		if weapon, ok := n.markedItem(i, mark); ok && n.wearTarget(i, weapon).TwoHanded {
+	if hand == 0 && row.marks[set][1] != 0 {
+		clear := reserve && mark == 0
+		if mark != 0 {
+			weapon, ok := n.markedItem(i, mark)
+			clear = ok && n.wearTarget(i, weapon).TwoHanded
+		}
+		if clear {
 			other := row.marks[set][1]
 			row.marks[set][1] = 0
 			n.setHandMarks(row)
-			if _, ok := n.releaseMark(i, other); other != 0 && !ok {
+			if _, ok := n.releaseMark(i, other); !ok {
 				return
 			}
 		}
 	}
 	n.setHandMarks(row)
-	n.dropStrayMarks()
+	if reserve && row.marks[set][0] != 0 && row.marks[1-set] == [handCount]uint32{} {
+		n.recordHands(i, 1-set)
+	} else {
+		n.dropStrayMarks()
+	}
 	if n.savedMutationValid() {
 		*w = n
 	}
@@ -609,16 +640,19 @@ func HandStep(id EntityID, worn [EquipSlots]ItemInstance, want HandWant, stage i
 	return none, handStageDone, false
 }
 
-// takeHandSet puts set into actor i's hands, both hands in this tick or none.
-// keepUp refuses a change after which he would not stand; falls says so.
-func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (taken, falls bool) {
+// A hand set changes both hands together. An automatic change must leave the hero standing.
+func (w *World) takeHandSet(i, set int, action HandSetAction, check func(*World) bool) (taken, falls bool) {
 	id := w.entities[i].ID
-	marks := w.handMarks(id).marks[set]
+	row := w.handMarks(id)
+	marks := row.marks[set]
 	view := w.handSetView(i, marks)
 	if !view.Ready || view.Worn {
 		return view.Worn, false
 	}
 	n := w.sourceMutationCopy(i)
+	if action == HandSetReserveTake && row.marks[1-set] == [handCount]uint32{} {
+		n.recordHands(i, 1-set)
+	}
 	// His health is judged after the whole change, not between the hands.
 	n.fallHeld = true
 	want := HandWant{Weapon: view.Weapon, Shield: view.Shield,
@@ -646,7 +680,7 @@ func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (t
 	if !n.handsHold(i, marks) {
 		return false, false
 	}
-	if keepUp && !n.entities[i].InLife(LifeStanding) {
+	if action == handSetAutomatic && !n.entities[i].InLife(LifeStanding) {
 		return false, true
 	}
 	if check != nil && !check(&n) {

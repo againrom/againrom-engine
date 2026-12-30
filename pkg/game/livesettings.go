@@ -211,6 +211,7 @@ func (mw *mapWorld) liveOptions(hero bool, actor uint32, active func() bool) []u
 		v := w.LiveValue(id, field)
 		cmd := order(v)
 		row := liveOption(s, v)
+		row.Field = i
 		if w.MaySetLive(cmd) {
 			row.Set = func(n int) {
 				c := order(int32(n))

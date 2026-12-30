@@ -202,6 +202,9 @@ func (v *Viewer) frameLayers(set []missionLayer) []missionLayer {
 		at := slices.IndexFunc(out, func(l missionLayer) bool { return l.name == "message" })
 		if at >= 0 {
 			out = slices.Insert(out, at, modMapLayer())
+			if p := v.modPortrait(); p != nil && p.open {
+				out = slices.Insert(out, first+len(mapChildren)+1, pictureLayer("portrait", func(v *Viewer) hudLayer { return v.modOverlay.portrait.hud.layer("") }, (*Viewer).portraitPresent))
+			}
 		}
 	}
 	return out

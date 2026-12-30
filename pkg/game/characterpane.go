@@ -42,7 +42,7 @@ func LoadCharacterPaneCornerArt(src terrain.EntrySource, d *Screens) (*ui.Charac
 	if err != nil {
 		return nil, err
 	}
-	return &ui.CharacterPaneCornerArt{
+	art := &ui.CharacterPaneCornerArt{
 		BackpackOpen:   set.Picture("backpack-open"),
 		BackpackClosed: set.Picture("backpack-closed"),
 		BookOpened:     set.Picture("book-opened"),
@@ -52,7 +52,9 @@ func LoadCharacterPaneCornerArt(src terrain.EntrySource, d *Screens) (*ui.Charac
 		Diskette:       set.Picture("diskette"),
 		Ar1:            set.Picture("ar1"),
 		Ar2:            set.Picture("ar2"),
-	}, nil
+	}
+	art.SetWeaponIcons(set.Picture("weapon-bow"), set.Picture("weapon-sword"))
+	return art, nil
 }
 
 // LoadCharacterPaneFillerArt resolves the fourth column child's own

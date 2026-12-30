@@ -10,9 +10,31 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/words"
 	"github.com/hajimehoshi/ebiten/v2"
 )
+
+func TestPortraitScriptPreviewShowsCompactRows(t *testing.T) {
+	editor := &MapEditor{}
+	editor.SetBodyFont(panelFont())
+	entry := modui.Entry{Place: "portrait", Caption: "Orders", Hero: "fighter", Fill: func(v modui.View) (modui.Row, error) {
+		if !v.HasHero || v.Mage || v.Hero.HP != 75 {
+			t.Fatalf("preview hero %+v", v)
+		}
+		return modui.Row{Kind: "window", Label: "Orders", Children: []modui.Row{
+			{Kind: "cycle", ID: "show", Label: "Health", Cycle: []int{0, 1}, Labels: []string{"Hide", "Show"}, Value: 1},
+			{Kind: "value", Label: "HP", Labels: []string{"75"}},
+		}}, nil
+	}}
+	pic, err := editor.scriptPicture(entry)
+	if err != nil || pic == nil {
+		t.Fatalf("no preview, error %v", err)
+	}
+	if pic.Bounds().Dx() != portraitWidth || pic.Bounds().Dy() <= 0 || pic.Bounds().Dy() > portraitMaxHeight {
+		t.Fatalf("compact preview size %v", pic.Bounds())
+	}
+}
 
 type modesWorkspace struct {
 	modesFull

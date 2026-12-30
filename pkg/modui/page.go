@@ -9,6 +9,8 @@ import (
 
 type RisingText = rules.RisingText
 
+const MaxPortraitRows = 5
+
 var townPlaces = map[string]string{
 	"square": "town", "shop": "shop", "tavern": "tavern", "inn": "tavern", "school": "school", "world": "world",
 }
@@ -82,6 +84,7 @@ type Row struct {
 	Messages              []string
 	Kind, ID, Label, Hint string
 	Labels, Values        []string
+	Cycle                 []int
 	Style                 string
 	Children              []Row
 	Value, Min, Max       int
@@ -91,12 +94,17 @@ type Row struct {
 }
 
 type Entry struct {
-	Town, Hint, Source, Style       string
-	At                              *image.Point
-	Mod, Name, Place, Caption, Hero string
-	Key, Live                       bool
-	Fill                            func(View) (Row, error)
+	Town, Hint, Source, Style             string
+	At                                    *image.Point
+	Mod, Name, Place, Caption, Hero, Icon string
+	Replaces                              []string
+	Key, Live                             bool
+	Fill                                  func(View) (Row, error)
 	// Press returns the calls in Children and the messages in Messages, with
 	// an error those made before it.
 	Press func(View, Row, int) (Row, error)
+}
+
+func (e Entry) ReplacesHero(mod, key string) bool {
+	return e.Place == "portrait" && e.Mod == mod && slices.Contains(e.Replaces, key)
 }

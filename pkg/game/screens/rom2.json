@@ -45,6 +45,8 @@
        {"name": "text-mode", "format": "picture", "key": "graphics/interface/textmode.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
        {"name": "diskette", "format": "picture", "key": "graphics/interface/diskette.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
        {"name": "ar1", "format": "picture", "key": "graphics/interface/ar1.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "weapon-bow", "format": "frame", "key": "graphics/inventory/0801021.16a", "frame": 0, "cite": ["owner"]},
+       {"name": "weapon-sword", "format": "frame", "key": "graphics/inventory/0001004.16a", "frame": 0, "cite": ["owner"]},
        {"name": "ar2", "format": "picture", "key": "graphics/interface/ar2.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
      "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},

@@ -146,8 +146,9 @@ type TownCharacterView struct {
 	// the two display switches the same two corners flip (hudtoggles.go's
 	// hudPanelPack and hudPanelBook), which is what makes the drawn bitmap
 	// describe the panel actually on screen.
-	PackOpen bool
-	BookOpen bool
+	PackOpen   bool
+	BookOpen   bool
+	WeaponSets bool
 
 	// NoBook is a room with no spellbook: the book corner is neither drawn nor
 	// hit.
@@ -834,19 +835,29 @@ func centredOffset(span, size int) int {
 func drawCharacterPaneCorners(dst *image.RGBA, v TownCharacterView) {
 	r := v.paneRect()
 	s := v.paneSession()
+	art := v.CornerArt
+	if v.WeaponSets && art != nil {
+		variant := *art
+		variant.BookOpened, variant.BookClosed = art.WeaponsOpen, art.WeaponsClosed
+		art = &variant
+	}
 	figureMode := !v.Statistics
 	live := v.MemberCount > 1
 	for c := CharacterPaneCorner(0); c < characterPaneCornerCount; c++ {
 		if !characterPaneCornerDrawn(v.paneModeFlag(), s, c, false) || v.NoBook && c == CharacterPaneBook {
 			continue
 		}
-		pic, alt := characterPaneCornerPicture(v.CornerArt, c, v.PackOpen, v.BookOpen, figureMode)
+		pic, alt := characterPaneCornerPicture(art, c, v.PackOpen, v.BookOpen, figureMode)
 		if pic != nil {
 			at := characterPaneArtRect(r, c, alt)
 			draw.Draw(dst, at.Intersect(r), pic, pic.Bounds().Min, draw.Over)
 			continue
 		}
 		box := CharacterPaneCornerRect(r, c)
+		if c == CharacterPaneBook && v.WeaponSets {
+			drawTownShellText(dst, v.cardFont(), "I/II", box, townShellText)
+			continue
+		}
 		// Preserve the bare top corners when their art is missing. The bottom
 		// controls retain their fallback even though the complete figure now
 		// extends behind them.
