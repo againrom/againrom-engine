@@ -59,7 +59,7 @@ func TestCutsceneLibraryWaitsForFirstFrame1184(t *testing.T) {
 func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	a := newTestApp(t, appRows(1), okLoader(t))
 	a.SetWords(AuthoredWords(), chargenTestFont(), nil)
-	layout := screensCutsceneLayout(t, "rom2")
+	layout := screensCutsceneLayout(t, "rom1")
 	a.SetCutsceneLibraryLayout(layout)
 	catalog := []CutsceneEntry{{"intro", "Introduction"}, {"start", "First mission"}, {"m20", "Victory"}}
 	var recorded []string
@@ -86,6 +86,20 @@ func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	if err := a.HeadlessActivate("cutscenes"); err != nil {
 		t.Fatal(err)
 	}
+	checkBackdrop := func(a *App, black bool) {
+		t.Helper()
+		if a.Screen() != ScreenCutsceneLibrary {
+			t.Fatalf("expected library, got %v", a.Screen())
+		}
+		pic := a.composeCutsceneLibrary()
+		for _, x := range []int{20, 600} {
+			pixel := pic.RGBAAt(x, 20)
+			if pixel.A != 255 || (pixel.R|pixel.G|pixel.B == 0) != black {
+				t.Fatalf("background at %d,20 = %v, want black %v", x, pixel, black)
+			}
+		}
+	}
+	checkBackdrop(a, false)
 	ok := midOf(layout.OK.Rectangle())
 	for _, action := range []string{"press", "release"} {
 		if err := a.HeadlessPointer(action, ok.X, ok.Y); err != nil {
@@ -99,6 +113,7 @@ func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	if a.Screen() != ScreenCutsceneLibrary || len(recorded) != 1 {
 		t.Fatal("replay lost destination or duplicated history")
 	}
+	checkBackdrop(a, true)
 	// A newly encountered mission movie is appended in catalog order.
 	a.PlayCutscene("m20/01.smk")
 	completeEventMovies(t, a)
@@ -108,6 +123,40 @@ func TestCutsceneLibraryEncounterReplayAndInput1184(t *testing.T) {
 	if _, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartFrame}); err != nil {
 		t.Fatal(err)
 	}
+	if err := a.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessActivate("cutscenes"); err != nil {
+		t.Fatal(err)
+	}
+	checkBackdrop(a, false)
+	a.SetCutscenes(nil)
+	a.replayMovie()
+	checkBackdrop(a, false)
+	a.SetCutscenes(movies)
+	a.replayMovie()
+	advanceMovieTo(t, a, 1)
+	if err := a.HeadlessCutsceneStep("key"); err != nil {
+		t.Fatal(err)
+	}
+	checkBackdrop(a, true)
+
+	second := NewApp("films", secondAppAssets(t), nil, nil)
+	second.Layout(640, 480)
+	second.SetWords(AuthoredWords(), chargenTestFont(), nil)
+	second.SetCutsceneLibraryLayout(screensCutsceneLayout(t, "rom2"))
+	second.SetCutsceneLibrary(catalog, []string{"intro"}, nil, CutsceneLibraryWords{})
+	second.SetCutscenes(movies)
+	second.openCutsceneLibrary()
+	second.replayMovie()
+	if second.Screen() != ScreenCutscene {
+		t.Fatal("second game replay did not start")
+	}
+	completeEventMovies(t, second)
+	checkBackdrop(second, false)
 }
 
 func TestCutsceneLibraryScrollAndPressCapture1184(t *testing.T) {

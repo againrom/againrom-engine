@@ -99,6 +99,7 @@ func (a *App) PlayCutsceneSequence(names []string) bool {
 	} else {
 		a.StopCutscene()
 	}
+	a.media.replayPending = false
 	a.cutsceneError = nil
 	a.cutsceneDrain = false
 	if len(names) > 256 {
@@ -250,6 +251,9 @@ func (a *App) stepCutscene(in appInput, now time.Time) {
 	}
 	a.pumpCutsceneAudio()
 	if a.cutscene.FrameNumber() > 0 {
+		if a.media.replayPending {
+			a.media.blackBackdrop, a.media.replayPending = true, false
+		}
 		a.encounterCutscene(a.cutsceneName)
 	}
 }

@@ -182,7 +182,7 @@ func (w *World) pointLoss(ci, i int, rule SpellRule, power int32) (int64, bool) 
 	case !ok:
 		return w.payloadLoss(ci, i, rule, power)
 	case read.direct:
-		w.applySavedDirectDamage(&rule, frozen)
+		w.applySavedDirectDamage(&rule, frozen, power)
 		return w.payloadLoss(ci, i, rule, 0)
 	case !w.spellActsOn(t, rule):
 		return 0, true

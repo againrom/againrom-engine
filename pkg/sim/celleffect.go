@@ -1015,7 +1015,7 @@ func (w *World) areaPayloadOf(e cellEffect, rule SpellRule) (areaLanding, bool) 
 			return areaLanding{}, false
 		}
 		if kept.direct {
-			w.applySavedDirectDamage(&rule, stored)
+			w.applySavedDirectDamage(&rule, stored, areaPowerWord(e.Power))
 			// The stored pair is whole: no power and no other pair joins it.
 			e.Current, e.Power, e.DamageMin, e.DamageMax = nil, 0, 0, 0
 		}

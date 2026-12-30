@@ -467,7 +467,8 @@ without `data/missions.toml` can still list numbered replacement maps.
 An invalid declaration shows the reader's error.
 
 Choose a mission and press **start mission**: the game starts with the enabled
-mods on that mission (`-mods <ids> -mission <n>`). A click on the game's logo
+mods on that mission (`-mods <ids> -mission <n>`). On the demo this starts the
+mission with the default party. A click on the game's logo
 starts it with the enabled mods and no mission of the list; the **Mission number**
 of the settings still applies there. The starter writes `starter.ini` at every
 change, so nothing needs saving. Missions of several mods stand under the names
@@ -4255,9 +4256,10 @@ party = [
 ```
 
 A mod's own mission with a `party` array also starts by its number
-(`-mission <n>`) with no won mission before it: character generation makes
-the hero, the array builds the party, and its win brings the hero alone to
-the campaign's first town. A mission that names `class` or `sex` starts this way only
+(`-mission <n>`) with no won mission before it. Character generation makes
+the hero where available. Otherwise the base supplies the default hero.
+The array builds the party. A win brings the hero alone to the campaign's
+first town. A mission that names `class` or `sex` starts this way only
 for a hero of that kind; for another hero the start is refused in a line
 that names both.
 
@@ -7629,7 +7631,8 @@ Without an open project, the editor writes the map into its own test mod,
 `testplay` folder beside the game program, or `Againrom/testplay` when the editor runs
 from inside an install), and starts the game beside the editor on the same
 base with `-mods testplay -mods-dir <that folder> -hero <kind> -test-play -mission <n>`:
-the map as mission `n`, with no character generation. The test mod declares the map
+the map as mission `n`, with no character generation. On a base without character
+generation, `-mission` uses the default party and ignores `-hero`. The test mod declares the map
 as a guest mission after the campaign's first won mission that opens a town
 granting a companion; `n` is the lowest number after that mission the game
 accepts for a guest (21 on the first game's installs). It carries the text
@@ -7697,8 +7700,9 @@ that no other mission of the project follows, so the hero alone can start it.
 A mission that names `class` or `sex` offers the kinds it plays for. A mission
 that declares its own `party` array, replaces a campaign mission or is
 selected by its map file shows one more button, Party: Standard plays it as it
-declares, with character generation first, as before; Custom plays the map
+declares, with character generation where available. Custom plays the map
 with the window's choice and no generation, as the install's guest mission in
 place of the replaced one. The last value is remembered with the rest of the
 choice. A start by hand with `-mods testplay -mission <n>` and no `-hero`
-opens character generation.
+opens character generation where available. The demo uses the default party
+for both starts and ignores `-hero`.

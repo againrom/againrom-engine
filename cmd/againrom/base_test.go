@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -202,20 +203,17 @@ func TestNewGameFallsBackWhenTheFirstMissionWillNotOpen(t *testing.T) {
 	}
 }
 
-// -mission and -picker keep their meaning on every base except that -mission
-// cannot open generation a base does not ship.
 func TestMissionFlagOnABaseWithoutGeneration(t *testing.T) {
 	root := missionInstall(t)
 	registerProfile(t, root, noGenerationProfile(20))
 
-	front, app, _ := baseFront(t, root)
-	o, err := parse([]string{"-mission", "10"})
-	if err != nil {
-		t.Fatal(err)
+	front, app := heroStart(t, root, "-mission", "10")
+	if state := front.HeadlessSnapshot(app.Screen()); state.Screen != "map" || state.Mission != 10 {
+		t.Fatalf("got %s, mission %d, want map, mission 10", state.Screen, state.Mission)
 	}
-	err = armNewGameDoor(app, front, o)
-	if err == nil || !strings.Contains(err.Error(), "rom1-test") || !strings.Contains(err.Error(), "mission 20") {
-		t.Fatalf("err = %v, want a refusal naming the base and its first mission", err)
+	withHero, shown := heroStart(t, root, "-mission", "10", "-hero", "female-mage")
+	if shown.Screen() != ui.ScreenMap || len(front.LiveParty()) == 0 || !reflect.DeepEqual(withHero.LiveParty(), front.LiveParty()) {
+		t.Fatal("-hero changed the default party on a base without generation")
 	}
 }
 

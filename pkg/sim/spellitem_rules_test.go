@@ -351,8 +351,8 @@ func TestChargesOnlyStatSpellRepeatsUnrecordedAndRecomputeBoundsInBothGames(t *t
 		savedTarget.NativeClass = NativeClass{Present: true, Fighter: true}
 		ws := spellPowerGameWorld(t, second, 42, []SpellRule{buff}, Relations{}, nil, caster, savedTarget)
 		payload := &SavedEffect{Class: "Effect", E0C: 5, E3C: 3, E3D: uint8(EffectCharges), E40: uint32(15) | (3<<4)<<16}
-		ws.applyFrozenPoint(0, 1, buff, payload)
-		ws.applyFrozenPoint(0, 1, buff, payload)
+		ws.applyFrozenPoint(0, 1, buff, payload, 0)
+		ws.applyFrozenPoint(0, 1, buff, payload, 0)
 		sg := spAt(t, ws, 2)
 		if sg.Mind != 60 || sg.NativeBasis.Modifier[2] != 30 || len(ws.ActiveEffects()) != 0 {
 			t.Fatalf("saved continuation charges-only Mind=%d mod=%d attached=%d, want 60/30/0", sg.Mind, sg.NativeBasis.Modifier[2], len(ws.ActiveEffects()))

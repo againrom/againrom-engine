@@ -194,6 +194,41 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	}
 }
 
+func TestRecoveryKeepsTheOpenMapAmongIdenticalCopies(t *testing.T) {
+	const own, twin = "maps/mill.almx", "maps/amill.almx"
+	dir := filepath.Join(t.TempDir(), "ambush")
+	for _, name := range millModFiles {
+		writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(name)), millFile(t, name))
+	}
+	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(twin)), millFile(t, own))
+	_, start := contextEditor(t)
+	project := openInW(t, start, dir)
+	doc, err := project.openModMap(1, "")
+	if err != nil || doc == nil {
+		t.Fatalf("open mill: %v", err)
+	}
+	s := doc.Edits.(*mapInspectionEdits)
+	talk, err := s.ReadDialogue("mill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	talk.Nodes[0].Text["en"] = "Help the mill."
+	if _, err := s.WriteDialogue("mill", talk); err != nil {
+		t.Fatal(err)
+	}
+	job, err := s.stageRecovery()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(job.files[own]) == 0 || !bytes.Equal(job.files[twin], job.files[own]) ||
+		!bytes.Equal(s.recoveryMap(), job.files[own]) || !bytes.Contains(job.files[millDialogueFile], []byte("Help the mill.")) {
+		t.Fatal("expected identical maps and the edited mill dialogue")
+	}
+	if want := filepath.Join(job.folder, filepath.FromSlash(own)); job.record.Open != want {
+		t.Fatalf("recovery opens %q, want %q", job.record.Open, want)
+	}
+}
+
 func TestSecondRecoveryOpensWithTheEditedMessage(t *testing.T) {
 	s, _ := secondEventTextHost(t, eventTextFixture)
 	x := s.inspector

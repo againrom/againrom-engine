@@ -56,6 +56,7 @@ type Actions struct {
 	// FilmsListedAtOnce lists a film before it plays, skipped or missing, and
 	// the intro always (R2-ENGINE-423); off, its first frame lists it.
 	FilmsListedAtOnce bool
+	BlackAfterReplay  bool // Return to the list on black (MENU-ROUTE-163).
 }
 
 // FirstActions binds the first game's eight buttons.
@@ -70,6 +71,7 @@ var FirstActions = func() Actions {
 	t.Buttons[ServerButton-1] = Button{ActionServer, "server"}
 	t.Buttons[ExitButton-1] = Button{ActionExit, "exit"}
 	t.DragLatches = true
+	t.BlackAfterReplay = true
 	return t
 }()
 

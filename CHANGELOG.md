@@ -58,6 +58,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The host now sees when the other player's character is too weak or too strong for the map.
 - [BASE] Gold dropped in a network game stays out of your purse while the turn is pending.
 - [BASE] A network game needs this version or newer on both sides: players of older builds cannot play together with this one.
+- [ROM1] On the demo, Start mission in the starter and F5 in the map editor now open the chosen mission with the default party.
+- [ROM1] When you finish or skip a replay, the film list returns on a black background. Opening the list again brings back the menu picture.
+- [ROM2] In Russian deathmatch and team games, Bless now uses the damage factor for the power of the flying spell, even when a mod changes only some powers.
 
 ### For map makers and modders
 
@@ -101,6 +104,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The editor shows which replies give document entries and blocks deletion of dialogues that replies start. Editing a line keeps comments, and the editor checks that each translation fits.
 - [BASE] A broken dialogue file or a dialogue started only by itself can now be removed, and tavern talks keep their comments when edited.
 - [BASE] `give_item` takes an item by the word the mod files use for it, no longer by the name the game shows.
+- [BASE] After a crash, the editor reopens the map you were editing even when another map in the project has identical contents.
 
 ## 0.183.0
 

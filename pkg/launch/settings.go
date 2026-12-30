@@ -120,7 +120,7 @@ var (
 		Usage: "keep editor test saves and other player files in testplay-profile under the player profile"}
 	// -hero is the map editor's test play: the party window chose the hero.
 	Hero = Setting{Key: "hero", Kind: Text, Flag: "hero", Needs: "mission",
-		Usage: "with -mission, skip the character generation screen: the hero is the one it makes for this kind when nothing on it is changed (one of: %s)"}
+		Usage: "with -mission, skip the character generation screen: the hero is the one it makes for this kind when nothing on it is changed (one of: %s); a base without character generation ignores it"}
 	SmoothRegen = Setting{Key: "smooth-regen", Kind: Switch, Default: "false", Flag: "smooth-regen",
 		Usage: "restore health and mana in many small steps instead of rarer larger ones, at the same overall speed (off by default)"}
 	NetworkMapDebug = Setting{Key: "net-map-debug", Kind: Switch, Default: "false", Flag: "net-map-debug",

@@ -138,6 +138,14 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 	} else if path, ok := mapHostPath(ui.ParseMapSource(s.source), x.archives); ok {
 		j.record.Target = path
 	}
+	if own := s.ownMap(); s.model != nil && own != "" {
+		for name := range files {
+			if namefold.HostEqual(name, own) {
+				j.record.Open = filepath.Join(j.folder, filepath.FromSlash(name))
+				return j, nil
+			}
+		}
+	}
 	if held := s.recoveryMap(); len(held) > 0 {
 		for _, name := range slices.Sorted(maps.Keys(files)) {
 			if isMapExt(filepath.Ext(name), namefold.HostEqual) && string(files[name]) == string(held) {

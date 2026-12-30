@@ -242,10 +242,10 @@ func (w *World) applySavedPoint(n SavedSpellNode) {
 	if n.HasCaster {
 		ci = indexOfEntity(w.entities, n.Caster)
 	}
-	w.applyFrozenPoint(ci, ti, rule, n.Value.PE48)
+	w.applyFrozenPoint(ci, ti, rule, n.Value.PE48, 0)
 }
 
-func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffect) {
+func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffect, power int32) {
 	if ti < 0 || payload == nil || !w.spellActsOn(w.entities[ti], rule) {
 		return
 	}
@@ -254,7 +254,7 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		return
 	}
 	if read.direct {
-		w.applySavedDirectDamage(&rule, payload)
+		w.applySavedDirectDamage(&rule, payload, power)
 		rule.Delivery = 1
 		if w.ordinaryEffect(ci, ti, rule, 0) {
 			w.markSpellEffect(ti, rule.ID)

@@ -64,7 +64,7 @@ func TestStoredScrollAndWeaponCastsKeepTheRulesOfADirectCast(t *testing.T) {
 		{"a stored point marks a target with no owner", func(t *testing.T, second bool) {
 			w := world(t, second, timed)
 			w.entities[1].Owner = 0
-			w.applyFrozenPoint(0, 1, timed, &payload)
+			w.applyFrozenPoint(0, 1, timed, &payload, 0)
 			if e := w.entities[1]; e.SpellFX == 0 || e.SpellFXSpell != 17 || len(w.attached) != 0 {
 				t.Errorf("mark %d of spell %d and effects %v, want the mark alone", e.SpellFX, e.SpellFXSpell, w.attached)
 			}

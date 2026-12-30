@@ -48,6 +48,9 @@ type mediaUI struct {
 	back    Screen
 	at      time.Time // last roll step; zero before the first
 	steps   int       // pixels the roll has advanced
+
+	replayPending bool // List replay awaits its first frame (MENU-ROUTE-163).
+	blackBackdrop bool // Hide the menu behind the list (MENU-ROUTE-163).
 }
 
 func (a *App) SetCutsceneLibrary(entries []CutsceneEntry, seen []string, record func(string) error, words CutsceneLibraryWords) {
@@ -215,6 +218,7 @@ func (a *App) movieList() *Picker {
 }
 
 func (a *App) openCutsceneLibrary() {
+	a.media.replayPending, a.media.blackBackdrop = false, false
 	a.media.list, a.media.press, a.media.bar = nil, windowRun{}, scrollBarInput{}
 	a.flow.setScreen(ScreenCutsceneLibrary)
 	if a.media.words.Title == "" {
@@ -242,7 +246,9 @@ func (a *App) replayMovie() {
 	a.media.message = ""
 	if !a.PlayCutsceneSequence(NumberedCutscenes(entries[max(a.movieList().Selection(), 0)].Directory)) {
 		a.media.message = a.mediaMessages().Unavailable
+		return
 	}
+	a.media.replayPending = a.assets.Bindings().BlackAfterReplay
 }
 
 // modifiersOnly reports keys that are all Shift, Ctrl or Pause.
@@ -348,7 +354,9 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 
 func (a *App) composeCutsceneLibrary() *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	if a.assets != nil {
+	if a.media.blackBackdrop {
+		draw.Draw(dst, dst.Bounds(), image.Black, image.Point{}, draw.Src)
+	} else if a.assets != nil {
 		draw.Draw(dst, dst.Bounds(), a.assets.Compose(a.sel.State()), image.Point{}, draw.Src)
 	}
 	layout := a.cutsceneLayout()

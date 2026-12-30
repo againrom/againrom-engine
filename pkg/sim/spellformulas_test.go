@@ -341,6 +341,57 @@ func TestOwnEntriesKeepTheSpellsNumbers(t *testing.T) {
 	// Each formula's highest entry and its number of entries.
 	bounds := map[int][2]int32{int(FormulaPower): {255, 511}, int(FormulaDamage): {30000, 256}, int(FormulaRange): {255, 256}, int(FormulaDuration): {1000000, 256}, int(FormulaMagnitude): {32767, 256}}
 	const own = -1 << 31
+	for _, tc := range []struct {
+		name         string
+		table        []int32
+		mode         GameType
+		blessed      bool
+		lo, hi, want int32
+	}{
+		{"own then factor", []int32{own, 30}, GameDeathmatch, true, 64, 64, 256},
+		{"own then double", []int32{own, 60}, GameTeamplay, true, 64, 64, 512},
+		{"both factors", []int32{30, 30}, GameDeathmatch, true, 64, 64, 256},
+		{"factor then own", []int32{30, own}, GameTeamplay, true, 64, 64, 8},
+		{"no table", nil, GameDeathmatch, true, 64, 64, 8},
+		{"unblessed", []int32{own, 30}, GameDeathmatch, false, 64, 64, 64},
+		{"cooperative", []int32{own, 30}, GameCooperative, true, 64, 64, 64},
+		{"wide column", nil, GameTeamplay, true, 90, 270, 744},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var set SpellFormulaSet
+			set.Spell[FormulaDamage][1] = tc.table
+			bless := secondRow(SpellRule{ID: 20, SpellDuration: 10})
+			bolt := secondRow(SpellRule{ID: 1, School: 1, TargetsUnit: true, Damaging: true,
+				DamageMin: tc.lo, DamageMax: tc.hi, Delivery: 2, EffectSpeed: 128, MaxRange: 15})
+			caster, target := spEnt(1, 1, 1), spEnt(2, 5, 1)
+			caster.Owner, target.Owner = SelfSlot, 2
+			target.HP, target.MaxHP = 1000, 1000
+			w := spSecondWorld(t, 1, []SpellRule{bolt, bless}, caster, target)
+			w.SetRules(formulaRules(t, set))
+			w.SetBuildRules(BuildRules{SessionMap: true, GameType: tc.mode, SessionBless: true})
+			if tc.blessed && !w.ordinaryEffect(0, 0, bless, 30) {
+				t.Fatal("Bless did not attach")
+			}
+			direct := bolt
+			direct.Delivery = 1
+			if loss, ok := w.pointLoss(0, 1, direct, 1); !ok || loss != int64(tc.want) {
+				t.Errorf("immediate damage %d, known %v, want %d", loss, ok, tc.want)
+			}
+			if loss, ok := w.pointLoss(0, 1, bolt, 1); !ok || loss != int64(tc.want) {
+				t.Errorf("forecast %d, known %v, want %d", loss, ok, tc.want)
+			}
+			if !w.ordinaryEffect(0, 1, bolt, 1) || len(w.deliveries) != 1 || w.deliveries[0].Payload == nil || w.deliveries[0].Remaining == 0 {
+				t.Fatal("expected a bolt in flight with a frozen pair")
+			}
+			w.rng.scripted = &middleRolls{}
+			for tick := 0; tick < 32 && w.PendingSpellDeliveries() > 0; tick++ {
+				Step(w, nil)
+			}
+			if got := target.HP - w.entities[1].HP; w.PendingSpellDeliveries() != 0 || got != tc.want {
+				t.Fatalf("bolt took %d, want %d", got, tc.want)
+			}
+		})
+	}
 	for _, second := range []bool{false, true} {
 		game := testFirstGame
 		if second {

@@ -45,6 +45,7 @@
 // itself open anything, so a bare launch still shows the menu. -picker is
 // mutually exclusive with an explicit -mission and changes what NEW GAME opens
 // instead of bypassing the menu.
+// Without generation, -mission opens the map with the default party.
 //
 // -markers draws a diagnostic cross on every placed structure, every placed
 // unit and every static object of the map on screen. One question, three
@@ -732,12 +733,11 @@ func startupSoundOptions(store game.OptionsStore, o options) game.SoundOptions {
 // confirmed spread does what front.NewGameBegin(o.startMission(front)) does
 // for the install's game: the first game opens that mission, the second game
 // commits its new campaign and shows its first town.
+// A base without generation uses DirectNewGame and ignores -hero.
 func armNewGameDoor(app *ui.App, front *game.FrontEnd, o options) error {
-	// A base that ships no generation art opens its first mission from NEW GAME
-	// (front.App installed that); there is no generation for -mission to open.
-	if p := front.Base().Profile; p.Limits.NoCharacterGeneration {
+	if front.Base().Profile.Limits.NoCharacterGeneration {
 		if o.missionSet {
-			return fmt.Errorf("-mission opens character generation, which base %s does not ship; start New Game from the menu, it opens mission %d", p.ID, p.Mission())
+			return app.OpenMission(front.DirectNewGame(o.startMission(front)))
 		}
 		return nil
 	}

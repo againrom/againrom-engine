@@ -296,11 +296,8 @@ func SavedAreaPayloadSupported(w *World, e *SavedEffect) bool {
 
 // applySavedDirectDamage writes a frozen direct-damage payload's base, spread
 // and school onto the rule that carries it.
-func (w *World) applySavedDirectDamage(rule *SpellRule, p *SavedEffect) {
-	// The stored pair already holds a damage table's factor, so no roll applies
-	// it again. A tabled spell still has its pair blessed whole.
-	_, tabled := w.rules.SpellFormulaAt(rules.FormulaDamage, rule.ID, 0)
-	rule.pairFixed, rule.fixedBlessWhole = true, tabled
+func (w *World) applySavedDirectDamage(rule *SpellRule, p *SavedEffect, power int32) {
+	rule.pairFixed, rule.fixedBlessWhole = true, w.spellRow().blessWhole(w.rules, *rule, power)
 	rule.Damaging, rule.Restorative = true, false
 	rule.DamageMin = int32(p.DirectDamage[19])
 	rule.DamageMax = rule.DamageMin + int32(p.DirectDamage[20])
