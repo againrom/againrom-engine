@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
+	"go.starlark.net/starlark"
 )
 
 const practiceManifest = "id='practice'\ntitle='Practice'\nversion='1'\napi=2\n"
@@ -176,10 +177,11 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 			t.Fatal(body, given, faults, lines)
 		}
 	}
+	const lastSetting = "[last]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=12\n"
 	for _, answer := range []string{"0", "change('last', 1, None)", "True"} {
 		var faults []string
 		data := files("def on_kill(e):\n    ui.float_text(e.target, 'ok')\n    return " + answer + "\n")
-		data[mod.SettingsName] = "[last]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=12\n"
+		data[mod.SettingsName] = lastSetting
 		r, err := Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom2-ru", nil, Options{Report: func(s string) { faults = append(faults, s) }})
 		if err != nil {
 			t.Fatal(err)
@@ -371,11 +373,116 @@ def on_cast(e):
 		t.Fatal(reports)
 	}
 	reports = nil
-	for _, script := range []string{"def on_kill(e): return e.target.state", "def on_kill(e): return e.time"} {
+	for _, script := range []string{"def on_kill(e): return e.target.state", "def on_kill(e): return e.time", "def on_walk_cast(e): return e.enemy"} {
 		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), "unknown") {
 			t.Fatal(script, err)
 		}
 	}
+	const pairHint = "write a pair of values. In on_cast, return (spell_id, target_id) or an attack's pick unchanged. In on_walk_cast, return (spell_id, target_id) without lead"
+	if _, err := load("def on_walk_cast(e): return (6, 9, 1)\n", Options{}); err == nil || !strings.Contains(err.Error(), pairHint) {
+		t.Fatal("three values in source", err)
+	}
+	pick := starlark.Tuple{starlark.MakeInt(6), starlark.MakeInt(9), starlark.MakeInt(1)}
+	if answer, err := walkCastPair(pick); answer != 0 || err == nil || err.Error() != "on_walk_cast helps friends: return (spell_id, target_id) without lead" {
+		t.Fatal("attack pick while walking", answer, err)
+	}
+	var traces []string
+	choices, err := load(`def on_experience(e): pass
+def on_attack_started(e): pass
+def on_attack_finished(e): pass
+def on_kill(e): pass
+def on_training(e):
+    if e.mission: return e.mission - 1
+def on_weapon(e): return 2
+def on_cast(e):
+    if e.settings == None or e.heal_cost != 5: fail("cast fields")
+    if e.mission == 2: return (0, 9)
+    pair = (e.spells[0].id, e.hero.id)
+    if e.walking == 1 and len(e.attacks) == 0: return pair
+    if e.walking == 0: return e.attacks[0].pick
+    fail("walking")
+def on_walk_cast(e):
+    return on_cast(e)
+`, Options{Trace: func(s string) { traces = append(traces, s) }, Report: func(s string) { reports = append(reports, s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changes strings.Builder
+	for _, spec := range events {
+		if spec.traceEvent == nil || (spec.traceAnswer == nil) != (spec.answer == nil) {
+			t.Fatal("missing trace for", spec.name)
+		}
+		fmt.Fprintf(&changes, "def %s(e): return change('last', 1, None)\n", spec.name)
+	}
+	covered := map[rules.EventKind]bool{}
+	for _, tc := range []struct {
+		kind    rules.EventKind
+		mission int32
+		want    string
+	}{
+		{rules.Experience, 0, "on_experience kill hero 3 enemy 9 skill 4 amount 7 worth 8 value 6 -> steps 2 current_action false (skill at its limit)"},
+		{rules.AttackStarted, 0, "on_attack_started attacker 3 target 9 skill 4 value 6 -> steps 2"},
+		{rules.AttackFinished, 0, "on_attack_finished attacker 3 target 9 skill 4 value 6 hit 1 damage 5 felled 0 hit_worth 11 -> steps 2"},
+		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
+		{rules.Training, 0, "on_training hero 3 enemy 9 miss 1 amount 7 -> pass, XP 0"},
+		{rules.Training, 1, "on_training hero 3 enemy 9 miss 1 amount 7 -> 0%, XP 0"},
+		{rules.Training, 51, "on_training hero 3 enemy 9 miss 1 amount 7 -> 50%, XP 12"},
+		{rules.Weapon, 0, "on_weapon hero 3 enemy 9 distance 2 -> set 2"},
+		{rules.Casting, 0, "on_cast hero 3 -> spell 6 target 9 lead"},
+		{rules.WalkCasting, 0, "on_walk_cast hero 3 -> spell 6 target 3"},
+	} {
+		covered[tc.kind] = true
+		traces = nil
+		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
+			NoHero: tc.kind == rules.Kill, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
+			Skill: 4, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
+			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
+				if tc.kind != rules.Casting {
+					t.Fatal("unexpected attack forecast", tc.kind)
+				}
+				return []rules.CastAttack{{Spell: 6, Target: 9, Lead: true}}, true
+			}}
+		d := choices.Rules.Decision(tc.kind)
+		if answer := d.Decide(event, false); answer != 0 {
+			d.Trace(event, answer, 12)
+		}
+		if len(traces) != 1 || traces[0] != "tick 10 practice "+tc.want || len(reports) != 0 {
+			t.Fatal(tc.want, traces, reports)
+		}
+	}
+	settingsMod := files(changes.String())
+	settingsMod[mod.SettingsName] = lastSetting
+	settingsRules, err := Load(makeMods(t, map[string]map[string]string{"practice": settingsMod}), "rom2-ru", nil,
+		Options{Report: func(s string) { reports = append(reports, s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range events {
+		if !covered[spec.kind] {
+			t.Fatal("missing trace case for", spec.name)
+		}
+		reports = nil
+		var change rules.Change
+		settingsRules.Rules.Decision(spec.kind).Decide(rules.Event{Change: &change, Read: func(int32) int32 { return 0 }}, false)
+		switch spec.kind {
+		case rules.Training, rules.Casting, rules.WalkCasting, rules.Weapon:
+			if !change.Set || change.Value != 1 || len(reports) != 0 {
+				t.Fatal(spec.name, change, reports)
+			}
+		default:
+			if change.Set || len(reports) != 1 || !strings.Contains(reports[0], "return nothing") {
+				t.Fatal(spec.name, change, reports)
+			}
+		}
+	}
+	for _, kind := range []rules.EventKind{rules.WalkCasting, rules.Casting} {
+		reports = nil
+		d := choices.Rules.Decision(kind)
+		if d.Decide(rules.Event{Mission: 2, HealCost: 5}, false) != 0 || len(reports) != 1 || !strings.Contains(reports[0], "expected (spell_id, target_id) or an attack's pick") {
+			t.Fatal(kind, reports)
+		}
+	}
+	reports = nil
 	const outside = "only in an event of a mission"
 	for _, script := range []string{"ui.float_text(0, 'x')\n", "def init(game, settings): ui.float_text(0, 'x')\n"} {
 		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), outside) {
@@ -408,6 +515,8 @@ def on_attack_finished(e):
     show(e.target, e.hit_worth)
 def on_cast(e):
     return show(e.spells[0].targets[0], 5)
+def on_walk_cast(e):
+    return show(e.spells[0].targets[0], 6)
 def on_training(e):
     return show(e.enemy, 3)
 def on_weapon(e):
@@ -416,7 +525,7 @@ def on_weapon(e):
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []rules.EventKind{rules.Experience, rules.Kill, rules.AttackStarted, rules.AttackFinished, rules.Casting, rules.Training, rules.Weapon} {
+	for _, kind := range []rules.EventKind{rules.Experience, rules.Kill, rules.AttackStarted, rules.AttackFinished, rules.Casting, rules.WalkCasting, rules.Training, rules.Weapon} {
 		var lines []rules.UnitText
 		unit := rules.Unit{MaxHP: 1}
 		event := rules.Event{Hero: unit, Texts: &lines, Amount: 27, Spells: []rules.CastSpell{{Targets: []rules.Unit{unit}}}}
@@ -468,7 +577,7 @@ def on_weapon(e):
 	}
 	for _, answer := range []string{"None", "101", "change('last', 1, None)"} {
 		data := files("def on_training(e): return change('last', min(e.settings.last + e.amount, 12), " + answer + ")\n")
-		data[mod.SettingsName] = "[last]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=12\n"
+		data[mod.SettingsName] = lastSetting
 		r, err := Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom2-ru", nil, Options{})
 		if err != nil {
 			t.Fatal(err)
@@ -481,9 +590,9 @@ def on_weapon(e):
 		}
 	}
 	for _, after := range []string{"", "load-after=['practice']\n"} {
-		other := files("def on_training(e): pass\n")
+		other := files("def on_training(e): pass\ndef on_walk_cast(e): pass\n")
 		other[mod.ManifestName] = strings.Replace(practiceManifest, "practice", "other", 1) + after
-		mods := makeMods(t, map[string]map[string]string{"practice": files(code), "other": other})
+		mods := makeMods(t, map[string]map[string]string{"practice": files(code + "\ndef on_walk_cast(e): return (6, 1)\n"), "other": other})
 		res, err := Load(mods, "rom1-en", nil, Options{})
 		if after == "" {
 			if err == nil || !strings.Contains(err.Error(), "load-after") {
@@ -491,11 +600,12 @@ def on_weapon(e):
 			}
 			continue
 		}
-		if err != nil || len(res.Overrides) != 1 || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 1 || !strings.Contains(res.Providers[0], "other/main.star") {
+		if err != nil || len(res.Overrides) != 2 || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 2 ||
+			!strings.Contains(res.Providers[0], "other/main.star") || !strings.Contains(res.Providers[1], "other/main.star") {
 			t.Fatal(res.Providers, err)
 		}
 		d := res.Rules.Decision(rules.Training)
-		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 0 {
+		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 0 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != 0 {
 			t.Fatal("pass delegated to shadowed rule")
 		}
 	}

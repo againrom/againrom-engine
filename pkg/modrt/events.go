@@ -18,22 +18,26 @@ import (
 )
 
 type eventSpec struct {
-	name   string
-	kind   rules.EventKind
-	calls  uint8
-	steps  uint64
-	fields func(rules.Event) starlark.StringDict
-	answer func(starlark.Value) (int64, error)
+	name        string
+	kind        rules.EventKind
+	calls       uint8
+	steps       uint64
+	fields      func(rules.Event) starlark.StringDict
+	answer      func(starlark.Value) (int64, error)
+	allowChange bool
+	traceEvent  func(rules.Event, string, int32) string
+	traceAnswer func(int64) string
 }
 
 var events = []eventSpec{
-	{"on_experience", rules.Experience, 64, 512, experienceFields, nil},
-	{"on_attack_started", rules.AttackStarted, 64, 512, startedFields, nil},
-	{"on_attack_finished", rules.AttackFinished, 128, 512, finishedFields, nil},
-	{"on_kill", rules.Kill, 240, 1024, killFields, nil},
-	{"on_training", rules.Training, 32, 256, trainingFields, percentage},
-	{"on_cast", rules.Casting, 1, 49152, castFields, castPair},
-	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber},
+	{"on_experience", rules.Experience, 64, 512, experienceFields, nil, false, experienceTrace, nil},
+	{"on_attack_started", rules.AttackStarted, 64, 512, startedFields, nil, false, attackTrace, nil},
+	{"on_attack_finished", rules.AttackFinished, 128, 512, finishedFields, nil, false, finishedTrace, nil},
+	{"on_kill", rules.Kill, 240, 1024, killFields, nil, false, attackTrace, nil},
+	{"on_training", rules.Training, 32, 256, trainingFields, percentage, true, trainingTrace, percentageTrace},
+	{"on_cast", rules.Casting, 1, 49152, castFields(false), castPair, true, castTrace, spellTrace},
+	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber, true, weaponTrace, setTrace},
+	{"on_walk_cast", rules.WalkCasting, 8, 8192, castFields(true), walkCastPair, true, castTrace, spellTrace},
 }
 
 // input omits settings during source checks.
@@ -304,14 +308,16 @@ func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starl
 	return starlark.None, nil
 }
 
-func castFields(e rules.Event) starlark.StringDict {
-	spells := make(starlark.Tuple, len(e.Spells))
-	for i := range e.Spells {
-		spells[i] = &spellValue{from: e.Units, spell: &e.Spells[i]}
+func castFields(walking bool) func(rules.Event) starlark.StringDict {
+	return func(e rules.Event) starlark.StringDict {
+		spells := make(starlark.Tuple, len(e.Spells))
+		for i := range e.Spells {
+			spells[i] = &spellValue{from: e.Units, spell: &e.Spells[i]}
+		}
+		// At rest castEvent fills attacks on the first read.
+		return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "spells": spells,
+			"heal_cost": starlark.MakeInt64(int64(e.HealCost)), "walking": flagValue(walking), "attacks": starlark.Tuple{}}
 	}
-	// attacks stands for castEvent's offers, so that a script may name it.
-	return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "spells": spells, "attacks": starlark.Tuple{},
-		"heal_cost": starlark.MakeInt64(int64(e.HealCost))}
 }
 
 func attackFields(a rules.CastAttack) *starlarkstruct.Struct {
@@ -365,6 +371,13 @@ func (v *castEvent) Attr(name string) (starlark.Value, error) {
 		v.made = out
 	}
 	return v.made, nil
+}
+
+func walkCastPair(v starlark.Value) (int64, error) {
+	if pick, ok := v.(starlark.Tuple); ok && len(pick) == 3 {
+		return 0, errors.New("on_walk_cast helps friends: return (spell_id, target_id) without lead")
+	}
+	return castPair(v)
 }
 
 func castPair(v starlark.Value) (int64, error) {
@@ -477,6 +490,54 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 	return found, nil
 }
 
+func experienceTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("%s hero %d enemy %d skill %d amount %d worth %d value %d -> %s",
+		e.Cause, e.Hero.ID, e.Enemy.ID, e.Skill, e.Amount, e.Worth, e.Value, outcome)
+}
+
+func attackDetails(e rules.Event) string {
+	attacker := fmt.Sprint(e.Hero.ID)
+	if e.NoHero {
+		attacker = "None"
+	}
+	return fmt.Sprintf("attacker %s target %d skill %d value %d", attacker, e.Enemy.ID, e.Skill, e.Value)
+}
+
+func attackTrace(e rules.Event, outcome string, _ int32) string {
+	return attackDetails(e) + " -> " + outcome
+}
+
+func finishedTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("%s hit %s damage %d felled %s hit_worth %d -> %s",
+		attackDetails(e), flagValue(e.Hit), e.Damage, flagValue(e.Felled), e.HitWorth, outcome)
+}
+
+func trainingTrace(e rules.Event, outcome string, gain int32) string {
+	return fmt.Sprintf("hero %d enemy %d miss %s amount %d -> %s, XP %d",
+		e.Hero.ID, e.Enemy.ID, flagValue(e.Miss).String(), e.Amount, outcome, gain)
+}
+
+func percentageTrace(answer int64) string { return fmt.Sprintf("%d%%", answer) }
+
+func weaponTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("hero %d enemy %d distance %d -> %s", e.Hero.ID, e.Enemy.ID, e.Distance, outcome)
+}
+
+func setTrace(answer int64) string { return fmt.Sprintf("set %d", answer) }
+
+func castTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("hero %d -> %s", e.Hero.ID, outcome)
+}
+
+func spellTrace(answer int64) string {
+	spell, target, led := rules.SplitCast(answer)
+	aim := ""
+	if led {
+		aim = " lead"
+	}
+	return fmt.Sprintf("spell %d target %d%s", spell, target, aim)
+}
+
 func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.Decision {
 	var seen sync.Map
 	d := rules.Decision{Mod: p.Mod, Digest: digest, Calls: p.calls}
@@ -485,52 +546,15 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 	}
 	trace := func(e rules.Event, outcome string, gain int32) {
 		if opt.Trace != nil {
-			if p.answer == nil {
-				if e.SkillAtLimit {
-					outcome += " (skill at its limit)"
-				}
-				if p.kind == rules.Experience {
-					opt.Trace(fmt.Sprintf("tick %d %s %s %s hero %d enemy %d skill %d amount %d worth %d value %d -> %s", e.Tick, p.Mod, p.name, e.Cause, e.Hero.ID, e.Enemy.ID, e.Skill, e.Amount, e.Worth, e.Value, outcome))
-				} else {
-					attacker := fmt.Sprint(e.Hero.ID)
-					if e.NoHero {
-						attacker = "None"
-					}
-					extra := ""
-					if p.kind == rules.AttackFinished {
-						extra = fmt.Sprintf(" hit %s damage %d felled %s hit_worth %d", flagValue(e.Hit), e.Damage, flagValue(e.Felled), e.HitWorth)
-					}
-					opt.Trace(fmt.Sprintf("tick %d %s %s attacker %s target %d skill %d value %d%s -> %s", e.Tick, p.Mod, p.name, attacker, e.Enemy.ID, e.Skill, e.Value, extra, outcome))
-				}
-				return
+			if p.answer == nil && e.SkillAtLimit {
+				outcome += " (skill at its limit)"
 			}
-			if p.kind == rules.Weapon {
-				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d distance %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, e.Distance, outcome))
-				return
-			}
-			if p.kind == rules.Casting {
-				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, outcome))
-				return
-			}
-			opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d miss %s amount %d -> %s, XP %d", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, flagValue(e.Miss).String(), e.Amount, outcome, gain))
+			opt.Trace(fmt.Sprintf("tick %d %s %s %s", e.Tick, p.Mod, p.name, p.traceEvent(e, outcome, gain)))
 		}
 	}
 	if opt.Trace != nil && p.answer != nil {
 		d.Trace = func(e rules.Event, answer int64, gain int32) {
-			if p.kind == rules.Weapon {
-				trace(e, fmt.Sprintf("set %d", answer), 0)
-				return
-			}
-			if p.kind == rules.Casting {
-				spell, target, led := rules.SplitCast(answer)
-				aim := ""
-				if led {
-					aim = " lead"
-				}
-				trace(e, fmt.Sprintf("spell %d target %d%s", spell, target, aim), 0)
-				return
-			}
-			trace(e, fmt.Sprintf("%d%%", answer), gain)
+			trace(e, p.traceAnswer(answer), gain)
 		}
 	}
 	refuse := func(e rules.Event, reason, detail string) int64 {
@@ -649,16 +673,18 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			}
 			return refuse(e, reason, detail)
 		}
-		if p.answer == nil && v != starlark.None {
-			return refuse(e, "bad answer", p.name+" tells what happened: return nothing")
-		}
 		var write rules.Change
 		if wrapper, ok := v.(*changedAnswer); ok {
+			if !p.allowChange {
+				return refuse(e, "bad answer", p.name+" tells what happened: return nothing. Remove change(...)")
+			}
 			write = p.change(wrapper)
 			if !write.Set || e.Change == nil || e.Read == nil {
 				return refuse(e, "bad change", "expected one declared live setting and an allowed value")
 			}
 			v = wrapper.answer
+		} else if p.answer == nil && v != starlark.None {
+			return refuse(e, "bad answer", p.name+" tells what happened: return nothing")
 		}
 		var n int64
 		if v != starlark.None {
@@ -678,8 +704,8 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
-		} else if n == 0 {
-			trace(e, "0%", 0)
+		} else if n == 0 && opt.Trace != nil {
+			trace(e, p.traceAnswer(n), 0)
 		}
 		return n
 	}

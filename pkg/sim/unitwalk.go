@@ -123,6 +123,10 @@ func (w *World) stepUnit(id EntityID, scratch *routeScratch, r *stepRun) {
 	}
 }
 
+func (r *stepRun) ordered(id EntityID) bool {
+	return r.claimed[id] || slices.ContainsFunc(r.cmds, func(c Command) bool { return c.Entity == id })
+}
+
 func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch, r *stepRun) {
 	switch p {
 	case unitEffects:
@@ -181,7 +185,11 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 		w.takePendingAttack(i)
 	case unitMovement:
 		scratch.settle(w, i)
+		arriving := w.rules.Listens(ruleWalkCasting) && w.finishingStep(i)
 		u.still = w.walkUnit(scratch, i, u.still) || u.still
+		if arriving && !u.released && !r.ordered(u.id) && w.walkCastMoment(i) {
+			w.castByRule(i, ruleWalkCasting)
+		}
 	case unitStrike:
 		e := &w.entities[i]
 		lands := e.swingBegun() && e.AttackCountdown <= 1

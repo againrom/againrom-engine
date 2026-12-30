@@ -132,6 +132,7 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/base/menus.md` |
 | `docs/divergences/owner-accepted/base/mods-items-and-maps.md` |
 | `docs/divergences/owner-accepted/base/mods-missions.md` |
+| `docs/divergences/owner-accepted/base/mods-scripts.md` |
 | `docs/divergences/owner-accepted/base/mods.md` |
 | `docs/divergences/owner-accepted/base/saves.md` |
 | `docs/divergences/owner-accepted/base/simulation.md` |

@@ -10,6 +10,7 @@ const (
 	AttackStarted
 	AttackFinished
 	Kill
+	WalkCasting
 	eventCount
 )
 

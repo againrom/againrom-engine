@@ -87,6 +87,9 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 		slices.Sort(names)
 		guide[key] = names
 	}
+	if !slices.Equal(guide["on_cast"], guide["on_walk_cast"]) {
+		t.Fatal("casting fields differ at rest and on the move")
+	}
 	var script string
 	for _, part := range strings.Split(chapter, "```python\n")[1:] {
 		body, _, _ := strings.Cut(part, "```")

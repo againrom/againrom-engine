@@ -557,6 +557,19 @@ check or the launch.
 
 ## Rules in scripts
 
+A fact returns nothing, and a question returns an answer or `None` to leave the choice to the game.
+
+| Event | Kind | People | Return | Meaning of `None` |
+|---|---|---|---|---|
+| `on_attack_started` | Fact | `attacker`, `target`, `party` | Nothing | Continue the attack |
+| `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_experience` | Fact | `hero`, `enemy`, `party` | Nothing | Only `current_action(e)` passes the award on |
+| `on_training` | Question | `hero`, `enemy` | 0 to 100 percent | No extra experience |
+| `on_cast` | Question | `hero` | `(spell_id, target_id)` or `x.pick` | Allow ordinary support |
+| `on_walk_cast` | Question | `hero` | `(spell_id, target_id)` | Walk on |
+| `on_weapon` | Question | `hero`, `enemy` | Set `1` or `2` | Keep the current set |
+
 ```python
 def on_training(e):
     if e.miss:
@@ -564,8 +577,7 @@ def on_training(e):
 ```
 
 With `api = 2` in `mod.toml`, put these lines in `main.star`. A fighter
-earns half the raw experience for a miss. Falling through or returning
-`None` keeps the ordinary result. No `init` is needed.
+earns half the raw experience for a miss. No `init` is needed.
 
 | Read | Meaning |
 |---|---|
@@ -612,7 +624,8 @@ The next mod sees the first mod's changes.
 | on_kill | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_experience | `mission`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `settings`, `hero`, `enemy`, `amount`, `miss` |
-| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost` |
+| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
+| on_walk_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
 | attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
 | on_weapon | `mission`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
 | hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
@@ -871,7 +884,7 @@ paid amounts and the reason `skill at its limit`.
 ### Rising text with `ui.float_text`
 
 Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
-`on_training`, `on_cast`, `on_weapon` or their helpers. A page, HUD,
+`on_training`, `on_cast`, `on_walk_cast`, `on_weapon` or their helpers. A page, HUD,
 `init` or top-level code cannot call it. It returns `None`.
 
 | Argument | Default | What to give |
@@ -1095,6 +1108,88 @@ max = 500
 default = 12
 ```
 
+#### Stop to help with `on_walk_cast(e)`
+
+In both games, define this function in `main.star` with `api = 2` to let a
+party mage pause between steps. Each permanent mage under human control
+gets a chance on reaching the centre of a cell if the walk continues.
+The last cell belongs to ordinary casting. A new order that tick, an
+attack, retreat, escort, support order, pickup, collection, building use
+or another action takes priority.
+
+One function can answer both events because they have the same fields, with
+`e.walking` set to 1 in `on_walk_cast` and 0 in `on_cast`.
+
+```python
+def on_walk_cast(e):
+    return on_cast(e)
+```
+
+On the move, `e.attacks` is empty and `e.spells` lists only support spells
+with `attack` set to 0. The game checks the support level and target settings, plus
+the support spells the player assigned. In the first game, with support
+off, the usual idle heal can still appear if the mage can spare the mana.
+The game skips empty lists and targets already under the same buff.
+
+Return `(s.id, t.id)` from the list without `lead`. The mage stops, casts, recovers and
+continues to the same destination unless given a new order. Another pause
+requires another step. Return `None` to walk on.
+
+Copy [march](examples/march/) or create these files. Open **Help on the
+march** in the spell book and switch it on for each mage you want to stop.
+The mage heals the offered patient below the chosen percentage of full
+health (60 by default). Otherwise the mage casts Haste if offered.
+
+`mods/march/mod.toml`
+
+```toml
+id = "march"
+title = "Help on the march"
+version = "1.0"
+api = 2
+```
+
+`mods/march/main.star`
+
+```python
+def on_walk_cast(e):
+    if not e.settings.walk:
+        return
+    for s in e.spells:
+        if s.word == "Heal":
+            for t in s.targets:
+                if t.hp * 100 < e.settings.below * t.max_hp:
+                    return (s.id, t.id)
+    for s in e.spells:
+        if s.word == "Haste":
+            return (s.id, s.targets[0].id)
+
+title = tr("Help on the march", "Помощь в пути")
+
+def march(v):
+    return ui.window(title, ui.check("walk"), ui.slider("below"))
+
+ui.entry("book", title, march, hero = "mage", key = True)
+```
+
+`mods/march/settings.toml`
+
+```toml
+[walk]
+scope = "hero"
+type = "bool"
+label = { en = "Stop to help", ru = "Останавливаться для помощи" }
+default = false
+
+[below]
+scope = "hero"
+type = "int"
+label = { en = "Heal below (%)", ru = "Лечить при здоровье ниже (%)" }
+min = 0
+max = 100
+default = 60
+```
+
 #### Keep mana for healing
 
 Use [reserve](examples/reserve/) on its own. Set the amount to keep in
@@ -1239,6 +1334,7 @@ clocks and access to the computer are unavailable.
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
+| `on_walk_cast` | Up to 8 calls per tick in unit order, 8,192 steps and 16,384 extra unit or cell visits per call |
 | Weapon sets | One call per fighter per tick, up to four idle calls, 512 steps each |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
@@ -1263,7 +1359,7 @@ and the units on them. By this count the largest shipped map, Horror with
 party there, or a map with well over 2,000 units, can pass the limit. The
 mod is then not asked and ordinary support goes on.
 
-When two mods both define `on_training`, `on_cast` or `on_weapon`, put `load-after = ["practice"]` in the
+When two mods both define `on_training`, `on_cast`, `on_walk_cast` or `on_weapon`, put `load-after = ["practice"]` in the
 manifest of the mod that should replace practice. An unordered pair
 stops launch. Only the winner runs, even if it returns `None`.
 Use the same mods, files, order and starter values for network play
@@ -1819,7 +1915,7 @@ where the setting has one. The write takes effect at that event, so the next
 event already reads it. A wrong name, a value out of bounds or a bad answer
 drops both the write and the answer.
 
-In `on_cast`, the setting changes when the mage starts the chosen spell or
+In `on_cast` and `on_walk_cast`, the setting changes when the mage starts the chosen spell or
 when the rule passes with `None`. If the game refuses the choice or the
 mage cannot start the spell, the setting keeps its previous value.
 

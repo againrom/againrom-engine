@@ -632,6 +632,22 @@ ui.hud(warning)
 - [Missions in the second game](MODS.md#missions-in-the-second-game): миссия на карте
   мира и в городе.
 
+## События в миссии
+
+Если игра сообщает о факте, ничего не возвращайте, а если задаёт вопрос,
+верните ответ или `None`, чтобы игра выбрала сама.
+
+| Событие | Тип | Участники | Что вернуть | Что значит `None` |
+|---|---|---|---|---|
+| `on_attack_started` | Факт | `attacker`, `target`, `party` | Ничего | Атака продолжается |
+| `on_attack_finished` | Факт | `attacker`, `target`, `party` | Ничего | Удар уже состоялся |
+| `on_kill` | Факт | `attacker`, `target`, `party` | Ничего | Цель уже погибла |
+| `on_experience` | Факт | `hero`, `enemy`, `party` | Ничего | Начисление передаёт дальше только `current_action(e)` |
+| `on_training` | Вопрос | `hero`, `enemy` | Процент от 0 до 100 | Без дополнительного опыта |
+| `on_cast` | Вопрос | `hero` | `(spell_id, target_id)` или `x.pick` | Действует обычная поддержка |
+| `on_walk_cast` | Вопрос | `hero` | `(spell_id, target_id)` | Маг идёт дальше |
+| `on_weapon` | Вопрос | `hero`, `enemy` | Номер комплекта `1` или `2` | Оставить оружие в руках |
+
 ## Поля в скриптах
 
 В событии читайте поля у `e`, в окне и строке на карте у `v`, при нажатии у `p`.
@@ -654,7 +670,8 @@ ui.hud(warning)
 | on_kill | `mission`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_experience | `mission`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `settings`, `hero`, `enemy`, `amount`, `miss` |
-| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost` |
+| on_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
+| on_walk_cast | `mission`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
 | Вариант атаки | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
 | on_weapon | `mission`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
 | Набор оружия | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
@@ -974,7 +991,7 @@ def on_weapon(e):
 ## Всплывающий текст над бойцом
 
 Вызывайте `ui.float_text(unit, part, ...)` из трёх событий боя,
-`on_experience`, `on_training`, `on_cast`, `on_weapon` или их вспомогательных
+`on_experience`, `on_training`, `on_cast`, `on_walk_cast`, `on_weapon` или их вспомогательных
 функций. В окне, строке на карте, `init` и вне функций вызов даст ошибку.
 Метод возвращает `None`.
 
@@ -1152,6 +1169,104 @@ label = { en = "Otherwise keep mana", ru = "Иначе оставить маны
 min = 0
 max = 500
 default = 12
+```
+
+### Помощь в пути с `on_walk_cast(e)`
+
+В обеих играх маг может остановиться между шагами, чтобы помочь отряду.
+Для этого укажите `api = 2` и добавьте в `main.star` функцию ниже.
+Игра спрашивает мод, когда маг дошёл до центра клетки и ему ещё идти
+дальше. В конце пути действуют обычные правила. Свою очередь получает
+каждый постоянный маг отряда под управлением игрока.
+
+Новый приказ в этот такт, атака, отступление, сопровождение, приказ
+поддерживать отряд, подбор вещей, сбор мешков, вход в здание или уже
+начатое действие имеют приоритет.
+
+На оба вопроса может отвечать одна функция, ведь поля у них одинаковые,
+а отличить их можно по `e.walking` (1 в `on_walk_cast`, 0 в `on_cast`).
+
+```python
+def on_walk_cast(e):
+    return on_cast(e)
+```
+
+В пути список `e.attacks` пуст, а в `e.spells` есть только заклинания
+поддержки с `attack` равным 0. Игра учитывает уровень поддержки и выбор
+целей, а также заклинания поддержки, которые игрок назначил на автокаст.
+В первой игре даже при выключенной поддержке маг может предложить обычное
+лечение, если хватит маны с учётом запаса. Пока усиление действует,
+на ту же цель его не предлагают. При пустом списке вызова нет.
+
+Верните пару `(s.id, t.id)` из списка без `lead`. Маг остановится, произнесёт
+заклинание, восстановится и продолжит путь к прежней цели, если вы
+не дали новый приказ. Для следующей остановки нужно сделать ещё шаг.
+Верните `None`, чтобы идти дальше. С `change(...)` настройка меняется
+при начале заклинания или при ответе `None`. Если игра отклонит пару,
+настройка останется прежней.
+
+За такт игра вызывает функцию до 8 раз в порядке обхода отряда.
+На один вызов даётся 8 192 шага скрипта и 16 384 дополнительных
+проверки бойцов или клеток. Если два мода задают одно и то же правило
+(`on_training`, `on_cast`, `on_walk_cast` или `on_weapon`), укажите
+второму `load-after` с именем первого. Без этого игра откажется их
+запускать вместе. Работает только второе правило, даже при ответе `None`.
+
+Скопируйте [march](examples/march/) или создайте эти три файла.
+В книге заклинаний откройте «Помощь в пути». Включите её отдельно
+для каждого мага. По умолчанию она выключена. Маг лечит того, кого
+предложила игра, если у него осталось меньше 60 % здоровья. Порог
+можно изменить. В остальных случаях маг применяет «Ускорение»,
+если оно есть в списке.
+
+`mods/march/mod.toml`
+
+```toml
+id = "march"
+title = "Help on the march"
+version = "1.0"
+api = 2
+```
+
+`mods/march/main.star`
+
+```python
+def on_walk_cast(e):
+    if not e.settings.walk:
+        return
+    for s in e.spells:
+        if s.word == "Heal":
+            for t in s.targets:
+                if t.hp * 100 < e.settings.below * t.max_hp:
+                    return (s.id, t.id)
+    for s in e.spells:
+        if s.word == "Haste":
+            return (s.id, s.targets[0].id)
+
+title = tr("Help on the march", "Помощь в пути")
+
+def march(v):
+    return ui.window(title, ui.check("walk"), ui.slider("below"))
+
+ui.entry("book", title, march, hero = "mage", key = True)
+```
+
+`mods/march/settings.toml`
+
+```toml
+[walk]
+scope = "hero"
+type = "bool"
+label = { en = "Stop to help", ru = "Останавливаться для помощи" }
+default = false
+
+[below]
+scope = "hero"
+type = "int"
+label = { en = "Heal below (%)", ru = "Лечить при здоровье ниже (%)" }
+min = 0
+max = 100
+default = 60
 ```
 
 ## Проверить и отдать

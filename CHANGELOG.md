@@ -85,6 +85,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod can let a walking mage stop, heal or strengthen his own and go on to the same destination (example march); the modding guide has one table of all events.
 - [BASE] Mission adjustments can grant skill experience and set a minimum such as `">=45"`. In ROM2 they also work for Iglez and Dina.
 - [BASE] Adding `"+N"` to a skill now respects the mod's skill limit above 100 and leaves higher skills alone.
 - [BASE] New, copied and pasted units and buildings no longer inherit the name of a deleted one when they reuse its number.

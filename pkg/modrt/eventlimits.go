@@ -189,7 +189,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			}
 		case *syntax.TupleExpr:
 			if len(x.List) != 2 {
-				bad("expected a pair")
+				bad("write a pair of values. In on_cast, return (spell_id, target_id) or an attack's pick unchanged. In on_walk_cast, return (spell_id, target_id) without lead")
 			}
 		case *syntax.SliceExpr:
 			bad("use a list and a single index")

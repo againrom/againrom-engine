@@ -704,7 +704,7 @@ func (w *World) stepHandRule(r *stepRun) {
 		if t := w.weaponTurn; t != nil && t.skipped(id) {
 			continue
 		}
-		ordered := r.claimed[id] || slices.ContainsFunc(r.cmds, func(c Command) bool { return c.Entity == id })
+		ordered := r.ordered(id)
 		if i := indexOfEntity(w.entities, id); i >= 0 && !ordered && !w.entities[i].HasAttackTarget && w.freeToChangeHands(i) {
 			w.askWeapon(i, -1, w.weaponOptions(i), "idle")
 		}
@@ -716,7 +716,7 @@ func (w *World) stepHandRule(r *stepRun) {
 func (w *World) freeToChangeHands(i int) bool {
 	e := &w.entities[i]
 	return e.InLife(LifeStanding) && w.rom2ActivityMask().actorActive(e) && w.autoCastMoment(i) &&
-		!w.scriptBarred(i) && !w.stoneCursed(i)
+		!w.scriptBarred(i, false) && !w.stoneCursed(i)
 }
 
 func (w *World) windsUpSpell(i int) bool {

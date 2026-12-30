@@ -518,6 +518,9 @@ func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotO
 	}
 	out := at[centre]
 	walkCellRings(centre, reach, cellRingWalk{}, func(x, y int64) bool {
+		if !w.walk.castBudget.visit(1) {
+			return true
+		}
 		out = append(out, at[cell{x: int32(x), y: int32(y)}]...)
 		return false
 	})

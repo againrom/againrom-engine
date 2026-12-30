@@ -2437,7 +2437,7 @@ func (w *World) stepAutoCast(i int, claimed bool, obs *castObs) {
 		e.AutoSpells = w.settledAutoSpells(*e)
 	}
 	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i, obs) ||
-		w.walk.mageTurn && w.walk.mage == w.entities[i].ID && w.castByRule(i) {
+		w.walk.mageTurn && w.walk.mage == w.entities[i].ID && w.castByRule(i, ruleCasting) {
 		return
 	}
 	// An idle mage asks for support once a group pass; an attacking one
@@ -2453,10 +2453,12 @@ func (w *World) stepAutoCast(i int, claimed bool, obs *castObs) {
 // only then, so no unit casts on the move (owner).
 func (w *World) autoCastMoment(i int) bool {
 	e := &w.entities[i]
-	if e.PendingOrder.Stored || e.HasPendingAttackTarget || e.HasTarget && !e.HasAttackTarget {
-		return false
-	}
-	return w.orderStateAt(i).phase() == orderPhaseNone
+	return (!e.HasTarget || e.HasAttackTarget) && w.autoCastReady(i)
+}
+
+func (w *World) autoCastReady(i int) bool {
+	e := &w.entities[i]
+	return !e.PendingOrder.Stored && !e.HasPendingAttackTarget && w.orderStateAt(i).phase() == orderPhaseNone
 }
 
 // autoCastable reports whether AUTOMATIC selection may pick rule at all. A
@@ -2615,6 +2617,10 @@ func (w *World) knownRestorative(ci int) (SpellRule, bool) {
 }
 
 func (w *World) autoCastOrder(ci int) []SpellRule {
+	return w.autoCastOrderAt(ci, false)
+}
+
+func (w *World) autoCastOrderAt(ci int, walking bool) []SpellRule {
 	// A unit Retreat keeps walking away from a living hostile casts nothing
 	// new: an automatic cast is not pre-existing action progress and must not
 	// starve the next away decision. With no living hostile in the flee radius
@@ -2638,19 +2644,25 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 		// A series looks for no target of a spell the mage cannot pay for.
 		armed = slices.DeleteFunc(armed, func(r SpellRule) bool { return !bookAffords(w.entities[ci], r) })
 	}
-	if heals {
+	if heals || walking && (!healArmIdles[w.game.healArm] || w.AutoCast(w.entities[ci].Owner).Level() != 0) {
 		return armed
 	}
 	var order []SpellRule
 	// Marked support goes before the unmarked heal (DIV-7968). An engaged mage
 	// tries an armed attack first; the heal arm's mage never does.
-	armedFirst := len(armed) != 0 && (!attacksFoes(armed[0]) || w.engaged(ci) && !w.healArmRules(w.entities[ci]))
+	armedFirst := len(armed) != 0 && (walking || !attacksFoes(armed[0]) || w.engaged(ci) && !w.healArmRules(w.entities[ci]))
 	if armedFirst {
 		order = armed
 	}
 	// A computer mage's unbidden heal is supportCast's (AI-963, R2-ENGINE-2041).
 	_, computer := w.computerSupport(w.entities[ci])
-	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && !underCommand(w.entities[ci]) && !w.shortOfMove(ci) && !w.inCombat(ci) {
+	mayHeal := func() bool {
+		if walking {
+			return w.supportAllowed(ci)
+		}
+		return !underCommand(w.entities[ci]) && !w.shortOfMove(ci) && !w.inCombat(ci)
+	}
+	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && mayHeal() {
 		order = append(order, heal)
 	}
 	if !armedFirst {
@@ -3023,7 +3035,7 @@ func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID
 		return caster.ID, true
 	}
 	hurt := func(e Entity) bool { return e.MaxHP > 0 && e.HP/e.MaxHP < 1 }
-	if !slices.ContainsFunc(w.entities, hurt) {
+	if !w.walk.castBudget.visit(len(w.entities)) || !slices.ContainsFunc(w.entities, hurt) {
 		return 0, false
 	}
 	var kept []int

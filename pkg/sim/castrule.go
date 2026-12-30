@@ -8,7 +8,10 @@ import (
 )
 
 // ruleCasting is the event of a main mage's automatic cast.
-const ruleCasting = rules.Casting
+const (
+	ruleCasting     = rules.Casting
+	ruleWalkCasting = rules.WalkCasting
+)
 
 func (w *World) castingMage() (EntityID, bool) {
 	if w.rules.Decision(ruleCasting).Decide == nil {
@@ -142,7 +145,13 @@ func (o *castOffers) targets(w *World, ci, id int) []rules.Unit {
 	return units
 }
 
-func (w *World) castOptions(ci int) []rules.CastSpell {
+func supportChoice(rule SpellRule) bool {
+	arm := spellArmOf(rule.arm())
+	return !arm.summon && !goesAtFoes(rule) && !arm.controlSpirit
+}
+
+func (w *World) castOptions(ci int, kind rules.EventKind) []rules.CastSpell {
+	walking := kind == ruleWalkCasting
 	caster := w.entities[ci]
 	var offers castOffers
 	var power [SpellIDLimit]int32
@@ -152,7 +161,7 @@ func (w *World) castOptions(ci int) []rules.CastSpell {
 			continue
 		}
 		rule, p, refusal := w.bookCastRow(caster, uint32(id), false)
-		if refusal != "" || !CastsUnbidden(rule) || !bookAffords(caster, rule) {
+		if refusal != "" || !CastsUnbidden(rule) || !bookAffords(caster, rule) || walking && !supportChoice(rule) {
 			continue
 		}
 		s := &offers.rows[id]
@@ -177,8 +186,7 @@ func (w *World) castOptions(ci int) []rules.CastSpell {
 		if offers.rows[id].ID == 0 {
 			continue
 		}
-		arm := spellArmOf(rule.arm())
-		if arm.summon || goesAtFoes(rule) || arm.controlSpirit {
+		if !supportChoice(rule) {
 			w.autoBookTarget(ci, rule, power[id], &offers)
 		} else {
 			support = true
@@ -186,6 +194,21 @@ func (w *World) castOptions(ci int) []rules.CastSpell {
 	}
 	if support && w.AutoCast(caster.Owner).Level() != 0 && w.supportAllowed(ci) {
 		w.visitSupport(ci, &offers)
+	}
+	if support && walking {
+		for _, rule := range w.autoCastOrderAt(ci, true) {
+			if rule.ID >= SpellIDLimit || offers.rows[rule.ID].ID == 0 {
+				continue
+			}
+			target, ok := w.autoCastTarget(ci, rule)
+			if !ok {
+				continue
+			}
+			if _, standing := effectIndex(w.attached, target, rule.ID); standing && !rule.Restorative {
+				continue
+			}
+			offers.add(w, ci, indexOfEntity(w.entities, target), rule)
+		}
 	}
 	var spells []rules.CastSpell
 	for id, row := range offers.rows {
@@ -211,23 +234,44 @@ func (w *World) restHealWaits(ci int, spells []rules.CastSpell) bool {
 
 // scriptBarred reports what keeps a script from acting for unit i: a command,
 // a retreat, a building in use or a computer's control.
-func (w *World) scriptBarred(i int) bool {
+func (w *World) scriptBarred(i int, walking bool) bool {
 	e := &w.entities[i]
-	return underCommand(*e) || e.ActorState == actorStateRetreat || w.usingStructure(e.ID) || w.computerControlledUnit(*e)
+	return !walking && underCommand(*e) || e.ActorState == actorStateRetreat || w.usingStructure(e.ID) || w.computerControlledUnit(*e)
 }
 
-func (w *World) castByRule(ci int) bool {
-	e := &w.entities[ci]
-	if !w.liveMainHero(e) || !skillMage(*e) || w.autoCastBars(ci) || e.ActorState == actorStateSupport || w.scriptBarred(ci) {
+func (w *World) finishingStep(i int) bool {
+	e := &w.entities[i]
+	return e.Transit == 1 && (!e.Stride.Present || e.Stride.StepX != 0 || e.Stride.StepY != 0) || w.savedStepActive(e.ID)
+}
+
+func (w *World) walkCastMoment(i int) bool {
+	e := &w.entities[i]
+	if m := w.motionFor(e.ID); m != nil && m.Current && !m.Position.centred() {
 		return false
 	}
-	d := w.rules.Decision(ruleCasting)
+	return e.HasTarget && (e.X != e.TargetX || e.Y != e.TargetY) && !e.HasAttackTarget &&
+		!e.HasEscortTarget && e.PendingOrder.Kind == PendingNone && w.autoCastReady(i) &&
+		w.rom2ActivityMask().actorActive(e)
+}
+
+func (w *World) castByRule(ci int, kind rules.EventKind) bool {
+	e := &w.entities[ci]
+	walking := kind == ruleWalkCasting
+	if !w.liveMainHero(e) || !skillMage(*e) || w.autoCastBars(ci) || e.ActorState == actorStateSupport || w.scriptBarred(ci, walking) {
+		return false
+	}
+	d := w.rules.Decision(kind)
+	if walking && w.ruleCalls[kind] >= d.Calls {
+		return false
+	}
 	budget := castBudget{left: castVisits}
 	w.walk.castBudget = &budget
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(e), Spells: w.castOptions(ci)}
+	event := rules.Event{Tick: w.tick, Hero: ruleUnit(e), Spells: w.castOptions(ci, kind)}
 	w.walk.castBudget = nil
 	if len(event.Spells) != 0 {
-		event.Attacks = w.castForecast(ci, &budget, event.Spells)
+		if !walking {
+			event.Attacks = w.castForecast(ci, &budget, event.Spells)
+		}
 		event.HealCost = w.reserveHealCost(ci)
 	}
 	reject := func(reason string) bool {
@@ -239,16 +283,16 @@ func (w *World) castByRule(ci int) bool {
 	if budget.spent() {
 		return reject("cast visit limit")
 	}
-	if len(event.Spells) == 0 || w.restHealWaits(ci, event.Spells) {
+	if len(event.Spells) == 0 || !walking && w.restHealWaits(ci, event.Spells) {
 		return false
 	}
-	return w.askRule(ruleCasting, d, event, func(answer int64, change rules.Change) bool {
+	return w.askRule(kind, d, event, func(answer int64, change rules.Change) bool {
 		if answer == 0 {
 			w.applyRuleChange(e.ID, change)
 			return true
 		}
 		spell, target, led := rules.SplitCast(answer)
-		if !led {
+		if !led || walking {
 			if _, _, listed := event.CastChoice(answer); !listed {
 				return reject("expected a listed spell and target")
 			}

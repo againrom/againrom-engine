@@ -7,6 +7,193 @@ import (
 
 func castAnswer(spell uint16, target uint32) int64 { return int64(spell)<<32 | int64(target) }
 
+func TestWalkCastStopsOncePerStep(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		heal := hlHeal()
+		heal.ManaCost, heal.DamageMin, heal.DamageMax = 2, 10, 11
+		const healGain = 15 + 1
+		if second {
+			heal.ID = 24
+		}
+		spells := []SpellRule{hlArrow(), heal}
+		if second {
+			AssignSecondGameArms(spells)
+		}
+		world := func(pair bool) *World {
+			mage := acCaster(1, 3, 4, 50, 1<<1|1<<heal.ID, 0)
+			mage.Owner, mage.Speed, mage.MaxHP = SelfSlot, 16, 1000
+			mage.Skill[heal.School] = 15
+			mage.HealthRegenPeriod, mage.HealthRegeneration = 100, -100
+			mage.AttackCharge, mage.AttackRelax = 5, 3
+			party := []Entity{mage}
+			if pair {
+				mage.ID, mage.Y = 2, 8
+				party = append(party, mage)
+			}
+			foe := spEnt(3, 6, 6)
+			foe.Owner = 2
+			w := hlWorld(t, 7, acEnemies(t), spells, append(party, foe)...)
+			setTestGame(w, second)
+			w.SetMainHeroes([]EntityID{1, 2}[:len(party)])
+			w.SetAutoCast(SelfSlot, AutoCastMinimum|AutoCastOwn)
+			return w
+		}
+		listen := func(w *World, choose func(RuleEvent) int64) {
+			w.SetRules(w.Rules().WithDecision(ruleWalkCasting, RuleDecision{Calls: 8, Decide: func(e RuleEvent, over bool) int64 {
+				if over || e.Attacks != nil || len(e.Spells) != 1 || e.Spells[0].Attack ||
+					e.Spells[0].ID != heal.ID || len(e.Spells[0].Targets) != 1 || e.Spells[0].Targets[0].ID != e.Hero.ID {
+					t.Fatalf("unexpected walk choices for %d: %+v", e.Hero.ID, e.Spells)
+				}
+				return choose(e)
+			}}))
+		}
+		w := world(true)
+		var calls [2][]uint64
+		var previous [2]uint16
+		listen(w, func(e RuleEvent) int64 {
+			i := e.Hero.ID - 1
+			m := w.entities[i]
+			if previous[i] != 1 || m.Transit != 0 || !m.HasTarget || m.TargetX != 7 || m.TargetY != m.Y ||
+				m.X != 4+int32(len(calls[i])) || m.X >= m.TargetX {
+				t.Fatalf("hero %d called at %d,%d in transit %d -> %d, target %d,%d", m.ID, m.X, m.Y, previous[i], m.Transit, m.TargetX, m.TargetY)
+			}
+			calls[i] = append(calls[i], e.Tick)
+			return castAnswer(heal.ID, e.Hero.ID)
+		})
+		cmds := []Command{acMove(1, 7, 4), acMove(2, 7, 8)}
+		var healedOnWay [2]bool
+		for range 600 {
+			for i := range previous {
+				previous[i] = w.entities[i].Transit
+			}
+			Step(w, cmds)
+			cmds = nil
+			done := true
+			for i := range previous {
+				m := w.entities[i]
+				if m.X == 7 && !m.HasTarget && m.Transit == 0 {
+					continue
+				}
+				done = false
+				if w.orderStateAt(i).ownsBody() && (m.Transit != 0 || !m.HasTarget || m.TargetX != 7 || m.TargetY != m.Y) {
+					t.Fatalf("cast lost the walk of %d", m.ID)
+				}
+				if m.X < 7 && m.HP > 100 {
+					healedOnWay[i] = true
+				}
+			}
+			if done {
+				break
+			}
+		}
+		for i := range previous {
+			m := w.entities[i]
+			if m.X != 7 || m.Y != 4+4*int32(i) || m.HasTarget || m.Transit != 0 || !healedOnWay[i] ||
+				m.HP != 100+3*healGain || len(calls[i]) != 3 || calls[i][0] != calls[0][0] {
+				t.Fatalf("hero %d at %d,%d HP %d, healed on the way %t, calls %v", m.ID, m.X, m.Y, m.HP, healedOnWay[i], calls)
+			}
+		}
+
+		redirect := world(false)
+		listen(redirect, func(e RuleEvent) int64 { return castAnswer(heal.ID, e.Hero.ID) })
+		move := []Command{acMove(1, 7, 4)}
+		changed, healed := false, false
+		for range 600 {
+			Step(redirect, move)
+			move = nil
+			m := redirect.entities[0]
+			if !changed {
+				if _, _, charging := redirect.CastWindUp(1); charging {
+					move = []Command{acMove(1, 4, 8)}
+					changed = true
+				}
+				continue
+			}
+			if !healed {
+				if m.X != 4 || m.Y != 4 || m.Transit != 0 {
+					t.Fatal("new move interrupted the cast")
+				}
+				healed = m.HP == 100+healGain
+			}
+			if !m.HasTarget && m.Transit == 0 {
+				break
+			}
+		}
+		if m := redirect.entities[0]; !healed || m.X != 4 || m.Y != 8 || m.HasTarget || m.Transit != 0 {
+			t.Fatalf("new move ended at %d,%d, healed %t", m.X, m.Y, healed)
+		}
+
+		for _, answer := range []int64{0, castAnswer(1, 3)} {
+			a, b := world(false), world(false)
+			x, y := &scriptedDraws{}, &scriptedDraws{}
+			a.rng.scripted, b.rng.scripted = x, y
+			asked := 0
+			listen(b, func(RuleEvent) int64 { asked++; return answer })
+			move := []Command{acMove(1, 7, 4)}
+			for range 200 {
+				Step(a, move)
+				Step(b, move)
+				move = nil
+				if a.Hash() != b.Hash() || !slices.Equal(x.widths, y.widths) {
+					t.Fatalf("answer %d changed the world or draws at %d", answer, a.Tick())
+				}
+			}
+			if asked != 3 {
+				t.Fatalf("answer %d, calls %d", answer, asked)
+			}
+		}
+
+		for _, state := range []string{"attack", "pickup", "collect", "retreat", "support", "escort", "computer", "new move", "assigned", "idle", "reserve"} {
+			w := world(false)
+			Step(w, []Command{acMove(1, 7, 4)})
+			for w.entities[0].Transit != 1 && w.Tick() < 100 {
+				Step(w, nil)
+			}
+			m := &w.entities[0]
+			if m.Transit != 1 {
+				t.Fatal("no crossing")
+			}
+			asked := false
+			listen(w, func(RuleEvent) int64 { asked = true; return 0 })
+			switch state {
+			case "attack":
+				m.HasAttackTarget, m.AttackTarget, m.AttackTargetKind = true, 3, AttackTargetUnit
+			case "pickup":
+				m.PendingOrder.Kind = PendingPickup
+			case "collect":
+				m.PendingOrder.Kind = PendingCollect
+			case "retreat":
+				m.ActorState = actorStateRetreat
+			case "support":
+				m.ActorState = actorStateSupport
+			case "escort":
+				m.ActorState, m.HasEscortTarget, m.EscortTarget = actorStateFollow, true, 3
+			case "computer":
+				m.Owner = 2
+			case "assigned":
+				m.AutoSpells = AutoSpellsOf(heal.ID)
+				m.Mana = heal.ManaCost
+				w.SetAutoCast(SelfSlot, 0)
+			case "idle", "reserve":
+				w.SetAutoCast(SelfSlot, 0)
+				if state == "reserve" {
+					m.Mana = heal.ManaCost
+				}
+			}
+			if state == "new move" {
+				Step(w, []Command{acMove(1, 8, 4)})
+			} else {
+				scratch := tickRouteScratch(w)
+				w.runUnitPart(unitMovement, 0, &unitRun{id: 1}, scratch, &stepRun{})
+				releaseRouteScratch(scratch)
+			}
+			if w.entities[0].Transit != 0 || asked != (state == "assigned" || state == "idle") {
+				t.Fatalf("%s: transit %d, called %t", state, w.entities[0].Transit, asked)
+			}
+		}
+	})
+}
+
 func TestCastRuleSharesAutomaticChoices(t *testing.T) {
 	for _, tc := range []struct {
 		armed  uint16
@@ -71,19 +258,19 @@ func TestCastRuleSharesAutomaticChoices(t *testing.T) {
 				t.Fatalf("tick %d, mage %d", tick, id)
 			}
 		}
-		spells := w.castOptions(0)
+		spells := w.castOptions(0, ruleCasting)
 		if len(spells) != 1 || spells[0].Level != 13 || spells[0].School != 1 || len(spells[0].Targets) != 20 ||
 			spells[0].Targets[0].ID != 22 || spells[0].Targets[1].ID != 23 {
 			t.Fatalf("ranked choices %+v", spells)
 		}
 		w.walk.castBudget = &castBudget{left: 1}
-		if partial := w.castOptions(0); len(partial) != 0 || w.walk.castBudget.left >= 0 {
+		if partial := w.castOptions(0, ruleCasting); len(partial) != 0 || w.walk.castBudget.left >= 0 {
 			t.Fatalf("oversized scan yielded %+v", partial)
 		}
 		w.walk.castBudget = nil
 		m := &w.entities[0]
 		m.HasAttackTarget, m.AttackTarget, m.AttackTargetKind, m.ActorState = true, 3, AttackTargetUnit, actorStateEngage
-		if spells = w.castOptions(0); len(spells) != 1 || len(spells[0].Targets) != 1 || spells[0].Targets[0].ID != 3 {
+		if spells = w.castOptions(0, ruleCasting); len(spells) != 1 || len(spells[0].Targets) != 1 || spells[0].Targets[0].ID != 3 {
 			t.Fatalf("ordered target %+v", spells)
 		}
 	})
@@ -158,7 +345,7 @@ func passingCastRule(t *testing.T, second bool, series ...uint16) {
 		}
 		b.entities[0].KnownSpells = 0
 		before := calls
-		if b.castByRule(0) || calls != before {
+		if b.castByRule(0, ruleCasting) || calls != before {
 			t.Fatal("empty book reached the rule")
 		}
 	}
@@ -295,7 +482,7 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 			d := w.Rules().Decision(ruleCasting)
 			d.Reject = func(_ RuleEvent, reason string) { rejected = reason }
 			w.SetRules(w.Rules().WithDecision(ruleCasting, d))
-			started := w.castByRule(0)
+			started := w.castByRule(0, ruleCasting)
 			if got := w.damageObservation.texts; len(got) != int(tc.want) {
 				t.Fatalf("cast labels %+v, want %d", got, tc.want)
 			}

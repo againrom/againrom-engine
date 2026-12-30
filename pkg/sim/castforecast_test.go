@@ -65,7 +65,7 @@ func TestForecastMatchesTheCastAtTheMiddleRolls(t *testing.T) {
 	forecast := func(w *World) map[uint16][]RuleAttack {
 		budget := castBudget{left: 16384}
 		w.walk.castBudget = &budget
-		spells := w.castOptions(0)
+		spells := w.castOptions(0, ruleCasting)
 		w.walk.castBudget = nil
 		offers, ok := w.castForecast(0, &budget, spells)()
 		if !ok || budget.left < 0 {
@@ -204,7 +204,7 @@ func TestForecastMatchesTheCastAtTheMiddleRolls(t *testing.T) {
 			return int64(offers[1].Spell)<<32 | int64(offers[1].Target) | 1<<48
 		})
 		w.walk.mage, w.walk.mageTurn = w.castingMage()
-		if !w.castByRule(0) || len(w.bookCasts) != 1 || !w.bookCasts[0].AtCell || w.bookCasts[0].X != led.X || w.bookCasts[0].Y != led.Y {
+		if !w.castByRule(0, ruleCasting) || len(w.bookCasts) != 1 || !w.bookCasts[0].AtCell || w.bookCasts[0].X != led.X || w.bookCasts[0].Y != led.Y {
 			t.Fatalf("led cast %+v, offer %+v", w.bookCasts, led)
 		}
 		if w.LiveValue(1, 0) != 1 {
