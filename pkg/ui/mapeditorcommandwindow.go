@@ -739,6 +739,28 @@ type ModMapPoint struct {
 	Point, Rect []int
 }
 
+// ModMissionPoint is a table of the open mod that moves mission Number to a
+// world-map point and holds no mission.
+type ModMissionPoint struct {
+	Number   int
+	MapPoint ModMapPoint
+}
+
+// data is p as a read of the missions gives it.
+func (p ModMapPoint) data() map[string]any {
+	point := map[string]any{}
+	if p.Object != 0 {
+		point["object"] = p.Object
+	}
+	if p.Record {
+		point["record"] = true
+	}
+	if p.Point != nil {
+		point["point"], point["rect"] = p.Point, p.Rect
+	}
+	return point
+}
+
 // ModPartyMember is a member of a guest party: its character key, whether it
 // is the waiting party's own hero, and its level (0 the character's own).
 type ModPartyMember struct {
@@ -772,6 +794,7 @@ type ModField struct{ Key, Value string }
 // fields of one mission row as one edit.
 type ModMissionPlacer interface {
 	ModMissionPlaces() []ModMissionPlace
+	ModMissionPoints() []ModMissionPoint
 	ModMissionFields(mission string) []InspectionField
 	PlaceModMission(mission string, to ModMissionPlace) (*InspectionDocument, error)
 	WriteModMission(mission string, fields []ModField) (*InspectionDocument, error)
@@ -892,17 +915,7 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 		row["road-from"] = p.RoadFrom
 	}
 	if mp := p.MapPoint; mp != nil {
-		point := map[string]any{}
-		if mp.Object != 0 {
-			point["object"] = mp.Object
-		}
-		if mp.Record {
-			point["record"] = true
-		}
-		if mp.Point != nil {
-			point["point"], point["rect"] = mp.Point, mp.Rect
-		}
-		row["map_point"] = point
+		row["map_point"] = mp.data()
 	}
 	return row
 }

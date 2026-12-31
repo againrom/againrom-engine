@@ -439,8 +439,7 @@ func worldMapPointUnder(frame worldMapFrame, l popupLayout, p image.Point) (worl
 
 // worldMapClick is a press on the map's ground at p in layout l of spec s: on
 // another mission's dot it chooses that mission; elsewhere on the picture it
-// sends field f the move of the chosen mission's point there. A chosen
-// mission the install's map places, or none, takes no point. While a path
+// sends field f the move of the chosen mission's point there. While a path
 // preview runs the press is the preview's.
 func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField, p image.Point) {
 	frame := worldMapFrameOf(s, f)
@@ -463,7 +462,7 @@ func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField,
 			return
 		}
 	}
-	if chosen.Number > 0 && !chosen.Fixed {
+	if chosen.Number > 0 {
 		_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", chosen.Number, world.X, world.Y))
 	}
 }

@@ -198,6 +198,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A mod can bring Iglez or Dina by an inn talk of its own, with a reply that refuses them, and can cancel the moments when they join by themselves (example ask-iglez). The Characters page of the mod editor edits these rows.
 - [ROM2] After a load, a new quest of an inn now names the unit the map gave that role. It could name another unit of the map.
 - [BASE] With Smoothing on and a mod's sharper pictures, plain ground tiles beside them no longer show faint lines at their borders when zoomed in.
+- [BASE] A mod can now move any mission on the world map, the game's own ones too: drag it on the World map page, which now opens for the second game as well. Before, only missions a mod added could be placed.
 
 ## 0.183.0
 

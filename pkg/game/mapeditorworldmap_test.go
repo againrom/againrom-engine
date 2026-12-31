@@ -155,10 +155,10 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 		t.Fatal(err)
 	}
 	read, err := mod.ParseMissions(s.workspace.Package.ID, mod.MissionsFile, src, look, s.inspector.pageLanguage())
-	if err != nil || len(read.Missions) != 1 || read.Missions[0].MapPoint == nil {
-		t.Fatalf("the draft file reads back %+v: %v\n%s", read.Missions, err, src)
+	if err != nil || len(read.Missions) != 1 || read.Missions[0].MapPoint != nil || len(read.Points) != 1 || read.Points[0].Number != 10 {
+		t.Fatalf("the draft file reads back %+v and %+v: %v\n%s", read.Missions, read.Points, err, src)
 	}
-	got := read.Missions[0].MapPoint
+	got := read.Points[0].MapPoint
 	if !slices.Equal(got.Point, []int{300, 200}) || !slices.Equal(got.Rect, []int{290, 190, 20, 20}) {
 		t.Fatalf("the point reads back %+v", got)
 	}
@@ -171,13 +171,13 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 	if _, err := s.SetWorkspaceField(ui.ModWorldMapScope, worldMapKey, "move 10 0,639"); err != nil {
 		t.Fatal(err)
 	}
-	if mp := s.workspace.Project.Missions[0].MapPoint; !slices.Equal(mp.Point, []int{10, 470}) || !slices.Equal(mp.Rect, []int{0, 460, 20, 20}) {
+	if mp := s.workspace.Project.Points[0].MapPoint; !slices.Equal(mp.Point, []int{10, 470}) || !slices.Equal(mp.Rect, []int{0, 460, 20, 20}) {
 		t.Fatalf("the clamped point is %+v", mp)
 	}
 	if _, err := s.SetWorkspaceField(ui.ModWorldMapScope, worldMapClearKey, ""); err != nil {
 		t.Fatal(err)
 	}
-	if s.workspace.Project.Missions[0].MapPoint != nil {
+	if len(s.workspace.Project.Points) != 0 {
 		t.Fatal("Clear left the point")
 	}
 	for range 3 {

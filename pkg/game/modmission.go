@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -265,6 +266,17 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 	if err != nil {
 		return missionSet{}, err
 	}
+	desc := WorldMapDescriptionFor(f.Archives.Base.Profile)
+	lost, err := checkMissionPoints(heldCampaign(f.Archives, f.Campaign.Value()), desc, declared.Points, d)
+	if err != nil {
+		return missionSet{}, err
+	}
+	unmatched = append(unmatched, lost...)
+	if len(d.Missions) == 0 {
+		// Points alone change no campaign.
+		f.Table.Mods.Missions = d
+		return missionSet{overrides: overrides, listing: unmatched, merged: d}, nil
+	}
 	c, err := heldCampaign(f.Archives, f.Campaign.Value()).withModMissions(d)
 	if err != nil {
 		return missionSet{}, err
@@ -281,7 +293,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 		if err := checkAdjust(f.Table, m); err != nil {
 			return missionSet{}, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
 		}
-		if err := checkBankMission(c, WorldMapDescriptionFor(f.Archives.Base.Profile), m); err != nil {
+		if err := checkBankMission(c, desc, m); err != nil {
 			return missionSet{}, bad("%v", err)
 		}
 		seen := map[int]bool{}
@@ -433,17 +445,68 @@ func checkBankMission(c Campaign, desc *WorldMapDescription, m mod.Mission) erro
 	if c.BankMissions == 0 || desc == nil {
 		return nil
 	}
-	mp := m.MapPoint
-	_, listed := desc.point(placeMission, m.Number)
 	switch {
 	case m.Number > c.BankMissions:
 		return fmt.Errorf("number %d is above %d, the last mission this game keeps a win for", m.Number, c.BankMissions)
 	case m.GuestParty() && m.Kind != mod.MissionReplace:
 		return errors.New("party and guest: in this game the main party plays the mission; leave the keys out")
-	case mp != nil && (mp.Object > 0 || mp.Record && !listed):
+	case m.MapPoint != nil:
+		return checkBankPoint(c, desc, m.Number, *m.MapPoint)
+	}
+	return nil
+}
+
+// checkBankPoint refuses a map-point of mission n that a bank campaign's world
+// map desc cannot resolve.
+func checkBankPoint(c Campaign, desc *WorldMapDescription, n int, mp town.MapPoint) error {
+	if c.BankMissions == 0 || desc == nil {
+		return nil
+	}
+	if _, listed := desc.point(placeMission, n); mp.Object > 0 || mp.Record && !listed {
 		return errors.New("map-point: this game's world map has no such object or record; use { point = [x, y], rect = [x, y, w, h] }")
 	}
 	return nil
+}
+
+// checkMissionPoints refuses a [[mission-point]] table the world map desc
+// cannot resolve, and warns of one whose mission neither campaign c nor a mod
+// of rows d has, and of one that names an object or record the registry's map
+// has not.
+func checkMissionPoints(c Campaign, desc *WorldMapDescription, points []mod.MissionPoint, d mod.MissionData) (lost mod.Warnings, err error) {
+	for _, p := range points {
+		if err := checkBankPoint(c, desc, p.Number, p.MapPoint); err != nil {
+			return nil, itemFileError(p.Mod, p.File, p.Line, "%v", err)
+		}
+		listed := false
+		if desc != nil {
+			_, listed = desc.point(placeMission, p.Number)
+		}
+		if listed || c.holds(p.Number) || slices.ContainsFunc(d.Missions, func(m mod.Mission) bool { return m.Number == p.Number }) {
+			if !c.resolvesPoint(desc, p) {
+				log := itemFileError(p.Mod, p.File, p.Line, "mission-point %d: this game's world map has no such object or record; the table moves nothing", p.Number)
+				lost = append(lost, mod.Refuse("editor.mod.warn.pointplace", log, p.Number))
+			}
+			continue
+		}
+		log := itemFileError(p.Mod, p.File, p.Line, "mission-point %d: neither this game nor an enabled mod has mission %[1]d; the table moves nothing", p.Number)
+		lost = append(lost, mod.Refuse("editor.mod.warn.lostpoint", log, p.Number))
+	}
+	return lost, nil
+}
+
+// resolvesPoint reports that the world map desc, over the registry's objects
+// campaign c read, has the place table p names. A campaign without the
+// registry says nothing against an object.
+func (c Campaign) resolvesPoint(desc *WorldMapDescription, p mod.MissionPoint) bool {
+	switch {
+	case p.MapPoint.Object > 0 && c.worldMap != nil && c.worldMap.data != nil:
+		_, ok := c.worldMap.data.object(p.MapPoint.Object)
+		return ok
+	case p.MapPoint.Record && desc != nil:
+		_, ok := desc.point(placeMission, p.Number)
+		return ok
+	}
+	return true
 }
 
 // checkGuest validates the mission and its chain. Where the companion it

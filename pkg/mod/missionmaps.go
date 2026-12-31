@@ -48,9 +48,13 @@ func (d MissionData) WithMissions(rows []Mission) MissionData {
 	return d
 }
 
-func (d MissionData) WithProjectRows(id string, listed []Mission) MissionData {
+// WithProjectRows is d with the missions and points of mod id replaced by
+// listed and points, as those of the mod loaded last.
+func (d MissionData) WithProjectRows(id string, listed []Mission, points []MissionPoint) MissionData {
+	d.Points = withModRows(d.Points, id, func(p MissionPoint) string { return p.Mod }, points)
 	d.maps = slices.DeleteFunc(slices.Clone(d.maps), func(m missionMap) bool { return m.Mod == id })
 	d.Missions = withModRows(d.Missions, id, func(m Mission) string { return m.Mod }, listed)
+	d.loaded(id)
 	return d
 }
 
@@ -203,7 +207,7 @@ func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, st
 		}
 		kept = append(kept, m)
 	}
-	out := MissionData{Order: d.Order, Requires: d.Requires, Missions: make([]Mission, 0, len(d.Missions)+len(kept))}
+	out := MissionData{Points: d.Points, loads: d.loads, Order: d.Order, Requires: d.Requires, Missions: make([]Mission, 0, len(d.Missions)+len(kept))}
 	next := 0
 	for i, row := range d.Missions {
 		for ; next < len(kept) && kept[next].at <= i; next++ {

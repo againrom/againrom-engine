@@ -142,12 +142,15 @@ type DataKind struct {
 	// Owner is the story that migrates a kept kind onto Merge.
 	Owner string
 	// Dump reports that the base dump writes the kind's layer 0.
-	Dump       bool
-	Paths      []string
-	Format     string
-	Language   string
-	Found      string
-	State      bool
+	Dump     bool
+	Paths    []string
+	Format   string
+	Language string
+	Found    string
+	State    bool
+	// stateless tells that what mod id gives d by the kind changes no game
+	// state though State is set; nil when it always does.
+	stateless  func(d Data, id string) bool
 	NoDigest   bool
 	install    FileKind
 	references []Reference
@@ -418,9 +421,10 @@ var dataKinds = []DataKind{
 		Format: "TOML subset", Language: "shared; {lang} in map", Found: "held file; row map and texts", State: true,
 		references: []Reference{MissionMap, MissionTexts},
 		Name:       "missions", Files: []string{MissionsFile}, Key: "`number`; `key` within the mod",
-		Class: CatalogData, Layer: LayerMerged,
-		Base:   "empty: the campaign decoder's missions; rows add guest or campaign missions, replace maps, set AutoGetMission, Payment and parties",
-		Shared: mergedShared + "; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win",
+		stateless: func(d Data, id string) bool { return d.Missions.pointsAlone(id) },
+		Class:     CatalogData, Layer: LayerMerged,
+		Base:   "empty: the campaign decoder's missions; rows add guest or campaign missions, replace maps, set AutoGetMission, Payment and parties; `[[mission-point]]` tables move the world-map points of missions",
+		Shared: mergedShared + "; a later mission replaces the whole mission; the last mod in load order gives a mission's `map-point`, with or without `load-after`; `off` switches a mission off; one guest mission plays after one win",
 		read:   readMissions, named: readMissionMaps, text: true, write: writeMissionRows,
 		order: func(d *Data) (bool, *Precedence) { return d.Missions.Empty(), &d.Missions.Order },
 	},
@@ -571,6 +575,12 @@ func ScriptDataFiles() string {
 // its file and line, and adds its records to d.
 func (k DataKind) Read(r DataReader, d *Data, rel string, src []byte) error {
 	return k.read(r, d, rel, src)
+}
+
+// ChangesState reports that what mod id gives d by the kind changes the state
+// of the game, so a save made with it needs the mod.
+func (k DataKind) ChangesState(d Data, id string) bool {
+	return k.State && (k.stateless == nil || !k.stateless(d, id))
 }
 
 // ReadNamed reads the files of the mod t whose names declare records of the

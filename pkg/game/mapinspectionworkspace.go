@@ -161,7 +161,7 @@ func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Edito
 	count(h.workspace.Dialogues, w.Dialogues)
 	if p := h.workspace.Project; p != nil {
 		n += len(p.Source) + len(p.Manifest) + len(p.TownsSource) + 64*len(p.Files)
-		n += 512*(len(p.Original)+len(p.Missions)) + 256*(len(p.TownsOriginal)+len(p.Towns)+len(p.TownRecordsOriginal)+len(p.TownRecords))
+		n += 512*(len(p.Original)+len(p.Missions)) + 256*(len(p.PointsOriginal)+len(p.Points)+len(p.TownsOriginal)+len(p.Towns)+len(p.TownRecordsOriginal)+len(p.TownRecords))
 		next := w.Project
 		if next == nil {
 			next = &editorModDocument{}

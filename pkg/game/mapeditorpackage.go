@@ -777,7 +777,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		w := cloneWorkspace(s.workspace)
 		kept := rowsLeft.Project.clone()
 		w.Package = rowsLeft.Package
-		w.Project.Selected, w.Project.Missions = kept.Selected, kept.Missions
+		w.Project.Selected, w.Project.Missions, w.Project.Points = kept.Selected, kept.Missions, kept.Points
 		w.Project.Towns, w.Project.TownRecords = kept.Towns, kept.TownRecords
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	}

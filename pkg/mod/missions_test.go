@@ -60,9 +60,15 @@ func TestParseMissionsReadsAMission(t *testing.T) {
 
 func TestParseMissionsRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"outside", "key = \"a\"\n", "data/missions.toml:1: key is outside a table (this file holds [[mission]])"},
+		{"outside", "key = \"a\"\n", "data/missions.toml:1: key is outside a table (this file holds [[mission]], [[mission-point]])"},
 		{"unknown table", "[[join]]\n", `data/missions.toml:1: unknown table "join"`},
 		{"unknown key", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nwhen = 1", 1), `data/missions.toml:13: unknown key "when"`},
+		{"point key", "[[mission-point]]\nnumber = 20\nkey = \"a\"\n", `data/missions.toml:3: unknown key "key" in [[mission-point]]`},
+		{"point without place", "[[mission-point]]\nnumber = 20\n", "data/missions.toml:1: [[mission-point]] has no map-point"},
+		{"point without number", "[[mission-point]]\nmap-point = { object = 4 }\n", "data/missions.toml:1: [[mission-point]] has no number"},
+		{"point number", "[[mission-point]]\nnumber = 0\nmap-point = { object = 4 }\n", "data/missions.toml:2: number is 0; use 1 to 65535"},
+		{"point twice", "[[mission-point]]\nnumber = 20\nmap-point = { object = 4 }\n[[mission-point]]\nnumber = 20\nmap-point = { object = 5 }\n", "data/missions.toml:4: mission 20 already has a map-point at line 1"},
+		{"point of a row", goodMission + "map-point = { object = 4 }\n[[mission-point]]\nnumber = 25\nmap-point = { object = 5 }\n", "data/missions.toml:15: mission 25 already has a map-point at line 2"},
 		{"zero number", strings.Replace(goodMission, "number   = 25", "number   = 0", 1), "data/missions.toml:4: number is 0; use 1 to 65535"},
 		{"gold", strings.Replace(goodMission, "gold     = 50", "gold     = 2000000", 1), "data/missions.toml:12: gold is 2000000; use 0 to 1000000"},
 		{"outside path", strings.Replace(goodMission, `"mission/{lang}/map.alm"`, `"../map.alm"`, 1), `data/missions.toml:5: map "../map.alm" is not a path inside the mod folder`},

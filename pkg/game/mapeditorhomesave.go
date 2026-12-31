@@ -164,7 +164,7 @@ func (s *mapInspectionEdits) takeMapAlone() *modRest {
 	case p.Selected >= 0:
 		pack = modPackageSpec(p.Missions[p.Selected], pack)
 	case m.Map == "":
-		p.Missions, p.Selected = d.clone().Missions, d.Selected
+		p.Missions, p.Points, p.Selected = d.clone().Missions, mod.CloneMissionPoints(d.Points), d.Selected
 		row := modPackageSpec(d.Missions[d.Selected], s.workspace.Package)
 		row.ID, row.Title, row.Manifest = pack.ID, pack.Title, pack.Manifest
 		pack = row
@@ -203,7 +203,7 @@ func (r *modRest) giveBack(s *mapInspectionEdits, c mod.LayoutChange) {
 			row.Map = now
 		}
 	}
-	p.Selected, p.Towns, p.TownRecords = kept.Selected, kept.Towns, kept.TownRecords
+	p.Selected, p.Points, p.Towns, p.TownRecords = kept.Selected, kept.Points, kept.Towns, kept.TownRecords
 	if p.Selected < 0 {
 		p.Loose = now
 	} else {

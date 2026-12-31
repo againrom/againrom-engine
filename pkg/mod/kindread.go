@@ -92,6 +92,8 @@ func readMissions(r DataReader, d *Data, rel string, src []byte) error {
 		}
 		d.Missions.Missions = append(d.Missions.Missions, m)
 	}
+	d.Missions.Points = append(d.Missions.Points, missions.Points...)
+	d.Missions.loaded(r.Mod)
 	return nil
 }
 

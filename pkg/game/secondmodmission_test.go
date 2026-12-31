@@ -101,6 +101,36 @@ func TestSecondCampaignTakesTheExitsOfMods(t *testing.T) {
 		}
 	}
 
+	// A table of points is judged as a row's point; one for a mission nobody
+	// has is a warning, and so is one the first game's registry cannot place.
+	registry := Campaign{Main: []int{20}, worldMap: &worldMapCatalog{data: &globalMapData{Objects: []globalMapObject{{Valid: true}, {}}}}}
+	first := worldMapDescriptions["rom1"]
+	stated := town.MapPoint{Point: []int{100, 120}, Rect: []int{90, 110, 20, 20}}
+	for _, p := range []struct {
+		c             Campaign
+		desc          *WorldMapDescription
+		n             int
+		at            town.MapPoint
+		refused, lost string
+	}{
+		{bank, desc, 20, town.MapPoint{Record: true}, "", ""},
+		{bank, desc, 20, town.MapPoint{Object: 4}, "no such object or rec", ""},
+		{bank, desc, 99, stated, "", "enabled mod has mission 99"},
+		{registry, first, 20, stated, "", ""},
+		{registry, first, 20, town.MapPoint{Object: 1}, "", ""},
+		{registry, first, 20, town.MapPoint{Object: 2}, "", "no such object or rec"},
+		{registry, first, 20, town.MapPoint{Object: 3}, "", "no such object or rec"},
+		{registry, first, 20, town.MapPoint{Record: true}, "", "no such object or rec"},
+	} {
+		lost, err := checkMissionPoints(p.c, p.desc, []mod.MissionPoint{{Number: p.n, MapPoint: p.at}}, mod.MissionData{})
+		if (err != nil) != (p.refused != "") || err != nil && !strings.Contains(err.Error(), p.refused) {
+			t.Fatalf("point %+v of mission %d: %v, want %q", p.at, p.n, err, p.refused)
+		}
+		if got := strings.Join(lost.Lines(), "\n"); (got != "") != (p.lost != "") || !strings.Contains(got, p.lost) {
+			t.Fatalf("point %+v of mission %d warns %q, want %q", p.at, p.n, got, p.lost)
+		}
+	}
+
 	install := "#title30\r\nOld\r\n#briefing30\r\nText\r\n#title31\r\nOther\r\n"
 	want := "#title30\r\nNew\r\n#briefing30\r\nText\r\n#title31\r\nOther\r\n#title25\r\nFires\r\n"
 	if got, err := withTextSections(install, "#title30\nNew\n#title25\nFires"); err != nil || got != want {

@@ -17,8 +17,11 @@ type editorModDocument struct {
 	Source, Manifest   []byte
 	ScriptEntry        string `json:",omitempty"`
 	Original, Missions []mod.Mission
-	Files              map[string][]byte
-	Selected           int
+	// Points are the [[mission-point]] tables of the missions file and
+	// PointsOriginal those it was opened or saved with.
+	PointsOriginal, Points []mod.MissionPoint `json:",omitempty"`
+	Files                  map[string][]byte
+	Selected               int
 	// TownsSource is the mod's towns file as opened or saved and
 	// TownsOriginal its offer records; Towns are the draft's records, which
 	// the one row writer writes over the source.
@@ -68,6 +71,7 @@ func (m *editorMod) document() (*editorModDocument, error) {
 			d.Selected = i
 		}
 	}
+	d.PointsOriginal, d.Points = mod.CloneMissionPoints(m.missions.Points), mod.CloneMissionPoints(m.missions.Points)
 	src, err := modDataFile(m.dir, mod.TownsFile)
 	if err != nil {
 		return nil, err
@@ -160,6 +164,7 @@ func (d *editorModDocument) clone() *editorModDocument {
 	for _, m := range d.Missions {
 		n.Missions = append(n.Missions, mod.CloneMission(m))
 	}
+	n.PointsOriginal, n.Points = mod.CloneMissionPoints(d.PointsOriginal), mod.CloneMissionPoints(d.Points)
 	n.Files = sharedFiles(d.Files)
 	n.TownsSource, n.TownsOriginal, n.Towns = bytes.Clone(d.TownsSource), cloneOffers(d.TownsOriginal), cloneOffers(d.Towns)
 	n.TownRecordsOriginal, n.TownRecords = cloneTownRecords(d.TownRecordsOriginal), cloneTownRecords(d.TownRecords)
@@ -183,9 +188,9 @@ func (d *editorModDocument) shareWith(old *editorModDocument) {
 // writers of missions and towns take them.
 func (d *editorModDocument) data() mod.Data {
 	return mod.Data{
-		Missions: mod.MissionData{Missions: d.Missions},
+		Missions: mod.MissionData{Missions: d.Missions, Points: d.Points},
 		Towns:    mod.TownData{Records: d.TownRecords, Offers: d.Towns},
-		Before:   mod.DataBefore{Missions: d.Original, Offers: d.TownsOriginal, Towns: d.TownRecordsOriginal},
+		Before:   mod.DataBefore{Missions: d.Original, Points: d.PointsOriginal, Offers: d.TownsOriginal, Towns: d.TownRecordsOriginal},
 	}
 }
 
@@ -518,6 +523,7 @@ func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string, 
 				continue
 			}
 			d.Missions, d.Source, d.Original = c.Rebase(d.Missions), bytes.Clone(saved.Source), saved.clone().Original
+			d.PointsOriginal = mod.CloneMissionPoints(saved.PointsOriginal)
 			for _, mv := range c.Moves {
 				if b, ok := d.Files[mv.From]; ok {
 					delete(d.Files, mv.From)
@@ -660,7 +666,7 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 			return err
 		}
 		result := *x.mod.loaded
-		result.Missions = result.Missions.WithProjectRows(x.mod.id, rows)
+		result.Missions = result.Missions.WithProjectRows(x.mod.id, rows, result.Missions.PointsOf(x.mod.id))
 		result.Missions.Requires = mod.RequiresOf(result.Ordered)
 		if src, drafted := view.Towns(); drafted {
 			look, err := mod.DraftText(x.pageLanguage(), view.Draft)

@@ -262,7 +262,10 @@ func (m Mission) RoadKeys() (keys []string) {
 // the load order the mods state.
 type MissionData struct {
 	Missions []Mission
-	Order    Precedence
+	// Points are the [[mission-point]] tables. They are no missions: what
+	// looks for a mission's row does not see them. PointOf reads both.
+	Points []MissionPoint
+	Order  Precedence
 	// Requires maps each enabled mod id to the enabled mod ids it requires.
 	Requires Precedence
 	// HandedOut are the mission numbers a shop, school or tavern row of the
@@ -276,10 +279,14 @@ type MissionData struct {
 	// maps are the file form's replacing missions, in load order, until
 	// Listed joins them to the rows.
 	maps []missionMap
+	// loads are the mods that give a mission's point, in load order.
+	loads []string
 }
 
-// Empty reports that no mod declares a mission.
-func (d MissionData) Empty() bool { return len(d.Missions) == 0 && len(d.maps) == 0 }
+// Empty reports that no mod declares a mission or moves one's point.
+func (d MissionData) Empty() bool {
+	return len(d.Missions) == 0 && len(d.maps) == 0 && len(d.Points) == 0
+}
 
 // MapMods returns the distinct mod ids that own a mission map in d.
 func (d MissionData) MapMods() []string {
@@ -586,7 +593,8 @@ const missionField = "mission"
 // catalog is refused when two guest missions play after one mission, or when
 // guest missions follow each other in a cycle.
 // It answers the missions in the order they were first supplied and the
-// missions a later mod replaced.
+// missions a later mod replaced, then the points of missions a later mod
+// moved (mergePoints).
 func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	patches := make([]Patch[int, Mission], 0, len(d.Missions))
 	for _, m := range d.Missions {
@@ -605,7 +613,11 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	if err != nil {
 		return MissionData{}, nil, err
 	}
-	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, HandedOut: slices.Clone(d.HandedOut)}
+	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, HandedOut: slices.Clone(d.HandedOut), loads: d.loads}
+	moved, err := out.mergePoints(d.Points)
+	if err != nil {
+		return MissionData{}, nil, err
+	}
 	for _, m := range d.Missions {
 		if !m.Off && m.Campaign() && len(m.MapBytes) != 0 && !slices.ContainsFunc(out.Missions, func(o Mission) bool { return o.Mod == m.Mod && o.Number == m.Number }) {
 			out.Covered = append(out.Covered, m)
@@ -614,7 +626,7 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	if err := out.checkChains(); err != nil {
 		return MissionData{}, nil, err
 	}
-	return out, l.Overrides, nil
+	return out, append(l.Overrides, moved...), nil
 }
 
 // checkChains refuses two guest missions after one mission for one starting
@@ -687,9 +699,10 @@ func cycleText(numbers []int) string {
 // no key of the guest. title and briefing are text keys of the mod read through look;
 // "{lang}" in map or texts becomes lang. A refusal names the file and the
 // line. The missions kind adds the file form's declarations of the same mod
-// after its rows (readMissionMaps).
+// after its rows (readMissionMaps). A [[mission-point]] table holds number
+// and map-point, one for a mission the file gives no other point.
 func ParseMissions(id, file string, data []byte, look func(string) (string, bool), lang string) (MissionData, error) {
-	tables, err := rowTables(file, data, "[[mission]]")
+	tables, err := rowTables(file, data, "[[mission]]", "[["+missionPointTable+"]]")
 	if err != nil {
 		return MissionData{}, err
 	}
@@ -702,7 +715,20 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		heroes herokind.Set
 	}
 	keys, numbers, afters := map[string]int{}, map[int]int{}, map[int][]afterAt{}
+	points := map[int]int{}
 	for _, t := range tables {
+		if t.name == missionPointTable {
+			p, err := parseMissionPoint(id, file, t)
+			if err != nil {
+				return MissionData{}, err
+			}
+			if first, dup := points[p.Number]; dup {
+				return MissionData{}, bad(t.line, "duppoint", "mission %d already has a map-point at line %d", p.Number, first)
+			}
+			points[p.Number] = t.line
+			out.Points = append(out.Points, p)
+			continue
+		}
 		m := Mission{Mod: id, File: file, Line: t.line, Kind: MissionGuest, Carry: CarryJoin, language: lang}
 		have := map[string]bool{}
 		roadFromLine := 0
@@ -820,10 +846,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 			case "map-point":
 				var mp town.MapPoint
-				if mp, err = townMapPoint(file, p); err == nil {
-					if cerr := mp.Check(); cerr != nil {
-						err = bad(p.line, "field", "%s: %v", "map-point", cerr)
-					}
+				if mp, err = missionMapPoint(file, p); err == nil {
 					m.MapPoint = &mp
 				}
 			case "title":
@@ -982,6 +1005,11 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			return MissionData{}, bad(t.line, "afterself", "mission %d cannot play after itself", m.Number)
 		}
 		out.Missions = append(out.Missions, m)
+	}
+	for _, m := range out.Missions {
+		if line, dup := points[m.Number]; dup && m.MapPoint != nil {
+			return MissionData{}, bad(max(line, m.Line), "duppoint", "mission %d already has a map-point at line %d", m.Number, min(line, m.Line))
+		}
 	}
 	return out, nil
 }

@@ -274,7 +274,7 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 	if err := x.missionFiles(project.Missions, view); err != nil {
 		return err
 	}
-	result.Missions = result.Missions.WithProjectRows(w.Package.ID, project.Missions)
+	result.Missions = result.Missions.WithProjectRows(w.Package.ID, project.Missions, parsed.Points)
 	result.Missions.Requires = mod.RequiresOf(result.Ordered)
 	if x.joinsAtInn() {
 		// The inn's rows and the joins that wait for them are judged together.

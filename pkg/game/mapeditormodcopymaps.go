@@ -124,7 +124,9 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 			rel := at[p.add.Name]
 			switch number := replacedNumber(p.entry); {
 			case number != 0:
-				err = s.makeMission(w, strconv.Itoa(number)+"|"+rel)
+				if err = s.makeMission(w, strconv.Itoa(number)+"|"+rel); err == nil {
+					w.Project.takePoint(w.Package.ID, other.missions, number)
+				}
 			case slices.ContainsFunc(p.entry.Rows, func(r mod.Mission) bool { return r.Kind == mod.MissionGuest }):
 				err = s.makeMission(w, rel)
 			}
@@ -139,6 +141,16 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 		s.pendingRefs.speakers = append(s.pendingRefs.speakers, warnings...)
 	}
 	return err
+}
+
+// takePoint gives mission n of d, the project of mod id, the point the mod
+// of from moves it to, when d gives it none.
+func (d *editorModDocument) takePoint(id string, from mod.MissionData, n int) {
+	at, _, ok := from.PointOf(n)
+	if _, _, held := d.data().Missions.PointOf(n); !ok || held {
+		return
+	}
+	d.Points = append(d.Points, mod.CloneMissionPoints([]mod.MissionPoint{{Mod: id, File: mod.MissionsFile, Number: n, MapPoint: at}})...)
 }
 
 // replacedNumber is the mission e replaces, by a replacing row or by its

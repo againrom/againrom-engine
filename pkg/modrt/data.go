@@ -82,7 +82,7 @@ func (d *dataValue) read(k mod.DataKind, rel string) error {
 		return err
 	}
 	d.loaded[key] = true
-	d.state = d.state || k.State
+	d.state = d.state || k.ChangesState(d.sh.data, d.id)
 	return nil
 }
 

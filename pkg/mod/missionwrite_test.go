@@ -29,6 +29,43 @@ func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
 	if _, err := ParseMissions("m", MissionsFile, got, missionText, "ru"); err != nil {
 		t.Fatal(err)
 	}
+
+	// Point tables stand between the rows with their comments: an edit writes
+	// the one value, a removed table goes alone and a new one ends the file.
+	head := "# north\n[[mission-point]]\nnumber = 20 # home\nmap-point = { object = 4 } # there\n\n"
+	tail := "\n# south\n[[mission-point]]\nnumber = 30\nmap-point = { object = 6 }\n"
+	source = []byte(head + goodMission + tail)
+	points := func(d MissionData, change func([]MissionPoint) []MissionPoint) string {
+		t.Helper()
+		next := d
+		next.Points = change(CloneMissionPoints(d.Points))
+		out, err := writeMissionFile(source, d, next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	if before, err = ParseMissions("m", MissionsFile, source, missionText, "ru"); err != nil || len(before.Points) != 2 {
+		t.Fatalf("%+v %v", before.Points, err)
+	}
+	if out := points(before, func(p []MissionPoint) []MissionPoint { return p }); out != string(source) {
+		t.Fatalf("no-op changed the tables:\n%s", out)
+	}
+	if out := points(before, func(p []MissionPoint) []MissionPoint { p[0].MapPoint.Object = 5; return p }); out != strings.Replace(string(source), "{ object = 4 } # there", "{ object = 5 } # there", 1) {
+		t.Fatalf("point edit:\n%s", out)
+	}
+	out := points(before, func(p []MissionPoint) []MissionPoint { return p[:1] })
+	if !strings.HasPrefix(out, head+goodMission) || strings.Contains(out, "number = 30") {
+		t.Fatalf("point removal:\n%s", out)
+	}
+	out = points(before, func(p []MissionPoint) []MissionPoint {
+		return append(p, MissionPoint{Number: 40, MapPoint: town.MapPoint{Point: []int{300, 210}, Rect: []int{290, 200, 20, 20}}})
+	})
+	back, err := ParseMissions("m", MissionsFile, []byte(out), missionText, "ru")
+	if err != nil || !strings.HasPrefix(out, string(source)) || len(back.Missions) != 1 || len(back.Points) != 3 || back.Points[2].Number != 40 ||
+		!reflect.DeepEqual(back.Points[2].MapPoint.Point, []int{300, 210}) {
+		t.Fatalf("point added: %+v %v\n%s", back.Points, err, out)
+	}
 }
 
 func TestMissionWriterKeepsHeroWordsOfAReplacingMission(t *testing.T) {

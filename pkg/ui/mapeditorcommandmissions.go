@@ -125,6 +125,13 @@ func (e *MapEditor) readModMissions(raw json.RawMessage) (any, error) {
 		rows = append(rows, e.modMissionRow(p, true))
 	}
 	out := map[string]any{"missions": rows}
+	points := []map[string]any{}
+	for _, p := range host.ModMissionPoints() {
+		points = append(points, map[string]any{"number": p.Number, "map_point": p.MapPoint.data()})
+	}
+	if len(points) > 0 {
+		out["mission_points"] = points
+	}
 	if page, ok := e.modGraph(); ok {
 		out["graph"] = e.graphData(page)
 	}

@@ -184,7 +184,7 @@ the other mod mandatory.
 | globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/story/1701_1800/1750/story.md`, `DIV-5421`, `docs/story/1801_1900/1804/story.md` |
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/story/1901_2000/1941/story.md` |
 | dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/story/1901_2000/1996/story.md` |
-| missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `DIV-4001` |
+| missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; the last mod in load order gives a mission's `map-point`, with or without `load-after`; `off` switches a mission off; one guest mission plays after one win | Missions, Moving a mission on the world map, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `docs/story/2101_2200/2164/story.md`, `DIV-4001`, `DIV-8043` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row or an inn row | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/story/1601_1700/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/story/1901_2000/1985/story.md` |
@@ -4474,7 +4474,7 @@ add a mission; see Campaign flow below.
 | `briefing-screen` | optional, first game. With `"none"` (default) the passage starts at once. With `"scroll"` the mission's scroll unrolls under the pointer on the world map. Click it or press Enter to start the passage. A text briefing ignores this setting (see The road to a mission) |
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
-| `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
+| `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. It wins over the place the game gives the mission. To move a mission without a row for it, see Moving a mission on the world map |
 | `off` | `true` switches off the mission of `number` another mod declares; the table then holds only `number`, `off` and `kind`. `false` in a whole mission row brings back the number an earlier mod switched off |
 
 `{lang}` in `map` or `texts` becomes the language the game runs in (`en`,
@@ -4729,6 +4729,43 @@ The early town after removing the prologue link is also authored behaviour
 The map editor authors these flow and party fields on W's Campaign graph
 page (see Map editor).
 
+### Moving a mission on the world map
+
+A `[[mission-point]]` table in `data/missions.toml` moves one mission on the
+world map and changes nothing else: the mission keeps its map, texts, party,
+payment and links. It works for every mission of the game and of a mod, in
+both games. This file is a whole mod's `data/missions.toml`:
+
+```toml
+[[mission-point]]
+number = 20
+map-point = { point = [300, 210], rect = [290, 200, 20, 20] }
+```
+
+| key | value |
+|---|---|
+| `number` | required; the mission, 1..65535 |
+| `map-point` | required; where it stands, written as in a mission row |
+
+- A file holds one table per mission. A mission whose `[[mission]]` row in the
+  same file states a `map-point` takes no table.
+- The roads to and from the mission, its cross, its scroll or flag and the mark
+  of a won mission go with it. Other missions on the same place stay there.
+- When several mods move one mission, the last one in load order gives the
+  point, by a table or by a row. `load-after` is not needed, and the check names
+  each override.
+- A table for a mission that neither the game nor an enabled mod has moves
+  nothing, and the check says so. In the first game it also warns of an
+  `object` or a `record` the world map does not have.
+- A mod that holds only such tables changes no save: a game saved with it opens
+  without it, and the party stands where the game itself places the mission.
+- In the second game `{ object = n }` is refused.
+
+The World map page of the mod window writes these tables: drag a mission, or
+choose it and click the map. The point goes into the mission's row when the row
+adds the mission or states a `map-point` already. Return to the game's place
+takes the point away.
+
 ### Missions in the second game
 
 The second game reads the same `[[mission]]` rows. Its campaign is a list of
@@ -4751,8 +4788,9 @@ such a place. The rows hold with these differences:
   party and its `gold`, and `-check` reports the change
   (`DIV-7212`).
 - `map-point` takes the `{ point, rect }` form, or `{ record = true }` for a
-  mission the map already holds. Without it the mission stands beside the
-  mission it plays after. Give two missions that stand on the map together a
+  mission the map already holds. It moves a mission of the game too, in a row
+  or in a `[[mission-point]]` table. An added mission without it stands beside
+  the mission it plays after. Give two missions that stand on the map together a
   point each.
 - The map card shows the row's `title` and `briefing`. A `title.txt` and
   `briefmap.txt` in the row's `texts` folder serve while the row has no key.
@@ -4919,7 +4957,7 @@ briefing = "start.briefing"
 ```
 
 Without `passage`, the road shows when the party has a point to walk from
-and the mission has a point (the registry's, else the row's `map-point`);
+and the mission has a point (the one a mod gives it, else the game's);
 the cross alone shows when only the mission has a point and its party has
 none to leave from, also for a `campaign` row the win's `AutoGetMission`
 reaches; otherwise a mission a mod's row names shows `brief`,
@@ -6550,8 +6588,9 @@ A new town names `description`, `hooks`, `offers` and `map-point`. The merged
 catalog passes the same checks as a shipped one, after each mod: the entry
 format, the description and its rooms, the campaign's opening missions, one
 town per mission, and a stated point and rect inside the picture of every
-world-map mode. A mission row's `map-point` is read by the same reader and
-resolved by the same rule (see The road to a mission).
+world-map mode. The `map-point` of a mission row or of a `[[mission-point]]`
+table is read by the same reader and resolved by the same rule (see Moving a
+mission on the world map).
 
 Every town must be able to open. The towns with `opens-after = 0` are open
 from the start, and they must offer at least one mission. A town opens when a

@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 
@@ -373,7 +374,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 			}
 		}
 		if a.data != nil {
-			v.Sites = a.data.sites(t.worldSelectedOnce)
+			v.Sites = a.data.sites(t.worldSelectedOnce, func(n int) bool { return t.missionPoints(a).movedBy(n) != (image.Point{}) })
 			shown := make(map[int]bool, len(v.Missions))
 			for _, m := range v.Missions {
 				if m.Kind != placeTown {

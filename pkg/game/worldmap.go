@@ -97,12 +97,22 @@ func ReadGlobalMap(r *reg.Reg) (*globalMapData, error) {
 	return out, nil
 }
 
+// object is the registry's map object n, counted from 1 as a map-point states
+// it; ok is false for one the map cannot place.
+func (d *globalMapData) object(n int) (o globalMapObject, ok bool) {
+	if d == nil || n < 1 || n > len(d.Objects) {
+		return o, false
+	}
+	return d.Objects[n-1], d.Objects[n-1].Valid
+}
+
 // sites are the registry's places. One with a picture answers once a mission
-// chosen there has its marker (TOWN-040, TOWN-123).
-func (d *globalMapData) sites(chosen map[int]bool) []ui.WorldMapSite {
+// chosen there has its marker (TOWN-040, TOWN-123). A mission a mod moved
+// takes its marker along and leaves the place without its answer.
+func (d *globalMapData) sites(chosen map[int]bool, moved func(mission int) bool) []ui.WorldMapSite {
 	marked := map[int]bool{}
 	for mission, on := range chosen {
-		if object, _, state := d.missionObject(mission, -1); on && state == missionValid {
+		if object, _, state := d.missionObject(mission, -1); on && state == missionValid && !moved(mission) {
 			marked[object] = true
 		}
 	}
@@ -402,20 +412,26 @@ func (m campaignProgressMarker) placed() (string, image.Point) {
 // worldMarkerPicture is mission's marker picture and the corner it draws at.
 // A new entry states zero dwords: its picture smaller than the map's, as only
 // a mod's can be, is centred on the mission's point (DIV-107). Every other
-// marker stands at the map's origin plus its two dwords.
+// marker stands at the map's origin plus its two dwords. The install's art is
+// a sheet of the whole map drawn round the registry's point, so the marker of
+// a mission a mod moved shifts by as much as the mission.
 func (t *townScreen) worldMarkerPicture(a *worldMapAssets, frame image.Image, mission int, path string, saved image.Point) (image.Image, image.Point) {
 	pic := a.marker(path)
 	if pic == nil {
 		return nil, saved
 	}
-	b := pic.Bounds()
+	b, points := pic.Bounds(), t.missionPoints(a)
 	if saved == (image.Point{}) && frame != nil && (b.Dx() < frame.Bounds().Dx() || b.Dy() < frame.Bounds().Dy()) {
-		at := worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown()}.missionPoint(mission)
-		if at.Enabled {
+		if at := points.missionPoint(mission); at.Enabled {
 			return pic, at.Anchor.Sub(image.Pt(b.Dx()/2, b.Dy()/2))
 		}
 	}
-	return pic, saved
+	return pic, saved.Add(points.movedBy(mission))
+}
+
+// missionPoints is the builder of the session's mission points on map a.
+func (t *townScreen) missionPoints(a *worldMapAssets) worldMapEntryBuilder {
+	return worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown()}
 }
 
 func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {
@@ -466,8 +482,7 @@ func townMapPoint(mp town.MapPoint, place partyPlace, a *worldMapAssets) (point 
 	switch {
 	case a == nil:
 	case mp.Object > 0:
-		if a.data != nil && mp.Object <= len(a.data.Objects) && a.data.Objects[mp.Object-1].Valid {
-			obj := a.data.Objects[mp.Object-1]
+		if obj, held := a.data.object(mp.Object); held {
 			return obj.Point, obj.Region, true
 		}
 	case mp.Record:
@@ -502,13 +517,13 @@ func (t *townScreen) partyTown() town.Entry {
 // restoredWorldPosition is where the party stands on map a before it has
 // travelled since the game began or loaded: on its town's point home, which is
 // firstMapPoint, for a set first-MapPoint word or no loaded record, and on the
-// selected mission's map object for a clear word (relationPoint).
+// selected mission's point for a clear word (relationPoint).
 func (t *townScreen) restoredWorldPosition(a *worldMapAssets, home image.Point) image.Point {
 	first, restored := t.sess.Town.firstMapPoint()
 	if !restored || first || a == nil {
 		return home
 	}
-	if p, ok := a.data.relationPoint(t.sess.Town.selectedMission()); ok {
+	if p, ok := t.missionPoints(a).relationPoint(t.sess.Town.selectedMission()); ok {
 		return p
 	}
 	return home
@@ -544,8 +559,11 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	if a.data == nil {
 		return // Registry-less diagnostics have no mission location to traverse.
 	}
-	m := (worldMapEntryBuilder{assets: a}).missionPoint(mission)
-	if !m.Enabled {
+	// A mission the registry does not place returns home at once, also with a
+	// mod's point.
+	_, _, state := a.data.missionObject(mission, -1)
+	m := t.missionPoints(a).missionPoint(mission)
+	if state == missionAbsent || !m.Enabled {
 		return
 	}
 	t.worldPosition = m.Anchor
@@ -1269,7 +1287,7 @@ func (b worldMapEntryBuilder) travels() bool {
 }
 
 // missionPoint is mission n's record as a passage and a return read its
-// point: the registry's object, else its row's map-point.
+// point: the mods' map-point, else the registry's object.
 func (b worldMapEntryBuilder) missionPoint(n int) ui.WorldMapMission {
 	return b.record(worldMapEntry{place: partyPlace{id: n}, point: "registry"})
 }
@@ -1291,12 +1309,16 @@ func (b worldMapEntryBuilder) placePoint(p partyPlace) ui.WorldMapMission {
 
 func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	a := b.assets
-	// unlisted places a mission the install's map does not hold: at its row's
-	// map-point, else beside home, which it reports.
+	var given *town.MapPoint
+	if e.place.kind != placeTown {
+		given = b.rowPoint(e.place.id)
+	}
+	// unlisted places a mission neither a mod's point nor the install's map
+	// holds: beside home, which it reports. One whose map-point does not
+	// resolve stands nowhere.
 	unlisted := func(m *ui.WorldMapMission) (beside bool) {
-		if mp := b.rowPoint(m.Number); mp != nil {
-			m.Object = -1
-			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
+		if given != nil {
+			m.Object, m.Enabled = -1, false
 			return false
 		}
 		var home image.Point
@@ -1329,13 +1351,25 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 			m.Road = row.RoadColor()
 		}
 	}
+	object, row, state := -1, (*globalMapObject)(nil), missionAbsent
+	if a != nil && e.place.kind != placeTown {
+		object, row, state = a.data.missionObject(m.Number, -1)
+	}
+	moved := false
+	if given != nil {
+		if at, region, ok := townMapPoint(*given, partyPlace{placeMission, m.Number}, a); ok {
+			// The mission keeps the registry's object, whose picture marks it.
+			moved, m.Object, m.Anchor, m.Region = true, -1, at, region
+			if state == missionValid {
+				m.Object = object
+			}
+		}
+	}
 	if e.place.kind == placeTown {
 		m.Anchor, m.Region, m.Enabled = townMapPoint(e.town.MapPoint, partyPlace{placeTown, e.town.ID}, a)
+	} else if moved {
+		// The mods' point wins over the registry and the catalog.
 	} else if e.point == "registry" {
-		object, row, state := -1, (*globalMapObject)(nil), missionAbsent
-		if a != nil {
-			object, row, state = a.data.missionObject(m.Number, -1)
-		}
 		m.Enabled = row != nil
 		if m.Enabled {
 			objectFound = true
@@ -1406,19 +1440,20 @@ func (b worldMapEntryBuilder) pointBefore(n int) (image.Point, bool) {
 	home, ok := start.Anchor, start.Enabled
 	steps := 0
 	for row := b.missionRow(n); row != nil && row.After > 0; {
-		if p, found := b.assets.desc.point(placeMission, row.After); found {
-			home, ok = p, true
+		listed, found := b.assets.desc.point(placeMission, row.After)
+		if given := b.rowPoint(row.After); given != nil {
+			if at, _, stated := townMapPoint(*given, secondMission(row.After), b.assets); stated || !found {
+				home, ok = at, stated
+				break
+			}
+		}
+		if found {
+			home, ok = listed, true
 			break
 		}
-		row = b.missionRow(row.After)
-		if row == nil {
-			break
+		if row = b.missionRow(row.After); row != nil {
+			steps++
 		}
-		if row.MapPoint != nil {
-			home, _, ok = townMapPoint(*row.MapPoint, secondMission(row.Number), b.assets)
-			break
-		}
-		steps++
 	}
 	for ok && steps > 0 {
 		var previous ui.WorldMapMission
@@ -1429,24 +1464,42 @@ func (b worldMapEntryBuilder) pointBefore(n int) (image.Point, bool) {
 	return home, ok
 }
 
-// rowPoint is the map-point the active mods' row of mission n states; nil
-// for none.
+// rowPoint is the map-point the active mods give mission n, by a
+// [[mission-point]] table or by its row; nil for none.
 func (b worldMapEntryBuilder) rowPoint(n int) *town.MapPoint {
-	if row := b.missionRow(n); row != nil {
-		return row.MapPoint
+	if at, _, ok := b.missions().PointOf(n); ok {
+		return &at
 	}
 	return nil
 }
 
+// movedBy is how far the mods moved mission n from the registry's point; zero
+// for a mission the registry does not place.
+func (b worldMapEntryBuilder) movedBy(n int) image.Point {
+	if b.assets == nil {
+		return image.Point{}
+	}
+	_, row, state := b.assets.data.missionObject(n, -1)
+	if at := b.missionPoint(n); state == missionValid && at.Enabled {
+		return at.Anchor.Sub(row.Point)
+	}
+	return image.Point{}
+}
+
 // missionRow is the mod row that names mission n, nil without one.
 func (b worldMapEntryBuilder) missionRow(n int) *mod.Mission {
+	return newMissionIdentity(n, nil, b.missions()).row()
+}
+
+// missions are the mods' missions the builder reads.
+func (b worldMapEntryBuilder) missions() mod.MissionData {
 	switch {
 	case b.rows != nil:
-		return newMissionIdentity(n, nil, *b.rows).row()
+		return *b.rows
 	case b.in == nil:
-		return nil
+		return mod.MissionData{}
 	}
-	return newMissionIdentity(n, nil, tableMissions(b.in.Table)).row()
+	return tableMissions(b.in.Table)
 }
 
 func (b worldMapEntryBuilder) open(from worldMapEntry, records []worldMapEntry) *worldMapState {

@@ -225,17 +225,24 @@ func missionIdentity(m Mission) string {
 // row is appended. A mission the file form declares is its map file and
 // takes no row, so it is left out of both.
 func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
-	before, after = companionParty(missionRows(before)), companionParty(missionRows(after))
-	var id, file, lang string
-	if rows := append(slices.Clone(before), after...); len(rows) != 0 {
+	return writeMissionFile(source, MissionData{Missions: before}, MissionData{Missions: after})
+}
+
+// writeMissionFile is WriteMissions with the point tables of before made
+// those of after as well.
+func writeMissionFile(source []byte, before, after MissionData) ([]byte, error) {
+	before.Missions, after.Missions = companionParty(missionRows(before.Missions)), companionParty(missionRows(after.Missions))
+	id, file, lang := "", MissionsFile, ""
+	if rows := append(slices.Clone(before.Missions), after.Missions...); len(rows) != 0 {
 		id, file, lang = rows[0].Mod, rows[0].File, rows[0].language
 	}
-	return writeRowFile(source, after, rowFile[[]Mission]{
-		parse: func(data []byte) ([]Mission, error) {
+	return writeRowFile(source, after, rowFile[MissionData]{
+		parse: func(data []byte) (MissionData, error) {
 			d, err := ParseMissions(id, file, data, func(key string) (string, bool) { return key, true }, lang)
-			return companionParty(missionRows(d.Missions)), err
+			d.Missions = companionParty(missionRows(d.Missions))
+			return d, err
 		},
-		rows: missionSourceRows,
+		rows: missionFileRows,
 		file: MissionsFile,
 		pad: func(key string) string {
 			if strings.Contains("|key|number|map|texts|after|guest|chapter|", "|"+key+"|") {
@@ -243,14 +250,7 @@ func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
 			}
 			return key
 		},
-		plan: func([]byte) ([]sourceRow, []sourceRow, error) {
-			was, err := missionSourceRows(before)
-			if err != nil {
-				return nil, nil, err
-			}
-			next, err := missionSourceRows(after)
-			return was, next, err
-		},
+		plan: func(source []byte) ([]sourceRow, []sourceRow, error) { return missionFilePlan(source, before, after) },
 	})
 }
 
@@ -695,13 +695,14 @@ func sameRows(a, b []sourceRow) bool {
 // missions and the offer rows the file held when it was opened.
 type DataBefore struct {
 	Missions []Mission
+	Points   []MissionPoint
 	Offers   []OfferRecord
 	Towns    []TownRecord
 }
 
 // writeMissionRows is the missions kind's writer over d.Before.
 func writeMissionRows(_ string, source []byte, d Data) ([]byte, error) {
-	return WriteMissions(source, d.Before.Missions, d.Missions.Missions)
+	return writeMissionFile(source, MissionData{Missions: d.Before.Missions, Points: d.Before.Points}, d.Missions)
 }
 
 // writeTownRows is the towns kind's writer over d.Before.

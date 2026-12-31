@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"path"
+	"slices"
 	"strings"
 
 	"againrom/pkg/mod"
@@ -76,6 +77,13 @@ func (refs *modRefs) moveMission(old, number int) error {
 			if err := change(mod.MissionsFile+" / "+m.Key+" / AutoGetMission", &m.Links[j].Mission); err != nil {
 				return err
 			}
+		}
+	}
+	// The mod's point of a mission goes with its number, and with the mission.
+	d.Points = slices.DeleteFunc(d.Points, func(p mod.MissionPoint) bool { return number == 0 && p.Number == old })
+	for i := range d.Points {
+		if d.Points[i].Number == old {
+			d.Points[i].Number = number
 		}
 	}
 	for i := range d.TownRecords {

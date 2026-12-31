@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -47,7 +48,8 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 		}
 		p.Passage, p.BriefingScreen, p.RoadFrom = m.Passage, m.BriefingScreen, m.RoadFrom
 		if mp := m.MapPoint; mp != nil {
-			p.MapPoint = &ui.ModMapPoint{Object: mp.Object, Record: mp.Record, Point: slices.Clone(mp.Point), Rect: slices.Clone(mp.Rect)}
+			at := modMapPoint(*mp)
+			p.MapPoint = &at
 		}
 		out = append(out, p)
 	}
@@ -263,6 +265,23 @@ func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui
 		fields = append(fields, ui.ModField{Key: "number", Value: strconv.Itoa(to.Number)})
 	}
 	return s.writeMissionRow(w, at, fields)
+}
+
+// ModMissionPoints are the [[mission-point]] tables of the open mod.
+func (s *mapInspectionEdits) ModMissionPoints() []ui.ModMissionPoint {
+	d := s.project0()
+	if d == nil {
+		return nil
+	}
+	var out []ui.ModMissionPoint
+	for _, p := range d.Points {
+		out = append(out, ui.ModMissionPoint{Number: p.Number, MapPoint: modMapPoint(p.MapPoint)})
+	}
+	return out
+}
+
+func modMapPoint(mp town.MapPoint) ui.ModMapPoint {
+	return ui.ModMapPoint{Object: mp.Object, Record: mp.Record, Point: slices.Clone(mp.Point), Rect: slices.Clone(mp.Rect)}
 }
 
 // writeMissionRow sets fields of row at in order with the row chosen, each

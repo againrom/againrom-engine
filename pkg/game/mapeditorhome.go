@@ -113,6 +113,9 @@ func (s *mapInspectionEdits) UnsavedParts() []ui.UnsavedPart {
 	if !same(d.Missions, was.Missions) {
 		add(ui.UnsavedPart{Page: ui.ModMissionsPage})
 	}
+	if !same(d.Points, was.Points) {
+		add(ui.UnsavedPart{Page: ui.ModPageName(ui.ModWorldMapScope)})
+	}
 	if !same(d.Towns, was.Towns) || !same(d.TownRecords, was.TownRecords) {
 		add(ui.UnsavedPart{Page: ui.ModPageName(ui.ModTownsScope)})
 	}

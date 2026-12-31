@@ -449,6 +449,9 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (
 				p.Files[name] = prior
 			}
 		}
+		if reflect.DeepEqual(now.Points, left.Points) {
+			p.Points = w.Project.Points
+		}
 		if reflect.DeepEqual(now.Towns, left.Towns) {
 			p.Towns = w.Project.Towns
 		}

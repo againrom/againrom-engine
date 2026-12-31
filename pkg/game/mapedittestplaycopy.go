@@ -280,7 +280,7 @@ func (c *testPlayCopy) beside(d mod.MissionData) mod.MissionData {
 	if m == nil || m.loaded == nil || len(m.loaded.Ordered) < 2 {
 		return d
 	}
-	all := m.loaded.Missions.WithProjectRows(c.ws.Package.ID, d.Missions)
+	all := m.loaded.Missions.WithProjectRows(c.ws.Package.ID, d.Missions, c.ws.Project.Points)
 	all.Requires = mod.RequiresOf(m.loaded.Ordered)
 	return all
 }
@@ -462,11 +462,19 @@ func (c *testPlayCopy) leaveRow(line int, err error) bool {
 	if bad != nil {
 		return false
 	}
-	at := -1
+	at, starts := -1, 0
 	for i, m := range d.Missions {
 		if m.Line <= line {
-			at = i
+			at, starts = i, m.Line
 		}
+	}
+	if slices.ContainsFunc(d.Points, func(p mod.MissionPoint) bool { return p.Line <= line && p.Line > starts }) {
+		text, _, ok := mod.LeaveOut(c.text, line)
+		if ok {
+			c.text = text
+			c.warn(err, line)
+		}
+		return ok
 	}
 	if at < 0 {
 		return false
