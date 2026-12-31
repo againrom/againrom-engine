@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -68,13 +67,10 @@ func TestSecondMissionSaveWritesTheAttackTarget(t *testing.T) {
 		}
 	}
 
-	bareDoc, err := sav.DecodeDocumentData(raw)
+	bareDoc, err := sav.DecodeDocumentData(withoutEngineDocument(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bareDoc.State.ValueRecords = slices.DeleteFunc(slices.Clone(bareDoc.State.ValueRecords), func(r sav.CityStateRecordData) bool {
-		return strings.EqualFold(r.Path, sav.NativeFormPath)
-	})
 	binary.LittleEndian.PutUint32(secondRecordRaw(&bareDoc.Objects[at], "URaw184")[0x0c:], 0)
 	bare, err := sav.EncodeDocumentData(bareDoc)
 	if err != nil {

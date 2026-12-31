@@ -230,7 +230,7 @@ func TestSecondMaskCreatureSavesTheMageBit(t *testing.T) {
 	if loaded.live.world.Hash() != cold.live.world.Hash() {
 		t.Fatal("the engine's LOAD of the file differs from the LOAD without the bit")
 	}
-	bare, _ := secondMageLoad(t, secondRecordsAlone(t, raw))
+	bare, _ := secondMageLoad(t, withoutEngineDocument(t, raw))
 	if e := checkSecondMageCreature(t, "LOAD of the records", bare.live.world); e.SourceBinding.ClassFlags&4 == 0 {
 		t.Fatalf("the records' necromancer loads class flags %#x", e.SourceBinding.ClassFlags)
 	}
@@ -248,7 +248,7 @@ func TestSecondLoadedCreatureKeepsItsClassByte(t *testing.T) {
 	f, app, screen, _ := secondBagFrontOf(t, nil, c)
 	secondMageItems(f)
 	secondBagEnter(t, f, app, screen)
-	raw := secondRecordsAlone(t, secondPageSave(t, f, app))
+	raw := withoutEngineDocument(t, secondPageSave(t, f, app))
 	for _, tc := range []struct {
 		name          string
 		planted, want map[uint32]uint32

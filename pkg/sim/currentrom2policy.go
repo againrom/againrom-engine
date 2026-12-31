@@ -28,7 +28,8 @@ type CurrentROM2CellExtra struct {
 	EmbeddedKey        uint16             `json:",omitempty"`
 }
 
-type currentOutpostCount struct {
+// OutpostCount is the countdown of an Outpost, named by its owner and Group.
+type OutpostCount struct {
 	Owner, Group uint32
 	Countdown    int32
 	Counting     bool
@@ -47,7 +48,7 @@ type CurrentROM2Policy struct {
 	CellOrder   []uint16               `json:",omitempty"`
 	Commands    []SavedCommand         `json:",omitempty"`
 	Players     []SavedPlayerTable     `json:",omitempty"`
-	Outposts    []currentOutpostCount  `json:",omitempty"`
+	Outposts    []OutpostCount         `json:",omitempty"`
 }
 
 // wideStanceLen is how many cells of the second game's relation lie outside
@@ -104,7 +105,7 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	if err != nil {
 		return err
 	}
-	outposts, err := currentROM2Rows[currentOutpostCount](fields.Outposts, maxROM2Groups)
+	outposts, err := currentROM2Rows[OutpostCount](fields.Outposts, maxROM2Groups)
 	if err != nil {
 		return err
 	}
@@ -198,7 +199,7 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 	}
 	p.Commands, p.Players = w.SavedCommands(), w.SavedPlayerTables()
 	for _, o := range w.outposts {
-		p.Outposts = append(p.Outposts, currentOutpostCount{o.Owner, o.Group, o.Countdown, o.Counting})
+		p.Outposts = append(p.Outposts, OutpostCount{o.Owner, o.Group, o.Countdown, o.Counting})
 	}
 	return p
 }
@@ -261,23 +262,29 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	w.cellChain = slices.Clone(p.CellOrder)
 	w.savedCommands = cloneSavedCommands(p.Commands)
 	w.savedPlayerTables = cloneSavedPlayerTables(p.Players)
-	// The map supplies the templates and the delay for files without counts.
-	if len(p.Outposts) != 0 {
-		counts := make(map[[2]uint32][]currentOutpostCount)
-		for _, c := range p.Outposts {
-			key := [2]uint32{c.Owner, c.Group}
-			counts[key] = append(counts[key], c)
-		}
-		w.outposts = slices.Clone(w.outposts)
-		for i, o := range w.outposts {
-			key := [2]uint32{o.Owner, o.Group}
-			if rows := counts[key]; len(rows) != 0 {
-				w.outposts[i].Countdown, w.outposts[i].Counting = rows[0].Countdown, rows[0].Counting
-				counts[key] = rows[1:]
-			}
+	w.restoreOutpostCounts(p.Outposts)
+	return nil
+}
+
+// restoreOutpostCounts gives w's Outposts the counts of saved. The map supplies
+// the templates and the delay for files without counts.
+func (w *World) restoreOutpostCounts(saved []OutpostCount) {
+	if len(saved) == 0 {
+		return
+	}
+	counts := make(map[[2]uint32][]OutpostCount)
+	for _, c := range saved {
+		key := [2]uint32{c.Owner, c.Group}
+		counts[key] = append(counts[key], c)
+	}
+	w.outposts = slices.Clone(w.outposts)
+	for i, o := range w.outposts {
+		key := [2]uint32{o.Owner, o.Group}
+		if rows := counts[key]; len(rows) != 0 {
+			w.outposts[i].Countdown, w.outposts[i].Counting = rows[0].Countdown, rows[0].Counting
+			counts[key] = rows[1:]
 		}
 	}
-	return nil
 }
 
 // currentROM2Rows reads an array of at most limit rows; an absent field and a

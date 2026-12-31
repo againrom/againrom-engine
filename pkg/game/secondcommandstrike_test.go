@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -87,13 +86,10 @@ func TestSecondMissionCommandBlockKeepsTheBlowAndTheStamp(t *testing.T) {
 	f, app, screen, _ := secondBagFrontOf(t, secondBagSample(), c)
 	secondBagEnter(t, f, app, screen)
 	raw := secondPageSave(t, f, app)
-	bareDoc, err := sav.DecodeDocumentData(raw)
+	bareDoc, err := sav.DecodeDocumentData(withoutEngineDocument(t, raw))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bareDoc.State.ValueRecords = slices.DeleteFunc(slices.Clone(bareDoc.State.ValueRecords), func(r sav.CityStateRecordData) bool {
-		return strings.EqualFold(r.Path, sav.NativeFormPath)
-	})
 	striker, err := savedStructureValue(secondKnightRecord(t, &bareDoc, 8), "Identity")
 	if err != nil || striker == 0 {
 		t.Fatalf("knight 8's record key %#x: %v", striker, err)

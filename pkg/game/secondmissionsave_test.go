@@ -1,7 +1,6 @@
 package game
 
 import (
-	"bytes"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -672,20 +671,7 @@ func TestSecondMissionRecordsOnlyRoundTripAllRowsAndFirstGameUnchanged(t *testin
 	reloaded, reloadedApp := loadSecondMissionFixture(t, content, resaved)
 	resaved2 := secondPageSave(t, reloaded, reloadedApp)
 	reloaded2, _ := loadSecondMissionFixture(t, content, resaved2)
-	if got, want := reloaded2.live.world.Hash(), reloaded.live.world.Hash(); got != want {
-		t.Fatalf("engine-document cold reload hash = %x, want %x", got, want)
-	}
-	formA, err := reloaded.live.world.MarshalBinary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	formB, err := reloaded2.live.world.MarshalBinary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(formA, formB) {
-		t.Fatal("engine-document cold reload changed canonical World bytes")
-	}
+	assertMissionWorldEqual(t, reloaded.live.world, reloaded2.live.world, "the second cold LOAD")
 	sess2 := openSecondSession(t, resaved2)
 	if sess2.RawHead != wantHead || sess2.DiplomacyOwner != wantOwner || sess2.FlagA48 != 1 || sess2.FlagA49 != 1 ||
 		sess2.ValueA4C != 9 || sess2.WideRegisters[999-100] != 141 || sess2.ValueB3B0 != 4 {

@@ -105,8 +105,14 @@ func TestCurrentSaveKeepsAnimatedCorpseAcrossColdLoad(t *testing.T) {
 	if list := cold.live.world.ReuseList(); len(list) != 0 {
 		t.Fatalf("the cold LOAD holds the reuse list %v, want none", list)
 	}
-	got, ok := cold.live.world.Entity(103)
-	if !ok || got.HP != raised.HP || got.MaxHP != raised.MaxHP || got.Reaction != raised.Reaction || got.Mind != raised.Mind || got.Spirit != raised.Spirit || got.ToHit != raised.ToHit || got.Defence != raised.Defence || got.Owner != raised.Owner || got.Group != raised.Group || got.X != raised.X || got.Y != raised.Y || !got.SuppressRewards || got.SuppressCorpseLoot != raised.SuppressCorpseLoot {
+	// LOAD numbers its units anew: the raised one stands at his place.
+	units := cold.live.world.Entities()
+	at := slices.IndexFunc(units, func(e sim.Entity) bool { return e.Alive() && e.X == raised.X && e.Y == raised.Y })
+	if at < 0 {
+		t.Fatalf("cold SAV lost the raised actor at %d,%d", raised.X, raised.Y)
+	}
+	got := units[at]
+	if got.HP != raised.HP || got.MaxHP != raised.MaxHP || got.Reaction != raised.Reaction || got.Mind != raised.Mind || got.Spirit != raised.Spirit || got.ToHit != raised.ToHit || got.Defence != raised.Defence || got.Owner != raised.Owner || got.Group != raised.Group || !got.SuppressRewards || got.SuppressCorpseLoot != raised.SuppressCorpseLoot {
 		t.Fatalf("cold SAV changed raised actor %d: health %d/%d, owner %d, cell %d,%d", got.ID, got.HP, got.MaxHP, got.Owner, got.X, got.Y)
 	}
 }

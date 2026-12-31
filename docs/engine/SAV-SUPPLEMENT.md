@@ -158,7 +158,7 @@ LOAD reads the records and the rows (`sav.LoadRecords`, `spareMission`). A ghost
 beside buildings and a Group's script mark may then differ. No other file
 without `AgainromSeed` has the row; there a damaged `AgainromForm` refuses.
 
-A row but `Random`, `Actions` and `Weighed` stands only where the records give another
+A row but `Random`, `Actions`, `Weighed` and `Kept` stands only where the records give another
 value:
 
 | Row | Content |
@@ -196,6 +196,7 @@ value:
 | `Scorched` | the burnt cells the map shows |
 | `Planes` | the cells whose block bytes LOAD would change: a layer taken where no unit stands, or a block the file has otherwise, and those behind the last block (`0xeded`) but for the rim (`sim.World.LoosePlanes`) |
 | `Owners` | the slots of the casters of the projectiles in flight, by the numbers of the projectiles, but for slot 0 (`sim.ProjectileOwner`). The engine document has the same list as `ProjectileOwners` |
+| `Kept` | in every file with `AgainromSeed`, what goes on and no record holds (`pkg/game/missionkept.go`): `Outposts`, the running flag and the remaining count of each Outpost by its owner and Group (DIV-5713); `Quests` and `Guests`, the quests of the map's Inns and the units inside them, by the keys of the units' records, 0 for a unit that is gone. A file without the row is one of a build that lost these: LOAD takes them and `Owners`, and nothing else, from `AgainromForm` where it reads (`takeCopied`) |
 | `Marks` | the marks of spells the map still draws, their ticks and spells, and the book spell a unit last admitted (`sim.MissionMark`) |
 | `Claims` | what the walks of the bodies left, by the keys of their records (`sim.BodyClaim`) |
 | `Tokens` | the Tokens of the loaded effects in their order, ended effects too: `Record`, the key of the effect, and `Value` where the record holds another. LOAD otherwise takes those of the records without the mission's own casts |

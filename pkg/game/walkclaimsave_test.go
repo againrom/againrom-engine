@@ -1,7 +1,6 @@
 package game
 
 import (
-	"bytes"
 	"testing"
 
 	"againrom/pkg/sim"
@@ -24,19 +23,5 @@ func TestASecondGameHeroWhoWalkedToAThingLoadsAsTheSameWorld(t *testing.T) {
 	mw.pending = append(mw.pending, sim.PickUp(m.id, at))
 	swapFrames(mw, 30)
 	raw := m.save(t, m.f)
-	saved, err := mw.world.MarshalBinary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cold := m.reload(t, raw)
-	loaded, err := cold.live.world.MarshalBinary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(saved, loaded) {
-		t.Fatalf("the loaded World is %d bytes and the saved one %d, hashes %#x and %#x", len(loaded), len(saved), cold.live.world.Hash(), mw.world.Hash())
-	}
-	if a, b := mw.world.Hash(), cold.live.world.Hash(); a != b {
-		t.Fatalf("the loaded World hashes %#x and the saved one %#x, %d and %d bytes", b, a, len(loaded), len(saved))
-	}
+	assertMissionWorldEqual(t, mw.world, m.reload(t, raw).live.world, "the walk to the thing")
 }

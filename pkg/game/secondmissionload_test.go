@@ -716,6 +716,21 @@ func TestSecondMissionFileSaveLeavesAnUndrivenProjectileOut(t *testing.T) {
 		if owners := cold.live.world.ProjectileOwners(); !slices.Equal(owners, []sim.ProjectileOwner{{ID: want[0], Owner: 3}}) {
 			t.Errorf("the cold LOAD has the owners %+v, want player 3's projectile", owners)
 		}
+		raw, err := os.ReadFile(filepath.Join(dir, entries[0].Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		older := beforeKeptRows(t, raw)
+		for _, file := range []struct {
+			name  string
+			raw   []byte
+			owner uint32
+		}{{"the rows alone", withoutEngineLeaf(t, raw), 3}, {"an older file", older, 3}, {"an older file without the copy", withoutEngineLeaf(t, older), 0}} {
+			drivers := secondMissionLoadBytesOf(t, secondMissionContent{}, file.raw).live.world.SavedWorldEffectDrivers()
+			if drivers == nil || len(drivers.Projectiles) != 1 || drivers.Projectiles[0].ID != want[0] || drivers.Projectiles[0].Owner != file.owner {
+				t.Errorf("%s: the LOAD has the drivers %+v, want projectile %d of player %d", file.name, drivers, want[0], file.owner)
+			}
+		}
 		start := got.Items[0]
 		for range 4 {
 			f.live.tick()

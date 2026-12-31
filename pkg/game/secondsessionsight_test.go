@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -144,13 +143,10 @@ func TestSecondMissionSaveWritesOwnSightAndCommandWord(t *testing.T) {
 	// The records alone: their LOAD keeps the diagonal they hold, the file's
 	// 0x12 or a planted 2, and its SAVE writes 0x12 from either.
 	for _, diagonal := range []byte{0x12, 2} {
-		bareDoc, err := sav.DecodeDocumentData(raw)
+		bareDoc, err := sav.DecodeDocumentData(withoutEngineDocument(t, raw))
 		if err != nil {
 			t.Fatal(err)
 		}
-		bareDoc.State.ValueRecords = slices.DeleteFunc(slices.Clone(bareDoc.State.ValueRecords), func(r sav.CityStateRecordData) bool {
-			return strings.EqualFold(r.Path, sav.NativeFormPath)
-		})
 		for i := 1; i <= 8; i++ {
 			bareDoc.World.Session.Diplomacy[i][i] = diagonal
 		}

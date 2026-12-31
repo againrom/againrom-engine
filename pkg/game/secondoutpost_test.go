@@ -34,7 +34,7 @@ func TestSecondMissionOutpostResumesItsCountdown(t *testing.T) {
 		t.Fatal("the knights never started their countdown")
 	}
 	raw := secondPageSave(t, f, app)
-	records := secondRecordsAlone(t, raw)
+	records, older := withoutEngineDocument(t, raw), beforeKeptRows(t, raw)
 	end := binary.LittleEndian.Uint32(records[4:])
 	label := make([]byte, 256)
 	copy(label, "Server Multiplayer save file.")
@@ -45,7 +45,7 @@ func TestSecondMissionOutpostResumesItsCountdown(t *testing.T) {
 	for _, tc := range []struct {
 		file []byte
 		left int32
-	}{{raw, 4}, {records, 7}, {two, 7}} {
+	}{{raw, 4}, {withoutEngineLeaf(t, raw), 4}, {older, 4}, {withoutEngineLeaf(t, older), 7}, {records, 7}, {two, 7}} {
 		cold := secondMissionLoadBytesOf(t, c, tc.file)
 		if cold.live == nil {
 			t.Fatal("the file does not LOAD")

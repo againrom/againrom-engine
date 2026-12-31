@@ -38,6 +38,9 @@ func fileLeavesOf(from sav.LoadSource) (*fileLeaves, error) {
 	if l.mission, err = readMissionRows(from.Mission); err != nil {
 		return nil, damagedSave(err)
 	}
+	if rows := l.mission.Mission; rows.Kept == nil && from.Copy != nil {
+		rows.takeCopied(from.Copy)
+	}
 	if spare := l.mission.Mission.Spare; l.random == nil && spare != nil {
 		s := sessionOfLeaf(*spare)
 		l.random = &s

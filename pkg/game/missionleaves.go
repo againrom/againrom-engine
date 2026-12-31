@@ -88,6 +88,8 @@ type currentMissionRows struct {
 	// Owners are the owners of the projectiles in flight, which the map draws
 	// them by.
 	Owners []sim.ProjectileOwner `json:",omitempty"`
+	// Kept is the play no record holds (currentMissionKept).
+	Kept *currentMissionKept `json:",omitempty"`
 	// Marks are the marks of spells on the units and their last book spells.
 	Marks []sim.MissionMark `json:",omitempty"`
 	// Claims are the claims the walks of the bodies left.
@@ -202,12 +204,7 @@ func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.Document
 	if err != nil || held == nil {
 		return err
 	}
-	keys := make(map[sim.EntityID]uint32, len(held.Bindings))
-	for _, b := range held.Bindings {
-		if !b.Structure && !b.Missing && b.Object != 0 && int(b.Object) <= len(doc.Objects) {
-			keys[b.ID], _ = savedStructureValue(&doc.Objects[b.Object-1], "Identity")
-		}
-	}
+	keys := missionUnitKeys(held, doc)
 	kinds := w.ActorKinds()
 	rows := currentMissionRows{}
 	if rows.Kinds, err = groupMissionKinds(kinds, keys); err != nil {
@@ -274,7 +271,9 @@ func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.Document
 	}
 	session, stated, refused := missionFileSession(doc, held)
 	head := stated && !begunHere(w, table)
-	if stated && !head {
+	if head {
+		rows.stateKept(held, keys)
+	} else if stated {
 		rows.Spare = &session
 	}
 	if err := writeTownRows(out, &currentActionData{Version: 1, Mission: &rows, Town: missionTownRows(held.Session, out.SecondTail)}); err != nil {
@@ -486,6 +485,7 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 	}
 	c := rows.continuation(records, units)
 	rows.records(&c, units)
+	rows.Kept.by(units, &c)
 	world := *l.ms.World
 	if rows.Groups != nil {
 		if err := rows.Groups.restore(&world); err != nil {

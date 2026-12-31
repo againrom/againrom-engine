@@ -492,8 +492,8 @@ func TestGlobalsCampaignReplayIsEqual(t *testing.T) {
 	}
 }
 
-// A mod mark without globals is the mark the writer wrote before the store
-// existed: the same bytes as the payload without the globals key.
+// A mod mark without globals has no key of the store: its bytes are those of
+// the other keys alone, the mission's map dimensions among them.
 func TestModMarkWithoutGlobalsKeepsItsBytes(t *testing.T) {
 	f := globalsMillFront(t, globalsMillFolder)
 	openExtendedMission(t, f, 40)
@@ -510,7 +510,9 @@ func TestModMarkWithoutGlobalsKeepsItsBytes(t *testing.T) {
 		Positions []modMarkPosition `json:"positions,omitempty"`
 		Places    []modMarkLocation `json:"locations"`
 		Coded     *[]modMarkName    `json:"names,omitempty"`
-	}{mark.Format, mark.SetDigest, mark.SetRecord, mark.Domain, mark.Items, mark.Positions, []modMarkLocation{}, mark.Coded}
+		Mission   *missionNames     `json:"mission,omitempty"`
+	}{mark.Format, mark.SetDigest, mark.SetRecord, mark.Domain, mark.Items, mark.Positions, []modMarkLocation{}, mark.Coded,
+		&missionNames{Width: 40, Height: 40}}
 	want, err := json.Marshal(before)
 	if err != nil {
 		t.Fatal(err)

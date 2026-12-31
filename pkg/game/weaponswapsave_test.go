@@ -246,7 +246,12 @@ func TestWeaponSwapMemoryAbsentBlockLoadsEmpty(t *testing.T) {
 				t.Fatal("control: the file with its block loaded no memory")
 			}
 			full.live.pending = nil
-			if a, b := m.reload(t, m.withoutMemory(t, raw)).live.world.Hash(), full.live.world.Hash(); a != b {
+			without := m.reload(t, m.withoutMemory(t, raw)).live.world
+			if m.second {
+				// The file without the block is read by the copy, the whole one
+				// by its records, whose links to a file differ.
+				assertMissionWorldEqual(t, without, full.live.world, "with and without the block")
+			} else if a, b := without.Hash(), full.live.world.Hash(); a != b {
 				t.Errorf("the World hashes %#x without the block and %#x with it", a, b)
 			}
 		})

@@ -55,6 +55,11 @@ type MissionContinuation struct {
 	Claims []BodyClaim
 	// Planes are the cells whose block bytes the records do not give.
 	Planes []SavedActorBlock
+	// Outposts are the countdowns of the map's Outposts.
+	Outposts []OutpostCount
+	// InnQuests and InnGuests are the quests of the Inns and the units inside.
+	InnQuests []InnQuest
+	InnGuests []BuildingVisit
 	// LeftOut is told of each row that does not fit, and the others are
 	// restored; without it such a row is a fault of all.
 	LeftOut func(error)
@@ -266,6 +271,10 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 		if err := leftOut(err); err != nil {
 			return err
 		}
+	}
+	next.restoreOutpostCounts(c.Outposts)
+	if err := next.restoreMissionInns(c.InnQuests, c.InnGuests, leftOut); err != nil {
+		return err
 	}
 	*w = next
 	return nil

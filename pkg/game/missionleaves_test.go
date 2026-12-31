@@ -37,6 +37,33 @@ func withoutEngineLeaf(t *testing.T, raw []byte) []byte {
 	return bare
 }
 
+// beforeKeptRows is raw, a mission file, as a build that lost what Kept states
+// wrote it: without that row and the owners of the projectiles, beside the copy.
+func beforeKeptRows(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _, err := sav.NativeActions(doc.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := readMissionRows(leaf)
+	if err != nil || a.Mission.Kept == nil {
+		t.Fatalf("the mission file has no row Kept: %v", err)
+	}
+	a.Mission.Owners, a.Mission.Kept = nil, nil
+	if err := writeTownRows(&doc, a); err != nil {
+		t.Fatal(err)
+	}
+	older, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return older
+}
+
 // withDamagedCopy is raw with an engine document that does not open.
 func withDamagedCopy(raw []byte) []byte {
 	raw = bytes.Clone(raw)

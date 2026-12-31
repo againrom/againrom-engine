@@ -90,6 +90,37 @@ func (r innRecords) saved() innRecords {
 	return out
 }
 
+// restoreMissionInns gives w the quests and the visitors of a mission file. A
+// row of no unit inside an Inn, or of no quest, is left out alone.
+func (w *World) restoreMissionInns(quests []InnQuest, guests []BuildingVisit, leftOut func(error) error) error {
+	var next innRecords
+	for _, q := range quests {
+		if err := (innRecords{InnQuests: []InnQuest{q}}).validate(); err != nil {
+			if err := leftOut(err); err != nil {
+				return err
+			}
+			continue
+		}
+		next.InnQuests = append(next.InnQuests, q)
+	}
+	for _, v := range guests {
+		i := indexOfEntity(w.entities, v.Entity)
+		s, ok := w.scriptStructure(v.Structure, true)
+		if i < 0 || !w.entities[i].OffMap || !ok || w.BuiltClass(s.Kind) != VisitInn {
+			if err := leftOut(fmt.Errorf("sim: unit %d is not inside inn %d", v.Entity, v.Structure)); err != nil {
+				return err
+			}
+			continue
+		}
+		next.InnGuests = append(next.InnGuests, v)
+	}
+	if err := next.validate(); err != nil {
+		return leftOut(err)
+	}
+	w.inn = next.saved()
+	return nil
+}
+
 // RestartInnPasses sets every Inn's counter to 0, as a LOAD does.
 func (w *World) RestartInnPasses() { w.inn.InnPasses = nil }
 
@@ -165,6 +196,12 @@ type InnQuest struct {
 	// unit has left the world. Zero on every other kind.
 	SeenClass        int32 `json:",omitempty"`
 	SeenCol, SeenRow int32 `json:",omitempty"`
+}
+
+// NamesUnit reports that Subject is the number of a unit.
+func (q InnQuest) NamesUnit() bool {
+	row, _ := innKindOf(q.Kind)
+	return row.subject == InnSubjectUnit || row.subject == InnSubjectHero
 }
 
 // validInnQuest reports whether q's fields fit its kind's row.

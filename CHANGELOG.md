@@ -89,6 +89,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Saving the game in a large mission takes less time, most of all in the second game.
 - [ROM1] In a network game, a spell you cast at a unit whose player leaves is now cast at the spot where the unit stood. Your mage used to stop and drop the spell.
 - [ROM2] If you save while a hero is using a scroll, the scroll is no longer lost after loading: he casts the same spell at the same moment. A save where it was already lost can be saved again.
+- [ROM2] Loading a mission carried over from a save of the original game no longer forgets who fired a shot in flight, how soon a killed guard post returns, or your hero inside a map inn and his inn quests. Files saved by the last versions load whole too.
 
 ### For map makers and modders
 

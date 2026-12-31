@@ -46,8 +46,7 @@ func begunHere(w *sim.World, table *mapload.Table) bool {
 
 // stateRecords puts in r what the World holds otherwise than the records of
 // file: the bodies of the mission, the words of the units, the item table, the
-// burnt cells, the owners of the projectiles, the block planes and the Tokens
-// of the loaded effects.
+// burnt cells, the block planes and the Tokens of the loaded effects.
 func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, records map[uint32]archiveIndex, keys map[sim.EntityID]uint32) {
 	dead := map[uint32]bool{}
 	for _, root := range file.DeadActors {
@@ -107,7 +106,7 @@ func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, 
 			r.Weighed = append(r.Weighed, weight.Code)
 		}
 	}
-	r.Scorched, r.Owners = w.ScorchedCells(), w.ProjectileOwners()
+	r.Scorched = w.ScorchedCells()
 	if file.World == nil {
 		return
 	}

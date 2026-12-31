@@ -100,11 +100,45 @@ func TestMapInnNamedAndSpellRewardItems(t *testing.T) {
 
 func TestMapInnQuestsSurviveMissionSaveAndPayOnce(t *testing.T) {
 	for _, kind := range []string{"parcel", "escort", "stored message", "ally"} {
-		t.Run(kind, func(t *testing.T) { mapInnCycle(t, kind) })
+		t.Run(kind, func(t *testing.T) { mapInnCycle(t, kind, func(_ *testing.T, raw []byte) []byte { return raw }) })
+		t.Run(kind+", files of an older build", func(t *testing.T) { mapInnCycle(t, kind, beforeKeptRows) })
 	}
 }
 
-func mapInnCycle(t *testing.T, kind string) {
+// Inn quests and visitors name units by their numbers, and a LOAD gives other
+// numbers: each row finds its unit by the record. A quest whose unit is gone
+// stays, and names no unit; a visitor who is gone is left out.
+func TestMissionInnRowsNameUnitsByTheirRecords(t *testing.T) {
+	keys := map[sim.EntityID]uint32{41: 0x51000040, 42: 0x51000080}
+	policy := &sim.CurrentROM2Policy{Outposts: []sim.OutpostCount{{Owner: 2, Group: 5, Countdown: 60, Counting: true}}}
+	policy.InnQuests = []sim.InnQuest{{Kind: 1, Owner: 1, Subject: 41}, {Kind: 1, Owner: 1, Subject: 7}, {Kind: 4, Owner: 1, Subject: 8},
+		{Kind: 6, Owner: 1, Subject: 42}, {Kind: 3, Owner: 1, Subject: 41}, {Kind: 5, Owner: 1, Subject: 41}}
+	policy.InnGuests = []sim.BuildingVisit{{Entity: 42, Structure: 3, Class: sim.VisitInn}, {Entity: 7, Structure: 3, Class: sim.VisitInn}}
+	var rows currentMissionRows
+	rows.stateKept(&currentActionData{Policy: &sim.CurrentWorldPolicy{ROM2: policy}}, keys)
+	if policy.InnQuests[0].Subject != 41 || policy.InnGuests[0].Entity != 42 {
+		t.Fatal("the rows changed the policy they are made of")
+	}
+	var c sim.MissionContinuation
+	rows.Kept.by(missionUnits{actors: map[uint32]sim.EntityID{0x51000040: 7, 0x51000080: 8}}, &c)
+	var subjects []uint32
+	for _, q := range c.InnQuests {
+		subjects = append(subjects, q.Subject)
+	}
+	if want := []uint32{7, uint32(noUnit), uint32(noUnit) - 1, 8, 41, 41}; !slices.Equal(subjects, want) {
+		t.Errorf("the quests name %v, want %v", subjects, want)
+	}
+	if len(c.InnGuests) != 1 || c.InnGuests[0].Entity != 8 || c.InnGuests[0].Structure != 3 {
+		t.Errorf("the visitors are %+v, want unit 8 in inn 3 alone", c.InnGuests)
+	}
+	if !slices.Equal(c.Outposts, policy.Outposts) {
+		t.Errorf("the Outposts count %+v, want %+v", c.Outposts, policy.Outposts)
+	}
+}
+
+// mapInnCycle plays a quest of kind with a SAVE and a cold LOAD at each step;
+// file is what the LOAD reads of a SAVE's bytes.
+func mapInnCycle(t *testing.T, kind string, file func(t *testing.T, raw []byte) []byte) {
 	t.Helper()
 	c := secondMissionContent{side: 128, objects: []alm.Object{{X: 58 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 7}, {X: 68 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 9}}, innWords: [][3]uint32{{7, 2, 3}},
 		buildings: make(dbCollection, 68), main: []synth.File{{Path: "text/quest.txt", Data: []byte("#quest4\r\nEscort the knight\r\n#quest5\r\nCarry the parcel\r\n#quest6\r\nDeliver the message\r\n#treasuremoney\r\nCoins\r\n#treasurexp\r\nTraining\r\n#treasureally\r\nAlly\r\n")}}}
@@ -176,7 +210,7 @@ func mapInnCycle(t *testing.T, kind string) {
 	}
 	cold := func() {
 		t.Helper()
-		raw := secondPageSave(t, f, app)
+		raw := file(t, secondPageSave(t, f, app))
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), raw, 0600); err != nil {
 			t.Fatal(err)
@@ -185,6 +219,8 @@ func mapInnCycle(t *testing.T, kind string) {
 		if f.live == nil {
 			t.Fatalf("mission LOAD failed: %s", app.HeadlessMessage())
 		}
+		// LOAD numbers its units anew.
+		hero = f.live.mission.ids[0]
 		screen = f.TownScreen().(*townScreen)
 	}
 	if kind == "ally" {
@@ -275,9 +311,15 @@ func mapInnCycle(t *testing.T, kind string) {
 	cold()
 	if kind == "escort" {
 		w := f.live.world
-		sim.Step(w, []sim.Command{sim.MoveTo(0, sim.CellPoint{X: 67, Y: 99})})
+		units := w.Entities()
+		at := slices.IndexFunc(units, func(e sim.Entity) bool { return e.MapUnitID == c.units[0].UnitID })
+		if at < 0 {
+			t.Fatal("LOAD lost the knight to escort")
+		}
+		knight := units[at].ID
+		sim.Step(w, []sim.Command{sim.MoveTo(knight, sim.CellPoint{X: 67, Y: 99})})
 		for i := 0; i < 500; i++ {
-			e, _ := w.Entity(0)
+			e, _ := w.Entity(knight)
 			if e.X >= 64 {
 				break
 			}
