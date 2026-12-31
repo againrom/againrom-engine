@@ -92,7 +92,6 @@ func TestEachDepartureIsNamed(t *testing.T) {
 		{"a rule not numbered", "1. Every declared", "Every declared", "not a numbered one-line rule"},
 		{"a long line", "## Authority\n", "## Authority\n\n" + strings.Repeat("x", 121) + "\n", "over 120"},
 		{"a long paragraph", "## Result\n\n", "## Result\n\n" + strings.Repeat("a line.\n", 6) + "\n", "a paragraph of 6 lines"},
-		{"too many proof rows", "| 3 |\n", "| 3 |\n" + strings.Repeat("| `TestX` | 1 |\n", 12), "Proof has 14 rows"},
 		{"too large", "## Open debt\n", "## Open debt\n\n" + strings.Repeat("- debt item.\n", 600), "bytes, over"},
 	}
 	for _, c := range cases {

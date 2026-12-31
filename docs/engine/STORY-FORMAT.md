@@ -49,8 +49,7 @@ Release tests at the release: `TestReleaseX`, `TestReleaseY` (or none).
 - Result holds no backtick and no paragraph over five lines.
 - Rules is a numbered list, one line each. Every rule number appears in the
   rules column of the Proof table.
-- Code has at most 8 rows, Proof at most 12. A Proof row names tests, not what
-  each assertion compares.
+- A Proof row names tests, not what each assertion compares.
 - No line outside a table or code block is longer than 120 characters, and no
   paragraph is longer than five lines.
 - Long evidence (loss controls, censuses, measurement tables, frame lists) goes

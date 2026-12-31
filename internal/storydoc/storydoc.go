@@ -11,8 +11,6 @@ import (
 
 const (
 	MaxBytes     = 6144
-	MaxCodeRows  = 8
-	MaxProofRows = 12
 	MaxLineRunes = 120
 	MaxParaLines = 5
 )
@@ -118,13 +116,7 @@ func Check(text string) []string {
 		add("Rules holds no rule")
 	}
 
-	if n := len(tableRows(body["Code"])); n > MaxCodeRows {
-		add("Code has %d rows, over %d", n, MaxCodeRows)
-	}
 	proof := tableRows(body["Proof"])
-	if n := len(proof); n > MaxProofRows {
-		add("Proof has %d rows, over %d", n, MaxProofRows)
-	}
 	proved := map[int]bool{}
 	for _, cells := range proof {
 		if len(cells) < 2 {
