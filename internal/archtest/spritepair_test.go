@@ -21,7 +21,7 @@ func TestSpritePairBuildersStayShared(t *testing.T) {
 		"pkg/ui/spellbolt.go":        {"drawSpellArt": "spritePair"},
 		"pkg/game/sackboundaries.go": {"LoadSackBoundaries": "boundaryFrames"},
 		"pkg/game/statics.go":        {"staticsOf": "boundaryFrames"},
-		"pkg/game/structures.go":     {"loadStructures": "boundaryFrames"},
+		"pkg/game/structures.go":     {"LoadStructures": "boundaryFrames"},
 		"pkg/game/units.go":          {"unitSet": "boundaryFrames"},
 		"pkg/game/heroart.go":        {"LoadHeroBody": "boundaryFrames", "heroDyingBody": "boundaryFrames"},
 		"pkg/game/projectiles.go":    {"projectileSet": "boundaryFrames"},

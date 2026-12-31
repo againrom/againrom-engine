@@ -377,7 +377,9 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 		var op ebiten.DrawImageOptions
 		op.Filter = ebiten.FilterNearest
 		op.GeoM = spriteGeoM(s, zoom)
-		v.drawMapPicture(target, v.effectImage(s.Effect), &op)
+		if !v.drawDenseSprite(target, s, spriteUnlit, &op) {
+			v.drawMapPicture(target, v.effectImage(s.Effect), &op)
+		}
 		return
 	}
 	if s.Frame.Width <= 0 || s.Frame.Height <= 0 {
@@ -403,7 +405,7 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 	if s.Unlit {
 		row = spriteUnlit
 	}
-	if !s.Tint.On && v.drawDenseSprite(target, s.Frame, row, &op) {
+	if !s.Tint.On && v.drawDenseSprite(target, s, row, &op) {
 		return
 	}
 	img := v.staticImage(s.Frame, row)

@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -101,11 +102,7 @@ func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
 		return img, nil
 	}
 	if !rule.crop {
-		cfg, err := png.DecodeConfig(bytes.NewReader(b))
-		if err != nil {
-			return nil, rule.notPNGError(err)
-		}
-		if err := rule.checkSize(image.Pt(cfg.Width, cfg.Height), nil); err != nil {
+		if err := rule.takesHeader(bytes.NewReader(b)); err != nil {
 			return nil, err
 		}
 	}
@@ -131,6 +128,16 @@ func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
 		return out, nil
 	}
 	return img, nil
+}
+
+// takesHeader is the refusal of the PNG b by its header alone, which it reads
+// up to the pixels.
+func (r modPictureRule) takesHeader(b io.Reader) error {
+	cfg, err := png.DecodeConfig(b)
+	if err != nil {
+		return r.notPNGError(err)
+	}
+	return r.checkSize(image.Pt(cfg.Width, cfg.Height), nil)
 }
 
 // takes is the refusal of b under the rule, nil for a picture it takes.
@@ -336,12 +343,15 @@ func checkReplacementPalette(installed, replacement []byte) error {
 
 // denseSheets are the sheets of the graphics archive a mod may bring at a
 // density: whole folders, and single sheets.
-var denseSheets = []string{"structures/", "objects/", "units/", sackSheetPath, sackBoundaryPath}
+var denseSheets = []string{"structures/", "objects/", "units/", data.ProjectilePrefix, sackSheetPath, sackBoundaryPath}
 
-// isDenseSheet reports a .256 sheet of denseSheets, an edge sheet among them.
+// isDenseSheet reports a .256 sheet of denseSheets, an edge sheet among them,
+// and a .16a sheet of a shot or a spell.
 func isDenseSheet(folded string) bool {
 	rest, ok := strings.CutPrefix(folded, graphicsPrefix)
-	return ok && path.Ext(rest) == indexedSheetExt && slices.ContainsFunc(denseSheets, func(s string) bool {
+	ext := path.Ext(rest)
+	ok = ok && (ext == indexedSheetExt || ext == coverageSheetExt && strings.HasPrefix(rest, data.ProjectilePrefix))
+	return ok && slices.ContainsFunc(denseSheets, func(s string) bool {
 		return rest == s || strings.HasSuffix(s, "/") && strings.HasPrefix(rest, s)
 	})
 }
@@ -373,6 +383,10 @@ func (s sheetShape) takes(got sheetShape, density int) error {
 	return nil
 }
 
+// sheetReader gives the shape of the sheet raw at address, of the extension ext.
+type sheetReader func(address, ext string, raw []byte) (sheetShape, error)
+
+// sheetLayout decodes every frame of the sheet.
 func sheetLayout(address, ext string, raw []byte) (sheetShape, error) {
 	if ext == ".16" {
 		frames, err := spr16.DecodeG(raw)
@@ -400,11 +414,11 @@ func sheetLayout(address, ext string, raw []byte) (sheetShape, error) {
 	return sheetShape{sizes: sizes, own: sheet.b != nil && sheet.b.HasPalette}, nil
 }
 
-func installedSheetLayout(address, ext string, installed []byte) (sheetShape, error) {
+func installedSheetLayout(address, ext string, installed []byte, layout sheetReader) (sheetShape, error) {
 	if len(installed) == 0 {
 		return sheetShape{}, words.Refuse("editor.files.err.emptysheet")
 	}
-	want, err := sheetLayout(address, ext, installed)
+	want, err := layout(address, ext, installed)
 	if err != nil {
 		return want, words.Refuse("editor.files.err.installsheet", err)
 	}
@@ -413,7 +427,7 @@ func installedSheetLayout(address, ext string, installed []byte) (sheetShape, er
 
 // checkReplacementSheet decodes every frame of both sheets once.
 func checkReplacementSheet(address, ext string, installed, replacement []byte) error {
-	want, err := installedSheetLayout(address, ext, installed)
+	want, err := installedSheetLayout(address, ext, installed, sheetLayout)
 	if err != nil {
 		return err
 	}

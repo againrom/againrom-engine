@@ -33,7 +33,7 @@ func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOpt
 	d := HeadlessArtDraw{Geometry: op.GeoM, ColorScale: op.ColorScale, Filter: op.Filter, Density: r.v.composedDensity()}
 	for f, tex := range r.v.effectImages {
 		if tex.img == img {
-			d.Kind, d.Effect, d.Pixels = "effect", f, f.RGBA()
+			d.Kind, d.Effect, d.Pixels = "effect", f, f.Tinted(r.v.effectTint)
 		}
 	}
 	for f, tex := range r.v.shadowMasks {
@@ -61,7 +61,7 @@ func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOpt
 
 // drawDenseSprite records a dense sprite placed and lit as its vertices say,
 // its colours those of terrain.SpriteRGBA.
-func (r *headlessArtTarget) drawDenseSprite(f *terrain.StaticFrame, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions) {
+func (r *headlessArtTarget) drawDenseSprite(s staticScreenRect, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions) {
 	for key, tex := range r.v.denseSprites {
 		if tex.img != img {
 			continue
@@ -71,7 +71,10 @@ func (r *headlessArtTarget) drawDenseSprite(f *terrain.StaticFrame, img *ebiten.
 		if grey {
 			kind, light.Custom3 = "stone", -light.Custom3
 		}
-		d := HeadlessArtDraw{Kind: kind, Frame: f, Pixels: key.pixels(), ColorScale: op.ColorScale, Filter: op.Filter,
+		if s.Effect != nil {
+			kind = "effect"
+		}
+		d := HeadlessArtDraw{Kind: kind, Frame: s.Frame, Effect: s.Effect, Pixels: key.pixels(), ColorScale: op.ColorScale, Filter: op.Filter,
 			Shading: terrain.SpriteRowCount - int(light.Custom3), Density: r.v.composedDensity() / key.density}
 		tint := [3]uint8{uint8(light.Custom0), uint8(light.Custom1), uint8(light.Custom2)}
 		for i := 0; i < len(d.Pixels.Pix); i += 4 {

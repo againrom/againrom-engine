@@ -3,7 +3,9 @@ package spr16
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/formats/pal"
 )
 
@@ -57,6 +59,64 @@ type SpriteA struct {
 	Frames  []FrameA
 }
 
+// SheetA is a .16a stream whose frames are found but not decoded: the palette
+// and the place of each frame, read from the headers alone.
+type SheetA struct {
+	Palette []Color
+
+	src    bytecursor.Source
+	places []place
+}
+
+// OpenAt finds the frames of the .16a stream of size bytes under r, with
+// palette as DecodeA takes it. It reads the trailer, the palette and the frame
+// headers; the sheet keeps r and reads a frame's block when it is asked for.
+func OpenAt(r io.ReaderAt, size int64, palette bool) (*SheetA, error) {
+	return open(bytecursor.InParts(r, size), palette)
+}
+
+func open(src bytecursor.Source, palette bool) (*SheetA, error) {
+	start := 0
+	if palette {
+		start = paletteSize
+	}
+	found, err := places(src, start)
+	if err != nil {
+		return nil, err
+	}
+	s := &SheetA{src: src, places: found}
+	if palette {
+		table, err := src.Part(0, paletteSize)
+		if err != nil {
+			return nil, fmt.Errorf("spr16: palette: %w", err)
+		}
+		s.Palette = pal.Entries(table)
+	}
+	return s, nil
+}
+
+// Len is the number of frames.
+func (s *SheetA) Len() int { return len(s.places) }
+
+// Size is the width and height frame i's header states.
+func (s *SheetA) Size(i int) (width, height int) {
+	return int(s.places[i].width), int(s.places[i].height)
+}
+
+// Frame reads and decodes frame i onto its width x height grid.
+func (s *SheetA) Frame(i int) (FrameA, error) {
+	p := s.places[i]
+	block, err := s.src.Part(int64(p.start), p.size)
+	if err != nil {
+		return FrameA{}, fmt.Errorf("spr16: frame %d: %w", i, err)
+	}
+	frame, err := decodeBlockA(record{width: p.width, height: p.height, block: block})
+	if err != nil {
+		return FrameA{}, fmt.Errorf("frame %d: %w", i, err)
+	}
+	return frame, nil
+}
+
 // DecodeA parses a .16a sprite stream. palette is the caller's declaration
 // that the stream leads with a 1024-byte palette; it is never inferred from
 // stream content. DecodeA takes frameCount = trailer & 0x7FFFFFFF from the
@@ -66,27 +126,17 @@ type SpriteA struct {
 // are ignored. Malformed input yields a non-nil error and a nil *SpriteA — no
 // frames, no palette — never a panic or a partial result.
 func DecodeA(data []byte, palette bool) (*SpriteA, error) {
-	start := 0
-	if palette {
-		start = paletteSize
-	}
-	recs, err := records(data, start)
+	s, err := open(bytecursor.InMemory(data), palette)
 	if err != nil {
 		return nil, err
 	}
-	frames := make([]FrameA, 0, len(recs))
-	for _, rec := range recs {
-		frame, err := decodeBlockA(rec)
-		if err != nil {
+	frames := make([]FrameA, s.Len())
+	for i := range frames {
+		if frames[i], err = s.Frame(i); err != nil {
 			return nil, err
 		}
-		frames = append(frames, frame)
 	}
-	var colors []Color
-	if palette {
-		colors = pal.Entries(data[:paletteSize])
-	}
-	return &SpriteA{Palette: colors, Frames: frames}, nil
+	return &SpriteA{Palette: s.Palette, Frames: frames}, nil
 }
 
 // decodeBlockA decodes one .16a RLE block onto its width x height grid. The

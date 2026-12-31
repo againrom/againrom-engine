@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -119,10 +118,13 @@ type InstallFile struct {
 	Address string
 	Kind    FileKind
 	Bytes   []byte
-	// Parts reads the .256 sheet of a mod whose Density is above 1, whose
-	// Bytes is nil; it is nil for every other file.
-	Parts  FileParts
-	Frames map[int][]byte
+	// Parts reads the .256 or .16a sheet of a mod whose Density is above 1,
+	// whose Bytes is nil; it is nil for every other file.
+	Parts FileParts
+	// Frames is a sheet given as a folder: its PNG files by number. A mod
+	// whose Density is above 1 has them in FrameParts instead, unread.
+	Frames     map[int][]byte
+	FrameParts map[int]FileParts
 	// Density is the picture density of the mod's manifest, 1 or more.
 	Density int
 	// Read reads the file again through the mod's tree.
@@ -269,16 +271,15 @@ type DraftView interface {
 // file view drafts is replaced by its draft or taken out. density is the
 // draft manifest's, which the folder's files take too.
 func OverlayInstallFiles(id string, density int, lang string, files []InstallFile, view DraftView) ([]InstallFile, error) {
-	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted && f.Frames == nil })
-	folders := make(map[string]map[int][]byte)
+	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted && !f.Folder() })
+	folders := make(map[string]InstallFile)
 	for i, f := range out {
 		var err error
 		if out[i], err = f.atDensity(density); err != nil {
 			return nil, err
 		}
-		if f.Frames != nil {
-			out[i].Frames = maps.Clone(f.Frames)
-			folders[namefold.ModTree(f.File)] = out[i].Frames
+		if f.Folder() {
+			folders[namefold.ModTree(f.File)] = out[i]
 		}
 	}
 	for _, rel := range view.Drafted() {
@@ -286,27 +287,22 @@ func OverlayInstallFiles(id string, density int, lang string, files []InstallFil
 			continue
 		}
 		b, _ := view.Draft(rel)
-		var frames map[int][]byte
+		var drawing []byte
+		index, key := 0, ""
 		if dir := FrameFolder(rel); dir != "" {
 			if err := checkFrameFolder(id, dir); err != nil {
 				return nil, err
 			}
-			key := namefold.ModTree(dir)
-			index, err := frameIndex(Source{Mod: id, File: rel}, int64(len(b)))
-			if err != nil {
+			key = namefold.ModTree(dir)
+			var err error
+			if index, err = frameIndex(Source{Mod: id, File: rel}, int64(len(b))); err != nil {
 				return nil, err
 			}
-			if b == nil {
-				delete(folders[key], index)
+			if known, ok := folders[key]; ok || b == nil {
+				known.putFrame(index, b)
 				continue
 			}
-			if known := folders[key]; known != nil {
-				known[index] = b
-				continue
-			}
-			frames = map[int][]byte{index: b}
-			folders[key] = frames
-			rel, b = dir, nil
+			rel, drawing, b = dir, b, nil
 		} else if b == nil {
 			continue
 		}
@@ -314,7 +310,11 @@ func OverlayInstallFiles(id string, density int, lang string, files []InstallFil
 		if err != nil {
 			return nil, err
 		}
-		f.Frames = frames
+		if key != "" {
+			f.emptyFolder()
+			f.putFrame(index, drawing)
+			folders[key] = f
+		}
 		if f.Lang != CommonFiles && f.Lang != lang {
 			continue
 		}
@@ -401,7 +401,12 @@ func readInstallFiles(id string, density int, fsys fs.FS, partsOf func(rel strin
 			}
 		}
 		if folder {
-			if f.Frames, err = readSheetFolder(fsys, id, rel); err != nil {
+			if f.Density > 1 {
+				f.FrameParts, err = readSheetFolder(fsys, id, rel, partsOf)
+			} else {
+				f.Frames, err = readSheetFolder(fsys, id, rel, func(rel string) ([]byte, error) { return fs.ReadFile(fsys, rel) })
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -458,12 +463,14 @@ func checkFrameFolder(id, rel string) error {
 	return nil
 }
 
-func readSheetFolder(fsys fs.FS, id, dir string) (map[int][]byte, error) {
+// readSheetFolder is the frames of the folder dir by number, each as read
+// gives it.
+func readSheetFolder[T any](fsys fs.FS, id, dir string, read func(rel string) (T, error)) (map[int]T, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return nil, refuseSource(Source{Mod: id, File: dir}, "file.os", "%v", err)
 	}
-	frames := make(map[int][]byte, len(entries))
+	frames := make(map[int]T, len(entries))
 	for _, d := range entries {
 		name := d.Name()
 		rel := dir + "/" + name
@@ -485,7 +492,7 @@ func readSheetFolder(fsys fs.FS, id, dir string) (map[int][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		frames[index], err = fs.ReadFile(fsys, rel)
+		frames[index], err = read(rel)
 		if err != nil {
 			return nil, refuseSource(src, "file.os", "%v", err)
 		}

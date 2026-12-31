@@ -36,6 +36,9 @@ type EffectFrame struct {
 	// sheet's colours before the doubling, which the light's tint joins
 	// (SPR256-205). Pixels holds the frame at no tint.
 	Own []color.RGBA
+	// Dense is a mod's sharper picture of the frame, nil for none. Its Table
+	// is set for a .256 sheet drawn through the shared colours alone.
+	Dense *DenseFrame
 }
 
 // Tinted is the frame's image under a light tint. A frame without Own takes

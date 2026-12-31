@@ -1,20 +1,74 @@
 package mod
 
 import (
+	"bufio"
 	"bytes"
 	"io"
+	"maps"
 	"os"
-	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 
-	"againrom/pkg/namefold"
+	"againrom/pkg/formats/sprpack"
 )
 
 // FileParts reads parts of one file.
 type FileParts interface {
 	io.ReaderAt
 	Size() int64
+}
+
+// headBytes is how much of a file its head reads at a time. The size, the
+// palette and the clear colours of a PNG mostly fit.
+const headBytes = 1024
+
+// Head reads p from its start, a small part at a time.
+func Head(p FileParts) io.Reader {
+	return bufio.NewReaderSize(io.NewSectionReader(p, 0, p.Size()), headBytes)
+}
+
+// ReadParts is the whole of p, read at once.
+func ReadParts(p FileParts) ([]byte, error) {
+	b := make([]byte, p.Size())
+	n, err := p.ReadAt(b, 0)
+	if n == len(b) {
+		err = nil
+	}
+	return b, err
+}
+
+// Folder reports a sheet given as a folder of frames.
+func (f InstallFile) Folder() bool { return f.Frames != nil || f.FrameParts != nil }
+
+// FrameNumbers are the numbers of the folder's frames, sorted.
+func (f InstallFile) FrameNumbers() []int {
+	out := slices.AppendSeq(slices.Collect(maps.Keys(f.Frames)), maps.Keys(f.FrameParts))
+	slices.Sort(out)
+	return out
+}
+
+// emptyFolder makes f a folder with no frame, in the form its density has.
+func (f *InstallFile) emptyFolder() {
+	f.Frames, f.FrameParts = nil, nil
+	if f.Density > 1 {
+		f.FrameParts = map[int]FileParts{}
+	} else {
+		f.Frames = map[int][]byte{}
+	}
+}
+
+// putFrame makes b frame i of the folder f; a nil b takes the frame out.
+func (f InstallFile) putFrame(i int, b []byte) {
+	switch {
+	case b == nil:
+		delete(f.Frames, i)
+		delete(f.FrameParts, i)
+	case f.FrameParts != nil:
+		f.FrameParts[i] = bytes.NewReader(b)
+	default:
+		f.Frames[i] = b
+	}
 }
 
 // Sheet is the file in parts, whether it comes in parts or in Bytes.
@@ -25,15 +79,39 @@ func (f InstallFile) Sheet() FileParts {
 	return bytes.NewReader(f.Bytes)
 }
 
-// parted reports a file that comes in parts: a .256 sheet of a dense mod.
+// parted reports a file that comes in parts: a .256 or .16a sheet of a dense
+// mod.
 func (f InstallFile) parted() bool {
-	return f.Density > 1 && f.Frames == nil && namefold.Host(path.Ext(f.Address)) == ".256"
+	return f.Density > 1 && !f.Folder() && sheetFolder(f.Address) && checkFrameFolder(f.Mod, f.Address) == nil
 }
 
 // atDensity is f in a mod that states density, in the form such a mod's file
-// has.
+// has. A folder's frames are its own copy of the map.
 func (f InstallFile) atDensity(density int) (InstallFile, error) {
 	f.Density = max(density, 1)
+	if f.Folder() {
+		out := f
+		out.emptyFolder()
+		for i, b := range f.Frames {
+			if out.Frames != nil {
+				out.Frames[i] = b
+			} else {
+				out.FrameParts[i] = bytes.NewReader(b)
+			}
+		}
+		for i, p := range f.FrameParts {
+			if out.FrameParts != nil {
+				out.FrameParts[i] = p
+				continue
+			}
+			b, err := ReadParts(p)
+			if err != nil {
+				return InstallFile{}, refuseSource(Source{Mod: f.Mod, File: f.File + "/" + sprpack.FrameName(i)}, "file.os", "%v", err)
+			}
+			out.Frames[i] = b
+		}
+		return out, nil
+	}
 	switch parted := f.parted(); {
 	case parted && f.Parts == nil:
 		f.Parts, f.Bytes = f.Sheet(), nil

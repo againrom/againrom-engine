@@ -4,7 +4,6 @@ import (
 	"errors"
 	"image"
 	"io/fs"
-	"math"
 	"path"
 	"slices"
 	"strings"
@@ -18,7 +17,9 @@ import (
 	"againrom/pkg/words"
 )
 
-// packSheetFolders indexes both halves before either enters the file layer.
+// packSheetFolders indexes both halves before either enters the file layer. In
+// a mod of a density above 1 it checks the pair alone, by the headers of the
+// install's sheets: those frames stay files.
 func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read func(string) ([]byte, error), packed map[int][]byte) error {
 	f := files[first]
 	address := mod.FoldAddress(f.Address)
@@ -31,7 +32,11 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 			return f.Refusal(words.Refuse("editor.files.err.projectilefolder"))
 		}
 	}
-	shape, err := installedSheetLayout(address, ext, installed)
+	dense, layout := f.Density > 1, sheetReader(sheetLayout)
+	if dense {
+		layout = openedLayout
+	}
+	shape, err := installedSheetLayout(address, ext, installed, layout)
 	if err != nil {
 		return f.Refusal(err)
 	}
@@ -46,7 +51,7 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 	if err != nil {
 		return err
 	}
-	if ext == coverageSheetExt {
+	if ext == coverageSheetExt && !dense {
 		sheet, err := sprpack.Coverage(images)
 		if err != nil {
 			return packingRefusal(err, []mod.InstallFile{f}, len(sizes))
@@ -75,7 +80,7 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 			if err != nil {
 				return f.Refusal(words.Refuse("editor.files.err.installsheet", err))
 			}
-			half, err := sheetLayout(other, ext, body)
+			half, err := layout(other, ext, body)
 			if err != nil || len(half.sizes) != len(sizes) {
 				continue
 			}
@@ -83,7 +88,7 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 			if j < 0 {
 				return f.Refusal(words.Refuse("editor.files.err.pairfolder", other))
 			}
-			if files[j].Frames == nil {
+			if !files[j].Folder() {
 				return f.Refusal(words.Refuse("editor.files.err.pairnative", other, files[j].File))
 			}
 			if !half.own {
@@ -97,6 +102,9 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 			folders = append(folders, files[j])
 			images = append(images, more...)
 		}
+	}
+	if dense {
+		return nil
 	}
 	sheet, err := sprpack.Indexed(images)
 	if err != nil {
@@ -113,30 +121,43 @@ func packSheetFolders(files []mod.InstallFile, first int, installed []byte, read
 	return nil
 }
 
-func folderPictures(f mod.InstallFile, sizes []image.Point) ([]image.Image, error) {
-	for i := range sizes {
-		if _, ok := f.Frames[i]; !ok {
-			return nil, f.Refusal(words.Refuse("editor.files.err.missingframe", sprpack.FrameName(i), len(f.Frames), len(sizes)))
+// checkFrameNames refuses a folder that lacks one of count frames or holds
+// another.
+func checkFrameNames(f mod.InstallFile, count int) error {
+	held := f.FrameNumbers()
+	for i := range count {
+		if i >= len(held) || held[i] != i {
+			return words.Refuse("editor.files.err.missingframe", sprpack.FrameName(i), len(held), count)
 		}
 	}
-	if len(f.Frames) > len(sizes) {
-		extra := math.MaxInt
-		for i := range f.Frames {
-			if i >= len(sizes) {
-				extra = min(extra, i)
-			}
-		}
-		return nil, f.Refusal(words.Refuse("editor.files.err.extraframe", sprpack.FrameName(extra), len(f.Frames), len(sizes)))
+	if len(held) > count {
+		return words.Refuse("editor.files.err.extraframe", sprpack.FrameName(held[count]), len(held), count)
+	}
+	return nil
+}
+
+// frameRefusal names frame i, whose picture err refuses.
+func frameRefusal(i int, err error) error {
+	var why *words.Refusal
+	if !errors.As(err, &why) {
+		return words.Refuse("editor.files.err.framepng", sprpack.FrameName(i))
+	}
+	return words.Refuse("editor.files.err.drawing", sprpack.FrameName(i), why)
+}
+
+// folderPictures decodes the frames of f, none in a dense mod.
+func folderPictures(f mod.InstallFile, sizes []image.Point) ([]image.Image, error) {
+	if f.Density > 1 {
+		return nil, nil
+	}
+	if err := checkFrameNames(f, len(sizes)); err != nil {
+		return nil, f.Refusal(err)
 	}
 	out := make([]image.Image, len(sizes))
 	for i, size := range sizes {
-		img, err := decodeModPicture(f.Frames[i], replacementSize(size, max(f.Density, 1)))
+		img, err := decodeModPicture(f.Frames[i], replacementSize(size, 1))
 		if err != nil {
-			var why *words.Refusal
-			if !errors.As(err, &why) {
-				return nil, f.Refusal(words.Refuse("editor.files.err.framepng", sprpack.FrameName(i)))
-			}
-			return nil, f.Refusal(words.Refuse("editor.files.err.drawing", sprpack.FrameName(i), why))
+			return nil, f.Refusal(frameRefusal(i, err))
 		}
 		out[i] = img
 	}

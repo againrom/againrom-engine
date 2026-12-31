@@ -338,13 +338,15 @@ func (c *sheetCache) frames(path string) []*terrain.StaticFrame {
 	return out
 }
 
-// dense is the mod's dense sheet that hangs beside path in the source, nil for
-// none and for a source that holds a mod's own data.
-func (c *sheetCache) dense(path string) *densePicture {
-	src, ok := c.src.(interface{ Beside(string) any })
+func (c *sheetCache) dense(path string) *densePicture { return denseBeside(c.src, graphicsPrefix+path) }
+
+// denseBeside is the mod's dense sheet that hangs beside address in src, nil
+// for none and for a source that holds a mod's own data.
+func denseBeside(src entrySource, address string) *densePicture {
+	s, ok := src.(interface{ Beside(string) any })
 	if !ok {
 		return nil
 	}
-	p, _ := src.Beside(graphicsPrefix + path).(*densePicture)
+	p, _ := s.Beside(address).(*densePicture)
 	return p
 }

@@ -10,7 +10,7 @@ import (
 type DensePicture interface {
 	Density() int
 	// Frame is a fresh copy of frame i at density, a divisor of Density: each
-	// pixel the mean of the opaque ones it stands for. table colours the
+	// pixel the mean of those it stands for, premultiplied. table colours the
 	// indices of a picture that has them, nil for its own colours. It is nil
 	// when the picture cannot be read or holds no such frame.
 	Frame(i, density int, table *[256]color.RGBA) *image.RGBA
@@ -24,8 +24,8 @@ type DenseFrame struct {
 	Table   *[256]color.RGBA
 }
 
-// In is d in the colours of table.
-func (d *DenseFrame) In(table *[256]color.RGBA) *DenseFrame {
+// Recoloured is d through table.
+func (d *DenseFrame) Recoloured(table *[256]color.RGBA) *DenseFrame {
 	if d == nil {
 		return nil
 	}

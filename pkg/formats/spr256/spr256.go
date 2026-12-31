@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/formats/pal"
 )
 
@@ -68,31 +69,8 @@ type Sheet struct {
 	HasPalette bool
 	Palette    []Color
 
-	src    source
+	src    bytecursor.Source
 	places []place
-}
-
-// source is a stream: its bytes in memory, or a reader of its parts.
-type source struct {
-	data []byte
-	r    io.ReaderAt
-	size int64
-}
-
-// part is the n bytes at at, which the caller only reads: a slice of the
-// stream in memory, or a new one read for the call.
-func (s source) part(at int64, n int) ([]byte, error) {
-	if s.r == nil {
-		return s.data[at : at+int64(n)], nil
-	}
-	b := make([]byte, n)
-	if got, err := s.r.ReadAt(b, at); got < n {
-		if err == nil || err == io.EOF {
-			err = io.ErrUnexpectedEOF
-		}
-		return nil, err
-	}
-	return b, nil
 }
 
 // place is one frame's header and where its RLE block stands in the stream.
@@ -104,7 +82,7 @@ type place struct {
 // Open is OpenAt of a stream in memory. The sheet keeps data, which must not
 // change after.
 func Open(data []byte) (*Sheet, error) {
-	return open(source{data: data, size: int64(len(data))})
+	return open(bytecursor.InMemory(data))
 }
 
 // OpenAt finds the frames of the .256 sprite stream of size bytes under r. It
@@ -114,17 +92,17 @@ func Open(data []byte) (*Sheet, error) {
 // (offset 1024 with a palette, else 0). It reads nothing else; the sheet keeps
 // r and reads a frame's block when the frame is asked for.
 func OpenAt(r io.ReaderAt, size int64) (*Sheet, error) {
-	return open(source{r: r, size: size})
+	return open(bytecursor.InParts(r, size))
 }
 
-func open(src source) (*Sheet, error) {
-	if src.size < trailerSize {
-		return nil, fmt.Errorf("spr256: stream too small: %d bytes", src.size)
+func open(src bytecursor.Source) (*Sheet, error) {
+	if src.Size() < trailerSize {
+		return nil, fmt.Errorf("spr256: stream too small: %d bytes", src.Size())
 	}
 
 	// The trailer is the last 4 bytes (the loader seeks to it first). Its low 31
 	// bits are the frame count; bit 31 is the has-palette flag.
-	tail, err := src.part(src.size-trailerSize, trailerSize)
+	tail, err := src.Part(src.Size()-trailerSize, trailerSize)
 	if err != nil {
 		return nil, fmt.Errorf("spr256: trailer: %w", err)
 	}
@@ -136,17 +114,17 @@ func open(src source) (*Sheet, error) {
 	// the leading 1024 bytes.
 	cursor := 0
 	if s.HasPalette {
-		if src.size < paletteSize+trailerSize {
-			return nil, fmt.Errorf("spr256: has-palette stream too small: %d bytes", src.size)
+		if src.Size() < paletteSize+trailerSize {
+			return nil, fmt.Errorf("spr256: has-palette stream too small: %d bytes", src.Size())
 		}
-		table, err := src.part(0, paletteSize)
+		table, err := src.Part(0, paletteSize)
 		if err != nil {
 			return nil, fmt.Errorf("spr256: palette: %w", err)
 		}
 		s.Palette = pal.Entries(table)
 		cursor = paletteSize
 	}
-	trailerStart := int(src.size) - trailerSize
+	trailerStart := int(src.Size()) - trailerSize
 
 	// Read exactly frameCount records. A standard sprite's last record ends at
 	// trailerStart; a Bucket-B sprite leaves an appended section between the last
@@ -161,7 +139,7 @@ func open(src source) (*Sheet, error) {
 		if int64(cursor)+frameHeaderSize > int64(trailerStart) {
 			return nil, fmt.Errorf("spr256: frame %d header does not fit before the trailer", i)
 		}
-		header, err := src.part(int64(cursor), frameHeaderSize)
+		header, err := src.Part(int64(cursor), frameHeaderSize)
 		if err != nil {
 			return nil, fmt.Errorf("spr256: frame %d header: %w", i, err)
 		}
@@ -188,7 +166,7 @@ func (s *Sheet) Size(i int) (width, height int) {
 // Frame reads and decodes frame i onto its width x height grid.
 func (s *Sheet) Frame(i int) (Frame, error) {
 	p := s.places[i]
-	block, err := s.src.part(int64(p.start), p.size)
+	block, err := s.src.Part(int64(p.start), p.size)
 	if err != nil {
 		return Frame{}, fmt.Errorf("spr256: frame %d: %w", i, err)
 	}

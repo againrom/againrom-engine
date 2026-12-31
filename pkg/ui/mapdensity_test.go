@@ -133,8 +133,9 @@ func sameBlocks(t *testing.T, name string, got, want *image.RGBA, k int) {
 // eye can see: on flat ground every pixel of the frame at density 1 becomes a
 // block, with a pack of every strip and with one that lacks a strip, and on a
 // slope the frame is that of the original's pictures drawn at the density.
-// Textures that do not fit the ledger lower the density until the zoom
-// changes.
+// Textures that do not fit the ledger lower the density in the next frame,
+// until the zoom changes, and those of the higher density are gone. Textures
+// another density left behind go first and do not lower it.
 func TestMapIsComposedAtTheDensityOfAModsGround(t *testing.T) {
 	flat := func(int) uint8 { return 0 }
 	for _, tc := range []struct {
@@ -171,22 +172,31 @@ func TestMapIsComposedAtTheDensityOfAModsGround(t *testing.T) {
 	blit := blitSmoothMap
 	t.Cleanup(func() { blitSmoothMap = blit })
 	blitSmoothMap = func(_, _ *ebiten.Image, _ *ebiten.DrawImageOptions, _ frameFilter) {}
-	v := denseViewer(t, 4, flat, 4, 0, 4)
+	v := denseViewer(t, 3.5, flat, 4, 0, 4)
 	v.SetGraphicsOptions(GraphicsOptions{Smoothing: true})
-	v.textures.limit = 1
 	dst := ebiten.NewImage(v.cam.ViewW, v.cam.ViewH)
-	var seen []int
-	for range 3*mapTextureKeepFrames + 3 {
-		v.drawMap(dst)
-		if d := v.mapDensity(); len(seen) == 0 || seen[len(seen)-1] != d {
-			seen = append(seen, d)
+	frame := func(name string, limit int64, want int) {
+		t.Helper()
+		v.textures.limit = limit
+		if v.drawMap(dst); v.mapDensity() != want {
+			t.Fatalf("%s: density %d, want %d", name, v.mapDensity(), want)
+		}
+		for key := range v.denseCells {
+			if key.density != want {
+				t.Fatalf("%s: a texture of density %d stays at %d", name, key.density, want)
+			}
 		}
 	}
-	if len(seen) != 3 || seen[0] != 4 || seen[1] != 2 || seen[2] != 1 {
-		t.Fatalf("under pressure the density went %v, want 4, 2, 1", seen)
+	frame("the first frame", 0, 4)
+	held := v.textures.bytes
+	frame("pressure at 4", held-1, 2)
+	v.cam.Zoom, v.textures.limit = 4, held
+	if v.drawMap(dst); v.mapDensity() != 4 || v.textures.bytes <= held {
+		t.Fatalf("after a zoom: density %d with %d bytes, want 4 and more than %d", v.mapDensity(), v.textures.bytes, held)
 	}
+	frame("textures of density 2 left behind", held, 4)
+	frame("pressure at 4 again", held-1, 2)
+	frame("pressure at 2", v.textures.bytes-1, 1)
 	v.cam.Zoom = 3.5
-	if v.drawMap(dst); v.mapDensity() != 4 {
-		t.Fatalf("after a zoom the density is %d, want 4", v.mapDensity())
-	}
+	frame("another zoom", v.textures.limit, 4)
 }

@@ -3421,7 +3421,7 @@
 "editor.files.err.extrapalette" = "в лист встроена палитра, в установке ее нет"
 "editor.files.err.size" = "размер картинки %dx%d, нужен %dx%d"
 "editor.files.err.densesize" = "размер картинки %dx%d, при picture-density этого мода полоса должна быть %dx%d"
-"editor.files.err.densekind" = "мод с picture-density %d приносит только те полосы земли и листы .256, которые есть в установке: построек, предметов карты, существ и людей (graphics/structures/, objects/, units/) и мешка (graphics/backpack/sprites.256, spritesb.256); картинка другого вида остается в размере 1, ее место в моде без этого ключа"
+"editor.files.err.densekind" = "мод с picture-density %d приносит только те полосы земли и листы .256, которые есть в установке: построек, предметов карты, существ и людей (graphics/structures/, objects/, units/), мешка (graphics/backpack/sprites.256, spritesb.256), снарядов и заклинаний (graphics/projectiles/, .256 и .16a); картинка другого вида остается в размере 1, ее место в моде без этого ключа"
 "editor.files.err.denseread" = "игра не может прочитать эту картинку земли (BMP 8 или 24 бита либо PNG): %v"
 "editor.files.err.denseclear" = "пиксель (%d,%d) прозрачный, а картинка земли должна быть непрозрачной"
 "editor.files.err.frame" = "кадр %d имеет размер %dx%d, нужен %dx%d"

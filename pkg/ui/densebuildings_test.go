@@ -13,9 +13,11 @@ import (
 )
 
 // repeatedSheet is a dense picture made of a sheet's own frames, each pixel a
-// square of density by density; gone is one whose file cannot be read.
+// square of density by density, and after them glow, partly clear; gone is one
+// whose file cannot be read.
 type repeatedSheet struct {
 	frames  []*terrain.StaticFrame
+	glow    *terrain.EffectFrame
 	density int
 	gone    bool
 }
@@ -26,11 +28,14 @@ func (r *repeatedSheet) Frame(i, density int, table *[256]color.RGBA) *image.RGB
 	if r.gone {
 		return nil
 	}
-	f := *r.frames[i]
-	if table != nil {
-		f.Palette = *table
+	src := r.glow.RGBA()
+	if i < len(r.frames) {
+		f := *r.frames[i]
+		if table != nil {
+			f.Palette = *table
+		}
+		src = f.RGBA()
 	}
-	src := f.RGBA()
 	out := image.NewRGBA(image.Rect(0, 0, src.Rect.Dx()*density, src.Rect.Dy()*density))
 	for y := range out.Rect.Dy() {
 		for x := range out.Rect.Dx() {
@@ -43,7 +48,9 @@ func (r *repeatedSheet) Frame(i, density int, table *[256]color.RGBA) *image.RGB
 // spriteViewer is a lit flat map seen at zoom z. It holds a building of two by
 // two frames, one with an edge; an object of two frames in turn; a sack; and
 // five bodies of one frame: as it is, mirrored, in another owner's colours,
-// petrified, and half-clear with its edge drawn always. ground and sprites are
+// petrified, and half-clear with its edge drawn always. A shot in its sheet's
+// colours with an edge flies as it is and mirrored, one in the shared colours
+// and a glow beside it, and the glow is a heal star too. ground and sprites are
 // the densities of a pack that repeats the pictures of the one and of the
 // others, 0 for none.
 func spriteViewer(t *testing.T, z float64, options GraphicsOptions, ground, sprites int) *Viewer {
@@ -68,7 +75,7 @@ func spriteViewer(t *testing.T, z float64, options GraphicsOptions, ground, spri
 	}
 
 	var frames []*terrain.StaticFrame
-	for i := range 11 {
+	for i := range 14 {
 		f := spriteLightFrame(terrain.CellSize, terrain.CellSize)
 		for k := range f.Pixels {
 			if f.Pixels[k].Opaque {
@@ -77,8 +84,31 @@ func spriteViewer(t *testing.T, z float64, options GraphicsOptions, ground, spri
 		}
 		frames = append(frames, f)
 	}
+	shot := func(f *terrain.StaticFrame) *terrain.EffectFrame {
+		e := &terrain.EffectFrame{Width: f.Width, Height: f.Height}
+		pic := f.RGBA()
+		for i := range f.Pixels {
+			c := pic.RGBAAt(i%f.Width, i/f.Width)
+			e.Own = append(e.Own, c)
+			if c.A != 0 {
+				c = terrain.SpriteRGBA(c, [3]uint8{}, 0, false)
+			}
+			e.Pixels = append(e.Pixels, c)
+		}
+		return e
+	}
+	own, shared := shot(frames[11]), shot(frames[12])
+	own.Boundary, shared.Own = frames[13], nil
+	glow := &terrain.EffectFrame{Width: terrain.CellSize, Height: terrain.CellSize}
+	for i := range glow.Width * glow.Height {
+		a := uint8(i % 16 * 17)
+		glow.Pixels = append(glow.Pixels, color.RGBA{R: a / 2, G: a / 3, B: a, A: a})
+	}
 	if sprites != 0 {
-		sheet := &repeatedSheet{frames: frames, density: sprites}
+		sheet := &repeatedSheet{frames: frames, glow: glow, density: sprites}
+		own.Dense = &terrain.DenseFrame{Picture: sheet, Index: 11}
+		shared.Dense = &terrain.DenseFrame{Picture: sheet, Index: 12, Table: &frames[12].Palette}
+		glow.Dense = &terrain.DenseFrame{Picture: sheet, Index: len(frames)}
 		for i, f := range frames {
 			f.Dense = &terrain.DenseFrame{Picture: sheet, Index: i}
 		}
@@ -91,7 +121,7 @@ func spriteViewer(t *testing.T, z float64, options GraphicsOptions, ground, spri
 		for i, c := range f.Palette {
 			f.Palette[i] = color.RGBA{R: c.B, G: c.R, B: c.G, A: c.A}
 		}
-		f.Dense = f.Dense.In(&f.Palette)
+		f.Dense = f.Dense.Recoloured(&f.Palette)
 	}
 	theirs.Boundary = &theirEdge
 	stone, stoneEdge := *body, *edge
@@ -129,15 +159,24 @@ func spriteViewer(t *testing.T, z float64, options GraphicsOptions, ground, spri
 		{ID: 5, Cell: image.Pt(12, 13), Art: art, Frame: body, Translucent: true, BoundaryAlways: true},
 	})
 	v.SetSackFrames(frames[9:10])
-	v.SetSackBoundaries(frames[10:])
+	v.SetSackBoundaries(frames[10:11])
 	v.SetSacks([]MapSack{{Cell: image.Pt(12, 12)}})
+	shots := &terrain.EffectSheet{Frames: []*terrain.EffectFrame{own, shared, glow}, Phases: 3, RotationPhases: 1,
+		CenterX: terrain.CellSize / 2, CenterY: terrain.CellSize / 2}
+	bolt := func(x, y, frame int, mirror bool) SpellBolt {
+		at := image.Pt(x, y)
+		return SpellBolt{Cell: at, To: at, Pos: at.Mul(ShotScale), Sheet: shots, Frame: frame, Mirror: mirror}
+	}
+	v.SetSpellBolts([]SpellBolt{bolt(11, 12, 0, false), bolt(12, 12, 0, true), bolt(12, 11, 1, false), bolt(11, 11, 2, false)})
+	star := image.Pt(12, 12)
+	v.SetHealSprites([]HealSprite{{Cell: star, Pos: star.Mul(ShotScale), Sheet: shots, Frame: 2}})
 	v.cam.Zoom = z
 	v.cam.CenterOn(12*terrain.CellSize, 12*terrain.CellSize)
 	return v
 }
 
-// spriteComposition is the map's composition of v on the CPU, its density
-// and the sprites it draws.
+// spriteComposition is the map's composition of v on the CPU with its heal
+// stars, its density and the sprites and effects it draws.
 func spriteComposition(t *testing.T, v *Viewer) (pix *image.RGBA, density int, sprites []HeadlessArtDraw) {
 	t.Helper()
 	unit, _, ok := v.smoothMapPlacement()
@@ -150,8 +189,16 @@ func spriteComposition(t *testing.T, v *Viewer) (pix *image.RGBA, density int, s
 		if pix, draws, err = v.headlessMapLayers(); err != nil {
 			t.Fatal(err)
 		}
-		for _, d := range draws {
-			if d.Kind == "sprite" || d.Kind == "stone" {
+		stars := headlessArtTarget{v: v}
+		v.drawHealArt(&stars)
+		if stars.err != nil {
+			t.Fatal(stars.err)
+		}
+		for _, d := range stars.draws {
+			compositeHeadlessArt(pix, d)
+		}
+		for _, d := range append(draws, stars.draws...) {
+			if d.Kind == "sprite" || d.Kind == "stone" || d.Kind == "effect" {
 				sprites = append(sprites, d)
 			}
 		}
@@ -159,11 +206,12 @@ func spriteComposition(t *testing.T, v *Viewer) (pix *image.RGBA, density int, s
 	return pix, int(unit.Zoom), sprites
 }
 
-// A mod's sharper buildings, bodies, objects and sacks raise the density the
-// map is composed at, with sharper ground beside them or alone. A sheet that
+// A mod's sharper buildings, bodies, objects, sacks and shots raise the
+// density the map is composed at, with sharper ground beside them or alone. A sheet that
 // repeats the original's pixels gives the original's frame, each pixel a
 // block, at every row of light and tint: mirrored, in another owner's colours,
-// grey, half-clear and with its edge too. The light makes no textures: one
+// grey, half-clear and with its edge too. A shot takes the tint in its sheet's
+// colours alone, and a glow keeps its coverage. The light makes no textures: one
 // stands for each frame in each colours. What the pointer hits and what is
 // marked as selected do not change. A sheet that cannot be read leaves the
 // original's picture.
@@ -187,9 +235,9 @@ func TestSpritesAreDrawnAtTheDensityOfAModsSheets(t *testing.T) {
 	} {
 		plain := spriteViewer(t, tc.zoom, tc.options, 0, 0)
 		v := spriteViewer(t, tc.zoom, tc.options, tc.ground, tc.sprites)
-		draws, textures := 12, 10
+		draws, textures := 19, 14
 		if tc.options.Smoothing {
-			draws, textures = 18, 13
+			draws, textures = 25, 17
 		}
 		for _, l := range lights {
 			for _, w := range []*Viewer{plain, v} {
@@ -201,7 +249,8 @@ func TestSpritesAreDrawnAtTheDensityOfAModsSheets(t *testing.T) {
 				t.Fatalf("%+v: density %d with %d sprites, want %d with %d", tc, d, len(sprites), tc.want, draws)
 			}
 			for _, s := range sprites {
-				if side := terrain.CellSize * min(d, tc.sprites); s.Shading != l.row || s.Pixels.Rect.Dx() != side {
+				shot := s.Effect != nil || s.Frame == v.spellBolts[0].Sheet.Frames[0].Boundary
+				if side := terrain.CellSize * min(d, tc.sprites); s.Shading != l.row && !shot || s.Pixels.Rect.Dx() != side {
 					t.Fatalf("%+v: a frame %v at row %d, want %d pixels at row %d", tc, s.Pixels.Rect, s.Shading, side, l.row)
 				}
 			}
@@ -220,7 +269,7 @@ func TestSpritesAreDrawnAtTheDensityOfAModsSheets(t *testing.T) {
 			v.anim.AdvanceOne()
 			v.underCamera(unit, func() { v.drawArt(dst) })
 		}
-		if small := len(v.staticImages) + len(v.stoneImages); len(v.denseSprites) != textures || small != 0 {
+		if small := len(v.staticImages) + len(v.stoneImages) + len(v.effectImages); len(v.denseSprites) != textures || small != 0 {
 			t.Fatalf("%+v: under ten lights %d textures and %d of the original's size, want %d and 0", tc, len(v.denseSprites), small, textures)
 		}
 		hits := map[InspectionSubject]bool{}

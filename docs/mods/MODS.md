@@ -2421,6 +2421,9 @@ Move the folder out before importing a native sheet at that path in the same
 language. Packing a mod includes the drawings. Pictures alone leave saves
 independent of the mod.
 
+These rules are for a mod of the ordinary size. A mod with `picture-density` 2 or 4
+takes any number of colours (see "Sharper pictures of the map").
+
 - Use 8-bit RGB channels and up to 256 distinct painted colours. Clear pixels
   use no colour. For `.256`, alpha must be 0 or 255.
 - For `.16a`, alpha 0 stays clear. Positive alpha rounds to the nearest
@@ -2527,6 +2530,7 @@ Put each sheet of frames at its install path too, under `files/common/graphics/`
 | `objects/<folder>/<name>.256` | trees and other objects of the map |
 | `units/<folder>/<name>.256` | creatures and people, the bodies of heroes under `units/heroes/` and `units/heroes_l/` |
 | `backpack/sprites.256`, `backpack/spritesb.256` | a sack on the ground and its edge |
+| `projectiles/<folder>/<name>.256`, `.16a` | shots, spells and the smoke behind them (`smoke0`, `smoke1`) |
 
 Keep the number and the order of the frames and make each frame that many times
 larger both ways: a frame of 32 by 32 pixels is 64 by 64 at density 2. `sprtool png` writes the
@@ -2534,6 +2538,14 @@ frames of the game's sheet as PNG files, and
 `png2spr256 -o house.256 frame0.png frame1.png` packs the new ones, with up to
 256 colours in a sheet and clear pixels left clear. The game lights them by the
 hour as well.
+
+A folder of the PNG files themselves can stand for the sheet: put it at the path of
+the sheet and name the files as "PNG frame folders" says. There every drawing keeps
+its own colours, any number of them. Alpha in a `.256` folder is 0 or 255, and a
+`.16a` folder keeps the alpha you drew. Give `x.256` and its edge `xb.256` both as
+folders or both as files. Sheets of `units/` and `.256` shots stay files. The game
+reads a frame when it draws it: a launch checks the names and sizes, and
+`againrom -check` opens every drawing.
 
 The game draws some bodies through its own colour tables: people in the colours of
 their owner, and the kinds of one creature that share a sheet in the colours of each
@@ -2544,8 +2556,16 @@ stone is grey in any palette.
 An edge sheet `xb.256` holds the soft edge of the sheet `x.256`, drawn half
 clear with Smoothing on. Bring both together. The game draws the edge
 in the colours of your sharper `x.256`, or of the sheet the game itself uses
-when your mod has none, and leaves the palette in `xb.256` unread. Give both
+when your mod has none, and leaves the palette in `xb.256` unread. An edge given as a
+folder keeps the colours of its drawings. Give two native
 sheets one colour table: `png2spr256 -palette colours.png`, once for each.
+
+Shots and spells keep the format of the game's sheet. A `.16a` sheet has 16 levels of
+coverage and is drawn as it is at any hour. `sprtool png16a` writes its frames, and a folder
+of the new ones at the path of the sheet stands for it (see "PNG frame folders"). The game
+shows a `.256` shot twice as bright as its colours. A sheet without a palette, such as an
+arrow, is drawn in the colours of `projectiles/projectiles.pal`: keep the numbers of its
+colours. The picture a mod adds for its own spell under `assets` stays at size 1.
 
 The density in use follows the zoom and the size of the window:
 
@@ -2564,8 +2584,8 @@ view would be too wide for it.
   from another mod.
 - A mod of density 2 is drawn at 2 where the table says 4. A mod of density 4
   is scaled down where the table says 2.
-- Strips and sheets you leave out stay the game's own. Burnt earth, shots and
-  spells keep the game's pictures too. Clicks, shadows and the size and place of
+- Strips and sheets you leave out stay the game's own. Burnt earth
+  keeps the game's pictures too. Clicks, shadows and the size and place of
   everything on the map stay as they are with the game's pictures.
 - When the pictures in view need too much video memory, the game takes the next lower
   density until you change the zoom.

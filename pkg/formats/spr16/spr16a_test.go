@@ -1,6 +1,7 @@
 package spr16
 
 import (
+	"bytes"
 	"encoding/binary"
 	"reflect"
 	"testing"
@@ -57,6 +58,16 @@ func decodeAOK(t *testing.T, name string, data []byte, palette bool) *SpriteA {
 	}
 	if s == nil {
 		t.Fatalf("%s: nil *SpriteA without error", name)
+	}
+	sheet, err := OpenAt(bytes.NewReader(data), int64(len(data)), palette)
+	if err != nil || sheet.Len() != len(s.Frames) || !reflect.DeepEqual(sheet.Palette, s.Palette) {
+		t.Fatalf("%s: over a range %v, want %d frames and the same palette", name, err, len(s.Frames))
+	}
+	for i, want := range s.Frames {
+		got, err := sheet.Frame(i)
+		if w, h := sheet.Size(i); err != nil || w != want.Width || h != want.Height || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: frame %d alone differs: %v", name, i, err)
+		}
 	}
 	return s
 }

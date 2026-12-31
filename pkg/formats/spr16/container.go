@@ -35,34 +35,49 @@ type record struct {
 	block         []byte
 }
 
-// records walks the container region shared by both formats. The low31 mask
-// is the .16a count contract; DecodeG checks the .16 signed raw word first,
-// so masking changes no admitted .16 count. It reads count records strictly
-// sequentially from start (1024 past a declared palette, else 0). Each header
-// and block must fit before the trailer's first byte; bytes between the last
-// counted record and the trailer are never touched. Malformed input yields a
-// non-nil error and nil records.
-func records(data []byte, start int) ([]record, error) {
-	if len(data) > maxStreamSize {
-		return nil, fmt.Errorf("spr16: %d-byte stream exceeds the %d-byte cap", len(data), maxStreamSize)
+// place is one frame record as its header states it: the dimensions and where
+// its RLE block stands in the stream.
+type place struct {
+	width, height uint32
+	start, size   int
+}
+
+// places walks the container region shared by both formats by its headers
+// alone. The low31 mask is the .16a count contract; DecodeG checks the .16
+// signed raw word first, so masking changes no admitted .16 count. It finds
+// count records strictly sequentially from start (1024 past a declared
+// palette, else 0). Each header and block must fit before the trailer's first
+// byte; bytes between the last counted record and the trailer are never
+// touched. Malformed input yields a non-nil error and nil places.
+func places(src bytecursor.Source, start int) ([]place, error) {
+	size := src.Size()
+	if size > maxStreamSize {
+		return nil, fmt.Errorf("spr16: %d-byte stream exceeds the %d-byte cap", size, maxStreamSize)
 	}
-	if len(data) < start+trailerSize {
-		return nil, fmt.Errorf("spr16: stream too small: %d bytes", len(data))
+	if size < int64(start+trailerSize) {
+		return nil, fmt.Errorf("spr16: stream too small: %d bytes", size)
 	}
 
-	trailer := binary.LittleEndian.Uint32(data[len(data)-trailerSize:])
-	count := int(trailer & frameCountMask)
+	tail, err := src.Part(size-trailerSize, trailerSize)
+	if err != nil {
+		return nil, fmt.Errorf("spr16: trailer: %w", err)
+	}
+	count := int(binary.LittleEndian.Uint32(tail) & frameCountMask)
 	if count > maxFrameCount {
 		return nil, fmt.Errorf("spr16: frame count %d exceeds the %d cap", count, maxFrameCount)
 	}
 
-	recs := make([]record, 0, count)
-	c := bytecursor.Cursor{B: data[:len(data)-trailerSize], Off: start}
+	out := make([]place, 0, count)
+	at, end := start, int(size)-trailerSize
 	for i := 0; i < count; i++ {
-		header, err := c.Take(frameHeaderSize, "frame header")
-		if err != nil {
+		if frameHeaderSize > end-at {
 			return nil, fmt.Errorf("spr16: frame %d header does not fit before the trailer", i)
 		}
+		header, err := src.Part(int64(at), frameHeaderSize)
+		if err != nil {
+			return nil, fmt.Errorf("spr16: frame %d header: %w", i, err)
+		}
+		at += frameHeaderSize
 		width := binary.LittleEndian.Uint32(header)
 		height := binary.LittleEndian.Uint32(header[4:])
 		dataSize := binary.LittleEndian.Uint32(header[8:])
@@ -72,11 +87,24 @@ func records(data []byte, start int) ([]record, error) {
 		if dataSize > maxDataSize {
 			return nil, fmt.Errorf("spr16: frame %d block of %d bytes exceeds the %d-byte cap", i, dataSize, maxDataSize)
 		}
-		block, err := c.Take(int(dataSize), "frame block")
-		if err != nil {
+		if int(dataSize) > end-at {
 			return nil, fmt.Errorf("spr16: frame %d block (%d bytes) does not fit before the trailer", i, dataSize)
 		}
-		recs = append(recs, record{width: width, height: height, block: block})
+		out = append(out, place{width: width, height: height, start: at, size: int(dataSize)})
+		at += int(dataSize)
+	}
+	return out, nil
+}
+
+// records is places over a stream in memory, each with its block.
+func records(data []byte, start int) ([]record, error) {
+	found, err := places(bytecursor.InMemory(data), start)
+	if err != nil {
+		return nil, err
+	}
+	recs := make([]record, len(found))
+	for i, p := range found {
+		recs[i] = record{width: p.width, height: p.height, block: data[p.start : p.start+p.size]}
 	}
 	return recs, nil
 }

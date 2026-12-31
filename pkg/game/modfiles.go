@@ -169,7 +169,7 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 	packed := make(map[int][]byte)
 	for i, file := range files {
 		installed, err := b.installed(file, pictures)
-		if file.Frames != nil {
+		if file.Folder() {
 			if errors.Is(err, fs.ErrNotExist) {
 				return file.Refusal(words.Refuse("editor.files.err.nosheet", file.Address))
 			}

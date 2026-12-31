@@ -136,6 +136,27 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 	if _, err := OverlayInstallFiles("m", 1, "ru", held, foldedDrafts{folder: []byte("native")}); err == nil || !strings.Contains(err.Error(), "one file per install path") {
 		t.Fatalf("sheet draft: %v", err)
 	}
+	sharp, err := ReadInstallFiles("m", 2, writeFiles(t, map[string]string{frame: "before"}), "ru")
+	if err != nil || len(sharp) != 1 || sharp[0].Frames != nil {
+		t.Fatalf("a dense mod's folder: %+v %v", sharp, err)
+	}
+	for _, density := range []int{2, 1} {
+		edit, err := OverlayInstallFiles("m", density, "ru", sharp, foldedDrafts{folder + "/frame_001.png": []byte("after")})
+		if err != nil || len(edit) != 1 || !slices.Equal(edit[0].FrameNumbers(), []int{0, 1}) || len(sharp[0].FrameParts) != 1 {
+			t.Fatalf("a frame draft at density %d: %+v %v", density, edit, err)
+		}
+		for i, want := range []string{"before", "after"} {
+			b := edit[0].Frames[i]
+			if density > 1 {
+				if b, err = ReadParts(edit[0].FrameParts[i]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if string(b) != want {
+				t.Errorf("density %d: frame %d holds %q, want %q", density, i, b, want)
+			}
+		}
+	}
 	const local = "files/ru/graphics/icon.256"
 	masked, err := ReadInstallFiles("m", 1, writeFiles(t, map[string]string{frame: "common", local: "native"}), "ru")
 	if err != nil {

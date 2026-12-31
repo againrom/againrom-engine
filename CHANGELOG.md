@@ -171,8 +171,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor a new unit no longer takes the number of a deleted one that a speaker or a check still names, and a new group no longer takes the number a script or an outpost names.
 - [BASE] The map editor no longer copies to another map a trigger whose line one of this map's speakers says; before, a speaker of the other map said it.
 - [BASE] The guide for mod makers is corrected: its example of a lessons window now works, and it says what two mods with a world map text do.
-- [BASE] A mod can bring the ground, buildings, objects, creatures, people and sacks of the map at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 - [BASE] A mod can now act when a mission starts and when it is won, for example to pay the party. The mod check also names window calls that do nothing in an event.
+- [BASE] A mod can bring the ground, buildings, objects, creatures, people, sacks, shots and spells of the map at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 
 ## 0.183.0
 

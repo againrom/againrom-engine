@@ -1,15 +1,19 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"os"
+	"path"
 	"slices"
 	"sync"
 
+	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
+	"againrom/pkg/formats/sprpack"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/words"
@@ -114,45 +118,115 @@ func (s *denseStrip) frame(i, density int, _ *[256]color.RGBA) (*image.RGBA, ima
 	return s.pic, image.Rect(0, i*side, side, (i+1)*side), nil
 }
 
-// denseSheet is a sheet of indices, its frames still in the file: a frame is
-// read and decoded alone when it is asked for.
+// denseSheet is a sheet whose frames stay in the file: it is opened by its
+// headers, and read gives one frame, decoded alone when it is asked for.
 type denseSheet struct {
-	*spr256.Sheet
-	own *[256]color.RGBA // the sheet's own colours, nil without a palette
+	count int
+	own   *[256]color.RGBA // the colours of a .256 sheet, nil for any other
+	read  func(i int, table *[256]color.RGBA) (*image.RGBA, error)
 }
 
 // checkDenseSheet compares the headers of both sheets, and decodes every
 // frame where the check is whole.
 func checkDenseSheet(c modFileCheck, f mod.InstallFile, p *densePicture) error {
-	if len(c.installed) == 0 {
-		return words.Refuse("editor.files.err.emptysheet")
-	}
-	installed, err := spr256.Open(c.installed)
+	address := mod.FoldAddress(f.Address)
+	ext := path.Ext(address)
+	installed, err := installedSheetLayout(address, ext, c.installed, openedLayout)
 	if err != nil {
-		return words.Refuse("editor.files.err.installsheet", err)
+		return err
+	}
+	if f.Folder() {
+		p.sheet, err = openFolder(f, ext, installed.sizes, c.whole)
+		return err
 	}
 	defer f.KeepOpen()()
-	parts := f.Sheet()
-	sheet, err := spr256.OpenAt(parts, parts.Size())
+	sheet, shape, err := openSheet(ext, f.Sheet())
 	if err != nil {
 		return words.Refuse("editor.files.err.sheet", err)
 	}
-	if err := openedShape(installed).takes(openedShape(sheet), f.Density); err != nil {
+	if err := installed.takes(shape, f.Density); err != nil {
 		return err
 	}
-	for i := 0; c.whole && i < sheet.Len(); i++ {
-		if _, err := sheet.Frame(i); err != nil {
+	for i := 0; c.whole && i < sheet.count; i++ {
+		if _, err := sheet.read(i, sheet.own); err != nil {
 			return words.Refuse("editor.files.err.sheet", err)
 		}
 	}
-	p.sheet = &denseSheet{Sheet: sheet}
-	p.sheet.own, _ = sheet.Table()
+	p.sheet = sheet
 	return nil
 }
 
-// openedShape is sheet's shape out of its headers.
-func openedShape(sheet *spr256.Sheet) sheetShape {
-	s := sheetShape{sizes: make([]image.Point, sheet.Len()), own: sheet.HasPalette}
+// openSheet finds the frames of a native sheet of the extension ext.
+func openSheet(ext string, parts mod.FileParts) (*denseSheet, sheetShape, error) {
+	if ext == coverageSheetExt {
+		s, err := spr16.OpenAt(parts, parts.Size(), true)
+		if err != nil {
+			return nil, sheetShape{}, err
+		}
+		return &denseSheet{count: s.Len(), read: func(i int, _ *[256]color.RGBA) (*image.RGBA, error) {
+			f, err := s.Frame(i)
+			return f.RGBA(s.Palette), err
+		}}, openedShape(s, false), nil
+	}
+	s, err := spr256.OpenAt(parts, parts.Size())
+	if err != nil {
+		return nil, sheetShape{}, err
+	}
+	own, _ := s.Table()
+	return &denseSheet{count: s.Len(), own: own, read: func(i int, table *[256]color.RGBA) (*image.RGBA, error) {
+		f, err := s.Frame(i)
+		if err != nil || table == nil {
+			return nil, err
+		}
+		return f.RGBA(table), nil
+	}}, openedShape(s, s.HasPalette), nil
+}
+
+// openFolder is a folder of frames as a sheet, each in the colours of its own
+// pixels. It holds the PNG headers to sizes, or every frame when whole.
+func openFolder(f mod.InstallFile, ext string, sizes []image.Point, whole bool) (*denseSheet, error) {
+	if err := checkFrameNames(f, len(sizes)); err != nil {
+		return nil, err
+	}
+	parts, density := f.FrameParts, f.Density
+	read := func(i int, _ *[256]color.RGBA) (*image.RGBA, error) {
+		b, err := mod.ReadParts(parts[i])
+		if err != nil {
+			return nil, err
+		}
+		pic, err := modPictureRGBA(b, replacementSize(sizes[i], density))
+		if err != nil {
+			return nil, frameRefusal(i, err)
+		}
+		if at, partly := partlyClear(pic, pic.Rect); partly && ext == indexedSheetExt {
+			return nil, words.Refuse("editor.files.err.framealpha", sprpack.FrameName(i), at.X, at.Y, pic.RGBAAt(at.X, at.Y).A, 0xff)
+		}
+		return pic, nil
+	}
+	for i, size := range sizes {
+		if whole {
+			if _, err := read(i, nil); err != nil {
+				return nil, err
+			}
+		} else if err := replacementSize(size, density).takesHeader(mod.Head(parts[i])); err != nil {
+			return nil, frameRefusal(i, err)
+		}
+	}
+	return &denseSheet{count: len(sizes), read: read}, nil
+}
+
+// openedLayout is sheetLayout by the headers alone.
+func openedLayout(_, ext string, raw []byte) (sheetShape, error) {
+	_, shape, err := openSheet(ext, bytes.NewReader(raw))
+	return shape, err
+}
+
+// openedShape is the shape of a sheet out of its headers.
+func openedShape(sheet interface {
+	Len() int
+	Size(i int) (width, height int)
+}, own bool) sheetShape {
+	s := sheetShape{sizes: make([]image.Point, sheet.Len()), own: own}
 	for i := range s.sizes {
 		s.sizes[i] = image.Pt(sheet.Size(i))
 	}
@@ -160,17 +234,16 @@ func openedShape(sheet *spr256.Sheet) sheetShape {
 }
 
 func (s *denseSheet) frame(i, _ int, table *[256]color.RGBA) (*image.RGBA, image.Rectangle, error) {
+	if i < 0 || i >= s.count {
+		return nil, image.Rectangle{}, nil
+	}
 	if table == nil {
 		table = s.own
 	}
-	if table == nil || i < 0 || i >= s.Len() {
-		return nil, image.Rectangle{}, nil
-	}
-	f, err := s.Frame(i)
-	if err != nil {
+	pic, err := s.read(i, table)
+	if err != nil || pic == nil {
 		return nil, image.Rectangle{}, err
 	}
-	pic := f.RGBA(table)
 	return pic, pic.Rect, nil
 }
 
@@ -195,6 +268,14 @@ func (p *densePicture) Frame(i, density int, table *[256]color.RGBA) *image.RGBA
 	return meanPicture(pic, at, p.density/density)
 }
 
+// at is frame i of p in the colours of table, nil for a nil p.
+func (p *densePicture) at(i int, table *[256]color.RGBA) *terrain.DenseFrame {
+	if p == nil {
+		return nil
+	}
+	return &terrain.DenseFrame{Picture: p, Index: i, Table: table}
+}
+
 // beside puts each frame of p, in the colours of table, on the frame of the
 // install's sheet it stands for; a nil p leaves them.
 func (p *densePicture) beside(frames []*terrain.StaticFrame, table *[256]color.RGBA) {
@@ -202,26 +283,29 @@ func (p *densePicture) beside(frames []*terrain.StaticFrame, table *[256]color.R
 		return
 	}
 	for i, f := range frames {
-		f.Dense = &terrain.DenseFrame{Picture: p, Index: i, Table: table}
+		f.Dense = p.at(i, table)
 	}
 }
 
 // edgeTable is the colours of p, an edge sheet: those of the dense base of the
 // same mod, else table, those of the base the game draws at size 1.
 func (p *densePicture) edgeTable(base *densePicture, table *[256]color.RGBA) *[256]color.RGBA {
-	if base != nil && base.mod == p.mod {
+	if base != nil && base.mod == p.mod && base.sheet.own != nil {
 		return base.sheet.own
 	}
 	return table
 }
 
 // meanPicture is the part r of src with each block of k by k pixels as one:
-// the mean colour of its opaque pixels, opaque when at least half are.
+// the mean colour of its opaque pixels, opaque when at least half are. Where
+// src has a partly clear pixel it is the mean of the premultiplied channels
+// and of the alpha.
 func meanPicture(src *image.RGBA, r image.Rectangle, k int) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, r.Dx()/k, r.Dy()/k))
+	_, coverage := partlyClear(src, r)
 	for y := range out.Rect.Dy() {
 		for x := range out.Rect.Dx() {
-			var sum [3]int
+			var sum [4]int
 			n := 0
 			for dy := range k {
 				at := src.PixOffset(r.Min.X+x*k, r.Min.Y+y*k+dy)
@@ -235,6 +319,9 @@ func meanPicture(src *image.RGBA, r image.Rectangle, k int) *image.RGBA {
 					}
 				}
 			}
+			if coverage {
+				n = k * k
+			}
 			if n == 0 || 2*n < k*k {
 				continue
 			}
@@ -242,10 +329,23 @@ func meanPicture(src *image.RGBA, r image.Rectangle, k int) *image.RGBA {
 			for c := range sum {
 				to[c] = uint8((sum[c] + n/2) / n)
 			}
-			to[3] = 0xff
 		}
 	}
 	return out
+}
+
+// partlyClear is the first pixel of the part r of src neither clear nor
+// opaque, and whether there is one.
+func partlyClear(src *image.RGBA, r image.Rectangle) (image.Point, bool) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		at := src.PixOffset(r.Min.X, y)
+		for x, px := r.Min.X, src.Pix[at:at+4*r.Dx()]; len(px) > 0; x, px = x+1, px[4:] {
+			if px[3] != 0 && px[3] != 0xff {
+				return image.Pt(x, y), true
+			}
+		}
+	}
+	return image.Point{}, false
 }
 
 // densePictureStore holds decoded strips under one limit in bytes and lets the

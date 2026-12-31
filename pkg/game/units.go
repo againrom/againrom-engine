@@ -272,7 +272,7 @@ func recoloured(f *terrain.StaticFrame, p [256]color.RGBA) *terrain.StaticFrame 
 	out := *f
 	out.Palette = p
 	if f.Palette != p {
-		out.Dense = f.Dense.In(&out.Palette)
+		out.Dense = f.Dense.Recoloured(&out.Palette)
 	}
 	return &out
 }

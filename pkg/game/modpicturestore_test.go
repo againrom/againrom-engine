@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/pal"
+	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -191,6 +193,27 @@ func denseTestSheet(t *testing.T, seed, side, frames int, own bool) []byte {
 	return b
 }
 
+// coverageTestSheet is a .16a sheet of two square frames of every coverage.
+func coverageTestSheet(t *testing.T, seed, side int) []byte {
+	t.Helper()
+	s := &spr16.SpriteA{Palette: make([]spr16.Color, 256)}
+	for i := range s.Palette {
+		s.Palette[i] = spr16.Color{R: uint8(i * seed), G: uint8(i + seed), B: uint8(255 - i)}
+	}
+	for n := range 2 {
+		f := spr16.FrameA{Width: side, Height: side, Pixels: make([]spr16.PixelA, side*side)}
+		for i := range f.Pixels {
+			f.Pixels[i] = spr16.PixelA{Index: uint8(i*7 + n), Level: uint8(i % 16), Painted: i%5 != 0}
+		}
+		s.Frames = append(s.Frames, f)
+	}
+	b, err := spr16.EncodeA(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 // sheetFrame is frame 1 of the whole sheet raw in the colours of table, nil
 // for the sheet's own.
 func sheetFrame(t *testing.T, raw []byte, table *[256]color.RGBA) *image.RGBA {
@@ -221,19 +244,23 @@ func shownFrame(d *terrain.DenseFrame) *image.RGBA {
 // is the frame of the whole sheet decoded. An edge sheet is drawn in the
 // colours of the same mod's base sheet, and of the install's when the mod
 // brings none. Another frame size, count or palette, and the sheet of another
-// kind, are refused by the file.
+// kind, are refused by the file. A pair given as folders of PNG frames keeps
+// every colour of its pixels. The launch reads the headers of the frames, so a
+// frame broken past its header is found by the whole check and at its drawing.
 func TestModBuildingSheetsStandBesideTheInstalls(t *testing.T) {
-	const house, edge, arrow = "graphics/structures/house/hut.256", "graphics/structures/house/hutb.256", "graphics/projectiles/arrow/sprites.256"
+	const house, edge, cursor = "graphics/structures/house/hut.256", "graphics/structures/house/hutb.256", "graphics/cursors/default/sprites.256"
 	sheet := func(seed, side, frames int, own bool) []byte { return denseTestSheet(t, seed, side, frames, own) }
 	number := func(name string, n int32) synth.RegNode { return synth.RegNode{Name: name, Kind: 2, Int: n} }
 	installed := map[string][]byte{
-		house: sheet(3, 32, 2, true), edge: sheet(5, 32, 2, true), arrow: sheet(3, 32, 2, true),
+		house: sheet(3, 32, 2, true), edge: sheet(5, 32, 2, true), cursor: sheet(3, 32, 2, true),
 		StructureRegistry: synth.StructuresReg([]synth.RegNode{number("ID", 1), {Name: "File", Str: `house\hut`},
 			number("TileWidth", 1), number("TileHeight", 1), number("FullHeight", 2)}),
 	}
+	whole := false
 	serve := func(files ...mod.InstallFile) (*modFiles, *terrain.StructureSet, error) {
 		t.Helper()
 		b := modFilesOver(t, nil)
+		b.whole = whole
 		for address, raw := range installed {
 			b.fs.Overlay(address, func() ([]byte, error) { return raw, nil })
 		}
@@ -314,11 +341,98 @@ func TestModBuildingSheetsStandBesideTheInstalls(t *testing.T) {
 		{"size", house, sheet(3, 32, 2, true), "frame 0 is 32x32, expected 64x64"},
 		{"frames", house, sheet(3, 64, 3, true), "frame count is 3, expected 2"},
 		{"palette", house, sheet(3, 64, 2, false), "needs its own palette"},
-		{"a shot", arrow, sheet(3, 64, 2, true), "picture-density 2"},
+		{"a cursor", cursor, sheet(3, 64, 2, true), "picture-density 2"},
 		{"no such sheet", "graphics/structures/house/barn.256", sharp, "picture-density 2"},
 	} {
 		_, _, err := serve(densityModFiles(t, "sharp", 2, map[string][]byte{tt.path: tt.sheet})...)
 		for _, want := range []string{tt.want, `mod "sharp"`, "files/common/" + tt.path} {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %v, want %s", tt.name, err, want)
+			}
+		}
+	}
+
+	frame := func(blue uint8) *image.RGBA {
+		m := image.NewRGBA(image.Rect(0, 0, 128, 128))
+		for i := range 128 * 128 {
+			if (i+i/128)%5 != 0 {
+				m.SetRGBA(i%128, i/128, color.RGBA{R: uint8(i), G: uint8(i >> 8), B: blue, A: 255})
+			}
+		}
+		return m
+	}
+	const second = "/frame_001.png"
+	pair := map[string][]byte{}
+	for address, blue := range map[string]uint8{house: 7, edge: 9} {
+		pair[address+"/frame_000.png"], pair[address+second] = encodePNG(t, frame(1)), encodePNG(t, frame(blue))
+	}
+	dir := densityModFolder(t, "sharp", 4, pair)
+	_, raw, err := mod.Pack(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mods := t.TempDir()
+	writeFileAll(t, filepath.Join(mods, mod.PackedName("sharp")), raw)
+	packed, err := mod.Resolve(mods, []string{"sharp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, e := range map[string]mod.Entry{"folder": mod.Load(dir), "packed": packed[0]} {
+		files := entryFiles(t, e)
+		if len(files) != 2 || files[0].Frames != nil || len(files[0].FrameParts) != 2 {
+			t.Fatalf("%s: files %+v", name, files)
+		}
+		whole = true
+		b, set, err := serve(files...)
+		if err != nil || b.density() != 4 {
+			t.Fatalf("%s: %v, density %d", name, err, b.density())
+		}
+		f := set.Classes[1].Frames[1]
+		for what, d := range map[uint8]*terrain.DenseFrame{7: f.Dense, 9: f.Boundary.Dense} {
+			if d == nil || !reflect.DeepEqual(d.Picture.Frame(d.Index, 4, d.Table), frame(what)) {
+				t.Errorf("%s: the frame of blue %d is not drawn in its own colours", name, what)
+				continue
+			}
+			if got := shownFrame(d).RGBAAt(0, 0); got != (color.RGBA{R: 65, B: what, A: 255}) {
+				t.Errorf("%s: at density 2 the frame of blue %d begins with %v", name, what, got)
+			}
+		}
+	}
+
+	half := frame(7)
+	half.SetRGBA(1, 0, color.RGBA{R: 1, A: 128})
+	cut := pair[house+second][:len(pair[house+second])/2]
+	for _, tt := range []struct {
+		name, drop string
+		more       map[string][]byte
+		launch     bool // the launch takes it, the whole check alone refuses
+		want       []string
+	}{
+		{"missing", edge + second, nil, false, []string{"missing frame_001.png", edge}},
+		{"spare", "none", map[string][]byte{house + "/frame_002.png": cut}, false, []string{"extra frame_002.png", house}},
+		{"size", "none", map[string][]byte{house + second: encodePNG(t, solidPicture(64, 64, color.RGBA{A: 255}))}, false, []string{"frame_001.png", "64x64", "128x128"}},
+		{"broken", "none", map[string][]byte{house + second: cut}, true, []string{"frame_001.png is not a readable PNG", house}},
+		{"half clear", "none", map[string][]byte{house + second: encodePNG(t, half)}, true, []string{"frame_001.png pixel (1,0) has alpha 128", house}},
+		{"one half alone", edge, nil, false, []string{"also supply the frame folder", edge}},
+		{"a native half", edge, map[string][]byte{edge: sheet(13, 128, 2, true)}, false, []string{"in place of the native file", edge}},
+	} {
+		files := maps.Clone(pair)
+		maps.DeleteFunc(files, func(name string, _ []byte) bool { return strings.HasPrefix(name, tt.drop) })
+		maps.Copy(files, tt.more)
+		read := densityModFiles(t, "sharp", 4, files)
+		whole = false
+		_, set, err := serve(read...)
+		if tt.launch {
+			if err != nil {
+				t.Fatalf("%s: the launch reads past a header: %v", tt.name, err)
+			}
+			if d := set.Classes[1].Frames[1].Dense; d.Picture.Frame(1, 4, d.Table) != nil {
+				t.Errorf("%s: the frame is drawn", tt.name)
+			}
+			whole = true
+			_, _, err = serve(read...)
+		}
+		for _, want := range append(tt.want, `mod "sharp"`) {
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s: %v, want %s", tt.name, err, want)
 			}
@@ -329,8 +443,9 @@ func TestModBuildingSheetsStandBesideTheInstalls(t *testing.T) {
 // Bodies, objects and the sack take a mod's sharper sheets the same way, out
 // of a mod folder and out of its packed file: a class, a hero and his fallen
 // body, an object and the sack, with their edges. A colour tier and an owner's
-// colours go through their own table. The sheets are not read whole at the
-// launch: a frame that cannot be decoded passes there, a whole check refuses
+// colours go through their own table. So do shots and spells: in the shared
+// colours, in their own, with coverage, and the smoke of a trail. The sheets
+// are not read whole at the launch: a frame that cannot be decoded passes there, a whole check refuses
 // it by its number, and the game draws its own picture from the first failure
 // on, as it does when the file is gone.
 func TestModSheetsStandBesideBodiesObjectsAndSacks(t *testing.T) {
@@ -339,6 +454,9 @@ func TestModSheetsStandBesideBodiesObjectsAndSacks(t *testing.T) {
 		oak          = "graphics/objects/trees/oak.256"
 		sack         = graphicsPrefix + sackSheetPath
 		sackEdge     = graphicsPrefix + sackBoundaryPath
+
+		arrow, bolt, boltEdge = "graphics/projectiles/archer/arrow.256", "graphics/projectiles/goblin/bolt.256", "graphics/projectiles/goblin/boltb.256"
+		fire, smoke           = "graphics/projectiles/fire/sprites.16a", "graphics/projectiles/smoke0/sprites.16a"
 	)
 	hero := graphicsPrefix + data.HeroSheetPath(data.HeroDirHeroes, data.BodyClubman)
 	fallen := graphicsPrefix + data.HeroSheetPath(data.HeroDirHeroes, data.BodyUnarmed)
@@ -355,11 +473,18 @@ func TestModSheetsStandBesideBodiesObjectsAndSacks(t *testing.T) {
 		UnitRegistry:   synth.UnitsReg([]string{`monsters\orc\orc`}, class(1, number("Dying", 1)), class(10, number("Palette", 1))),
 		ObjectRegistry: synth.ObjectsReg([]string{`trees\oak`}, class(0)),
 		"graphics/units/monsters/orc/palette.pal": tier,
+		projectileTableEntry:                      tier,
+		ProjectileRegistry: synth.ProjectilesReg(3, []synth.RegNode{number("ID", 1), {Name: "File", Str: `archer\arrow`}},
+			[]synth.RegNode{number("ID", 4), {Name: "File", Str: `goblin\bolt`}, number("Palette", 1)},
+			[]synth.RegNode{number("ID", 10), {Name: "File", Str: `fire\sprites`}, number("Palette", 1), number("A16", 1)}),
 	}
 	sharp := map[string][]byte{}
-	for i, address := range []string{orc, orcEdge, hero, fallen, oak, sack, sackEdge} {
-		installed[address] = denseTestSheet(t, 3+2*i, 8, 2, true)
-		sharp[address] = denseTestSheet(t, 23+2*i, 16, 2, true)
+	for i, address := range []string{orc, orcEdge, hero, fallen, oak, sack, sackEdge, bolt, boltEdge, arrow} {
+		installed[address] = denseTestSheet(t, 3+2*i, 8, 2, address != arrow)
+		sharp[address] = denseTestSheet(t, 23+2*i, 16, 2, address != arrow)
+	}
+	for i, address := range []string{fire, smoke} {
+		installed[address], sharp[address] = coverageTestSheet(t, 3+2*i, 8), coverageTestSheet(t, 23+2*i, 16)
 	}
 	serve := func(whole bool, files ...mod.InstallFile) (*modFiles, error) {
 		b := modFilesOver(t, nil)
@@ -435,6 +560,43 @@ func TestModSheetsStandBesideBodiesObjectsAndSacks(t *testing.T) {
 			if tt.frame == nil || tt.frame.Width != 8 || !reflect.DeepEqual(shownFrame(tt.frame.Dense), sheetFrame(t, sharp[tt.sheet], tt.table)) {
 				t.Errorf("%s: %s does not draw %s of the mod", name, tt.what, tt.sheet)
 			}
+		}
+		shots, err := LoadProjectiles(b.fs)
+		if err != nil || shots.Sheet(1) == nil || shots.Sheet(4) == nil || shots.Sheet(10) == nil || shots.Smoke[0] == nil {
+			t.Fatalf("%s: shots %+v: %v", name, shots, err)
+		}
+		glow := func(address string) *image.RGBA {
+			s, err := spr16.DecodeA(sharp[address], true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s.Frames[1].RGBA(s.Palette)
+		}
+		theirOwn := shots.Sheet(4).Frames[1]
+		spell := shots.Sheet(10).Frames[1].Dense
+		for _, tt := range []struct {
+			what  string
+			dense *terrain.DenseFrame
+			want  *image.RGBA
+		}{
+			{"a shot", theirOwn.Dense, sheetFrame(t, sharp[bolt], nil)},
+			{"its edge", theirOwn.Boundary.Dense, sheetFrame(t, sharp[boltEdge], colours(bolt))},
+			{"a shot in the shared colours", shots.Sheet(1).Frames[1].Dense, sheetFrame(t, sharp[arrow], sharedProjectileTable(b.fs))},
+			{"a spell", spell, glow(fire)},
+			{"smoke", shots.Smoke[0].Frames[1].Dense, glow(smoke)},
+		} {
+			if !reflect.DeepEqual(shownFrame(tt.dense), tt.want) {
+				t.Errorf("%s: %s does not draw the picture of the mod", name, tt.what)
+			}
+		}
+		full, sum := glow(fire), [4]int{}
+		for _, p := range []image.Point{{2, 4}, {3, 4}, {2, 5}, {3, 5}} {
+			c := full.RGBAAt(p.X, p.Y)
+			sum[0], sum[1], sum[2], sum[3] = sum[0]+int(c.R), sum[1]+int(c.G), sum[2]+int(c.B), sum[3]+int(c.A)
+		}
+		want := color.RGBA{R: uint8((sum[0] + 2) / 4), G: uint8((sum[1] + 2) / 4), B: uint8((sum[2] + 2) / 4), A: uint8((sum[3] + 2) / 4)}
+		if got := spell.Picture.Frame(1, 1, nil).RGBAAt(1, 2); got != want {
+			t.Errorf("%s: at density 1 a spell's pixel is %v, want %v", name, got, want)
 		}
 	}
 

@@ -368,13 +368,22 @@ func effectFrames(src terrain.EntrySource, addr string) []*terrain.EffectFrame {
 }
 
 // loadEffectFrames is the one effect sheet reader: every frame of the sheet at
-// addr, or nil when it cannot be built. A failure is never reported.
+// addr, or nil when it cannot be built, with the frames of a mod's dense sheet
+// beside them. A failure is never reported.
 func loadEffectFrames(src entrySource, addr string, kind sheetKind, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
 	sheet, err := readInstallSheet(src, addr, kind)
 	if err != nil {
 		return nil
 	}
-	return sheetEffectFrames(sheet, shared, sharedTable)
+	frames := sheetEffectFrames(sheet, shared, sharedTable)
+	if !shared {
+		sharedTable = nil
+	}
+	dense := denseBeside(src, addr)
+	for i, f := range frames {
+		f.Dense = dense.at(i, sharedTable)
+	}
+	return frames
 }
 
 // sheetEffectFrames resolves a decoded sheet's frames through the shared table

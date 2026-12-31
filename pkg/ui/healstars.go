@@ -3,8 +3,6 @@ package ui
 import (
 	"image"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"againrom/pkg/render/terrain"
 )
 
@@ -49,12 +47,7 @@ func (v *Viewer) healArtPlacements() []effectScreenRect {
 }
 
 func (v *Viewer) drawHealArt(target imageTarget) {
-	zoom := v.cam.Zoom
 	for _, s := range v.healArtPlacements() {
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(zoom, zoom)
-		op.GeoM.Translate(s.X, s.Y)
-		v.drawMapPicture(target, v.effectImage(s.Frame), &op)
+		v.drawPlaneSprite(target, staticScreenRect{screenRect: s.screenRect, Effect: s.Frame})
 	}
 }

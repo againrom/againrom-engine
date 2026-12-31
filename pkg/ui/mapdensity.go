@@ -22,12 +22,10 @@ const (
 func (v *Viewer) SetPictureDensity(d int) { v.pictureDensity = d }
 
 // densityHold is the density the texture ledger's pressure left the map at,
-// 0 for none, at one place: the zoom and the window's scale. Pressure before
-// the frame until is that of textures another density left behind.
+// 0 for none, at one place: the zoom and the window's scale.
 type densityHold struct {
 	limit       int
 	zoom, scale float64
-	until       uint64
 }
 
 // windowScale is the scale the frame is placed on the window at, 1 before
@@ -76,9 +74,10 @@ func (v *Viewer) composedDensity() int {
 	return max(int(v.cam.Zoom), 1)
 }
 
-// beginMapFrame counts the frame and lets old textures go. When the textures
-// still in use do not fit the ledger, the map takes the next lower density
-// until the zoom or the window's scale changes.
+// beginMapFrame counts the frame and lets old textures go. When those left do
+// not fit the ledger, the dense ones of another density go too. When that is
+// not enough, the map takes the next lower density at once, until the zoom or
+// the window's scale changes.
 func (v *Viewer) beginMapFrame() {
 	v.textures.frame++
 	pressed := v.textures.trim()
@@ -87,14 +86,32 @@ func (v *Viewer) beginMapFrame() {
 	}
 	h := &v.densityHold
 	if z, s := v.cam.DrawnZoom(), v.windowScale(); z != h.zoom || s != h.scale {
-		*h = densityHold{zoom: z, scale: s, until: v.textures.frame + mapTextureKeepFrames}
+		*h = densityHold{zoom: z, scale: s}
 	}
-	if !pressed || v.textures.frame < h.until {
+	if !pressed {
 		return
 	}
-	if d := v.mapDensity(); d > 1 {
-		h.limit, h.until = d/2, v.textures.frame+mapTextureKeepFrames
+	if d := v.mapDensity(); v.dropOtherDensities(d) && d > 1 {
+		h.limit = d / 2
+		v.dropOtherDensities(d / 2)
 	}
+}
+
+// dropOtherDensities lets the dense textures go that a composition at density
+// d does not draw, and reports that the ledger is still above its limit. A
+// picture of a lower density of its own is drawn at that.
+func (v *Viewer) dropOtherDensities(d int) (pressed bool) {
+	for key, tex := range v.denseCells {
+		if pic := v.set.DenseSlot(key.slot); pic == nil || key.density != min(d, pic.Density()) {
+			v.textures.drop(tex)
+		}
+	}
+	for key, tex := range v.denseSprites {
+		if key.density != min(d, key.frame.Picture.Density()) {
+			v.textures.drop(tex)
+		}
+	}
+	return v.textures.trim()
 }
 
 // denseGroundShader draws a ground cell stored without light: the tint added
@@ -143,7 +160,9 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 // the same at every corner, so sprites of any row stay in one batch. A gain
 // below 0 is a petrified body's, whose grey is the sum of the channels times
 // the gain cut once by 24; the half keeps a whole quotient whole however the
-// card divides.
+// card divides. The texture is premultiplied, so a channel stays under the
+// alpha: a clear pixel gives nothing, and a partly clear one, drawn without
+// light, is itself.
 const denseSpriteShader = `//kage:unit pixels
 package main
 
@@ -155,7 +174,7 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	if light.w < 0.0 {
 		lit = vec3(floor((0.5 - (rgb.r+rgb.g+rgb.b)*light.w) / 24.0))
 	}
-	return vec4(min(lit, vec3(255.0))/255.0, 1.0) * c.a * colour
+	return vec4(min(lit, vec3(255.0)*c.a)/255.0, c.a) * colour
 }`
 
 type densePrograms struct{ ground, picture, sprite *ebiten.Shader }
@@ -300,14 +319,29 @@ func (v *Viewer) denseSprite(f *terrain.DenseFrame, d int) (*ebiten.Image, int) 
 
 // denseSpriteTarget is a recorder that draws a dense sprite on the CPU.
 type denseSpriteTarget interface {
-	drawDenseSprite(f *terrain.StaticFrame, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions)
+	drawDenseSprite(s staticScreenRect, img *ebiten.Image, verts [4]ebiten.Vertex, op *ebiten.DrawImageOptions)
 }
 
-// drawDenseSprite draws f's dense picture where op puts f, lit at row, and
-// reports whether there was one to draw.
-func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row int, op *ebiten.DrawImageOptions) bool {
+// drawDenseSprite draws the dense picture of s where op puts its frame, lit at
+// row, and reports whether there was one to draw. An effect of a .256 sheet is
+// at row 0 with the tint EffectFrame.Tinted gives it.
+func (v *Viewer) drawDenseSprite(target imageTarget, s staticScreenRect, row int, op *ebiten.DrawImageOptions) bool {
 	d := v.composedDensity()
-	if d == 1 || f.Dense == nil {
+	if d == 1 {
+		return false
+	}
+	var dense *terrain.DenseFrame
+	tint, grey := v.lightTint(), false
+	if s.Effect == nil {
+		dense, grey = s.Frame.Dense, s.Frame.Grayscale
+	} else if dense = s.Effect.Dense; dense != nil {
+		if s.Effect.Own != nil {
+			row = 0
+		} else if dense.Table != nil {
+			row, tint = 0, [3]uint8{}
+		}
+	}
+	if dense == nil {
 		return false
 	}
 	shaded, onCard := target.(shaderTarget)
@@ -315,13 +349,13 @@ func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row
 	if !onCard && !recorded {
 		return false
 	}
-	img, density := v.denseSprite(f.Dense, d)
+	img, density := v.denseSprite(dense, d)
 	if img == nil {
 		return false
 	}
-	verts := denseSpriteVertices(img.Bounds().Size(), density, op, row, v.lightTint(), f.Grayscale)
+	verts := denseSpriteVertices(img.Bounds().Size(), density, op, row, tint, grey)
 	if !onCard {
-		recorder.drawDenseSprite(f, img, verts, op)
+		recorder.drawDenseSprite(s, img, verts, op)
 		return true
 	}
 	o := ebiten.DrawTrianglesShaderOptions{Blend: op.Blend, Images: [4]*ebiten.Image{img}}
