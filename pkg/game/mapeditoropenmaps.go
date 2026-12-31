@@ -471,6 +471,23 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (
 	return w, nil
 }
 
+// undoes reports that workspace w differs from the one held. Each open map's
+// draft file is left out: it follows the map, which changes with the model.
+func (s *mapInspectionEdits) undoes(w *editorWorkspaceState) bool {
+	a, b := cloneWorkspace(w), cloneWorkspace(s.workspace)
+	if a == nil || b == nil || a.Project == nil || b.Project == nil {
+		return true
+	}
+	for _, v := range []*editorWorkspaceState{a, b} {
+		for _, t := range s.openEdits() {
+			if m, ok := t.ownMission(v.Project); ok {
+				delete(v.Project.Files, draftPlace(m).Map)
+			}
+		}
+	}
+	return !sameTexts(a, b) || !sameWorkspace(workspaceBytes(a), workspaceBytes(b))
+}
+
 // wholeStep is the workspace an undo or redo step that changes which map
 // these edits hold restores: the step's project, rows and selection as it
 // held them, with the drafts the other open maps have now.

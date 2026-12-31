@@ -527,6 +527,12 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 			}
 		}
 	}
+	// A step kept across a tab switch leaves out what another tab has changed
+	// since. With nothing else to restore it is refused and stays.
+	if last.carried != s.carried && sameSaveName(last.source, s.source) && last.model == s.model &&
+		len(last.closedTexts) == 0 && len(last.linked) == 0 && !s.undoes(last.workspace) {
+		return nil, wordErr("editor.mod.err.history")
+	}
 	oldMod := s.inspector.mod
 	if !bytes.Equal(s.workspace.contextDraft(), last.workspace.contextDraft()) {
 		if err := s.draftModContext(last.workspace); err != nil {

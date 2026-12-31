@@ -185,6 +185,24 @@ func TestUndoNamedMissionAcrossTabs(t *testing.T) {
 		t.Fatal("a conflicting undo must refuse and keep the step")
 	}
 	check(40)
+
+	title := func(value string) {
+		t.Helper()
+		if err := workspaceField(e, "package", 2, value); err != nil {
+			t.Fatal(err)
+		}
+		if e.ModWindowOpen() {
+			_ = e.Key("escape")
+		}
+	}
+	title("One")
+	openMapsTab(t, e, 1)
+	title("Two")
+	openMapsTab(t, e, 0)
+	steps = len(a.undoWorkspace)
+	if _, err := a.Undo(); err == nil || len(a.undoWorkspace) != steps || a.workspace.Package.Title != "Two" {
+		t.Fatalf("an undo of a title another tab changed: %v, %d steps of %d, title %q", err, len(a.undoWorkspace), steps, a.workspace.Package.Title)
+	}
 }
 
 // Three maps of one mod stay open as tabs. Each keeps its view, its changes
