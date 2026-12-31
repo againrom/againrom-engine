@@ -723,11 +723,25 @@ Tab и Shift+Tab обходят элементы, закрывают откры�
 Остальные параметры `ui.button` пишут по имени, кроме `style=` и `line=`.
 
 ```python
-def page(v):
+def camp(v):
+    short = None if v.gold >= 50 else "Не хватает золота"
     return ui.window("Привал", ui.row(
-        ui.icon("heal", "Лечить", "Potion Big Healing", tip="За 50 золотых", on_press=heal,
-                off=None if v.gold >= 50 else "Не хватает золота"),
-        ui.icon("feed", "Кормить", "assets/buttons/feed.png", on_press=feed)))
+        ui.icon("heal", "Лечить", "Potion Big Healing", tip="За 50 золотых", off=short, on_press=heal),
+        ui.icon("buy", "Купить зелье", "Potion Big Mana", tip="За 50 золотых", off=short, on_press=buy)))
+
+def heal(p):
+    wounds = p.hero.max_hp - p.hero.hp
+    if wounds <= 0:
+        refuse("Этот герой не ранен.")
+    pay(50)
+    modify_hp(p.hero, wounds)
+    ui.message("Раны перевязаны.")
+
+def buy(p):
+    pay(50)
+    give_item(p.hero, "Potion Big Mana")
+
+ui.entry("panel", "Привал", camp, hero="any")
 ```
 
 | Параметр | Что делает |
@@ -746,11 +760,24 @@ def page(v):
 Эта кнопка меняет настройку героя `far` типа `bool`, обработчик ей не нужен:
 
 ```python
+# Рисунок следует за v.settings.far: False это бой вблизи, True это бой издали.
 def weapon(v):
     return ui.icon("weapon", ["Бьётся вблизи", "Стреляет издали"],
                    ["Iron Long Sword", "Wood Crossbow"], setting="far")
 
 ui.entry("portrait", "Оружие", weapon, hero="fighter", key=True)
+```
+
+Скрипту нужна эта настройка:
+
+`settings.toml`
+
+```toml
+[far]
+scope = "hero"
+type = "bool"
+label = { en = "Fights from afar", ru = "Стреляет издали" }
+default = false
 ```
 
 `hero=` работает как в других местах миссии: нужен один выбранный свой герой.

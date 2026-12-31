@@ -1838,11 +1838,25 @@ It is a short way to write `ui.button(id, label, icon=icon, style="small", ...)`
 It takes the other arguments of `ui.button` by name, except `style=` and `line=`.
 
 ```python
-def page(v):
+def camp(v):
+    short = None if v.gold >= 50 else "Not enough gold"
     return ui.window("Camp", ui.row(
-        ui.icon("heal", "Heal", "Potion Big Healing", tip="For 50 gold", on_press=heal,
-                off=None if v.gold >= 50 else "Not enough gold"),
-        ui.icon("feed", "Feed", "assets/buttons/feed.png", on_press=feed)))
+        ui.icon("heal", "Heal", "Potion Big Healing", tip="For 50 gold", off=short, on_press=heal),
+        ui.icon("buy", "Buy a potion", "Potion Big Mana", tip="For 50 gold", off=short, on_press=buy)))
+
+def heal(p):
+    wounds = p.hero.max_hp - p.hero.hp
+    if wounds <= 0:
+        refuse("This hero is not wounded.")
+    pay(50)
+    modify_hp(p.hero, wounds)
+    ui.message("The wounds are dressed.")
+
+def buy(p):
+    pay(50)
+    give_item(p.hero, "Potion Big Mana")
+
+ui.entry("panel", "Camp", camp, hero="any")
 ```
 
 | Argument | Effect |
@@ -1861,11 +1875,24 @@ mission. Its function returns one small button, or `None` for no button now.
 This one switches a hero's own `bool` setting `far` and needs no handler:
 
 ```python
+# The picture follows v.settings.far: False is near, True is far.
 def weapon(v):
     return ui.icon("weapon", ["Fights near", "Fights from afar"],
                    ["Iron Long Sword", "Wood Crossbow"], setting="far")
 
 ui.entry("portrait", "Weapon", weapon, hero="fighter", key=True)
+```
+
+The script needs this setting:
+
+`settings.toml`
+
+```toml
+[far]
+scope = "hero"
+type = "bool"
+label = { en = "Fights from afar", ru = "Стреляет издали" }
+default = false
 ```
 
 `hero=` works as in other mission places: one selected hero of your own.
