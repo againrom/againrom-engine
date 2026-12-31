@@ -5,15 +5,13 @@ import (
 	"errors"
 	"maps"
 	"testing"
-
-	"againrom/pkg/rules"
 )
 
 type spawnWords struct{ ScriptWords }
 
 func (spawnWords) StructureSight(uint16) uint8 { return 0 }
 
-func (spawnWords) Creature(name rules.UnitName) (SpellCreature, error) {
+func (spawnWords) Creature(name unitName) (SpellCreature, error) {
 	e := asFighter(0, 0, 0, 0)
 	e.HP, e.MaxHP, e.DamageBase, e.XPValue, e.AttackCharge, e.TokenSize = 40, 40, 1, 10, 2, 1
 	switch name.Name {
@@ -36,8 +34,8 @@ func inEvent(t *testing.T, w *World, run func(RuleEvent)) {
 	asked := false
 	w.scripted.inStep = true
 	defer func() { w.scripted.inStep = false }()
-	w.ruleCalls = rules.Calls{}
-	w.askRule(rules.Kill, RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) int64 {
+	w.ruleCalls = RuleCalls{}
+	w.askRule(RuleKill, RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) int64 {
 		asked = true
 		run(e)
 		return 0
@@ -50,7 +48,7 @@ func inEvent(t *testing.T, w *World, run func(RuleEvent)) {
 func spawnAt(t *testing.T, w *World, name string, at cell, owner int64) (id EntityID, refused string) {
 	t.Helper()
 	inEvent(t, w, func(e RuleEvent) {
-		n, why, err := e.Act.SpawnUnit(rules.UnitName{Name: name}, at.x, at.y, rules.UnitOwnerChoice{Player: owner, Named: owner != 0})
+		n, why, err := e.Act.SpawnUnit(unitName{Name: name}, at.x, at.y, unitOwnerChoice{Player: owner, Named: owner != 0})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,20 +59,20 @@ func spawnAt(t *testing.T, w *World, name string, at cell, owner int64) (id Enti
 
 // spawnAlways makes up to two units in every kind of event on the first cell
 // that takes them from row on.
-func spawnAlways(w *World, made map[rules.EventKind]int, row int32) {
+func spawnAlways(w *World, made map[ruleEventKind]int, row int32) {
 	w.scripted.words = spawnWords{}
 	r := w.Rules()
-	for kind := rules.Training; kind <= rules.MissionWon; kind++ {
+	for kind := RuleTraining; kind <= ruleMissionWon; kind++ {
 		r = r.WithDecision(kind, RuleDecision{Calls: 60, Decide: func(e RuleEvent, over bool) int64 {
 			if made[kind] < 2 && !over && e.Act != nil {
 			search:
 				for y := row; y < w.bounds.Height; y++ {
 					for x := int32(0); x < w.bounds.Width; x++ {
-						name := rules.UnitName{Name: "walker"}
-						if s, err := e.Units.Cell(rules.CellAsk{X: x, Y: y, Name: name}); err != nil || !s.Passable || !s.Free {
+						name := unitName{Name: "walker"}
+						if s, err := e.Units.Cell(cellAsk{X: x, Y: y, Name: name}); err != nil || !s.Passable || !s.Free {
 							continue
 						}
-						if id, why, err := e.Act.SpawnUnit(name, x, y, rules.UnitOwnerChoice{}); id == 0 || why != "" || err != nil {
+						if id, why, err := e.Act.SpawnUnit(name, x, y, unitOwnerChoice{}); id == 0 || why != "" || err != nil {
 							panic("a free cell refused: " + why)
 						}
 						made[kind]++
@@ -83,13 +81,13 @@ func spawnAlways(w *World, made map[rules.EventKind]int, row int32) {
 				}
 			}
 			switch {
-			case kind == rules.Experience && e.Current != nil:
+			case kind == RuleExperience && e.Current != nil:
 				e.Current()
-			case kind == rules.Training:
+			case kind == RuleTraining:
 				return 5
-			case kind == rules.ClearingPath:
+			case kind == ruleClearPath:
 				return 1
-			case kind == rules.Weapon && e.WeaponPhase == "attack":
+			case kind == ruleWeapon && e.WeaponPhase == "attack":
 				return 2
 			}
 			return 0
@@ -193,7 +191,7 @@ func spawnArcher(t *testing.T, second bool) (*World, []Command) {
 		return CombatBlock{Reach: reach, AttackCharge: 3, AttackRelax: 3, DamageBase: 1}, true
 	})
 	// Without a rule for weapons no set is recorded.
-	w.SetRules(w.Rules().WithDecision(rules.Weapon, RuleDecision{Calls: 1, Decide: func(RuleEvent, bool) int64 { return 0 }}))
+	w.SetRules(w.Rules().WithDecision(ruleWeapon, RuleDecision{Calls: 1, Decide: func(RuleEvent, bool) int64 { return 0 }}))
 	w.equipment[0][0] = ItemInstance{Code: 1, Kind: 2}
 	w.carried[0] = []ItemStack{StackItem(ItemInstance{Code: 3, Kind: 2}, 1)}
 	w.applyHandSet(HandSetOrder(SelfSlot, 1, HandSetRecord, 1, 0))
@@ -214,18 +212,18 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 			name  string
 			world func(*testing.T, bool) (*World, []Command)
 			row   int32
-			kinds []rules.EventKind
+			kinds []ruleEventKind
 		}
-		mages := []scene{{"mages", spawnMages, 9, []rules.EventKind{rules.WalkCasting, rules.Casting}}}
+		mages := []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting, ruleCasting}}}
 		if second {
-			mages = []scene{{"mages", spawnMages, 9, []rules.EventKind{rules.WalkCasting}}, {"healer", spawnHealer, 14, []rules.EventKind{rules.Casting}}}
+			mages = []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting}}, {"healer", spawnHealer, 14, []ruleEventKind{ruleCasting}}}
 		}
 		for _, tc := range append(mages, []scene{
-			{"fight", spawnFight, 2, []rules.EventKind{rules.AttackStarted, rules.AttackFinished, rules.Training, rules.Experience, rules.Kill, rules.MissionStarted, rules.MissionWon}},
-			{"lane", spawnLane, 14, []rules.EventKind{rules.ClearingPath}},
-			{"archer", spawnArcher, 9, []rules.EventKind{rules.Weapon}},
+			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleKill, ruleMissionStarted, ruleMissionWon}},
+			{"lane", spawnLane, 14, []ruleEventKind{ruleClearPath}},
+			{"archer", spawnArcher, 9, []ruleEventKind{ruleWeapon}},
 		}...) {
-			run := func(spoil bool) (hashes []uint64, made map[rules.EventKind]int) {
+			run := func(spoil bool) (hashes []uint64, made map[ruleEventKind]int) {
 				defer func() { afterSpawn = nil }()
 				moved := false
 				if spoil {
@@ -241,7 +239,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 					}
 				}
 				w, cmds := tc.world(t, second)
-				made = map[rules.EventKind]int{}
+				made = map[ruleEventKind]int{}
 				spawnAlways(w, made, tc.row)
 				var cold *World
 				for step := range 400 {
@@ -261,7 +259,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 					cmds = nil
 					hashes = append(hashes, w.Hash())
 					// The load comes while some kinds have units left to make.
-					if tc.name == "fight" && !spoil && cold == nil && made[rules.AttackFinished] > 0 {
+					if tc.name == "fight" && !spoil && cold == nil && made[RuleAttackFinished] > 0 {
 						cold = mustUnmarshal(t, mustMarshal(t, w))
 						cold.SetMainHeroes([]EntityID{1})
 						spawnAlways(cold, maps.Clone(made), tc.row)
@@ -307,7 +305,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 		refuse("limit", "walker", cell{9, 9}, 0)
 		w.scripted.spawned = 0
 		inEvent(t, w, func(e RuleEvent) {
-			if id, why, err := e.Act.SpawnUnit(rules.UnitName{Name: "absent"}, 9, 9, rules.UnitOwnerChoice{}); id != 0 || why != "" || err == nil {
+			if id, why, err := e.Act.SpawnUnit(unitName{Name: "absent"}, 9, 9, unitOwnerChoice{}); id != 0 || why != "" || err == nil {
 				t.Fatal("an unknown name", id, why, err)
 			}
 		})
@@ -319,7 +317,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 		seen := NewScriptUnits(field, nil)
 		for viewer, free := range map[uint32]bool{0: false, SelfSlot: true, asSide: false} {
 			seen.SetViewer(viewer)
-			if s, err := seen.Cell(rules.CellAsk{X: 23, Y: 20}); err != nil || s != (rules.CellState{Passable: true, Free: free}) {
+			if s, err := seen.Cell(cellAsk{X: 23, Y: 20}); err != nil || s != (cellState{Passable: true, Free: free}) {
 				t.Fatalf("viewer %d reads the cell of an invisible unit as %+v %v", viewer, s, err)
 			}
 		}
@@ -335,7 +333,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 		units := NewScriptUnits(w, nil)
 		a, b := entityAt(t, w, foe), entityAt(t, w, person)
 		if a.Owner != asSide || a.SuppressRewards || a.summonKey != 0 || a.MapUnitID != 0 || a.XPValue != 10 ||
-			b.Owner != SelfSlot || units.Number(uint32(person), rules.UnitHired) != 1 || w.IsMainHero(person) {
+			b.Owner != SelfSlot || units.Number(uint32(person), unitHired) != 1 || w.IsMainHero(person) {
 			t.Fatalf("made %+v and %+v", a, b)
 		}
 		fights := false
@@ -377,11 +375,11 @@ func soleCells(t *testing.T, w *World, what string) {
 }
 
 func TestACellSomebodyStepsIntoTakesNoUnit(t *testing.T) {
-	cellIs := func(t *testing.T, w *World, name string, at cell) (out rules.CellState) {
+	cellIs := func(t *testing.T, w *World, name string, at cell) (out cellState) {
 		t.Helper()
 		inEvent(t, w, func(e RuleEvent) {
 			var err error
-			if out, err = e.Units.Cell(rules.CellAsk{X: at.x, Y: at.y, Name: rules.UnitName{Name: name}}); err != nil {
+			if out, err = e.Units.Cell(cellAsk{X: at.x, Y: at.y, Name: unitName{Name: name}}); err != nil {
 				t.Fatal(err)
 			}
 		})

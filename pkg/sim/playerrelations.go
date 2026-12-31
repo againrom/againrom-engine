@@ -8,6 +8,18 @@ import (
 	"againrom/pkg/scriptprofile"
 )
 
+type (
+	scriptPlayer   = rules.Player
+	scriptRelation = rules.Relation
+)
+
+const (
+	scriptAlly    = rules.RelationAlly
+	scriptNeutral = rules.RelationNeutral
+	scriptHostile = rules.RelationHostile
+	unitsUntold   = rules.UnitsUntold
+)
+
 // mapPlayers are the players the map has, by number, those who left it too. A
 // World with no list of players has the persons and the owners of its units.
 func (w *World) mapPlayers() []uint32 {
@@ -47,21 +59,21 @@ func (w *World) playerOnMap(n int64) bool { return w.hasPlayer(n) && !w.PlayerLe
 
 // relationOf is how player from treats player to: the hostile bit wins over the
 // allied one, and a player is his own ally.
-func (w *World) relationOf(from, to uint32) rules.Relation {
+func (w *World) relationOf(from, to uint32) scriptRelation {
 	switch {
 	case from == to:
-		return rules.RelationAlly
+		return scriptAlly
 	case w.relations.Hostile(from, to):
-		return rules.RelationHostile
+		return scriptHostile
 	case w.relations.Locked(from, to):
-		return rules.RelationAlly
+		return scriptAlly
 	}
-	return rules.RelationNeutral
+	return scriptNeutral
 }
 
 func (e *Entity) standsOnMap() bool { return e.Alive() && !e.OffMap }
 
-func (u *ScriptUnits) Players() ([]rules.Player, error) {
+func (u *ScriptUnits) Players() ([]scriptPlayer, error) {
 	var units [scriptprofile.MaxPlayers]int32
 	for i := range u.w.entities {
 		if e := &u.w.entities[i]; e.Owner < scriptprofile.MaxPlayers && e.standsOnMap() {
@@ -69,17 +81,17 @@ func (u *ScriptUnits) Players() ([]rules.Player, error) {
 		}
 	}
 	slots := u.w.mapPlayers()
-	out := make([]rules.Player, len(slots))
+	out := make([]scriptPlayer, len(slots))
 	for i, slot := range slots {
-		out[i] = rules.Player{ID: slot, Human: u.w.HumanOwner(slot), Playing: !u.w.PlayerLeft(slot), Units: units[slot]}
+		out[i] = scriptPlayer{ID: slot, Human: u.w.HumanOwner(slot), Playing: !u.w.PlayerLeft(slot), Units: units[slot]}
 		if u.viewer != 0 && slot != u.viewer {
-			out[i].Units = rules.UnitsUntold
+			out[i].Units = unitsUntold
 		}
 	}
 	return out, nil
 }
 
-func (u *ScriptUnits) Relation(from, to int64) (rules.Relation, error) {
+func (u *ScriptUnits) Relation(from, to int64) (scriptRelation, error) {
 	for _, n := range [2]int64{from, to} {
 		if !u.w.hasPlayer(n) {
 			return 0, fmt.Errorf("the map has no player %d", n)
@@ -90,7 +102,7 @@ func (u *ScriptUnits) Relation(from, to int64) (rules.Relation, error) {
 
 // SetRelation writes one direction as the map script's own instant does: the
 // bits above the two of the relation stay, and what is under way goes on.
-func (a eventAct) SetRelation(from, to int64, relation rules.Relation) (string, error) {
+func (a eventAct) SetRelation(from, to int64, relation scriptRelation) (string, error) {
 	w := a.w
 	switch {
 	case from == to || !w.playerOnMap(from) || !w.playerOnMap(to):

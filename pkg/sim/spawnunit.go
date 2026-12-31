@@ -21,9 +21,15 @@ var scriptSpawn = actorCreationProfile{guards: true, held: true, transient: true
 // afterSpawn lets a test spoil what a spawn has replaced.
 var afterSpawn func(was, now *World)
 
+type (
+	unitOwnerChoice = rules.UnitOwnerChoice
+	cellAsk         = rules.CellAsk
+	cellState       = rules.CellState
+)
+
 // SpawnUnit puts one unit on exactly the cell asked for. A refusal is its plain
 // word and changes nothing; an error is a name the tables do not hold.
-func (a eventAct) SpawnUnit(name rules.UnitName, x, y int32, owner rules.UnitOwnerChoice) (uint32, string, error) {
+func (a eventAct) SpawnUnit(name unitName, x, y int32, owner unitOwnerChoice) (uint32, string, error) {
 	w := a.w
 	c, err := w.namedCreature(name)
 	if err != nil {
@@ -50,7 +56,7 @@ func (a eventAct) SpawnUnit(name rules.UnitName, x, y int32, owner rules.UnitOwn
 	return uint32(id), "", nil
 }
 
-func (w *World) namedCreature(name rules.UnitName) (SpellCreature, error) {
+func (w *World) namedCreature(name unitName) (SpellCreature, error) {
 	if w.scripted.words == nil {
 		return SpellCreature{}, errors.New("no units can be made here")
 	}
@@ -61,10 +67,8 @@ func (w *World) spawnUnit(c SpellCreature, owner uint32, x, y int32) (EntityID, 
 	var was World
 	if afterSpawn != nil {
 		was = *w
-		if g := w.savedGroups; g != nil {
-			held := *g
-			was.savedGroups = &held
-		}
+		held := *w.savedGroups
+		was.savedGroups = &held
 	}
 	actor := c.Actor
 	actor.Owner, actor.summonKey = owner, 0
@@ -88,7 +92,7 @@ func (w *World) spawnUnit(c SpellCreature, owner uint32, x, y int32) (EntityID, 
 
 // spawnOwner is the player a script's unit belongs to. With none named it is
 // the lowest computer player the lowest person's player is hostile to.
-func (w *World) spawnOwner(asked rules.UnitOwnerChoice) (uint32, bool) {
+func (w *World) spawnOwner(asked unitOwnerChoice) (uint32, bool) {
 	if asked.Named {
 		return uint32(asked.Player), w.playerOnMap(asked.Player)
 	}
@@ -196,19 +200,19 @@ func (u *ScriptUnits) cellPicture() *cellPicture {
 // see now and the units he is not shown; 0, as in an event, hides none.
 func (u *ScriptUnits) SetViewer(viewer uint32) { u.viewer = viewer }
 
-func (u *ScriptUnits) Cell(ask rules.CellAsk) (rules.CellState, error) {
+func (u *ScriptUnits) Cell(ask cellAsk) (cellState, error) {
 	domain, side := DomainGround, uint8(1)
 	switch {
 	case ask.Standing:
 		v, ok := u.view(ask.Unit)
 		if !ok {
-			return rules.CellState{}, errors.New("the unit is gone")
+			return cellState{}, errors.New("the unit is gone")
 		}
 		domain, side = v.e.Domain, v.e.TokenSize
 	case ask.Name.Name != "":
 		c, err := u.w.namedCreature(ask.Name)
 		if err != nil {
-			return rules.CellState{}, err
+			return cellState{}, err
 		}
 		domain, side = c.Actor.Domain, c.Actor.TokenSize
 	}
@@ -221,11 +225,11 @@ func (u *ScriptUnits) Cell(ask rules.CellAsk) (rules.CellState, error) {
 			return !hidden
 		})
 		if hidden {
-			return rules.CellState{Hidden: true}, nil
+			return cellState{Hidden: true}, nil
 		}
 	}
 	passable, free := u.w.cellTakes(p.holds, domain, side, ask.X, ask.Y)
-	return rules.CellState{Passable: passable, Free: free}, nil
+	return cellState{Passable: passable, Free: free}, nil
 }
 
 // keepRoom gives the arrays the passes hold references into room for the units
@@ -240,9 +244,7 @@ func (w *World) keepRoom() {
 	w.carried = withRoom(w.carried)
 	w.equipment = withRoom(w.equipment)
 	w.routes = withRoom(w.routes)
-	if g := w.savedGroups; g != nil {
-		g.Orders = withRoom(g.Orders)
-	}
+	w.savedGroups.Orders = withRoom(w.savedGroups.Orders)
 }
 
 func withRoom[T any](s []T) []T {

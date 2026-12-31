@@ -23,6 +23,7 @@ type (
 	RuleGain      = rules.Gain
 	RuleRecipient = rules.Recipient
 	RuleUnitText  = rules.UnitText
+	ruleEventKind = rules.EventKind
 )
 
 // These event kinds select which rules the world calls.

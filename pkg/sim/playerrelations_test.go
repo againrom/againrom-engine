@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"slices"
 	"testing"
-
-	"againrom/pkg/rules"
 )
 
 func TestScriptsReadAndChangeRelations(t *testing.T) {
 	// relate runs one set_relation in an event and says what was refused.
-	relate := func(t *testing.T, w *World, from, to int64, relation rules.Relation) (refused string) {
+	relate := func(t *testing.T, w *World, from, to int64, relation scriptRelation) (refused string) {
 		t.Helper()
 		inEvent(t, w, func(e RuleEvent) {
 			var err error
@@ -30,19 +28,19 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 		w.SeatHuman(gone)
 		w.leaves[gone] = playerLeft
 		units := NewScriptUnits(w, nil)
-		want := []rules.Player{{ID: SelfSlot, Human: true, Playing: true, Units: 1}, {ID: side, Playing: true, Units: 1},
+		want := []scriptPlayer{{ID: SelfSlot, Human: true, Playing: true, Units: 1}, {ID: side, Playing: true, Units: 1},
 			{ID: asSide, Playing: true, Units: 1}, {ID: gone, Human: true, Units: 1}}
 		if got, err := units.Players(); err != nil || !slices.Equal(got, want) {
 			t.Fatalf("players %+v %v, want %+v", got, err, want)
 		}
 		units.SetViewer(SelfSlot)
 		for i := range want[1:] {
-			want[i+1].Units = rules.UnitsUntold
+			want[i+1].Units = unitsUntold
 		}
 		if got, err := units.Players(); err != nil || !slices.Equal(got, want) {
 			t.Fatalf("a window reads players %+v %v, want %+v", got, err, want)
 		}
-		if got, err := units.Relation(gone, gone); err != nil || got != rules.RelationAlly {
+		if got, err := units.Relation(gone, gone); err != nil || got != scriptAlly {
 			t.Fatal("a player and himself", got, err)
 		}
 		for _, n := range []int64{-1, 0, 9, 1 << 40} {
@@ -53,16 +51,16 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 
 		const high = 0x54
 		w.relations.Set(side, SelfSlot, high|3)
-		if got, _ := units.Relation(side, SelfSlot); got != rules.RelationHostile {
+		if got, _ := units.Relation(side, SelfSlot); got != scriptHostile {
 			t.Fatal("the hostile bit does not win", got)
 		}
-		for _, relation := range []rules.Relation{rules.RelationAlly, rules.RelationNeutral, rules.RelationHostile, rules.RelationHostile} {
+		for _, relation := range []scriptRelation{scriptAlly, scriptNeutral, scriptHostile, scriptHostile} {
 			if why := relate(t, w, side, SelfSlot, relation); why != "" || w.relations.Byte(side, SelfSlot) != high|byte(relation) || w.relations.Byte(SelfSlot, side) != 0 {
 				t.Fatalf("relation %d: %q, cells %#x and %#x", relation, why, w.relations.Byte(side, SelfSlot), w.relations.Byte(SelfSlot, side))
 			}
 		}
 
-		refuse := func(want string, from, to int64, relation rules.Relation) {
+		refuse := func(want string, from, to int64, relation scriptRelation) {
 			t.Helper()
 			before, draws := mustMarshal(t, w), w.RandomState()
 			if why := relate(t, w, from, to, relation); why != want || w.RandomState() != draws || !bytes.Equal(before, mustMarshal(t, w)) {
@@ -70,26 +68,26 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 			}
 		}
 		for _, pair := range [][2]int64{{SelfSlot, SelfSlot}, {SelfSlot, 9}, {9, SelfSlot}, {gone, side}, {side, gone}, {0, side}, {-1, side}, {side, 1 << 40}} {
-			refuse("owner", pair[0], pair[1], rules.RelationHostile)
+			refuse("owner", pair[0], pair[1], scriptHostile)
 		}
 		// The new unit without a named owner goes to the side the first person
 		// treats as hostile by the same reading.
-		if slot, ok := w.spawnOwner(rules.UnitOwnerChoice{}); !ok || slot != asSide {
+		if slot, ok := w.spawnOwner(unitOwnerChoice{}); !ok || slot != asSide {
 			t.Fatal("the hostile side is", slot, ok)
 		}
-		if why := relate(t, w, SelfSlot, side, rules.RelationHostile); why != "" {
+		if why := relate(t, w, SelfSlot, side, scriptHostile); why != "" {
 			t.Fatal(why)
 		}
-		if slot, ok := w.spawnOwner(rules.UnitOwnerChoice{}); !ok || slot != side {
+		if slot, ok := w.spawnOwner(unitOwnerChoice{}); !ok || slot != side {
 			t.Fatal("the hostile side is now", slot, ok)
 		}
 		w.SetNetworkSession(true)
-		refuse("diplomacy", SelfSlot, side, rules.RelationAlly)
-		if why := relate(t, w, side, SelfSlot, rules.RelationAlly); why != "" {
+		refuse("diplomacy", SelfSlot, side, scriptAlly)
+		if why := relate(t, w, side, SelfSlot, scriptAlly); why != "" {
 			t.Fatal("a computer's own row in a network game:", why)
 		}
 		w.build.SessionFixedDiplomacy, w.build.SessionMap, w.build.GameType = true, true, GameDeathmatch
-		refuse("diplomacy", side, SelfSlot, rules.RelationNeutral)
+		refuse("diplomacy", side, SelfSlot, scriptNeutral)
 
 		// A guard of a neutral side fights once its side is hostile, and lets go
 		// when it is an ally. The World loaded in the fight goes the same way.
@@ -118,7 +116,7 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 				each(e.HasAttackTarget)
 			}
 		}
-		change := func(from, to int64, relation rules.Relation) {
+		change := func(from, to int64, relation scriptRelation) {
 			t.Helper()
 			for _, on := range worlds {
 				if why := relate(t, on, from, to, relation); why != "" {
@@ -131,7 +129,7 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 				t.Fatal("a neutral side attacks")
 			}
 		})
-		change(side, SelfSlot, rules.RelationHostile)
+		change(side, SelfSlot, scriptHostile)
 		fought := false
 		run(200, func(fights bool) { fought = fought || fights })
 		if !fought || entityAt(t, w, 1).HP == hero.HP {
@@ -143,8 +141,8 @@ func TestScriptsReadAndChangeRelations(t *testing.T) {
 		cold := mustUnmarshal(t, mustMarshal(t, w))
 		cold.scripted.words = spawnWords{}
 		worlds = append(worlds, cold)
-		change(side, SelfSlot, rules.RelationAlly)
-		change(SelfSlot, side, rules.RelationAlly)
+		change(side, SelfSlot, scriptAlly)
+		change(SelfSlot, side, scriptAlly)
 		run(300, func(bool) {})
 		run(100, func(fights bool) {
 			if fights {

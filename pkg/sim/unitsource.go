@@ -8,6 +8,10 @@ import (
 	"againrom/pkg/rules"
 )
 
+type unitName = rules.UnitName
+
+const unitHired = rules.UnitHired
+
 // ScriptWords are the words the mod files have for the units and the items of
 // a World, the same in every language. The loader makes them from its tables.
 type ScriptWords interface {
@@ -24,7 +28,7 @@ type ScriptWords interface {
 	// Same reports that the word of named is the word of item.
 	Same(item, named *ItemInstance) bool
 	// Creature is the unit name names, as the mission's difficulty makes it.
-	Creature(name rules.UnitName) (SpellCreature, error)
+	Creature(name unitName) (SpellCreature, error)
 	// StructureSight is how far a building of kind sees, in cells.
 	StructureSight(kind uint16) uint8
 }
@@ -216,7 +220,7 @@ func (u *ScriptUnits) Number(id uint32, field rules.UnitField) int64 {
 		return int64(tier)
 	case rules.UnitOwner:
 		return int64(e.Owner)
-	case rules.UnitHired:
+	case unitHired:
 		return flag(u.w.HumanOwner(e.Owner) && !u.w.permanentHero(e) && e.summonKey == 0)
 	case rules.UnitSummoned:
 		return flag(e.summonKey != 0)

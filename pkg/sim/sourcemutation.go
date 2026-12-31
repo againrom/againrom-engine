@@ -64,8 +64,8 @@ func (w *World) sourceMutationCopy(i int) World {
 		n.damageObservation = &damageObservation{events: slices.Clone(w.damageObservation.events), texts: slices.Clone(w.damageObservation.texts)}
 	}
 	n.savedGroups = cloneSavedGroups(w.savedGroups)
-	if g := n.savedGroups; g != nil && w.scripted.listens {
-		g.Orders = withRoom(g.Orders)
+	if w.scripted.listens {
+		n.savedGroups.Orders = withRoom(n.savedGroups.Orders)
 	}
 	n.savedObjects = w.savedObjects.Clone()
 	n.savedMotion = cloneActorMotions(w.savedMotion)
