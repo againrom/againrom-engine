@@ -52,8 +52,11 @@ type CreatureClassKey struct {
 type Creature struct {
 	RowHead
 
-	Key  string
+	Key string
+	// Name is the text key of the display name and the name of the Units row;
+	// Word is that key's text in the game's language, empty when it has none.
 	Name string
+	Word string
 	// Sheet is the class's .256 sheet; the Bytes are its content and those of
 	// the files beside it when the mod loaded: the outline sheet, when
 	// present, and the colour tables of tiers 1 up to the first absent.
@@ -95,7 +98,7 @@ var creatureKind = rowKind[string, Creature]{
 	rows:  func(d *Data) *[]Creature { return &d.Creatures.Creatures },
 	fields: []kindField[Creature]{
 		keyField(func(c *Creature) *string { return &c.Key }),
-		textField("name", func(c *Creature) *string { return &c.Name }),
+		creatureNameField(),
 		textField("origin", func(c *Creature) *string { return &c.Origin }),
 		nameField("kind", func(c *Creature) *string { return &c.Kind }),
 		creatureSheetField(),
@@ -308,4 +311,30 @@ func readBeside(dir, rel string, pending func(rel string) ([]byte, bool)) ([]byt
 	}
 	b, _, err := t.ReadInside(rel)
 	return b, err
+}
+
+// creatureNameField is the name key; a later layer that states it takes its
+// word too.
+func creatureNameField() kindField[Creature] {
+	f := textField("name", func(c *Creature) *string { return &c.Name })
+	f.lay = func(c *Creature, from Creature) { c.Name, c.Word = from.Name, from.Word }
+	return f
+}
+
+// readCreatures reads a creature table and takes each row's word from the
+// texts of the mod that declares it.
+func readCreatures(r DataReader, d *Data, rel string, src []byte) error {
+	at := len(d.Creatures.Creatures)
+	if err := creatureKind.read(r, d, rel, src); err != nil {
+		return err
+	}
+	look, err := r.text()
+	if err != nil {
+		return err
+	}
+	for i := at; i < len(d.Creatures.Creatures); i++ {
+		c := &d.Creatures.Creatures[i]
+		c.Word, _ = look(c.Name)
+	}
+	return nil
 }

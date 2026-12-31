@@ -497,7 +497,7 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
-		read:   creatureKind.read, write: creatureKind.write,
+		read:   readCreatures, write: creatureKind.write,
 		order: func(d *Data) (bool, *Precedence) { return d.Creatures.Empty(), &d.Creatures.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: creatureKind.drop,
 		summary: creatureKind.summary,

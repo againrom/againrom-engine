@@ -268,6 +268,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 		}
 		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params, Strings: arms}
 		words[n+i] = mapload.NewModCreature(c.Key, c.Name, c.Origin, c.Kind, int32(c.Face))
+		f.showModUnitName(id, c.Word)
 		if len(book.Spells) > 0 || len(c.Skills) > 0 {
 			books = append(books, book)
 		}
@@ -296,4 +297,16 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 		f.Table.FlightInputs = &own
 	}
 	return nil
+}
+
+// showModUnitName gives class id the mod's word in the unit names every card
+// and label reads, in place of the install's line of that number.
+func (f *FrontEnd) showModUnitName(id int32, word string) {
+	if word == "" {
+		return
+	}
+	names := make([]string, max(len(f.Words.UnitNames), int(id)+1))
+	copy(names, f.Words.UnitNames)
+	names[id] = EncodeModText(word, f.textSelector())
+	f.Words.UnitNames = names
 }

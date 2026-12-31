@@ -1,8 +1,10 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"image"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -264,6 +266,20 @@ func TestPlacingAnOtherGamesCreatureWritesItsModRowAndTheModKeepsItWithoutThatGa
 		t.Fatalf("the mod opened without the second game lists no %s with its picture", otherCreatureName)
 	}
 
+	// The mod's word for the creature, which every card shows.
+	const word = "Probe Beast"
+	texts := filepath.Join(moved, "text", "en", "strings.toml")
+	held, err := os.ReadFile(texts)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(texts), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(texts, fmt.Appendf(held, "\n%q = %q\n", otherCreatureName, word), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	f := otherCreatureFront(t, moved)
 	row := -1
 	for i := f.Table.Units.Len() - 1; i >= 0; i-- {
@@ -275,6 +291,9 @@ func TestPlacingAnOtherGamesCreatureWritesItsModRowAndTheModKeepsItWithoutThatGa
 	typeID, face, ok := data.UnitKeyPair(f.Table.Units.EntryParams(row))
 	if row < 0 || !ok || face != 1 {
 		t.Fatalf("the launch's Units table has no row %s", otherCreatureName)
+	}
+	if names := f.Words.UnitNames; int(typeID) >= len(names) || names[typeID] != word {
+		t.Errorf("the card's name line of class %d is not the mod's word", typeID)
 	}
 	class := f.Units.Classes[typeID]
 	if class == nil || len(class.TierFrames(1)) != len(class.Frames) || class.Corpse != class || class.Portrait == "" {
