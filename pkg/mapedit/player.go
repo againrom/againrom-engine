@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
@@ -183,49 +184,115 @@ var firstPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.UnitOwner,
 // R2-ENGINE-3530.
 var secondPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.SecondUnitOwner, 0xffff}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: renumberRosterNumbers}
 
-// MissingCopyOwner is the deleted player's slot, or zero.
-func (e *Editor) MissingCopyOwner(src *Editor, k Kind, i int) uint32 {
-	_, old, next := e.copyOwner(src, k, i)
-	if next == 0 {
-		return old
-	}
-	return 0
-}
-
-func (e *Editor) copyOwner(src *Editor, k Kind, i int) (offset int, old, next uint32) {
-	if !e.SharesRecordKeys(src) {
-		return 0, 0, 0
-	}
-	for _, owner := range src.rowOf(KindPlayer).players.owners {
+// ownerWordAt is where k's record i names its owner and which bits do.
+func (e *Editor) ownerWordAt(k Kind, i int) (at int, mask uint32, ok bool) {
+	for _, owner := range e.rowOf(KindPlayer).players.owners {
 		if k != owner.kind {
 			continue
 		}
-		w, err := src.walkIndex(k, "identify owner", i)
+		w, err := e.walkIndex(k, "identify the owner of", i)
 		if err != nil {
-			return 0, 0, 0
+			return 0, 0, false
 		}
 		at, _ := w.at(i)
-		slot := src.u32(at+owner.offset) & owner.mask
-		roster, err := src.walkSection(KindPlayer, "identify owner")
-		if err != nil || slot == 0 || slot > uint32(roster.n()) {
-			return 0, 0, 0
+		return at + owner.offset, owner.mask, true
+	}
+	return 0, 0, false
+}
+
+// OwnerSlot is the player slot k's record i names as its owner; ok is false
+// for a kind without one.
+func (e *Editor) OwnerSlot(k Kind, i int) (slot uint32, ok bool) {
+	at, mask, ok := e.ownerWordAt(k, i)
+	if !ok {
+		return 0, false
+	}
+	return e.u32(at) & mask, true
+}
+
+// SetOwnerSlot writes slot in the owner bits of k's record i and keeps the
+// word's other bits.
+func (e *Editor) SetOwnerSlot(k Kind, i int, slot uint32) error {
+	at, mask, ok := e.ownerWordAt(k, i)
+	if !ok {
+		return fmt.Errorf("mapedit: %s %d names no owner", sectionName(k), i)
+	}
+	e.apply(edit{e.wordPart(at, int(slot)-int(e.u32(at)&mask))})
+	return nil
+}
+
+// playerNames is the roster's names, slot 1 first. A map without a roster
+// section plays with one side, which has no name (ALM-REQ-056).
+func (e *Editor) playerNames() []string {
+	view, err := e.View()
+	if err != nil {
+		return nil
+	}
+	if len(view.Groups) == 0 && !view.Present(alm.TypeGroups) {
+		return []string{""}
+	}
+	names := make([]string, len(view.Groups))
+	for i := range names {
+		if names[i], err = e.TextFieldValue(KindPlayer, i, "name"); err != nil {
+			return nil
 		}
-		player, _ := roster.at(int(slot) - 1)
-		key := src.knownRecordKey(player)
-		if key == 0 {
-			return 0, 0, 0
-		}
-		if live, err := e.walkSection(KindPlayer, "find owner"); err == nil {
-			for j := range live.n() {
-				start, _ := live.at(j)
-				if e.knownRecordKey(start) == key {
-					return owner.offset, slot, uint32(j + 1)
+	}
+	return names
+}
+
+// PlayerName is the name of the player at slot, empty when none is there.
+func (e *Editor) PlayerName(slot uint32) string {
+	if names := e.playerNames(); slot > 0 && uint64(slot) <= uint64(len(names)) {
+		return names[slot-1]
+	}
+	return ""
+}
+
+// PlayerFrom is this map's slot for the player at slot of src: the same
+// record in a copy of this map, else the player of the same name. Players who
+// share a name match in roster order, if both maps have as many of them. A
+// slot that names no player on either map stays.
+func (e *Editor) PlayerFrom(src *Editor, slot uint32) (uint32, bool) {
+	from, to := src.playerNames(), e.playerNames()
+	if slot == 0 || uint64(slot) > uint64(len(from)) {
+		return slot, slot == 0 || uint64(slot) > uint64(len(to))
+	}
+	if e.SharesRecordKeys(src) {
+		if key := src.playerKey(int(slot) - 1); key != 0 {
+			for i := range to {
+				if e.playerKey(i) == key {
+					return uint32(i + 1), true
 				}
 			}
+			return 0, false
 		}
-		return owner.offset, slot, 0
 	}
-	return 0, 0, 0
+	name := from[slot-1]
+	var was, now []uint32
+	for i, n := range from {
+		if n == name {
+			was = append(was, uint32(i+1))
+		}
+	}
+	for i, n := range to {
+		if n == name {
+			now = append(now, uint32(i+1))
+		}
+	}
+	if len(was) != len(now) {
+		return 0, false
+	}
+	return now[slices.Index(was, slot)], true
+}
+
+// playerKey is the session identity the roster row i already has, or zero.
+func (e *Editor) playerKey(i int) uint64 {
+	w, err := e.walkIndex(KindPlayer, "identify", i)
+	if err != nil {
+		return 0
+	}
+	at, _ := w.at(i)
+	return e.knownRecordKey(at)
 }
 
 func playerDeleteParts(e *Editor, roster walk, index int) ([]part, error) {

@@ -100,12 +100,8 @@ func (p *regionPlan) references(clip *selectionClip, to *mapInspectionEdits, tar
 		for _, j := range attached {
 			owners[j] = i
 		}
-		if r.kind == mapedit.KindUnit || r.kind == mapedit.KindStructure {
-			owner, err := clip.source.FieldValue(r.kind, index, "owner")
-			if err != nil {
-				return err
-			}
-			p.refs[copyReference{mapload.ScriptPlayer, uint32(owner)}] = uint32(owner)
+		if owner, ok := clip.source.OwnerSlot(r.kind, index); ok {
+			p.refs[copyReference{mapload.ScriptPlayer, owner}] = owner
 		}
 		sack := -1
 		switch r.kind {
@@ -283,10 +279,10 @@ func (p *regionPlan) checkReferences(clip *selectionClip, to *mapInspectionEdits
 		v := ref.value
 		switch ref.kind {
 		case mapload.ScriptPlayer:
-			p.mapPlayer(ref, v, target, players)
+			p.mapPlayer(clip, to, ref, v, target, players)
 		case mapload.ScriptGroup:
 			if player, ok := profile.PlayerGroupOf(v); ok {
-				p.mapPlayer(ref, player, target, players)
+				p.mapPlayer(clip, to, ref, player, target, players)
 			} else if v != 0 && !profile.ReservedGroup(v) && clip.table.Script.OpenTarget(ref.kind, v) == nil {
 				p.block(fmt.Sprintf("record %d/%d", ref.kind, v))
 			}
@@ -326,10 +322,13 @@ func (p *regionPlan) checkReferences(clip *selectionClip, to *mapInspectionEdits
 	slices.SortFunc(p.Players, func(a, b map[string]int64) int { return int(a["from"] - b["from"]) })
 }
 
-func (p *regionPlan) mapPlayer(ref copyReference, player uint32, target *alm.Map, players map[uint32]uint32) {
+func (p *regionPlan) mapPlayer(clip *selectionClip, to *mapInspectionEdits, ref copyReference, player uint32, target *alm.Map, players map[uint32]uint32) {
 	next, ok := players[player]
 	if !ok {
-		next = player
+		if next, ok = to.model.PlayerFrom(clip.source, player); !ok {
+			p.block(fmt.Sprintf("player %d: the target map has no player that matches %q", player, clip.source.PlayerName(player)))
+			return
+		}
 	}
 	if rosterSlotError(target, next) != nil {
 		p.block(fmt.Sprintf("player %d: target player %d", player, next))

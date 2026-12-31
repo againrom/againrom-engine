@@ -696,15 +696,6 @@ func (e *Editor) cloneFrom(src *Editor, copyOf bool, k Kind, i int, x, y uint32)
 	}
 	binary.LittleEndian.PutUint32(rec[w.sec.x:], x)
 	binary.LittleEndian.PutUint32(rec[w.sec.y:], y)
-	if copyOf {
-		at, old, next := e.copyOwner(src, k, i)
-		if old != next {
-			if next == 0 {
-				return -1, fmt.Errorf("mapedit: missing copied player %d", old)
-			}
-			binary.LittleEndian.PutUint32(rec[at:], binary.LittleEndian.Uint32(rec[at:])-old+next)
-		}
-	}
 	if w.sec.renumber != nil {
 		if err := w.sec.renumber(e, w, rec); err != nil {
 			return -1, fmt.Errorf("mapedit: cannot clone %s %d: %w", w.sec.name, i, err)

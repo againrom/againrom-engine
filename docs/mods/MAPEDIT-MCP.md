@@ -670,8 +670,10 @@ numbers for each group. `collision:1` marks a taken group. `variables` gives the
 old and new numbers for collisions in the copied script.
 
 The reply lists each referenced player in `players` with `from` and `to` numbers.
-An owner, a script player or a player's group keeps its number if the target has that
-player. To change it, pass a number for each source slot, for example `"players":{"5":1,"4":2}`.
+An owner, a script player or a player's group goes to the target's player of the same
+name, whatever his number. Players who share a name match in roster order, if both maps
+have as many of them. A player without a match stops the copy and is named in `refusals`.
+To choose the player yourself, pass a number for each source slot, for example `"players":{"5":1,"4":2}`.
 The target must have slots 1 and 2 in this example. Its player names and relations stay in place.
 
 Mixed triggers and triggers tied to the rectangle only by a cell appear once in `left`.

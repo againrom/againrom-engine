@@ -107,6 +107,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Adding `"+N"` to a skill now respects the mod's skill limit above 100 and leaves higher skills alone.
 - [BASE] New, copied and pasted units and buildings no longer inherit the name of a deleted one when they reuse its number.
 - [BASE] Deleting a player keeps relations and pasted units and buildings with the right players. Deleting a trap keeps every shared item enchantment linked.
+- [BASE] In the map editor, units and buildings pasted into another map, or into the same map opened again, stay with the player of the same name; they could go to another player. If the map has no such player, the paste stops and names him.
 - [BASE] The trigger editor keeps row order and accepts all roster slots. Copying triggers between maps now separates local variables and updates attack targets.
 - [BASE] Scripts can read a unit's kind, place and effects and what a hero wears and carries, and `count_item` tells how many of one thing he has. Events, windows and lines on the map give the same answers.
 - [BASE] You can name the kind of your own creature for scripts, on the Creatures page or in its row.

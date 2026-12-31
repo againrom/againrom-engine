@@ -7785,7 +7785,10 @@ release it: Ctrl+C then copies the tiles, heights and objects (trees and
 other cell objects) under the box together with the records it selects.
 Ctrl+V with the pointer on a cell writes the patch with its top-left corner
 there, cut at the map's edge, replacing the objects it covers, and pastes the
-records as before; one paste is one undo step. V (View: Height numbers) writes
+records as before; one paste is one undo step. A pasted unit or building stays
+with its player, also when he has another number on this map: another map, or
+the same map opened again, is searched for a player of the same name. If there
+is none, nothing is pasted and the message names the player. V (View: Height numbers) writes
 on each cell the height of its top-left corner minus 64, so the new-map
 default shows 0; the numbers appear only when the view is zoomed in far
 enough for them to fit, and follow every height edit at once.

@@ -494,31 +494,27 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 	var items []groupPlacement
 	for _, r := range clip.records {
 		r := r
-		if same {
-			if old := live.MissingCopyOwner(clip.source, r.kind, r.ref.Index); old != 0 {
-				return ui.SelectionEdit{}, wordErr("editor.err.pasteplayer", old)
-			}
+		owner, given, err := clip.ownerOn(live, r)
+		if err != nil {
+			return ui.SelectionEdit{}, err
 		}
 		target := r.cell.Add(offset)
 		items = append(items, groupPlacement{ref: r.ref, kind: r.kind, cell: target, foot: groupFoot(feet, r.kind, r.ref.Index, r.cell, target), apply: func(m *mapedit.Editor) (int, error) {
-			owner, remap, err := s.pasteOwner(m, clip, r, same)
-			if err != nil {
-				return -1, err
-			}
 			x, y, err := clip.source.Position(r.kind, r.ref.Index)
 			if err != nil {
 				return -1, err
 			}
 			nx, ny := placeWords(m, target, x, y)
+			clone := m.CloneFrom
 			if same {
-				return m.CloneFromCopy(clip.source, r.kind, r.ref.Index, nx, ny)
+				clone = m.CloneFromCopy
 			}
-			i, err := m.CloneFrom(clip.source, r.kind, r.ref.Index, nx, ny)
+			i, err := clone(clip.source, r.kind, r.ref.Index, nx, ny)
 			if err != nil {
 				return i, err
 			}
-			if remap {
-				if err := m.SetField(r.kind, i, "owner", owner); err != nil {
+			if given {
+				if err := m.SetOwnerSlot(r.kind, i, owner); err != nil {
 					return i, err
 				}
 			}
@@ -606,39 +602,24 @@ func pastedGroups(m *mapedit.Editor, groups map[[2]int64]int64, row *editRow) in
 	return len(held)
 }
 
-// neutralPlayerSlot is the neutral player: the owner word a structure newly
-// placed with no player chosen carries.
-const neutralPlayerSlot = 1
-
-// pasteOwner answers the owner word the paste of r into m takes: the owner it
-// was copied with when m has a player with that number, else the neutral
-// player. CloneFromCopy follows the owner on the same map.
-func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, clip *selectionClip, r clipRecord, same bool) (int64, bool, error) {
-	if same {
+// ownerOn answers the owner slot the paste of r into m takes, and whether the
+// copy has to be given it: the player a region copy's plan gives, else the
+// counterpart of the player r was copied with. Without one the paste is
+// refused and the refusal names that player.
+func (c *selectionClip) ownerOn(m *mapedit.Editor, r clipRecord) (uint32, bool, error) {
+	owner, ok := c.source.OwnerSlot(r.kind, r.ref.Index)
+	if !ok {
 		return 0, false, nil
 	}
-	if r.kind != mapedit.KindUnit && r.kind != mapedit.KindStructure {
-		return 0, false, nil
-	}
-	owner, err := clip.source.FieldValue(r.kind, r.ref.Index, "owner")
-	if err != nil {
-		return 0, false, err
-	}
-	if clip.region != nil {
-		to, ok := clip.region.refs[copyReference{mapload.ScriptPlayer, uint32(owner)}]
-		if !ok {
+	var to uint32
+	if c.region != nil {
+		if to, ok = c.region.refs[copyReference{mapload.ScriptPlayer, owner}]; !ok {
 			return 0, false, wordErr("editor.err.pastenone")
 		}
-		return int64(to), int64(to) != owner, nil
+	} else if to, ok = m.PlayerFrom(c.source, owner); !ok {
+		return 0, false, wordErr("editor.err.pasteplayer", c.source.PlayerName(owner), owner)
 	}
-	view, err := m.Map()
-	if err != nil {
-		return 0, false, err
-	}
-	if rosterSlotError(view, uint32(owner)) == nil {
-		return owner, false, nil
-	}
-	return neutralPlayerSlot, true, nil
+	return to, to != owner, nil
 }
 
 // groupEditOn runs placeGroup as one edit after first, when it is not nil,
