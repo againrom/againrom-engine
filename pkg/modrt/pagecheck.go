@@ -22,6 +22,7 @@ type drawCall struct {
 	pair     *literalPair
 	name     string
 	pos      syntax.Position
+	counted  argCount
 	fault    string
 	handler  string
 	id       string
@@ -175,6 +176,8 @@ type drawChecks struct {
 	files        map[string]bool
 	reads        map[drawName][]stateRead
 	brought      []broughtEvent
+	own          map[drawName]callShape
+	bound        map[drawName]map[string]bool
 }
 
 func pageCallee(x syntax.Expr) string {
@@ -407,6 +410,8 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 		d.handlers = map[drawName]bool{}
 		d.files = map[string]bool{}
 		d.reads = map[drawName][]stateRead{}
+		d.own = map[drawName]callShape{}
+		d.bound = map[drawName]map[string]bool{}
 	}
 	constants := map[string]syntax.Expr{}
 	literals := map[string]starlark.Value{}
@@ -434,7 +439,17 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 		if v, ok := stmt.(*syntax.DefStmt); ok {
 			key := drawName{v.Name.NamePos.Filename(), v.Name.Name}
 			d.order = append(d.order, key)
+			d.own[key] = defShape(v)
+			boundNames := map[string]bool{}
+			d.bound[key] = boundNames
 			d.handlers[key] = false
+			for _, param := range v.Params {
+				if pair, ok := param.(*syntax.BinaryExpr); ok {
+					collectBinding(pair.X, boundNames)
+				} else {
+					collectBinding(param, boundNames)
+				}
+			}
 			if len(v.Params) == 1 {
 				_, d.handlers[key] = v.Params[0].(*syntax.Ident)
 			}
@@ -482,6 +497,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 					for _, clause := range x.Clauses {
 						if loop, ok := clause.(*syntax.ForClause); ok {
 							sources.bind(loop.Vars, loop.X)
+							collectBinding(loop.Vars, boundNames)
 							if id, ok := loop.Vars.(*syntax.Ident); ok {
 								delete(known, id.Name)
 								delete(paths, id.Name)
@@ -490,6 +506,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 					}
 				case *syntax.ForStmt:
 					sources.bind(x.Vars, x.X)
+					collectBinding(x.Vars, boundNames)
 					if id, ok := x.Vars.(*syntax.Ident); ok {
 						delete(known, id.Name)
 						delete(paths, id.Name)
@@ -515,6 +532,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 					}
 				case *syntax.AssignStmt:
+					collectBinding(x.LHS, boundNames)
 					sources.bind(x.LHS, x.RHS)
 					if id, ok := x.LHS.(*syntax.Ident); ok {
 						values[id.Name] = x.RHS
@@ -530,7 +548,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 					}
 				case *syntax.CallExpr:
-					call := drawCall{name: pageCallee(x.Fn), pos: syntax.Start(x)}
+					call := drawCall{name: pageCallee(x.Fn), pos: syntax.Start(x), counted: countArgs(x)}
 					call.name = localCallee(call.name, values)
 					if values[call.name] != nil {
 						call.name = ""
@@ -996,6 +1014,16 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 	for _, b := range d.brought {
 		if d.handlers[d.target(b.drawName)] {
 			note(&notes, b.pos, fmt.Sprintf("%s came by load and never runs. Write load(%q, _%s=%q) and then %s = _%s", b.as, b.module, b.as, b.name, b.as, b.as))
+		}
+	}
+	// The counts come last: a call that already has a fault keeps that one line.
+	for _, key := range d.order {
+		for _, c := range d.calls[key] {
+			at := fmt.Sprintf("%s/%s: ", modID, c.pos)
+			told := slices.ContainsFunc(faults, func(line string) bool { return strings.HasPrefix(line, at) })
+			if fault := d.argFault(key, c.counted); fault != "" && !told {
+				note(&faults, c.pos, fault)
+			}
 		}
 	}
 	return faults, notes

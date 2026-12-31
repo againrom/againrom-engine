@@ -1583,7 +1583,9 @@ use `ui.float_text` in an event or `ui.message` in a handler.
 
 `-check` runs the top level of the scripts. It names syntax errors, unknown names,
 event fields, settings and memory. It checks literal writes and follows calls
-from drawing functions. It runs no handler. Computed values still need a test in play.
+from drawing functions. It names a call of a script command or of your own function
+with too many or too few arguments; a call of a function that reading cannot tell
+is not judged. It runs no handler. Computed values still need a test in play.
 
 Copy [practice](examples/practice/) to `mods/practice/`. Choose the two
 percentages in the starter. In a separate terminal launch, pass each
