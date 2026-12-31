@@ -280,21 +280,18 @@ func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemIns
 	return true
 }
 
-func (w *World) cheatSummonOwner(owner uint32, x, y int32) (uint32, SavedGroupReference) {
+func (w *World) cheatSummonContainer(owner uint32, x, y int32) uint32 {
 	for _, e := range w.entities {
 		if e.Owner != owner || e.OffMap || e.X != x || e.Y != y {
 			continue
 		}
 		if g := w.savedGroupFor(e.ID); g != nil {
 			if p, found := w.savedPlayerByID(g.ContainerID); found && p.Slot == owner {
-				if g.Owner.Class == 1 && g.Owner.Owner == owner {
-					return p.ID, g.Owner
-				}
-				return p.ID, SavedGroupReference{}
+				return p.ID
 			}
 		}
 	}
-	return w.uniqueSavedPlayerSlot(owner), SavedGroupReference{}
+	return w.uniqueSavedPlayerSlot(owner)
 }
 
 func (w *World) cheatActorKeyUsed(key uint32) bool {

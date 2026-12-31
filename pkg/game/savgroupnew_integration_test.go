@@ -629,6 +629,36 @@ func TestSavedGroupNewPartyOrderAfterGiveUnitSavesAndLoads(t *testing.T) {
 	newGroupGivenSaves(t, f, current, 2, map[uint32]uint32{newGroupA: 2, companion: 1})
 }
 
+func TestSummonAtAUnitOfALoadedGroupKeepsItsGroupInASave(t *testing.T) {
+	f, _ := newGroupOpenApp(t, 2, false)
+	w, host := f.live.world, newGroupActors(t, f.live.world)[newGroupA]
+	if g := savedGroupOf(w, host.ID); g == nil || g.Authored || g.Owner.Key == 0 {
+		t.Fatal("fixture: the own unit's Group is not the file's", g)
+	}
+	id, err := w.ChatSummon(sim.Entity{TypeID: 3, HP: 10, MaxHP: 10, Owner: host.Owner, TokenSize: 1, Speed: 10, Reach: 1}, nil, [sim.EquipSlots]sim.ItemInstance{}, host.X, host.Y)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.live.rememberCreatedActor(id, "")
+	current := groupDocumentSnapshot(t, f)
+	raw, err := f.ExportCurrentSave(current, "summoned Group")
+	if err != nil {
+		t.Fatal("SAVE", err)
+	}
+	loaded := newGroupFront(t, 2)
+	if _, err := loaded.LoadObservedSAV(raw); err != nil {
+		t.Fatal("LOAD", err)
+	}
+	want, got := savedGroupOf(w, id), savedGroupOf(loaded.live.world, id)
+	if want == nil || got == nil {
+		t.Fatalf("the summoned unit's Group is %+v after LOAD, want %+v", got, want)
+	}
+	if got.ID != want.ID || got.Selector != want.Selector || got.ContainerID != want.ContainerID || got.OwnerID != want.OwnerID ||
+		got.Authored != want.Authored || got.Owner != want.Owner || got.AI != want.AI || len(got.Members) != 1 {
+		t.Fatalf("the summoned unit's Group is %+v after LOAD, want %+v", got, want)
+	}
+}
+
 func savedGroupOf(w *sim.World, id sim.EntityID) *sim.SavedGroup {
 	groups, _, _ := w.SavedGroups()
 	for i, g := range groups {

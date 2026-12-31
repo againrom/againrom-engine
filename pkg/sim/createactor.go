@@ -150,13 +150,10 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		return 0, fmt.Errorf("sim: created source actor cannot derive owned state")
 	}
 	if !p.ungrouped {
-		container, owner := w.cheatSummonOwner(template.Owner, anchorX, anchorY)
+		container := w.cheatSummonContainer(template.Owner, anchorX, anchorY)
 		if !n.newSavedCommandGroup([]int{i}, rowCommandIssue, groupValues{commanded: cell{x: px, y: py}}, true, container, false) {
 			w.keepCandidateDraws(&n, keepDraws)
 			return 0, fmt.Errorf("sim: created actor saved group identity space exhausted")
-		}
-		if owner.Class == 1 {
-			n.savedGroupFor(id).Owner = owner
 		}
 		if p.guards {
 			setGroupWords(&n, n.savedGroupFor(id), []int{i}, rowGuardSetter, groupValues{order: orderGuard})

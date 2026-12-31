@@ -371,7 +371,7 @@ func TestCheatSummonJoinsSavedDispatchAndPreservesExactPlayer(t *testing.T) {
 	}
 	spawned := w.savedGroupFor(id)
 	order := w.savedOrder(id)
-	if spawned == nil || spawned.ContainerID != 20 || spawned.Owner != g.Owner || !spawned.Authored || order == nil || !order.Authored || order.State != uint32(actorStateGuard) {
+	if spawned == nil || spawned.ContainerID != 20 || spawned.Owner != (SavedGroupReference{Class: 1, Owner: SelfSlot}) || !spawned.Authored || order == nil || !order.Authored || order.State != uint32(actorStateGuard) {
 		t.Fatalf("spawned dispatch provenance: group %+v, order %+v", spawned, order)
 	}
 	if e, _ := w.Entity(id); !e.ActorLoad.Source.HasOwner || e.ActorLoad.Source.ManaFloor != 95 {

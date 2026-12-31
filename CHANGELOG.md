@@ -109,6 +109,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In an inn talk a guest now speaks with the face the inn shows for him: the orc of the Druids' inn no longer talks as a human swordsman, and the second mission talk of stage 50 (guest 2) no longer has an empty face box.
 - [BASE] With a mod of sharper pictures, a jump across the map or a zoom step no longer freezes the picture; some pictures sharpen a few frames later.
 - [ROM1] A mission marker that a mod moves on the world map no longer carries a rectangle of the map with it.
+- [ROM1] After you load a save of the original game and create a unit with the `#summon` command on your own unit, your next save opens again and holds the new unit in full. Such a save could refuse to open. The same holds for a flying unit a mod creates above your unit.
 
 ### For map makers and modders
 
