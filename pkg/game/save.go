@@ -118,6 +118,9 @@ type Snapshot struct {
 	heldSpells map[sim.EntityID]uint16
 	liveFields []rules.LiveField
 	idleMarks  sim.IdleMarks
+	// unprojected is what the save queue projects SavedDocument from; nil in
+	// any other snapshot.
+	unprojected *unprojectedDocument
 	// loadedDocument is the loaded document while the writer replaces
 	// SavedDocument with the World-built one; only unknown spans read it.
 	loadedDocument *SnapshotSAVDocument

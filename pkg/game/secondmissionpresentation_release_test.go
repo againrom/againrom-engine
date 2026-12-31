@@ -191,6 +191,7 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
 	}
+	app.FlushBackground()
 	loaded, loadedApp := secondMissionColdAt(t, fractionalOut, string(secondQuickSaveBase(0))+".sav", mission)
 	secondAssertSample(t, fractional, secondSaveSampleNow(t, loaded, loadedApp))
 	if err := f.live.view.RestoreAnimation(captured.Animation); err != nil {
@@ -240,6 +241,7 @@ func secondMissionTerminalRefusals(t *testing.T, f *FrontEnd, app *ui.App, out s
 		if err := app.HeadlessKey("f2"); err != nil {
 			t.Fatal(err)
 		}
+		app.FlushBackground()
 		if _, err := os.Stat(filepath.Join(out, string(secondQuickSaveBase(0))+".sav")); !os.IsNotExist(err) {
 			t.Fatal("terminal F4 published output", err)
 		}

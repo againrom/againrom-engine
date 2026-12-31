@@ -422,6 +422,7 @@ func TestReleaseSecondTownSaveEntryPoints(t *testing.T) {
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
 	}
+	app.FlushBackground()
 	cold, a := secondTownCold(t, out, string(secondQuickSaveBase(0))+".sav")
 	secondTownAssertSample(t, before, secondTownSampleNow(t, cold, a))
 	f.Town.gold++

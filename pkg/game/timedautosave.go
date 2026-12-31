@@ -93,7 +93,7 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 			}
 			deadline = now.Add(time.Minute)
 			store, kind := *current, timedSlots.forGame(f.savedGame())
-			err := f.queueSave(queuedSave{route: "timed", timed: true, write: func(view *FrontEnd, s Snapshot) error {
+			err := f.queueSave(queuedSave{mode: captureTimer, route: "timed", timed: true, write: func(view *FrontEnd, s Snapshot) error {
 				return kind.save(view, s, store, fences)
 			}}, onMap, q, observers)
 			if err != nil {

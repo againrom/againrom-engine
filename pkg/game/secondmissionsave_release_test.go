@@ -513,6 +513,7 @@ func secondMissionSaveEntries(t *testing.T, mission int) {
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
 	}
+	app.FlushBackground()
 	quick := string(secondQuickSaveBase(0)) + ".sav"
 	cold, a = secondMissionColdAt(t, out, quick, mission)
 	secondAssertSample(t, captured, secondSaveSampleNow(t, cold, a))

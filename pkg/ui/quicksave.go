@@ -7,7 +7,11 @@ import (
 )
 
 type QuickSaveControls struct {
-	Save     func(onMap bool) error
+	// Save takes the moment of the press; its error is a refusal known then.
+	Save func(onMap bool) error
+	// Ended returns the outcome of each quick save that ended since the last
+	// call, in the order of the presses; nil means its file stands.
+	Ended    func() []error
 	Load     func() (MapOpener, bool, error)
 	Fallback func() string
 }
@@ -34,15 +38,37 @@ func (v *Viewer) cancelPointerGesture() {
 	v.SetDollSuppressedFigure(0, 0, nil, nil)
 }
 
+// tellQuickSaves answers each quick save that ended off the frame, and says
+// whether one failed.
+func (f *flow) tellQuickSaves() (failed bool) {
+	if f.loadUI.quick.Ended == nil {
+		return false
+	}
+	for _, err := range f.loadUI.quick.Ended() {
+		failed = f.requestSave(saveRowQuick, func() (string, error) { return "", err }) != nil || failed
+	}
+	return failed
+}
+
 func (a *App) stepQuickSave(save bool) {
 	f := a.flow
 	if save {
-		f.requestSave(saveRowQuick, func() (string, error) {
+		press := saveRow{failed: saveRowQuick.failed} // the file is acknowledged once it stands
+		f.requestSave(press, func() (string, error) {
 			if f.loadUI.quick.Save == nil {
 				return "", errors.New(f.word("quick.save_unavailable"))
 			}
 			return "", f.loadUI.quick.Save(f.screen == ScreenMap)
 		})
+		f.tellQuickSaves()
+		a.syncViewerLayout()
+		return
+	}
+	// The load waits for the saves asked for before it, and they are answered
+	// before it is. One that failed holds this press, which would open an older
+	// save in its place.
+	a.FlushBackground()
+	if f.tellQuickSaves() {
 		a.syncViewerLayout()
 		return
 	}

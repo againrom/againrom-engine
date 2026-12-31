@@ -141,7 +141,9 @@ type gameSnapshotSource interface {
 // departingGame is the game as a mission opens from its town.
 type departingGame struct{ *FrontEnd }
 
-func (g departingGame) Snapshot(onMap bool) (Snapshot, string, error) { return g.captured(onMap) }
+func (g departingGame) Snapshot(onMap bool) (Snapshot, string, error) {
+	return g.captured(onMap, false)
+}
 
 // openCityBase is the open town's city graph and document namespace for party,
 // projected from the whole game state as a SAVE would write it.

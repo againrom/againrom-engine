@@ -69,6 +69,12 @@ func (mw *mapWorld) applyExplored(cols, rows int, explored []byte) bool {
 // Snapshot captures the running game. A map opened from the list names no
 // mission (f.liveMission is zero), so it is refused.
 func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
+	return f.snapshotFor(onMap, false)
+}
+
+// snapshotFor is Snapshot. With queued set it leaves the projection of the
+// retained document, the long part of a capture, to withDocument.
+func (f *FrontEnd) snapshotFor(onMap, queued bool) (Snapshot, string, error) {
 	if t := f.townUI; t != nil {
 		// The SAV carries no table: the units on it go back to the packs first.
 		t.settleSecondTable()
@@ -90,12 +96,12 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 			return Snapshot{}, "", err
 		}
 	}
-	return f.captured(onMap)
+	return f.captured(onMap, queued)
 }
 
 // captured is the state Snapshot admits, read at any moment: a mission opens
 // from the world map, where no SAVE is.
-func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
+func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	var s Snapshot
 	edition := f.Base().Profile.Edition()
 	s.game = edition.SaveTag
@@ -176,8 +182,9 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 		if err != nil {
 			return Snapshot{}, "", err
 		}
-		s.SavedDocument, err = snapshotSavedDocument(f.live.mission.state)
-		if err != nil {
+		if ms := f.live.mission.state; queued && ms.savedDocument != nil {
+			s.unprojected = &unprojectedDocument{ms.savedDocument, ms.Start.ConstructionTable, sim.SaveInputsOf(f.live.world)}
+		} else if s.SavedDocument, err = snapshotSavedDocument(ms); err != nil {
 			return Snapshot{}, "", err
 		}
 	}
@@ -224,7 +231,7 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 		}
 		s.CurrentAdded, s.BodyAdded = addedBesideRoster(f.live.world, s.CurrentPartyIDs, s.CurrentRoster)
 	}
-	if s.SavedDocument != nil && !s.CampaignState {
+	if (s.SavedDocument != nil || s.unprojected != nil) && !s.CampaignState {
 		for _, e := range f.live.world.Entities() {
 			if e.SourceBinding.Generated() {
 				record, err := f.campaignRecord(s, resumedMissionRecord)

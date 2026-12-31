@@ -1,6 +1,11 @@
 package game
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
+)
 
 // saveCaptureMode is what a SAVE capture may do to the live game.
 type saveCaptureMode uint8
@@ -16,6 +21,9 @@ const (
 	// the mod route's stash and the witnesses.
 	captureTimer
 	captureNewGameGuest
+	// captureQueued is added to the mode of a capture whose file the save
+	// queue builds: its job completes the snapshot with withDocument.
+	captureQueued saveCaptureMode = 1 << 7
 )
 
 // saveCaptureTransform is one mode's row. pruneGroups removes from the live
@@ -44,7 +52,7 @@ var saveCaptureTransforms = map[saveCaptureMode]saveCaptureTransform{
 // build applies the transforms and captures nothing: the save dialog
 // commits the transforms of the file it has written.
 func (f *FrontEnd) captureSave(mode saveCaptureMode, onMap bool, build func(Snapshot, string) error) error {
-	row, ok := saveCaptureTransforms[mode]
+	row, ok := saveCaptureTransforms[mode&^captureQueued]
 	if !ok {
 		return fmt.Errorf("save capture mode %d", mode)
 	}
@@ -57,7 +65,7 @@ func (f *FrontEnd) captureSave(mode saveCaptureMode, onMap bool, build func(Snap
 	if build == nil {
 		return nil
 	}
-	s, label, err := captureSource(f, row.newSession).Snapshot(onMap)
+	s, label, err := captureSource(f, row.newSession).snapshotFor(onMap, mode&captureQueued != 0)
 	if err != nil {
 		return err
 	}
@@ -71,6 +79,33 @@ func captureSource(f *FrontEnd, newSession bool) *FrontEnd {
 	draft := *f
 	draft.Presentation = Presentation{}
 	return &draft
+}
+
+// unprojectedDocument is what a queued save projects its document from: the
+// document and the table the mission keeps from its start or LOAD, which play
+// reads and never writes, and what the World's byte form leaves out.
+type unprojectedDocument struct {
+	state  *SnapshotSAVDocument
+	table  *mapload.Table
+	inputs sim.SaveInputs
+}
+
+// withDocument is s with its retained document projected, as an ordinary
+// capture has it. It projects from a World of its own, decoded from s, and
+// reads nothing the running game writes.
+func (s Snapshot) withDocument() (Snapshot, error) {
+	u := s.unprojected
+	if u == nil {
+		return s, nil
+	}
+	s.unprojected = nil
+	w, err := u.inputs.Decode(s.World)
+	if err != nil {
+		return s, err
+	}
+	decodeWorldCarriers(s, w)
+	s.SavedDocument, err = snapshotSavedDocument(&Mission{World: w, savedDocument: u.state, Start: mapload.Start{ConstructionTable: u.table}})
+	return s, err
 }
 
 // pruneGroupsForSave removes the Groups the original's SAVE removes from the

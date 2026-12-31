@@ -219,7 +219,7 @@ func (f *FrontEnd) townLeaveAutosave(store SaveStore, original OriginalStore, q 
 
 // writeRestartPoint queues a restart save of the running game.
 func (f *FrontEnd) writeRestartPoint(slot, label string, onMap bool, prefix string, report func(string), store SaveStore, original OriginalStore, q *autosaveQueue, observers ...func(string, Snapshot)) {
-	err := f.queueSave(queuedSave{route: "entry", failure: prefix, write: func(view *FrontEnd, s Snapshot) error {
+	err := f.queueSave(queuedSave{mode: captureTimer, route: "entry", failure: prefix, write: func(view *FrontEnd, s Snapshot) error {
 		raw, _, err := view.playerMissionSave(s, label)
 		if err != nil {
 			return err

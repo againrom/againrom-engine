@@ -324,6 +324,7 @@ func quickTownWitness(t *testing.T) {
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
 	}
+	app.FlushBackground()
 	older, err := os.ReadFile(filepath.Join(dir, "rom1-quick-save-1.sav"))
 	if err != nil {
 		t.Fatal(err)
@@ -333,6 +334,7 @@ func quickTownWitness(t *testing.T) {
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
 	}
+	app.FlushBackground()
 	path := filepath.Join(dir, "rom1-quick-save-2.sav")
 	saved, err := os.ReadFile(path)
 	if err != nil || bytes.Equal(saved, raw) || g.Town.Gold() != before+77 {

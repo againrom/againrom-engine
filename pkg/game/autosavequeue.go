@@ -7,15 +7,16 @@ import (
 	"againrom/pkg/words"
 )
 
-// autosaveQueue runs automatic saves, and in a queue of its own the writes of
-// an options file, off the frame thread, one at a time and in submission
-// order. For a save the frame thread captures a Snapshot (a detached value) and
-// submits the export and file write; nothing a job reads is written again by
-// the frame thread.
+// autosaveQueue runs automatic and quick saves, and in a queue of its own the
+// writes of an options file, off the frame thread, one at a time and in
+// submission order. For a save the frame thread captures a Snapshot (a detached
+// value) and submits the export and file write; nothing a job reads is written
+// again by the frame thread.
 //
 // There is no resident goroutine: a worker exists only while jobs are pending,
 // so an idle queue holds nothing that has to be stopped. wait blocks until the
-// queue is idle and is the ordering fence for every later save, load and exit.
+// queue is idle and is the fence of a load, a delete, a named save and an exit;
+// a save of the queue keeps its place in the order.
 type autosaveQueue struct {
 	mu      sync.Mutex
 	idle    sync.Cond
@@ -28,6 +29,8 @@ type autosaveQueue struct {
 
 type autosaveResult struct {
 	timed bool
+	// quick is a quick save's outcome, which takeQuick returns alone.
+	quick bool
 	// message is the player-visible failure text, empty on success.
 	message string
 	err     error
@@ -45,14 +48,20 @@ func newAutosaveQueue() *autosaveQueue {
 // timed says which outcome the player is shown, and failure prefixes the
 // message of a non-timed one.
 func (q *autosaveQueue) submit(inline, timed bool, failure string, job func() autosaveResult) {
+	q.submitAs(inline, autosaveResult{timed: timed}, failure, job)
+}
+
+// submitAs is submit for a job whose panic ends as kind.
+func (q *autosaveQueue) submitAs(inline bool, kind autosaveResult, failure string, job func() autosaveResult) {
 	run := func() {
 		var result autosaveResult
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
 					err := words.Refuse("autosave.stopped", r)
-					result = autosaveResult{timed: timed, err: err}
-					if !timed {
+					result = kind
+					result.err = err
+					if !kind.timed {
 						result.message = failure + words.Said(q.words, err)
 					}
 				}
@@ -115,11 +124,21 @@ func (q *autosaveQueue) wait() {
 // take returns and clears the finished timed or mission-start outcomes, oldest
 // first.
 func (q *autosaveQueue) take(timed bool) []autosaveResult {
+	return q.takeOf(func(r autosaveResult) bool { return !r.quick && r.timed == timed })
+}
+
+// takeQuick returns and clears the finished quick saves' outcomes, in the
+// order of the presses.
+func (q *autosaveQueue) takeQuick() []autosaveResult {
+	return q.takeOf(func(r autosaveResult) bool { return r.quick })
+}
+
+func (q *autosaveQueue) takeOf(asked func(autosaveResult) bool) []autosaveResult {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	var out, keep []autosaveResult
 	for _, r := range q.results {
-		if r.timed == timed {
+		if asked(r) {
 			out = append(out, r)
 		} else {
 			keep = append(keep, r)
@@ -129,29 +148,42 @@ func (q *autosaveQueue) take(timed bool) []autosaveResult {
 	return out
 }
 
-// queuedSave is one save the game takes by itself.
+// queuedSave is one save the queue builds and writes.
 type queuedSave struct {
+	mode    saveCaptureMode
 	route   string // names the capture to an observer
 	timed   bool   // the outcome the player is shown
+	quick   bool   // the player asked for it, and is told of its end
 	failure string // leads the message of a failure that is not timed
 	write   func(view *FrontEnd, s Snapshot) error
 }
 
 // queueSave captures the running game on the frame thread and queues the
-// export and the write. Its error is the capture's.
+// projection of its document, the export and the write. Its error is the
+// capture's. An observer gets the completed snapshot, the job makes its own.
 func (f *FrontEnd) queueSave(save queuedSave, onMap bool, q *autosaveQueue, observers []func(string, Snapshot)) error {
 	var captured Snapshot
-	err := f.captureSave(captureTimer, onMap, func(s Snapshot, _ string) error {
+	err := f.captureSave(save.mode|captureQueued, onMap, func(s Snapshot, _ string) error {
 		captured = s
 		return nil
 	})
+	if err == nil && len(observers) != 0 {
+		var seen Snapshot
+		if seen, err = captured.withDocument(); err == nil {
+			notifySaveCapture(observers, save.route, seen)
+		}
+	}
 	if err != nil {
 		return f.playerSaveError(err)
 	}
-	notifySaveCapture(observers, save.route, captured)
 	view, captured := f.detachedExporter(captured)
-	q.submit(f.runsAutosaveInline(), save.timed, save.failure, func() autosaveResult {
-		result := autosaveResult{timed: save.timed, err: save.write(view, captured)}
+	kind := autosaveResult{timed: save.timed, quick: save.quick}
+	q.submitAs(f.runsAutosaveInline(), kind, save.failure, func() autosaveResult {
+		result := kind
+		var whole Snapshot
+		if whole, result.err = captured.withDocument(); result.err == nil {
+			result.err = save.write(view, whole)
+		}
 		if result.err != nil && !save.timed {
 			result.message = save.failure + view.playerSaveError(result.err).Error()
 		}

@@ -111,6 +111,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With a mod of sharper pictures, a jump across the map or a zoom step no longer freezes the picture; some pictures sharpen a few frames later.
 - [ROM1] A mission marker that a mod moves on the world map no longer carries a rectangle of the map with it.
 - [ROM1] After you load a save of the original game and create a unit with the `#summon` command on your own unit, your next save opens again and holds the new unit in full. Such a save could refuse to open. The same holds for a flying unit a mod creates above your unit.
+- [BASE] The game no longer stops for a moment when it saves by itself or on F2 in a large mission. The file is written while you play on, and the word that the game is saved comes when the file is there.
 
 ### For map makers and modders
 

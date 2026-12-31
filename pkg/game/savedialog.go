@@ -33,9 +33,9 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	store.Selector = f.textSelector()
 	original.Selector = store.Selector
 	current := store
-	// Automatic saves are exported and written off the frame thread, in order.
-	// Every later save, load, delete and exit waits for the queue first, so no
-	// automatic save finishes after a save the player made later.
+	// Automatic and quick saves are exported and written off the frame thread, in
+	// the order asked. A named save, a load, a delete and an exit wait for the
+	// queue first, so no save of the queue finishes after them.
 	queue := newAutosaveQueue()
 	queue.words = f.Words.Engine
 	settle := func() {

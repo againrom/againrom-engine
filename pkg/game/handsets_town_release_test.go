@@ -170,7 +170,7 @@ func TestReleaseWeaponSetsGoThroughATownToTheNextMission(t *testing.T) {
 			t.Fatal("the shelf sells a recorded sword")
 		}
 	}
-	if left, _, err := g.captured(false); err != nil || left.Party[0].HandSets[0][0] != 0 || left.Party[0].HandSets[1][0] == 0 {
+	if left, _, err := g.captured(false, false); err != nil || left.Party[0].HandSets[0][0] != 0 || left.Party[0].HandSets[1][0] == 0 {
 		t.Fatal("after the sale of the recorded sword the save holds", left.Party[0].HandSets, err)
 	}
 

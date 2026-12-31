@@ -261,14 +261,13 @@ func blocked(t *testing.T, done <-chan struct{}) {
 	}
 }
 
-// Quick save, quick load, the SAVE seam and exit wait for a save in flight, so
-// none of them can finish before it or be overtaken by it.
+// Quick load, the load list and exit wait for a save in flight, so none of
+// them can finish before it or be overtaken by it.
 func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 	for _, step := range []struct {
 		name string
 		run  func(app *ui.App)
 	}{
-		{"quick save", func(app *ui.App) { _ = app.HeadlessKey("f2") }},
 		{"quick load", func(app *ui.App) { _ = app.HeadlessKey("f3") }},
 		{"load list", func(app *ui.App) { _ = app.HeadlessKey("ctrl-f3") }},
 		{"exit", func(app *ui.App) { app.FlushBackground() }},
@@ -282,9 +281,6 @@ func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 			done := make(chan struct{})
 			go func() { step.run(app); close(done) }()
 			blocked(t, done)
-			if _, err := os.Stat(filepath.Join(store.Dir, "rom1-quick-save-1.sav")); !os.IsNotExist(err) {
-				t.Fatal("later save was written before the automatic save finished", err)
-			}
 			close(gate.gate)
 			<-done
 			if step.name == "load list" && (app.Screen() != ui.ScreenLoad || len(app.HeadlessRows()) == 0) {
@@ -410,5 +406,168 @@ func TestAutosaveTimedPanicIsShownToThePlayer(t *testing.T) {
 	}
 	if got := messageText(app, f); !strings.Contains(got, "Timed autosave failed: autosave stopped:") {
 		t.Fatalf("panic not shown: %q", got)
+	}
+}
+
+// A quick save and a timed save take the moment on their frame and leave the
+// projection, the build and the write to the queue: with its writer held the
+// presses return, the mission plays on, and each file then holds the moment of
+// its own press. The answer comes after the file, a failure once, and a quick
+// load waits for the save asked for before it and is held once by its failure.
+func TestQuickAndTimedSavesLeaveTheFrameAndHoldTheMomentOfThePress(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	f.SetDeterministicFrames(false)
+	store := SaveStore{Dir: t.TempDir()}
+	dir := store.Dir
+	app := f.App("saves off the frame")
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	app.FlushBackground()
+	inPlace := func(label string) []byte {
+		t.Helper()
+		s, _, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _, err := f.playerMissionSave(s, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	key := func(name string) {
+		t.Helper()
+		if err := app.HeadlessKey(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step := func() {
+		t.Helper()
+		if err := app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	play := func(ticks int) {
+		t.Helper()
+		from := f.live.world.Tick()
+		for range ticks {
+			f.live.tick()
+		}
+		if f.live.world.Tick() <= from {
+			t.Fatal("the mission stood still")
+		}
+	}
+	// A loaded mission is the one that retains a document to project.
+	open, _, err := f.RestoreOriginal(inPlace("loaded"))
+	if err != nil || open == nil {
+		t.Fatal(err)
+	}
+	if err := app.OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if f.live.mission.state.savedDocument == nil {
+		t.Fatal("the loaded mission retains no document")
+	}
+	key("0")
+
+	q := newAutosaveQueue()
+	f.configureQuickSave(app, &store, nil, q)
+	app.SetBackgroundFlush(q.wait)
+	gate := make(chan struct{})
+	play(20)
+	var timed []byte
+	err = f.queueSave(queuedSave{mode: captureTimer, route: "timed", timed: true, write: func(view *FrontEnd, s Snapshot) (err error) {
+		<-gate
+		timed, _, err = view.playerMissionSave(s, "timed autosave 1")
+		return err
+	}}, true, q, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTimed := inPlace("timed autosave 1")
+	err = f.captureSave(captureTimer|captureQueued, true, func(s Snapshot, _ string) error {
+		if s.SavedDocument != nil || s.unprojected == nil {
+			t.Error("the frame projected the retained document")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want [2][]byte
+	for i, label := range []string{"quicksave 1", "quicksave 2"} {
+		play(7)
+		key("f2")
+		want[i] = inPlace(label)
+	}
+	play(40)
+	step()
+	acknowledged := f.Words.SaveAcknowledgement
+	if acknowledged == "" {
+		acknowledged = ui.AuthoredWords().SaveAcknowledgement
+	}
+	if slots := testQuickKind.scan(dir); !slots[0].free || !slots[1].free {
+		t.Fatal("a quick save wrote its file on the frame")
+	}
+	if got := messageText(app, f); strings.Contains(got, acknowledged) {
+		t.Fatalf("a save was acknowledged before its file: %q", got)
+	}
+	close(gate)
+	q.wait()
+	written := testQuickKind.scan(dir)
+	for i, slot := range written[:2] {
+		if slot.sequence != uint64(i+1) || !bytes.Equal(slot.raw, want[i]) {
+			t.Errorf("quick save %d (sequence %d) does not hold the moment of its press", i+1, slot.sequence)
+		}
+	}
+	if r := q.take(true); len(r) != 1 || r[0].err != nil || !bytes.Equal(timed, wantTimed) {
+		t.Errorf("the timed save does not hold its moment: %+v", r)
+	}
+	step()
+	if got := messageText(app, f); !strings.Contains(got, acknowledged) {
+		t.Fatalf("the written save was not acknowledged: %q", got)
+	}
+
+	store.Dir = t.TempDir()
+	for slot := range 3 {
+		if err := os.Mkdir(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The older saves are in reach of the load that follows the failed save.
+	held := f.live
+	key("f2")
+	store.Dir = dir
+	key("f3")
+	if f.live != held {
+		t.Fatal("a quick load opened an older save in place of the one that failed")
+	}
+	for range 2 {
+		step()
+		if got := messageText(app, f); strings.Count(got, "Quicksave failed: ") != 1 {
+			t.Fatalf("the failed save was not told once: %q", got)
+		}
+	}
+
+	key("f3")
+	if f.live == held {
+		t.Fatal("a failure told before the press held the quick load")
+	}
+
+	play(5)
+	hold, done, left := make(chan struct{}), make(chan struct{}), f.live
+	q.submit(false, false, "", func() autosaveResult { <-hold; return autosaveResult{} })
+	key("f2")
+	pressed := f.live.world.Tick()
+	play(40)
+	late := f.live.world.Tick()
+	go func() { defer close(done); _ = app.HeadlessKey("f3") }()
+	blocked(t, done)
+	close(hold)
+	<-done
+	if f.live == left || f.live.world.Tick() < pressed || f.live.world.Tick() >= late {
+		t.Fatalf("quick load did not open the save asked for before it: tick %d, pressed at %d", f.live.world.Tick(), pressed)
 	}
 }

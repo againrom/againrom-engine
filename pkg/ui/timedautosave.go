@@ -55,6 +55,7 @@ func (f *flow) resetTimedAutosave() {
 func (a *App) pollTimedAutosave(exit, unfocused bool) (failed bool) {
 	f := a.flow
 	failed = f.tellOptionWrites()
+	failed = f.tellQuickSaves() || failed
 	if notices := f.gameOptions.Autosave.Notices; notices != nil {
 		for _, message := range notices() {
 			a.postAutosaveMessage(message)

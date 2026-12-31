@@ -23,20 +23,20 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 	app.SetQuickSaveControls(ui.QuickSaveControls{
 		Fallback: func() string { return fallback },
 		Save: func(onMap bool) error {
-			queue.wait()
 			if current.Dir == "" {
 				return f.playerSaveError(words.Refuse("quick.save_no_dir"))
 			}
-			var snapshot Snapshot
-			err := f.captureSave(captureCommitted, onMap, func(s Snapshot, _ string) error {
-				snapshot = s
-				return nil
-			})
-			if err != nil {
-				return f.playerSaveError(err)
+			store, kind := *current, quickSlots.forGame(f.savedGame())
+			return f.queueSave(queuedSave{mode: captureCommitted, route: "f4", quick: true, write: func(view *FrontEnd, s Snapshot) error {
+				return kind.save(view, s, store, fences)
+			}}, onMap, queue, observers)
+		},
+		Ended: func() []error {
+			var out []error
+			for _, r := range queue.takeQuick() {
+				out = append(out, f.playerSaveError(r.err))
 			}
-			notifySaveCapture(observers, "f4", snapshot)
-			return f.playerSaveError(quickSlots.forGame(f.savedGame()).save(f, snapshot, *current, fences))
+			return out
 		},
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()
