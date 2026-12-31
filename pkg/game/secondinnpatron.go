@@ -41,7 +41,7 @@ type secondInnPatronKey struct {
 // the dialogue ask it (R2-ENGINE-1229, R2-ENGINE-5070). A person outside the
 // controlled identities is no hero, so no hero backdrop stands behind him.
 func (t *townScreen) innGuest(npc int) (member mapload.PartyMember, carried, ok bool) {
-	if npc <= 0 || t.in == nil || t.in.Table == nil {
+	if npc <= 0 {
 		return member, false, false
 	}
 	if member, ok = t.campaignActor(npc); !ok {
