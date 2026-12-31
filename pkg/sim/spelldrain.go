@@ -26,7 +26,8 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		amount, _ = w.dealt(ci, ti, harm{lossSpell, rule.ID, rolled, amount})
 		amount = w.drainHeld(ti, amount)
 	}
-	if amount <= 0 {
+	// Draining oneself: no net loss and no fall (R2-ENGINE-7937).
+	if amount <= 0 || ci == ti && w.game.orderedSelfCast {
 		return
 	}
 	w.flipOnBlow(ci, ti, blowDirect)

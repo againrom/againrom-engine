@@ -1129,7 +1129,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if vi < 0 || !rule.Restorative && !w.spellReleasesAt(w.entities[vi], rule) {
 		return false
 	}
-	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
+	if victim == caster.ID && w.refusesSelfAim(rule) {
 		return false
 	}
 	target := &w.entities[vi]

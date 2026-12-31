@@ -17,6 +17,17 @@ func TestArmingWayDecidesAnAttackSpellOverAFriend(t *testing.T) {
 	}{
 		{"lit in the book", false, func(*Viewer, uint32) {}},
 		{"C over the open book", false, func(v *Viewer, _ uint32) { v.castKey() }},
+		{"Cast cell over the open book", false, func(v *Viewer, _ uint32) {
+			v.pressCommandPanelCell(commandCellCast, true)
+		}},
+		{"C with the book shut, then picked in that book", true, func(v *Viewer, id uint32) {
+			v.toggleHudPanel(hudPanelBook)
+			v.selectedSpell = 0
+			v.clearArmedCast()
+			v.castKey()
+			x, y := sbEntryPoint(t, v, v.spellbook, 0)
+			sbClick(v, x, y)
+		}},
 		{"C with the book shut", true, func(v *Viewer, _ uint32) {
 			v.toggleHudPanel(hudPanelBook)
 			v.castKey()
@@ -43,6 +54,7 @@ func TestArmingWayDecidesAnAttackSpellOverAFriend(t *testing.T) {
 					mapAtScaleOne(a)
 					v := a.flow.viewer
 					v.missionScreen.Pointer.BookCastSelects = true
+					v.missionScreen.CastKeyNeedsClosedBook, v.missionScreen.CastArmsUnpicked = true, true
 					v.SetLocalOwner(1)
 					var units []MapEntity
 					for _, unit := range []uint32{caster, friend, mage, foe} {
@@ -66,7 +78,7 @@ func TestArmingWayDecidesAnAttackSpellOverAFriend(t *testing.T) {
 					cursor, kind := "cast", orderKindCast
 					switch {
 					case way.atAll:
-					case ctrl && (way.name == "lit in the book" || over != foe):
+					case ctrl:
 						cursor, kind = "attack", orderKindAttack
 					case over != foe:
 						cursor, kind = "select", orderKindNone

@@ -22,6 +22,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] An attack spell can be ordered at the caster himself, as in the original: it is cast at once and costs its mana. Draining yourself changes no health.
+- [ROM2] With the spell book open, the Cast button and C do nothing. With the book shut they open it, and a spell you then pick there is cast on anyone.
+- [ROM1] A spell you pick in the book that C or the Cast button opened stays ready for that one cast. The pick used to drop it.
 - [BASE] An attack spell armed with the Cast button, C or a hot key while the book is shut can be cast at your own and allied units. In the second game Ice Missile, Diamond Dust and Drain Life picked in the open book no longer hit them.
 - [Starter] The line "Load unmarked saves" is gone. It changed nothing: saves made without mods load.
 - [BASE] The map editor names a mod's creatures and buildings by the mod's words, in its lists and palettes. A search still finds them by their keys.

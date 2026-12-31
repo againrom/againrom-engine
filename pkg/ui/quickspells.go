@@ -164,14 +164,10 @@ func (v *Viewer) selectedHeld() bool {
 	return held
 }
 
-// castKey is the C key on the map (MENU-054, MENU-055). It reports whether the
-// key was consumed. An empty selection and a selection with the foreign or
-// structure bit set are not consumed: the original's second dispatch returns 0
-// for C, and no other handler of this build takes the key. A nonempty selection
-// with no spell-capable object is consumed with no message, sound or state
-// change. With no spell selected C is a no-op (owner-observed, DIV-2265).
-// Otherwise Cast mode is armed with the selected spell and the closed book
-// opens.
+// castKey is C and the Cast cell (MENU-054, MENU-055) and reports whether the
+// key was taken. With no spell chosen only the second game raises the mode
+// (DIV-2265, R2-ENGINE-5941); over an open book it does nothing there
+// (R2-ENGINE-1191).
 func (v *Viewer) castKey() bool {
 	if len(presentSelected(v.sel, v.entities)) == 0 {
 		return false
@@ -180,7 +176,11 @@ func (v *Viewer) castKey() bool {
 	if summary&selSummaryNeutral != 0 {
 		return false
 	}
-	if summary&selSummarySpell != 0 && v.selectedSpell != 0 && v.selectedHeld() {
+	if v.castShutByBook() {
+		return true
+	}
+	picked := v.selectedSpell != 0 && v.selectedHeld()
+	if summary&selSummarySpell != 0 && (picked || v.missionScreen.CastArmsUnpicked && !v.hudShown(hudPanelBook)) {
 		// A book that C itself opens belongs to this one cast; a book the
 		// player already had open is left as he opened it (DIV-2265).
 		once := v.castOnce || !v.hudShown(hudPanelBook)
@@ -189,6 +189,10 @@ func (v *Viewer) castKey() bool {
 		v.castOnce = once
 	}
 	return true
+}
+
+func (v *Viewer) castShutByBook() bool {
+	return v.missionScreen.CastKeyNeedsClosedBook && v.hudShown(hudPanelBook)
 }
 
 // endCastOnce spends a C-armed cast: the armed hook drops to the book-chosen
@@ -231,11 +235,12 @@ func (v *Viewer) spellModeLive() bool {
 	return v.spellArmed && (!v.spellNeedsBook || v.hudShown(hudPanelBook))
 }
 
-// armBookSpell is the book-chosen arm: a click on a book cell and a LOAD of a
-// saved current spell, whose SAV state names no other mode.
+// armBookSpell is the book-chosen arm. A Cast raised over a shut book outlasts
+// the pick (AI-1282, R2-ENGINE-5941).
 func (v *Viewer) armBookSpell() {
+	keyed := v.castOnce
 	v.armSpell()
-	v.spellNeedsBook = true
+	v.spellNeedsBook, v.castOnce = !keyed, keyed
 }
 
 func (v *Viewer) armSpell() {

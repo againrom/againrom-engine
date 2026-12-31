@@ -175,6 +175,28 @@ func TestSelfCastLetsADamagingSpellNameItsCaster(t *testing.T) {
 			t.Errorf("relation %v moved", pair)
 		}
 	}
+
+	w = selfCastWorld(t, false)
+	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	spRunCast(w, spCast(1, 1, 1))
+	for n := 0; n < 40; n++ {
+		Step(w, nil)
+	}
+	if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP >= 100 {
+		t.Errorf("second game: mana %d health %d, want 47 and harm", caster.Mana, caster.HP)
+	}
+	drainer := spMage(1, 2, 2, 30, 50, 50, 1<<11)
+	drainer.Owner, drainer.HP = 1, 2
+	drain := SpellRule{ID: 11, ManaCost: 3, School: 1, MaxRange: 3, DamageMin: 9, DamageMax: 9, TargetsUnit: true, Arm: 11}
+	w = hlWorld(t, 5, engRel(t, [3]uint32{1, 1, relationLocked}), []SpellRule{drain}, drainer)
+	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	spRunCast(w, spCast(1, 1, 11))
+	for n := 0; n < 40; n++ {
+		Step(w, nil)
+	}
+	if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP != 2 || !caster.Alive() {
+		t.Errorf("second game drain: mana %d health %d alive %v, want 47, 2, alive", caster.Mana, caster.HP, caster.Alive())
+	}
 }
 
 func areaHitsWorld(t *testing.T, rule SpellRule) (*World, [4]EntityID) {

@@ -250,7 +250,7 @@ func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficie
 		if !rule.Restorative && !aim.anyState && !w.spellOrderable(target, rule) {
 			return "target state refuses spell"
 		}
-		if aim.target == caster.ID && rule.Damaging && !rule.SelfCast {
+		if aim.target == caster.ID && w.refusesSelfAim(rule) {
 			return "damaging self target"
 		}
 		// A target the computer mage's Group sees is refused for range alone, so
@@ -271,6 +271,10 @@ func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficie
 		return refusalNoMana
 	}
 	return ""
+}
+
+func (w *World) refusesSelfAim(rule SpellRule) bool {
+	return rule.Damaging && !rule.SelfCast && (rule.unbidden || !w.game.orderedSelfCast)
 }
 
 // bookCastRow is the row a book cast of spell runs and its power, or why this

@@ -194,14 +194,12 @@ func commandPanelSelected(v *Viewer) (commandPanelCell, bool) {
 // move at the order boundary (command.go), so nothing downstream of this
 // package learns a third command byte exists.
 //
-// CAST ARMS CAST MODE AND CHOOSES NO SPELL (`MENU-055`): the press and the C
-// key reach the same arm. The spell selected in the book stays as it was, and
-// a click with none selected orders nothing.
+// CAST is the C key (MENU-055).
 //
 // AI-SPELLCAP-288
 func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
 	// An item in the hand, both games (MENU-543, R2-ENGINE-1191).
-	if v.dragActive {
+	if v.dragActive || cellOK && cell == commandCellCast && v.castShutByBook() {
 		return
 	}
 	enabled := cellOK && !v.commandCellEmpty(cell) && v.commandPanelActive()

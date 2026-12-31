@@ -611,7 +611,7 @@ func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rec
 // leaves the selection exactly where the player put it.
 func (v *Viewer) SetSpellbook(owner uint32, entries []SpellEntry) {
 	if !v.spellbookHeld || owner != v.spellbookOwner {
-		v.selectedSpell = 0
+		v.selectedSpell, v.castOnce = 0, false
 		if v.scrollOutlasts() {
 			v.clearSpellCast()
 		} else {
@@ -630,7 +630,7 @@ func (v *Viewer) SetSpellbook(owner uint32, entries []SpellEntry) {
 // selected spell is dropped.
 func (v *Viewer) ClearSpellbook() {
 	if v.spellbookHeld {
-		v.selectedSpell = 0
+		v.selectedSpell, v.castOnce = 0, false
 		v.clearArmedCast()
 	}
 	v.spellbookHeld, v.spellbookOwner, v.spellbook = false, 0, nil
