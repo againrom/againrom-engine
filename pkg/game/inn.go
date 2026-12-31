@@ -976,6 +976,18 @@ func (t *townScreen) turnToSectionTalk(req innTalkRequest, _ bool) bool {
 	return false
 }
 
+// seatActor gives r the figure of the person seated with word. A talker a mod
+// gave a picture of his own keeps that picture.
+func (t *townScreen) seatActor(r speakerResolver, word innOffer) {
+	_, controlled := tableEdition(t.in.Table).PartyIdentity(word.npc)
+	if word.speaker() && !controlled && t.in.NPCFaces[int32(word.npc)].Kind == data.NPCModPicture {
+		return
+	}
+	if p, _, ok := t.innGuest(word.npc); ok {
+		r.campaignActors[word.npc] = p
+	}
+}
+
 // noTalkEffect is a row's answer to a moment of a talk it takes no part in.
 func noTalkEffect(*townScreen, innTalkRequest) {}
 

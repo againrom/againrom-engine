@@ -358,18 +358,6 @@ func (t *townScreen) townSpeakers() speakerResolver {
 	return r
 }
 
-// seatActor gives r the figure of the person seated with word. A talker a mod
-// gave a picture of his own keeps that picture.
-func (t *townScreen) seatActor(r speakerResolver, word innOffer) {
-	_, controlled := tableEdition(t.in.Table).PartyIdentity(word.npc)
-	if word.speaker() && !controlled && t.in.NPCFaces[int32(word.npc)].Kind == data.NPCModPicture {
-		return
-	}
-	if p, _, ok := t.innGuest(word.npc); ok {
-		r.campaignActors[word.npc] = p
-	}
-}
-
 func (t *Town) secondSavePoint() bool { return t != nil && t.second.savePoint(t.talk) }
 
 // secondNoticePending reports whether the campaign holds an open dialogue.
