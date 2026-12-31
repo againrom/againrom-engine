@@ -12,6 +12,7 @@ const (
 	Kill
 	WalkCasting
 	ClearingPath
+	Damage
 	MissionStarted
 	MissionWon
 	Pressing
@@ -166,8 +167,10 @@ type Event struct {
 	// Press is set for Pressing alone.
 	Press *Press
 	// Act is nil outside a step.
-	Act                            Act
-	Cause                          string
+	Act   Act
+	Cause string
+	// Spell is the word of the spell that hurt, empty for a blow.
+	Spell                          string
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64
 	NoHero, NoEnemy                bool

@@ -513,7 +513,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	clear(w.ruleCalls[:])
 	w.scripted.inStep, w.scripted.listens, w.scripted.spawned = true, w.rules.Listening(), 0
-	defer func() { w.scripted.inStep = false }()
+	defer func() { w.scripted.inStep, w.scripted.losses = false, stepLosses{} }()
 	if len(w.handSets) != 0 && w.wearRule != nil && w.rules.Listens(ruleWeapon) {
 		w.beginWeaponTurn(cmds)
 		defer func() { w.weaponTurn = nil }()

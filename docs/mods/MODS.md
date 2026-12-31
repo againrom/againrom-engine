@@ -612,6 +612,7 @@ A fact returns nothing, and a question returns an answer or `None` to leave the 
 |---|---|---|---|---|
 | `on_attack_started` | Fact | `attacker`, `target`, `party` | Nothing | Continue the attack |
 | `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_damage` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
 | `on_mission_won` | Fact | `party` | Nothing | Keep the win |
@@ -676,6 +677,7 @@ The next mod sees the first mod's changes.
 | spell in v.book | `id`, `name`, `word`, `cost`, `school`, `level`, `range` |
 | on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
+| on_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `cause`, `spell`, `felled` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
@@ -812,7 +814,7 @@ the imported creature's kind if known, otherwise its `key`.
 | `human` | Human |
 
 `-check` warns about unknown quoted words in `count_item` and in `==` or `!=` comparisons
-with a unit kind or type, item kind, item word or spell word. It flags reads of `name` in events.
+with a unit kind or type, item kind, item word or spell word, `e.spell` too. It flags reads of `name` in events.
 Show the source, as in `e.target.kind`, `v.book[0].word` or `i.word` in a loop over `v.items`.
 It skips words in variables and expressions. It checks kinds, types and spells against
 both games' shared tables, items and extra rows against the installed game and loaded mods.
@@ -865,6 +867,7 @@ without needing `load-after`. Return nothing. An answer, including
 |---|---|---|---|---|
 | `on_attack_started(e)` | Once at the start of a swing or bow shot | `skill` | 64 | 512 |
 | `on_attack_finished(e)` | After the blow, its weapon spell and ordinary awards | `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` | 128 | 512 |
+| `on_damage(e)` | For each loss of health, after all units have acted | `skill`, `damage`, `cause`, `spell`, `felled` | 240 | 512 |
 | `on_kill(e)` | At final death, after gold, counts and quest credit | `skill`, `value` | 240 | 1024 |
 
 Casts, including attacks that start as weapon spells, have no swing facts.
@@ -877,7 +880,7 @@ def on_attack_started(e):
         ui.float_text(e.attacker, "Finish him")
 ```
 
-All three have `attacker`, `target`, `party`, `mission`, `time`, `state` and this mod's `settings`.
+All of them have `attacker`, `target`, `party`, `mission`, `time`, `state` and this mod's `settings`.
 If the mod has no settings, `settings` is `None`.
 A missing unit is `None`, including an uncredited killer. See [unit fields](#fields-in-scripts).
 The party lists the player's living
@@ -905,6 +908,92 @@ def on_attack_finished(e):
         ui.float_text(e.attacker, "Miss")
 ```
 
+#### Every loss of health with `on_damage(e)`
+
+The event comes once for each loss of health by a blow, a spell or poison,
+in the order of the losses. The spell may come from a book, a scroll, a weapon,
+a building or the map. A blow with a weapon spell gives two events, the blow
+first. An area spell gives one for each unit it hurts, each time it hurts.
+A large unit is hurt once for each of its cells the spell covers, so it can
+give several events in one tick. Poison hurts it once at a time.
+
+| Field | Value |
+|---|---|
+| `attacker` | Who did it. `None` when nobody did, when he has left the map, and for poison laid by one who has died since |
+| `target` | Who lost health, or `None` when he is already gone |
+| `damage` | Health lost |
+| `cause` | `"blow"`, `"spell"` or `"poison"` |
+| `spell` | The word of the spell, as in `on_cast`, or `None` for a blow |
+| `skill` | The skill this loss trains in the attacker, 1 to 5, or 0 for none |
+| `felled` | 1 when this very loss made a standing target fall, otherwise 0 |
+
+The events of a tick come together, after all units have acted. `hp` of both
+units shows that end, so an attacker may already be dead. Test
+`e.attacker.hp > 0` before healing him. With several events in a tick each one
+sees what the scripts before it changed.
+
+There is no event for a miss, a blow the armour stops, healing, health a
+map trigger or a taken off item takes, the health Fire Sacrifice costs,
+damage to a building or harm to a decayed body. Health a script takes
+with `modify_hp` gives none either, so an answer cannot call itself.
+
+Copy [vampire](examples/vampire/) to `mods/vampire/` or create these four files.
+A hero gets back a share of the health his blows, spells and poison take from
+units of other players. Open **Vampire** on the hero pane to set the share.
+
+`mods/vampire/mod.toml`
+
+```toml
+id = "vampire"
+title = "Vampire"
+version = "1.0"
+api = 2
+```
+
+`mods/vampire/settings.toml`
+
+```toml
+[share]
+scope = "hero"
+type = "int"
+label = { en = "Health from harm done (%)", ru = "Здоровье от урона (%)" }
+min = 0
+max = 50
+default = 20
+```
+
+`mods/vampire/state.toml`
+
+```toml
+[drunk]
+scope = "hero"
+type = "int"
+min = 0
+max = 1000000000
+default = 0
+```
+
+`mods/vampire/main.star`
+
+```python
+NAME = tr("Vampire", "Вампир")
+
+def on_damage(e):
+    a = e.attacker
+    if e.party and a.hp > 0 and e.target and e.target.owner != a.owner:
+        gain = min(e.damage * e.settings.share // 100, a.max_hp - a.hp)
+        if gain > 0:
+            modify_hp(a, gain)
+            modify_state("drunk", gain, hero=a)
+            ui.float_text(a, "+", gain, color=0xff4040)
+
+def page(v):
+    return ui.window(NAME, ui.slider("share"),
+        ui.value(tr("Health taken", "Выпито здоровья"), v.hero.state.drunk))
+
+ui.entry("hero", NAME, page, hero="any")
+```
+
 #### Methods
 
 Call `give_experience(to, amount)` in any event. In a question there is no
@@ -920,6 +1009,7 @@ Session and enemy reward restrictions apply to each receiver. For the
 target, the attacker is the enemy. An ownerless target or dead killer
 pays nobody. As in ordinary play, a blow against another player's unit
 gives no experience. Only blows against computer opponents count.
+In `on_damage` this holds for a spell and poison too.
 Eligible party members split the sum equally in party order,
 one extra point each until the remainder runs out. Each share has its own
 cap. Excess is lost. A skill at its limit gets nothing.
@@ -1540,6 +1630,7 @@ the system clock and access to the computer are unavailable.
 | `on_experience` | 64 calls per tick, 512 steps each |
 | `on_attack_started` | 64 calls per tick, 512 steps each |
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
+| `on_damage` | 240 calls per tick, 512 steps each |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |

@@ -1,0 +1,7 @@
+[share]
+scope = "hero"
+type = "int"
+label = { en = "Health from harm done (%)", ru = "Здоровье от урона (%)" }
+min = 0
+max = 50
+default = 20

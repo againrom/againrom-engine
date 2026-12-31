@@ -219,7 +219,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 			mages = []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting}}, {"healer", spawnHealer, 14, []ruleEventKind{ruleCasting}}}
 		}
 		for _, tc := range append(mages, []scene{
-			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleKill, ruleMissionStarted, ruleMissionWon}},
+			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleDamage, RuleKill, ruleMissionStarted, ruleMissionWon}},
 			{"lane", spawnLane, 14, []ruleEventKind{ruleClearPath}},
 			{"archer", spawnArcher, 9, []ruleEventKind{ruleWeapon}},
 		}...) {

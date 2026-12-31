@@ -201,6 +201,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can now move any mission on the world map, the game's own ones too: drag it on the World map page, which now opens for the second game as well. Before, only missions a mod added could be placed.
 - [BASE] The map editor now shows the sharper map pictures of a mod with picture-density 2 or 4, at the same zooms as the game.
 - [BASE] The map editor now opens the maps of a mod whose sharper sheets are larger than 1 MB, and no longer reads every sheet of such a mod into memory. Removing or replacing a sheet can still be undone, also after a save.
+- [BASE] A mod script can now act on every loss of health by a blow, a spell or poison with `on_damage`, and learns who did it, how much, by what and whether it felled the target. The example vampire heals a hero by a share of the harm he does.
 
 ## 0.183.0
 

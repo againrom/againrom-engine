@@ -739,13 +739,37 @@ func (w *World) applyAttachedAt(i, ti int, poison bool) {
 	w.clearFelled(ti)
 }
 
+// effectCaster is the unit a tick of e is credited to, or -1: a dead caster
+// has none.
+func (w *World) effectCaster(e *ActiveEffect) int {
+	if !e.HasCaster {
+		return -1
+	}
+	ci := indexOfEntity(w.entities, e.Caster)
+	if ci >= 0 && w.entities[ci].Dead() {
+		return -1
+	}
+	return ci
+}
+
+// pulseAttached applies the continuous record i to entity ti once more.
+func (w *World) pulseAttached(i, ti int) bool {
+	e := w.attached[i]
+	if e.Kind == EffectHealth && e.Spell != 0 && w.rules.Listens(rules.Damage) {
+		before, caster := w.entities[ti], w.effectCaster(&e)
+		defer func() { w.keepLoss(caster, ti, &before, lossEffect, e.Spell) }()
+	}
+	_, ok := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true)
+	return ok
+}
+
 func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 	e := &w.attached[effectIndex]
 	if !e.HasCaster || damage == 0 {
 		return
 	}
-	ci := indexOfEntity(w.entities, e.Caster)
-	if ci < 0 || w.entities[ci].Dead() {
+	ci := w.effectCaster(e)
+	if ci < 0 {
 		e.HasCaster = false
 		e.Caster = 0
 		return
@@ -803,7 +827,7 @@ func (w *World) stepAttachedEffects(id EntityID) {
 				waits := w.entities[ti].readyForTeardown()
 				if areaRow(w.spellArm(e.Spell)).poison {
 					w.applyPoisonAttachment(i, ti)
-				} else if _, ok := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true); !ok && w.entities[ti].ActorLoad.Source.Class != 0 {
+				} else if !w.pulseAttached(i, ti) && w.entities[ti].ActorLoad.Source.Class != 0 {
 					i++
 					continue
 				}

@@ -446,6 +446,11 @@ func effectIsTimed(mode EffectMode) bool { return mode&effectTimedModes != 0 }
 // applyPointEffect puts a built effect on entity ti and pays the caster what
 // its attachment is worth.
 func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
+	// Poison notes its own loss (applyPoisonAttachment).
+	if kind == EffectHealth && mag < 0 && w.rules.Listens(rules.Damage) && !(areaRow(rule.arm()).poison && mode&EffectContinuous != 0) {
+		before := w.entities[ti]
+		defer func() { w.keepLoss(ci, ti, &before, lossEffect, rule.ID) }()
+	}
 	if !effectIsTimed(mode) {
 		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
 			return false
@@ -1300,6 +1305,7 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	base, spread := w.payloadPair(ci, rule, power)
 	amount := w.spellDamageAmount(ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)
+	w.noteLoss(ci, vi, &before, lossSpell, rule.ID)
 	w.reportHealthLoss(before, vi)
 	// A blow that fells its victim leaves the same residue any other one
 	// does — clearFelled is the one rule for that, called here on its own

@@ -33,6 +33,7 @@ const (
 	RuleAttackStarted  = rules.AttackStarted
 	RuleAttackFinished = rules.AttackFinished
 	RuleKill           = rules.Kill
+	RuleDamage         = rules.Damage
 )
 
 // NewRules builds the Rules a RulesParams describes.
@@ -428,13 +429,17 @@ func (w *World) spellExperience(ai, ti int, rule SpellRule, amount int64, cause 
 	if !w.computerControlledUnit(*t) || t.MaxHP <= 0 {
 		return
 	}
-	named := int32(0)
-	mage := skillMage(w.entities[ai])
-	if mage {
-		named = int32(rule.School)
-	}
-	admitted := mage || !w.game.skillAward.spellNeedsMage
+	named, admitted := w.spellSkill(ai, rule)
 	w.awardExperience(ai, named, xpRaw(t.ExperienceValue(), amount, t.MaxHP), ti, cause, admitted)
+}
+
+// spellSkill is the skill the harm of a spell trains in unit ai: a mage's
+// school, else the weapon in hand, named 0, where the game admits it.
+func (w *World) spellSkill(ai int, rule SpellRule) (named int32, admitted bool) {
+	if skillMage(w.entities[ai]) {
+		return int32(rule.School), true
+	}
+	return 0, !w.game.skillAward.spellNeedsMage
 }
 
 // awardBookCast is the hero book-cast school experience award (MAGIC-501,

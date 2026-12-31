@@ -39,6 +39,7 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 	}
 	before := w.entities[ti]
 	w.entities[ti].setCurrentHealth(int32(int64(w.entities[ti].HP) - amount))
+	w.noteLoss(ci, ti, &before, lossSpell, rule.ID)
 	events := 0
 	if w.damageObservation != nil {
 		events = len(w.damageObservation.events)

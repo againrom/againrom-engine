@@ -171,7 +171,7 @@ func (w *World) tellFact(kind rules.EventKind, ai, ti int, blow blowResult, cred
 	}
 	var c skillCredit
 	var offer bool
-	eligible := ai >= 0 && ti >= 0 && w.entities[ti].Owner != 0 && w.entities[ai].Alive() && !w.entities[ai].OffMap
+	eligible := w.deedCounts(ai, ti)
 	if eligible {
 		if kind == rules.Kill {
 			c = credit.skill
@@ -202,6 +202,11 @@ func (w *World) tellFact(kind rules.EventKind, ai, ti int, blow blowResult, cred
 		}
 	}
 	w.askRule(kind, d, e, nil)
+}
+
+// deedCounts reports that a deed of unit ai on unit ti may train and pay.
+func (w *World) deedCounts(ai, ti int) bool {
+	return ai >= 0 && ti >= 0 && w.entities[ti].Owner != 0 && w.entities[ai].Alive() && !w.entities[ai].OffMap
 }
 
 func (w *World) hitWorth(hi, ei int, amount int64, rolled bool) int64 {

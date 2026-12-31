@@ -348,7 +348,19 @@ func (d *drawChecks) comparison(s wordSources, field, word syntax.Expr) {
 		if source == "spell" || source == "item" {
 			d.literal(source, word)
 		}
+	case "spell":
+		if source == "event" {
+			d.literal("spell", word)
+		}
 	}
+}
+
+func firstParam(v *syntax.DefStmt) (*syntax.Ident, bool) {
+	if len(v.Params) == 0 {
+		return nil, false
+	}
+	id, ok := v.Params[0].(*syntax.Ident)
+	return id, ok
 }
 
 // statePath follows fields from a name in paths; "" is a value nobody knows.
@@ -464,13 +476,14 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 			}
 			_, event := eventByName(key.name)
 			sources := wordSources{}
+			if id, ok := firstParam(v); ok && event {
+				sources[id.Name] = "event"
+			}
 			paths := map[string]string{}
 			param := ""
-			if len(v.Params) > 0 {
-				if id, ok := v.Params[0].(*syntax.Ident); ok {
-					param = id.Name
-					paths[param] = "$"
-				}
+			if id, ok := firstParam(v); ok {
+				param = id.Name
+				paths[param] = "$"
 			}
 			bound := map[int]func(){}
 			returned := map[syntax.Expr]bool{}

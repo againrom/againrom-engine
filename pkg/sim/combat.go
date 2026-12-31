@@ -979,6 +979,7 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	t.loseHealth(dmg)
 	lost := int64(before.HP) - int64(t.HP)
 	result.damage = lost
+	w.noteLoss(ai, ti, &before, lossBlow, 0)
 	w.reportPhysicalBlow(before, ti)
 	w.clearFelled(ti)
 	// The physical resolver writes attribution before an item rider can replace

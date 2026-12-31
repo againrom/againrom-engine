@@ -47,7 +47,15 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	before := w.entities[target].HP
 	previous := w.entities[target]
 	waits := previous.readyForTeardown()
+	// The caster is read before the write: his own poison may fell him.
+	caster, listens := -1, w.rules.Listens(rules.Damage)
+	if listens {
+		caster = w.effectCaster(&w.attached[index])
+	}
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
+	if listens {
+		w.keepLoss(caster, target, &previous, lossPoison, w.attached[index].Spell)
+	}
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)
 	if w.rules.Listens(rules.Experience) {
