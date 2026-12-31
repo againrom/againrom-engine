@@ -1,23 +1,18 @@
 package modrt
 
 import (
-	"bytes"
 	"image"
-	"image/png"
 	"strings"
 	"testing"
 
+	"againrom/internal/witness"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 )
 
 func TestTheSmallButtonOfAScript(t *testing.T) {
 	picture := func(side int) string {
-		var out bytes.Buffer
-		if err := png.Encode(&out, image.NewNRGBA(image.Rect(0, 0, side, side))); err != nil {
-			t.Fatal(err)
-		}
-		return out.String()
+		return string(witness.Bytes(t, image.NewNRGBA(image.Rect(0, 0, side, side))))
 	}
 	load := func(source string) Result {
 		t.Helper()

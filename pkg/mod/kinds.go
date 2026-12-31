@@ -58,6 +58,11 @@ const ButtonsFolder = AssetsFolder + "/buttons"
 // names.
 func ButtonPicture(name string) bool { return treeMatch(buttonPattern, name) }
 
+// PictureWord reports a word of icon= that names a file, not an item.
+func PictureWord(word string) bool {
+	return strings.HasPrefix(word, AssetsFolder+"/") || strings.HasSuffix(namefold.ModTree(word), ".png")
+}
+
 func StringsFile(lang string) string { return strings.ReplaceAll(stringsPattern, "{lang}", lang) }
 
 // MapLabelFile names the editor's variable labels beside a map.

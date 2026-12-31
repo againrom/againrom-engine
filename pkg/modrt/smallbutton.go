@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"slices"
-	"strings"
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
@@ -40,11 +39,6 @@ func lookCount(name string, n, icons int) string {
 		return name + "= takes a list only beside a list of icons"
 	}
 	return fmt.Sprintf("%s= needs one text, or a list of %d as icon= has", name, icons)
-}
-
-// buttonPicturePath reports a word of icon= that names a file, not an item.
-func buttonPicturePath(word string) bool {
-	return strings.HasPrefix(word, mod.AssetsFolder+"/") || strings.HasSuffix(strings.ToLower(word), ".png")
 }
 
 func buttonPictureFault(word string, size image.Point, held bool) string {
@@ -224,7 +218,7 @@ func (ctx *pageContext) faceIcon(t *starlark.Thread, f *modui.Face, icon starlar
 		f.Icon = img
 	case starlark.String:
 		word := string(v)
-		if !buttonPicturePath(word) {
+		if !mod.PictureWord(word) {
 			f.Item = true
 			source, _ := t.Local("items").(modui.Units)
 			if source == nil || source.Catalogue() == nil {

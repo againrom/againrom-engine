@@ -25,7 +25,7 @@ func SmallButtonTile(art *CommandPanelArt) *image.RGBA {
 	b := art.Disabled.Bounds()
 	cell := commandCellRects(b)[0]
 	cell.Max = cell.Min.Add(image.Pt(modui.ButtonSide, modui.ButtonSide))
-	if !cell.In(b) {
+	if cell.Intersect(b) != cell {
 		return nil
 	}
 	tile := image.NewRGBA(image.Rect(0, 0, modui.ButtonSide, modui.ButtonSide))

@@ -12,6 +12,7 @@ import (
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
@@ -819,9 +820,9 @@ func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) s
 
 // errors names the mistakes of a mod's scripts: faults stop the check, notes
 // are its warnings.
-func (d *drawChecks) errors(mod string, pages []registration, fields []rules.LiveField, items *[]pageItem) (faults, notes []string) {
+func (d *drawChecks) errors(modID string, pages []registration, fields []rules.LiveField, items *[]pageItem) (faults, notes []string) {
 	for _, word := range d.words {
-		source := fmt.Sprintf("%s/%s", mod, word.pos)
+		source := fmt.Sprintf("%s/%s", modID, word.pos)
 		if word.written != "" {
 			source += ": " + word.written
 		}
@@ -829,7 +830,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		switch word.name {
 		case "icon":
 			switch size, held := d.buttons[word.id]; {
-			case !buttonPicturePath(word.id):
+			case !mod.PictureWord(word.id):
 				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 			case len(pages) > 0:
 				if fault := buttonPictureFault(word.id, size, held); fault != "" {
@@ -857,7 +858,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		}
 	}
 	note := func(to *[]string, pos syntax.Position, text string) {
-		if line := fmt.Sprintf("%s/%s: %s", mod, pos, text); !slices.Contains(*to, line) {
+		if line := fmt.Sprintf("%s/%s: %s", modID, pos, text); !slices.Contains(*to, line) {
 			*to = append(*to, line)
 		}
 	}
@@ -988,7 +989,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 				continue
 			}
 			if fault := c.write.check(target.name, fields, seen[key] == 1<<inTownPress); fault != "" {
-				faults = append(faults, fmt.Sprintf("%s/%s: %s: %s", mod, c.pos, target.name, fault))
+				faults = append(faults, fmt.Sprintf("%s/%s: %s: %s", modID, c.pos, target.name, fault))
 			}
 		}
 	}
