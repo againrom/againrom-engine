@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // guestSword is the entity of the guest-chain sellsword in f's open mission.
@@ -33,7 +34,7 @@ func guestSword(t *testing.T, f *FrontEnd) sim.EntityID {
 // the sword, both mods in one load. The second link opens with her holding the
 // glaive at its range; a SAVE inside it marks the glaive with its true row;
 // a cold LOAD under both mods gives her the glaive back, and a LOAD under the
-// chain alone refuses, naming the glaive's mod.
+// chain alone opens the link with her hand empty and lists the glaive as kept.
 func TestReleaseGuestPartyMemberWieldsAnAddedWeaponRow(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	dir := assembledMods(t, chainModID, chainModID, warGlaiveMod)
@@ -99,8 +100,30 @@ func TestReleaseGuestPartyMemberWieldsAnAddedWeaponRow(t *testing.T) {
 	if err := os.WriteFile(missions, src, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := chainFront(t, dir, chainModID).RestoreOriginal(saved); err == nil || !strings.Contains(err.Error(), warGlaiveMod) {
-		t.Fatalf("a LOAD without the glaive's mod: %v", err)
+	off := chainFront(t, dir, chainModID)
+	open, town, err = off.RestoreOriginal(saved)
+	rows := modLoadRows(t, err)
+	if town || open == nil {
+		t.Fatalf("a LOAD without the glaive's mod opens no mission: town %v", town)
+	}
+	if err := off.App("guest without the glaive").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	bare := guestSword(t, off)
+	had, _ := f.live.world.EquippedItems(sword)
+	worn, _ := off.live.world.EquippedItems(bare)
+	if worn[0].Code != 0 {
+		t.Fatalf("without the glaive's mod the sellsword holds %#x", worn[0].Code)
+	}
+	for i := 1; i < len(worn); i++ {
+		if worn[i].Code != had[i].Code {
+			t.Fatalf("without the glaive's mod the sellsword wears %#x in slot %d, before %#x", worn[i].Code, i+1, had[i].Code)
+		}
+	}
+	kept := ui.ModMismatchRow{Kind: ui.ModMismatchItemWorn, Fate: ui.ModFateKept, Mod: warGlaiveMod, What: "war_glaive",
+		Who: asciiLabel([]byte(off.live.missionPartyMember(bare).Name), off.textSelector())}
+	if !slices.Contains(rows, kept) {
+		t.Fatalf("a LOAD without the glaive's mod lists %+v, want %+v", rows, kept)
 	}
 }
 

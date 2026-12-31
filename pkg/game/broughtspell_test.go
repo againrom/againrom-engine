@@ -260,6 +260,27 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		t.Fatal("the next SAVE's LOAD", town, err)
 	}
 
+	// With the mod off the save keeps them, and they come back with it.
+	for i := range want {
+		want[i].Fate = ui.ModFateKept
+	}
+	without := marked(false, mod.Set{})
+	_, town, err = without.RestoreOriginal(raw)
+	if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || without.Carried[0].KnownSpells != own || teaching(without) != 0 {
+		t.Fatalf("without the mod: town %t rows %+v, want %+v", town, rows, want)
+	}
+	for i := range want {
+		want[i].Fate = ui.ModFateReturned
+	}
+	with := marked(true, set)
+	_, town, err = with.RestoreOriginal(modTownSave(t, without))
+	if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || with.Carried[0].KnownSpells != own|1<<29|1<<31 ||
+		with.Carried[0].AutoSpells.Only() != 31 || teaching(with) != 2 {
+		t.Fatalf("with the mod again: town %t rows %+v, want %+v, spells %#x, %d things", town, rows, want, with.Carried[0].KnownSpells, teaching(with))
+	}
+	for i := range want {
+		want[i].Fate = ui.ModFateLost
+	}
 	keep := sim.PlainItem(uint16(data.QuestDocumentCode))
 	older := mapload.PartyMember{Name: "Earlier", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells, AutoSpells: sim.AutoSpellsOf(31), Carry: &mapload.Carry{}}
 	stacks := []sim.ItemStack{sim.StackItem(held[0], 1), sim.StackItem(keep, 2), sim.StackItem(held[1], 1)}

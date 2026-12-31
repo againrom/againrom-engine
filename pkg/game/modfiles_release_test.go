@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"image/color"
 	"os"
@@ -355,7 +354,7 @@ func TestReleaseModInstallFilesDrawPlayAndPrintTheModsFiles(t *testing.T) {
 
 // A town SAV made with a mod of pictures and a sound loads without it, and one
 // made with the same files and a script that sets a rule carries a mark naming
-// that mod and is refused without it.
+// that mod and loads without it too.
 func TestReleaseModInstallFilesSaveLoadsWithoutAStateFreeMod(t *testing.T) {
 	f, slot := modFilesInstall(t)
 	if f.Archives.Game() != base.GameROM1 {
@@ -380,9 +379,7 @@ func TestReleaseModInstallFilesSaveLoadsWithoutAStateFreeMod(t *testing.T) {
 			t.Errorf("%s: the mark names %v", c.id, ids)
 		}
 		_, err := townModReload(t, raw, "")
-		if c.marked != (err != nil) || c.marked && !errors.Is(err, ErrModMark) {
-			t.Errorf("%s: a LOAD without the mod: %v", c.id, err)
-		}
+		modsWentOff(t, err)
 	}
 }
 
@@ -521,9 +518,8 @@ func TestReleaseModInstallFilesTextModIsMarkedAndItsSaveNeedsTheMod(t *testing.T
 	if _, ids := withoutModMark(t, raw); len(ids) != 1 || ids[0] != id {
 		t.Fatalf("the SAV's mark names %v, want [%s]", ids, id)
 	}
-	if _, err := townModReload(t, raw, ""); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err := townModReload(t, raw, "")
+	modsWentOff(t, err)
 	with := modFilesFront(t, &res)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "town.sav"), raw, 0o644); err != nil {

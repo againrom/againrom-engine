@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -297,9 +296,8 @@ func TestReleaseModAbandonReturnsToTheTownAsEntered(t *testing.T) {
 	}
 	g := abandonReload(t, raw, false)
 	requireAbandonTown(t, "after the cold LOAD", g, entry)
-	if _, err := abandonReloadErr(t, raw, true); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err = abandonReloadErr(t, raw, true)
+	modsWentOff(t, err)
 
 	// Loss control: a completion of the same mission carries the purse out, so
 	// the equality above is the abandon's doing and not a town that never moves.

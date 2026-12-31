@@ -86,7 +86,6 @@ type originalSource struct {
 // install's mod context, its active rules and its campaign. A mission number
 // of zero is a between-mission save.
 func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rules, campaign Campaign, pointed func(int) bool, leaves *fileLeaves) (*originalSource, error) {
-	raw := saved
 	marked, err := applyModMark(saved, mods, skills)
 	if err != nil {
 		return nil, err
@@ -125,12 +124,15 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if err != nil {
 		return nil, err
 	}
+	if decoded.stands != 0 {
+		marked.locations = marked.locations.inTown(decoded.town, decoded.stands)
+	}
 	if decoded.town != nil {
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: marked.locations}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
 	}
 	if marked.changed {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)
-		marked.dropped = droppedMissionRows(gone)
+		marked.dropped = append(decoded.lost, droppedMissionRows(gone)...)
 		if s := decoded.session; decoded.mission != 0 && s != nil && !s.GuestWaiting && s.Guest != nil {
 			waiting := &currentSessionData{Guest: s.Guest.Previous, GuestWaiting: true}
 			marked.dropped = append(marked.dropped, adoptChangedGuests(waiting, mods)...)
@@ -139,7 +141,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 			marked.dropped = append(marked.dropped, adoptChangedGuests(s, mods)...)
 		}
 	}
-	identity, err := restoreMissionIdentity(raw, decoded.mission, decoded.session, mods)
+	identity, err := restoreMissionIdentity(decoded.mission, decoded.session, mods)
 	if err != nil {
 		return nil, err
 	}
@@ -562,6 +564,11 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		carried := mapload.CloneParty(restored)
 		mapload.NameParty(carried)
 		clearRestoredMissionPosition(carried)
+		if src.mods.changed {
+			for i := range carried {
+				townSpells{gone: goneSpells(in.table)}.forget(&carried[i])
+			}
+		}
 		candidate.carried = carried
 	}
 	var savedPurse *uint32
@@ -648,7 +655,9 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			g = &originalFog{}
 		}
 		g.after = func(ms *Mission) error {
-			ms.changedMods = src.mods.changed
+			if ms.changedMods = src.mods.changed; ms.changedMods {
+				ms.goneSpells = goneSpells(in.table)
+			}
 			l := originalLoad{ms: ms, src: src, in: in, registry: registry, r: &r}
 			for _, step := range originalLoadSteps() {
 				if err := step.run(l); err != nil {
@@ -669,6 +678,12 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 				if err := ms.World.ReleaseIdleSessions(); err != nil {
 					return err
 				}
+			}
+			if err := l.takeGoneSpells(); err != nil {
+				return err
+			}
+			if err := l.returnToMission(); err != nil {
+				return err
 			}
 			currentGroups, _, _ := ms.World.SavedGroups()
 			r.GroupsRestored, r.GroupIssues = len(currentGroups), ms.World.SavedGroupIssues()
@@ -747,7 +762,13 @@ func (l originalLoad) restoreWorldPositions() error {
 			}
 		} else if inRoster {
 			for _, v := range off {
-				l.src.mods.loss.add(lostLayer(member.Name, v.Mod, v.Key))
+				row, thing := v.lost(l.src.mods.loss.mods)
+				row.Who = member.Name
+				l.src.mods.loss.add(row)
+				if thing != nil {
+					thing.Member, thing.who = member.ID, member.Name
+					l.src.mods.loss.kept.Things = append(l.src.mods.loss.kept.Things, *thing)
+				}
 			}
 		}
 		if inRoster {

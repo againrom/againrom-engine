@@ -253,9 +253,19 @@ func TestReleaseModFormulaTablesReachTheCastTheBookAndTheSave(t *testing.T) {
 		t.Errorf("after the cold LOAD the Fire Arrow reach is %d (book %d), want %d", stated, booked, reach)
 	}
 
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(raw); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the save opens with no table. A book keeps the reach its
+	// record holds until the next derive, which gives the installed one.
+	off, _ := openWithoutMods(t, raw)
+	plain := off.live
+	if plain.world.Rules().HasSpellFormulas() {
+		t.Error("without the mod the tables stand")
+	}
+	caster, _ := plain.entity(casterID)
+	sim.RefreshBook(plain.world.Rules(), &caster, plain.world.Spells())
+	rule, _ := plain.world.Spell(fireArrowID)
+	stated, booked := sim.SpellCharacteristicsFor(testFirstGame, plain.world.Rules(), caster, rule).Range, caster.Book.Slots[fireArrowID-1].Range
+	if int32(stated) != r.arrow.MaxRange || int32(booked) != r.arrow.MaxRange {
+		t.Errorf("without the mod the Fire Arrow reach is %d (book %d), want %d", stated, booked, r.arrow.MaxRange)
 	}
 }
 

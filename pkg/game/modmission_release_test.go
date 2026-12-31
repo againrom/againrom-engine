@@ -498,7 +498,9 @@ func TestReleaseModMissionReadsTheMapFromTheMod(t *testing.T) {
 // condition of another mod unchanged: with a female hero, the counterpart the
 // town grants as companion 22 plays the mission; after her win she waits in
 // the town as she ended it until her tavern conversation opens, a town SAVE
-// and cold LOAD keep her waiting, and the talk joins her in that state.
+// and cold LOAD keep her waiting, and the talk joins her in that state. A LOAD
+// without the mods opens the town, names the guest who no longer waits, and the
+// town grants its own companion.
 func TestReleaseModMissionGuestWaitsForAHeldGrant(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	dir := guestMods(t, guestModID, modJoinID)
@@ -530,8 +532,16 @@ func TestReleaseModMissionGuestWaitsForAHeldGrant(t *testing.T) {
 	if got := modJoinSavedAddHero(t, raw); len(got) != 1 || got[0] != guestCompanion {
 		t.Fatalf("the town SAV holds AddHero %v, want the held grant", got)
 	}
-	if _, err := modItemReload(t, raw, true); err == nil {
-		t.Fatal("a town SAV with a waiting guest loaded without the mods")
+	off, err := modItemReload(t, raw, true)
+	gone := []ui.ModMismatchRow{{Kind: ui.ModMismatchGuest, Mod: guestModID, What: strconv.Itoa(guestMissionNo)}}
+	if rows := modLoadRows(t, err); !slices.Equal(rows, gone) {
+		t.Fatalf("a LOAD without the mods lists %+v, want %+v", rows, gone)
+	}
+	if off.Town.guest != nil || off.Town.Chapter() != f.Town.Chapter() {
+		t.Fatalf("a LOAD without the mods: chapter %d, guest %+v", off.Town.Chapter(), off.Town.guest)
+	}
+	if own, has := guestMember(off); !has || own.Name != row.Name || own.FigureDir != row.FigureDir || own.Carry != nil && own.Carry.SkillXP == gained {
+		t.Fatalf("a LOAD without the mods: roster %v, want the companion the town grants", modJoinRoster(off))
 	}
 	store := SaveStore{Dir: t.TempDir()}
 	if err := os.WriteFile(filepath.Join(store.Dir, "town.sav"), raw, 0o644); err != nil {

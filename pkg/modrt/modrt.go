@@ -216,6 +216,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		for _, w := range description.Warnings {
 			warnings = append(warnings, fmt.Sprintf("mod %q: %s", id, w))
 		}
+		state = state || !data.maps && description.HoldsDialogues()
 		var held []string
 		for _, f := range description.Files {
 			held = append(held, f.Path)

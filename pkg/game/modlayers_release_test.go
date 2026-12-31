@@ -119,9 +119,8 @@ func TestReleaseModLayersWearSaveAndLoad(t *testing.T) {
 	if worn, _ := currentTownMember(t, g, "hero"); worn != wornBefore {
 		t.Fatalf("the LOAD changed the slots: %v -> %v", wornBefore, worn)
 	}
-	if _, err := modItemReload(t, raw, true); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err = modItemReload(t, raw, true)
+	modsWentOff(t, err)
 
 	// Loss control: the same SAVE and LOAD with the layers taken off must fail
 	// the witness.
@@ -467,9 +466,8 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 	}
 	plain := releaseFront(t)
 	_, _, plainLoad := plain.SaveSeams(store, OriginalStore{}, nil)
-	if _, _, err := plainLoad(localOriginalSaveToken(name)); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a mission LOAD without the mod: %v", err)
-	}
+	_, _, err = plainLoad(localOriginalSaveToken(name))
+	modsWentOff(t, err)
 }
 
 // An enemy person, an enemy creature, a map's own person, a hired creature and

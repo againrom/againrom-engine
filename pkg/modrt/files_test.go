@@ -37,6 +37,7 @@ func TestInstallFilesAndTheStateFreeMods(t *testing.T) {
 			"main.star":       "def init(game, settings):\n    game.data.add(\"data/towns.toml\")\n",
 			"data/towns.toml": "[[town]]\nid = 1\nname = \"Home\"\n",
 		},
+		"talk": {"dialogs/guard.toml": "[[node]]\nid = 1\nspeaker = 7\nen = \"Hello\"\n"},
 	})
 	for _, c := range []struct{ base, sites string }{{"rom1-en", "East\n"}, {"rom1-ru", "Восток\n"}} {
 		res, err := Load(mods, c.base, nil, Options{})
@@ -48,7 +49,7 @@ func TestInstallFilesAndTheStateFreeMods(t *testing.T) {
 			free[m.ID] = m.StateFree
 		}
 		// pic-script serves a text on English installs only.
-		if free["pic"] || free["pic-script"] != (c.base == "rom1-ru") || !free["art"] || free["rule"] || free["data"] {
+		if free["pic"] || free["pic-script"] != (c.base == "rom1-ru") || !free["art"] || free["rule"] || free["data"] || free["talk"] {
 			t.Errorf("%s: state-free %v", c.base, free)
 		}
 		var got []string
@@ -71,7 +72,7 @@ func TestInstallFilesAndTheStateFreeMods(t *testing.T) {
 		if !res.Files.Order.After("pic-script", "pic") {
 			t.Errorf("%s: the order is lost: %v", c.base, res.Files.Order)
 		}
-		if marked, want := res.Set.Marked(), map[string]int{"rom1-en": 4, "rom1-ru": 3}[c.base]; len(marked.Mods) != want {
+		if marked, want := res.Set.Marked(), map[string]int{"rom1-en": 5, "rom1-ru": 4}[c.base]; len(marked.Mods) != want {
 			t.Errorf("%s: marked %+v", c.base, marked.Mods)
 		}
 	}

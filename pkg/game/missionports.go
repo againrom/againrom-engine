@@ -32,7 +32,9 @@ func (s installMission) constructCurrentBuildings(ms *Mission) error {
 func (s installMission) decodeMission(addr string, loose bool, size *missionNames) (*MapView, error) {
 	var mapBytes []byte
 	var err error
-	if loose {
+	if size != nil && size.bytes != nil {
+		mapBytes = size.bytes
+	} else if loose {
 		mapBytes, err = s.in.mapBytes(MapEntry{Source: addr, received: s.received})
 	} else {
 		mapBytes, err = s.in.Archives.Containers.ReadFile(addr)
@@ -40,7 +42,7 @@ func (s installMission) decodeMission(addr string, loose bool, size *missionName
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", addr, err)
 	}
-	if size != nil {
+	if size != nil && size.Width != 0 {
 		info, err := alm.OpenInfo(mapBytes, alm.FormatOf(mapBytes))
 		if err != nil {
 			return nil, err

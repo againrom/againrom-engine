@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -118,9 +117,8 @@ func tavernChapter(f *FrontEnd, main int) {
 	f.Town.takeAddHeroes(main)
 }
 
-// A save written with no mod loads without one, is refused with the mod
-// unless the player accepts unmarked saves, and with that keeps its live
-// offers: LOAD adds no mod row, to the offers, the roster or the talk cells
+// A save written with no mod loads without one and with the mod, and keeps its
+// live offers: LOAD adds no mod row, to the offers, the roster or the talk cells
 // of chapter 50, which the mod changes. The chapter entered after the LOAD
 // shows the mod's rows.
 func TestReleaseTavernModOldSave(t *testing.T) {
@@ -132,12 +130,9 @@ func TestReleaseTavernModOldSave(t *testing.T) {
 	if err := tavernReload(t, releaseFront(t), raw); err != nil {
 		t.Fatalf("LOAD without the mod: %v", err)
 	}
-	if err := tavernReload(t, tavernModFront(t, mods, false, "tavern-rows"), raw); !errors.Is(err, ErrModMark) {
-		t.Fatalf("LOAD of an unmarked save with the mod: %v, want a mod-mark refusal", err)
-	}
-	g := tavernModFront(t, mods, true, "tavern-rows")
+	g := tavernModFront(t, mods, false, "tavern-rows")
 	if err := tavernReload(t, g, raw); err != nil {
-		t.Fatalf("LOAD of an unmarked save accepting it: %v", err)
+		t.Fatalf("LOAD of an unmarked save with the mod: %v", err)
 	}
 	if got := g.Town.Offers(TownTavern); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the loaded tavern %+v, want the save's %+v", got, want)
@@ -276,14 +271,12 @@ func TestReleaseTavernModRowsSaveAndLoad(t *testing.T) {
 	if err := h.App("tavern quest").OpenMission(h.MissionOpenerWith(51, h.NextParty())); err != nil {
 		t.Fatalf("the accepted mod quest's mission does not open: %v", err)
 	}
-	if err := tavernReload(t, releaseFront(t), accepted); !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "tavern-rows") {
-		t.Fatalf("LOAD without the mod: %v, want a mod-mark refusal naming tavern-rows", err)
-	}
+	modsWentOff(t, tavernReload(t, releaseFront(t), accepted))
 }
 
 // East, the fixture town, with its own tavern rows: East's tavern shows
 // them and West's does not. A SAVE in East keeps them over a cold LOAD with
-// both mods; without the tavern mod the LOAD is refused naming it.
+// both mods and opens without the tavern mod.
 func TestReleaseTavernModTownRows(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	mods := tavernFixtureMods(t, "east-tavern")
@@ -316,9 +309,7 @@ func TestReleaseTavernModTownRows(t *testing.T) {
 	if m, ok := g.Town.Take(TownTavern, east[1].Index); !ok || m != 31 {
 		t.Fatalf("East's quest: took %d %v", m, ok)
 	}
-	if err := tavernReload(t, townModFront(t, mods, "east-town"), raw); !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "east-tavern") {
-		t.Fatalf("LOAD without east-tavern: %v, want a mod-mark refusal naming it", err)
-	}
+	modsWentOff(t, tavernReload(t, townModFront(t, mods, "east-town"), raw))
 }
 
 // shopRowModFront is the lawful install under the mod id of dir, its install

@@ -203,8 +203,8 @@ func TestRestoreGuestRefusesASaveTheActiveModsDoNotDeclare(t *testing.T) {
 		s    *currentSessionData
 		want string
 	}{
-		"other mod": {record(func(r *currentGuest) { r.Mod = "x" }), `mission "prologue" of mod "x", which no active mod declares`},
-		"number":    {record(func(r *currentGuest) { r.Number = 26 }), "as mission 26; the active mod declares mission 25"},
+		"other mod": {record(func(r *currentGuest) { r.Mod = "x" }), "load.mods.guest_gone prologue x"},
+		"number":    {record(func(r *currentGuest) { r.Number = 26 }), "load.mods.guest_moved prologue m"},
 		"both":      {record(func(r *currentGuest) { r.Member = &start }), "whom no earlier link lands"},
 		"neither":   {record(func(r *currentGuest) { r.Stash = nil }), "invalid current guest record"},
 		"no start":  {record(func(r *currentGuest) { r.Start = nil }), "invalid current guest record"},

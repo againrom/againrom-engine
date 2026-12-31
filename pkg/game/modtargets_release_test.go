@@ -197,9 +197,13 @@ func TestReleaseModHealHostileAndSelfCastReachTheCastAndSurviveSaveAndLoad(t *te
 		healed = hpOf(g.live, enemy)-before >= minHeal
 	}
 
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(saved); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the save opens and the installed rows stand.
+	off, _ := openWithoutMods(t, saved)
+	plain := off.live
+	heal, _ := plain.world.Spell(healSpellID)
+	arrow, _ := plain.world.Spell(fireArrowID)
+	if heal.HealHostile || arrow.SelfCast || plain.world.BookSpellRefusal(casterID, casterID, fireArrowID) == "" {
+		t.Errorf("without the mod the filters stand: heal %+v, fire arrow %+v", heal, arrow)
 	}
 }
 
@@ -316,9 +320,15 @@ func TestReleaseModAreaHitsKeepsABlastToHostileUnitsAcrossSaveAndLoad(t *testing
 			hpOf(late, casterID), restored[0], hpOf(late, allyID), restored[1])
 	}
 
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(inFlight); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the save opens with the blast in flight, under the
+	// installed row.
+	off, _ := openWithoutMods(t, inFlight)
+	plain := off.live
+	if rule, _ := plain.world.Spell(fireBallSpell); rule.AreaHits != sim.AreaHitsAll || rule.Radius != 1 {
+		t.Errorf("without the mod Fire_Ball is %+v, want all targets at radius 1", rule)
+	}
+	for range 100 {
+		plain.tick()
 	}
 }
 

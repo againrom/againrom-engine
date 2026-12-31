@@ -145,7 +145,13 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 	s.Mission = f.liveMission
 	s.World = b
 	if !f.ModSet().Marked().Empty() && f.live.mission != nil && f.live.mission.state != nil {
-		s.modNames = f.namesOfMission(f.live.mission.state)
+		if s.modNames = f.namesOfMission(f.live.mission.state); s.modNames != nil {
+			owner := f.missionIdentity(f.liveMission).mapOwner()
+			if of := f.live.mission.state.mapOf; of != nil {
+				owner = *of
+			}
+			s.modNames.Map = &owner
+		}
 	}
 	ghost := f.live.world.Ghost()
 	s.ghost = &ghost

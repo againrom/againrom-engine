@@ -39,7 +39,7 @@ func applyOriginalActorSpellbooks(ms *Mission, source []sav.ActorSpellbook, r *O
 	for _, saved := range source {
 		if saved.Corpse {
 			if id, held := corpses[saved.Identity]; held {
-				batch = append(batch, counts.book(id, saved))
+				batch = append(batch, counts.book(id, saved, ms.goneSpells))
 				counts.Corpses++
 			}
 			continue
@@ -83,7 +83,7 @@ func applyOriginalActorSpellbooks(ms *Mission, source []sav.ActorSpellbook, r *O
 			}
 			target = targets[0]
 		}
-		batch = append(batch, counts.book(target.ID, saved))
+		batch = append(batch, counts.book(target.ID, saved, ms.goneSpells))
 	}
 	if err := ms.World.ImportOriginalActorSpellbooks(batch); err != nil {
 		return err
@@ -104,8 +104,8 @@ func loadedCorpses(w *sim.World) savedActorNames {
 }
 
 // book is the imported value of one saved book for entity id, counted.
-func (c *originalBookCounts) book(id sim.EntityID, saved sav.ActorSpellbook) sim.OriginalActorSpellbook {
-	imported := sim.OriginalActorSpellbook{ID: id,
+func (c *originalBookCounts) book(id sim.EntityID, saved sav.ActorSpellbook, gone uint32) sim.OriginalActorSpellbook {
+	imported := sim.OriginalActorSpellbook{ID: id, Gone: gone,
 		KnownSpells: saved.KnownSpells(), Book: importedSpellbook(saved.HasSpellbook, saved.Spells)}
 	imported.CreatureSpells, imported.HasCreatureSpells = importedCreatureSpells(saved)
 	c.Restored++

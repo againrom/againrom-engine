@@ -1162,10 +1162,10 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	}
 	m, ok := mods.Missions.Find(r.Mod, r.Key)
 	if !ok {
-		return nil, modMarkRefusal("this save plays mission %q of mod %q, which no active mod declares; start with that mod to load it", r.Key, r.Mod)
+		return nil, missionLoadError{word: "load.mods.guest_gone", name: r.Key, mod: r.Mod}
 	}
 	if m.Number != r.Number {
-		return nil, modMarkRefusal("this save plays mission %q of mod %q as mission %d; the active mod declares mission %d", r.Key, r.Mod, r.Number, m.Number)
+		return nil, missionLoadError{word: "load.mods.guest_moved", name: r.Key, mod: r.Mod}
 	}
 	g := &guestMission{mission: m, chain: mods.Missions.Chain(m), direct: r.Direct && !m.Campaign()}
 	if r.Previous != nil {

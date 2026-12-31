@@ -3,7 +3,8 @@ package game
 import (
 	"bytes"
 	"os"
-	"strings"
+	"slices"
+	"strconv"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -12,6 +13,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // modSkillCapFront is a front end on the lawful install running under a mod set
@@ -199,10 +201,18 @@ func TestReleaseModSkillCapRaisesAHeroPastTheOriginalCapAndTheSaveCarriesIt(t *t
 		t.Fatalf("the second save carries level %d, the first carried %d", again, trueLevel)
 	}
 
-	// A LOAD without the mod refuses and names it.
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(raw); err == nil || !strings.Contains(err.Error(), "skill-cap") {
-		t.Fatalf("a load without the mod: %v", err)
+	// Without the mod the save opens, the skill falls to the installed cap and
+	// the notice names it.
+	off, rows := openWithoutMods(t, raw)
+	installed := (sim.Rules{}).SkillCap()
+	if got := skillCapHero(t, off).Skill[school]; got != installed {
+		t.Errorf("without the mod the skill is %d, want %d", got, installed)
+	}
+	if !slices.ContainsFunc(rows, func(r ui.ModMismatchRow) bool {
+		return r.Kind == ui.ModMismatchSkill && r.What == modSkillWords[1][school] &&
+			r.Saved == strconv.Itoa(int(trueLevel)) && r.Current == strconv.Itoa(int(installed))
+	}) {
+		t.Errorf("the notice names no fall of %s from %d to %d: %+v", modSkillWords[1][school], trueLevel, installed, rows)
 	}
 	changed := modSkillCapFront(t, 140)
 	reopen, city, err := changed.RestoreOriginal(raw)

@@ -97,6 +97,13 @@ func (id missionIdentity) mapMission() *mod.Mission {
 	return id.replaced
 }
 
+func (id missionIdentity) mapOwner() string {
+	if m := id.mapMission(); m != nil {
+		return m.Mod
+	}
+	return ""
+}
+
 // entry is the party and purse the guest's mission opens with.
 func (id missionIdentity) entry() ([]mapload.PartyMember, uint32, bool) {
 	if !id.guest {
@@ -108,9 +115,8 @@ func (id missionIdentity) entry() ([]mapload.PartyMember, uint32, bool) {
 // restoreMissionIdentity is the identity a save of mission n states: the
 // guest record its session carries, checked against the missions the active
 // mods declare. A save inside a mod's own mission loads only with its guest
-// record; a save inside a mission whose map a mod replaces loads only with a
-// mod mark.
-func restoreMissionIdentity(saved []byte, n int, s *currentSessionData, mods mapload.ModContext) (missionIdentity, error) {
+// record.
+func restoreMissionIdentity(n int, s *currentSessionData, mods mapload.ModContext) (missionIdentity, error) {
 	guest, err := restoreGuest(s, mods)
 	if err != nil {
 		return missionIdentity{}, err
@@ -122,31 +128,7 @@ func restoreMissionIdentity(saved []byte, n int, s *currentSessionData, mods map
 	if id.own != nil && guest == nil {
 		return missionIdentity{}, fmt.Errorf("this save is mission %d of mod %q and carries no guest record; it cannot be loaded", n, id.own.Mod)
 	}
-	if err := id.refuseUnmarked(saved); err != nil {
-		return missionIdentity{}, err
-	}
 	return id, nil
-}
-
-// refuseUnmarkedReplaced refuses a save inside mission n, written without a
-// mod mark, while an active mod replaces that mission's map: its world was
-// built from another map. A marked save passed the mod mark, so the mod that
-// replaces the map now replaced it when the save was written.
-func refuseUnmarkedReplaced(saved []byte, n int, mods mapload.ModContext) error {
-	return newMissionIdentity(n, nil, mods.Missions).refuseUnmarked(saved)
-}
-
-func (id missionIdentity) refuseUnmarked(saved []byte) error {
-	if id.replaced == nil || carriesModMark(saved) {
-		return nil
-	}
-	return modMarkRefusal("this save plays mission %d without a mod mark, and mod %q replaces that mission's map; start without that mod to load it", id.played, id.replaced.Mod)
-}
-
-// carriesModMark reports that saved holds a readable mod mark.
-func carriesModMark(saved []byte) bool {
-	_, ok, err := savedModMark(saved)
-	return ok && err == nil
 }
 
 // savedModMark reads the mod mark of a save file of either game, from the

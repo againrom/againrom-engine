@@ -1721,8 +1721,8 @@ type ModContext struct {
 	UnitNames, BuildingNames map[int]ModClassName
 	// Set is the resolved mod set; empty when no mod is active.
 	Set mod.Set
-	// AcceptUnmarked lets a save without a mod mark start under the active
-	// mods; without it such a save is refused.
+	// AcceptUnmarked is the player's old word for saves without a mod mark.
+	// They all load, so nothing reads it.
 	AcceptUnmarked bool
 	// Items are the items the mods added to the item tables.
 	Items         []ModItem

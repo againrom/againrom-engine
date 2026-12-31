@@ -12,8 +12,8 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/rules"
-	"againrom/pkg/savedclass"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -28,6 +28,10 @@ type missionNames struct {
 	Things    map[uint16]mapload.ModClassName `json:"things,omitempty"`
 	Aliases   map[uint16]data.ItemCode        `json:"aliases,omitempty"`
 	Fields    []savedField                    `json:"fields,omitempty"`
+	// Map is the mod whose map the mission plays, empty for the game's own;
+	// absent from an older save.
+	Map   *string `json:"map,omitempty"`
+	bytes []byte
 }
 
 // savedField names a live setting or memory slot.
@@ -220,19 +224,15 @@ func (src *originalSource) checkMissionMods(in originalInstall) error {
 	if problem != nil {
 		return problem
 	}
-	if gone := goneSpells(in.table); gone != 0 {
-		held := missionHeldSpells(doc, src.campaign.actions, gone, in.table)
-		for _, actor := range src.graph.Actors {
-			held |= 1<<actor.CommandAutoSpell | 1<<actor.PreparedSpellID()
-		}
-		for i := 1; i < sim.SpellIDLimit; i++ {
-			if held&gone&(1<<i) != 0 {
-				spell, _ := rules.GameSpellOf(mapload.SpellGameOf(in.table), i)
-				return fmt.Errorf(missionWords(in.selector).Text("load.mods.no_spell"), spell.Name)
-			}
+	spells := townSpells{game: mapload.SpellGameOf(in.table), gone: goneSpells(in.table)}
+	if spells.gone != 0 {
+		if n, err := src.takeSavedSpells(doc, spells); err != nil {
+			return err
+		} else if n != 0 {
+			return fmt.Errorf(missionWords(in.selector).Text("load.mods.no_spell"), spells.row(n, 0).What)
 		}
 	}
-	return l.loss.takeWaitingLoss(src, in.table, townSpells{})
+	return l.loss.takeWaitingLoss(src, in.table, spells)
 }
 
 func (in originalInstall) missingClass(building bool, id, row int) bool {
@@ -251,6 +251,41 @@ func (in originalInstall) missingClass(building bool, id, row int) bool {
 		}
 	}
 	return true
+}
+
+// savedMap is the names the save's map opens under, with its bytes where
+// another mod replaces that map now. A save that does not name the owner was
+// made on the game's own map, unless it was made under the mod whose map plays
+// now.
+func (src *originalSource) savedMap(in *InstallResources, selector int) (*missionNames, error) {
+	names, missions := src.mods.names, tableMissions(in.Table)
+	id := newMissionIdentity(src.campaign.mission, src.guest, missions)
+	now, owner := id.mapOwner(), ""
+	if of := src.mods.mapOf; of != nil {
+		owner = *of
+	} else if id.own != nil || src.mods.loss.mods.saw[now] {
+		owner = now
+	}
+	if owner == now {
+		return names, nil
+	}
+	out := missionNames{Map: &owner}
+	if names != nil {
+		out = *names
+		out.Map = &owner
+	}
+	if address, _ := MissionMap(id.played); owner == "" {
+		out.bytes, _ = in.Archives.Containers.ReadInstalled(address)
+	}
+	for _, m := range missions.Covered {
+		if m.Mod == owner && m.Number == id.played {
+			out.bytes = slices.Clone(m.MapBytes)
+		}
+	}
+	if len(out.bytes) == 0 {
+		return nil, fmt.Errorf(missionWords(selector).Text("load.mods.map"), cmp.Or(owner, now))
+	}
+	return &out, nil
 }
 
 func (l *missionLoss) numbered() { l.add(ui.ModMismatchRow{Kind: ui.ModMismatchNumber}) }
@@ -323,6 +358,9 @@ func (l *missionLoss) changedSettings(mark modMark, ctx mapload.ModContext) {
 		}
 	}
 	for _, m := range mark.Mods {
+		if l.mods.off(m.ID) {
+			continue
+		}
 		for _, v := range m.Settings {
 			if v.Kind != kinds[[2]string{m.ID, v.Key}] {
 				l.add(resetSetting(m.ID, v.Key))
@@ -349,6 +387,9 @@ func (l *missionLoss) settings(mark modMark, a *currentActionData, skills sim.Ru
 			return false
 		}
 		old := fields[*field]
+		if l.mods.off(old.Mod) {
+			return false
+		}
 		if old.State || old.Mission || command && old.Hero != hero {
 			l.add(resetSetting(old.Mod, old.Key))
 			return false
@@ -375,14 +416,30 @@ func (l *missionLoss) settings(mark modMark, a *currentActionData, skills sim.Ru
 		l.add(resetSetting(old.Mod, old.Key))
 		return false
 	}
+	l.fields = mark.Mission != nil
 	kept := a.LiveSettings[:0]
 	for _, v := range a.LiveSettings {
+		if l.fields && v.Field >= 0 && int(v.Field) < len(mark.Mission.Fields) {
+			if f := mark.Mission.Fields[v.Field]; l.mods.off(f.Mod) && (len(f.Choices) == 0 || v.Value >= 0 && int(v.Value) < len(f.Choices)) {
+				s := savedLive{currentState: currentState{Mod: f.Mod,
+					SettingRecord: liveRecord(rules.LiveField{Key: f.Key, Boolean: f.Kind == mod.KindBool.String(), Choices: f.Choices}, v.Value)}}
+				if f.Hero {
+					s.Actor = &v.Actor
+				}
+				l.live = append(l.live, s)
+				continue
+			}
+		}
 		if bind(&v.Field, &v.Value, false, false) {
 			kept = append(kept, v)
 		}
 	}
 	a.LiveSettings = kept
 	a.State = slices.DeleteFunc(a.State, func(v currentState) bool {
+		if l.mods.off(v.Mod) {
+			l.live = append(l.live, savedLive{currentState: v, state: true})
+			return true
+		}
 		field, _, ok := recordField(skills, v.Mod, v.SettingRecord, true, v.Actor != nil, v.Mission)
 		if field < 0 {
 			l.add(resetSetting(v.Mod, v.Key))
@@ -401,129 +458,6 @@ func (l *missionLoss) settings(mark modMark, a *currentActionData, skills sim.Ru
 		q.Commands = out
 	}
 	return err
-}
-
-func missionHeldSpells(doc *sav.DocumentData, a *currentActionData, gone uint32, t *mapload.Table) (mask uint32) {
-	add := func(id uint32) { mask |= uint32(1) << id }
-	auto := func(list sim.AutoSpells) {
-		for _, id := range list.IDs() {
-			add(uint32(id))
-		}
-	}
-	spells := townSpells{game: mapload.SpellGameOf(t), gone: gone}
-	for i := range doc.Objects {
-		o := &doc.Objects[i]
-		switch o.Class {
-		case "Spell":
-			id, _ := savedStructureValue(o, "S08")
-			add(id)
-		case savedclass.SpellEffectName, savedclass.PointEffectName, savedclass.AreaEffectName, savedclass.SpellTransportName:
-			id, _ := savedStructureValue(o, "T0C")
-			add(id)
-		case savedclass.EffectName:
-			id, _ := savedStructureValue(o, "E0C")
-			add(id)
-		case "Item":
-			if v, err := savedItemRecord(doc, archiveIndex(i+1)); err == nil {
-				add(uint32(spells.itemSpell(v.Value.Instance())))
-			}
-		}
-	}
-	if a == nil {
-		return
-	}
-	for _, v := range a.Values {
-		mask |= v.ExtraSpells
-	}
-	for _, e := range a.DepartedBodies {
-		mask |= e.KnownSpells
-		auto(e.AutoSpells)
-		add(uint32(e.WeaponSpell))
-	}
-	for _, list := range [][]sim.ActorContinuation{a.Actions.Actors, a.Held} {
-		for _, v := range list {
-			auto(v.AutoSpells)
-			add(uint32(v.PendingOrder.Spell))
-			if c := v.Current; c != nil {
-				add(uint32(c.AdmittedBookSpell))
-				add(uint32(c.WeaponSpell))
-				add(uint32(c.HeldCastSpell))
-				add(uint32(c.SpellFXSpell))
-			}
-		}
-	}
-	for _, v := range a.Actions.Books {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.Actions.Scripts {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.Actions.Scrolls {
-		add(uint32(spells.itemSpell(v.Item)))
-	}
-	for _, v := range a.Actions.EffectCasters {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.BuildingCasters {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.Runs {
-		add(uint32(v.Spell))
-	}
-	for _, list := range [][]currentPartyMember{a.Party, a.Roster} {
-		for _, v := range list {
-			if v.Member != nil {
-				mask |= v.Member.KnownSpells
-				auto(v.Member.AutoSpells)
-			}
-			if v.Policy != nil {
-				auto(v.Policy.AutoSpells)
-			}
-			if v.Template != nil {
-				if v.Template.Policy != nil {
-					mask |= v.Template.Policy.ExtraSpells
-				}
-				mask |= missionHeldSpells(&sav.DocumentData{Objects: v.Template.Records.Objects}, nil, gone, t)
-			}
-		}
-	}
-	if p := a.Policy; p != nil {
-		if p.Ghost != nil {
-			add(uint32(p.Ghost.WeaponSpell))
-		}
-		if p.ROM2 != nil {
-			for _, c := range p.ROM2.Commands {
-				auto, _ := sav.CommandCurrent(c.Bytes)
-				add(uint32(auto))
-				add(uint32(sav.UnitCommand{Command: c.Bytes}.PreparedSpellID()))
-				for _, ref := range c.Refs {
-					add(uint32(ref.Spell))
-				}
-			}
-		}
-	}
-	if a.Session != nil {
-		if a.Session.View != nil {
-			add(a.Session.View.PressedSpell)
-		}
-		for _, v := range a.Session.QuickSpells {
-			add(v.ID)
-		}
-	}
-	if a.Pending != nil {
-		for _, v := range a.Pending.Commands {
-			c := v.Command
-			switch c.Kind {
-			case sim.KindCast:
-				add(uint32(c.Y))
-			case sim.KindCastAt:
-				add(uint32(c.Spell))
-			case sim.KindAutocast:
-				add(uint32(c.X))
-			}
-		}
-	}
-	return
 }
 
 func (r *recordCodes) material(own uint16) {
@@ -769,11 +703,18 @@ func (r *recordCodes) mission(doc *sav.DocumentData, a *currentActionData, mark 
 	return nil
 }
 
-type missionLoadError struct{ word, name string }
+// missionLoadError is a refusal still to be put in the player's words; mod is
+// empty where the word names none.
+type missionLoadError struct{ word, name, mod string }
 
-func (e missionLoadError) Error() string { return e.word + " " + e.name }
+func (e missionLoadError) Error() string {
+	return strings.TrimSpace(e.word + " " + e.name + " " + e.mod)
+}
 
 func (e missionLoadError) localized(selector int) error {
+	if e.mod != "" {
+		return fmt.Errorf(missionWords(selector).Text(e.word), e.name, e.mod)
+	}
 	return fmt.Errorf(missionWords(selector).Text(e.word), e.name)
 }
 
@@ -783,12 +724,56 @@ type missionLoss struct {
 	places  map[archiveIndex][]sim.LoadedPlace
 	gone    []modMarkItem
 	holders []holderLoss
+	// things are the stacks of gone by their document objects, live the
+	// settings and memory of mods that are off, as the mission held them.
+	things map[int]sim.ItemStack
+	live   []savedLive
+	// fields is a save that names its live fields; ids are its actors by
+	// their saved numbers.
+	fields bool
+	ids    map[sim.EntityID]sim.EntityID
+	// books are the spells of the books and scrolls among gone, by object.
+	books  map[int]uint16
+	spells townSpells
 }
 
-// holderLoss ties a loss to its actor.
+type savedLive struct {
+	currentState
+	state bool
+}
+
+// holderLoss is what unit id, or the cell ground, lost or got back. Unit 0 is
+// a unit, so ground alone tells what lay on the ground. place is a worn slot, a
+// pack's element past packPlace, or one of the two that follow the things.
 type holderLoss struct {
-	id  sim.EntityID
-	row ui.ModMismatchRow
+	id     sim.EntityID
+	ground *[2]int32
+	place  int
+	row    ui.ModMismatchRow
+	thing  *keptThing
+	spell  *keptSpell
+}
+
+const (
+	packPlace  = 1 << 16
+	spellPlace = 1 << 30
+	backPlace  = spellPlace + 1
+)
+
+// byHolder orders the losses as the window lists them and the save keeps them:
+// the party in its order, other units, then the ground, each from the first of
+// its things. They were taken from the last.
+func (l *missionLoss) byHolder(party []sim.EntityID) {
+	key := func(v holderLoss) []int {
+		if v.ground != nil {
+			return []int{len(party) + 1, int(v.ground[1]), int(v.ground[0]), v.place}
+		}
+		if i := slices.Index(party, v.id); i >= 0 {
+			return []int{i, 0, 0, v.place}
+		}
+		return []int{len(party), int(v.id), 0, v.place}
+	}
+	slices.SortStableFunc(l.holders, func(a, b holderLoss) int { return slices.Compare(key(a), key(b)) })
 }
 
 func (l *missionLoss) remember(ref archiveIndex, p sim.LoadedPlace) {
@@ -805,6 +790,8 @@ func (l originalLoad) currentActions() error {
 		for _, v := range loss.gone {
 			loss.places[archiveIndex(v.Object+1)] = nil
 		}
+	}
+	if len(loss.gone)+len(loss.live) != 0 || !l.src.mods.kept.empty() {
 		l.ms.modLoss = loss
 	}
 	if err := restoreOriginalActions(l.ms, l.in.table); err != nil {
@@ -850,6 +837,7 @@ func (l *missionLoss) locations(w *sim.World, objects map[sim.SavedObjectID]arch
 }
 
 func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.EntityID]sim.EntityID) error {
+	l.ids = ids
 	type removal struct {
 		p sim.LoadedPlace
 		m modMarkItem
@@ -858,6 +846,10 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 	for _, m := range l.gone {
 		places := l.places[archiveIndex(m.Object+1)]
 		if len(places) == 0 {
+			if l.books[m.Object] != 0 {
+				// No holder has it: it stays an object of the save.
+				continue
+			}
 			return missionLoadError{word: "load.mods.unbound", name: m.Mod + "." + m.Key}
 		}
 		for _, p := range places {
@@ -867,23 +859,49 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 	slices.SortStableFunc(list, func(a, b removal) int { return cmp.Compare(b.p.Index, a.p.Index) })
 	for _, v := range list {
 		p, m := v.p, v.m
-		if !w.RemoveLoadedItem(p) {
-			return missionLoadError{word: "load.mods.detach", name: m.Mod + "." + m.Key}
+		held := holderLoss{id: p.Owner.Entity, place: packPlace + int(p.Index)}
+		if p.Owner.Kind == sim.SavedOwnerSack {
+			held.ground = &[2]int32{p.X, p.Y}
+		} else if p.Owner.Slot != 0 {
+			held.place = int(p.Owner.Slot)
 		}
-		row := ui.ModMismatchRow{Kind: ui.ModMismatchItemPack, Mod: m.Mod, What: m.Key}
+		if !w.RemoveLoadedItem(p) {
+			return missionLoadError{word: "load.mods.detach", name: strings.Trim(m.Mod+"."+m.label(), ".")}
+		}
+		row := ui.ModMismatchRow{Kind: ui.ModMismatchItemPack, Mod: m.Mod, What: m.label()}
+		var thing *keptThing
+		if l.mods.off(m.Mod) {
+			row.Fate = ui.ModFateKept
+			st := l.things[m.Object]
+			t := newKeptThing(keptHolder{}, m, st.ItemInstance, st.Count, int(p.Owner.Slot), "")
+			thing = &t
+		}
+		book := l.books[m.Object]
+		if book != 0 {
+			row = l.spells.row(int(book), l.spellFate())
+			if st := l.things[m.Object]; row.Fate == ui.ModFateKept {
+				thing = l.spells.book(l.mods, st, book)
+				thing.Slot = int(p.Owner.Slot)
+			}
+		}
+		if thing != nil && held.ground != nil {
+			thing.Slot, thing.Ground = 0, held.ground
+		}
 		switch {
-		case p.Owner.Kind == sim.SavedOwnerSack:
+		case book != 0 && (held.ground != nil || p.Owner.Slot != 0):
+		case held.ground != nil:
 			row.Kind = ui.ModMismatchGround
 		case p.Owner.Slot != 0:
 			row.Kind = ui.ModMismatchItemWorn
 		case !p.Body:
 			for i, h := range a.HandSets {
-				if ids[h.Actor] == p.Owner.Entity && h.Pack > int32(p.Index) {
+				if id, ok := ids[h.Actor]; ok && id == p.Owner.Entity && h.Pack > int32(p.Index) {
 					a.HandSets[i].Pack--
 				}
 			}
 		}
-		l.holders = append(l.holders, holderLoss{p.Owner.Entity, row})
+		held.row, held.thing = row, thing
+		l.holders = append(l.holders, held)
 	}
 	l.gone = nil
 	return nil
@@ -893,11 +911,11 @@ func (l originalLoad) packLayers(id sim.EntityID, body bool, off []modMarkPositi
 	for _, v := range off {
 		pos := v.Position
 		next, keep := v.now(items)
-		row := lostLayer("", v.Mod, v.Key)
+		row, thing := v.lost(l.src.mods.loss.mods)
 		if !keep {
 			row.Kind = ui.ModMismatchItemWorn
 		}
-		l.src.mods.loss.holders = append(l.src.mods.loss.holders, holderLoss{id, row})
+		l.src.mods.loss.holders = append(l.src.mods.loss.holders, holderLoss{id: id, place: pos.Slot, row: row, thing: thing})
 		if keep {
 			pos.Item = pos.Item.WithInnMarked(v.Marked)
 			recodeItem(&pos.Item, next.ItemCode())
@@ -936,20 +954,25 @@ func (mw *mapWorld) holderName(id sim.EntityID, selector int) string {
 
 func (src *originalSource) missionRows(mw *mapWorld, selector int) []ui.ModMismatchRow {
 	packed := missionPackedRows(mw, selector)
-	if !src.mods.changed {
-		return packed
-	}
 	l := &src.mods.loss
+	ms := mw.mission.state
+	l.byHolder(mw.mission.ids)
+	if src.mods.changed {
+		l.keep(mw, src.campaign.town, src.campaign.mission)
+	}
 	for _, r := range src.mods.records {
 		l.add(r)
 	}
 	for _, r := range src.mods.dropped {
 		l.add(r)
 	}
-	ms := mw.mission.state
 	for _, v := range l.holders {
 		row := v.row
-		if row.Kind != ui.ModMismatchGround {
+		switch {
+		case row.Kind == ui.ModMismatchGround:
+		case v.ground != nil:
+			row.Who = missionWords(selector).Text("load.mods.on_ground")
+		default:
 			row.Who = mw.holderName(v.id, selector)
 		}
 		l.add(row)
@@ -973,7 +996,50 @@ func (src *originalSource) missionRows(mw *mapWorld, selector int) []ui.ModMisma
 			}
 		}
 	}
-	return append(l.rows, packed...)
+	last := missionWords(selector).Text("load.mods.on_ground")
+	names := make([]string, len(mw.mission.party))
+	for i, id := range mw.mission.ids[:min(len(names), len(mw.mission.ids))] {
+		names[i] = mw.holderName(id, selector)
+	}
+	return append(rowsByHolder(l.rows, func(row ui.ModMismatchRow) int {
+		if row.Kind == ui.ModMismatchGround || row.Who == last {
+			return len(names) + 1
+		}
+		i := slices.Index(names, row.Who)
+		if i < 0 {
+			i = slices.IndexFunc(mw.mission.party, func(p mapload.PartyMember) bool { return row.Who != "" && p.Name == row.Who })
+		}
+		if i < 0 {
+			return len(names)
+		}
+		return i
+	}), packed...)
+}
+
+// rowsByHolder puts the rows of one holder together, in the order of rank and
+// then as they came. Rows that name no holder stay where they are.
+func rowsByHolder(rows []ui.ModMismatchRow, rank func(ui.ModMismatchRow) int) []ui.ModMismatchRow {
+	var at []int
+	var held []ui.ModMismatchRow
+	for i, row := range rows {
+		if namesHolder(row.Kind) || row.Kind == ui.ModMismatchGround {
+			at, held = append(at, i), append(held, row)
+		}
+	}
+	slices.SortStableFunc(held, func(a, b ui.ModMismatchRow) int { return cmp.Compare(rank(a), rank(b)) })
+	out := slices.Clone(rows)
+	for k, i := range at {
+		out[i] = held[k]
+	}
+	return out
+}
+
+func namesHolder(k ui.ModMismatchKind) bool {
+	switch k {
+	case ui.ModMismatchItemPack, ui.ModMismatchItemWorn, ui.ModMismatchLayer, ui.ModMismatchSkill, ui.ModMismatchSpell:
+		return true
+	}
+	return false
 }
 
 // changedMap discards placements whose unit ID changed class.

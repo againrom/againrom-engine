@@ -94,6 +94,7 @@ type Town struct {
 	// reports is the campaign's reports of won mod missions
 	// (modReportStore); nil at a new campaign.
 	reports modReportStore
+	kept    *keptPart
 	// dead are the registry keys of the characters dead in the registry
 	// (carryRegistryDead), sorted; nil at a new campaign.
 	dead []string

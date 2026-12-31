@@ -98,8 +98,38 @@ const (
 	ModMismatchTrigger
 	ModMismatchReset
 	ModMismatchGround
+	// ModMismatchState: the values, documents and reports of mod Mod; its Fate
+	// is never lost.
+	ModMismatchState
+	// ModMismatchGlobal, ModMismatchRegister and ModMismatchReport: value,
+	// document folder or mission report What, which mod Mod no longer declares.
+	ModMismatchGlobal
+	ModMismatchRegister
+	ModMismatchReport
+	ModMismatchUnread
+	ModMismatchItemNumber
+	// ModMismatchTown: town What is no longer there. ModMismatchTownMoved: it
+	// was the party's, which stands in town Current now.
+	ModMismatchTown
+	ModMismatchTownMoved
+	// ModMismatchMain: main mission What is no longer there, and the campaign
+	// stands at mission Current.
+	ModMismatchMain
 	// ModMismatchPart: What, one of the Lost names, could not be read.
 	ModMismatchPart
+)
+
+// ModFate is what became of a row's thing under changed mods.
+type ModFate int
+
+const (
+	ModFateLost ModFate = iota
+	// ModFateKept: the save holds it until its mod is on.
+	ModFateKept
+	// ModFateReturned: its mod is on again and Who has it back.
+	ModFateReturned
+	// ModFateExpired: the save held it, and its mod came back without it.
+	ModFateExpired
 )
 
 // The parts of a file a ModMismatchPart row names: what its words say is lost.
@@ -118,6 +148,7 @@ type ModMismatchRow struct {
 	Mod, Setting   string
 	Saved, Current string
 	Who, What      string
+	Fate           ModFate
 }
 
 // ModMismatch is a LOAD refusal over the mods as data: the reason and every
@@ -150,7 +181,7 @@ func modMismatchOf(err error) (ModMismatch, bool) {
 type ModLoadNotice struct{ Changes ModMismatch }
 
 func (n *ModLoadNotice) Error() string {
-	return fmt.Sprintf("loaded under changed mods; %d removed or lowered", len(n.Changes.Rows))
+	return fmt.Sprintf("loaded under changed mods; %d changes", len(n.Changes.Rows))
 }
 
 // loadNoticeOf splits a LOAD seam's answer: the list a completed load
@@ -203,6 +234,22 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.reset")
 	case ModMismatchGround:
 		return f.word("load.mods.ground")
+	case ModMismatchGlobal:
+		return f.word("load.mods.global")
+	case ModMismatchRegister:
+		return f.word("load.mods.register")
+	case ModMismatchReport:
+		return f.word("load.mods.report")
+	case ModMismatchUnread:
+		return f.word("load.mods.unread")
+	case ModMismatchItemNumber:
+		return f.word("load.mods.item_number")
+	case ModMismatchTown:
+		return f.word("load.mods.town")
+	case ModMismatchTownMoved:
+		return f.word("load.mods.town_moved")
+	case ModMismatchMain:
+		return f.word("load.mods.main")
 	case ModMismatchMaterial:
 		return f.word("load.mods.material")
 	case ModMismatchSkill:
@@ -223,6 +270,42 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.roles.row")
 	}
 	return ""
+}
+
+// modFateWord is the word of r: a kept, returned or expired thing has words of
+// its own.
+func (f *flow) modFateWord(r ModMismatchRow) string {
+	ground, spell := r.Kind == ModMismatchGround, r.Kind == ModMismatchSpell
+	switch r.Fate {
+	case ModFateKept:
+		switch {
+		case ground:
+			return f.word("load.mods.kept_ground")
+		case spell:
+			return f.word("load.mods.kept_spell")
+		case r.Kind == ModMismatchState:
+			return f.word("load.mods.kept_state")
+		}
+		return f.word("load.mods.kept_item")
+	case ModFateReturned:
+		switch {
+		case ground:
+			return f.word("load.mods.back_ground")
+		case spell:
+			return f.word("load.mods.back_spell")
+		case r.Kind == ModMismatchState:
+			return f.word("load.mods.back_state")
+		case r.Kind == ModMismatchItemWorn:
+			return f.word("load.mods.back_worn")
+		}
+		return f.word("load.mods.back_item")
+	case ModFateExpired:
+		if spell {
+			return f.word("load.mods.expired_spell")
+		}
+		return f.word("load.mods.expired_item")
+	}
+	return f.modMismatchWord(r.Kind)
 }
 
 // modMismatchRow fills a row word: the values replace their names, and the
@@ -287,7 +370,7 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		if r.Kind == ModMismatchSkill {
 			r.What = f.word("load.mods.skill." + r.What)
 		}
-		word := f.modMismatchWord(r.Kind)
+		word := f.modFateWord(r)
 		if r.Kind == ModMismatchPart {
 			word = f.word("load.part." + r.What)
 		}

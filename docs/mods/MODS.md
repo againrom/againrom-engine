@@ -60,6 +60,7 @@ mission number. Only the manifest is required.
 
 Every held catalog or configuration file loads without a script. Holding any of
 the data files marks the mod as changing state, even for empty tables and speaker-only mods.
+So does a dialogue file, unless the mod has numbered maps, which are checked on their own.
 A live setting or a memory declaration also marks it. Starter settings alone do not.
 A script can supply rules and windows. An existing manifest `entry` remains supported.
 Older mods call `game.data.add` on a held file: the call is accepted once without
@@ -94,7 +95,7 @@ read-me is packed and normally excluded from the digest. API 2 counts every
 script it runs, even a read-me selected as the entry. Removing an unread file from an
 old mod's digest changes its save mark once: a save made with the old digest will
 report different files. A previously state-free speaker-only mod now enters the
-save mark and can likewise make an older save report a different active mod set.
+save mark. An older save still opens under it.
 
 ## Files a row names
 
@@ -245,9 +246,8 @@ values back, and a restart after that load starts with the entry values. A
 save without the record, such as an original save or one written before,
 starts at the initials. When the mod's declaration changed since the save, a
 kept id keeps its value, a new id takes its initial, and a dropped id is
-gone. Values the record holds for a mod outside the active set stay in the
-record and are written back unchanged; the mod mark's set comparison still
-refuses a save made under another mod set.
+gone and named in the load window. Values of a mod that is off stay in the
+record, are written back unchanged and return when the mod is on.
 
 The map editor's mod window has a Globals page that writes this file: New,
 and per global its name, number, starting value, note, the maps and replies
@@ -2472,20 +2472,37 @@ item names, class and spell tables), so a mod that serves any text is marked
 even when that text changes nothing; a registry is marked the same way. A picture or a sound is only drawn and
 played. A state-free mod is not written into a save's mod mark, so a save
 made with a mod of pictures and sounds loads without it. A mod that changes
-game state is marked, and its save is refused without it. A save whose mark
+game state is marked. A save whose mark
 names a mod loads while every mod it names is active, whether or not that
 mod is state-free now.
 
-A town or mission save loads in either game when the same mod IDs are active,
-even after changes to versions, files, settings or load order. A change of order
-requires a mark that identifies the items in the save. LOAD matches items by
-mod and key. It lists lost items by holder, displaced equipment returned to a
-pack, lost party skill levels and settings reset to their defaults. Identical
-losses appear once. Quick load shows the same window. Saving again records
-the current mods. An older save of the second campaign or a waiting guest
-may lack item names and refuse a different order.
+A town or mission save loads in either game when its mods changed, were
+switched off or removed, or when others were added. A save made without mods
+loads under any. LOAD matches items by mod and key, and by number in a save
+that names no items; the window then says so. An added mod starts with its
+defaults. The window lists what each holder lost, displaced equipment put in
+a pack, lowered party skills and reset settings. Identical losses appear
+once. Quick load shows the same window. Saving again records the current mods.
 
-In town a spell no longer brought by a mod leaves each mage, along with its
+What belongs to a mod that is off is put away in the save, not lost: its items
+wherever they were held, its spells, and its settings, memory, globals,
+documents and reports. No screen shows it, and every SAVE writes it again. When
+the mod is on, a LOAD gives each thing back once and lists it. It goes to the
+one who held it, and to the same slot if that is free. If the holder is gone,
+the first hero gets it. The window has separate words for things put away,
+returned and lost for good. A mod that is on but no longer has the thing loses
+it for good.
+
+These do not return: the material a mod gave to an item of the base game,
+skill levels above the cap, items of a mod's own companion that left with the
+mod, spells of a waiting guest, and spells in quick cells. In a mission the
+orders for a spell that is put away are dropped. Shop shelves are filled anew.
+
+If the party's town is gone, the party stands in the first open town of the
+campaign. If the current main mission is gone between missions, the campaign
+stands at the next one. Both are listed.
+
+A spell that no active mod brings leaves each mage and other unit, along with its
 books, scrolls, quick cell and automatic casting. Missing items leave hired
 companions too. A waiting guest follows a renumbered mission. Undeclared
 missions and their waiting guests leave the campaign lists. The mission in
@@ -2499,12 +2516,13 @@ the other game. Older marks without class or trigger item names can only use
 the saved numbers. LOAD warns when it matches them by number. A missing
 named trigger item can no longer be found or given.
 
-A save loads when the mods differ in added materials alone:
-the material was taken out of its mod, its base or factors changed, or a mod
-that does nothing but add materials is gone. An item of a material that is gone is
-the same item of its base, with the price and numbers it was saved with, and
-the list names the material. A mod that is gone and did anything else is
-refused as below.
+An item of a material that is gone is the same item of its base, with the
+price and numbers it was saved with, and the list names the material.
+
+LOAD still refuses, by name, when the file cannot be read, when it belongs to
+another base game, when no hero can be made, when the mission or its map is no
+longer there, and when a mission holds a creature, a building or a spell in use
+of a mod that is off.
 
 ### Sharper pictures of the map
 
@@ -2638,20 +2656,13 @@ changed mods each held item keeps the item its key names, at whatever code
 that item has now. Equipment keeps its tier and material even if the shop
 can no longer roll that pair. A key reused for another equipment slot or
 changed between equipment and treasure counts as removal of the old item.
-A save written before marks named their items, under
-changed mods, loads only if it holds no mod item; otherwise the
-window says it was written before saves stored the names of mod items.
+A save written before marks named their items loads under
+changed mods too: its items are found by number, and the window says so.
 
-A LOAD the mark refuses opens a window on the Load page of either game that
-lists every difference, one row each: a mod the save used that is not active,
-an active mod the save did not use, another version (both shown), the same
-version with other files, a setting with another value (both shown), another
-base game, another load order, a save without a mark while mods are active, and
-a mark that cannot be read. The differing values are drawn in red. The window
-says how to start the game to load the save (with the save's mods, or with
-`-mods-accept-unmarked` for a save without a mark) and closes with OK or
-Escape. A refusal outside the Load page, such as a headless run's, keeps
-the one line of text that names the same differences.
+A LOAD the mark refuses opens a window on the Load page of either game. It
+closes with OK or Escape. A refusal outside the Load page, such as a headless
+run's, is one line of text. `-mods-accept-unmarked` is still accepted and does
+nothing: a save without a mark loads without it.
 
 A new sound file is served only under `sfx/voice/`, as a dialogue voice (see
 Interactive dialogues); a replacement sound must decode as before.
@@ -2762,7 +2773,7 @@ row of the file or holds a second joint, a `water` group that is no water row
 of the file with a `secondary`, and two rows that each name the other.
 
 A mod that adds a group changes game state: a save made with it holds the
-mod in its mark and is refused without it.
+mod in its mark.
 
 With the mod open in the map editor (`againrom --editor -mod <mod folder>` or the mod
 chosen in the editor), the terrain list shows each group after the install's
@@ -3607,7 +3618,7 @@ Without an order, launch fails and names both mods.
 ### Saves
 
 A SAVE under a mod that adds or allows items names the mod set in the
-`AgainromMods` leaf, and a LOAD without the mod refuses. A pair a mod allows
+`AgainromMods` leaf. A LOAD without the mod puts its items away (Saves). A pair a mod allows
 on a shipped row keeps its own code in the SAV: the code is valid and LOAD
 tests no mask (`ITEM-224`). An item of an added weapon row is written as the
 same pair of the base row (code and row) and the leaf lists the object with
@@ -5273,10 +5284,10 @@ follows, unless the row overrides them. The rules:
   mission never uses a campaign number, so the two kinds cannot collide; a
   guest after a replaced mission plays after its win.
 - A SAVE inside a replaced mission carries the mod mark, whose content digest
-  covers the map: a LOAD without the mod, or under another mod set, refuses.
-  A save of that mission without a mod mark is refused while the mod is
-  active, even with `-mods-accept-unmarked`: its world was built from another
-  map.
+  covers the map: a LOAD without the mod refuses, as its map is gone.
+  A save made on the installed map, with a mod mark or without one, opens on
+  that map while the mod is active, and so does a save made on the map of an
+  earlier mod that is still on.
 
 ```toml
 [[mission]]

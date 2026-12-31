@@ -169,7 +169,8 @@ func modJoinHearCompanion(t *testing.T, app *ui.App, s *townScreen, shot string)
 // TestReleaseModJoinWaitsForTheTavernTalk proves, on the lawful install, that
 // under the example mod the town's companion is absent from the party, the
 // picker and the saved roster until her tavern conversation opens, that both
-// states SAVE and cold LOAD, and that without the mod she joins on arrival.
+// states SAVE and cold LOAD, and that without the mod she joins on arrival, in a
+// town saved under the mod before the talk too.
 func TestReleaseModJoinWaitsForTheTavernTalk(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	// Control: no mod, she is in the party on arrival and the SAV holds no grant.
@@ -189,8 +190,20 @@ func TestReleaseModJoinWaitsForTheTavernTalk(t *testing.T) {
 	if got := modJoinSavedAddHero(t, before); len(got) != 1 || got[0] != shippedTownCompanion {
 		t.Fatalf("the SAV before the talk holds AddHero %v, want the pending grant", got)
 	}
-	if _, err := modItemReload(t, before, true); err == nil {
-		t.Fatal("a SAV written under the mod loaded without it")
+	// Without the mod nothing is gone, so the LOAD lists nothing, and the town
+	// hands out the grant the mod held back.
+	if _, err := modItemReload(t, before, true); err != nil {
+		t.Fatalf("a LOAD without the mod, which takes nothing away: %v", err)
+	}
+	off, _, offTown := modJoinCold(t, before, false)
+	if !modJoinHas(off) || len(off.Carried) != 2 {
+		t.Fatalf("a LOAD without the mod: roster %v, want her on arrival", modJoinRoster(off))
+	}
+	if names := modJoinPickerNames(t, offTown); len(names) != 2 {
+		t.Fatalf("the picker without the mod shows %v", names)
+	}
+	if got := modJoinSavedAddHero(t, currentTownSave(t, off)); len(got) != 0 {
+		t.Fatalf("the SAV after a LOAD without the mod still holds AddHero %v", got)
 	}
 
 	// Pending state: cold LOAD keeps her absent and the SAV after it is the same.

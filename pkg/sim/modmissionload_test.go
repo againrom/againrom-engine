@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestRemoveLoadedItem(t *testing.T) {
 	w := sharedItemSackWorld(t)
@@ -46,5 +49,44 @@ func TestRemoveLoadedItem(t *testing.T) {
 	p.Owner.Slot = 0
 	if !w.RemoveLoadedItem(p) || len(w.deadBodies) != 0 {
 		t.Fatal("body pack")
+	}
+}
+
+func TestLoadedSpellsGoAndComeBack(t *testing.T) {
+	w := cheatWorld(t)
+	if !w.CheatSpell(1, 1) || !w.CheatSpell(1, 28) {
+		t.Fatal("the mage learns no spell")
+	}
+	w.entities[0].AutoSpells = AutoSpellsOf(28)
+	body := BodyEntity(w.entities[0])
+	body.ID = 9
+	w.storeDeadBody(DeadBody{ID: 9, Body: &body})
+	w.entities[0].PendingOrder = PendingOrder{Kind: PendingActorCast, Spell: 28}
+	cast := w.entities[0].PendingOrder.IsCastRow()
+	had := w.entities[0].Book
+	got := w.TakeLoadedSpells(1 << 28)
+	if want := []LoadedSpells{{Entity: 1, Known: 1 << 28, Auto: AutoSpellsOf(28)}, {Entity: 9, Known: 1 << 28, Auto: AutoSpellsOf(28)}}; !slices.Equal(got, want) {
+		t.Fatalf("took %+v, want %+v", got, want)
+	}
+	if e := w.entities[0]; !cast || e.KnownSpells != 1<<1 || !e.AutoSpells.Empty() || e.PendingOrder.IsCastRow() || e.Book.Validate(e.KnownSpells) != nil {
+		t.Fatalf("after the take %+v", e)
+	}
+	if b := w.deadBodies[0].Body; b.KnownSpells != 1<<1 || !b.AutoSpells.Empty() || b.Book.Validate(b.KnownSpells) != nil {
+		t.Fatalf("the kept body after the take %+v", b)
+	}
+	if again := w.TakeLoadedSpells(1 << 28); len(again) != 0 {
+		t.Fatalf("a second take took %+v", again)
+	}
+	if !w.ReturnLoadedSpell(1, 28, true, true) || w.ReturnLoadedSpell(1, 2, true, false) || w.ReturnLoadedSpell(99, 28, true, false) {
+		t.Fatal("the spell came back to the wrong place")
+	}
+	if e := w.entities[0]; e.KnownSpells != 1<<1|1<<28 || !e.AutoSpells.Has(28) || e.Book != had {
+		t.Fatalf("after the return %+v", e)
+	}
+	if !w.ReturnLoadedSpell(9, 28, true, true) {
+		t.Fatal("the kept body takes no spell back")
+	}
+	if b := w.deadBodies[0].Body; b.KnownSpells != 1<<1|1<<28 || !b.AutoSpells.Has(28) || b.Book != had {
+		t.Fatalf("the kept body after the return %+v", b)
 	}
 }

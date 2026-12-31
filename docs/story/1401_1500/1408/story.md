@@ -89,8 +89,8 @@ does not select her mission (`activateLive`).
 stash while the mission runs, the guest's start, and her carried member once
 she has won and waits for a held grant. A mission SAVE writes the native head
 with the guest mission's number; the campaign records are the waiting town's,
-and the guest mission is never the selected campaign mission. LOAD refuses (`restoreGuest`, `decodeOriginalSource`) when the mod mark
-differs, when no active mod declares the recorded mission under its number,
+and the guest mission is never the selected campaign mission. LOAD refuses (`restoreGuest`, `decodeOriginalSource`)
+when no active mod declares the recorded mission under its number,
 or when a SAV of a declared mission number carries no guest record.
 
 ### Assembly tool

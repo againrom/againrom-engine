@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"os"
@@ -10,8 +11,10 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/internal/witness"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -113,15 +116,8 @@ func alertPixels(pix *image.RGBA, r image.Rectangle) int {
 	return n
 }
 
-// mismatchClosed reports whether the window is closed over the Load page with
-// nothing on its message line.
-func mismatchClosed(app *ui.App) bool {
-	_, open := app.HeadlessModMismatch()
-	return !open && app.Screen() == ui.ScreenLoad && app.HeadlessMessage() == ""
-}
-
 // mismatchWindow chooses the row of app's open Load page that target names
-// and returns the window the refusal opened with its frame.
+// and returns the window the LOAD opened with its frame.
 func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMismatch, *image.RGBA) {
 	t.Helper()
 	if app.Screen() != ui.ScreenLoad {
@@ -134,11 +130,6 @@ func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMis
 	if !ok || app.Screen() != ui.ScreenLoad {
 		t.Fatalf("no mismatch window on %v; the message line says %q", app.Screen(), app.HeadlessMessage())
 	}
-	// Under the window a tool reads the refusal; the message line itself is
-	// read once the window is closed (mismatchClosed).
-	if app.HeadlessMessage() == "" {
-		t.Fatal("the window hides the refusal from a tool")
-	}
 	pix, note, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
 	if err != nil || note.Note != "" {
 		t.Fatal(note.Note, err)
@@ -149,19 +140,26 @@ func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMis
 	return w, pix
 }
 
-// The Load page accepts edits to alpha and refuses a different set. Each refusal
-// opens the window listing its differences with the mismatched values marked
-// red, and Escape leaves the Load page; under alpha 1.0 the save loads.
+// The Load page opens a mission save under edits of its mod, without it, under
+// more mods, and one that records no mods under any: nothing in these saves
+// belongs to a mod, so no list opens. A save with things of the mod opens the
+// window that lists each one put away; Enter goes on into the mission.
 func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	v10, v11 := mismatchMods(t, "1.0", 12), mismatchMods(t, "1.1", 0)
-	save := func(f *FrontEnd, who string) SaveStore {
+	save := func(f *FrontEnd, who string, items ...mapload.ModItem) SaveStore {
 		t.Helper()
 		f.SetDeterministicFrames(true)
 		store := SaveStore{Dir: t.TempDir()}
 		party := f.ChargenParty(ui.ChargenResult{Name: who, Choices: []int{1, 0, 0}, Stats: []int{31, 27, 24, 29}})
 		if err := f.App(who).OpenMission(f.MissionOpenerWith(10, party)); err != nil {
 			t.Fatalf("open mission 10: %v", err)
+		}
+		f.Table.Mods.Items = append(f.Table.Mods.Items, items...)
+		for _, m := range items {
+			if !f.live.world.CheatAddItem(f.live.mission.ids[0], sim.PlainStack(m.Code, 1)) {
+				t.Fatalf("the hero takes no %s", m.Key)
+			}
 		}
 		saveTo, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
 		if name, err := saveTo(true); err != nil || !IsOriginal(name) {
@@ -192,67 +190,62 @@ func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
 		root     string
 		ids      []string
 		settings []string
-		rows     int
-		last     []string
 	}{
-		{"version", marked, v11, []string{"alpha"}, nil, 0, nil},
-		{"missing", marked, "", nil, nil, 1, []string{"alpha 1.0", "["}},
-		{"extra-state-mod", marked, v10, []string{"alpha", "beta"}, nil, 1, []string{"beta 1.0", "["}},
-		{"setting", marked, v10, []string{"alpha"}, []string{"alpha.skill_cap=120"}, 0, nil},
-		{"unmarked", plain, v10, []string{"alpha"}, nil, 2, []string{"alpha 1.0", "["}},
-		{"many", marked, v10, extras, nil, 12, []string{"m12 2.0", "["}},
+		{"version", marked, v11, []string{"alpha"}, nil},
+		{"missing", marked, "", nil, nil},
+		{"extra-state-mod", marked, v10, []string{"alpha", "beta"}, nil},
+		{"setting", marked, v10, []string{"alpha"}, []string{"alpha.skill_cap=120"}},
+		{"unmarked", plain, v10, []string{"alpha"}, nil},
+		{"many", marked, v10, extras, nil},
 	} {
 		app := loadPage(withMismatchMods(t, releaseFront(t), c.root, c.ids, c.settings...), c.save)
 		if len(app.HeadlessRows()) != 1 {
 			t.Fatalf("%s: Load rows %v, want the one save", c.name, app.HeadlessRows())
 		}
-		if c.rows == 0 {
-			if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenMap {
-				t.Fatalf("%s: %v on %v, %q", c.name, err, app.Screen(), app.HeadlessMessage())
-			}
-			continue
-		}
-		w, pix := mismatchWindow(t, app, "@first")
-		mismatchFrame(t, c.name, pix)
-		if len(w.Rows) != c.rows {
-			t.Errorf("%s: %d rows %q, want %d", c.name, len(w.Rows), w.Rows, c.rows)
-		}
-		last := w.Rows[len(w.Rows)-1]
-		for _, part := range c.last {
-			if !strings.Contains(last, part) {
-				t.Errorf("%s: the last row %q does not hold %q; rows %q", c.name, last, part, w.Rows)
-			}
-		}
-		if c.name == "many" {
-			if w.Lines <= w.Visible {
-				t.Errorf("many: %d lines need no scrolling", w.Lines)
-			}
-			if err := app.HeadlessKey("end"); err != nil {
-				t.Fatal(err)
-			}
-			if got, _ := app.HeadlessModMismatch(); got.Top != got.Lines-got.Visible || got.Top == 0 {
-				t.Errorf("many: End scrolled to line %d of %d", got.Top, got.Lines)
-			}
-			scrolled, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
-			if err != nil {
-				t.Fatal(err)
-			}
-			mismatchFrame(t, c.name+"-scrolled", scrolled)
-		}
-		if err := app.HeadlessKey("escape"); err != nil {
-			t.Fatal(err)
-		}
-		if !mismatchClosed(app) || len(app.HeadlessRows()) != 1 {
-			t.Fatalf("%s: Escape left %v with the message %q", c.name, app.Screen(), app.HeadlessMessage())
+		if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenMap {
+			t.Fatalf("%s: %v on %v, %q", c.name, err, app.Screen(), app.HeadlessMessage())
 		}
 	}
 	app := loadPage(withMismatchMods(t, releaseFront(t), v10, []string{"alpha"}), marked)
 	if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenMap {
 		t.Fatalf("LOAD under the save's own mods: %v on %v, %q", err, app.Screen(), app.HeadlessMessage())
 	}
+
+	var items []mapload.ModItem
+	for i := range 14 {
+		items = append(items, mapload.ModItem{Mod: "alpha", Key: fmt.Sprintf("cup%02d", i), Code: 0x0e71 + uint16(i), StandInCode: 0x0e02})
+	}
+	app = loadPage(releaseFront(t), save(withMismatchMods(t, releaseFront(t), v10, []string{"alpha"}), "Laden", items...))
+	w, pix := mismatchWindow(t, app, "@first")
+	mismatchFrame(t, "put-away", pix)
+	if len(w.Rows) != len(items) || w.Lines <= w.Visible || w.Top != 0 {
+		t.Fatalf("the window holds %d rows in %d lines, %d in sight, from line %d: %q", len(w.Rows), w.Lines, w.Visible, w.Top, w.Rows)
+	}
+	for i, m := range items {
+		if !strings.Contains(w.Rows[i], m.Key) || !strings.Contains(w.Rows[i], "alpha") || !strings.HasPrefix(w.Rows[i], "Laden") {
+			t.Errorf("row %d is %q, want the holder, %s and its mod", i, w.Rows[i], m.Key)
+		}
+	}
+	if err := app.HeadlessKey("end"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := app.HeadlessModMismatch(); got.Top != got.Lines-got.Visible || got.Top == 0 {
+		t.Errorf("End scrolled to line %d of %d", got.Top, got.Lines)
+	}
+	scrolled, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mismatchFrame(t, "put-away-scrolled", scrolled)
+	if alertPixels(scrolled, w.List) == 0 || bytes.Equal(scrolled.Pix, pix.Pix) {
+		t.Error("the scrolled window draws no further rows")
+	}
+	if err := app.HeadlessKey("enter"); err != nil || app.Screen() != ui.ScreenMap {
+		t.Fatalf("Enter in the window: %v on %v, %q", err, app.Screen(), app.HeadlessMessage())
+	}
 }
 
-// The second game accepts a new version and names an extra mod.
+// The second game opens it under a new version and under an extra mod.
 func TestReleaseSecondGameLoadPageListsModMismatches(t *testing.T) {
 	v10, v11 := mismatchMods(t, "1.0", 0), mismatchMods(t, "1.1", 0)
 	dir := t.TempDir()
@@ -270,16 +263,7 @@ func TestReleaseSecondGameLoadPageListsModMismatches(t *testing.T) {
 	if err := cold.HeadlessActivate("load game"); err != nil {
 		t.Fatal(err)
 	}
-	w, pix := mismatchWindow(t, cold, "Mods")
-	if len(w.Rows) != 1 || !strings.Contains(w.Rows[0], "beta") {
-		t.Fatalf("rows %q, want the extra mod", w.Rows)
-	}
-	mismatchFrame(t, "load-page-extra", pix)
-	secondPageWitness(t, "load-page-mod-mismatch", pix)
-	if err := cold.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
-	if !mismatchClosed(cold) {
-		t.Fatalf("Escape left %v with the message %q", cold.Screen(), cold.HeadlessMessage())
+	if err := cold.HeadlessActivate("Mods"); err != nil || cold.Screen() != ui.ScreenMap {
+		t.Fatalf("an extra mod: %v on %v, %q", err, cold.Screen(), cold.HeadlessMessage())
 	}
 }

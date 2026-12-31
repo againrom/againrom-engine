@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -122,7 +121,6 @@ func TestReleaseSecondShopStocksUnderModItems(t *testing.T) {
 		t.Fatalf("LOAD under the mod: town %v, %v", town, err)
 	}
 	_, _, load = secondGameFront(t).SaveSeams(SaveStore{Dir: t.TempDir()}, OriginalStore{Dir: saves}, nil)
-	if _, _, err := load("town.sav"); !errors.Is(err, ErrModMark) {
-		t.Fatalf("LOAD without the mod: %v", err)
-	}
+	_, _, err := load("town.sav")
+	modsWentOff(t, err)
 }

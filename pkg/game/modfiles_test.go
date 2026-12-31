@@ -346,8 +346,8 @@ func TestModTextFileBytesReadBackThroughTheInstallCode(t *testing.T) {
 
 // A mod that changes no game state does not count against a save's mod
 // mark: a save with no mark loads under it alone, a marked save loads under
-// the marked mods with it beside them, and a marked save still refuses when
-// only it is active.
+// the marked mods with it beside them, and as a changed one when only it is
+// active.
 func TestStateFreeModsDoNotCountAgainstTheModMark(t *testing.T) {
 	plain := modTestSAV(t)
 	picture := mod.SetEntry{ID: "picture", Version: "1", Digest: "p", StateFree: true}
@@ -378,13 +378,13 @@ func TestStateFreeModsDoNotCountAgainstTheModMark(t *testing.T) {
 	if _, err := applyModMark(marked, mapload.ModContext{Set: both}, rules.Rules{}); err != nil {
 		t.Fatalf("a marked save under its mod and a picture mod: %v", err)
 	}
-	if _, err := applyModMark(marked, mapload.ModContext{Set: pictureOnly}, rules.Rules{}); err == nil || !strings.Contains(err.Error(), "skill-cap 1.0.0") {
+	if l, err := applyModMark(marked, mapload.ModContext{Set: pictureOnly}, rules.Rules{}); err != nil || !l.changed {
 		t.Fatalf("a marked save under a picture mod alone: %v", err)
 	}
 }
 
 // A save marked under a mod that is state-free now still loads while that mod
-// is active, and still refuses when it is not.
+// is active, and as a changed one when it is not.
 func TestMarkNamingAStateFreeModLoadsWhileItIsActive(t *testing.T) {
 	plain := modTestSAV(t)
 	doc, err := sav.DecodeDocumentData(plain)
@@ -408,11 +408,10 @@ func TestMarkNamingAStateFreeModLoadsWhileItIsActive(t *testing.T) {
 		t.Fatalf("a save marked under a mod that is state-free now, with it active: %v", err)
 	}
 	other := mod.Set{Base: set.Base, Mods: []mod.SetEntry{{ID: "elsewhere", Version: "1", Digest: "e", StateFree: true}}}
-	if _, err := applyModMark(marked, mapload.ModContext{Set: other}, rules.Rules{}); err == nil || !strings.Contains(err.Error(), "skill-cap 1.0.0") {
-		t.Fatalf("a marked save with its mod not active: %v", err)
-	}
-	if _, err := applyModMark(marked, mapload.ModContext{Set: mod.Set{Base: set.Base}}, rules.Rules{}); err == nil {
-		t.Fatal("a marked save with no mod active loaded")
+	for _, now := range []mod.Set{other, {Base: set.Base}} {
+		if l, err := applyModMark(marked, mapload.ModContext{Set: now}, rules.Rules{}); err != nil || !l.changed {
+			t.Fatalf("a marked save with its mod not active: %v", err)
+		}
 	}
 }
 

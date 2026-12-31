@@ -563,7 +563,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if err != nil {
 		return preparedMap{}, err
 	}
-	if r.fill.source == "" {
+	if r.fill.source == "" && (r.savedSize == nil || r.savedSize.bytes == nil) {
 		addr = heroMissionMap(addr, r.n, tableMissions(ports.install.missionTable()), r.party)
 	}
 	if r.fresh() {

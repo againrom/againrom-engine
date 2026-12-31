@@ -209,6 +209,12 @@ func (f *FS) ReadFile(address string) ([]byte, error) {
 	if read, ok := f.overlay[folded]; ok {
 		return read()
 	}
+	return f.ReadInstalled(address)
+}
+
+// ReadInstalled is ReadFile past every overlay.
+func (f *FS) ReadInstalled(address string) ([]byte, error) {
+	folded := fold(address)
 	head, rest := cut(folded)
 	if head == "" {
 		// An address whose leading segment is empty — the empty address, or one

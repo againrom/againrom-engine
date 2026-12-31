@@ -33,7 +33,7 @@ func TestModFileState(t *testing.T) {
 		"strings":                        {false, "translated text only"},
 		"mission maps":                   {false, "maps have their own save check"},
 		"mission pages":                  {false, "mission text only"},
-		"mission dialogues":              {false, "mission and town rows mark state and numbered maps have their own check, but dialogue files alone leave the mod StateFree"},
+		"mission dialogues":              {true, "replies give things and set values, so a mod of dialogue files alone is named by the save; beside numbered maps the maps have their own check"},
 		"map variable numbers and names": {false, "editor labels only"},
 		"install pictures":               {false, "picture replacement"},
 		"install sounds":                 {false, "sound replacement"},

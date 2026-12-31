@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
-	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 )
@@ -70,14 +69,9 @@ func TestAMapNamedAsACampaignMissionReplacesIt(t *testing.T) {
 		if _, err := f.Archives.Containers.ReadFile("main/text/battle/m20/title.txt"); err == nil {
 			t.Errorf("%s: a title the mod does not declare was served", rel)
 		}
-		// The save mark: the mod is marked, a save without a mark is refused
-		// in the replaced mission, and the digest covers the map.
+		// The save mark: the mod is marked, and the digest covers the map.
 		if len(res.Set.Mods) != 1 || res.Set.Mods[0].StateFree {
 			t.Fatalf("%s: set %+v", rel, res.Set)
-		}
-		if err := refuseUnmarkedReplaced([]byte("an unmarked save"), 20, mapload.ModContext{Missions: f.Table.Mods.Missions}); err == nil ||
-			!strings.Contains(err.Error(), `mod "file" replaces that mission's map`) {
-			t.Fatalf("%s: %v", rel, err)
 		}
 		other := fileFormMod(t, map[string][]byte{rel: synth.ALM(synth.ALMOptions{Width: 4, Height: 4, Name: "another"})})
 		a, errA := mod.ContentDigest(dir)

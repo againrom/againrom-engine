@@ -269,6 +269,9 @@ type MissionData struct {
 	// mods' towns hands out; an added campaign mission named here is reached
 	// without an automatic link. The game sets it from the towns file.
 	HandedOut []int
+	// Covered are the campaign missions with a map whose number another mod's
+	// row took: a save made on such a map still opens on it.
+	Covered []Mission
 
 	// maps are the file form's replacing missions, in load order, until
 	// Listed joins them to the rows.
@@ -603,6 +606,11 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 		return MissionData{}, nil, err
 	}
 	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, HandedOut: slices.Clone(d.HandedOut)}
+	for _, m := range d.Missions {
+		if !m.Off && m.Campaign() && len(m.MapBytes) != 0 && !slices.ContainsFunc(out.Missions, func(o Mission) bool { return o.Mod == m.Mod && o.Number == m.Number }) {
+			out.Covered = append(out.Covered, m)
+		}
+	}
 	if err := out.checkChains(); err != nil {
 		return MissionData{}, nil, err
 	}

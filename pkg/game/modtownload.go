@@ -1,10 +1,12 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -19,14 +21,17 @@ import (
 type modTownLoss struct {
 	items []modLostItem
 	rows  []ui.ModMismatchRow
+	mods  modPresence
+	kept  keptPart
 }
 
 // modLostItem is one item a member holds that the active mods no longer
-// define: its city object, and the worn slot (1-based) or 0 for the pack.
+// define: its city object, and the worn slot (1-based) or 0 for the pack with
+// its place there.
 type modLostItem struct {
-	member string
-	id     sim.SavedObjectID
-	slot   int
+	member   string
+	id       sim.SavedObjectID
+	slot, at int
 }
 
 // modSkillWords name the five trainable skill slots under load.mods.skill, a
@@ -63,31 +68,62 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 			return loss, err
 		}
 	}
+	var things []keptThing
 	if len(l.gone) != 0 {
 		doc, err := sav.DecodeDocumentData(saved)
 		if err != nil {
 			return loss, err
 		}
+		type held struct {
+			modMarkItem
+			lost modLostItem
+			i    int
+		}
+		var gone []held
 		for _, g := range l.gone {
 			lost, ok := goneModItem(&doc, g.Object, party, chars, graph)
 			if !ok {
 				return loss, fmt.Errorf("item object %d, which the active mods no longer define, is in no pack or worn slot of the party", g.Object)
 			}
+			gone = append(gone, held{g, lost, slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == lost.member })})
+		}
+		// The document's objects follow no pack: worn things come first here.
+		slices.SortStableFunc(gone, func(a, b held) int {
+			slot := func(v held) int { return cmp.Or(v.lost.slot, sim.EquipSlots+1) }
+			return cmp.Or(cmp.Compare(a.i, b.i), cmp.Compare(slot(a), slot(b)), cmp.Compare(a.lost.at, b.lost.at))
+		})
+		for _, v := range gone {
+			g, lost, i := v.modMarkItem, v.lost, v.i
 			loss.items = append(loss.items, lost)
 			kind := ui.ModMismatchItemPack
 			if lost.slot != 0 {
 				kind = ui.ModMismatchItemWorn
 			}
-			i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == lost.member })
-			loss.rows = append(loss.rows, ui.ModMismatchRow{Kind: kind, Who: party[i].Name, Mod: g.Mod, What: g.Key})
+			row := ui.ModMismatchRow{Kind: kind, Who: party[i].Name, Mod: g.Mod, What: g.label()}
+			if st := l.loss.things[g.Object]; loss.mods.off(g.Mod) {
+				row.Fate = ui.ModFateKept
+				thing := newKeptThing(keptHolder{Member: lost.member, who: party[i].Name}, g, st.ItemInstance, st.Count, lost.slot, "")
+				thing.at = lost.at
+				things = append(things, thing)
+			}
+			loss.add(row)
 		}
 	}
 	for _, layer := range off {
 		if i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == layer.Member }); i >= 0 {
-			loss.add(lostLayer(party[i].Name, layer.Mod, layer.Key))
+			row, thing := layer.lost(loss.mods)
+			row.Who = party[i].Name
+			loss.add(row)
+			if thing != nil {
+				thing.Member, thing.who = layer.Member, party[i].Name
+				things = append(things, *thing)
+			}
 		}
 	}
-	loss.rows = append(append(loss.rows, l.records...), l.dropped...)
+	loss.kept.Things = keptUnion(things, loss.kept.Things)
+	for _, row := range slices.Concat(l.records, l.dropped) {
+		loss.add(row)
+	}
 	return loss, nil
 }
 
@@ -95,6 +131,49 @@ func (loss *modTownLoss) add(row ui.ModMismatchRow) {
 	if !slices.Contains(loss.rows, row) {
 		loss.rows = append(loss.rows, row)
 	}
+}
+
+// townRows gives every holder of rows the name the town's character pane
+// shows. A row without one is the starting hero's: only his name is no part of
+// a town save.
+func (in *InstallResources) townRows(rows []ui.ModMismatchRow, party []mapload.PartyMember, selector int) []ui.ModMismatchRow {
+	holder := func(row ui.ModMismatchRow) int {
+		return slices.IndexFunc(party, func(p mapload.PartyMember) bool {
+			return p.Name == row.Who && (row.Who != "" || p.StartingHero)
+		})
+	}
+	rows = rowsByHolder(rows, func(row ui.ModMismatchRow) int {
+		if i := holder(row); i >= 0 && row.Kind != ui.ModMismatchGround {
+			return i
+		}
+		return len(party)
+	})
+	var out []ui.ModMismatchRow
+	for _, row := range rows {
+		if namesHolder(row.Kind) {
+			if i := holder(row); i >= 0 {
+				row.Who, _ = ui.DisplayName(ui.InspectionUnit, party[i].Name, int(party[i].Class), &in.Words)
+			}
+			row.Who = cmp.Or(strings.TrimSpace(asciiLabel([]byte(row.Who), selector)), missionWords(selector).Text("load.mods.unit"))
+		}
+		if !slices.Contains(out, row) {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// lost is the row of a worn thing whose position is gone, and the thing where
+// its mod is off: the item of a mod that is on goes to the pack.
+func (p modMarkPosition) lost(mods modPresence) (ui.ModMismatchRow, *keptThing) {
+	row := lostLayer("", p.Mod, p.label())
+	if _, held := p.now(mods.items); held || !mods.off(p.Mod) {
+		return row, nil
+	}
+	row.Kind, row.Fate = ui.ModMismatchItemWorn, ui.ModFateKept
+	thing := newKeptThing(keptHolder{}, p.modMarkItem, p.Position.Item, 1, 0, p.Position.Key)
+	thing.Marked = p.Marked
+	return row, &thing
 }
 
 func lostLayer(who, modID, key string) ui.ModMismatchRow {
@@ -168,6 +247,26 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 		return true
 	})
 	return dropped
+}
+
+// standInMain puts a campaign whose main mission no mod declares now at the
+// next declared one, else at the last before it, and names the change.
+func standInMain(c Campaign, in *sav.CampaignProjection) []ui.ModMismatchRow {
+	was := int(in.Main.Mission)
+	if was == 0 || len(c.Main) == 0 || containsMission(c.Main, was) {
+		return nil
+	}
+	now := 0
+	for _, n := range c.Main {
+		if n > was && (now < was || n < now) || n < was && now < was && n > now {
+			now = n
+		}
+	}
+	if int(in.SelectedMission) == was {
+		in.SelectedMission = uint32(now)
+	}
+	in.Main.Mission = uint32(now)
+	return []ui.ModMismatchRow{{Kind: ui.ModMismatchMain, What: strconv.Itoa(was), Current: strconv.Itoa(now)}}
 }
 
 // dropCandidates drops from the inn, school and shop lists of in each
@@ -283,7 +382,7 @@ func goneModItem(doc *sav.DocumentData, object int, party []mapload.PartyMember,
 		r := &doc.Objects[at]
 		pack, _, err := cityTopologyRefs(r, "Inventory")
 		if k := slices.Index(pack, ref); err == nil && k >= 0 && k < len(root.Pack) {
-			return modLostItem{member: party[i].ID, id: root.Pack[k]}, true
+			return modLostItem{member: party[i].ID, id: root.Pack[k], at: k}, true
 		}
 		equipment, err := readSavEquipment(r, cityTopologyEquipment, func(field string) ([]archiveIndex, bool, error) { return cityTopologyRefs(r, field) })
 		if err != nil {

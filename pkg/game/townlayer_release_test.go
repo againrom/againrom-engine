@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"image"
 	"os"
 	"path/filepath"
@@ -93,8 +92,9 @@ func TestReleaseModTownOpensTravelsSavesAndLoads(t *testing.T) {
 	if d := g.TownScreen().(*townScreen).townDescription(); d == nil || d.Town != "east" {
 		t.Fatal("the loaded screen does not compose from East's description")
 	}
-	if _, err := townModReload(t, raw, ""); err == nil || !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "east-town") {
-		t.Fatalf("LOAD without the mod: %v, want a mod-mark refusal naming east-town", err)
+	home, err := townModReload(t, raw, "")
+	if rows := modLoadRows(t, err); !slices.ContainsFunc(rows, func(r ui.ModMismatchRow) bool { return r.Kind == ui.ModMismatchTownMoved && r.What == "2" }) || home.Town.townID() != 1 {
+		t.Fatalf("LOAD without the mod stands in town %d and lists %+v", home.Town.townID(), rows)
 	}
 }
 

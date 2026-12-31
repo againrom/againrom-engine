@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"againrom/pkg/town"
+	"againrom/pkg/ui"
 )
 
 // The first game's party belongs to one chapter town at a time: the town it
@@ -258,6 +260,10 @@ func (t *Town) addedTown(r town.OfferRow) int {
 type currentTowns struct {
 	Town   int
 	Others []currentTownState `json:",omitempty"`
+	// moved is a LOAD whose own town is gone: Others holds the state of Town
+	// where the save has one. lost are the towns gone.
+	moved bool
+	lost  []currentTownState
 }
 
 // currentTownState is one other town's state. A hired flag names the town
@@ -275,7 +281,7 @@ func (r *currentTowns) clone() *currentTowns {
 	if r == nil {
 		return nil
 	}
-	out := &currentTowns{Town: r.Town}
+	out := &currentTowns{Town: r.Town, moved: r.moved, lost: r.lost}
 	for _, o := range r.Others {
 		o.Taken = slices.Clone(o.Taken)
 		out.Others = append(out.Others, o)
@@ -313,6 +319,37 @@ func (t *Town) townsRecord() *currentTowns {
 	return r
 }
 
+// heldTowns is r without the towns the campaign of a changed mod set lost, and
+// names each. A party whose own town is gone stands in the first one open to it.
+func (t *Town) heldTowns(r *currentTowns, won []int) (*currentTowns, []ui.ModMismatchRow) {
+	if r == nil {
+		return nil, nil
+	}
+	entries := t.camp.Towns.chapterTowns()
+	held := func(id int) bool {
+		return slices.ContainsFunc(entries, func(e town.Entry) bool { return e.ID == id })
+	}
+	out := r.clone()
+	var rows []ui.ModMismatchRow
+	out.Others = slices.DeleteFunc(out.Others, func(o currentTownState) bool {
+		if held(o.ID) {
+			return false
+		}
+		out.lost = append(out.lost, o)
+		rows = append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchTown, What: strconv.Itoa(o.ID)})
+		return true
+	})
+	if held(r.Town) {
+		return out, rows
+	}
+	i := slices.IndexFunc(entries, func(e town.Entry) bool { return e.OpensAfter == 0 || slices.Contains(won, e.OpensAfter) })
+	if i < 0 {
+		return out, rows
+	}
+	out.Town, out.moved = entries[i].ID, true
+	return out, append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: strconv.Itoa(r.Town), Current: cmp.Or(entries[i].Name, strconv.Itoa(out.Town))})
+}
+
 func sameTownState(a, b townState) bool {
 	return a.id == b.id && maps.Equal(a.taken, b.taken) && a.mercPool == b.mercPool &&
 		a.mercCapacity == b.mercCapacity && a.mercHired == b.mercHired
@@ -324,7 +361,8 @@ func sameTownState(a, b townState) bool {
 // town 1 with every other town fresh. A town the campaign does not hold, a
 // record that names one town twice, a pool below zero or above its capacity,
 // a hire of a type the town holds no squad of, and one type hired in two
-// towns are refused.
+// towns are refused. A squad hired in a town that is gone marches on as the
+// party's own town's.
 func (t *Town) restoreTowns(r *currentTowns) error {
 	if r == nil {
 		return nil
@@ -337,7 +375,8 @@ func (t *Town) restoreTowns(r *currentTowns) error {
 		}
 		return entries[i], true
 	}
-	if _, ok := entry(r.Town); !ok {
+	home, ok := entry(r.Town)
+	if !ok {
 		return fmt.Errorf("save names town %d, which the campaign does not hold", r.Town)
 	}
 	others := map[int]townState{}
@@ -346,11 +385,15 @@ func (t *Town) restoreTowns(r *currentTowns) error {
 			others[e.ID] = newTownState(e, t.camp, nil)
 		}
 	}
+	own := t.townState
+	if r.moved {
+		own = newTownState(home, t.camp, nil)
+	}
 	seen := map[int]bool{}
 	var hiredBy [16]int
 	for _, o := range r.Others {
 		e, ok := entry(o.ID)
-		if !ok || o.ID == r.Town || seen[o.ID] {
+		if !ok || o.ID == r.Town && !r.moved || seen[o.ID] {
 			return fmt.Errorf("save holds a state of town %d it cannot restore", o.ID)
 		}
 		seen[o.ID] = true
@@ -373,9 +416,26 @@ func (t *Town) restoreTowns(r *currentTowns) error {
 			}
 			s.mercPool[i], s.mercCapacity[i], s.mercHired[i] = pool, capacity, hired
 		}
+		if o.ID == r.Town {
+			own = s
+			continue
+		}
 		others[o.ID] = s
 	}
-	t.townState.id = r.Town
+	march := func(i, pool, capacity int, hired bool) {
+		if hired && hiredBy[i] == 0 && !own.mercHired[i] && pool >= 0 && pool <= capacity && capacity > 0 {
+			own.mercPool[i], own.mercCapacity[i], own.mercHired[i] = pool, max(capacity, own.mercCapacity[i]), true
+		}
+	}
+	for i := 1; i < 16; i++ {
+		if r.moved {
+			march(i, t.mercPool[i], t.mercCapacity[i], t.mercHired[i])
+		}
+		for _, o := range r.lost {
+			march(i, o.Pool[i-1], o.Capacity[i-1], o.Hired[i-1])
+		}
+	}
+	t.townState, t.townState.id = own, r.Town
 	if len(others) == 0 {
 		others = nil
 	}

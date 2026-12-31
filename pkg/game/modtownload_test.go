@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -68,6 +69,35 @@ func modLoadRows(t *testing.T, err error) []ui.ModMismatchRow {
 		t.Fatalf("the LOAD answered %v, want a notice of changed mods", err)
 	}
 	return n.Changes.Rows
+}
+
+// modsWentOff requires a LOAD without the save's mods to open, with a list of
+// what went where it lists any.
+func modsWentOff(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		modLoadRows(t, err)
+	}
+}
+
+// openWithoutMods opens a mission save on the plain install, as a player whose
+// mods are off does, and answers what the notice lists.
+func openWithoutMods(t *testing.T, raw []byte) (*FrontEnd, []ui.ModMismatchRow) {
+	t.Helper()
+	f := releaseFront(t)
+	f.SetDeterministicFrames(true)
+	open, town, err := f.RestoreOriginal(raw)
+	var rows []ui.ModMismatchRow
+	if err != nil {
+		rows = modLoadRows(t, err)
+	}
+	if town || open == nil {
+		t.Fatalf("a mission save without its mods opens no mission: town %v, %v", town, err)
+	}
+	if err := f.App("mods off").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	return f, rows
 }
 
 func modTownCodes(f *FrontEnd, id string) []uint16 {
@@ -269,6 +299,20 @@ func TestATownSaveLoadsWithoutTheWornItemItsModNoLongerDefines(t *testing.T) {
 	if again := cityShopColdLoad(t, next); len(modTownCodes(again, "hero")) != 0 {
 		t.Fatal("the next SAVE brought the item back")
 	}
+
+	// With the mod off the save keeps the item, and the mod brings it back worn.
+	want := []ui.ModMismatchRow{{Kind: ui.ModMismatchItemWorn, Fate: ui.ModFateKept, Who: "Hero", Mod: "skill-cap", What: "w"}}
+	without := modTownFront(t, f, nil, mod.Set{}, rules.Default())
+	_, town, err = without.RestoreOriginal(raw)
+	if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || slices.Contains(modTownCodes(without, "hero"), item.Code) {
+		t.Fatalf("without the mod: town %v rows %+v, want %+v", town, rows, want)
+	}
+	want[0].Fate = ui.ModFateReturned
+	with := modTownFront(t, f, []mapload.ModItem{worn}, set, rules.Default())
+	_, town, err = with.RestoreOriginal(cityProjectionSave(t, without))
+	if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || cityShopRoots(t, with, 0).Worn[slot-1] == 0 {
+		t.Fatalf("with the mod again: town %v rows %+v, want %+v", town, rows, want)
+	}
 }
 
 // Under changed mods a stamped item stays the item its mod and key name,
@@ -361,8 +405,8 @@ func TestSecondTownFileKeepsTheBagTreasureByKey(t *testing.T) {
 }
 
 // A save written before marks named their items: under changed mods it loads
-// when its mark holds no item, and one that holds an item is refused with its
-// own line; under its own mods it loads with the item.
+// and matches an item by its number, with a line that says so; under its own
+// mods it loads with the item and no list.
 func TestATownSaveWrittenBeforeItemKeys(t *testing.T) {
 	item := mapload.ModItem{Mod: "skill-cap", Key: "x", Code: 0x0e01, StandInCode: 0x0e02}
 	f := currentTrainingCity(t)
@@ -374,7 +418,7 @@ func TestATownSaveWrittenBeforeItemKeys(t *testing.T) {
 	empty := modTownKeyless(t, modTownSave(t, f))
 	modTownBuy(t, f, 0, item.Code)
 	held := modTownKeyless(t, modTownSave(t, f))
-	if mark := modTownMark(t, held); len(mark.Items) != 1 || mark.Items[0].Key != "" || mark.keyed() {
+	if mark := modTownMark(t, held); len(mark.Items) != 1 || mark.Items[0].Key != "" {
 		t.Fatalf("the keyless mark holds %+v", mark.Items)
 	}
 	edited := modFilesEdited(set)
@@ -382,12 +426,10 @@ func TestATownSaveWrittenBeforeItemKeys(t *testing.T) {
 	if _, town, err := modTownFront(t, f, items, edited, rules.Default()).RestoreOriginal(empty); err != nil || !town {
 		t.Fatal("a keyless save without items", town, err)
 	}
-	_, _, err := modTownFront(t, f, items, edited, rules.Default()).RestoreOriginal(held)
-	var refusal interface{ ModMismatch() ui.ModMismatch }
-	if !errors.As(err, &refusal) || refusal.ModMismatch().Reason != ui.ModMismatchKeyless ||
-		len(refusal.ModMismatch().Rows) != 1 || refusal.ModMismatch().Rows[0].Kind != ui.ModMismatchFiles ||
-		!strings.Contains(err.Error(), "written before saves named their mod items") {
-		t.Fatalf("a keyless save with an item: %v", err)
+	numbered := modTownFront(t, f, items, edited, rules.Default())
+	_, _, err := numbered.RestoreOriginal(held)
+	if rows := modLoadRows(t, err); !slices.Equal(rows, []ui.ModMismatchRow{{Kind: ui.ModMismatchItemNumber}}) || !slices.Contains(modTownCodes(numbered, "hero"), item.Code) {
+		t.Fatalf("a keyless save with an item: %+v", rows)
 	}
 	same := modTownFront(t, f, items, set, rules.Default())
 	if _, town, err := same.RestoreOriginal(held); err != nil || !town || !slices.Contains(modTownCodes(same, "hero"), item.Code) {
@@ -756,7 +798,7 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	}
 }
 
-func TestChangedModsAdmitAMissionSaveAndRefuseAnotherSet(t *testing.T) {
+func TestChangedModsAdmitATownAndAMissionSave(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(modTestSAV(t))
 	if err != nil {
 		t.Fatal(err)
@@ -795,11 +837,31 @@ func TestChangedModsAdmitAMissionSaveAndRefuseAnotherSet(t *testing.T) {
 		{"a town save under a renamed mod", town, renamed},
 		{"a mission save under a renamed mod", mission, renamed},
 	} {
-		_, err := applyModMark(c.saved, mapload.ModContext{Set: c.now}, rules.Rules{})
-		line := "this save was written under a different mod set: " + strings.Join(mod.Differences(set, c.now), "; ")
-		var refusal interface{ ModMismatch() ui.ModMismatch }
-		if !errors.As(err, &refusal) || refusal.ModMismatch().Reason != ui.ModMismatchSet || err.Error() != line && !strings.HasSuffix(err.Error(), line) {
-			t.Errorf("%s: %v, want %q", c.name, err, line)
+		if load, err := applyModMark(c.saved, mapload.ModContext{Set: c.now}, rules.Rules{}); err != nil || !load.changed {
+			t.Errorf("%s: %v", c.name, err)
 		}
+	}
+}
+
+// A town's list names a holder as the town's character pane does: a name of the
+// install's code page by its letters, a nameless one by his class.
+func TestATownListNamesTheHolderAsTheTownDoes(t *testing.T) {
+	in := &InstallResources{Words: ui.Words{UnitNames: []string{"", "Fighter"}}}
+	party := []mapload.PartyMember{{Name: "\x83\x90"}, {StartingHero: true, Class: 1}}
+	var rows, want []ui.ModMismatchRow
+	for _, k := range []ui.ModMismatchKind{ui.ModMismatchItemPack, ui.ModMismatchItemWorn, ui.ModMismatchLayer, ui.ModMismatchSkill, ui.ModMismatchSpell} {
+		for who, name := range []string{"\u0413\u0420", "Fighter"} {
+			rows = append(rows, ui.ModMismatchRow{Kind: k, Who: party[who].Name})
+			want = append(want, ui.ModMismatchRow{Kind: k, Who: name})
+		}
+	}
+	// One holder's rows stand together, in the order of the party.
+	slices.SortStableFunc(want, func(a, b ui.ModMismatchRow) int { return cmp.Compare(b.Who, a.Who) })
+	if got := in.townRows(rows, party, 1); !slices.Equal(got, want) {
+		t.Fatalf("%+v, want %+v", got, want)
+	}
+	// Loss control: a row that names no holder keeps its words.
+	if set := []ui.ModMismatchRow{{Kind: ui.ModMismatchState, Mod: "m"}}; !slices.Equal(in.townRows(set, party, 1), set) {
+		t.Fatal("a row without a holder gained one")
 	}
 }

@@ -94,6 +94,10 @@ func recordField(r sim.Rules, id string, v mod.SettingRecord, state, hero, missi
 
 func checkEntry(store modStore[partySetting], r sim.Rules, changed bool, loss *modTownLoss) error {
 	for _, id := range slices.Sorted(maps.Keys(store)) {
+		loss.state(id)
+		if loss.mods.off(id) {
+			continue
+		}
 		rows := store[id]
 		kept := rows[:0]
 		for _, v := range rows {
@@ -206,8 +210,10 @@ func carryLiveEntry(c carrierTown) error {
 	}
 	store := modStore[partySetting]{}
 	for id, rows := range c.t.liveEntry {
+		// The World holds no value of a mod that is off.
+		off := !slices.ContainsFunc(fields, func(f rules.LiveField) bool { return f.Mod == id })
 		for _, v := range rows {
-			if v.state && !active[v.Member] || !v.state && !present[v.Member] {
+			if off || v.state && !active[v.Member] || !v.state && !present[v.Member] {
 				store[id] = append(store[id], v)
 			}
 		}

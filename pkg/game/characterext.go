@@ -375,8 +375,6 @@ func (c *storedCharacter) lift(row characterStoreRow, records []byte, t *mapload
 		return modMarkRefusal("%v", err)
 	}
 	mods := tableModContext(t)
-	// Records without a mark name no item of a mod.
-	mods.AcceptUnmarked = true
 	_, changed, err := admitModMark(mark, marked, mods, func(_, _ mod.Set, _ []mod.Difference) bool { return mark.resolves(mods.Items) })
 	if err != nil {
 		return err

@@ -2,11 +2,9 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -295,11 +293,8 @@ func TestReleaseModItemShopEquipSaveAndLoad(t *testing.T) {
 		t.Fatalf("after the second LOAD the slots are %v and the positions %v", worn, positionCodes(h.Carried[0].Positions))
 	}
 
-	// A LOAD without the mod refuses and names it; so does a LOAD under another
-	// mod set.
-	if _, err := modItemReload(t, raw2, true); err == nil || !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "heavy-armor") {
-		t.Fatalf("a load without the mod: %v", err)
-	}
+	_, err = modItemReload(t, raw2, true)
+	modsWentOff(t, err)
 }
 
 func TestReleaseModItemChangeAppliesToTheShippedRow(t *testing.T) {

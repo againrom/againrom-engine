@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 )
 
 // characterLocation is one party member's world-map place: the member's key
@@ -51,6 +52,18 @@ func (l *characterLocations) place(members []string, at partyPlace) {
 	for _, key := range members {
 		l.set(key, at)
 	}
+}
+
+// inTown is l with town id for each member who stood in a town t's campaign
+// does not have.
+func (l characterLocations) inTown(t *Town, id int) characterLocations {
+	out := slices.Clone(l)
+	for i := range out {
+		if at := &out[i].at; at.kind == placeTown && !slices.ContainsFunc(t.camp.Towns.chapterTowns(), func(e town.Entry) bool { return e.ID == at.id }) {
+			at.id = id
+		}
+	}
+	return out
 }
 
 // walkerMember is the party member ID one walker key names: the hero's own,

@@ -47,6 +47,10 @@ type TreeDescription struct {
 	Kept []string
 }
 
+func (d TreeDescription) HoldsDialogues() bool {
+	return slices.ContainsFunc(d.Files, func(f TreeFile) bool { return f.Kind == dialoguesKind })
+}
+
 // OldPath is the value of Key at Line of data file File that names the file
 // Rel outside the folder under assets that holds the kind's files. Index is
 // the element of a list value, from 0, or -1 for a string value; Ref is the

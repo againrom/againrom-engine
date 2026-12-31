@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -222,15 +221,25 @@ func replacedMissionPlays(t *testing.T, mods string, plain *FrontEnd, unmarked [
 		t.Fatalf("the cold LOAD holds %d entities, want %d", got, want)
 	}
 
-	// A LOAD without the mod refuses, naming it.
-	if _, _, err := guestFront(t, "").RestoreOriginal(saved); !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), replaceModID) {
+	// A LOAD without the mod has no map to open and names the mod.
+	if _, _, err := guestFront(t, "").RestoreOriginal(saved); err == nil || !strings.Contains(err.Error(), replaceModID) {
 		t.Fatalf("LOAD without the mod: %v", err)
 	}
-	// An unmarked save of the installed mission 20 is refused under the mod
-	// even where unmarked saves are accepted.
-	k := guestFront(t, mods, replaceModID)
-	k.Table.Mods.AcceptUnmarked = true
-	if _, _, err := k.RestoreOriginal(unmarked); !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), "replaces that mission's map") {
-		t.Fatalf("unmarked LOAD under the mod: %v", err)
+	// A save of the installed mission 20 opens under the mod on the installed
+	// map, and so does its next SAVE.
+	raw := unmarked
+	for range 2 {
+		k := guestFront(t, mods, replaceModID)
+		open, town, err := k.RestoreOriginal(raw)
+		if err != nil || town {
+			t.Fatalf("unmarked LOAD under the mod: town %v %v", town, err)
+		}
+		if err := k.App("installed mission load").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		if !mapHasUnit(k.live.mission.state.Map, id) {
+			t.Fatal("the LOAD took the map of the mod that replaces the mission")
+		}
+		raw = guestMissionSave(t, k)
 	}
 }

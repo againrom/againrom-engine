@@ -40,11 +40,16 @@ var recaptioned = map[string]bool{"load.mods.changed_hint": true, "load.mods.lay
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
-	"load.mods.number": true, "load.mods.trigger": true, "load.mods.reset": true, "load.mods.unit": true,
+	"load.mods.number": true, "load.mods.trigger": true, "load.mods.reset": true, "load.mods.unit": true, "load.mods.on_ground": true,
 	"load.mods.unnamed_settings": true,
 	"load.mods.ground":           true, "load.mods.moved_class": true, "load.mods.no_class": true, "load.mods.no_spell": true,
 	"load.mods.size": true, "load.mods.kept": true, "load.mods.detach": true, "load.mods.reserved": true,
 	"load.mods.no_mission": true, "load.mods.unbound": true,
+	"load.mods.global": true, "load.mods.register": true, "load.mods.report": true, "load.mods.unread": true,
+	"load.mods.item_number": true, "load.mods.town": true, "load.mods.town_moved": true, "load.mods.main": true,
+	"load.mods.map": true, "load.mods.guest_gone": true, "load.mods.guest_moved": true, "load.mods.kept_item": true, "load.mods.kept_ground": true, "load.mods.kept_spell": true,
+	"load.mods.kept_state": true, "load.mods.back_item": true, "load.mods.back_worn": true, "load.mods.back_ground": true,
+	"load.mods.back_spell": true, "load.mods.back_state": true, "load.mods.expired_item": true, "load.mods.expired_spell": true,
 	"load.roles.title": true, "load.roles.row": true,
 	"load.part.title": true, "load.part.town": true, "load.part.mission": true, "load.part.chance": true,
 	"menu.mods": true, "menu.mod_close": true,

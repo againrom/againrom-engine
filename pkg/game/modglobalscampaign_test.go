@@ -3,10 +3,12 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/internal/synth"
@@ -180,13 +182,19 @@ func millWonTown(t *testing.T, f *FrontEnd) []byte {
 
 // townLoad loads raw into a new front over the mod at dir and opens mission
 // 20 from its town.
-func townLoad(t *testing.T, dir string, mill, raw []byte) *FrontEnd {
+func townLoad(t *testing.T, dir string, mill, raw []byte, lost ...ui.ModMismatchRow) *FrontEnd {
 	t.Helper()
 	cold := globalsMillBase(t, mill)
 	if _, err := launchMods(t, cold, dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+	_, town, err := cold.RestoreOriginal(raw)
+	if err != nil {
+		if rows := modLoadRows(t, err); !slices.Equal(rows, lost) {
+			t.Fatalf("the LOAD lists %+v, want %+v", rows, lost)
+		}
+	}
+	if !town || (err == nil) != (len(lost) == 0) {
 		t.Fatal("town LOAD", town, err)
 	}
 	if err := cold.App("globals town").OpenMission(cold.MissionOpener(20)); err != nil {
@@ -391,7 +399,8 @@ func TestGlobalsCampaignChangedDeclaration(t *testing.T) {
 		"[[global]]\nid = 4\nname = \"late\"\ninitial = 8\n")
 	mill := globalsYardMap(t)
 	dir := globalsMillCopy(t, mill, changed)
-	cold := townLoad(t, dir, mill, raw)
+	near := millWonGlobals[2]
+	cold := townLoad(t, dir, mill, raw, ui.ModMismatchRow{Kind: ui.ModMismatchGlobal, Mod: millGlobalsName, What: fmt.Sprint(near.ID), Saved: fmt.Sprint(near.Value)})
 	if got, want := cold.Town.modGlobals()[millGlobalsName], millWonGlobals[:2]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the admitted store is %v, want %v", got, want)
 	}
@@ -433,7 +442,7 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 	if again, _, _ := sav.NativeMods(doc.State); !bytes.Equal(first, again) {
 		t.Fatalf("written back as %s, was %s", again, first)
 	}
-	// An id outside the range is refused, naming the mod.
+	// A mark with an id outside the range is not read.
 	bad := modGlobalStore{"gone": {{ID: 2000, Value: 1}}}
 	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, bad, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -441,8 +450,8 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 	if marked, err = sav.EncodeDocumentData(doc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applyModMark(marked, f.Table.Mods, rules.Rules{}); err == nil {
-		t.Fatal("a mark naming global 2000 was admitted")
+	if l := modUnread(t, marked, f.Table.Mods); l.globals != nil {
+		t.Fatalf("a mark naming global 2000 gave %v", l.globals)
 	}
 }
 

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,7 +169,6 @@ func TestReleaseModSlotItemSurvivesAMissionSaveAndColdLoad(t *testing.T) {
 	if standIn.Defence == 6 || after.Defence-before.Defence == standIn.Defence-old.Defence {
 		t.Fatal("the stand-in's numbers equal the mod item's, so the witness proves nothing")
 	}
-	if _, _, err := releaseFront(t).RestoreOriginal(raw); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a mission LOAD without the mod: %v", err)
-	}
+	_, _, err = releaseFront(t).RestoreOriginal(raw)
+	modsWentOff(t, err)
 }

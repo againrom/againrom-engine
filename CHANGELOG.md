@@ -24,6 +24,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] A mage you order to attack your own or an allied unit now uses his marked attack spell on it, as he would against an enemy. He never picks your own units by himself.
 - [BASE] In single player a shop on the map no longer shows the enter pointer, and a click on it is a click on an ordinary building. Network games are unchanged.
+- [BASE] A save now opens when its mods were switched off, removed or added. The load window lists what is missing, and the things of a mod that is off come back when you turn it on again.
 - [ROM2] An added mission now pays the promised gold on the first win, including after a load.
 - [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.
 - [BASE] Ctrl-click the ground in either game or an enemy unit in the second game to move and fight along the way. Press A first to attack one target.

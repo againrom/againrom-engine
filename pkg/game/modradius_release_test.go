@@ -216,9 +216,14 @@ func TestReleaseModFireBallRadiusCoversTheMapAndSurvivesSaveAndLoad(t *testing.T
 		t.Fatalf("restored in-flight cast drew %d bursts, want %d", got, bursts)
 	}
 
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(during); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the save opens during the bursts, under the installed row.
+	off, _ := openWithoutMods(t, during)
+	plain := off.live
+	if rule, _ := plain.world.Spell(fireBallSpell); rule.Radius != 1 {
+		t.Errorf("without the mod the Fire_Ball radius is %d, want 1", rule.Radius)
+	}
+	for range 100 {
+		plain.tick()
 	}
 }
 

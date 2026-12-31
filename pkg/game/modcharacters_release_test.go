@@ -295,10 +295,8 @@ func TestReleaseModCharacterSavesAndLoadsAsSAV(t *testing.T) {
 		t.Fatalf("after the second LOAD: %v %v", ok, girlWitness(h, again))
 	}
 
-	// A LOAD without the mod refuses by the mod mark.
-	if _, err := characterModReload(t, raw, true); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err = characterModReload(t, raw, true)
+	modsWentOff(t, err)
 
 	// Loss control: the same hire in an unmodded game saves an armoured girl,
 	// and the witness refuses her after her own cold LOAD.
@@ -388,9 +386,8 @@ func TestReleaseModCharacterInAMissionAndItsSave(t *testing.T) {
 		t.Fatalf("after the LOAD the map entity is named %q, want %q", drawn, girlName(g))
 	}
 
-	if _, _, err := characterModFront(t, false).RestoreOriginal(saved); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("a mission LOAD without the mod: %v", err)
-	}
+	_, _, err = characterModFront(t, false).RestoreOriginal(saved)
+	modsWentOff(t, err)
 }
 
 func TestReleaseModCharacterTavernScreenshot(t *testing.T) {

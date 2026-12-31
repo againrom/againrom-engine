@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -99,19 +100,45 @@ func TestSetModMissionsRefusesAReplacementTheInstallDoesNotBearOut(t *testing.T)
 	}
 }
 
-func TestAnUnmarkedSaveInsideAReplacedMissionIsRefused(t *testing.T) {
-	ctx := mapload.ModContext{Missions: mod.MissionData{Missions: []mod.Mission{replaceDecl()}}}
-	unmarked := []byte("an unmarked save")
-	if err := refuseUnmarkedReplaced(unmarked, 20, ctx); err == nil ||
-		!strings.Contains(err.Error(), `mission 20 without a mod mark, and mod "r" replaces that mission's map`) {
-		t.Fatalf("mission 20: %v", err)
+// A save opens on the map it was made on: the installed one past the mod that
+// replaces it, and none where the mod that served it is off.
+func TestASaveOpensOnTheMapItWasMadeOn(t *testing.T) {
+	f := replaceFixtureFront(t)
+	installed, err := f.Archives.Containers.ReadFile("scenario/20.alm")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, n := range []int{0, 10} {
-		if err := refuseUnmarkedReplaced(unmarked, n, ctx); err != nil {
-			t.Fatalf("mission %d: %v", n, err)
+	r := replaceDecl()
+	if _, err := f.SetModMissions(mod.MissionData{Missions: []mod.Mission{r}}); err != nil {
+		t.Fatal(err)
+	}
+	base, off := "", "gone"
+	for name, c := range map[string]struct {
+		n     int
+		owner *string
+		want  []byte
+		err   string
+	}{
+		"unmarked":            {n: 20, want: installed},
+		"the installed map":   {n: 20, owner: &base, want: installed},
+		"the mod's map":       {n: 20, owner: &r.Mod},
+		"a map of an off mod": {n: 20, owner: &off, err: off},
+		"no replaced mission": {n: 10},
+	} {
+		src := &originalSource{campaign: &originalCampaignDecode{mission: c.n}, mods: modMarkLoad{mapOf: c.owner}}
+		names, err := src.savedMap(&f.InstallResources, 0)
+		if c.err != "" {
+			if err == nil || !strings.Contains(err.Error(), c.err) {
+				t.Errorf("%s: %v, want a refusal that names %q", name, err, c.err)
+			}
+			continue
 		}
-	}
-	if err := refuseUnmarkedReplaced(unmarked, 20, mapload.ModContext{}); err != nil {
-		t.Fatalf("without the mod: %v", err)
+		var got []byte
+		if names != nil {
+			got = names.bytes
+		}
+		if err != nil || !bytes.Equal(got, c.want) {
+			t.Errorf("%s: %d bytes past the mod, want %d: %v", name, len(got), len(c.want), err)
+		}
 	}
 }

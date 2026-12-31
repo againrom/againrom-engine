@@ -89,8 +89,8 @@ func missionFlowSave(t *testing.T, f *FrontEnd, auto uint32) []byte {
 	if c.AutoGetMission != auto {
 		t.Fatalf("campaign %+v, want AutoGetMission %d", c, auto)
 	}
-	if !carriesModMark(b) {
-		t.Fatal("no mod mark")
+	if _, marked, err := savedModMark(b); err != nil || !marked {
+		t.Fatal("no mod mark", err)
 	}
 	return b
 }

@@ -111,7 +111,7 @@ A `Bsg&` town file states the game in the original's records. Leaves in the
 | Leaf | Content |
 | --- | --- |
 | `AgainromSeed` | the random session. Every town file has it; a mission file has it but for those named under Mission files |
-| `AgainromMods` | The mod mark uses the object numbers of this file. Its optional mission record names creature types and definition rows, building classes, trigger items and live fields, and gives the map dimensions. In `fields`, `state` distinguishes mod memory from a setting of the same name. `mission` marks memory for one mission. Both flags default to false. |
+| `AgainromMods` | The mod mark uses the object numbers of this file. Its optional mission record names creature types and definition rows, building classes, trigger items and live fields, and gives the map dimensions. In `fields`, `state` distinguishes mod memory from a setting of the same name. `mission` marks memory for one mission. Both flags default to false. `mission.map` is the mod whose map the mission runs on. The optional `kept` holds what LOAD took for mods that are off: `things` (holder, mod, key, code, item, count, slot or place), `spells` and `values`. SAVE writes it again unchanged. Without it nothing is kept. |
 | `AgainromActions` | `Version` 1 with `Town`, and party, object and inventory rows where a mod names an item or a member differs |
 | `AgainromForm` | the engine's own document, as in a mission file |
 
@@ -129,7 +129,7 @@ A row of `Town` stands only where the records give another value: `Session`,
 | no `AgainromSeed`, `AgainromForm` | `AgainromForm`: every file of an older build, and the missions named below |
 | neither | the records; in a mission the `Mission` rows too, where they are |
 | a leaf does not read (its frame, its JSON, its version), `AgainromForm` | `AgainromForm` |
-| the same without `AgainromForm` | the records and the leaves that read; an unreadable `AgainromMods` refuses |
+| the same without `AgainromForm` | the records and the leaves that read; an unreadable `AgainromMods` is named and the items load by number |
 | a leaf of an unknown name | left out |
 
 A leaf may read and yet not fit the records. LOAD then begins again, once, with

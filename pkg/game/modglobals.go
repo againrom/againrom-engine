@@ -2,10 +2,8 @@ package game
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
-	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
@@ -73,27 +71,6 @@ func (t *Town) changeGlobal(b *townBook, modID string, c mod.DialogueGlobal) {
 		list = slices.Insert(list, i, sim.ScriptGlobal{ID: c.ID, Value: v})
 	}
 	globalKind.keepOn(t, modID, list)
-}
-
-// admittedGlobals is the store a LOAD keeps under the active mods: an active mod
-// keeps the ids it declares now and drops the others, and a mod that is not
-// active keeps its values untouched, so the next SAVE writes them back.
-func admittedGlobals(s modGlobalStore, ctx mapload.ModContext) modGlobalStore {
-	var out modGlobalStore
-	for _, id := range slices.Sorted(maps.Keys(s)) {
-		values := s[id]
-		if slices.ContainsFunc(ctx.Set.Mods, func(m mod.SetEntry) bool { return m.ID == id }) {
-			values = slices.DeleteFunc(slices.Clone(values), func(g sim.ScriptGlobal) bool { return !ctx.Globals.Declares(id, g.ID) })
-		}
-		if len(values) == 0 {
-			continue
-		}
-		if out == nil {
-			out = modGlobalStore{}
-		}
-		out[id] = values
-	}
-	return out
 }
 
 // modMarkGlobal is one global's value in the mod mark.

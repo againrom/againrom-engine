@@ -771,6 +771,8 @@ func (f *FrontEnd) restoreSource(from sav.LoadSource, guest *guestMission) (open
 		// The records of the won links wait above the town's own list, each
 		// replacing the town's record of his key.
 		src.guest = guest.over(src.guest)
+		// The game in progress holds what the stash kept.
+		src.campaign.town.kept = nil
 	}
 	selectedMarkers, err := f.campaign().selectedMarkers(f, src)
 	if err != nil {
@@ -875,6 +877,10 @@ type originalCampaignDecode struct {
 	// dropped are the campaign missions a town save under changed mods named
 	// and the active campaign no longer declares (pruneUndeclaredMissions).
 	dropped []int
+	// lost names the towns and the main mission the campaign no longer has,
+	// stands the town the party's place moved to, 0 where it did not.
+	lost   []ui.ModMismatchRow
+	stands int
 }
 
 // decodeOriginalCampaign decodes and validates the complete campaign
@@ -944,6 +950,8 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	restoredTown := NewTown(campaign.townData(currentSession.statesCampaign()))
 	var restoredProgress *campaignProgress
 	var dropped []int
+	var lost []ui.ModMismatchRow
+	var stands int
 	projection, ok, err := sf.Campaign()
 	if err != nil {
 		return nil, err
@@ -973,6 +981,9 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		}
 	} else if ok {
 		if changed {
+			if n == 0 {
+				lost = standInMain(campaign, &projection)
+			}
 			dropped = pruneUndeclaredMissions(campaign, &projection)
 			if n != 0 && slices.Contains(dropped, n) {
 				return nil, missionLoadError{word: "load.mods.no_mission", name: fmt.Sprint(n)}
@@ -1001,7 +1012,18 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 			restoredTown.taken[offerRef{r.Chapter, TownBuilding(r.Building), r.Index}] = true
 		}
 		restoredTown.offerLabels = cloneOfferLabels(currentSession.OfferLabels)
-		if err := restoredTown.restoreTowns(currentSession.Towns); err != nil {
+		towns := currentSession.Towns
+		if changed {
+			var gone []ui.ModMismatchRow
+			towns, gone = restoredTown.heldTowns(towns, currentSession.Won)
+			if lost = append(lost, gone...); len(gone) != 0 {
+				stands = towns.Town
+			}
+			currentSession.ConsumedHeroGrants = slices.DeleteFunc(slices.Clone(currentSession.ConsumedHeroGrants), func(chapter int) bool {
+				return len(campaign.Chapters[chapter].AddHero) == 0
+			})
+		}
+		if err := restoredTown.restoreTowns(towns); err != nil {
 			return nil, err
 		}
 		for _, n := range currentSession.Won {
@@ -1034,7 +1056,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	}
 	return &originalCampaignDecode{difficulty: difficulty, mission: n, town: restoredTown, progress: restoredProgress,
 		session: currentSession, actions: currentActions, document: currentDocument, quickSpells: quickSpells,
-		fileSession: stated.session, randomSession: savedRandom, dropped: dropped}, nil
+		fileSession: stated.session, randomSession: savedRandom, dropped: dropped, lost: lost, stands: stands}, nil
 }
 
 // healGuestChapter puts the campaign record of a save inside a guest's mission
@@ -1079,13 +1101,14 @@ func (f *FrontEnd) restoreOriginalTown(src *originalSource, in originalInstall, 
 	if err := f.takeModLoss(&draft, loss); err != nil {
 		return nil, fmt.Errorf("original between-mission save: %w", err)
 	}
+	src.returnToTown(&draft, &f.InstallResources, &loss)
 	f.Units = cloneCandidateUnits(f.Units)
 	f.installCandidate(&restoreCandidate{fame: draft.fame, quickSpells: src.quickSpells, offered: src.offered(),
 		difficulty: src.campaign.difficulty, town: draft.Town, carried: draft.Carried,
 		originalCity: draft.originalCity, townOnly: true, worldSelectedOnce: selectedMarkers, worldMapReturn: src.worldMapReturn(),
 		randomSession: &src.currentRandom, guest: src.guest, guestWaiting: src.campaign.session != nil && src.campaign.session.GuestWaiting})
 	f.CampaignSession.reportTown(src, report)
-	rows := loss.rows
+	rows := f.townRows(loss.rows, draft.Carried, in.selector)
 	for _, p := range report.Packed {
 		rows = addPackedRow(rows, draft.Carried[p.member].Name, p, in.table, &f.Words, in.selector)
 	}
@@ -1095,6 +1118,10 @@ func (f *FrontEnd) restoreOriginalTown(src *originalSource, in originalInstall, 
 // restoreOriginalMission prepares the mission an original SAV was saved in and
 // returns the opener that commits it.
 func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstall, selectedMarkers map[int]bool) (ui.MapOpener, bool, []ui.ModMismatchRow, error) {
+	names, err := src.savedMap(&f.InstallResources, in.selector)
+	if err != nil {
+		return nil, false, nil, err
+	}
 	plan, err := src.planMission(in, cloneCandidateUnits(f.Units), selectedMarkers)
 	if err != nil {
 		return nil, false, nil, err
@@ -1117,8 +1144,13 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	var lost []ui.ModMismatchRow
 	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse, liveBank: liveBank,
 		prepare: src.prepareMission(in, plan), activate: &candidate.activate, units: candidate.units,
-		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), savedSize: src.mods.names, fill: f.campaignFill(),
-		loaded: func(mw *mapWorld) { lost = src.missionRows(mw, in.selector) }})
+		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), savedSize: names, fill: f.campaignFill(),
+		loaded: func(mw *mapWorld) {
+			if names != nil && names.bytes != nil {
+				mw.mission.state.mapOf = names.Map
+			}
+			lost = src.missionRows(mw, in.selector)
+		}})
 	candidate.prepared.viewer, candidate.prepared.tick, candidate.prepared.order, candidate.prepared.cadence,
 		candidate.prepared.affect, candidate.prepared.advance, candidate.prepared.attack, candidate.prepared.grab,
 		candidate.prepared.stance, candidate.prepared.march, err = open()

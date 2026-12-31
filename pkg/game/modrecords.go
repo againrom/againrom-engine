@@ -44,6 +44,10 @@ type recordCodes struct {
 	items  []mapload.ModItem
 	rows   []ui.ModMismatchRow
 	layers map[[2]string][]ui.ModMismatchRow
+	mods   modPresence
+	// holder is whose record is read, nil where what it loses is not kept.
+	holder *keptHolder
+	things []keptThing
 }
 
 // A mark older than Coded names only its item objects and layers. Even an
@@ -91,20 +95,74 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 	return r
 }
 
-func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKind) (data.ItemCode, bool) {
+func (r *recordCodes) named(old data.ItemCode) (modMarkItem, bool) {
 	n, named := r.names[old.Word()]
 	if !named && old.Family().Equipment() {
 		n, named = r.byRow[[2]int{old.B(), old.D()}]
 	}
 	material, added := r.owns[old.Own()]
-	if !named && !added {
+	return modMarkItem{Code: old.Word(), Row: uint8(old.D()), Mod: n.Mod, Key: n.Key, Own: material.Own, MaterialMod: material.Mod, Material: material.Key}, named || added
+}
+
+func (r *recordCodes) keep(it sim.ItemInstance, count uint32, slot int, place string) {
+	mark, known := r.named(mapload.CodeOf(it))
+	if r.holder == nil || it.Code == 0 || !known || !r.mods.off(mark.Mod) {
+		return
+	}
+	if _, held := mark.now(r.items); !held {
+		thing := newKeptThing(*r.holder, mark, it, count, slot, place)
+		thing.at = len(r.things)
+		r.things = append(r.things, thing)
+	}
+}
+
+// keepMember is keep over the worn and carried things of m, each once: a
+// record states them in several forms.
+func (r *recordCodes) keepMember(m *mapload.PartyMember, marked bool) {
+	for i, it := range m.WornItems {
+		if it.Empty() {
+			it = sim.PlainItem(m.Worn[i])
+			if w := m.Weapon; i == 0 && it.Code == 0 && w != nil && !m.WeaponMaterialized {
+				it = sim.PlainItem(w.Code.Word())
+			}
+		}
+		r.keep(it, 1, i+1, "")
+	}
+	items, codes := m.CarriedItems, m.Carried
+	if c := m.Carry; c != nil {
+		if c.OrderedStacks != nil {
+			items, codes = nil, nil
+		} else if len(c.ItemInstances)+len(c.Items) != 0 {
+			items, codes = c.ItemInstances, c.Items
+		}
+		for _, s := range c.OrderedStacks {
+			r.keep(s.Instance(), s.Count, 0, "")
+		}
+	}
+	// The second game's bag has its items alone, with no list of codes.
+	for i := range max(len(items), len(codes)) {
+		if i < len(items) && (i >= len(codes) || items[i].Code == codes[i]) {
+			r.keep(items[i], 1, 0, "")
+		} else {
+			r.keep(sim.PlainItem(codes[i]), 1, 0, "")
+		}
+	}
+	if !marked {
+		for _, p := range m.Positions {
+			r.keep(p.Item, 1, 0, p.Key)
+		}
+	}
+}
+
+func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKind) (data.ItemCode, bool) {
+	mark, known := r.named(old)
+	if !known {
 		return old, true
 	}
-	mark := modMarkItem{Code: old.Word(), Mod: n.Mod, Key: n.Key, Own: material.Own, MaterialMod: material.Mod, Material: material.Key}
 	r.material(old.Own())
 	m, ok := mark.now(r.items)
 	if !ok || kind == ui.ModMismatchLayer && m.Position.Key == "" {
-		r.lost(n, who, kind)
+		r.lost(modMarkName{Mod: mark.Mod, Key: mark.Key}, who, kind)
 		return 0, false
 	}
 	return m.ItemCode(), true
@@ -112,6 +170,11 @@ func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKin
 
 func (r *recordCodes) lost(n modMarkName, who string, kind ui.ModMismatchKind) {
 	row := ui.ModMismatchRow{Kind: kind, Who: who, Mod: n.Mod, What: n.Key}
+	// Only a thing that is held reads as put away.
+	if (kind == ui.ModMismatchItemPack || kind == ui.ModMismatchItemWorn) && r.holder != nil &&
+		slices.ContainsFunc(r.things, func(v keptThing) bool { return v.who == who && v.Mod == n.Mod && v.Key == n.Key }) {
+		row.Fate = ui.ModFateKept
+	}
 	if !slices.Contains(r.rows, row) {
 		r.rows = append(r.rows, row)
 	}
@@ -197,6 +260,9 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 	}
 	who := string(p.Name)
 	listed := len(r.rows)
+	if p.Member != nil {
+		r.keepMember(p.Member, marked)
+	}
 	if w := p.Weapon; w != nil {
 		w.Fallback = r.weapon(w.Fallback, who)
 		next, _ := r.next(data.ItemCode(w.NameCode), who, ui.ModMismatchItemWorn)
@@ -275,6 +341,9 @@ func (r *recordCodes) template(t *currentPartyTemplate, names ...string) {
 			continue
 		}
 		c := data.ItemCode(value)
+		if v, err := savedItemRecord(&sav.DocumentData{Objects: t.Records.Objects}, archiveIndex(i+1)); err == nil {
+			r.keep(v.Value.Instance(), v.Value.Count, 0, "")
+		}
 		next, ok := r.next(c, who, ui.ModMismatchItemPack)
 		if !ok {
 			gone[archiveIndex(i+1)] = true
@@ -356,23 +425,42 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 			}
 		}
 	}
+	// kept reads one source of records, whose people can stand in another too.
+	var kept []keptThing
+	source := func(read func()) {
+		r.things = nil
+		read()
+		kept, r.holder = keptUnion(kept, r.things), nil
+	}
+	hold := func(p *currentPartyMember, guest string) {
+		r.holder = &keptHolder{Member: string(p.ID), Guest: guest, who: string(p.Name)}
+	}
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
-		for i := range rows {
-			p := &rows[i]
-			listed := len(r.rows)
-			r.member(p, true)
-			if p.Template == nil && live[p.Entity] {
-				r.rows = r.rows[:listed]
+		source(func() {
+			for i := range rows {
+				p := &rows[i]
+				stands := p.Template == nil && live[p.Entity]
+				if r.holder = nil; !stands {
+					hold(p, "")
+				}
+				listed := len(r.rows)
+				r.member(p, true)
+				if stands {
+					r.rows = r.rows[:listed]
+				}
 			}
-		}
+		})
 	}
 	session := a.Session
 	if t := a.Town; t != nil {
 		session = t.Session
 		if t.Bag != nil {
-			for i := range *t.Bag {
-				r.member(&(*t.Bag)[i], false)
-			}
+			source(func() {
+				for i := range *t.Bag {
+					hold(&(*t.Bag)[i], "")
+					r.member(&(*t.Bag)[i], false)
+				}
+			})
 		}
 	}
 	if s := session; s != nil {
@@ -384,7 +472,10 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 			}
 			if g.Member != nil {
 				r.rows = r.rows[:listed]
-				layers = r.member(g.Member, false)
+				source(func() {
+					hold(g.Member, guestKey(g.Mod, g.Key))
+					layers = r.member(g.Member, false)
+				})
 			}
 			if len(layers) != 0 {
 				if r.layers == nil {
@@ -395,9 +486,14 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 			}
 		}
 		if s.statesCampaign() {
-			for i := range s.Second.Party {
-				r.member(&s.Second.Party[i], false)
-			}
+			source(func() {
+				for i := range s.Second.Party {
+					if doc.Head.Mission == 0 {
+						hold(&s.Second.Party[i], "")
+					}
+					r.member(&s.Second.Party[i], false)
+				}
+			})
 		}
 		kept := s.QuickSpells[:0]
 		for _, q := range s.QuickSpells {
@@ -408,6 +504,7 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 		}
 		s.QuickSpells = kept
 	}
+	r.things = kept
 	if r.err != nil {
 		return r.err
 	}
@@ -419,7 +516,7 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 }
 
 // recordsNamed reports that another load order leaves the save's item codes
-// matchable: its mark names every mod item, or it holds no record with item
+// matchable by name: its mark names every mod item, or it holds no record with item
 // codes by number (a waiting guest's, the second campaign's).
 func recordsNamed(saved []byte) bool {
 	doc, err := sav.DecodeDocumentData(saved)

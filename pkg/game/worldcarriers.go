@@ -380,6 +380,22 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreRegistryDead,
 				townWinRefused:  restoreRegistryDead,
 				townWin:         carryRegistryDead}},
+		{home: "what the save keeps of mods that are off, on the town alone",
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: func(c carrierTown) error { c.s.kept = c.t.kept; return nil },
+				townRestore: func(c carrierTown) error { c.t.kept = c.s.kept; return nil },
+				townMarked:  func(c carrierTown) error { c.t.kept = c.s.kept; return nil },
+				townGuestReturn: func(c carrierTown) error {
+					var k keptPart
+					for _, v := range []*keptPart{c.s.kept, c.t.kept} {
+						if v != nil {
+							k = keptPart{append(k.Things, v.Things...), append(k.Spells, v.Spells...), append(k.Values, v.Values...)}
+						}
+					}
+					c.t.kept = &k
+					return nil
+				},
+				townWinRefused: func(c carrierTown) error { c.t.kept = c.s.kept; return nil }}},
 		{home: "World character world-map locations, from a win or a join",
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture:     func(c carrierTown) error { c.s.locations = slices.Clone(c.t.locations); return nil },

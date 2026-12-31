@@ -54,8 +54,13 @@ func MissionMap(n int) (string, bool) {
 type Mission struct {
 	rolesUnbound bool
 	changedMods  bool
-	modLoss      *missionLoss
-	ownAliases   map[data.ItemCode]uint16
+	// goneSpells are the spells of absent mods a changed save may hold.
+	goneSpells uint32
+	// mapOf is the owner of a loaded mission's map where another mod replaces
+	// it now (missionNames.Map), nil elsewhere.
+	mapOf      *string
+	modLoss    *missionLoss
+	ownAliases map[data.ItemCode]uint16
 
 	// Number is the mission the world was built for.
 	Number int

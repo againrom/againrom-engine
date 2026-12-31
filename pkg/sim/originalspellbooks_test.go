@@ -20,6 +20,8 @@ func TestImportOriginalActorSpellbooksOnlyChangesBooksAndIsAtomic(t *testing.T) 
 		"absent membership":    {ID: 1, KnownSpells: 1 << 1, Book: Spellbook{State: BookAbsent}},
 		"unlearned parameters": {ID: 1, Book: book},
 		"bad membership":       {ID: 1, KnownSpells: 1, Book: Spellbook{State: BookPresent}},
+		"past the game's book": {ID: 1, KnownSpells: 1 << 29, Book: Spellbook{State: BookPresent}},
+		"another spell gone":   {ID: 1, KnownSpells: 1 << 29, Gone: 1 << 30, Book: Spellbook{State: BookPresent}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			hash := w.Hash()
@@ -51,6 +53,14 @@ func TestImportOriginalActorSpellbooksOnlyChangesBooksAndIsAtomic(t *testing.T) 
 	before[1].KnownSpells, before[1].Book = 0, Spellbook{State: BookAbsent}
 	if !reflect.DeepEqual(before, w.Entities()) {
 		t.Fatal("import changed unrelated state")
+	}
+	// A spell of an absent mod comes in with its book and is then taken.
+	past := OriginalActorSpellbook{ID: 1, KnownSpells: 1 << 29, Gone: 1 << 29, Book: Spellbook{State: BookPresent}}
+	if err := w.ImportOriginalActorSpellbooks([]OriginalActorSpellbook{past}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.TakeLoadedSpells(past.Gone); len(got) != 1 || got[0].Known != past.Gone || w.entities[1].KnownSpells != 0 {
+		t.Fatalf("took %+v, left %#x", got, w.entities[1].KnownSpells)
 	}
 }
 

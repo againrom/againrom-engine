@@ -71,6 +71,7 @@ type Snapshot struct {
 	// reports is the town's reports of won mod missions at capture; the mod
 	// mark writes it.
 	reports modReportStore
+	kept    *keptPart
 	// dead is the town's registry dead at capture; the mod mark writes it.
 	dead []string
 	// locations are the party members' world-map places at capture; the mod

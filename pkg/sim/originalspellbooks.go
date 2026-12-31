@@ -19,12 +19,15 @@ type OriginalActorSpellbook struct {
 	// class value: no original record of such a class holds a zero block.
 	CreatureSpells    [CreatureSpellSlots]CreatureSpell
 	HasCreatureSpells bool
+	// Gone are spells of absent mods. LOAD takes them from every book once the
+	// World stands, so the book is judged without them.
+	Gone uint32
 }
 
 // spellsPastBook reports that known names a spell past the book's slots and
 // that each such spell is a row of the world's spell table: a spell a mod
-// brings under a number no book slot has.
-func (w *World) spellsPastBook(known uint32) bool {
+// brings under a number no book slot has, or one of gone.
+func (w *World) spellsPastBook(known, gone uint32) bool {
 	if known&1 != 0 {
 		return false
 	}
@@ -33,7 +36,7 @@ func (w *World) spellsPastBook(known uint32) bool {
 		if known&(1<<id) == 0 {
 			continue
 		}
-		if !w.admitsSpellID(id) {
+		if gone&(1<<id) == 0 && !w.admitsSpellID(id) {
 			return false
 		}
 		found = true
@@ -68,13 +71,13 @@ func (w *World) ImportOriginalActorSpellbooks(books []OriginalActorSpellbook) er
 		switch book.Book.State {
 		case BookAbsent, BookPresent:
 		case BookNativeAbsent, BookNativePresent:
-			if !w.spellsPastBook(book.KnownSpells) {
+			if !w.spellsPastBook(book.KnownSpells, book.Gone) {
 				return fmt.Errorf("original actor spellbooks: entity %d has a native book mode without a table spell past the book", book.ID)
 			}
 		default:
 			return fmt.Errorf("original actor spellbooks: entity %d has no source presence", book.ID)
 		}
-		if book.KnownSpells&bookIDMask>>(w.bookSpellCount()+1) != 0 {
+		if book.KnownSpells&^book.Gone&bookIDMask>>(w.bookSpellCount()+1) != 0 {
 			return fmt.Errorf("original actor spellbooks: entity %d knows a spell past its game's book", book.ID)
 		}
 		if err := book.Book.Validate(book.KnownSpells); err != nil {

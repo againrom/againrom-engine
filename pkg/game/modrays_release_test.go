@@ -142,9 +142,16 @@ func TestReleaseModRaysHitAndDrawEveryEnemyAndSurviveSaveAndLoad(t *testing.T) {
 		late.tick()
 	}
 
-	plain := releaseFront(t)
-	if _, _, err := plain.RestoreOriginal(inFlight); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the save opens with the rays in flight, under the
+	// installed row, which states no cap.
+	off, _ := openWithoutMods(t, inFlight)
+	plain := off.live
+	installed := releaseSpellRows(t, off)[sim.PrismaticSpellID-1]
+	if rule, _ := plain.world.Spell(sim.PrismaticSpellID); rule.Rays != 0 || rule.ManaCost != installed.ManaCost {
+		t.Errorf("without the mod the spray is %+v, want no cap and mana %d", rule, installed.ManaCost)
+	}
+	for range 100 {
+		plain.tick()
 	}
 }
 

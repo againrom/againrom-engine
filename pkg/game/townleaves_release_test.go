@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -448,16 +447,16 @@ func townLeafForms(t *testing.T) (files map[string][]byte, want map[string]townL
 // TestTownLeavesByForm: a town file with the session leaf loads from its
 // records and leaves and leaves the copy unread. Where that leaf is absent or
 // a leaf does not read, it loads from its copy; without a copy the fields of
-// that leaf come from the records and the player is told, but a mod mark that
-// does not read refuses.
+// that leaf come from the records and the player is told. A mod mark that does
+// not read opens by number, with one row.
 func TestTownLeavesByForm(t *testing.T) {
 	files, want := townLeafForms(t)
 	for name, raw := range files {
 		want, opens := want[name]
 		got, err := townLeafSourceOf(t, raw)
 		if !opens {
-			if err == nil || !strings.Contains(err.Error(), "mod mark has format 99") {
-				t.Errorf("%s: LOAD gives %+v, %v, want the refusal of its mod mark", name, got, err)
+			if rows := modLoadRows(t, err); !slices.Equal(rows, []ui.ModMismatchRow{{Kind: ui.ModMismatchUnread}}) {
+				t.Errorf("%s: LOAD lists %+v, want its mod mark alone", name, rows)
 			}
 		} else if err != nil || got != want {
 			t.Errorf("%s: LOAD gives %+v, %v, want %+v", name, got, err, want)

@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -215,9 +214,8 @@ func TestReleaseModMaterialAllowedPairRollsShowsAndIsWorn(t *testing.T) {
 		t.Fatalf("after the LOAD the hero holds %#x", worn[0])
 	}
 	rewield(t, g, code)
-	if _, err := modRowsReload(t, raw, false); err == nil || !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), bonePikeMod) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err = modRowsReload(t, raw, false)
+	modsWentOff(t, err)
 }
 
 // TestReleaseModMaterialForbiddenPairNeverRolls: the no-iron-pike fixture
@@ -547,9 +545,8 @@ func TestReleaseModWeaponRowStrikesAtItsRangeAndSavesInAMission(t *testing.T) {
 
 	p := releaseFront(t)
 	_, _, pload := p.SaveSeams(store, OriginalStore{}, nil)
-	if _, _, err := pload(localOriginalSaveToken(name)); err == nil || !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), warGlaiveMod) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, _, err = pload(localOriginalSaveToken(name))
+	modsWentOff(t, err)
 }
 
 // TestReleaseModWeaponRowIsSoldWornAndSavedInTheTown: the glaive rolls in the
@@ -571,9 +568,8 @@ func TestReleaseModWeaponRowIsSoldWornAndSavedInTheTown(t *testing.T) {
 		t.Fatalf("after the LOAD the hero holds %#x", worn[0])
 	}
 	rewield(t, h, g.code)
-	if _, err := modRowsReload(t, raw, false); err == nil || !errors.Is(err, ErrModMark) || !strings.Contains(err.Error(), warGlaiveMod) {
-		t.Fatalf("a LOAD without the mod: %v", err)
-	}
+	_, err = modRowsReload(t, raw, false)
+	modsWentOff(t, err)
 }
 
 // oldTownSave is a town SAV written with no mod. AGAINROM_OLD_TOWN_SAV names
@@ -592,8 +588,7 @@ func oldTownSave(t *testing.T) []byte {
 }
 
 // TestReleaseModItemRowsLoadAnOldSave: an unmarked town SAV loads with no
-// mod and, as for every mod, under the fixture mods when the launcher accepts
-// unmarked saves; the next action, buying the mod's weapon, works.
+// mod and, as for every mod, under the fixture mods; the next action, buying the mod's weapon, works.
 func TestReleaseModItemRowsLoadAnOldSave(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	raw := oldTownSave(t)
@@ -607,11 +602,8 @@ func TestReleaseModItemRowsLoadAnOldSave(t *testing.T) {
 	if worn, _ := currentTownMember(t, plain, "hero"); worn[0] == 0 {
 		t.Fatal("the old save's hero holds no weapon")
 	}
-	if _, err := modRowsReload(t, raw, false, warGlaiveMod); err == nil || !errors.Is(err, ErrModMark) {
-		t.Fatalf("an unmarked save under a mod without -mods-accept-unmarked: %v", err)
-	}
 	for _, ids := range [][]string{{warGlaiveMod}, {bonePikeMod}, {noIronPikeMod}} {
-		g, err := modRowsReload(t, raw, true, ids...)
+		g, err := modRowsReload(t, raw, false, ids...)
 		if err != nil {
 			t.Fatalf("%v: %v", ids, err)
 		}
