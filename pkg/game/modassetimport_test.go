@@ -342,7 +342,7 @@ func TestImportTakesEverySortTheTreeKeepsUnderAssets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("the import takes %v; the tree keeps %v", got, want)
 	}
-	if kinds := modAssetKinds(); !reflect.DeepEqual(kinds, []string{"items", "bodies", "speakers", "towns", "spells", "documents", "structures", "dolls", "objects", "creatures"}) {
+	if kinds := modAssetKinds(); !reflect.DeepEqual(kinds, []string{"items", "bodies", "speakers", "towns", "spells", "documents", "structures", "dolls", "objects", "creatures", "buttons"}) {
 		t.Fatalf("the import's kinds are %v", kinds)
 	}
 
@@ -371,6 +371,21 @@ func TestImportTakesEverySortTheTreeKeepsUnderAssets(t *testing.T) {
 		if held[rel] != string(data) {
 			t.Errorf("the save did not write %s", rel)
 		}
+	}
+}
+
+// A small button's picture is taken at its one size; another is refused with
+// both sizes said.
+func TestImportTakesAButtonPictureOfItsSizeOnly(t *testing.T) {
+	s, _, _ := modAssetProject(t, "en")
+	source, _ := assetFile(t, "bell.png", assetPNG(t, 40, 24, color.RGBA{B: 200, A: 255}))
+	if _, _, err := s.ImportModAsset("buttons", source, false); err == nil || !strings.Contains(err.Error(), "40x24") || !strings.Contains(err.Error(), "32x32") {
+		t.Fatalf("a 40x24 button picture: %v, want both sizes said", err)
+	}
+	source, data := assetFile(t, "bell.png", assetPNG(t, 32, 32, color.RGBA{B: 200, A: 255}))
+	got, _, err := s.ImportModAsset("buttons", source, false)
+	if err != nil || got != mod.ButtonsFolder+"/bell.png" || !bytes.Equal(s.workspace.Project.Files[got], data) {
+		t.Fatalf("a 32x32 button picture: %q, %v", got, err)
 	}
 }
 

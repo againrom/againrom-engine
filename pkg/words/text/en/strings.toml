@@ -3087,6 +3087,7 @@
 "editor.asset.replace" = "The mod already holds %s. Replace it?"
 "editor.asset.err.kind" = "the mod keeps no files of the kind %q under assets"
 "editor.asset.err.type" = "%s is not a file %s takes; it takes %s"
+"editor.asset.err.buttonsize" = "the picture is %dx%d; a small button takes %dx%d"
 "editor.asset.err.size" = "the file is larger than %d bytes, the most a mod's file may hold"
 "editor.mod.terrain" = "Terrain"
 "editor.terrain.add" = "Add terrain"

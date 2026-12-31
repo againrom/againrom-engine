@@ -14,6 +14,7 @@ import (
 
 	"againrom/pkg/formats/pal"
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/namefold"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -29,6 +30,13 @@ type modAsset struct {
 	ref               mod.Reference
 	check             func([]byte) error
 }
+
+// buttonAssets is the folder of a mod's small button pictures.
+var buttonAssets = path.Base(mod.ButtonsFolder)
+
+// buttonPictureRule is a small button's picture.
+var buttonPictureRule = modPictureRule{size: sizeExact, w: modui.ButtonSide, h: modui.ButtonSide,
+	sizeWord: wordRef("editor.asset.err.buttonsize")}
 
 // noSlot is the slot of a file the folder's own sort of check reads.
 const noSlot = ""
@@ -61,6 +69,7 @@ var modAssets = append([]modAsset{
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePalette, check: func(b []byte) error { _, err := pal.Decode(b); return err }},
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePicture, check: bmpPictureRule.takes},
 	{folder: mod.CreatureSheet.Kind, ref: mod.CreatureSound, check: modSoundError},
+	{folder: buttonAssets, ref: mod.ButtonIcon, check: buttonPictureRule.takes},
 }, documentLookAssets()...)
 
 // documentLookAssets are the pictures of a register's look, each held to the

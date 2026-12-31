@@ -3081,6 +3081,7 @@
 "editor.asset.replace" = "В моде уже есть %s. Заменить?"
 "editor.asset.err.kind" = "мод не хранит в assets файлы вида %q"
 "editor.asset.err.type" = "%s не подходит для %s; сюда идут файлы %s"
+"editor.asset.err.buttonsize" = "размер картинки %dx%d; маленькой кнопке нужна %dx%d"
 "editor.asset.err.size" = "файл больше %d байт; это предел для файла мода"
 "editor.mod.terrain" = "Земля"
 "editor.terrain.add" = "Добавить землю"

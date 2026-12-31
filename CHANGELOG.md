@@ -213,6 +213,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The map editor now opens the maps of a mod whose sharper sheets are larger than 1 MB, and no longer reads every sheet of such a mod into memory. Removing or replacing a sheet can still be undone, also after a save.
 - [BASE] A mod script can now act on every loss of health by a blow, a spell or poison with `on_damage`, and learns who did it, how much, by what and whether it felled the target. The example vampire heals a hero by a share of the harm he does.
 - [ROM1] The check of a mod now measures a mission title in the font of the world map card. It warned about some titles that fit and missed some Russian titles that are cut.
+- [BASE] The map editor imports a picture for a small button of a mod. It refuses a picture that is not 32x32 and says the size.
 
 ## 0.183.0
 

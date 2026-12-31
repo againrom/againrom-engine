@@ -176,6 +176,7 @@ var (
 	TownPicture      = Reference{Kind: "towns", tables: []string{"town"}, fields: []string{"picture"}, exts: []string{".png"}, loose: true}
 	SpeakerPicture   = Reference{Kind: "speakers", tables: []string{"speaker"}, fields: []string{"picture"}, loose: true}
 	StructurePicture = Reference{Kind: "structures", tables: []string{"structure"}, fields: []string{"picture", "destroyed", "info_picture"}, exts: []string{".png"}}
+	ButtonIcon       = Reference{Kind: "button pictures", exts: []string{".png"}}
 	ObjectPicture    = Reference{Kind: "objects", tables: []string{"object"}, fields: []string{"picture"}, exts: []string{".png"}}
 	SpellIcon        = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"icon"}, exts: []string{".png"}}
 	SpellEffect      = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast", "burst"}, exts: []string{".16a", ".256"}}
