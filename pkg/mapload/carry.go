@@ -87,12 +87,21 @@ type Carry struct {
 // him by its own map's drop cell and mints his pools from the fold, exactly as
 // it does for a party that came from no save at all.
 func CarryParty(party []PartyMember, w *sim.World, ids []sim.EntityID) []PartyMember {
-	return CarryPartyOf(party, w, ids, func(e sim.Entity) bool { return e.Alive() })
+	return carryPartyOf(party, w, ids, living, true)
 }
+
+func living(e sim.Entity) bool { return e.Alive() }
 
 // CarryPartyOf is CarryParty for the members present admits: a session writes a
 // hero at his fall, before his body is torn down, with what he held and earned.
 func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present func(sim.Entity) bool) []PartyMember {
+	return carryPartyOf(party, w, ids, present, true)
+}
+
+// carryPartyOf is CarryPartyOf; leaves says that the members leave w. Only
+// then their Hero takes the gains earned there. While w runs it holds them
+// itself (Entity.PotionStats), and each derivation adds them once to the Hero.
+func carryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present func(sim.Entity) bool, leaves bool) []PartyMember {
 	out := OwnParty(party)
 	for i := range out {
 		out[i].Saved = nil
@@ -135,7 +144,9 @@ func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present
 		// Carry trained inputs; bounded effective levels can hide an award.
 		out[i].Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, out[i].Profile.Fighter, out[i].Positions...))
 		out[i].MainSkill = e.MainSkill
-		out[i].Hero = PotionHero(out[i].Hero, e.PotionStats)
+		if leaves {
+			out[i].Hero = PotionHero(out[i].Hero, e.PotionStats)
+		}
 		out[i].PotionEffect = nil
 		for _, effect := range w.ActiveEffects() {
 			if effect.Target == e.ID && effect.Spell == 0 {
@@ -211,7 +222,7 @@ func wornItems(w *sim.World, id sim.EntityID) [sim.EquipSlots]sim.ItemInstance {
 // CarryParty, which is what every caller that has no roster to hand gets.
 func CarryRoster(party []PartyMember, w *sim.World, ids []sim.EntityID,
 	roster map[sim.EntityID]PartyMember) []PartyMember {
-	out, liveIDs := CarryRosterIDs(party, w, ids, roster)
+	out, liveIDs := carryRosterIDs(party, w, ids, roster, true)
 	return leaveWorld(out, w, liveIDs)
 }
 
@@ -295,10 +306,16 @@ func RosterJoinPending(w *sim.World, ids []sim.EntityID, roster map[sim.EntityID
 // CarryRosterIDs is CarryRoster with the parallel runtime ids of the returned
 // members. A running mission uses the pair immediately when a script hands an
 // actor over; the ordinary boundary needs only the party and calls CarryRoster.
+// w goes on, so each Hero stays without the gains w holds.
 func CarryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 	roster map[sim.EntityID]PartyMember) ([]PartyMember, []sim.EntityID) {
+	return carryRosterIDs(party, w, ids, roster, false)
+}
 
-	out := CarryParty(party, w, ids)
+func carryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
+	roster map[sim.EntityID]PartyMember, leaves bool) ([]PartyMember, []sim.EntityID) {
+
+	out := carryPartyOf(party, w, ids, living, leaves)
 	n := len(out)
 	if len(ids) < n {
 		n = len(ids)
@@ -308,15 +325,15 @@ func CarryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 		return out, outIDs
 	}
 	for _, id := range rosterJoiners(w, ids, roster) {
-		out = append(out, carryActor(roster[id], w, id))
+		out = append(out, carryActor(roster[id], w, id, leaves))
 		outIDs = append(outIDs, id)
 	}
 	return OwnParty(out), outIDs
 }
 
 // carryActor is p, the record the map's actor id was minted from, holding what
-// that actor of w ends the mission with.
-func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
+// that actor of w has, or ends the mission with when he leaves w.
+func carryActor(p PartyMember, w *sim.World, id sim.EntityID, leaves bool) PartyMember {
 	p.Positions = w.Positions(id)
 	c := Carry{Equipped: worn(w, id), EquippedItems: wornItems(w, id)}
 	if items, ok := w.Carried(id); ok {
@@ -339,7 +356,9 @@ func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
 		if c.LiveLoad != nil {
 			c.OrderedStacks, _ = w.CarriedStacks(id)
 		}
-		p.Hero = PotionHero(p.Hero, e.PotionStats)
+		if leaves {
+			p.Hero = PotionHero(p.Hero, e.PotionStats)
+		}
 		p.PotionEffect = nil
 		for _, effect := range w.ActiveEffects() {
 			if effect.Target == id && effect.Spell == 0 {
@@ -365,7 +384,7 @@ func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
 // mission as actor id of w, whoever owns him: p, the record he was minted
 // from, with that actor's state, bound to no object of the finished World.
 func CarryPlaced(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
-	p = carryActor(p, w, id)
+	p = carryActor(p, w, id, true)
 	p.OriginalHuman = nil // as CarryPartyOf
 	return leaveWorld([]PartyMember{p}, w, []sim.EntityID{id})[0]
 }
