@@ -31,6 +31,9 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 				WholePair: e.Current == nil && spellDamageExceedsPayload(w.spellRow(), w.rules, rule, areaPowerWord(e.Power))}}
 		if e.Mode == areaModeCloud {
 			row.Policy.CloudPhase = e.Phase
+			if !layerSpell(w.spellArm(e.Spell)) {
+				row.Policy.RingCells = append([]uint16(nil), e.Cells...)
+			}
 		}
 		if e.Mode == areaModeRing {
 			row.Policy.RingLife = e.Remaining

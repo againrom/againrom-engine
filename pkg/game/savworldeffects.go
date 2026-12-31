@@ -214,11 +214,13 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 		}
 		if d.Mode == sim.AreaModeCloud {
 			layer, known := sim.AreaArmLayer(arm)
-			if !known || identity == 0 || identityCount[identity] != 1 {
+			if identity == 0 || identityCount[identity] != 1 {
 				meta.unavailable("AreaEffect cloud layer/identity is not uniquely bound")
 				continue
 			}
-			d.Layer = layer
+			if known {
+				d.Layer = layer
+			}
 		}
 		if !sim.AreaArmInert(ms.World.SpellArm(d.Spell)) && !sim.SavedAreaPayloadSupported(ms.World, effects[root].AE44) {
 			meta.unavailable("AreaEffect payload application is unbound: EDD48 field bridge or unsupported ordinary effect")

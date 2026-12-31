@@ -1190,7 +1190,8 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 			return err
 		}
 	}
-	if err := restoreCurrentAreas(ms, a.NativeAreas); err != nil {
+	areas, err := restoreCurrentAreas(ms, a.NativeAreas, a.NativeDeliveries)
+	if err != nil {
 		return err
 	}
 	if err := restoreCurrentSpellCasters(ms, a.SpellCasters); err != nil {
@@ -1457,8 +1458,15 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	// The ordinary records of every area and delivery the restores above made
 	// native are the World's now: leave them out of the retained document, as
 	// the document of a save does (retireCurrentAreaDocument).
-	if err := retireCurrentAreaDocument(ms, a.NativeAreas, a.NativeDeliveries); err != nil {
+	if err := retireCurrentAreaDocument(ms, areas, a.NativeDeliveries); err != nil {
 		return err
+	}
+	if slices.ContainsFunc(a.NativeAreas, func(row currentNativeArea) bool {
+		return !slices.ContainsFunc(areas, func(own currentNativeArea) bool { return own.Object == row.Object })
+	}) {
+		if err := forgetAreaRows(ms.savedDocument.Document); err != nil {
+			return err
+		}
 	}
 	if err := restoreHandSets(ms.World, a.HandSets, actorIDs); err != nil {
 		return err

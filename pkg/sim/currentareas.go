@@ -16,8 +16,9 @@ type CurrentAreaPolicy struct {
 	Caster     EntityID
 	HasCaster  bool
 
-	// RingCells are a sampled staged program's last painted cells. Absent,
-	// the record holds none and LOAD draws nothing.
+	// RingCells are the cells that no cell record and no program gives back:
+	// the last painted ones of a sampled staged program, and those of a cloud
+	// whose arm has no cell layer.
 	RingCells []uint16 `json:",omitempty"`
 }
 
@@ -36,8 +37,35 @@ type CurrentAreaRestore struct {
 	Node   uint32
 	Fine   AimFine
 	Policy CurrentAreaPolicy
+	// Lost: no row states the area.
+	Lost bool
 }
 
+// OwnsArea reports node id as an area with its payload that one holder alone
+// reaches.
+func (g *SavedSpellGraph) OwnsArea(id uint32) bool {
+	if id == 0 || int(id) > len(g.Nodes) {
+		return false
+	}
+	if n := g.Nodes[id-1]; n.Retired || !n.Value.IsArea() || n.Value.AE44 == nil {
+		return false
+	}
+	count := 0
+	for _, root := range g.Roots {
+		if root == id {
+			count++
+		}
+	}
+	for _, other := range g.Nodes {
+		if other.Primary == id || other.Fallback == id {
+			count++
+		}
+	}
+	return count == 1
+}
+
+// RestoreCurrentAreas makes the areas of rows the World's own. An area that is
+// lost, or whose row does not fit it, ends on the World's next tick.
 func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 	if len(rows) == 0 {
 		return nil
@@ -56,30 +84,13 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 	converted := map[uint32]uint32{}
 	for _, row := range rows {
 		id, p := row.Node, row.Policy
-		if id == 0 || int(id) > len(n.savedSpellGraph.Nodes) || !p.HasCaster && p.Caster != 0 {
+		if _, ok := converted[id]; ok || !n.savedSpellGraph.OwnsArea(id) {
 			return fmt.Errorf("sim: invalid native area binding")
 		}
-		if _, ok := converted[id]; ok {
-			return fmt.Errorf("sim: repeated native area binding")
+		if !p.HasCaster {
+			p.Caster = 0
 		}
 		node := &n.savedSpellGraph.Nodes[id-1]
-		if node.Retired || !node.Value.IsArea() || node.Value.AE44 == nil {
-			return fmt.Errorf("sim: native area node changed class")
-		}
-		count := 0
-		for _, root := range n.savedSpellGraph.Roots {
-			if root == id {
-				count++
-			}
-		}
-		for _, other := range n.savedSpellGraph.Nodes {
-			if other.Primary == id || other.Fallback == id {
-				count++
-			}
-		}
-		if count != 1 {
-			return fmt.Errorf("sim: native area binding acquired aliases")
-		}
 		at := slices.IndexFunc(n.savedWorldEffects.Areas, func(d SavedAreaDriver) bool { return d.ID == id })
 		if at < 0 {
 			return fmt.Errorf("sim: native area driver is absent")
@@ -89,24 +100,29 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 		e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: savedAreaDirection(v.AE48[2]), Fine: row.Fine, Remaining: v.AE4C,
 			Caster: p.Caster, HasCaster: p.HasCaster, Power: p.Power, Phase: p.CloudPhase, Cells: slices.Clone(d.Cells),
 			Current: &CurrentAreaPayload{Radius: v.AE48[1], Stopped: v.SE40 != 0, Payload: *v.AE44}}
+		fits := !row.Lost
 		if d.Mode == areaModeRing {
 			delay := ringStageDelay(n.spellArm(e.Spell))
 			phase := int(v.AE48[3])*3 + 2 - int(v.AE4C) - 3 + int(delay)
 			if v.AE4C > 2 || phase < 0 || phase > 255 {
-				return fmt.Errorf("sim: invalid native ring phase")
+				fits, phase = false, 0
 			}
 			e.Phase = uint8(phase)
 			e.Remaining = p.RingLife
 			if ringStageDraws(n.spellArm(e.Spell)) {
-				if !n.sampledRingCells(e, p.RingCells) {
-					return fmt.Errorf("sim: invalid native ring cells")
-				}
+				fits = fits && n.sampledRingCells(e, p.RingCells)
 				e.Cells = slices.Clone(p.RingCells)
 			} else if int(e.Phase) >= int(delay) {
 				e.Cells = canonicalCells(n.ringStageCells(e, (int(e.Phase)-int(delay))/3))
 			} else {
 				e.Cells = nil
 			}
+		} else if d.Unlayered() {
+			fits = fits && n.unlayeredCellsFit(e, p.RingCells)
+			e.Cells = slices.Clone(p.RingCells)
+		}
+		if !fits {
+			e.Cells, e.Current.Stopped = nil, true
 		}
 		// Absence belongs to the native constructor only while all ordinary
 		// payload operands still match it. An edited ordinary value stays live.
@@ -199,6 +215,21 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 	}
 	*w = n
 	return nil
+}
+
+// unlayeredCellsFit admits the cells of a row as those of a cloud without a
+// cell layer: each once in the order of the keys, on the map and within the
+// cloud's radius, or a wall's two cells.
+func (w *World) unlayeredCellsFit(e cellEffect, cells []uint16) bool {
+	reach := max(int32(e.Current.Radius), 2)
+	cx, cy := keyCell(e.Key)
+	for i, k := range cells {
+		x, y := keyCell(k)
+		if i > 0 && cells[i-1] >= k || x >= w.bounds.Width || y >= w.bounds.Height || max(x-cx, cx-x, y-cy, cy-y) > reach {
+			return false
+		}
+	}
+	return true
 }
 
 // sampledRingCells admits the saved cells of a sampled staged record: at most

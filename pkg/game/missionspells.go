@@ -98,13 +98,11 @@ func (s *currentMissionSpells) restore(w *sim.World, state *SnapshotSAVDocument,
 		key, _ := savedStructureValue(&view.Document.Objects[at-1], "Identity")
 		records[key] = at
 	}
-	var own []archiveIndex
 	object := func(key uint32) (archiveIndex, error) {
 		at := records[key]
 		if at == 0 || key == 0 {
 			return 0, fmt.Errorf("no effect has the key %#x", key)
 		}
-		own = append(own, at)
 		return at, nil
 	}
 	// A caster may be a body. One that is gone leaves his effect without a
@@ -136,11 +134,18 @@ func (s *currentMissionSpells) restore(w *sim.World, state *SnapshotSAVDocument,
 		deliveries = append(deliveries, currentNativeDelivery{Object: at, Policy: row.Policy})
 	}
 	draft := &Mission{World: w, savedDocument: view}
-	if err := restoreCurrentAreas(draft, areas); err != nil {
+	if areas, err = restoreCurrentAreas(draft, areas, deliveries); err != nil {
 		return nil, err
 	}
 	if err := restoreCurrentSpellDeliveries(draft, deliveries); err != nil {
 		return nil, err
+	}
+	var own []archiveIndex
+	for _, row := range areas {
+		own = append(own, row.Object)
+	}
+	for _, row := range deliveries {
+		own = append(own, row.Object)
 	}
 	meta := view.WorldEffects
 	// The effects of a loaded save that still run have no row. Without a graph

@@ -44,6 +44,13 @@ type SavedProjectileDriver struct {
 	Owner           uint32 // draw-only: the caster's owner slot; no SAV field carries it
 }
 
+// noSavedLayer is the Layer of an area that lies in no cell record.
+const noSavedLayer uint8 = 255
+
+// Unlayered reports a cloud whose arm has no cell layer. Its cells are in the
+// row of the area alone (CurrentAreaPolicy.RingCells).
+func (d SavedAreaDriver) Unlayered() bool { return d.Mode == areaModeCloud && d.Layer == noSavedLayer }
+
 func cloneSavedWorldEffects(src *SavedWorldEffects) *SavedWorldEffects {
 	if src == nil {
 		return nil
@@ -96,11 +103,11 @@ func (w *World) savedWorldEffectsFault() error {
 		}
 	}
 	for i, a := range s.Areas {
-		if a.ID == 0 || i > 0 && s.Areas[i-1].ID >= a.ID || a.Root < -1 || a.Root >= int32(len(w.savedSpellEffects)) || a.Mode < areaModeBlast || a.Mode > areaModeCloud || !w.keepsSpell(uint32(a.Spell)) || a.Mode == areaModeCloud && (int(a.Layer) >= len(areaLayerSpells) || a.Identity == 0 || identities[a.Identity]) || len(a.Cells) > 65536 {
+		if a.ID == 0 || i > 0 && s.Areas[i-1].ID >= a.ID || a.Root < -1 || a.Root >= int32(len(w.savedSpellEffects)) || a.Mode < areaModeBlast || a.Mode > areaModeCloud || !w.keepsSpell(uint32(a.Spell)) || a.Mode == areaModeCloud && (int(a.Layer) >= len(areaLayerSpells) && !w.unlayeredAreaFits(a) || a.Identity == 0 || identities[a.Identity]) || len(a.Cells) > 65536 {
 			return fail()
 		}
 		identities[a.Identity] = true
-		if a.Mode != areaModeCloud && (a.Layer != 255 || len(a.Cells) != 0) {
+		if a.Mode != areaModeCloud && (a.Layer != noSavedLayer || len(a.Cells) != 0) {
 			return fail()
 		}
 		if a.Root == -1 && len(a.Cells) == 0 {
@@ -177,6 +184,10 @@ func (w *World) savedWorldEffectsFault() error {
 	return nil
 }
 
+func (w *World) unlayeredAreaFits(d SavedAreaDriver) bool {
+	return d.Unlayered() && !layerSpell(w.spellArm(d.Spell)) && len(d.Cells) == 0
+}
+
 func (w *World) savedProjectile(id uint16) *SavedProjectile {
 	for i := range w.savedProjectiles.Items {
 		if w.savedProjectiles.Items[i].ID == id {
@@ -190,7 +201,7 @@ func (w *World) savedProjectile(id uint16) *SavedProjectile {
 // TERR-STRUCT-078. Admit a cloud only with both current cell owners and planes.
 // Check every dependency before retirement can publish even its first clear.
 func (w *World) savedAreaCellsFault(d SavedAreaDriver) error {
-	if d.Mode != areaModeCloud {
+	if d.Mode != areaModeCloud || d.Unlayered() {
 		return nil
 	}
 	if len(d.Cells) > 0 && w.savedCellPlanes == nil {
@@ -427,6 +438,11 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 	rule, _ := w.findSpell(uint32(d.Spell))
 	switch d.Mode {
 	case areaModeCloud:
+		if d.Unlayered() {
+			// No row made it the World's own, so nothing says where it lies.
+			w.retireSavedArea(i)
+			return
+		}
 		if e.AE48[0] == 0 {
 			w.paintSavedArea(i)
 			return

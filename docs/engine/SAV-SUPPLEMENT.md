@@ -176,7 +176,7 @@ value:
 | `RuntimeOrphans` | the runtime ids no object carries |
 | `Motions` | the turn, step, walk, pursuit, post, group speed and command Group of a unit in the middle of them (`pkg/game/missionmotions.go`, `pkg/sim/missionmotion.go`) |
 | `Actions` | `Units`: the order, the attack, the cast, the escort and the patrol of each unit that has one, in the sequence of the World's list of orders, and in its `Scrolls` the scroll he uses and the one that waits behind it, each with its whole item; `Casters`: who cast the lasting effects; `Scripts`: the casts of the map's script and of buildings that wait for the next step (`pkg/game/missionactions.go`, `pkg/sim/missionaction.go`) |
-| `Spells` | the lying areas and the flying spells the mission cast itself, by the keys of their records: the caster, the power, the phase and the birth tick; `Form`: whether the World keeps a graph and a table of loaded effects (`pkg/game/missionspells.go`) |
+| `Spells` | the lying areas and the flying spells the mission cast itself, by the keys of their records: the caster, the power, the phase and the birth tick, and the cells of a cloud whose spell has no cell layer (`RingCells`), which no cell record names; `Form`: whether the World keeps a graph and a table of loaded effects (`pkg/game/missionspells.go`) |
 | `Form` | for a mission no LOAD began, that the World has no cell planes: whether it holds a roster of structures and imported motion, and the cells of its slot table (`pkg/sim/nativeform.go`). A loaded mission has the row too when the file it came from gave no planes; `Scenery` says that its block plane marks the scenery and the border, which close a cell to a ghost, and LOAD then keeps the plane it built |
 | `Order` | the members of a party of three or more in the party's own order, by the keys of their records |
 | `Costs` | the cells whose cost is not the one LOAD derives of the map and the cell records; the records have no plane of costs (`restoreMissionCosts`) |
@@ -228,7 +228,8 @@ effect has no caster.
 
 A row that does not fit is left out alone, with a line on stderr: a movement or
 an order leaves its unit to his record, an effect goes on as the records state
-it, and a relation, a clock, a cell or the sequence of units stays as LOAD built
+it (a cloud whose spell has no cell layer ends, for its row alone has its cells),
+and a relation, a clock, a cell or the sequence of units stays as LOAD built
 it. The whole leaf does not fit where a fault says that it is not of this file or
 would make a wrong World: `Kinds`, `Groups`, `Party`, `EntityIDFloor` and the
 `Town` rows. A member whose actor stands outside the party, given to another

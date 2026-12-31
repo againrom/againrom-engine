@@ -97,6 +97,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The two weapon sets now stay with your hero or companion after a mission: in town, in town saves and in the next missions. A weapon you sell or lose empties only its own place in a set.
 - [BASE] With the example mod Two weapon sets, a weapon or shield you change yourself stays in your hero's hands until the fight ends.
 - [ROM1] A mod tavern talk without a mission can ask the player before a companion joins: the `take` reply brings him, another reply brings nobody.
+- [BASE] With a mod that lets a spell such as Fire Ball burn on the ground, the game now saves while the fire lies there, and a save made while the spell is in flight opens again. The fire goes on as without the load.
 
 ### For map makers and modders
 

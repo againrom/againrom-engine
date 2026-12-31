@@ -36,8 +36,8 @@ func (w *World) retainedAreaLayerPresent(key, spell uint16) bool {
 }
 
 func (w *World) nativeAreaCellPresent(key uint16) bool {
-	for _, spell := range areaLayerSpells {
-		if w.nativeAreaLayerPresent(key, spell) {
+	for _, e := range w.effects {
+		if e.Mode == areaModeCloud && containsKey(e.Cells, key) {
 			return true
 		}
 	}
@@ -165,7 +165,8 @@ func (w *World) deleteEmptyAreaCell(key uint16) bool {
 func (w *World) HasNativeAreaEffects() bool { return len(w.effects) != 0 }
 
 // Native form92 records have one owner per spell/cell. Reject hostile duplicate
-// coverage rather than silently canonicalizing a current SAVE or LOAD.
+// coverage rather than silently canonicalizing a current SAVE or LOAD. An arm
+// without a layer owns no cell: its clouds lie over each other.
 func (w *World) areaOwnershipFault() error {
 	owners := map[[2]uint16]bool{}
 	for _, e := range w.effects {
@@ -176,6 +177,9 @@ func (w *World) areaOwnershipFault() error {
 			continue
 		}
 		arm := w.spellArm(e.Spell)
+		if !layerSpell(arm) {
+			continue
+		}
 		for _, key := range e.Cells {
 			pair := [2]uint16{arm, key}
 			if owners[pair] || w.retainedAreaLayerPresent(key, arm) {

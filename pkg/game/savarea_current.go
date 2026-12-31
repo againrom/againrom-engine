@@ -65,10 +65,8 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 		if a.Mode != sim.AreaModeCloud {
 			continue
 		}
-		layer, ok := sim.AreaArmLayer(world.SpellArm(a.Spell))
-		if !ok {
-			return fmt.Errorf("current cloud %d has no cell layer", a.Spell)
-		}
+		// Without a layer the row alone names the cells.
+		layer, layered := sim.AreaArmLayer(world.SpellArm(a.Spell))
 		for _, key := range a.Cells {
 			at := slices.IndexFunc(doc.World.Cells, func(c sav.DocumentCellData) bool { return c.Cell == key })
 			if at < 0 {
@@ -79,6 +77,9 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 					at = len(doc.World.Cells)
 				}
 				doc.World.Cells = slices.Insert(doc.World.Cells, at, currentAreaCellRecord(baseline, key))
+			}
+			if !layered {
+				continue
 			}
 			cell := &doc.World.Cells[at]
 			cell.Layers[layer] = token.Identity
@@ -116,37 +117,86 @@ func currentAreaCellRecord(baseline func(uint16) (byte, byte, byte, bool), key u
 	return sav.DocumentCellData{Cell: key, Cost: cost, Static: static &^ 0x20}
 }
 
-func restoreCurrentAreas(ms *Mission, rows []currentNativeArea) error {
-	if len(rows) == 0 {
-		return nil
-	}
+// restoreCurrentAreas makes the World's own the lying areas rows state, and
+// those of rowlessAreas to end them. It gives the rows of all it took: a row
+// that names no such area is left out.
+func restoreCurrentAreas(ms *Mission, rows []currentNativeArea, deliveries []currentNativeDelivery) ([]currentNativeArea, error) {
 	state := ms.savedDocument
 	meta := state.WorldEffects
+	stated := len(rows)
+	rows = append(slices.Clone(rows), rowlessAreas(ms, rows, deliveries)...)
+	if len(rows) == 0 {
+		return nil, nil
+	}
 	if meta == nil {
-		return fmt.Errorf("current area has no world-effect binding")
+		leftOutMissionRow(fmt.Errorf("the file holds no effect of %d area rows", len(rows)))
+		return nil, nil
 	}
 	if err := ensureCurrentSpellGraph(ms); err != nil {
-		return err
+		return nil, err
 	}
+	graph := ms.World.SavedSpellGraph()
 	var native []sim.CurrentAreaRestore
+	var taken []currentNativeArea
 	converted := map[uint32]bool{}
-	for _, row := range rows {
-		at := slices.IndexFunc(meta.SpellNodes, func(b SnapshotSAVSpellNode) bool { return b.ObjectIndex == row.Object })
-		if row.Object == 0 || at < 0 {
-			return fmt.Errorf("current area lost its ordinary node")
+	for i, row := range rows {
+		id := uint32(slices.IndexFunc(meta.SpellNodes, func(b SnapshotSAVSpellNode) bool { return b.ObjectIndex == row.Object }) + 1)
+		if row.Object == 0 || converted[id] || !graph.OwnsArea(id) {
+			leftOutMissionRow(fmt.Errorf("object %d is no lying area of its own", row.Object))
+			continue
 		}
 		_, fine, err := savedSpellPoint(state, row.Object)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		native = append(native, sim.CurrentAreaRestore{Node: uint32(at + 1), Fine: fine, Policy: row.Policy})
-		converted[uint32(at+1)] = true
+		native = append(native, sim.CurrentAreaRestore{Node: id, Fine: fine, Policy: row.Policy, Lost: i >= stated})
+		taken = append(taken, row)
+		converted[id] = true
 	}
 	if err := ms.World.RestoreCurrentAreas(native); err != nil {
-		return err
+		return nil, err
 	}
 	remapCurrentSpellMetadata(meta, converted)
-	return nil
+	return taken, nil
+}
+
+// rowlessAreas are rows for the lying clouds that no cell record holds and no
+// row names.
+func rowlessAreas(ms *Mission, rows []currentNativeArea, deliveries []currentNativeDelivery) []currentNativeArea {
+	meta, drivers := ms.savedDocument.WorldEffects, ms.World.SavedWorldEffectDrivers()
+	if meta == nil || drivers == nil {
+		return nil
+	}
+	named := map[archiveIndex]bool{0: true}
+	for _, row := range rows {
+		named[row.Object] = true
+	}
+	for _, row := range deliveries {
+		named[row.Object] = true
+	}
+	var out []currentNativeArea
+	for _, d := range drivers.Areas {
+		at := slices.IndexFunc(meta.Areas, func(a SnapshotSAVArea) bool { return a.ID == d.ID })
+		if d.Root >= 0 && d.Unlayered() && at >= 0 && !named[meta.Areas[at].ObjectIndex] {
+			out = append(out, currentNativeArea{Object: meta.Areas[at].ObjectIndex})
+		}
+	}
+	return out
+}
+
+// forgetAreaRows takes from doc's leaf the area rows LOAD left out: SAVE
+// retires the object of every row it finds there.
+func forgetAreaRows(doc *sav.DocumentData) error {
+	a, err := readCurrentActions(doc)
+	if err != nil || a == nil || len(a.NativeAreas) == 0 {
+		return err
+	}
+	a.NativeAreas = nil
+	raw, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	return sav.SetNativeActions(&doc.State, raw)
 }
 
 func ensureCurrentSpellGraph(ms *Mission) error {
