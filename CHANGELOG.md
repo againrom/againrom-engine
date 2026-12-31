@@ -93,6 +93,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] The map editor now draws a mod's own pictures as the game does: replaced sheets of units, buildings, objects and sacks, a replaced world map, the faces of the mod's creatures and speakers, and its item and spell icons; the pickers no longer keep pictures of the mod or sheet shown before.
 - [BASE] Map editor with several maps of a mod open: Undo no longer does nothing in silence when another tab has changed the same thing. It says so and keeps the step.
 - [ROM2] The jobs one character gives at an inn can come in turn (order = 1, 2, ...), and a job can be offered and stay on the map for a set number of main missions (lasts = 1). The Towns page and the campaign graph edit both.
 - [ROM2] An inn talk of a mod can play once and then be gone (once = true), and an inn row can name its mission by the mission's own key, so a new number no longer breaks it (example kaarg).

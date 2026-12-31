@@ -26,51 +26,49 @@ import (
 // steps one; it opens no scheduler, save store or audio device. All installed
 // resources are read-only.
 type MapInspector struct {
-	games          *EditorGames    // the editor of every game this one is part of; nil: it is alone
-	menu           string          // the language of the editor's own words when games is set
-	cropped        *croppedPicture // the crop the modder saved, read in place of its host file once
-	modOutput      string
-	recovery       string // the folder of this editor's recovery copy, empty while there is none
-	copies         recoveryState
-	disk           map[string][32]byte // each map, page and labels file's content as last read or written
-	publishAsked   *askedFile          // the packed mod the last question to replace was about
-	archives       *Archives
-	tiles          *terrain.Tileset
-	statics        *terrain.StaticSet
-	objects        *ObjectCatalog
-	objectRows     []ui.BrushObject // the objects list: the clear row, then each drawable class
-	swatches       []*image.RGBA    // the terrain list's pictures, by Palette row; nil until first asked
-	structures     *terrain.StructureSet
-	units          *terrain.UnitSet
-	sacks          []*terrain.StaticFrame
-	airHeight      int
-	table          *mapload.Table
-	font           *text.Font
-	body           *text.Font // the documents font: rows, labels, values and report text
-	Maps           []MapEntry
-	modTable       bool             // the table is the one the loaded mods extended (the mod load path)
-	mod            *editorMod       // the mod folder Save writes into; nil for Save As
-	laid           *laidContext     // the mod context table and tiles hold, over the context beneath; nil: none laid
-	installKeep    installPagesKeep // the install pages of the last mission asked for
-	selectorKeep   selectorKeep
-	testPlay       *TestPlayHost // the game the test play key starts; nil: no test play
-	rules          []mapRule     // the map report's rule table; nil is mapRules
-	recordOptions  map[string][]ui.InspectionChoice
-	recordPictures map[string]map[int64]*image.RGBA
-	itemSprites    *itemSpriteIndex
-	decoded        map[installString]string // the texts fontUTF8 decoded
-	unitNames      *TextTable               // the install's names of its unit classes (gameUnitName)
-	itemGroups     []ui.InspectionChoiceGroup
+	games         *EditorGames    // the editor of every game this one is part of; nil: it is alone
+	menu          string          // the language of the editor's own words when games is set
+	cropped       *croppedPicture // the crop the modder saved, read in place of its host file once
+	modOutput     string
+	recovery      string // the folder of this editor's recovery copy, empty while there is none
+	copies        recoveryState
+	disk          map[string][32]byte // each map, page and labels file's content as last read or written
+	publishAsked  *askedFile          // the packed mod the last question to replace was about
+	archives      *Archives
+	tiles         *terrain.Tileset
+	statics       *terrain.StaticSet
+	objects       *ObjectCatalog
+	objectRows    []ui.BrushObject // the objects list: the clear row, then each drawable class
+	structures    *terrain.StructureSet
+	units         *terrain.UnitSet
+	sacks         []*terrain.StaticFrame
+	airHeight     int
+	table         *mapload.Table
+	font          *text.Font
+	body          *text.Font // the documents font: rows, labels, values and report text
+	Maps          []MapEntry
+	modTable      bool             // the table is the one the loaded mods extended (the mod load path)
+	mod           *editorMod       // the mod folder Save writes into; nil for Save As
+	laid          *laidContext     // the mod context table and tiles hold, over the context beneath; nil: none laid
+	installKeep   installPagesKeep // the install pages of the last mission asked for
+	selectorKeep  selectorKeep
+	testPlay      *TestPlayHost // the game the test play key starts; nil: no test play
+	rules         []mapRule     // the map report's rule table; nil is mapRules
+	recordOptions map[string][]ui.InspectionChoice
+	itemSprites   *itemSpriteIndex
+	decoded       map[installString]string // the texts fontUTF8 decoded
+	unitNames     *TextTable               // the install's names of its unit classes (gameUnitName)
+	itemGroups    []ui.InspectionChoiceGroup
 	// identities are the identity choice's identities by value, built with
 	// recordOptions["identity"].
 	identities map[int64]mapload.Identity
-	// mercenaryLevels are each mercenary type's Humans rows by level and
-	// identityDraws each person's map sprite by value, built with the
-	// identities; identityDraws is nil until first asked.
+	// mercenaryLevels are each mercenary type's Humans rows by level, built
+	// with the identities.
 	mercenaryLevels map[int]map[int]int
-	identityDraws   map[int64]personDraw
-	// placedArts is the last map's placed people's sheets (placedArt).
-	placedArts *placedArtCache
+	// editorPictures are the picture caches, and art the map art decoded from
+	// a mod's replaced files.
+	editorPictures
+	art *editorArt
 	// noMap is the host W works through with no map open.
 	noMap *mapInspectionEdits
 	// openMaps is the edits of the maps the window has open, as it last
@@ -96,24 +94,11 @@ type MapInspector struct {
 	npcLists npcChoiceKeep
 	// companions is the campaign's companion list, read once per table.
 	companions companionKeep
-	// speakerPictures and speakerFigures are the speaker list's class
-	// portraits by address and composed figures by figure and worn set.
-	speakerPictures map[string]*image.RGBA
-	speakerFigures  map[figureCacheKey]*image.RGBA
-	tiers           *tierCache // tiersOf's answers; nil computes each time
-	panelWords      *ui.Words
-	cardFont        *text.Font
-	// spellArt is the install's book art, icons and spell names the spells
-	// page draws with, nil until first asked.
-	spellArt *spellsLook
+	tiers      *tierCache // tiersOf's answers; nil computes each time
+	panelWords *ui.Words
+	cardFont   *text.Font
 	// bodyArt is the install's body list and the class a new body starts from.
 	bodyArt *bodiesLook
-	// pickPictures are the pictures of the editor's picture strips: bodies by
-	// name and sheet, tavern figures by figure, read once.
-	pickPictures map[string]*image.RGBA
-	// worldArt is the install's world map as the game loads it, nil until
-	// first asked.
-	worldArt *worldMapAssets
 }
 
 func NewMapInspector(root string) (*MapInspector, error) {

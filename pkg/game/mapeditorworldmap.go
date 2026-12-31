@@ -50,7 +50,7 @@ var (
 // worldMapArt is the install's world map as the game loads it, read once.
 func (x *MapInspector) worldMapArt() *worldMapAssets {
 	if x.worldArt == nil {
-		x.worldArt = loadWorldMapAssets(x.archives, nil)
+		x.worldArt = loadWorldMapAssets(x.picturesFrom(), nil)
 	}
 	return x.worldArt
 }

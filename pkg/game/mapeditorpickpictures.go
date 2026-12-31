@@ -67,7 +67,7 @@ func (s *mapInspectionEdits) bodyPicture(project *editorModDocument, bodies []mo
 		return nil
 	}
 	return x.pickPicture("body:"+name, func() *image.RGBA {
-		sheets := sheetCache{src: x.archives.artSource(), decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
+		sheets := sheetCache{src: x.picturesFrom().artSource(), decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
 		if frames := sheets.frames(data.HeroSheetPath(data.HeroDirHeroes, data.HeroBody(name))); len(frames) > 0 {
 			return frames[0].RGBA()
 		}
@@ -84,7 +84,7 @@ func (x *MapInspector) tavernPicture(figure mod.TavernFigure) *image.RGBA {
 			if x.archives == nil {
 				return nil
 			}
-			art := x.archives.townArtOf(ROM1TownDescription()).tavern.resolve().value
+			art := x.picturesFrom().townArtOf(ROM1TownDescription()).tavern.resolve().value
 			if art == nil {
 				return nil
 			}

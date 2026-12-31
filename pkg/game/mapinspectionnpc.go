@@ -177,7 +177,7 @@ func (s *mapInspectionEdits) speakerResolver(sp *editorSpeakers) *speakerResolve
 	}
 	var src entrySource
 	if x.archives != nil {
-		src = x.archives.artSource()
+		src = x.picturesFrom().artSource()
 	}
 	cast := sp.cast
 	if len(s.naming) > 0 && sp.world != nil {

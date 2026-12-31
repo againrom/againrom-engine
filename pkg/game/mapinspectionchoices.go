@@ -298,7 +298,7 @@ func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 	subject := editorItemSubject(x.table, item)
 	name := x.fontUTF8(mapload.ItemDisplayName(x.table, subject))
 	var src entrySource
-	if art := x.archives.artSource(); art != nil {
+	if art := x.picturesFrom().artSource(); art != nil {
 		src = art
 	}
 	if x.recordPictures == nil {

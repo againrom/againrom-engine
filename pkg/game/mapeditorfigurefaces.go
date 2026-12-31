@@ -53,7 +53,7 @@ func (x *MapInspector) gameFigure(dir data.FigureDir, face int) *image.RGBA {
 	if x.ownDollSheet(graphicsPrefix + data.ItemFigureBasePath(dir, face)) {
 		return nil
 	}
-	doll, _ := composeFigure(x.archives.artSource(), figureOptions{Equipment: data.Equipment{}, Fig: figureID{Dir: dir, Face: face}})
+	doll, _ := composeFigure(x.picturesFrom().artSource(), figureOptions{Equipment: data.Equipment{}, Fig: figureID{Dir: dir, Face: face}})
 	return doll.Figure
 }
 
@@ -62,7 +62,7 @@ func (x *MapInspector) ownDollSheet(address string) bool {
 	if x.mod == nil {
 		return false
 	}
-	id, file, ok := modSource(x.archives, address)
+	id, file, ok := modSource(x.picturesFrom(), address)
 	return ok && id == x.mod.id && file == mod.DollsFile
 }
 
@@ -76,7 +76,7 @@ type openDollArt struct {
 
 func (s *mapInspectionEdits) figureArt() terrain.EntrySource {
 	x := s.inspector
-	base := x.archives.artSource()
+	base := x.picturesFrom().artSource()
 	if x.mod == nil || base == nil {
 		return base
 	}

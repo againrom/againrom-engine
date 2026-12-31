@@ -5,11 +5,15 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/screenart"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 	"againrom/pkg/words"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"image"
+	"maps"
 	"slices"
 )
 
@@ -28,6 +32,75 @@ type editorContext struct {
 	// units is the unit set the map draws by; a mod that declares
 	// creatures holds the install's set with its own added.
 	units *terrain.UnitSet
+	// shown is the archives a mod's pictures are read from, nil for the
+	// install's; files is the digest of the files the mods replace.
+	shown *Archives
+	files string
+}
+
+// editorArt is the map art decoded from the files a mod replaces, kept while
+// those have the same bytes.
+type editorArt struct {
+	files      string
+	units      *terrain.UnitSet
+	structures *terrain.StructureSet
+	statics    *terrain.StaticSet
+}
+
+// editorPictures are the pictures the editor cut from the context in use,
+// dropped together when another is laid.
+type editorPictures struct {
+	swatches       []*image.RGBA // the terrain list's pictures, by Palette row; nil until first asked
+	recordPictures map[string]map[int64]*image.RGBA
+	// identityDraws is each person's map sprite by value, built with the
+	// identities; nil until first asked.
+	identityDraws map[int64]personDraw
+	// placedArts is the last map's placed people's sheets (placedArt).
+	placedArts *placedArtCache
+	// speakerPictures and speakerFigures are the speaker list's class
+	// portraits by address and composed figures by figure and worn set.
+	speakerPictures map[string]*image.RGBA
+	speakerFigures  map[figureCacheKey]*image.RGBA
+	// spellArt is the book art, icons and spell names the spells page draws
+	// with, nil until first asked.
+	spellArt *spellsLook
+	// pickPictures are the pictures of the editor's picture strips: bodies by
+	// name and sheet, tavern figures by figure, read once.
+	pickPictures map[string]*image.RGBA
+	// worldArt is the world map as the game loads it, nil until first asked.
+	worldArt *worldMapAssets
+}
+
+// picturesFrom is the archives the editor's pictures are read from: those of
+// the laid mod, which serve what the game serves, else the install's.
+func (x *MapInspector) picturesFrom() *Archives {
+	if l := x.laid; l != nil && l.mod.shown != nil {
+		return l.mod.shown
+	}
+	return x.archives
+}
+
+// replacedFiles is a digest of the files in files that change what the editor
+// draws, "" for none. A sharper sheet stands beside the install's and changes
+// nothing at the density the editor draws at.
+func replacedFiles(files mod.FileData) string {
+	sum, any := sha256.New(), false
+	for _, f := range files.Files {
+		if f.Density > 1 || f.Kind == mod.FileSound || f.Kind == mod.FileText {
+			continue
+		}
+		any = true
+		fmt.Fprintf(sum, "%q %d %d\n", mod.FoldAddress(f.Address), len(f.Bytes), len(f.Frames))
+		sum.Write(f.Bytes)
+		for _, n := range slices.Sorted(maps.Keys(f.Frames)) {
+			fmt.Fprintf(sum, "%d %d\n", n, len(f.Frames[n]))
+			sum.Write(f.Frames[n])
+		}
+	}
+	if !any {
+		return ""
+	}
+	return string(sum.Sum(nil))
 }
 
 // laidContext is a mod's context the editor reads by, with the context it
@@ -49,6 +122,10 @@ func (x *MapInspector) contextBase() editorContext {
 // context when it has one, else the context beneath any laid one.
 func (x *MapInspector) setEditorMod(m *editorMod) {
 	base := x.contextBase()
+	drawn := ""
+	if x.laid != nil {
+		drawn = x.laid.mod.files
+	}
 	x.mod = m
 	next, laid := base, (*laidContext)(nil)
 	if m != nil && m.context != nil {
@@ -59,12 +136,17 @@ func (x *MapInspector) setEditorMod(m *editorMod) {
 		return
 	}
 	x.table, x.tiles, x.structures, x.statics, x.objectRows, x.units = next.table, next.tiles, next.structures, next.statics, next.objectRows, next.units
-	// The choices, swatches and tiers read the table and the tileset; they are
-	// built again from the context now in use.
-	x.swatches, x.recordOptions, x.itemGroups = nil, nil, nil
-	x.identities, x.mercenaryLevels, x.identityDraws, x.identityMission = nil, nil, nil, 0
-	// The placed people's sheets are drawn from the table's rows.
-	x.placedArts = nil
+	// The choices, pictures and tiers read the context; they are built again
+	// from the one now in use. The world map and the sacks read files alone.
+	x.recordOptions, x.itemGroups = nil, nil
+	x.identities, x.mercenaryLevels, x.identityMission = nil, nil, 0
+	world := x.worldArt
+	x.editorPictures = editorPictures{}
+	if next.files == drawn {
+		x.worldArt = world
+	} else if a := x.picturesFrom(); a != nil {
+		x.sacks = LoadSackFrames(a.Containers)
+	}
 	if x.tiers != nil {
 		x.tiers = &tierCache{}
 	}
@@ -117,11 +199,24 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		return nil, ModDataReport{}, err
 	}
 	defs.Bodies, _ = ReadBodyList(served.Containers)
-	share := readInstallShare(served, base.units)
-	// The editor's own unit bundle and font stand in the fork, as it opened them.
-	share.units, share.unitsErr = base.units, nil
-	share.structures, share.structuresErr = base.structures, nil
-	share.statics, share.staticsErr = base.statics, nil
+	// The editor's own map art and font stand in the fork while the mods
+	// replace no file; replaced files are decoded as the game decodes them.
+	art := editorArt{units: base.units, structures: base.structures, statics: base.statics}
+	if files := replacedFiles(result.Files); files != "" {
+		art = editorArt{files: files}
+		if x.art != nil && x.art.files == files {
+			art = *x.art
+		}
+	}
+	share := readInstallShare(served, art.units)
+	if art.files == "" || art.units != nil {
+		share.units, share.unitsErr = art.units, nil
+		share.structures, share.structuresErr = art.structures, nil
+		share.statics, share.staticsErr = art.statics, nil
+	}
+	if art.files != "" && share.units != nil {
+		x.art = &editorArt{art.files, share.units, share.structures, share.statics}
+	}
 	resources, _ := newInstallResources(installInputs{Root: served.Root, Share: share, Defs: defs, Sounds: sounds, Font: x.font,
 		Campaign: c})
 	f := &FrontEnd{InstallResources: resources}
@@ -203,20 +298,25 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 		return issue
 	}
 	below := x.contextBase()
+	files := replacedFiles(result.Files)
+	drawn := files != ""
 	structures := below.structures
-	if !result.Data.Structures.Empty() {
+	if !result.Data.Structures.Empty() || drawn && f.Structures != nil {
 		structures = f.Structures
 	}
 	statics, objectRows := below.statics, below.objectRows
-	if !result.Data.Objects.Empty() {
+	if !result.Data.Objects.Empty() || drawn && f.Statics != nil {
 		statics = f.Statics
 		objectRows = objectBrushRows(x.objects, f.Statics)
 	}
 	units := below.units
-	if !result.Data.Creatures.Empty() {
+	if !result.Data.Creatures.Empty() || drawn && f.Units != nil {
 		units = f.Units
 	}
-	m.context = &editorContext{table: f.Table, tiles: terrain.LoadTileset(f.Archives.Containers), structures: structures, statics: statics, objectRows: objectRows, units: units}
+	// The art library of a copy still reads the install's own containers.
+	shown := *f.Archives
+	shown.art, shown.townArt = screenart.NewLibrary(screenArtSource{shown.Containers}), nil
+	m.context = &editorContext{table: f.Table, tiles: terrain.LoadTileset(f.Archives.Containers), structures: structures, statics: statics, objectRows: objectRows, units: units, shown: &shown, files: files}
 	m.catalog = characterCatalog(f.Table)
 	m.fileOverrides = f.ModFileOverrides()
 	m.flow = forkFlow(f)

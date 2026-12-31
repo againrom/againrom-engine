@@ -79,8 +79,8 @@ func (x *MapInspector) spellsLook() *spellsLook {
 	}
 	x.spellArt = &spellsLook{}
 	if a := x.archives; a != nil && a.Containers != nil {
-		x.spellArt.art, _ = LoadBottomHUDArt(a.artSource(), ScreensDescription(a.Base.Profile))
-		x.spellArt.atlas = loadSpellAtlas(a.Containers)
+		x.spellArt.art, _ = LoadBottomHUDArt(x.picturesFrom().artSource(), ScreensDescription(a.Base.Profile))
+		x.spellArt.atlas = loadSpellAtlas(x.picturesFrom().Containers)
 		x.spellArt.names = LoadTextTable(a.Containers, SpellNamesTextPath, InstallTextCode(a.Containers, a.Game().Edition()))
 	}
 	return x.spellArt

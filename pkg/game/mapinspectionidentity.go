@@ -300,6 +300,7 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 		}
 		x.recordOptions["identity"] = choices
 		delete(x.recordPictures, "identity")
+		delete(x.recordPictures, "identity-grid")
 	}
 	var shut []int64
 	for _, c := range choices {
@@ -627,7 +628,7 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 		if !ok || x.archives == nil {
 			return nil
 		}
-		r := speakerResolver{src: x.archives.artSource(), figure: &fig, equipment: world.equipmentOf(id), layers: figureLayersFor(world.activeLayers(id), x.table), npcFaces: speakerFaces(x.table)}
+		r := speakerResolver{src: x.picturesFrom().artSource(), figure: &fig, equipment: world.equipmentOf(id), layers: figureLayersFor(world.activeLayers(id), x.table), npcFaces: speakerFaces(x.table)}
 		pic, _, _ := r.SpeakerFace(-1)
 		return pic
 	}
@@ -646,7 +647,7 @@ func (x *MapInspector) startedArt(m *alm.Map, t *mapload.Table, mission int) (ma
 		return nil, err
 	}
 	w, st := started.world, started.start
-	src := x.archives.artSource()
+	src := x.picturesFrom().artSource()
 	list, _ := ReadBodyList(src)
 	ms := &Mission{Number: mission, Map: m, World: w, Start: st}
 	canonicalizePartyAppearance(ms, x.units, src, list)
