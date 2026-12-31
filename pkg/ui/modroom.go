@@ -171,7 +171,7 @@ func (f *flow) buildRoomForm(d *modPages) *roomForm {
 	}
 	buttons := make([]TownSurfaceButton, len(r.commands))
 	for i, b := range r.commands {
-		buttons[i] = TownSurfaceButton{Label: f.menuText(b.Label), Value: f.menuText(b.Line), Enabled: b.Kind != ""}
+		buttons[i] = TownSurfaceButton{Label: f.menuText(b.Label), Value: f.menuText(b.Line), Enabled: b.Kind != "" && b.Off == ""}
 	}
 	r.view, r.pack = d.room.Frame(d.page, buttons, d.pack)
 	if b := r.view.BookView; b != nil {
@@ -209,7 +209,7 @@ func (r *roomForm) rows(a *App) []settingsControl {
 						if v.Line != "" {
 							full += "\n" + f.menuText(v.Line)
 						}
-						cut = cut || c.label != full
+						cut = cut || c.label != full && len(v.Faces) == 0
 					case "heading":
 						cut = cut || c.label != v.Label
 					}

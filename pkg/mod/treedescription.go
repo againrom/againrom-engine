@@ -128,7 +128,7 @@ func KeptByKey(rel string) bool {
 }
 
 func (k DataKind) keptByKey(rel string) bool {
-	return k.install != "" || ScriptPath(rel)
+	return k.install != "" || ScriptPath(rel) || ButtonPicture(rel)
 }
 
 // describe is the file description read from the files.
@@ -287,7 +287,7 @@ func (t Tree) describe() (TreeDescription, error) {
 			if k.keptByKey(rel) {
 				keptByKey[key] = rel
 			}
-			if place, _ := k.AssetPlace(); place != "" && !named && !slices.Contains(k.Files, rel) {
+			if place, _ := k.AssetPlace(); place != "" && !named && !k.keptByKey(rel) && !slices.Contains(k.Files, rel) {
 				warn(rel, 0, "no row names this file of %s; the game does not read it", k.Name)
 			}
 		}

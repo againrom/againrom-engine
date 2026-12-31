@@ -61,6 +61,9 @@ func (a *App) rowNatural(r modui.Row) (int, bool) {
 	case "kit":
 		return a.kitWidth(), false
 	case "button":
+		if len(r.Faces) > 0 {
+			return modui.ButtonSide, true
+		}
 		return max(80, a.modMeasure(r.Label)+24), false
 	case "check":
 		return max(120, a.modMeasure(r.Label)+42), false
@@ -675,6 +678,9 @@ func (a *App) modTip(v *Viewer, p image.Point) tooltipTarget {
 	}
 	button, _ := w.control(id)
 	place := mapPlaces[id-1]
-	i := a.flow.groupIndex(a.flow.placeEntries(place))
+	if place.small {
+		return a.cornerTip()
+	}
+	i := a.flow.groupIndex(a.flow.placeEntries(place.name))
 	return a.entryTip(i, button.Rect)
 }

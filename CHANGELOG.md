@@ -88,6 +88,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A companion placed by the map starts with its health and mana, even if you met him before or a mod changed him. The prisoner in mission 100 stays down until he is raised.
 - [ROM1] Game Options now shows hints for Game Speed, Day/Night, Smoothing, Show Health, Show flying damage, Tips, AutoHealing, Formation and Retreat in the language of your installation.
 - [BASE] The scroll bar of a list in a mod window no longer covers the next column.
+- [BASE] A window of a mod now shows the texts and values that stand below its first button, list or other control. They were missing.
 - [BASE] Long walks over the largest maps no longer fill the memory with map pictures.
 - [BASE] A long stay on a large map no longer fills memory with pictures of the map at every hour of the day.
 - [BASE] Saving the game in a large mission takes less time, most of all in the second game.
@@ -102,6 +103,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod can now draw a small button with the picture of an item or its own 32x32 picture (`ui.icon`), with several states, bound to a setting if you like. Any button of a mod can also be switched off with a reason in its hint.
+- [BASE] A mod can now put one such button in the top right corner of the character pane in a mission, with a shortcut. When several mods want the corner, a right click shows the next one.
 - [BASE] In a mission the `limit` of a hero statistic no longer moves when a potion or `modify_stat` changes the statistic, so it shows how far the statistic can still rise.
 - [BASE] A button on a mod page opened over the map can now take gold, heal, teach, give an item or experience and change the mod's memory, as it already could in town, alone and in a network game (example healer).
 - [BASE] A mod script can list the players of a map with `get_players`, read how one treats another with `get_relation` and change it with `set_relation`. In the example truce a beaten side makes peace with you.

@@ -97,7 +97,7 @@ func pageOf(t *testing.T, r modrt.Result, name string) modui.Entry {
 func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 	const credit, show, sold = 0, 1, 2
 	sets := [2]modrt.Result{pressMod(t, "rom1-en", pressScript), pressMod(t, "rom1-ru", pressScript)}
-	_, warnings := sets[0].CheckPageItems(nil, func(string, string) bool { return true }, nil)
+	_, warnings := sets[0].CheckPageItems(nil, func(string, string) bool { return true }, nil, nil)
 	if len(warnings) != 2 || strings.Count(strings.Join(warnings, ""), "use id in a press that acts on a map") != 2 {
 		t.Fatal(warnings)
 	}

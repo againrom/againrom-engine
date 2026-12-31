@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"slices"
 	"time"
 
 	"againrom/pkg/modui"
@@ -15,12 +16,16 @@ type modHUDLine struct {
 	hidden, reported bool
 	row              modui.Row
 	seen             modui.Snapshot
+	// filled and tick are for an entry of the portrait: seen was read at tick.
+	filled bool
+	tick   uint64
 }
 
 // modMapHost is narrow so that the flow does not reach itself through an App.
 type modMapHost interface {
 	modButtons(*Viewer) windowSpec
 	modHUD(*Viewer) (*image.RGBA, image.Point, bool)
+	modCorner(*Viewer) (*image.RGBA, image.Point, bool)
 	modTip(*Viewer, image.Point) tooltipTarget
 }
 
@@ -32,6 +37,11 @@ type mapOverlay struct {
 	dirty  bool
 	press  windowRun
 	hover  int
+	// corner are the entries of the portrait in mod order; shown is the one a
+	// right click chose.
+	corner    []modHUDLine
+	shown     *modui.Entry
+	cornerHUD hudPicture[pushButton]
 }
 
 type modHUDKey struct {
@@ -60,7 +70,11 @@ func (a *App) updateModLines(v *Viewer) {
 	if o.viewer != v {
 		*o = mapOverlay{host: a, viewer: v, dirty: true}
 		v.modOverlay = o
+		for _, i := range a.flow.placeEntries(modui.Portrait) {
+			o.corner = append(o.corner, modHUDLine{entry: a.flow.modUI.screens[i].Entry})
+		}
 	}
+	a.updateCorner(v)
 	if len(d.hud) == 0 || d.hidden {
 		return
 	}
@@ -93,14 +107,59 @@ func (a *App) updateModLines(v *Viewer) {
 			if row.Read.WatchesTime() {
 				l.seen = snap
 			}
-		} else if !l.reported {
-			v.PostEngineMessage(a.flow.word("mods.failed")+": "+collapseGaps(err.Error()), MessageRed, 6*time.Second)
-			l.reported = true
+		} else {
+			a.reportLine(v, l, err)
 		}
 	}
 }
 
-var mapPlaces = []string{"panel", "hero", "inventory", "book"}
+// reportLine says once that the script of l failed.
+func (a *App) reportLine(v *Viewer, l *modHUDLine, err error) {
+	if !l.reported {
+		v.PostEngineMessage(a.flow.word("mods.failed")+": "+collapseGaps(err.Error()), MessageRed, 6*time.Second)
+		l.reported = true
+	}
+}
+
+// mapPlace is a place of the map for the entries of mods: where its button
+// stands above the bars at floor, empty while the place is not free. A small
+// place shows the button of an entry itself, every other opens a page.
+type mapPlace struct {
+	name  string
+	rect  func(v *Viewer, floor int) image.Rectangle
+	small bool
+}
+
+var mapPlaces = []mapPlace{
+	{name: "panel", rect: func(v *Viewer, _ int) image.Rectangle {
+		return modEntryRect(v.frameW-sidebarWidth-4, hudMinimapReserve-modEntryH-2)
+	}},
+	{name: "hero", rect: func(v *Viewer, _ int) image.Rectangle {
+		pane, ok := v.dollBox()
+		if !ok {
+			return image.Rectangle{}
+		}
+		return modEntryRect(pane.Min.X-characterPaneSeamW, pane.Min.Y+4)
+	}},
+	{name: "inventory", rect: func(v *Viewer, floor int) image.Rectangle {
+		if _, _, ok := v.packBarShown(); !ok {
+			return image.Rectangle{}
+		}
+		return modEntryRect(modEntryW+4, floor-modEntryPitch)
+	}},
+	{name: "book", rect: func(v *Viewer, floor int) image.Rectangle {
+		if _, _, ok := v.spellbookBar(); !ok {
+			return image.Rectangle{}
+		}
+		return modEntryRect(v.frameW-sidebarWidth-4, floor-modEntryPitch)
+	}},
+	{name: modui.Portrait, rect: modCornerRect, small: true},
+}
+
+// modEntryRect is an entry's button with its top right corner at x, y.
+func modEntryRect(x, y int) image.Rectangle {
+	return image.Rect(x-modEntryW, y, x, y+modEntryH)
+}
 
 func (v *Viewer) modFloor() int {
 	floor := v.frameH
@@ -113,32 +172,9 @@ func (v *Viewer) modFloor() int {
 	return floor
 }
 
-func (v *Viewer) modPlaceRect(place string, floor int) image.Rectangle {
-	x, y := v.frameW-sidebarWidth-4, hudMinimapReserve-modEntryH-2
-	switch place {
-	case "hero":
-		pane, ok := v.dollBox()
-		if !ok {
-			return image.Rectangle{}
-		}
-		x, y = pane.Min.X-characterPaneSeamW, pane.Min.Y+4
-	case "inventory":
-		if _, _, ok := v.packBarShown(); !ok {
-			return image.Rectangle{}
-		}
-		x, y = modEntryW+4, floor-modEntryPitch
-	case "book":
-		if _, _, ok := v.spellbookBar(); !ok {
-			return image.Rectangle{}
-		}
-		y = floor - modEntryPitch
-	}
-	return image.Rect(x-modEntryW, y, x, y+modEntryH)
-}
-
 func (a *App) modButtons(v *Viewer) windowSpec {
 	w := windowSpec{Sound: a.controlClick}
-	if v.popupOpen() || v.goldModalOpen() || v.questsShown() || a.cheatChatOpen() {
+	if a.flow.modUI.dynamic == nil || v.popupOpen() || v.goldModalOpen() || v.questsShown() || a.cheatChatOpen() {
 		return w
 	}
 	tip := v.MissionTip()
@@ -148,10 +184,14 @@ func (a *App) modButtons(v *Viewer) windowSpec {
 	}
 	view := image.Rect(0, 0, v.frameW, v.modFloor())
 	for i, place := range mapPlaces {
-		if len(a.flow.placeEntries(place)) == 0 {
+		if place.small {
+			if line, _ := a.flow.modUI.dynamic.overlay.cornerLine(); line == nil {
+				continue
+			}
+		} else if len(a.flow.placeEntries(place.name)) == 0 {
 			continue
 		}
-		rect := v.modPlaceRect(place, view.Max.Y)
+		rect := place.rect(v, view.Max.Y)
 		if !rect.Empty() && clearIn(view, rect, taken) {
 			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
 		}
@@ -183,7 +223,11 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 			if s.Entry != nil && s.Entry.Key && s.pageKey() == in.modKey {
 				o.press.Clear()
 				v.clearAttackMode()
-				f.openModScreen(i, ScreenMap, 0)
+				if s.Entry.Place == modui.Portrait {
+					a.cornerKey(v, s.Entry)
+				} else {
+					f.openModScreen(i, ScreenMap, 0)
+				}
 				return true
 			}
 		}
@@ -196,11 +240,17 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 		if in.PrimaryReleased {
 			if id, take := o.press.Release(hit, ok); take {
 				o.hover = 0
-				place := mapPlaces[id-1]
-				f.openModGroup(f.groupIndex(f.placeEntries(place)), ScreenMap, 0, place)
+				if place := mapPlaces[id-1]; !place.small {
+					f.openModGroup(f.groupIndex(f.placeEntries(place.name)), ScreenMap, 0, place.name)
+				} else if line, _ := o.cornerLine(); line != nil {
+					a.pressCorner(v, line)
+				}
 			}
 		}
 		return true
+	}
+	if ok && mapPlaces[hit-1].small {
+		return a.stepCorner(v, w, in, hit)
 	}
 	if ok && in.PrimaryPressed {
 		o.press.press(w, in, hit, true)
@@ -233,6 +283,8 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	var bounds image.Rectangle
+	// The small button of the pane is a picture of its own: see cornerLayer.
+	w.Controls = slices.DeleteFunc(w.Controls, func(c controlSpec) bool { return mapPlaces[c.ID-1].small })
 	for _, c := range w.Controls {
 		bounds = bounds.Union(c.Rect)
 	}
@@ -267,8 +319,9 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 	key := modHUDKey{lines: lines, bounds: bounds, width: width}
 	for _, c := range w.Controls {
 		rect := c.Rect.Sub(bounds.Min)
-		id := a.flow.groupIndex(a.flow.placeEntries(mapPlaces[c.ID-1]))
-		key.buttons = append(key.buttons, a.entryButton(id, rect, o.hover == c.ID, o.press.Pressed(c.ID)))
+		over, pressed := o.hover == c.ID, o.press.Pressed(c.ID)
+		id := a.flow.groupIndex(a.flow.placeEntries(mapPlaces[c.ID-1].name))
+		key.buttons = append(key.buttons, a.entryButton(id, rect, over, pressed))
 	}
 	if len(lines) > 0 {
 		key.at = image.Pt(4, y).Sub(bounds.Min)

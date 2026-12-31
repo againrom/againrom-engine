@@ -170,7 +170,20 @@ func (e *MapEditor) scriptPicture(entry ScriptPreview) (*image.RGBA, error) {
 		sample.Hero.Mana = 40
 		return 1, sample
 	})
-	if err := a.SetModScreens(nil, entry.Entry); err != nil {
+	shown := entry.Entry
+	if shown.Place == modui.Portrait {
+		// It has no page: the picture shows its button in a window.
+		fill := shown.Fill
+		shown.Place, shown.Fill = "panel", func(v modui.View) (modui.Row, error) {
+			row, err := fill(v)
+			page := modui.Row{Kind: "window", Label: shown.Caption, Read: row.Read}
+			if row.Kind != "" {
+				page.Children = []modui.Row{row}
+			}
+			return page, err
+		}
+	}
+	if err := a.SetModScreens(nil, shown); err != nil {
 		return nil, err
 	}
 	return a.previewPage(0, ScreenMap, nil)

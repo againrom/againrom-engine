@@ -60,7 +60,7 @@ ui.entry("game", "Peace", peace)
 			return fmt.Errorf("no %s of tier %d", name.Name, name.Tier)
 		}
 		return nil
-	})
+	}, nil)
 	faults := strings.Join(run.PageErrors, "\n")
 	for _, text := range []string{"main.star:5:5: spawn_unit: " + outsideAction, "main.star:19:5: set_relation: " + outsideAction, `main.star:13:24: unknown relation "friend"`} {
 		if len(run.PageErrors) != 3 || !strings.Contains(faults, text) {

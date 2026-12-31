@@ -649,6 +649,7 @@ func (f *FrontEnd) wireGameOptions(a *ui.App) {
 			c.Radios[i] = set.Picture(fmt.Sprintf("radio/%d", i))
 		}
 	}
+	c.Tile = ui.SmallButtonTile(f.CommandPanelArt.Value())
 	a.SetGameOptionControls(c)
 }
 

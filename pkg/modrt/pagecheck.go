@@ -1,7 +1,9 @@
 package modrt
 
 import (
+	"errors"
 	"fmt"
+	"image"
 	"maps"
 	"path"
 	"slices"
@@ -10,6 +12,7 @@ import (
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -26,6 +29,28 @@ type drawCall struct {
 	returned bool
 	write    *liveWrite
 	setting  *settingUse
+	// written is the call of ui as it stands in the script.
+	written string
+	// small is a small button, maySmall one that can be, and bound one that
+	// changes a setting itself.
+	small, maySmall, bound bool
+}
+
+// said is a fault of the call: one of a small button begins with the name the
+// author wrote.
+func (c drawCall) said(fault string) string {
+	if fault == "" || !c.small || strings.HasPrefix(fault, c.written+": ") {
+		return fault
+	}
+	return c.written + ": " + fault
+}
+
+// spoken is the name of the call for a message about the place it stands in.
+func (c drawCall) spoken(name string) string {
+	if c.written != "" && longName(c.written) == name {
+		return c.written
+	}
+	return name
 }
 
 type eventRoot struct {
@@ -62,9 +87,13 @@ type pageItem struct {
 	pair                *literalPair
 }
 
-func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word string) bool, unit func(rules.UnitName) error) (issues, warnings []string) {
+// CheckPageItems names the words of the scripts the game does not know: unit
+// answers for the name of a creature or a person, and drawn says whether an
+// item has a picture; nil leaves the pictures unread.
+func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word string) bool, unit func(rules.UnitName) error, drawn func(word string) bool) (issues, warnings []string) {
 	for _, item := range r.pageItems {
 		field := item.field
+		blank := field == "icon" && drawn != nil && !drawn(item.name)
 		switch field {
 		case "name":
 			warnings = append(warnings, item.source+": "+item.name)
@@ -95,11 +124,11 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				issues = append(issues, fmt.Sprintf("%s: %s: %v", item.source, field, err))
 			}
 			continue
-		case "count_item", "give_item", "find_item":
+		case "count_item", "give_item", "find_item", "icon":
 			field = "item"
 		}
-		if book != nil && (item.field == "give_item" || item.field == "find_item") {
-			if missing, bare := book.MissingPair(item.name); missing {
+		if book != nil && (item.field == "give_item" || item.field == "find_item" || item.field == "icon") {
+			if missing, bare := book.MissingPair(item.name); missing && !blank {
 				detail := ""
 				if bare {
 					detail = " (Common, None)"
@@ -109,10 +138,13 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 			}
 		}
 		if known(field, item.name) {
+			if blank {
+				issues = append(issues, fmt.Sprintf("%s: item %q has no picture for icon=", item.source, item.name))
+			}
 			continue
 		}
 		message := fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name)
-		if item.field == "give_item" {
+		if item.field == "give_item" || item.field == "icon" {
 			issues = append(issues, message)
 		} else {
 			warnings = append(warnings, message)
@@ -136,6 +168,8 @@ type drawChecks struct {
 	order        []drawName
 	events       []eventRoot
 	invalidPress map[syntax.Expr]bool
+	iconSeen     map[syntax.Expr]bool
+	buttons      map[string]image.Point
 	press        pressRefs
 	files        map[string]bool
 	reads        map[drawName][]stateRead
@@ -501,9 +535,16 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						call.name = ""
 					}
 					call.returned = returned[x]
+					written := d.alias(drawName{key.file, call.name}).name
 					target := d.target(drawName{key.file, call.name})
 					if target.file == key.file {
 						call.name = target.name
+					}
+					if strings.HasPrefix(written, "ui.") {
+						call.written = written
+					}
+					if short, ok := shortForms[strings.TrimPrefix(written, "ui.")]; ok && call.written != "" {
+						x, call.fault = short.long(x)
 					}
 					var word syntax.Expr
 					switch target.name {
@@ -570,11 +611,13 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 						style := elementArgument(x, "style", 4)
 						if id, ok := style.(*syntax.Ident); ok {
-							style = values[id.Name]
-							if style == nil {
-								style = constants[id.Name]
+							if v := values[id.Name]; v != nil {
+								style = v
+							} else if v := constants[id.Name]; v != nil {
+								style = v
 							}
 						}
+						d.buttonCheck(x, &call, constants, values, style, known)
 						if lit, ok := style.(*syntax.Literal); ok && lit.Token == syntax.STRING {
 							if _, err := buttonStyle(starlark.String(lit.Value.(string))); err != nil {
 								invalid = syntax.Error{Pos: call.pos, Msg: err.Error()}
@@ -613,7 +656,15 @@ func localCallee(name string, values map[string]syntax.Expr) string {
 	return name
 }
 
+// target is what a name calls: a short form of ui is the call it stands for.
 func (d *drawChecks) target(key drawName) drawName {
+	key = d.alias(key)
+	key.name = longName(key.name)
+	return key
+}
+
+// alias is the name behind the other names a script gave it.
+func (d *drawChecks) alias(key drawName) drawName {
 	for n := 0; n < len(d.aliases); n++ {
 		next, ok := d.aliases[key]
 		if !ok {
@@ -771,8 +822,20 @@ func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) s
 func (d *drawChecks) errors(mod string, pages []registration, fields []rules.LiveField, items *[]pageItem) (faults, notes []string) {
 	for _, word := range d.words {
 		source := fmt.Sprintf("%s/%s", mod, word.pos)
+		if word.written != "" {
+			source += ": " + word.written
+		}
 		var err error
 		switch word.name {
+		case "icon":
+			switch size, held := d.buttons[word.id]; {
+			case !buttonPicturePath(word.id):
+				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
+			case len(pages) > 0:
+				if fault := buttonPictureFault(word.id, size, held); fault != "" {
+					err = errors.New(fault)
+				}
+			}
 		case "modify_stat":
 			_, err = statField(word.id)
 		case "spawn_unit", "cell":
@@ -827,7 +890,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		for _, c := range d.calls[handler] {
 			name := d.builtin(d.target(drawName{handler.file, c.name}))
 			if r := callRules[name].at[press]; c.returned && r.kind == unanswered {
-				note(&notes, c.pos, r.line(name))
+				note(&notes, c.pos, r.line(c.spoken(name)))
 			}
 		}
 	}
@@ -847,15 +910,15 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 			r := callRules[name].at[place]
 			switch r.kind {
 			case refused:
-				note(&faults, c.pos, r.line(name))
+				note(&faults, c.pos, r.line(c.spoken(name)))
 			case warned, declined:
-				note(&notes, c.pos, r.line(name))
+				note(&notes, c.pos, r.line(c.spoken(name)))
 			}
 			if place != inDrawing {
 				walk(callee, place, press)
 				continue
 			}
-			if name == "ui.button" || name == "ui.list" {
+			if (name == "ui.button" || name == "ui.list") && !c.bound {
 				handler := d.common
 				if c.supplied {
 					handler = d.target(drawName{key.file, c.handler})
@@ -874,7 +937,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 				}
 			}
 			if c.fault != "" && r.kind != refused {
-				note(&faults, c.pos, c.fault)
+				note(&faults, c.pos, c.said(c.fault))
 			}
 			walk(callee, place, press)
 		}
@@ -882,6 +945,12 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 	for _, p := range pages {
 		root := drawName{p.fn.Position().Filename(), p.fn.Name()}
 		walk(root, inDrawing, pressPlace(p.entry.Place))
+		for _, c := range d.calls[root] {
+			name := d.builtin(d.target(drawName{root.file, c.name}))
+			if p.entry.Place == modui.Portrait && c.returned && strings.HasPrefix(name, "ui.") && !(name == "ui.button" && c.maySmall) {
+				note(&faults, c.pos, portraitFill)
+			}
+		}
 		readsOf(root, inDrawing, nil)
 	}
 	for _, root := range d.events {
@@ -906,8 +975,13 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 				if i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return !f.State && f.Key == c.setting.key }); i >= 0 {
 					s = &boundSetting{LiveField: fields[i]}
 				}
-				if fault := c.setting.fault(name, s); fault != "" {
-					note(&notes, c.pos, fault)
+				if why := c.setting.reason(name, s); why != "" {
+					fault := c.spoken(name) + ": " + why
+					to := &notes
+					if name == "ui.button" {
+						to = &faults
+					}
+					note(to, c.pos, fault)
 				}
 			}
 			if c.write == nil || seen[key]&(1<<inDrawing) != 0 {

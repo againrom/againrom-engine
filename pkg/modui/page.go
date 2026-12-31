@@ -24,6 +24,19 @@ func IsTownPlace(place string) bool {
 	return false
 }
 
+// Portrait is the free corner of the character pane on the map: its entry is
+// one small button and no page.
+const Portrait = "portrait"
+
+// Opens reports whether a press of an entry at from may open one at to. The
+// portrait has no page of its own and opens those of the other map places.
+func Opens(from, to string) bool {
+	if from == Portrait {
+		return slices.Contains([]string{"panel", "hero", "inventory", "book"}, to)
+	}
+	return from == to
+}
+
 type Snapshot struct {
 	Member  string
 	Gold    int64
@@ -86,11 +99,27 @@ type Row struct {
 	Children              []Row
 	Value, Min, Max       int
 	Picture               *image.RGBA
+	// Faces make a button small: one for each of its states, Value the state.
+	// Setting is the live setting that is the state instead. Off says why a
+	// button cannot be pressed now.
+	Faces        []Face
+	Setting, Off string
 	// Cells are the one or two cells an item or a spell row shows side by side.
 	Cells []Cell
 	// Read, on a page, is what its script read of units; nil for nothing.
 	Read *Reads
 }
+
+// Face is a small button in one state. Icon lies on the tile, an item's
+// brought to the size of its ground.
+type Face struct {
+	Label, Hint string
+	Icon        *image.RGBA
+	Item        bool
+}
+
+// ButtonSide is the side of a small button and of a picture made for one.
+const ButtonSide = 32
 
 type Act = rules.Act
 

@@ -47,6 +47,7 @@ type modPages struct {
 	hidden    bool
 	overlay   mapOverlay
 	town      *townModButton
+	small     map[smallKey]*plaqueFace
 }
 
 func (v *Viewer) SetModSnapshot(read func(uint32, bool) (uint64, modui.Snapshot)) {
@@ -88,7 +89,7 @@ func (f *flow) liveEntryOpens(place string) bool {
 }
 
 func (f *flow) overMission() bool {
-	return f.modUI.back == ScreenMap || f.modUI.back == ScreenGameMenu && f.menuBack == ScreenMap
+	return f.screen == ScreenMap || f.modUI.back == ScreenMap || f.modUI.back == ScreenGameMenu && f.menuBack == ScreenMap
 }
 
 // An unbound page reads the one selected unit.
@@ -368,7 +369,7 @@ func (f *flow) refreshView() bool {
 		ordinary := d.view
 		ordinary.Snapshot = snap
 		var err error
-		if e.Hero == "" || snap.HasHero && (e.Hero == "any" || (e.Hero == "mage") == snap.Mage) {
+		if heroFits(e, snap) {
 			page, err = d.fill(e, ordinary)
 		}
 		if page.Kind != "window" {
@@ -394,7 +395,7 @@ func (f *flow) refreshView() bool {
 			}
 		}
 	}
-	if e.Hero != "" && (!snap.HasHero || e.Hero == "mage" && !snap.Mage || e.Hero == "fighter" && snap.Mage) {
+	if !heroFits(e, snap) {
 		opening := d.page.Kind == ""
 		inTown := f.townModHost() != nil
 		f.closeModScreen()
@@ -463,7 +464,6 @@ func (f *flow) refreshView() bool {
 
 func (f *flow) pressView(row modui.Row, index int) {
 	m := &f.modUI
-	d := m.dynamic
 	e := m.screens[m.open].Entry
 	if e.Press == nil {
 		return
@@ -475,6 +475,13 @@ func (f *flow) pressView(row modui.Row, index int) {
 		f.closeModScreen()
 		return
 	}
+	f.pressEntry(e, view, row, index)
+}
+
+// pressEntry presses control row of entry e, of the open page or of the
+// portrait, for what view says.
+func (f *flow) pressEntry(e *modui.Entry, view modui.View, row modui.Row, index int) {
+	d := f.modUI.dynamic
 	press := modui.Press{Word: f.word, Here: f.here}
 	if host := f.townModHost(); host != nil {
 		press.State = host.ModAct()
@@ -498,31 +505,40 @@ func (f *flow) pressView(row modui.Row, index int) {
 	if town {
 		d.changed = true
 	}
-	host := callHost{mod: e.Mod, options: f.pageOptions, bound: view.HasHero}
+	host := callHost{mod: e.Mod, bound: view.HasHero, options: func(hero bool) []LiveOption { return f.viewOptions(view, hero) }}
 	if f.overMission() && view.HasHero {
 		host.hero, host.kit = view.Hero.ID, f.gameOptions.Kit
 	}
 	f.showAnswer(e, answer, err, host, town)
 }
 
-// showAnswer does what a press answered on the open page e. joined shows its
-// messages as one line.
+// showAnswer does what a press of entry e answered, which is the open page or
+// the portrait. The portrait has no page to close. joined shows the messages as
+// one line.
 func (f *flow) showAnswer(e *modui.Entry, answer modui.Row, err error, host callHost, joined bool) {
 	m := &f.modUI
+	corner := e.Place == modui.Portrait
 	leave := f.runCalls(host, answer.Children)
 	switch leave.Kind {
 	case "close":
+		if corner {
+			break
+		}
 		m.list = nil
 		f.closeModScreen()
 	case "open":
 		i := slices.IndexFunc(m.screens, func(s ModScreen) bool {
-			return s.Entry != nil && s.Mod == e.Mod && s.Entry.Place == e.Place && s.Key == leave.ID && f.here(s.Entry)
+			return s.Entry != nil && s.Mod == e.Mod && modui.Opens(e.Place, s.Entry.Place) && s.Key == leave.ID && f.here(s.Entry)
 		})
 		if i < 0 {
 			f.viewError(fmt.Errorf("%s/%s: no entry %q in this place", e.Mod, e.Source, leave.ID))
 			return
 		}
-		f.showModPage(i)
+		if corner {
+			f.openModScreen(i, ScreenMap, 0)
+		} else {
+			f.showModPage(i)
+		}
 		if err == nil && (f.screen != ScreenMod || m.open != i) {
 			return
 		}
@@ -563,7 +579,9 @@ func (a *App) viewLines(children []modui.Row, width int) []modLine {
 			lines = append(lines, a.rowLines(r, width)...)
 			continue
 		case "button":
-			if p := a.modPlate(r.Style); p != nil {
+			if len(r.Faces) > 0 {
+				height = modui.ButtonSide + rowGap
+			} else if p := a.modPlate(r.Style); p != nil {
 				height = p.rim.Dy()
 			}
 		case "slider", "field", "number":
@@ -639,13 +657,21 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		c.rect.Max.Y -= terrain.StatusBarHeight
 		c.progress = &r
 	case "button":
-		if f.pressWaits(r.ID, -1) {
+		waits := f.pressWaits(r.ID, -1)
+		press := func() { f.pressView(r, -1) }
+		if len(r.Faces) > 0 {
+			b := a.smallButton(r, rect.Min, f.pageOption, waits, press)
+			c.kind, c.rect, c.push, c.label, c.hint = settingsPush, b.push.Rect, &b.push, b.label, b.hint
+			c.commit, c.disabled = b.act, b.act == nil
+			break
+		}
+		if waits {
 			r.Label = "... " + r.Label
 		}
 		b, cut := a.modPush(r.Style, r.Label, r.Line, rect)
 		c.kind, c.label, c.rect, c.push = settingsPush, b.Label, b.Rect, &b
-		c.hint = captionHint(cut, c.hint)
-		c.commit = func() { f.pressView(r, -1) }
+		c.hint = offHint(captionHint(cut, c.hint), f.menuText(r.Off))
+		c.commit, c.disabled = press, r.Off != ""
 	case "hud":
 		c.kind, c.label = settingsCheck, f.menuText(label(r.Label, 32))
 		hide := &d.hidden

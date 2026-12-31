@@ -250,6 +250,8 @@ type GameOptionControls struct {
 	Words      GameOptionWords
 	Checks     [2]image.Image
 	Radios     [2]image.Image
+	// Tile is the blank tile of the small buttons of mods (SmallButtonTile).
+	Tile *image.RGBA
 	// draft is the open page's local copy; nil while the page is closed.
 	draft *gameOptionsDraft
 }

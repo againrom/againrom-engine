@@ -133,6 +133,8 @@ type plaqueFace struct {
 	Ink    plaqueInk
 	// Sink moves every caption while the button is sunk.
 	Sink image.Point
+	// Focus, when set, is the line round the button that has the focus.
+	Focus color.RGBA
 }
 
 // plaqueCaption is a caption line centred in Rect; Fit trims it to fit.
@@ -384,6 +386,9 @@ func drawPlaque(dst *image.RGBA, f *text.Font, b pushButton) {
 		draw.Draw(dst, r, pic, pic.Bounds().Min, op)
 	case face.Bare:
 		drawTownShellBox(dst, r, false)
+	}
+	if b.Focus && face.Focus != (color.RGBA{}) {
+		drawFrame(dst, frameSpec{Kind: frameOutline, Rect: r, Border: face.Focus})
 	}
 	if f == nil {
 		return

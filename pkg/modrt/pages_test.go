@@ -439,7 +439,7 @@ def on_training(e):
 		}
 		issues, warnings := run.CheckPageItems(nil, func(field, word string) bool {
 			return field == "kind" && word == "friend" || field == "item" && word == "Gift"
-		}, nil)
+		}, nil, nil)
 		want := []struct{ line, message string }{
 			{"2", "kind \"ogree\""}, {"2", "type \"woolf\""}, {"5", "item \"Missing\""}, {"6", "use word"}, {"10", "item \"Lost\""},
 			{"15", "spell \"Wrong\""}, {"16", "use word"}, {"18", "spell \"Oops\""}, {"21", "item \"Gone\""}, {"21", "item kind \"weaponn\""},
@@ -480,7 +480,7 @@ def on_press(press):
 		if err != nil {
 			t.Fatal(err)
 		}
-		items, warnings := run.CheckPageItems(nil, func(_, name string) bool { return name == "Axe" }, nil)
+		items, warnings := run.CheckPageItems(nil, func(_, name string) bool { return name == "Axe" }, nil, nil)
 		if len(warnings) != 0 {
 			t.Fatal(warnings)
 		}
@@ -775,7 +775,7 @@ def count(p):
 	if err != nil || len(acts.PageErrors) != 0 || acts.Set.Mods[0].StateFree {
 		t.Fatal(err, acts.PageErrors)
 	}
-	if _, warnings := acts.CheckPageItems(nil, nil, nil); len(warnings) != 1 || !strings.Contains(warnings[0], "scripts/deal.star:3") {
+	if _, warnings := acts.CheckPageItems(nil, nil, nil, nil); len(warnings) != 1 || !strings.Contains(warnings[0], "scripts/deal.star:3") {
 		t.Fatal(warnings)
 	}
 	knows := acts.Rules.Decision(rules.Pressing).Knows

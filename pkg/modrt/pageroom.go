@@ -30,7 +30,7 @@ func takesHint(name string) bool {
 
 func buttonStyle(v starlark.Value) (string, error) {
 	switch word, _ := starlark.AsString(v); word {
-	case "button", "frame", "plate":
+	case "button", "frame", "plate", smallStyle:
 		return word, nil
 	default:
 		return "", fmt.Errorf("unknown button style %s", v)

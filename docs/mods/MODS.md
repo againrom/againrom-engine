@@ -45,6 +45,7 @@ mission number. Only the manifest is required.
 | manifest | `mod.toml` | TOML subset | required fixed path | shared |
 | entry script | `main.star` | Starlark | optional fixed path; existing manifest entry | shared |
 | script modules | `**/*.star` | Starlark | script load | shared |
+| button pictures | `assets/buttons/*.png` | PNG, 32x32 | icon of ui.icon in a script | shared |
 | strings | `text/{lang}/strings.toml` | TOML subset | fixed path per language | en or ru |
 | mission maps | `maps/*.alm`, `maps/*.almx`, `maps/{lang}/*.alm`, `maps/{lang}/*.almx` | ALM or ALMX | mission row | shared or en/ru |
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
@@ -1646,6 +1647,7 @@ available at its definition. Use `tr("Hunt", "Охота")` wherever a label is 
 | `"panel"` | Beside the command panel |
 | `"hero"` | Beside the selected hero's card |
 | `"inventory"`, `"book"` | Above the open strips |
+| `"portrait"` | Top right corner of the character pane on the map. It shows [one small button](#a-small-button-and-the-corner-of-the-character-pane) and opens no window |
 | `"town"` | Square in either game. A free `at=` position puts a button on the square at every size. With `at=` omitted or the spot occupied, only Alt+M opens the entry at 640×480, 800×600 and 1024×768. |
 | `"shop"` | Shop in either game |
 | `"tavern"` | Tavern or inn, including an inn on a mission map |
@@ -1664,7 +1666,7 @@ A long side caption becomes Mods on a plain button or frame. On the world map, p
 will neither start a mission nor start or skip a journey.
 The [practice](examples/practice/) button shows both training percentages.
 
-On game, panel, hero, inventory and book, add `key=True` to offer a shortcut in
+On game, panel, hero, inventory, book and portrait, add `key=True` to offer a shortcut in
 Keys. It starts unassigned. Taking a key moves it from its previous
 action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
@@ -1741,7 +1743,7 @@ one required argument, without parentheses. Use `on_press=ui.close` to leave.
 An explicit `None` is invalid. The same rule applies to room commands.
 
 Define a common `on_press(p)` for the remaining controls if needed. Only one
-handler runs per press. Every button needs one. A list without a handler just
+handler runs per press. Every button needs one, except a small button with `setting=`. A list without a handler just
 changes the selection. Read `p.state`, `p.time`, `p.mission`, `p.party`, `p.id`, `p.view`, `p.hero` (the same as `p.view.hero`)
 and `p.index` (list position starting at zero, otherwise `None`).
 
@@ -1821,10 +1823,58 @@ the page or line when the whole second changes. Use at most 16 entries per
 mod, 64 controls per window or room including tab pages, 256 item and spell
 cells, 256 labels per list,
 256 characters per label and unique control IDs of 1 to 64 bytes.
-Pictures come from the mod's document registers in file order, up to
+Pictures come from the mod's document registers in file order, then from
+`assets/buttons/`, up to
 1024 pixels per side and 4,194,304 pixels in total. A fill or press
-gets 32,768 steps, a line 2,048. A bad page closes with a message.
+gets 32,768 steps, a line or the fill of a portrait button 2,048. A bad page closes with a message.
 A broken line disappears.
+
+### A small button and the corner of the character pane
+
+`ui.icon(id, label, icon, ...)` is a button of 32 by 32 pixels with a picture on
+a framed tile. It stands anywhere a button does, several in a `ui.row`, but not
+among the `commands=` of a room.
+It is a short way to write `ui.button(id, label, icon=icon, style="small", ...)`.
+It takes the other arguments of `ui.button` by name, except `style=` and `line=`.
+
+```python
+def page(v):
+    return ui.window("Camp", ui.row(
+        ui.icon("heal", "Heal", "Potion Big Healing", tip="For 50 gold", on_press=heal,
+                off=None if v.gold >= 50 else "Not enough gold"),
+        ui.icon("feed", "Feed", "assets/buttons/feed.png", on_press=feed)))
+```
+
+| Argument | Effect |
+|---|---|
+| `icon="Wood Crossbow"` | The game's picture of an item, by the word `give_item` takes. A weapon or armor needs its material: `"Long Sword"` alone has no picture, and the check says so. An entry of `v.items` or the answer of `find_item` works too |
+| `icon="assets/buttons/camp.png"` | A picture of the mod, exactly 32x32. One with a transparent pixel lies on the tile, an opaque one covers it. `ui.art` of that size works too |
+| `label`, `tip` | The label is not drawn. It is the first line of the hint, and `tip` comes under it |
+| `icon=[a, b]`, `state=n` | 2 to 8 pictures. `state` says which one shows, from 0; `True` and `False` are 1 and 0. `label` and `tip` may be lists of the same length |
+| `icon=[a, b]`, `setting="far"` | One picture for each value of a live `bool` or `choice` setting, `False` first. A press sets the next value, after the last the first. Give no `on_press` and no `state` |
+| `off="Not enough gold"` | Works on any button. It is dark, takes no press, and its hint ends with this text. `None` leaves it on |
+
+A change made elsewhere shows at once.
+
+The place `"portrait"` puts one small button on the character pane during a
+mission. Its function returns one small button, or `None` for no button now.
+This one switches a hero's own `bool` setting `far` and needs no handler:
+
+```python
+def weapon(v):
+    return ui.icon("weapon", ["Fights near", "Fights from afar"],
+                   ["Iron Long Sword", "Wood Crossbow"], setting="far")
+
+ui.entry("portrait", "Weapon", weapon, hero="fighter", key=True)
+```
+
+`hero=` works as in other mission places: one selected hero of your own.
+A press does what a press in a mission window does. `ui.open(page)` opens a page
+the mod registered at `"panel"`, `"hero"`, `"inventory"` or `"book"`, and
+`ui.close()` does nothing.
+When several entries fit, the first in mod order shows. A right click shows the
+next, and the hint names it. The shortcut of `key=True` presses the button of
+its entry.
 
 ### A room in a town
 
@@ -1847,7 +1897,7 @@ ui.entry("town", "Trainer", room, at=(290, 40), town="kaarg")
 | `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, key=False, style="button")` | All squares by default. `at=(x,y)` puts the button on the picture. Omit it for the side button. |
 | `ui.room(*panels, commands=[], background=None, pack=False, book=False)` | Up to 8 panels and 4 command buttons. Black field or a 464×480 `ui.art` picture. |
 | `ui.panel(at, size, *rows, tip=None)` | Two pairs of integers. At least 108×108 inside the field. Window rows start 20 pixels inside the frame and do not scroll. |
-| `ui.button(id, label, line=None, tip=None, style="frame", on_press=train)` | Text or integer. `line` goes below the label. Use unique IDs across panels and commands, up to 64 controls. |
+| `ui.button(id, label, line=None, tip=None, style="frame", on_press=train, icon=None, state=None, setting=None, off=None)` | Text or integer. `line` goes below the label. Use unique IDs across panels and commands, up to 64 controls. |
 | `ui.message(text)` | Show a message. |
 
 Use the town word from the Towns page, for example `kaarg`, `plagat` or `druids`.
@@ -1860,6 +1910,7 @@ Over a door, person or earlier button it moves to the side. Alt+M still opens it
 | `"button"` | Filled button, the default on the square. There it is 36 pixels high and 80–160 wide by caption. |
 | `"frame"` | Outline and caption, with no shade underneath. The default in windows and panels. |
 | `"plate"` | Carved town plate with the command font. The caption turns yellow on hover and sinks one pixel on press. Without the picture the game uses `"button"`. |
+| `"small"` | [Tile of 32×32](#a-small-button-and-the-corner-of-the-character-pane) with the picture of `icon=`, the same as `ui.icon`. Not for `ui.entry` and `commands=`. |
 
 The plate keeps its height. On the square its width runs from 80 pixels
 to the full plate width (122–130, depending on the picture). Each line has 16 pixels less

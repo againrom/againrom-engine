@@ -174,6 +174,9 @@ var callRules = func() map[string]callRule {
 		inTownPress: press, inMapPress: press, inMenuPress: soft(eventAnswers + "Here use ui.set"),
 		inFact: fact, inAward: fact, inQuestion: ok, inYesNo: soft(yesNoAnswer)},
 		"change")
+	for _, name := range shortNames() {
+		out["ui."+name] = out[longName("ui."+name)]
+	}
 	return out
 }()
 

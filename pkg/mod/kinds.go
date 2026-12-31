@@ -39,6 +39,7 @@ const (
 	EntryName            = "main.star"
 	scriptPattern        = "**/*.star"
 	ReadmeName           = "README.md"
+	buttonPattern        = ButtonsFolder + "/*.png"
 	stringsPattern       = "text/{lang}/strings.toml"
 	mapTextSuffix        = ".text"
 	mapVariablesSuffix   = ".variables"
@@ -49,6 +50,13 @@ const (
 var WeaponBodiesFiles = []string{WeaponBodiesFile, WeaponBodiesLongFile}
 
 func ScriptPath(name string) bool { return treeMatch(scriptPattern, name) }
+
+// ButtonsFolder holds the pictures of the mod's small buttons.
+const ButtonsFolder = AssetsFolder + "/buttons"
+
+// ButtonPicture reports a picture of the mod's small buttons, which a script
+// names.
+func ButtonPicture(name string) bool { return treeMatch(buttonPattern, name) }
 
 func StringsFile(lang string) string { return strings.ReplaceAll(stringsPattern, "{lang}", lang) }
 
@@ -500,6 +508,7 @@ var dataKinds = []DataKind{
 	{Name: "manifest", Files: []string{ManifestName}, Format: "TOML subset", Language: "shared", Found: "required fixed path"},
 	{Name: "entry script", Files: []string{EntryName}, Format: "Starlark", Language: "shared", Found: "optional fixed path; existing manifest entry"},
 	{Name: "script modules", Paths: []string{scriptPattern}, Format: "Starlark", Language: "shared", Found: "script load", Draft: Drafting{Held: true}},
+	{Name: "button pictures", Paths: []string{buttonPattern}, Format: "PNG, 32x32", Language: "shared", Found: "icon of ui.icon in a script"},
 	{Name: "strings", Paths: []string{stringsPattern}, Format: "TOML subset", Language: treeLanguages(" or "), Found: "fixed path per language", write: writeStrings, readHeld: readHeldStrings, Draft: Drafting{Context: DraftCited, Held: true}, lookup: DraftText},
 	{Name: missionMapsKind, Paths: missionMapPaths, Format: "ALM or ALMX", Language: "shared or " + treeLanguages("/"), Found: "mission row"},
 	{Name: missionPagesKind, Paths: append(slices.Clone(missionPagePaths), "<N>.text/*.txt", "<N>.text/{lang}/*.txt"), Format: "UTF-8 TXT", Language: "shared or " + treeLanguages("/"), Found: "beside map; row texts as lower layer"},

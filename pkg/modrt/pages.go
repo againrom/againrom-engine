@@ -7,7 +7,9 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
+	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -24,7 +26,8 @@ import (
 	"againrom/pkg/rules"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text", "room", "panel", "message"}
+// pageCalls are the calls of ui, the short forms among them.
+var pageCalls = append([]string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text", "room", "panel", "message"}, shortNames()...)
 
 var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "kit": 1, "swap": 0, "take": 1}
 
@@ -42,6 +45,8 @@ type registration struct {
 type pageToken struct {
 	row          modui.Row
 	count, cells int
+	// call is the call the author wrote for a small button.
+	call string
 }
 
 func (v *pageToken) String() string      { return "<" + v.Type() + ">" }
@@ -100,6 +105,9 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 			if err != nil {
 				return nil, err
 			}
+			if word == smallStyle {
+				return nil, errors.New(entryNoSmall)
+			}
 			e.Style = word
 		}
 		if (town != starlark.None || at != starlark.None) && e.Place != "town" {
@@ -124,6 +132,10 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 				return nil, fmt.Errorf("%s takes no hero or key", e.Place)
 			}
 		case "game", "panel", "hero", "inventory", "book":
+		case modui.Portrait:
+			if r.hint != starlark.None {
+				return nil, errors.New("portrait takes no tip=: give it to the button")
+			}
 		default:
 			if !modui.IsTownPlace(e.Place) {
 				return nil, fmt.Errorf("unknown place %q", e.Place)
@@ -165,10 +177,13 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 type pageContext struct {
 	lang     string
 	pictures map[string]*image.RGBA
-	live     []boundSetting
-	hero     bool
-	unit     uint32
-	gear     *modui.Gear
+	// buttons are the sizes of the pictures of small buttons by their path,
+	// zero for one that cannot be read.
+	buttons map[string]image.Point
+	live    []boundSetting
+	hero    bool
+	unit    uint32
+	gear    *modui.Gear
 }
 
 const badPress = "on_press needs a function name with one required argument or ui.close"
@@ -201,6 +216,29 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	if err := callHere(t, call); err != nil {
 		return nil, err
 	}
+	if short, ok := shortForms[name]; ok {
+		var err error
+		if kw, err = short.arguments(a, kw); err != nil {
+			return nil, fmt.Errorf("%s: %w", call, err)
+		}
+		name, a = short.call, nil
+	}
+	v, err := pageElement(t, name, call, a, kw)
+	if name != "button" || !smallArgs(a, kw) {
+		return v, err
+	}
+	if err != nil {
+		if strings.HasPrefix(err.Error(), call+": ") {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%s: %w", call, err)
+	}
+	v.(*pageToken).call = call
+	return v, nil
+}
+
+// pageElement runs the call name of ui; call is how the author wrote it.
+func pageElement(t *starlark.Thread, name, call string, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	// act stays nil for a call that draws: only an answer of the press is kept.
 	var act *action
 	var err error
@@ -248,13 +286,22 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		if len(a) > 5 {
 			return nil, errors.New(badPress)
 		}
-		var id, label, style starlark.Value
-		var line, tip starlark.Value = starlark.None, starlark.None
-		if err = starlark.UnpackArgs(name, a, kw, "id", &id, "label", &label, "line?", &line, "tip?", &tip, "style?", &style, "on_press?", &handler); err != nil {
+		var id, label, style, icon, state, setting starlark.Value
+		var line, tip, off starlark.Value = starlark.None, starlark.None, starlark.None
+		if err = starlark.UnpackArgs(call, a, kw, "id", &id, "label", &label, "line?", &line, "tip?", &tip, "style?", &style, "on_press?", &handler,
+			"icon?", &icon, "state?", &state, "setting?", &setting, "off?", &off); err != nil {
 			return nil, err
 		}
 		if style != nil {
 			if r.Style, err = buttonStyle(style); err != nil {
+				return nil, err
+			}
+		}
+		if err = ctx.faces(t, r, faceArgs{label, line, tip, icon, state, setting, handler != nil}); err != nil {
+			return nil, err
+		}
+		if off != starlark.None {
+			if r.Off, err = pageLabel(off, ctx.lang); err != nil {
 				return nil, err
 			}
 		}
@@ -264,7 +311,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 				return nil, err
 			}
 		}
-		if tip != starlark.None {
+		if tip != starlark.None && len(r.Faces) == 0 {
 			if r.Hint, err = pageLabel(tip, ctx.lang); err != nil {
 				return nil, err
 			}
@@ -317,7 +364,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		if !ok || !takesHint(child.row.Kind) {
 			return nil, errors.New("expected a row")
 		}
-		if child.row.Hint != "" {
+		if child.row.Hint != "" || slices.ContainsFunc(child.row.Faces, func(f modui.Face) bool { return f.Hint != "" }) {
 			return nil, errors.New(duplicateTip)
 		}
 		*tok = *child
@@ -423,7 +470,9 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		r.ID = id
 		switch name {
 		case "button":
-			r.Label, err = buttonLabel(a[1], ctx.lang)
+			if len(r.Faces) == 0 {
+				r.Label, err = buttonLabel(a[1], ctx.lang)
+			}
 		case "list":
 			list, ok := a[1].(*starlark.List)
 			if !ok || list.Len() > 256 {
@@ -515,6 +564,9 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 			if !ok || i < panels && !pageChild(name, child.row.Kind) || i >= panels && child.row.Kind != "button" {
 				return nil, fmt.Errorf("%s: invalid child", name)
 			}
+			if i >= panels && child.row.Style == smallStyle {
+				return nil, fmt.Errorf("%s: %s", child.call, iconCommand)
+			}
 			tok.count += child.count
 			tok.cells += child.cells
 			if tok.count > 64 {
@@ -575,30 +627,54 @@ func pageFault(mod string, at syntax.Position, name string, err error) error {
 }
 
 func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *starlark.Function) error {
-	ctx := &pageContext{lang: sh.lang, pictures: map[string]*image.RGBA{}}
+	ctx := &pageContext{lang: sh.lang, pictures: map[string]*image.RGBA{}, buttons: map[string]image.Point{}}
 	pixels := 0
+	add := func(key string, data []byte) image.Point {
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || cfg.Width > 1024 || cfg.Height > 1024 || pixels+cfg.Width*cfg.Height > 4<<20 {
+			return image.Point{}
+		}
+		pic, err := mod.DecodePNG(data)
+		if err != nil {
+			return image.Point{}
+		}
+		pixels += cfg.Width * cfg.Height
+		img := image.NewRGBA(pic.Bounds())
+		draw.Draw(img, img.Bounds(), pic, image.Point{}, draw.Src)
+		ctx.pictures[key] = img
+		return img.Bounds().Size()
+	}
 	for _, reg := range sh.data.Documents.Registers {
 		if reg.Mod != l.id {
 			continue
 		}
 		for _, item := range reg.Entries {
-			if item.PictureBytes == nil {
-				continue
+			if item.PictureBytes != nil {
+				add(fmt.Sprintf("%d.%d", reg.ID, item.ID), item.PictureBytes)
 			}
-			cfg, err := png.DecodeConfig(bytes.NewReader(item.PictureBytes))
-			if err != nil || cfg.Width > 1024 || cfg.Height > 1024 || pixels+cfg.Width*cfg.Height > 4<<20 {
-				continue
-			}
-			pic, err := mod.DecodePNG(item.PictureBytes)
-			if err != nil {
-				continue
-			}
-			pixels += cfg.Width * cfg.Height
-			img := image.NewRGBA(pic.Bounds())
-			draw.Draw(img, img.Bounds(), pic, image.Point{}, draw.Src)
-			ctx.pictures[fmt.Sprintf("%d.%d", reg.ID, item.ID)] = img
 		}
 	}
+	tree, err := mod.OpenTree(l.dir)
+	if err != nil {
+		return err
+	}
+	// The one folder is listed: a mod without it pays nothing.
+	pictures, err := tree.ReadDir(mod.ButtonsFolder)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return mod.InMod(l.id, err)
+	}
+	for _, file := range pictures {
+		name := path.Join(mod.ButtonsFolder, file.Name())
+		if file.IsDir() || !mod.ButtonPicture(name) {
+			continue
+		}
+		data, _, err := tree.ReadInside(name)
+		if err != nil {
+			return mod.InMod(l.id, err)
+		}
+		ctx.buttons[name] = add(name, data)
+	}
+	l.script.draw.buttons = ctx.buttons
 	if press != nil {
 		l.script.draw.common = drawName{press.Position().Filename(), press.Name()}
 	}
@@ -668,7 +744,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}
 			steps := uint64(32768)
-			if e.Place == "hud" {
+			if e.Place == "hud" || e.Place == modui.Portrait && act == nil {
 				steps = 2048
 			}
 			limitThread(t, steps)
@@ -716,6 +792,11 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 						return tok.row, nil
 					}
 					err = errors.New("expected a map line")
+				} else if e.Place == modui.Portrait {
+					if tok.row.Kind == "" || tok.row.Kind == "button" && tok.row.Style == smallStyle {
+						return tok.row, nil
+					}
+					err = errors.New(portraitFill)
 				} else if tok.row.Kind == "window" || tok.row.Kind == "room" && e.Place == "town" {
 					err = checkPageIDs(tok.row, map[string]bool{})
 					if err == nil {
@@ -732,7 +813,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				for _, dest := range pages {
 					entry := dest.entry
 					entry.Mod = e.Mod
-					if dest.fn == fn && entry.Place == e.Place && (here == nil || here(&entry)) {
+					if dest.fn == fn && modui.Opens(e.Place, entry.Place) && (here == nil || here(&entry)) {
 						return entry.Name
 					}
 				}

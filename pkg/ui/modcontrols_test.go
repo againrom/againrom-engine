@@ -2,11 +2,13 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"strconv"
 	"testing"
 
 	"againrom/pkg/modui"
 	"againrom/pkg/render/text"
+	"againrom/pkg/render/textsmooth"
 )
 
 func TestTheControlsOfAModWindow(t *testing.T) {
@@ -453,6 +455,7 @@ func TestModWindowResumesListAndSendsVisibleText(t *testing.T) {
 			{Kind: "field", ID: "note", Label: "Note"},
 			{Kind: "button", ID: "send", Label: "Send"},
 			{Kind: "list", ID: "who", Labels: labels},
+			{Kind: "text", Label: "Below"},
 		}}, nil
 	}, Press: func(view modui.View, row modui.Row, _ int, _ modui.Press) (modui.Row, error) {
 		id := row.ID
@@ -479,10 +482,15 @@ func TestModWindowResumesListAndSendsVisibleText(t *testing.T) {
 	if a.Screen() != ScreenMod {
 		t.Fatal("window did not resume")
 	}
-	a.settingsPicture(f.modPage())
+	var pic *image.RGBA
+	calls := text.RecordStream(func() { pic = a.settingsPicture(f.modPage()) })
 	form := f.modPage().layout(a)
 	if list := form.controls[4].list; list.Len() != 2 || list.Rows()[1].Text != "Sam" {
 		t.Fatal("missing row after dialogue", list.Rows())
+	}
+	below := slices.IndexFunc(form.controls, func(c settingsControl) bool { return c.label == "Below" })
+	if below < 0 || !slices.ContainsFunc(textsmooth.Settle(pic, calls), func(c text.DrawCall) bool { return image.Pt(c.X, c.Y).In(form.controls[below].rect) }) {
+		t.Fatal("the text under the controls is not in the picture", below)
 	}
 	for _, in := range []appInput{{Typed: "oak"}, {Enter: true}, {Typed: "s"}} {
 		a.step(in, atAt)

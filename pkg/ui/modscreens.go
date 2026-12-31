@@ -899,12 +899,11 @@ func (a *App) appendViewLines(rows []settingsControl, lines []modLine, body imag
 			if l.indent {
 				x += (right - left) * modTableLabelFrac / 12
 			}
-			rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(left, y, right, y+pitch),
+			// The body of the page is drawn apart from the first control on:
+			// a line left out of it would be painted over.
+			r := image.Rect(left, y, right, y+pitch)
+			rows = append(rows, settingsControl{kind: settingsValue, rect: r, view: body, frame: r,
 				label: l.left, value: l.right, labelAt: image.Pt(x, y), hint: f.menuText(l.hint), band: l.band})
-			if f.inModRoom() {
-				c := &rows[len(rows)-1]
-				c.view, c.frame = body, c.rect
-			}
 		}
 	}
 	return rows

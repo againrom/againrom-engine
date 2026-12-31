@@ -87,6 +87,14 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 
 func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 	words := mapload.NewScriptWords(f.Table)
+	var drawn func(string) bool
+	if f.Archives != nil {
+		shop := &shopController{in: &f.InstallResources}
+		drawn = func(word string) bool {
+			item, _ := mapload.ItemByWord(word, f.Table)
+			return shop.shopItemIcon(item) != nil
+		}
+	}
 	issues, warnings := run.CheckPageItems(words, func(field, word string) bool {
 		switch field {
 		case "item":
@@ -102,7 +110,7 @@ func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 	}, func(name rules.UnitName) error {
 		_, err := words.Creature(name)
 		return err
-	})
+	}, drawn)
 	if len(issues) > 0 {
 		return warnings, errors.New(strings.Join(issues, "\n"))
 	}

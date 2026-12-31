@@ -24,7 +24,10 @@ type livePage struct {
 }
 
 func (f *flow) pageOptions(hero bool) []LiveOption {
-	view := f.modUI.dynamic.view
+	return f.viewOptions(f.modUI.dynamic.view, hero)
+}
+
+func (f *flow) viewOptions(view modui.View, hero bool) []LiveOption {
 	if hero && !view.HasHero {
 		return nil
 	}
@@ -59,8 +62,13 @@ func findOption(options func(bool) []LiveOption, mod, key string) (LiveOption, b
 }
 
 func (f *flow) pageOption(r modui.Row) LiveOption {
-	mod := f.modUI.screens[f.modUI.open].Mod
-	if o, ok := findOption(f.pageOptions, mod, r.ID); ok {
+	return entryOption(f.modUI.screens[f.modUI.open].Mod, f.pageOptions, r)
+}
+
+// entryOption is the live setting row r of a mod names, or one that cannot
+// change where there is none.
+func entryOption(mod string, options func(bool) []LiveOption, r modui.Row) LiveOption {
+	if o, ok := findOption(options, mod, r.ID); ok {
 		return o
 	}
 	o := LiveOption{Mod: mod, Key: r.ID, Label: r.Label, Boolean: r.Kind == "check", Min: r.Min, Max: r.Max, Value: r.Value}

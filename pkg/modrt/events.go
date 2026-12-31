@@ -883,10 +883,18 @@ type settingUse struct {
 	labels int
 }
 
-// fault says why call cannot use the setting; s is nil when none has the name.
+// fault is reason behind the name of the call.
 func (u settingUse) fault(call string, s *boundSetting) string {
+	if why := u.reason(call, s); why != "" {
+		return call + ": " + why
+	}
+	return ""
+}
+
+// reason says why call cannot use the setting; s is nil when none has the name.
+func (u settingUse) reason(call string, s *boundSetting) string {
 	if s == nil {
-		return fmt.Sprintf("%s: %q is no setting with a scope. Correct the name or give it a scope in %s", call, u.key, mod.SettingsName)
+		return fmt.Sprintf("%q is no setting with a scope. Correct the name or give it a scope in %s", u.key, mod.SettingsName)
 	}
 	fits, takes := "ui.slider or ui.number", fmt.Sprintf("%d to %d", s.Min, s.Max)
 	switch {
@@ -895,21 +903,31 @@ func (u settingUse) fault(call string, s *boundSetting) string {
 	case s.Boolean:
 		fits, takes = "ui.check", "True or False"
 	}
+	icons := len(s.Choices)
+	if s.Boolean {
+		icons = 2
+	}
 	switch {
 	case call != "change" && s.RuleOnly:
-		return fmt.Sprintf("%s: only rules change %q. Show it with ui.value", call, u.key)
+		return fmt.Sprintf("only rules change %q. Show it with ui.value", u.key)
 	case call == "change" || call == "ui.set":
 		if u.value != nil {
 			if _, ok := s.value(u.value); !ok {
-				return fmt.Sprintf("%s: %q takes %s", call, u.key, takes)
+				return fmt.Sprintf("%q takes %s", u.key, takes)
 			}
 		}
+	case call == "ui.button" && icons == 0:
+		return fmt.Sprintf("%q is a number, and setting= takes a bool or a choice. Use %s", u.key, fits)
+	case call == "ui.button":
+		if u.labels >= 0 && u.labels != icons {
+			return fmt.Sprintf("%q needs icon= with a list of %d icons", u.key, icons)
+		}
 	case !slices.Contains(strings.Split(fits, " or "), call):
-		return fmt.Sprintf("%s: wrong type of %q. Use %s", call, u.key, fits)
+		return fmt.Sprintf("wrong type of %q. Use %s", u.key, fits)
 	case u.labels >= 0 && u.labels != len(s.Choices):
-		return fmt.Sprintf("%s: %q needs a list of %d labels", call, u.key, len(s.Choices))
+		return fmt.Sprintf("%q needs a list of %d labels", u.key, len(s.Choices))
 	case call == "ui.radio" && len(s.Choices) > maxRadio:
-		return fmt.Sprintf("ui.radio: at most %d choices, use ui.select", maxRadio)
+		return fmt.Sprintf("at most %d choices, use ui.select", maxRadio)
 	}
 	return ""
 }

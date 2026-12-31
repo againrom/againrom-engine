@@ -160,6 +160,7 @@
 "mods.act.diplomacy" = "This relation cannot be changed."
 "mods.failed" = "Mod error"
 "mods.refused" = "This setting cannot be changed now"
+"mods.corner.next" = "Right click: next, %s"
 "mods.need.any" = "Select one hero first"
 "mods.need.fighter" = "Select one fighter first"
 "mods.need.mage" = "Select one mage first"

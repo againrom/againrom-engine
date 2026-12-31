@@ -198,10 +198,15 @@ func (v *Viewer) frameLayers(set []missionLayer) []missionLayer {
 	}
 	out := slices.Clone(set)
 	slices.SortStableFunc(out[first:first+len(mapChildren)], func(a, b missionLayer) int { return cmp.Compare(at(a), at(b)) })
-	if v.modOverlay != nil {
-		at := slices.IndexFunc(out, func(l missionLayer) bool { return l.name == "message" })
-		if at >= 0 {
+	if o := v.modOverlay; o != nil {
+		place := func(name string) int {
+			return slices.IndexFunc(out, func(l missionLayer) bool { return l.name == name })
+		}
+		if at := place("message"); at >= 0 {
 			out = slices.Insert(out, at, modMapLayer())
+		}
+		if at := place("panel"); at >= 0 && len(o.corner) > 0 {
+			out = slices.Insert(out, at+1, cornerLayer())
 		}
 	}
 	return out

@@ -54,7 +54,10 @@ func (f *flow) pressWaits(id string, index int) bool {
 	if m.open < 0 || m.open >= len(m.screens) || m.screens[m.open].Entry == nil {
 		return false
 	}
-	e := m.screens[m.open].Entry
+	return f.entryWaits(m.screens[m.open].Entry, id, index)
+}
+
+func (f *flow) entryWaits(e *modui.Entry, id string, index int) bool {
 	return slices.ContainsFunc(f.pressedPages(), func(o modui.PressOrder) bool {
 		return o.Mod == e.Mod && o.Page == e.Name && o.ID == id && o.Index == index
 	})
@@ -74,7 +77,7 @@ func (f *flow) orderPress(view modui.View, order modui.PressOrder) {
 }
 
 // pressAnswered shows the answer of a press after its step. Only the page that
-// was pressed opens another or closes.
+// was pressed, or the portrait on the bare map, opens another or closes.
 func (f *flow) pressAnswered(answer modui.PressAnswer) {
 	m := &f.modUI
 	row := modui.Row{Messages: answer.Messages}
@@ -103,6 +106,12 @@ func (f *flow) pressAnswered(answer modui.PressAnswer) {
 			f.showAnswer(e, row, err, host, true)
 			return
 		}
+	}
+	if i := slices.IndexFunc(m.screens, func(s ModScreen) bool {
+		return s.Entry != nil && s.Entry.Place == modui.Portrait && s.Entry.Mod == answer.Mod && s.Entry.Name == answer.Page
+	}); i >= 0 && f.screen == ScreenMap {
+		f.showAnswer(m.screens[i].Entry, row, err, host, true)
+		return
 	}
 	f.runCalls(host, row.Children)
 	if err != nil {
