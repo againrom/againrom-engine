@@ -27,6 +27,7 @@ func TestModFileState(t *testing.T) {
 		"creatures":                      {true, "unit definitions"},
 		"settings":                       {false, "declarations alone apply no rules"},
 		"state":                          {true, "mission, campaign and hero values"},
+		"button pictures":                {false, "a picture alone defines no rules"},
 		"manifest":                       {false, "metadata alone defines no rules"},
 		"entry script":                   {false, "script effects are tracked on execution"},
 		"script modules":                 {false, "only loaded code can apply rules"},
