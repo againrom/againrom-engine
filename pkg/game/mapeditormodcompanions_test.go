@@ -2,6 +2,7 @@ package game
 
 import (
 	"againrom/pkg/base"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -138,37 +139,97 @@ func TestModCompanionsPageOffersCampaignChoicesAndGatesSave(t *testing.T) {
 	}
 }
 
-// A campaign that fixes the joins offers no adder and names a row's problem
-// as the launch does; with no install open nothing is judged.
-func TestModCompanionsPageOfACampaignThatFixesJoins(t *testing.T) {
+// In a campaign of inns the page adds one of the campaign's own comings,
+// offers the stage's talks and topics, cancels the coming and brings it back,
+// and names a row's problem as the launch does; with no install open nothing
+// is judged.
+func TestModCompanionsPageAtTheInn(t *testing.T) {
 	root := t.TempDir()
 	writeInnMod(t, root, "inn", "# Inn rows.\n")
 	s := innEditor(t, filepath.Join(root, "inn"))
-	fixed := s.inspector.word("editor.companions.err.fixed")
-	adders := 0
-	for _, f := range s.WorkspaceFields(ui.ModCompanionsScope) {
-		if f.Key == companionsAddKey {
-			adders++
-			if f.Action || !f.ReadOnly || f.TextValue != fixed {
-				t.Errorf("the adder's place holds %+v", f)
+	field := func(key string) (ui.InspectionField, bool) {
+		t.Helper()
+		for _, f := range s.WorkspaceFields(ui.ModCompanionsScope) {
+			if f.Key == key {
+				return f, true
 			}
 		}
+		return ui.InspectionField{}, false
 	}
-	if adders != 1 {
-		t.Errorf("%d fields in the adder's place", adders)
+	offers := func(key string, want int64) {
+		t.Helper()
+		f, _ := field(key)
+		if f.Value != want || !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == want }) {
+			t.Fatalf("%s shows %d of %+v, want %d", key, f.Value, f.Choices, want)
+		}
 	}
-	steps := len(s.undoWorkspace)
-	if _, err := s.SetWorkspaceField(ui.ModCompanionsScope, companionsAddKey, ""); err == nil || len(s.undoWorkspace) != steps {
-		t.Errorf("a condition was added: %v", err)
+	joins := func(want ...mod.CompanionJoin) {
+		t.Helper()
+		got := heldJoins(t, s)
+		same := len(got) == len(want)
+		for i := 0; same && i < len(got); i++ {
+			g, w := got[i], want[i]
+			same = g.Chapter == w.Chapter && g.Companion == w.Companion && g.Talk == w.Talk && g.Topic == w.Topic && g.Off == w.Off &&
+				(g.Off || g.Building == mod.BuildingInn && g.Key != "")
+		}
+		if !same {
+			t.Fatalf("the rows are %+v, want %+v", got, want)
+		}
+	}
+	setJoin(t, s, companionsAddKey, "")
+	joins(mod.CompanionJoin{Chapter: 30, Companion: 22, Talk: 22, Topic: 30})
+	setJoin(t, s, "join.0.chapter", "40")
+	joins(mod.CompanionJoin{Chapter: 40, Companion: 22, Talk: 22, Topic: 40})
+	setJoin(t, s, "join.0.talk", "2108")
+	joins(mod.CompanionJoin{Chapter: 40, Companion: 22, Talk: 2108, Topic: 48})
+	offers("join.0.chapter", 40)
+	offers("join.0.talk", 2108)
+	offers("join.0.topic", 48)
+	if f, ok := field("join.0.state"); ok {
+		t.Fatalf("a row the campaign runs shows %q", f.TextValue)
+	}
+	setJoin(t, s, "join.0.topic", "99")
+	if err := s.modRowsGate(companionsRows); err == nil || !strings.Contains(err.Error(), "99") {
+		t.Fatalf("the save gate takes a talk the inn has not: %v", err)
+	}
+	setJoin(t, s, "join.0.topic", "48")
+	if err := s.modRowsGate(companionsRows); err != nil {
+		t.Fatal(err)
+	}
+	setJoin(t, s, "join.0.cancel", "")
+	joins(mod.CompanionJoin{RowHead: mod.RowHead{Off: true}, Chapter: 40, Companion: 22})
+	if _, talks := field("join.0.talk"); talks {
+		t.Fatal("a cancelled coming shows a talk")
+	}
+	offers("join.0.chapter", 40)
+	setJoin(t, s, "join.0.chapter", "50")
+	joins(mod.CompanionJoin{RowHead: mod.RowHead{Off: true}, Chapter: 50, Companion: 23})
+	setJoin(t, s, "join.0.restore", "")
+	joins(mod.CompanionJoin{Chapter: 50, Companion: 23, Talk: 23, Topic: 49})
+	// Copied rows, two of them cancelled, take their pairs whatever stands here.
+	copied := []ui.ModPageRow{{Add: companionsAddKey, Value: "40 22"},
+		{Add: companionsAddKey, Value: "30 22", Fields: []ui.ModField{{Key: "cancel"}}},
+		{Add: companionsAddKey, Value: "60 22", Fields: []ui.ModField{{Key: "cancel"}}}}
+	if _, _, err := s.WriteModPage(ui.ModCompanionsScope, copied, false); err != nil {
+		t.Fatal(err)
+	}
+	off := mod.RowHead{Off: true}
+	joins(mod.CompanionJoin{Chapter: 50, Companion: 23, Talk: 23, Topic: 49}, mod.CompanionJoin{Chapter: 40, Companion: 22, Talk: 22, Topic: 40},
+		mod.CompanionJoin{RowHead: off, Chapter: 30, Companion: 22}, mod.CompanionJoin{RowHead: off, Chapter: 60, Companion: 22})
+	if _, _, err := s.WriteModPage(ui.ModCompanionsScope, copied[1:2], false); err == nil {
+		t.Error("a pair the page holds is added again")
+	}
+	if _, _, err := s.WriteModPage(ui.ModCompanionsScope, []ui.ModPageRow{{Add: companionsAddKey, Value: "40"}}, false); err == nil {
+		t.Error("a chapter with no companion adds a row")
 	}
 	row := joinOf(30, 22, 22)
-	if got := s.inspector.joinProblem(row); got != fixed {
-		t.Errorf("the row's problem %q, want %q", got, fixed)
+	if got, want := s.inspector.joinProblem(row, nil), fmt.Sprintf(s.inspector.word("editor.companions.err.inn"), mod.BuildingTavern); got != want {
+		t.Errorf("a tavern row's problem %q, want %q", got, want)
 	}
 	if err := companionsRows.check(s, mod.Data{Companions: mod.CompanionData{Joins: []mod.CompanionJoin{row}}}); err == nil {
-		t.Error("the save gate takes the row")
+		t.Error("the save gate takes a tavern row")
 	}
-	if got := (&MapInspector{}).joinProblem(row); got != "" {
+	if got := (&MapInspector{}).joinProblem(row, nil); got != "" {
 		t.Errorf("with no install the row's problem is %q", got)
 	}
 }

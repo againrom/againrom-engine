@@ -145,6 +145,9 @@ type PartyIdentity struct {
 	Chapter       int
 	Building      string
 	TownGrant     bool
+	// Stage is the campaign stage a mod names this coming of the edition by;
+	// 0 for a row no mod names.
+	Stage int
 }
 
 type JoinTrigger uint8
@@ -159,6 +162,9 @@ const (
 	// JoinMap is a campaign map whose script hands the companion to the
 	// party; the row's Chapter is that map's mission number.
 	JoinMap
+	// JoinCancelled is a coming of the campaign a mod switched off or
+	// replaced: the row still names its companion and never fires.
+	JoinCancelled
 )
 
 // PartyProfile supplies the membership identities and join rows of an edition.
@@ -320,11 +326,11 @@ var secondEdition = Edition{
 		ComposedNPCs: []int{21, 22, 23, 24},
 		Rows: []PartyIdentity{
 			{Identity: 21, FailureReason: 2},
-			{Identity: 22, ServerID: 10220, Trigger: JoinTalkEnd, TalkNPC: 22, TalkTopic: 30, FailureReason: 3},
-			{Identity: 23, ServerID: 10230, Trigger: JoinLeave, BankSlot: 773, FailureReason: 4},
-			{Identity: 22, Trigger: JoinInnEntry, TalkNPC: 22, TalkTopic: 40},
-			{Identity: 22, Trigger: JoinInnEntry, TalkNPC: 22, TalkTopic: 62},
-			{Identity: 23, Trigger: JoinInnEntry, TalkNPC: 23, TalkTopic: 49},
+			{Identity: 22, ServerID: 10220, Trigger: JoinTalkEnd, TalkNPC: 22, TalkTopic: 30, FailureReason: 3, Stage: 30},
+			{Identity: 23, ServerID: 10230, Trigger: JoinLeave, BankSlot: 773, FailureReason: 4, Stage: 50},
+			{Identity: 22, Trigger: JoinInnEntry, TalkNPC: 22, TalkTopic: 40, Stage: 40},
+			{Identity: 22, Trigger: JoinInnEntry, TalkNPC: 22, TalkTopic: 62, Stage: 60},
+			{Identity: 23, Trigger: JoinInnEntry, TalkNPC: 23, TalkTopic: 49, Stage: 50},
 		},
 	},
 	// The logos, then the intro cutscene, play before the menu

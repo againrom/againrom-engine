@@ -36,7 +36,7 @@ var tavernQuestFiles = map[string]string{
 
 // tavernQuestFront is the layer fixture's front with the quest mod of dir
 // applied, standing in the town of chapter 30.
-func tavernQuestFront(t *testing.T, dir string) *FrontEnd {
+func tavernQuestFront(t *testing.T, dir string, joins ...mod.CompanionJoin) *FrontEnd {
 	t.Helper()
 	f := layerFront(t)
 	// A fifth chapter follows 40, so a lifetime can pass.
@@ -53,6 +53,7 @@ func tavernQuestFront(t *testing.T, dir string) *FrontEnd {
 	f.Archives.Containers.Overlay("scenario/31.alm", func() ([]byte, error) { return []byte{0}, nil })
 	res := runTownModsFor(t, "rom1-en", dir, "quest")
 	f.Table.Mods.Globals, f.Table.Mods.Set = res.Data.Globals, res.Set
+	f.Table.Mods.Companions.Joins = joins
 	if _, err := f.setModMissions(res.Data.Missions, res.Data.Towns.HandedOut()); err != nil {
 		t.Fatal(err)
 	}

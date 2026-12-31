@@ -54,7 +54,7 @@ func TestParseCompanionsRefusalsNameFileAndLine(t *testing.T) {
 		{"string number", strings.Replace(goodJoin, "companion = 22", `companion = "22"`, 1), "data/companions.toml:4: companion must be an integer, not a string"},
 		{"zero", strings.Replace(goodJoin, "chapter   = 30", "chapter   = 0", 1), "data/companions.toml:5: chapter is 0; use 1 to 65535"},
 		{"too large", strings.Replace(goodJoin, "talk      = 22", "talk      = 70000", 1), "data/companions.toml:7: talk is 70000; use 1 to 65535"},
-		{"building", strings.Replace(goodJoin, `"tavern"`, `"shop"`, 1), `data/companions.toml:6: building is "shop"; only "tavern" conversations can start a join`},
+		{"building", strings.Replace(goodJoin, `"tavern"`, `"shop"`, 1), `data/companions.toml:6: building is "shop"; a join names "tavern" in the first game and "inn" in the second`},
 		{"bad key", strings.Replace(goodJoin, `"mage"`, `"Mage"`, 1), `data/companions.toml:3: key "Mage" must be 1 to 32 of a-z`},
 		{"missing talk", strings.Replace(goodJoin, "talk      = 22\n", "", 1), `mod "m": data/companions.toml:2: [[join]] has no talk`},
 		{"missing chapter", strings.Replace(goodJoin, "chapter   = 30\n", "", 1), "data/companions.toml:2: [[join]] has no chapter"},

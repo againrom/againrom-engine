@@ -2,6 +2,8 @@ package game
 
 import (
 	"image"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -105,6 +107,98 @@ func TestReleaseSecondKaargIglezKeepsThroughTownSave(t *testing.T) {
 	if len(cold.Carried) != 2 {
 		t.Fatalf("a talk after the cold LOAD left %d members, want 2", len(cold.Carried))
 	}
+}
+
+// The example mod brings Iglez only at its own talk of stage 40: his talk at
+// stage 30 and the entries at 40 and 60 add nobody, a refusal leaves the talk
+// for the next visit, the acceptance adds him once and takes the talk away, and
+// a cold load of the town save holds him once and does not ask again.
+func TestReleaseSecondIglezJoinsOnlyWhenAsked(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "ask-iglez")
+	if err := os.CopyFS(dir, os.DirFS("../../docs/mods/examples/ask-iglez")); err != nil {
+		t.Fatal(err)
+	}
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, dir, f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const accept, refuse = 1, 2
+	party := func(f *FrontEnd, when string, want ...int) {
+		t.Helper()
+		if got := secondCarriedIdentities(f); !slices.Equal(got, want) || len(f.Carried) != len(want) {
+			t.Fatalf("%s: %d members, identities %v, want %v", when, len(f.Carried), got, want)
+		}
+	}
+	ask := func(s *townScreen, reply int) {
+		t.Helper()
+		secondTopicOpen(t, s, 22, 140)
+		if got := s.view().Page.Replies; len(got) != 2 {
+			t.Fatalf("the talk offers %q", got)
+		}
+		s.ChooseTownReply(reply)
+		if s.campaignTown().talking() {
+			t.Fatalf("reply %d left the talk open", reply)
+		}
+	}
+	// The campaign's own talk of stage 40 shows that the page is read.
+	topics := func(s *townScreen, when string, want ...int) {
+		t.Helper()
+		if got := secondTopics(s, 22); !slices.Equal(got, want) {
+			t.Fatalf("%s: Iglez speaks of %v, want %v", when, got, want)
+		}
+	}
+	f := secondGameFront(t)
+	prepare(f)
+	_, app, s, _ := secondTownTwoOf(t, f)
+	c := f.Town.second
+	enter := func(stage int32) {
+		t.Helper()
+		if c.room != secondTownSquare {
+			if err := app.HeadlessKey("escape"); err != nil {
+				t.Fatal(err)
+			}
+			s.TownSquareActive(true)
+		}
+		c.bank[768] = stage
+		secondLaterChoose(t, app, "TAVERN")
+		s.TownSquareActive(true)
+	}
+	enter(30)
+	secondPageTalk(t, f, app, "TALK 22")
+	if party(f, "after the talk of stage 30", 21); !c.has(secondMission(30)) {
+		t.Fatal("the talk of stage 30 gave no mission")
+	}
+	enter(40)
+	party(f, "at the entry of stage 40", 21)
+	ask(s, refuse)
+	party(f, "after the refusal", 21)
+	topics(s, "after the refusal", 40, 140)
+	c.bank[949] = 1
+	enter(60)
+	party(f, "at the entry of stage 60", 21)
+	enter(40)
+	ask(s, accept)
+	party(f, "after the acceptance", 21, 22)
+	topics(s, "after the acceptance", 40)
+	enter(40)
+	party(f, "at the next visit", 21, 22)
+	topics(s, "at the next visit", 40)
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	secondTownNamedSave(t, f, app, out, "Asked Iglez")
+	cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Asked Iglez"), prepare)
+	cs := cold.TownScreen().(*townScreen)
+	coldApp.SetTown(cs)
+	cs.TownSquareActive(true)
+	party(cold, "after the cold load", 21, 22)
+	secondLaterChoose(t, coldApp, "TAVERN")
+	cs.TownSquareActive(true)
+	party(cold, "at the visit after the cold load", 21, 22)
+	topics(cs, "at the visit after the cold load", 40)
 }
 
 // secondThirtyFixture is the hero-band values mission 30's compile leaves

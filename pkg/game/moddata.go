@@ -193,6 +193,13 @@ var modDataAppliers = map[string]modDataKind{
 			r.override(overrides)
 			return err
 		},
+		// The offer rows stand now, with a companion's talk among them.
+		check: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error {
+			if d.Companions.Empty() {
+				return nil
+			}
+			return f.checkInnJoins()
+		},
 	},
 	"speakers": {
 		empty: func(d mod.Data) bool { return d.Speakers.Empty() }, ready: hasTable,

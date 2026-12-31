@@ -95,6 +95,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Loading a mission carried over from a save of the original game no longer forgets who fired a shot in flight, how soon a killed guard post returns, or your hero inside a map inn and his inn quests. Files saved by the last versions load whole too.
 - [BASE] The two weapon sets now stay with your hero or companion after a mission: in town, in town saves and in the next missions. A weapon you sell or lose empties only its own place in a set.
 - [BASE] With the example mod Two weapon sets, a weapon or shield you change yourself stays in your hero's hands until the fight ends.
+- [ROM1] A mod tavern talk without a mission can ask the player before a companion joins: the `take` reply brings him, another reply brings nobody.
 
 ### For map makers and modders
 
@@ -182,6 +183,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a mod's document folder a text with line breaks and a PNG with a palette or transparency now show; a text the game cannot draw stops the launch and `-check` with the file and line.
 - [BASE] Weapon sets go on between missions, and a set that lost its weapon may hold a shield alone. In `on_weapon` check that `weapon` is not 0 before you choose a set (example hands).
 - [BASE] `on_weapon` has `e.by_hand`: the player himself changed this hero's weapon or shield in this fight. Return None to leave it to him (example hands).
+- [ROM2] A mod can bring Iglez or Dina by an inn talk of its own, with a reply that refuses them, and can cancel the moments when they join by themselves (example ask-iglez). The Characters page of the mod editor edits these rows.
 
 ## 0.183.0
 

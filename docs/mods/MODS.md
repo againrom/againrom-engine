@@ -4346,7 +4346,9 @@ In the second game, use these forms instead.
   rooms. Only the first game can add or remove a town.
 - Use `[[inn]]` in place of `[[tavern]]`, with `mission`, `once`, `order` and
   `lasts` as there; `stages` stands for `chapter` (see "Inn rows").
-  Only the first game takes shop and school jobs or `[[join]]`.
+  Only the first game takes shop and school jobs.
+- A `[[join]]` names a talk of the inn: `building = "inn"` with `talk` and
+  `topic`. See "Campaign companions in the second game".
 - `passage`, `road-from` and `briefing-screen` do nothing on any mission, and the check
   warns of each row that asks for a road, text screen or scroll. Write the map card in `briefing`.
 - Leave out guest parties. See "Missions in the second game" for the
@@ -5048,9 +5050,106 @@ when = [{ companion = "npc22", in = "party" }]
 
 Use `in = "met"` to check the registry of met characters instead.
 See Character adjustments for the companion keys. A hire gets no key
-from joining. Conditions do not recruit anyone. The campaign sets the
-joins, so omit `[[join]]`. The inn seat takes a number such as `npc = 22`.
-For `speaker`, use a mod speaker number. See [Lantern Port](examples/kaarg/).
+from joining. Conditions do not recruit anyone; a `[[join]]` does.
+The inn seat takes a number such as `npc = 22`. For `speaker`, use a mod
+speaker number. See [Lantern Port](examples/kaarg/).
+
+The campaign brings its two companions itself (`DIV-4186`):
+
+| companion | `chapter` | when he or she comes |
+|---|---|---|
+| 22, Iglez | 30 | at the end of his talk on topic 30 |
+| 22, Iglez | 40 | on entering the inn |
+| 22, Iglez | 60 | on entering the inn of town 2 while his talk on topic 62 stands |
+| 23, Dina | 50 | on leaving mission 40, or on entering the inn at stage 50 |
+
+A `[[join]]` row in `data/companions.toml` with one of these pairs takes the
+place of that coming (`DIV-8019`). A row with another chapter, 10 to 110 by
+tens, is one more coming. A pair with `off = true` alone cancels the
+campaign's own coming. The other comings stay, so cancel each one you do not
+want. A cancelled coming changes nothing else: the talk of stage 30 still gives
+its mission and its hire.
+
+In this example Iglez joins only when the player asks him at stage 40.
+Copy [Ask Iglez](examples/ask-iglez/) to `mods/ask-iglez/`.
+`data/companions.toml`:
+
+```toml
+# Iglez joins at stage 40, at his talk on topic 140.
+[[join]]
+key = "asked"
+companion = 22
+chapter = 40
+building = "inn"
+talk = 22
+topic = 140
+
+# The campaign no longer brings him at stages 30 and 60.
+[[join]]
+companion = 22
+chapter = 30
+off = true
+
+[[join]]
+companion = 22
+chapter = 60
+off = true
+```
+
+`data/globals.toml`:
+
+```toml
+# 1 once Iglez has said yes.
+[[global]]
+id = 1
+name = "iglez_asked"
+```
+
+`data/towns.toml`:
+
+```toml
+[[inn]]
+topic = 140
+npc = 22
+kind = 0
+stages = [40]
+talk = "ask"
+when = [{ global = 1, value = 0 }]
+```
+
+`dialogs/ask.toml`:
+
+```toml
+[[node]]
+id = 1
+en = "The road is long, and I am tired of this inn. Shall I come with you?"
+ru = "Дорога дальняя, а на постоялом дворе мне надоело. Взять меня с собой?"
+
+[[reply]]
+en = "Come with us."
+ru = "Идем с нами."
+take = true
+set = [{ global = 1, value = 1 }]
+
+[[reply]]
+en = "Not now."
+ru = "Не сейчас."
+```
+
+- `talk` is the `npc` of the inn row and `topic` its topic. For a row with
+  `mission`, the topic is the mission's number.
+- He joins when the talk ends, or at its `take` reply if it has one. The talk
+  brings him at every stage it stands in.
+- After a refusal nobody joins. The talk stays for the next visit unless its
+  row says `once = true`.
+- The accepting reply sets global 1, and `when` shows the talk only while the
+  global is 0. Without them the talk would ask again after he has joined.
+- He joins once. A companion in the party or a dead one is not added again.
+- The game refuses the mod and names the line for a companion other than 22 or
+  23, a chapter that is no stage, a talk the inn does not offer at that chapter,
+  `building = "tavern"`, and `off` for a pair neither the campaign nor a mod has.
+- The join stores nothing new in a save. It opens with or without the mod, and a companion
+  who has joined stays.
 
 ### Joining at a tavern
 
@@ -5072,6 +5171,34 @@ and `talk` take 1..65535. The chapter must grant that companion and list
 that conversation. A new condition needs a unique `key` in the file
 (same spelling rules as a setting), `building = "tavern"` and `talk`.
 To disable a condition use the pair with `off = true` alone.
+In this game leave `topic` out; it names a talk of the second game's inn.
+
+Without replies the companion joins when the talk opens. To ask the player
+first, give a `[[tavern]]` row of that talker a `talk` with a `take = true`
+reply: the companion joins at that reply, and another reply brings nobody.
+The row needs no mission.
+
+```toml
+# data/towns.toml
+[[tavern]]
+chapter = 30
+npc = 22
+talk = "ask"
+```
+
+```toml
+# dialogs/ask.toml
+[[node]]
+id = 1
+en = "Shall I come with you?"
+
+[[reply]]
+en = "Come with us."
+take = true
+
+[[reply]]
+en = "Not now."
+```
 
 ### The registry of met characters
 
@@ -6290,7 +6417,8 @@ launch, naming the mod, the file, the line and the row, when:
   nothing to give needs the text of each chapter it stands in.
 
 A row switched off is refused at launch when a companion join of a loaded
-mod (`data/companions.toml`) waits for that talk in that chapter; the
+mod (`data/companions.toml`) waits for that talk in that chapter, in the
+tavern and in the inn alike; the
 refusal names the towns mod, its file, line and row, and the companions
 mod with its file and line. The companions kind applies first, so the
 towns layer sees every join. Before the join, her doll in the talk wears
@@ -6423,13 +6551,16 @@ to four on a page) with these keys in place of a map's `do`, `once` and
 - `take = true` takes the mission the row gives. When a reply of the talk
   takes it, opening the talk does not; a talk with no such reply gives the
   mission when it opens, as a talk without replies does. A `take` reply on a
-  row that gives no mission refuses the launch. In the first game the mission
+  row that gives no mission refuses the launch, unless a `[[join]]` waits for
+  the talk ([Joining at a tavern](#joining-at-a-tavern)). In the first game the mission
   is in the campaign at once, so a SAVE made in the tavern holds it.
   In both games the reply gives nothing if an earlier reply in the same talk
   made a global or companion condition of the row false.
 - A companion due to join at the end of a talk joins at its `take` reply
   if it has one. This includes Iglez at NPC 22, topic 30. A reply cannot
-  delay a join on entering the inn or leaving a mission.
+  delay a join on entering the inn or leaving a mission. Replace or cancel
+  such a coming with a `[[join]]` row (see "Campaign companions in the second
+  game").
 - `set = [ ... ]` changes globals of the mod, in order: `{ global = 1,
   value = 9 }` sets the value, `{ global = 1, add = 1 }` adds to it. The
   missions, the offer rows and the replies read them (see "Global

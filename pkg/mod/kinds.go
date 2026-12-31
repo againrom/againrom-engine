@@ -281,7 +281,7 @@ var dataKinds = []DataKind{
 
 		Name: "companions", Files: []string{CompanionsFile}, Key: "`chapter` and `companion`",
 		Class: CatalogData, Layer: LayerMerged,
-		Base:   "empty: the base grants every town companion on arrival, with no join condition",
+		Base:   "the campaign's own comings in the second game, by the same pair; empty in the first, whose towns grant every companion on arrival",
 		Shared: mergedShared + "; `off` switches a condition off",
 		read:   joinKind.read, write: joinKind.write,
 		order: func(d *Data) (bool, *Precedence) { return d.Companions.Empty(), &d.Companions.Order },

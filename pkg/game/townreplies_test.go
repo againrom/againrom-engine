@@ -123,33 +123,43 @@ func openQuestTalk(t *testing.T, f *FrontEnd) (*townScreen, *ui.App) {
 	return s, app
 }
 
-// talkCompanionWaits: the companion a tavern talk hands over is still the
-// town's to give after "Later." and is handed over at the reply that takes
-// the quest.
+// talkCompanionWaits: the companion joins at the taking reply and waits after
+// the other one, in a talk that gives a mission and in one that gives none.
 func talkCompanionWaits(t *testing.T) {
-	dir := t.TempDir()
-	files := maps.Clone(tavernQuestFiles)
-	files["dialogs/smugglers.toml"] = "[[node]]\nid = 1\nen = \"Will you go?\"\n\n" +
-		"[[reply]]\nen = \"Later.\"\n\n[[reply]]\nen = \"I will.\"\ntake = true\n"
-	for name, s := range files {
-		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
-	}
+	quest := maps.Clone(tavernQuestFiles)
+	plain := maps.Clone(tavernQuestFiles)
+	plain["main.star"] = "def init(game, settings):\n    game.data.add(\"data/towns.toml\")\n"
+	plain["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\ntalk = \"smugglers\"\n"
+	delete(plain, "data/globals.toml")
+	delete(plain, "data/missions.toml")
 	const companion = 99
-	for i, waits := range []bool{true, false} {
-		f := tavernQuestFront(t, dir)
-		c := f.Campaign.Value()
-		ch := c.Chapters[40]
-		ch.AddHero = []int{companion}
-		c.Chapters[40] = ch
-		f.Table.Mods.Companions.Joins = []mod.CompanionJoin{{RowHead: mod.RowHead{Mod: "quest"}, Key: "friend", Companion: companion, Chapter: 40, Building: mod.BuildingTavern, Talk: 41}}
-		f.Town = NewTown(c)
-		f.bindAudience()
-		f.Town.Arrive()
-		f.Town.Won(30)
-		s, _ := openQuestTalk(t, f)
-		s.ChooseTownReply(i + 1)
-		if got := f.Town.takeAddHero(40, companion); got != waits {
-			t.Fatalf("after reply %d the companion waits: %v, want %v", i+1, got, waits)
+	join := mod.CompanionJoin{RowHead: mod.RowHead{Mod: "quest"}, Key: "friend", Companion: companion, Chapter: 40, Building: mod.BuildingTavern, Talk: 41}
+	for _, files := range []map[string]string{quest, plain} {
+		dir := t.TempDir()
+		files["dialogs/smugglers.toml"] = "[[node]]\nid = 1\nen = \"Will you go?\"\n\n" +
+			"[[reply]]\nen = \"Later.\"\n\n[[reply]]\nen = \"I will.\"\ntake = true\n"
+		for name, s := range files {
+			writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+		}
+		for i, waits := range []bool{true, false} {
+			f := tavernQuestFront(t, dir, join)
+			c := f.Campaign.Value()
+			ch := c.Chapters[40]
+			ch.AddHero = []int{companion}
+			c.Chapters[40] = ch
+			f.Town = NewTown(c)
+			f.bindAudience()
+			f.Town.Arrive()
+			f.Town.Won(30)
+			s, _ := openQuestTalk(t, f)
+			offers := len(f.Town.Offers(TownTavern))
+			s.ChooseTownReply(i + 1)
+			if got := f.Town.takeAddHero(40, companion); got != waits {
+				t.Fatalf("after reply %d the companion waits: %v, want %v", i+1, got, waits)
+			}
+			if got := len(f.Town.Offers(TownTavern)); waits && got != offers {
+				t.Fatalf("after reply %d the tavern offers %d talks, want %d", i+1, got, offers)
+			}
 		}
 	}
 }

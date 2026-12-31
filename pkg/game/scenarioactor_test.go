@@ -47,6 +47,10 @@ func TestScenarioPartyHoldsTheCompanionsJoinedByItsMission(t *testing.T) {
 			t.Errorf("mission %d starts with identities %v, want %v", mission, got, want)
 		}
 	}
+	// With no mod the campaign's own comings stand as its edition lists them.
+	if got := newTownInstall(defs.Table, defs.Bodies, Campaign{}, nil).joins(); !slices.Equal(got, defs.Table.Edition.JoinRows()) {
+		t.Errorf("the companion catalog without a mod is %+v", got)
+	}
 	defs.Table.Edition = nil
 	if n := len(MissionPartyAt(defs, false, 50)); n != 1 {
 		t.Errorf("the first game's mission 50 starts with %d members, want the hero alone", n)

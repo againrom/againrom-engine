@@ -159,7 +159,7 @@ func TestDestinationTownPlace(t *testing.T) {
 func TestDestinationTownLayers(t *testing.T) {
 	table := readUnder(base.GameROM2, &mapload.Table{})
 	bank := &FrontEnd{InstallResources: InstallResources{Table: table}}
-	if err := bank.SetModCompanions(mod.CompanionData{Joins: []mod.CompanionJoin{joinOf(30, 22, 22)}}); err == nil || !strings.Contains(err.Error(), "use [[inn]]") {
+	if err := bank.SetModCompanions(mod.CompanionData{Joins: []mod.CompanionJoin{joinOf(30, 22, 22)}}); err == nil || !strings.Contains(err.Error(), `write building = "inn" with talk and topic`) {
 		t.Errorf("join: %v", err)
 	}
 	dir := t.TempDir()

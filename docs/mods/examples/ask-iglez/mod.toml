@@ -1,0 +1,6 @@
+id = "ask-iglez"
+title = "Ask Iglez"
+version = "1.0"
+author = "Againrom"
+description = "Iglez joins only when you ask him in the inn, and you can refuse."
+applies-to = ["rom2"]

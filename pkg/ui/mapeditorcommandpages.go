@@ -177,7 +177,7 @@ var modRowPages = []ModRowPage{
 	{ModCharactersScope, "character.N: name.LANG (every language), face (a choice; 0 keeps the install's), remove (an action: remove instead); join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines)",
 		[]ModRowAdd{{Key: "new", Help: "a new character from an install one; value is its choice by number or label, as the page's new field lists it (with verbose)"},
 			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"},
-			{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
+			{Key: "newjoin", Help: "a join of a free chapter and companion, or of the chapter and companion its value gives, as 40 22"}}, ""},
 	{ModAdjustmentsScope, "adjust.KEY.N (adjustment N of mission KEY): character (-1 main hero), " + mainHeroHelp + ", another (add another adjustment for this character), " + adjustNumberHelp + ". Gear fields follow.",
 		nil, ""},
 	{ModItemsScope, "item.KEY (an armour row the mod adds): name.LANG (every language), slot, stand-in, for, shop (choices), defence, absorption, weight, price, sprite (a png, imported), off (an action: switches the row off or on); weapon.KEY: name.LANG, base (a choice), its numbers (empty: the game's), sprite, off; change.N (by its place in the file): item (a choice), defence, absorption, weight, price (empty: the game's), off; material.N: item, tier, material, allow (choices), name.LANG while allowed, sprite; treasure.KEY: name.LANG, price, sprite, off; thing.KEY: name.LANG, base, tier, material (choices), bonus, spell, power, chance, price, sprite, off; factor.ENTRY (each material and tier of the game, as material-steel or tier-veryrare): price, weight, damage, to-hit, defence, absorption, mana, the factors its items are counted by, each a number such as 0.5, empty for the game's; a material the mod adds is factor.material-own-KEY with name.LANG (its word, or up to four forms parted by |), base (a choice) and remove (an action) beside them",
@@ -194,8 +194,8 @@ var modRowPages = []ModRowPage{
 	{ModBodiesScope, "body.N: name, picture and picturelight (a png or 256 sheet), directions (8 or 5), width, height, originx, originy, moveframes, movetime, attackframes, attacktime, idleframes, idletime (a png); class.<Key> (256 sheet: units.reg key), weaponlast (a choice), remove (an action: remove instead); weapon.N: body (a choice)",
 		[]ModRowAdd{{Key: "newbody", Help: "a body from a png or 256 sheet of the computer"},
 			{Key: "newweapon", Help: "a body for a weapon the game draws with a body; value is the weapon's choice by number or label"}}, ""},
-	{ModCompanionsScope, "join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines)",
-		[]ModRowAdd{{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
+	{ModCompanionsScope, "join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines); in a game of inns also topic (as talk), cancel (an action: the campaign's own coming of the pair is taken out; the row keeps chapter and companion) and restore (an action: the cancelled row joins at a talk again)",
+		[]ModRowAdd{{Key: "newjoin", Help: "a join of a free chapter and companion, or of the chapter and companion its value gives, as 40 22"}}, ""},
 	{ModScreensScope, "screen.N (each screen and menu action, in order): key, kind (info, list, table) and place (a choice of menu), title.LANG and menu.LANG (every language), an action's action (a choice) and confirm.LANG, addline and remove (actions); its body rows, among its rows: screen.N.text.M (a paragraph of an info screen) and screen.N.items.M (a line of a list), each with LANG (every language), screen.N.rows.M (a row of a table) with 0.LANG and 1.LANG (label and value); a body row is removed by remove true, the last one of a screen is refused",
 		[]ModRowAdd{{Key: "newscreen", Help: "an information screen in the main menu; no value"},
 			{Key: "newaction", Help: "a menu action of the first action no screen holds; no value"},
@@ -222,12 +222,14 @@ var modRowPages = []ModRowPage{
 
 // ModRowCopy is how a copy of rows makes a row of kind Kind: by add field
 // Add ("" for a row every mod shows, written in place) valued by field
-// From, named by field Key ("" when the page makes its key); Pictures take
+// From, or by the values of the fields Named, a space between them, which the
+// row then takes at once; named by field Key ("" when the page makes its key); Pictures take
 // a file, Texts hold a text in every language. Carried lines are copied,
 // Shown lines and actions hold nothing, a row showing Off is copied off
 // by OffPress (one in place switched on by OnPress); any other refuses.
 type ModRowCopy struct {
 	Kind, Add, From, Key   string
+	Named                  []string
 	Pictures, Texts        []string
 	Carried, Shown         []string
 	Off, OffPress, OnPress string
@@ -245,7 +247,7 @@ var modRowCopies = map[string][]ModRowCopy{
 	ModTownsScope: {{Kind: "town", Shown: []string{"game", "off", "reset"}, Off: "on", OffPress: "off", OnPress: "on"}},
 	ModBodiesScope: {{Kind: "body", Add: "newbody", From: "picture", Key: "name", Pictures: []string{"picture", "picturelight"},
 		Carried: []string{"moveticks", "attackticks", "idleticks"}, Shown: []string{"state", "remove"}}},
-	ModCompanionsScope: {{Kind: "join", Add: "newjoin", Shown: []string{"building", "state", "remove"}}},
+	ModCompanionsScope: {{Kind: "join", Add: "newjoin", Named: []string{"chapter", "companion"}, Shown: []string{"building", "state", "remove", "cancelled", "cancel"}, Off: "restore", OffPress: "cancel"}},
 	ModSettingsScope:   {{Kind: "setting", Add: "newsetting", Texts: []string{"label"}, Shown: []string{"remove"}}},
 	ModSpeakersScope:   {{Kind: "speaker", Add: "newspeaker", From: "file", Pictures: []string{"file", "picture"}, Shown: []string{"remove"}}},
 	ModDollsScope:      {{Kind: "doll", Add: "newdoll", From: "file", Pictures: []string{"file", "picture"}, Shown: []string{"remove"}}},

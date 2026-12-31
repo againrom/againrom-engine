@@ -1,0 +1,19 @@
+# Iglez joins at stage 40, at his talk on topic 140.
+[[join]]
+key = "asked"
+companion = 22
+chapter = 40
+building = "inn"
+talk = 22
+topic = 140
+
+# The campaign no longer brings him at stages 30 and 60.
+[[join]]
+companion = 22
+chapter = 30
+off = true
+
+[[join]]
+companion = 22
+chapter = 60
+off = true

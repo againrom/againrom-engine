@@ -157,9 +157,18 @@ description = "assets/towns/port.json"
 }
 
 // secondTopicTalk plays the inn talk of record npc about topic to its end and
-// answers its first words. Two talks of one record share a caption, so the
-// seat is chosen by its topic.
+// answers its first words.
 func secondTopicTalk(t *testing.T, app *ui.App, s *townScreen, npc, topic int) string {
+	t.Helper()
+	body := secondTopicOpen(t, s, npc, topic)
+	secondInnNotice(t, app)
+	return body
+}
+
+// secondTopicOpen opens the inn talk of record npc about topic and answers its
+// first words. Two talks of one record share a caption, so the seat is chosen
+// by its topic.
+func secondTopicOpen(t *testing.T, s *townScreen, npc, topic int) string {
 	t.Helper()
 	seats, _ := s.innPageSeats()
 	at := slices.IndexFunc(seats, func(v innSeat) bool { return v.word.npc == npc && v.word.topic == topic })
@@ -172,7 +181,6 @@ func secondTopicTalk(t *testing.T, app *ui.App, s *townScreen, npc, topic int) s
 	if !open {
 		t.Fatalf("the talk of npc %d about %d did not open", npc, topic)
 	}
-	secondInnNotice(t, app)
 	return body
 }
 

@@ -159,7 +159,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 		if err := admitRowKey(seen, w.Key); err != nil {
 			return plan, err
 		}
-		off := false
+		off, named := false, make([]string, len(c.Named))
 		for _, f := range r.fields {
 			held := f.f.ReadOnly || f.f.Action
 			switch {
@@ -172,6 +172,10 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 				return plan, words.Refuse("editor.refusal.row_shows_which_page", r.key, f.key, e.mcpDisplay(f.value), p.Name())
 			}
 			value := f.value
+			if i := slices.Index(c.Named, f.key); i >= 0 {
+				named[i] = value
+				continue
+			}
 			if f.key == c.Key && renamed {
 				value = name
 			}
@@ -207,6 +211,9 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 				w.Picks = append(w.Picks, *pick)
 			}
 			w.Fields = append(w.Fields, ModField{Key: f.key, Value: value})
+		}
+		if len(named) > 0 {
+			w.Value = strings.Join(named, " ")
 		}
 		hereOff := false
 		if i := slices.IndexFunc(hereRows, func(o modPageRow) bool { return o.key == w.Key }); i >= 0 && c.Off != "" {

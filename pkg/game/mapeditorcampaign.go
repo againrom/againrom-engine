@@ -276,6 +276,14 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 	}
 	result.Missions = result.Missions.WithProjectRows(w.Package.ID, project.Missions)
 	result.Missions.Requires = mod.RequiresOf(result.Ordered)
+	if x.joinsAtInn() {
+		// The inn's rows and the joins that wait for them are judged together.
+		held, err := x.heldRows(d, nil, mod.CompanionsFile)
+		if err != nil {
+			return err
+		}
+		result.Companions = result.Companions.WithProjectRows(w.Package.ID, held.Companions.Joins)
+	}
 	if towns, changed, err := d.townsDraft(); changed || err != nil {
 		if err != nil {
 			return err

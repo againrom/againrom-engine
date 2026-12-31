@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 
@@ -57,16 +58,18 @@ func mapHandoversAt(m *alm.Map, t *mapload.Table, n int) []int {
 // the town of chapter from on: that town or a later one that grants him, as
 // the game's join holds that grant, or a map from mission from on that hands
 // him over; a town before the map of its own number. A profile row, which
-// names no chapter, meets him wherever the campaign stands.
+// names no chapter, meets him wherever the campaign stands, and so does a
+// mod's inn talk, whose stage no added mission's number compares with. A
+// cancelled coming meets him nowhere.
 func (c joinCatalog) meeting(npc, from int) (joinMeeting, bool) {
 	var best base.PartyIdentity
 	found, bestAt := false, 0
 	for _, r := range c {
 		at := r.Chapter
-		if at == 0 {
-			at = from
+		if at == 0 || r.Building == mod.BuildingInn {
+			at = max(at, from)
 		}
-		if r.Identity != npc || at < from {
+		if r.Identity != npc || at < from || r.Trigger == base.JoinCancelled {
 			continue
 		}
 		if !found || at < bestAt || at == bestAt && best.Trigger == base.JoinMap && r.Trigger != base.JoinMap {
@@ -105,10 +108,10 @@ func (c joinCatalog) heroCompanions() (hero int, companions []int) {
 
 // joinedBy are the install companions of the starting hero the campaign has
 // joined to the party by the time mission n plays, in the catalog's order: a
-// talk-end row joins at the stage its topic names, a leave row after the
-// mission whose departure stores his identity in the row's slot, a map row
-// after the map that hands him over. None for a game whose party has no
-// starting hero.
+// mod's talk-end row joins at its chapter and the edition's at the stage its
+// topic names, an entry row at its stage, a leave row after the mission whose
+// departure stores his identity in the row's slot, a map row after the map
+// that hands him over. None for a game whose party has no starting hero.
 func (c joinCatalog) joinedBy(n int) []int {
 	_, companions := c.heroCompanions()
 	var out []int
@@ -120,7 +123,9 @@ func (c joinCatalog) joinedBy(n int) []int {
 			first := 0
 			switch r.Trigger {
 			case base.JoinTalkEnd:
-				first = r.TalkTopic
+				first = cmp.Or(r.Chapter, r.TalkTopic)
+			case base.JoinInnEntry:
+				first = r.Stage
 			case base.JoinLeave:
 				for _, d := range secondDepartures {
 					if slices.ContainsFunc(d.writes, func(w secondDepartureWrite) bool {
@@ -181,11 +186,40 @@ func appendInstallCompanions(npcs []int32, t *mapload.Table) []int32 {
 	return npcs
 }
 
-// joins is the companion catalog's one builder: the edition's profile rows,
-// every chapter's AddHero grant, the mods' talk joins in place of the grant
-// each holds, then handed, the map handovers a reader of where a companion is
-// met passes (mapHandovers). The game's joins, the mod load check and the
-// editor's join line read it.
+// ownComings are the comings of edition e's campaign a mod names by companion
+// and chapter, each pair once in the edition's order: layer 0 of the mods'
+// join conditions. None in a campaign whose towns grant the companions.
+func ownComings(e base.Edition) []mod.CompanionJoin {
+	var out []mod.CompanionJoin
+	for _, r := range e.JoinRows() {
+		if r.Stage != 0 && joinFree(out, -1, r.Stage, r.Identity) {
+			out = append(out, mod.CompanionJoin{Companion: r.Identity, Chapter: r.Stage})
+		}
+	}
+	return out
+}
+
+// editionCompanions are the companions edition e's campaign brings itself.
+func editionCompanions(e base.Edition) []int {
+	_, out := joinCatalog(e.JoinRows()).heroCompanions()
+	return out
+}
+
+// cancel takes the campaign's own coming of the pair out of play; its rows go
+// on naming the companion.
+func (c joinCatalog) cancel(companion, chapter int) {
+	for i := range c {
+		if r := &c[i]; r.Stage != 0 && r.Stage == chapter && r.Identity == companion {
+			r.Trigger, r.TalkNPC, r.TalkTopic, r.BankSlot = base.JoinCancelled, 0, 0, 0
+		}
+	}
+}
+
+// joins is the companion catalog's one builder: the edition's profile rows but
+// the comings a mod cancels or replaces, every chapter's AddHero grant, the
+// mods' talk joins in place of the grant each holds, then handed, the map
+// handovers a reader of where a companion is met passes (mapHandovers). The
+// game's joins, the mod load check and the editor's join line read it.
 func (in townInstall) joins(handed ...base.PartyIdentity) joinCatalog {
 	rows := append(joinCatalog(nil), tableEdition(in.table).JoinRows()...)
 	chapters := make([]int, 0, len(in.campaign.Chapters))
@@ -199,7 +233,16 @@ func (in townInstall) joins(handed ...base.PartyIdentity) joinCatalog {
 		}
 	}
 	if in.table != nil {
+		for _, k := range in.table.Mods.Companions.Cancelled {
+			rows.cancel(k.Companion, k.Chapter)
+		}
 		for _, j := range in.table.Mods.Companions.Joins {
+			if j.Building == mod.BuildingInn {
+				rows.cancel(j.Companion, j.Chapter)
+				rows = append(rows, base.PartyIdentity{Identity: j.Companion, Chapter: j.Chapter,
+					Trigger: base.JoinTalkEnd, TalkNPC: j.Talk, TalkTopic: j.Topic, Building: j.Building})
+				continue
+			}
 			rows = slices.DeleteFunc(rows, func(r base.PartyIdentity) bool {
 				return r.TownGrant && r.Chapter == j.Chapter && r.Identity == j.Companion
 			})

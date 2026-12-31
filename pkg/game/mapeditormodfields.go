@@ -726,7 +726,7 @@ func (x *MapInspector) campaignCompanions() joinCatalog {
 
 // joinPlace is the read-only line of where companion npc's record joins
 // after the selected mission, as the game joins him: the first town that
-// grants him, at its tavern talk when a mod holds the grant for one, or map
+// grants him, at its tavern or inn talk when a mod joins him at one, or map
 // that hands him over, from the town the mission returns to; or nowhere.
 func (s *mapInspectionEdits) joinPlace(npc int) string {
 	x := s.inspector
@@ -737,6 +737,8 @@ func (s *mapInspectionEdits) joinPlace(npc int) string {
 				return fmt.Sprintf(x.word("editor.mod.joinsmap"), p.Chapter)
 			case p.Trigger == base.JoinTalkOpen:
 				return fmt.Sprintf(x.word("editor.mod.joinstalk"), p.Chapter, s.characterLabel(p.Talker))
+			case p.Trigger == base.JoinTalkEnd && p.Chapter != 0:
+				return fmt.Sprintf(x.word("editor.mod.joinsinn"), p.Chapter, s.characterLabel(p.Talker))
 			case p.Chapter != 0:
 				return fmt.Sprintf(x.word("editor.mod.joinstown"), p.Chapter)
 			}

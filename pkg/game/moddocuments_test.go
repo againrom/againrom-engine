@@ -1,13 +1,11 @@
 package game
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,6 +14,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/internal/witness"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -401,11 +400,7 @@ func TestModDocumentEntryPages(t *testing.T) {
 	}
 	pal := image.NewPaletted(image.Rect(0, 0, 2, 1), color.Palette{color.NRGBA{R: 255}, color.NRGBA{G: 200, A: 255}})
 	pal.Pix[1] = 1
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, pal); err != nil {
-		t.Fatal(err)
-	}
-	page, err = entryPage(mod.DocumentEntry{ID: 4, PictureBytes: buf.Bytes()}, text.SelectorConverting)
+	page, err = entryPage(mod.DocumentEntry{ID: 4, PictureBytes: witness.Bytes(t, pal)}, text.SelectorConverting)
 	if err != nil || page.Picture == nil || !page.Over {
 		t.Fatalf("a palette PNG is no page (%v)", err)
 	}

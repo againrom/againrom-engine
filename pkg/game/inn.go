@@ -1016,11 +1016,11 @@ func (t *townScreen) wordTaken(req innTalkRequest) {
 
 // Register at the reply so a SAVE in the room holds the mission and globals together.
 func (t *townScreen) offerTaken(req innTalkRequest) {
-	if req.offer.Mission <= 0 || req.offer.Index < 0 {
+	if req.offer.Index < 0 {
 		return
 	}
 	t.joinAtOpen(req)
-	if t.sess.Town.registerInnMission(req.offer.Mission) {
+	if req.offer.Mission > 0 && t.sess.Town.registerInnMission(req.offer.Mission) {
 		t.markWorldSelected(req.offer.Mission)
 	}
 }

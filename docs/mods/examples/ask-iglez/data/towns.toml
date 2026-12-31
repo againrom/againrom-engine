@@ -1,0 +1,7 @@
+[[inn]]
+topic = 140
+npc = 22
+kind = 0
+stages = [40]
+talk = "ask"
+when = [{ global = 1, value = 0 }]

@@ -1,0 +1,14 @@
+[[node]]
+id = 1
+en = "The road is long, and I am tired of this inn. Shall I come with you?"
+ru = "Дорога дальняя, а на постоялом дворе мне надоело. Взять меня с собой?"
+
+[[reply]]
+en = "Come with us."
+ru = "Идем с нами."
+take = true
+set = [{ global = 1, value = 1 }]
+
+[[reply]]
+en = "Not now."
+ru = "Не сейчас."

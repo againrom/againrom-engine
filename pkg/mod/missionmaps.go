@@ -50,9 +50,15 @@ func (d MissionData) WithMissions(rows []Mission) MissionData {
 
 func (d MissionData) WithProjectRows(id string, listed []Mission) MissionData {
 	d.maps = slices.DeleteFunc(slices.Clone(d.maps), func(m missionMap) bool { return m.Mod == id })
-	d.Missions = slices.DeleteFunc(slices.Clone(d.Missions), func(m Mission) bool { return m.Mod == id })
-	d.Missions = append(d.Missions, listed...)
+	d.Missions = withModRows(d.Missions, id, func(m Mission) string { return m.Mod }, listed)
 	return d
+}
+
+// withModRows is rows with those of mod id replaced by listed, in the place of
+// the mod loaded last; rows itself stays.
+func withModRows[T any](rows []T, id string, modOf func(T) string, listed []T) []T {
+	kept := slices.DeleteFunc(slices.Clone(rows), func(r T) bool { return modOf(r) == id })
+	return append(kept, listed...)
 }
 
 // RowID names m among its mod's declarations: the key of a row, or the map

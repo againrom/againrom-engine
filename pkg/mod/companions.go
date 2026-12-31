@@ -5,10 +5,12 @@ import (
 	"slices"
 )
 
-// Buildings a join condition can name. A condition fires when the conversation
-// of that building's list opens; only the tavern is wired.
+// Buildings a join condition can name: the tavern of the first game, whose
+// condition fires when the conversation opens, and the inn of the second,
+// whose condition fires when the talk ends or at its take reply.
 const (
 	BuildingTavern = "tavern"
+	BuildingInn    = "inn"
 )
 
 // MaxJoinNumber is the largest number a join condition names: the campaign
@@ -17,8 +19,10 @@ const MaxJoinNumber = 65535
 
 // CompanionJoin is one join condition: the campaign companion Companion, whom
 // the town of chapter Chapter grants on arrival, joins the party only when the
-// player opens the conversation Talk of Building in that town. As a layer
-// record it names its condition by Chapter and Companion.
+// player opens the conversation Talk of Building in that town. In a campaign
+// of inns he joins at the talk of record Talk on Topic, in place of the
+// campaign's own coming of the pair or as one more. As a layer record it names
+// its condition by Chapter and Companion.
 type CompanionJoin struct {
 	RowHead
 
@@ -27,6 +31,7 @@ type CompanionJoin struct {
 	Chapter   int
 	Building  string
 	Talk      int
+	Topic     int
 }
 
 // CompanionKey names one join condition: the companion and the chapter whose
@@ -44,10 +49,18 @@ func (k CompanionKey) String() string {
 type CompanionData struct {
 	Joins []CompanionJoin
 	Order Precedence
+	// Cancelled are the campaign's own comings the merged set switched off.
+	Cancelled []CompanionKey
 }
 
-// Empty reports that no mod declares a join condition.
-func (d CompanionData) Empty() bool { return len(d.Joins) == 0 }
+// Empty reports that no mod declares a join condition or cancels a coming.
+func (d CompanionData) Empty() bool { return len(d.Joins)+len(d.Cancelled) == 0 }
+
+// WithProjectRows is d with the conditions of mod id replaced by listed.
+func (d CompanionData) WithProjectRows(id string, listed []CompanionJoin) CompanionData {
+	d.Joins = withModRows(d.Joins, id, func(j CompanionJoin) string { return j.Mod }, listed)
+	return d
+}
 
 // Find returns the condition for the companion granted by a chapter.
 func (d CompanionData) Find(chapter, companion int) (CompanionJoin, bool) {
@@ -86,12 +99,13 @@ var joinKind = rowKind[CompanionKey, CompanionJoin]{
 		named(wholeField("chapter", 1, MaxJoinNumber, func(j *CompanionJoin) *int { return &j.Chapter })),
 		nameField("key", func(j *CompanionJoin) *string { return &j.Key }),
 		judged(textField("building", func(j *CompanionJoin) *string { return &j.Building }), func(v rowValue, j *CompanionJoin) error {
-			if j.Building != BuildingTavern {
-				return v.bad("join.buildingisonlyconversations", "building is %q; only %q conversations can start a join", j.Building, BuildingTavern)
+			if j.Building != BuildingTavern && j.Building != BuildingInn {
+				return v.bad("join.buildingisonlyconversations", "building is %q; a join names %q in the first game and %q in the second", j.Building, BuildingTavern, BuildingInn)
 			}
 			return nil
 		}),
 		wholeField("talk", 1, MaxJoinNumber, func(j *CompanionJoin) *int { return &j.Talk }),
+		wholeField("topic", 1, MaxJoinNumber, func(j *CompanionJoin) *int { return &j.Topic }),
 		flagField(OffField, func(j *CompanionJoin) *bool { return &j.Off }),
 	},
 	row: func(j *CompanionJoin, above []CompanionJoin) error {
@@ -129,9 +143,21 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 }
 
 // MergeCompanions is the join conditions of the set after the layer step, in
-// the order they were added, over a layer 0 with none: the base grants every
-// town companion on arrival.
-func MergeCompanions(d CompanionData) (CompanionData, []Override, error) {
-	joins, overrides, err := joinKind.merge(d.Joins, d.Order)
-	return CompanionData{Joins: joins, Order: d.Order}, overrides, err
+// the order they were added, over own, layer 0: the comings a campaign of inns
+// has itself, each its companion and chapter alone, so a row that replaces one
+// states the whole condition. A campaign whose towns grant every companion on
+// arrival has none.
+func MergeCompanions(d CompanionData, own ...CompanionJoin) (CompanionData, []Override, error) {
+	joins, overrides, err := joinKind.merge(d.Joins, d.Order, own...)
+	if err != nil {
+		return CompanionData{Order: d.Order}, overrides, err
+	}
+	out := CompanionData{Joins: joins, Order: d.Order}
+	for _, o := range own {
+		k := joinKind.id(o)
+		if _, stands := out.Find(k.Chapter, k.Companion); !stands && slices.ContainsFunc(d.Joins, func(j CompanionJoin) bool { return joinKind.id(j) == k }) {
+			out.Cancelled = append(out.Cancelled, k)
+		}
+	}
+	return out, overrides, nil
 }

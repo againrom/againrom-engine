@@ -278,6 +278,8 @@ type offerRules struct {
 	member func(key string) (string, bool)
 	// dialogues are the mods' dialogue folders the rows' talks name.
 	dialogues map[string]map[string][]byte
+	// joins are the companion joins that wait for a row's talk.
+	joins []mod.CompanionJoin
 }
 
 // replies are the replies row r's talk can show; none for a row that plays
@@ -357,6 +359,21 @@ func offerRulesFor(table town.OfferTable, c Campaign, towns []town.Entry, in mod
 	return r
 }
 
+// joinsAt reports that a companion waits for the talk of row r of table, to
+// come at its take reply: at a tavern the talker names the talk, at an inn the
+// talker and the topic.
+func (rules offerRules) joinsAt(r town.OfferRow, table town.OfferTable) bool {
+	return r.Place == "" && slices.ContainsFunc(rules.joins, func(j mod.CompanionJoin) bool {
+		if j.Talk != r.NPC {
+			return false
+		}
+		if table == town.TavernTable {
+			return j.Building == mod.BuildingTavern && stageCensus(j.Chapter).admits(r)
+		}
+		return j.Building == mod.BuildingInn && j.Topic == r.Topic
+	})
+}
+
 // check judges row r of table.
 func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	k := table.Key(r)
@@ -384,7 +401,7 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	}
 	when := slices.Clone(r.When)
 	for _, reply := range rules.replies(r) {
-		if reply.Take && r.Kind != town.OfferMission {
+		if reply.Take && r.Kind != town.OfferMission && !rules.joinsAt(r, table) {
 			return bad("a reply of talk %q takes a mission, and the row gives none", r.Talk.Name)
 		}
 		for _, g := range reply.Set {
@@ -458,6 +475,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	}
 	towns := book.chapterTowns()
 	rules := offerRulesFor(table, c, towns, in)
+	rules.joins = in.Joins.Joins
 	offers, err := layerGoods(book, d.Offers, rules, in)
 	if err != nil {
 		return nil, err
@@ -568,9 +586,18 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 }
 
 // checkJoinTalk refuses mod modID's records when they drop the talk that
-// companion join j waits for, naming the last that names it.
+// companion join j waits for, naming the last that names it. An inn talk is
+// dropped by the row that switches it off alone; checkInnJoins judges the rest.
 func checkJoinTalk(j mod.CompanionJoin, d mod.TownData, modID string, table town.OfferTable, rows []town.OfferRow) error {
 	talks := func(k town.OfferKey) bool { return k.Table == table && k.Chapter == j.Chapter && k.NPC == j.Talk }
+	if j.Building == mod.BuildingInn {
+		for _, r := range slices.Backward(d.Offers) {
+			if k := r.Key(); r.Mod == modID && r.Off && k.NPC == j.Talk && k.Topic == j.Topic && innTalkRefusal(rows, j) != nil {
+				return joinTalkOff(j, r)
+			}
+		}
+		return nil
+	}
 	at := stageCensus(j.Chapter)
 	if j.Building != mod.BuildingTavern || slices.ContainsFunc(rows, func(r town.OfferRow) bool {
 		return r.Place == "" && r.NPC == j.Talk && at.admits(r)
@@ -578,10 +605,17 @@ func checkJoinTalk(j mod.CompanionJoin, d mod.TownData, modID string, table town
 		return nil
 	}
 	for _, r := range slices.Backward(d.Offers) {
-		if k := r.Key(); r.Mod == modID && talks(k) {
-			return town.OfferErrorf(k, "%s row %v is switched off, but mod %q (%s line %d) makes companion %d join on this talk in chapter %d",
-				r.Table, k, j.Mod, j.File, j.Line, j.Companion, j.Chapter)
+		if r.Mod == modID && talks(r.Key()) {
+			return joinTalkOff(j, r)
 		}
 	}
 	return nil
+}
+
+// joinTalkOff is the refusal of record r, which switches off the talk join j
+// waits for.
+func joinTalkOff(j mod.CompanionJoin, r mod.OfferRecord) error {
+	k := r.Key()
+	return town.OfferErrorf(k, "%s row %v is switched off, but mod %q (%s line %d) makes companion %d join on this talk in chapter %d",
+		r.Table, k, j.Mod, j.File, j.Line, j.Companion, j.Chapter)
 }
