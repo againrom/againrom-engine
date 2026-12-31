@@ -229,6 +229,48 @@ func TestAMapIsSavedInItsOneHome(t *testing.T) {
 		}
 		undone(s, s.source)
 	}
+
+	// A renamed mission marks Missions alone; a renamed item marks Items.
+	g, w := workspaceFixture(t)
+	g.x.table = fixtureItemTable(10, 5, 5)
+	itemIcons(g.x)
+	modDir := writeEditorMod(t, t.TempDir(), "[[mission]]\nkey = 'first'\nnumber = 25\nmap = 'maps/first.alm'\nafter = 20\nparty = [{character = 'npc22'}]\n")
+	writeTestPlayInput(t, filepath.Join(modDir, "maps", "first.alm"), w.Document().SourceBytes)
+	ms := selectProject(t, g, w, modDir, "maps/first.alm")
+	setItems(t, ms, itemsNewArmour, installValue(t, g.x, "Soft Mail"))
+	setItems(t, ms, "item.armour.name.en", "Old Mail")
+	if _, err := ms.SetWorkspaceField("package", missionTitleKey+".en", "Old Title"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ms.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	// Opened again, the mod's texts lie in its folder and in no draft.
+	g, w = workspaceFixture(t)
+	g.x.table = fixtureItemTable(10, 5, 5)
+	itemIcons(g.x)
+	ms = selectProject(t, g, w, modDir, "maps/first.alm")
+	if got := homeMarksOf(ms); got != "" {
+		t.Fatalf("the mod opens with the marks %q", got)
+	}
+	if _, err := ms.SetWorkspaceField("package", missionTitleKey+".en", "New Title"); err != nil {
+		t.Fatal(err)
+	}
+	if got := homeMarksOf(ms); got != ui.ModMissionsPage {
+		t.Fatalf("a renamed mission marks %q, want %q", got, ui.ModMissionsPage)
+	}
+	if _, err := ms.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if got := homeMarksOf(ms); got != "" {
+		t.Fatalf("after the undo the marks are %q", got)
+	}
+	if _, err := ms.SetWorkspaceField(ui.ModItemsScope, "item.armour.name.en", "New Mail"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := homeMarksOf(ms), ui.ModPageName(ui.ModItemsScope); got != want {
+		t.Fatalf("a renamed item marks %q, want %q", got, want)
+	}
 }
 
 // A map of the game opened beside a mod that holds its mission says before the

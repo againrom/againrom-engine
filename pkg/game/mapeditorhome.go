@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -136,11 +137,83 @@ func (s *mapInspectionEdits) UnsavedParts() []ui.UnsavedPart {
 		}
 	}
 	slices.Sort(changed)
+	var quiet []string
 	for _, name := range changed {
+		if slices.Contains(textFiles(), namefold.ModTree(name)) {
+			of, keyed := s.textParts(d, was, name)
+			for _, p := range of {
+				add(p)
+			}
+			if !keyed {
+				quiet = append(quiet, name)
+			}
+			continue
+		}
 		add(s.partOf(d, name))
+	}
+	// A rewrite that changes no text is named only when nothing else is.
+	if len(parts) == 0 {
+		for _, name := range quiet {
+			add(s.partOf(d, name))
+		}
 	}
 	*k = unsavedKeep{workspace: s.workspace, saved: &s.savedWorkspace[0], maps: len(s.openEdits()), parts: parts}
 	return parts
+}
+
+// textParts are the pages of the records citing a key whose text the draft d
+// changed in the strings file name, the file's own page for a key no record
+// cites; false when no key changed. A draft without the file stands for the
+// file of the mod's folder.
+func (s *mapInspectionEdits) textParts(d, was *editorModDocument, name string) ([]ui.UnsavedPart, bool) {
+	own := []ui.UnsavedPart{s.partOf(d, name)}
+	if s.inspector.mod == nil {
+		return own, true
+	}
+	read := func(doc *editorModDocument) (mod.Strings, error) {
+		src, held := doc.Files[name]
+		if !held {
+			var err error
+			if src, err = modDataFile(s.inspector.mod.dir, name); err != nil {
+				return nil, err
+			}
+		}
+		if src == nil {
+			return mod.Strings{}, nil
+		}
+		return mod.ParseStrings(name, src)
+	}
+	before, errBefore := read(was)
+	now, errNow := read(d)
+	if errBefore != nil || errNow != nil {
+		return own, true
+	}
+	keys := map[string]bool{}
+	for k, v := range now {
+		if old, held := before[k]; !held || old != v {
+			keys[k] = true
+		}
+	}
+	for k := range before {
+		if _, held := now[k]; !held {
+			keys[k] = true
+		}
+	}
+	if len(keys) == 0 {
+		return nil, false
+	}
+	var out []ui.UnsavedPart
+	citedNow, citedBefore := s.textCiters(d, d), s.textCiters(was, was)
+	for _, key := range slices.Sorted(maps.Keys(keys)) {
+		cited := slices.Concat(citedNow[key], citedBefore[key])
+		if len(cited) == 0 {
+			out = append(out, own...)
+		}
+		for _, rel := range cited {
+			out = append(out, s.partOf(d, rel))
+		}
+	}
+	return out, true
 }
 
 // partOf is the part of the mod that holds the file name: the page whose

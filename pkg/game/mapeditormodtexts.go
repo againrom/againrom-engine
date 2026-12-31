@@ -124,27 +124,27 @@ func textKeys(sets map[string]mod.Strings) []string {
 	return slices.Sorted(maps.Keys(held))
 }
 
-// keyCitedElsewhere reports that key is cited by any mod data file other than
-// skipFiles.
-func (s *mapInspectionEdits) keyCitedElsewhere(d *editorModDocument, key string, skipFiles ...string) bool {
-	if key == "" {
-		return false
+// textCiters are, for every text key a record cites, the mod files citing it,
+// other than skipFiles: the records of the draft d, the item rows those of rows.
+func (s *mapInspectionEdits) textCiters(d, rows *editorModDocument, skipFiles ...string) map[string][]string {
+	out := map[string][]string{}
+	add := func(key, rel string) {
+		if key != "" && !slices.Contains(out[key], rel) {
+			out[key] = append(out[key], rel)
+		}
 	}
 	x, m := s.inspector, s.inspector.mod
 	if !slices.Contains(skipFiles, mod.MissionsFile) {
 		for _, r := range d.Missions {
-			if r.TitleKey == key || r.BriefKey == key {
-				return true
-			}
+			add(r.TitleKey, mod.MissionsFile)
+			add(r.BriefKey, mod.MissionsFile)
 		}
 	}
 	if !slices.Contains(skipFiles, mod.ItemsFile) {
-		if read, err := s.heldRows(s.workspace.Project, s.itemNames, mod.ItemsFile); err == nil {
+		if read, err := s.heldRows(rows, s.itemNames, mod.ItemsFile); err == nil {
 			items := read.Items
 			for _, r := range items.Rows {
-				if r.NameKey == key {
-					return true
-				}
+				add(r.NameKey, mod.ItemsFile)
 			}
 		}
 	}
@@ -162,12 +162,18 @@ func (s *mapInspectionEdits) keyCitedElsewhere(d *editorModDocument, key string,
 				continue
 			}
 			keys, _ := k.Cites(mod.DataReader{Mod: m.id, Dir: m.dir, Lang: x.pageLanguage()}, rel, src)
-			if slices.Contains(keys, key) {
-				return true
+			for _, key := range keys {
+				add(key, rel)
 			}
 		}
 	}
-	return false
+	return out
+}
+
+// keyCitedElsewhere reports that key is cited by any mod data file other than
+// skipFiles.
+func (s *mapInspectionEdits) keyCitedElsewhere(d *editorModDocument, key string, skipFiles ...string) bool {
+	return len(s.textCiters(d, s.workspace.Project, skipFiles...)[key]) > 0
 }
 
 // itemPlaceName names an added item where its name shows: the name it

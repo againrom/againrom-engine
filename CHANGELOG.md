@@ -98,6 +98,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In the map editor, renaming a mission of a mod no longer lists Items among the unsaved pages; a changed text is listed on the page that uses it.
 - [BASE] The mod check now warns, with file and line, about script calls that cannot work where they stand, settings misspelt in quotes and event functions that never run, and it refuses memory read from the wrong owner. The editor's Check now also names unknown items and kinds in every window and event.
 - [BASE] The map editor now draws a mod's own pictures as the game does: replaced sheets of units, buildings, objects and sacks, a replaced world map, the faces of the mod's creatures and speakers, and its item and spell icons; the pickers no longer keep pictures of the mod or sheet shown before.
 - [BASE] Map editor with several maps of a mod open: Undo no longer does nothing in silence when another tab has changed the same thing. It says so and keeps the step.
