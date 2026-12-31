@@ -30,11 +30,14 @@ const smoothMapMaxSide = 4096
 // the zoom. ok is false where the map draws as before.
 func (v *Viewer) smoothMapPlacement() (unit camera.Camera, op ebiten.DrawImageOptions, ok bool) {
 	c := v.cam
-	if c == nil || (v.editorView && !v.graphics.Smoothing) || c.ViewW <= 0 || c.ViewH <= 0 {
+	if c == nil || c.ViewW <= 0 || c.ViewH <= 0 {
 		return unit, op, false
 	}
 	z := c.DrawnZoom()
 	d := v.mapDensity()
+	if d == 1 && v.editorView && !v.graphics.Smoothing {
+		return unit, op, false
+	}
 	if z == 1 && d == 1 && (v.graphics.Smoothing || v.editorView) {
 		return unit, op, false
 	}
@@ -59,7 +62,8 @@ func smoothMapSize(c *camera.Camera, z float64) (w, h int) {
 // drawMap draws the map's world layers onto dst: at the camera's zoom, or,
 // where smoothMapPlacement answers, once at its density into the retained
 // composition, which drawFinalFrame then scales onto dst. The map editor's
-// frame draws them through the kept pictures (drawKeptMap).
+// frame, which has Smoothing off, draws them through the kept pictures
+// (drawKeptMap).
 func (v *Viewer) drawMap(dst *ebiten.Image) {
 	v.beginMapFrame()
 	defer func() { v.denseReads.armed = false }()
@@ -68,7 +72,7 @@ func (v *Viewer) drawMap(dst *ebiten.Image) {
 	if !v.graphics.Smoothing || v.mapDensity() == 1 {
 		dropLayerImage(&v.groundLayer)
 	}
-	if unit, op, ok := v.smoothMapPlacement(); ok {
+	if unit, op, ok := v.smoothMapPlacement(); ok && (!v.editorView || v.graphics.Smoothing) {
 		v.drawSmoothMap(dst, unit, op)
 		return
 	}
@@ -150,19 +154,24 @@ func (k *mapKeep) drop() {
 // drawKeptMap is drawMap in the map editor: the pointer and an idle frame
 // draw the kept picture, a camera move or an edit draws again from the
 // first layer whose digest changed. Without an over pass the map layer is
-// the last picture.
+// the last picture. Above density 1 the map layer is composed whole as
+// drawSmoothMap composes it: no plan, terrain picture or move.
 func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 	k := &v.mapKeep
 	k.cellsKey, k.terrainKey = v.terrainFrameKey()
 	k.artKey, k.lit = v.mapFrameKey(k.cellsKey), v.litUnit()
 	layerKey := ((k.artKey^k.terrainKey)*digestPrime^k.lit)*digestPrime ^ 2
+	d := v.mapDensity()
+	if d > 1 {
+		layerKey = (layerKey ^ uint64(d)) * digestPrime
+	}
 	markedKey := (layerKey^k.overKey)*digestPrime ^ 1
 	if k.over != nil && k.marked.reuse(dst, markedKey) {
 		v.mapReuses++
 		k.overDrawn = true
 		return
 	}
-	if v.moveKept(dst, layerKey, markedKey) {
+	if d == 1 && v.moveKept(dst, layerKey, markedKey) {
 		return
 	}
 	if k.layer.reuse(dst, layerKey) {
@@ -171,9 +180,14 @@ func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 		}
 	} else {
 		v.mapDraws++
-		k.drawing = true
-		v.drawMapLayers(dst)
-		k.drawing = false
+		if unit, op, ok := v.smoothMapPlacement(); ok && d > 1 {
+			v.drawSmoothMap(dst, unit, op)
+		} else {
+			v.drawnDensity = 1
+			k.drawing = true
+			v.drawMapLayers(dst)
+			k.drawing = false
+		}
 		k.layer.keep(dst, layerKey)
 	}
 	if k.over != nil {
@@ -181,7 +195,10 @@ func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 		k.overDrawn = true
 		k.marked.keep(dst, markedKey)
 	}
-	k.shown = v.keptView()
+	// A composed picture is never moved.
+	if k.shown = (keptView{}); d == 1 {
+		k.shown = v.keptView()
+	}
 }
 
 // drawTerrain is the map's ground: the displaced or the flat cells. In the
@@ -216,6 +233,7 @@ func (v *Viewer) drawTerrainCells(target triangleTarget) {
 // drawSmoothMap is drawMap's smooth branch. op is its own copy, so only this
 // branch moves it to the heap for blitSmoothMap.
 func (v *Viewer) drawSmoothMap(dst *ebiten.Image, unit camera.Camera, op ebiten.DrawImageOptions) {
+	v.drawnDensity = max(int(unit.Zoom), 1)
 	prev := v.smoothMap
 	ensureLayerImage(&v.smoothMap, image.Pt(unit.ViewW, unit.ViewH))
 	if v.smoothMap == prev {

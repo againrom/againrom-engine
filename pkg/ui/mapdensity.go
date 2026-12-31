@@ -54,6 +54,10 @@ func heldDense[K comparable](m *mapTextures, cache map[K]*mapTexture, at func(de
 // for the map; a viewer that is not told draws the install's alone.
 func (v *Viewer) SetPictureDensity(d int) { v.pictureDensity = d }
 
+// DrawnMap is the density the map was last drawn at, and how many frames drew
+// the map rather than a kept picture.
+func (v *Viewer) DrawnMap() (density, draws int) { return v.drawnDensity, v.mapDraws }
+
 // densityHold is the density the texture ledger's pressure left the map at,
 // 0 for none, at one place: the zoom and the window's scale.
 type densityHold struct {
@@ -75,7 +79,7 @@ func (v *Viewer) windowScale() float64 {
 // and a mod brought pictures for it (DIV-8011).
 func (v *Viewer) mapDensity() int {
 	d := v.pictureDensity
-	if d <= 1 || v.editorView {
+	if d <= 1 {
 		return 1
 	}
 	z := v.cam.DrawnZoom()

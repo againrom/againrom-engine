@@ -61,7 +61,8 @@ func (d *editorModDocument) ownMap() string {
 
 // document is the project of the mod on disk. A file that does not parse is
 // held as it is, so a mod saved with errors opens again; one that cannot be
-// read from the disk refuses the project.
+// read from the disk refuses the project. The sheets of a mod with sharper
+// pictures stay on the disk (leavesSheet).
 func (m *editorMod) document() (*editorModDocument, error) {
 	d := &editorModDocument{Selected: -1, Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
 	for i, mission := range m.missions.Missions {
@@ -109,6 +110,9 @@ func (m *editorMod) document() (*editorModDocument, error) {
 			names = append(names, heldName{kind: k, rel: rel, src: src})
 		}
 		for _, rel := range m.files {
+			if m.leavesSheet(rel) {
+				continue
+			}
 			if k.DraftFolderFile(rel) || rel == d.ScriptEntry && k.DraftFile(mod.EntryName) {
 				data, err := modDataFile(m.dir, rel)
 				if err != nil {

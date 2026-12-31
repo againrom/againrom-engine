@@ -605,7 +605,8 @@ func (k kindFiles) drop(rel string) error {
 			delete(k.w.Project.Files, name)
 		}
 	}
-	if st, err := os.Stat(filepath.Join(k.s.inspector.mod.dir, filepath.FromSlash(rel))); err == nil && !st.IsDir() {
+	m := k.s.inspector.mod
+	if st, err := os.Stat(filepath.Join(m.dir, filepath.FromSlash(rel))); err == nil && !st.IsDir() || m.packed && m.leavesSheet(rel) {
 		k.w.Project.Files[rel] = nil
 	}
 	return nil

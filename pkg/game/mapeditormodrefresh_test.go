@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"againrom/internal/synth"
 	"againrom/pkg/mod"
+	"againrom/pkg/ui"
 )
 
 // A speaker added to a mod that had none writes data/speakers.toml and keeps
@@ -96,6 +100,114 @@ func TestEditorDrawsTheSheetsAModReplaces(t *testing.T) {
 	}
 	x.setEditorMod(nil)
 	if !reflect.DeepEqual(x.units.Classes[1].Frames[0], own) {
+		t.Error("the mod's sheet stayed after the mod closed")
+	}
+}
+
+// A mod of density 2 with one sharper sheet and none replaced: the editor's map
+// is composed at density 2 at zoom 2 with the mod's sheet, its picture is kept,
+// and neither holds after the mod closes. The project holds no byte of the
+// sheet, which is larger than a file of a mod's data may be, until Remove; Undo
+// after a save gives the file back.
+func TestEditorDrawsTheSharperSheetsOfAMod(t *testing.T) {
+	const sheet = "graphics/units/monsters/orc/orc.256"
+	const frames = 6000
+	f, e := workspaceFixture(t)
+	x := f.x
+	withInstallTable(x)
+	number := func(name string, n int32) synth.RegNode { return synth.RegNode{Name: name, Kind: 2, Int: n} }
+	registry := synth.UnitsReg([]string{`monsters\orc\orc`}, []synth.RegNode{number("ID", 1), number("File", 0),
+		number("Index", 0), number("Width", 8), number("Height", 8), number("Dying", 1)})
+	installed := denseTestSheet(t, 3, 8, frames, true)
+	x.archives.Containers.Overlay(UnitRegistry, func() ([]byte, error) { return registry, nil })
+	x.archives.Containers.Overlay(sheet, func() ([]byte, error) { return installed, nil })
+	var err error
+	if x.units, err = LoadUnits(x.archives.Containers); err != nil {
+		t.Fatal(err)
+	}
+	screen := ebiten.NewImage(1280, 800)
+	draw := func() (density, draws int) {
+		t.Helper()
+		e.Layout(1280, 800)
+		if e.Document() == nil {
+			t.Fatalf("no map is shown: mod open %t, window %t, %q", x.mod != nil, e.ModWindowOpen(), e.Message())
+		}
+		e.Document().Viewer.Camera().SetZoom(2)
+		e.Draw(screen)
+		return e.Document().Viewer.DrawnMap()
+	}
+	tool, must := editorMCP(t, e)
+	h := modHarness{x: x, e: e, tool: tool, must: must}
+	sharp := denseTestSheet(t, 23, 16, frames, true)
+	if len(sharp) <= mod.MaxFileBytes {
+		t.Fatalf("the sheet holds %d bytes only", len(sharp))
+	}
+	dir := densityModFolder(t, "sharper", 2, map[string][]byte{sheet: sharp})
+	writeFileAll(t, filepath.Join(dir, "maps", "own.alm"), e.Document().SourceBytes)
+	h.set(t, "package", "folder", dir)
+	openFirstModMap(t, e)
+	for n := 0; n < 3 && e.ModWindowOpen(); n++ {
+		if err := e.Key("escape"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if x.mod == nil {
+		t.Fatal("the mod did not open")
+	}
+	density, draws := draw()
+	if density != 2 {
+		t.Errorf("the map is composed at density %d, want 2", density)
+	}
+	if x.units.Classes[1].Frames[0].Dense == nil {
+		t.Error("the sheet's frame carries no dense picture of the mod")
+	}
+	if _, again := draw(); again != draws {
+		t.Errorf("an idle frame drew the map again: %d draws, then %d", draws, again)
+	}
+	file, onDisk := "files/common/"+sheet, filepath.Join(dir, "files", "common", filepath.FromSlash(sheet))
+	project := func() map[string][]byte { return h.edits().workspace.Project.Files }
+	listed := func() bool { _, ok := filesField(h.edits(), dropKey(file)); return ok }
+	if _, held := project()[file]; held || !listed() {
+		t.Errorf("the project holds the sheet: %t; the files page lists it: %t", held, listed())
+	}
+	h.set(t, ui.ModFilesScope, dropKey(file), "")
+	if listed() {
+		t.Error("the removed sheet is still listed")
+	}
+	h.set(t, "package", "save", "")
+	if _, err := os.Stat(onDisk); !os.IsNotExist(err) {
+		t.Errorf("the save left the removed sheet: %v", err)
+	}
+	if _, err := h.edits().Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if !listed() {
+		t.Error("Undo did not list the sheet again")
+	}
+	h.set(t, "package", "save", "")
+	if b, err := os.ReadFile(onDisk); err != nil || !bytes.Equal(b, sharp) {
+		t.Errorf("Undo and a save gave %d bytes back of %d: %v", len(b), len(sharp), err)
+	}
+	h.set(t, "package", "closemod", "")
+	for n := 0; n < 3 && e.ModWindowOpen(); n++ {
+		_ = e.Key("escape")
+	}
+	if e.Document() == nil {
+		if err := e.Key("new"); err != nil {
+			t.Fatal(err)
+		}
+		_ = e.Key("clear")
+		e.TextInput("40x56")
+		for range 2 {
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if density, _ := draw(); density != 1 {
+		t.Errorf("the map is composed at density %d after the mod closed", density)
+	}
+	if x.mod != nil || x.units.Classes[1].Frames[0].Dense != nil {
 		t.Error("the mod's sheet stayed after the mod closed")
 	}
 }

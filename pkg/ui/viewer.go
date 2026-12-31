@@ -136,18 +136,20 @@ type Viewer struct {
 	// frames the kept picture was drawn instead and terrainDraws the frames
 	// the kept map drew its terrain again.
 	mapDraws, mapReuses int
-	terrainDraws        int
-	artPlans            int // how many times the kept map planned its art (gatherArt)
-	wheelZoomPercent    int
-	missionCutscene     int // movie family, requested only by an accepted completion
-	musicAreas          musicAreaSource
-	musicRenewals       uint32 // visit closes that ask for the mission list anew
-	completionCutscene  string
-	entryCampaignStart  bool // character creation precedes the first mission
-	title               string
-	grid                terrain.Grid
-	set                 *terrain.Tileset
-	cam                 *camera.Camera
+	// drawnDensity is the density the map was last drawn at (DrawnMap).
+	drawnDensity       int
+	terrainDraws       int
+	artPlans           int // how many times the kept map planned its art (gatherArt)
+	wheelZoomPercent   int
+	missionCutscene    int // movie family, requested only by an accepted completion
+	musicAreas         musicAreaSource
+	musicRenewals      uint32 // visit closes that ask for the mission list anew
+	completionCutscene string
+	entryCampaignStart bool // character creation precedes the first mission
+	title              string
+	grid               terrain.Grid
+	set                *terrain.Tileset
+	cam                *camera.Camera
 
 	MusicCue
 

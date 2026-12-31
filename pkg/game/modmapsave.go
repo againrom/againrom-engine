@@ -49,13 +49,16 @@ type editorMod struct {
 	id               string
 	// described is the mod's missions as read at open; missions is the list
 	// modMissions joins of it.
-	described   mod.MissionData
-	missions    mod.MissionData
-	owned       bool
-	packed      bool
-	unpackAsked *askedFile
-	selected    string
-	title       string
+	described mod.MissionData
+	missions  mod.MissionData
+	owned     bool
+	packed    bool
+	// sheetsOnDisk: the mod stated a density above 1 since it was opened, so
+	// the project leaves its sheets on the disk (leavesSheet).
+	sheetsOnDisk bool
+	unpackAsked  *askedFile
+	selected     string
+	title        string
 	// flow is the campaign and the missions of the mod's admitted fork, for
 	// W's graph; nil when no fork was built.
 	flow   *campaignFlow
@@ -112,6 +115,9 @@ func (x *MapInspector) SetMod(dir string) error {
 	m, err := x.describedMod(dir, e, tree, lang)
 	if err != nil {
 		return err
+	}
+	if was := x.mod; was != nil && sameSaveName(was.dir, dir) {
+		m.sheetsOnDisk = m.sheetsOnDisk || was.sheetsOnDisk
 	}
 	owned := false
 	if _, err := os.Lstat(filepath.Join(dir, editorPackageRecord)); err == nil && !tree.Packed() {
@@ -179,7 +185,8 @@ func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang
 		return nil, fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
 	}
 	listed, _ := x.modMissions(d, d.Missions)
-	m := &editorMod{dir: dir, id: e.Manifest.ID, described: d, missions: listed, packed: tree.Packed(), title: e.Manifest.Title, source: bytes.Clone(src)}
+	m := &editorMod{dir: dir, id: e.Manifest.ID, described: d, missions: listed, packed: tree.Packed(), title: e.Manifest.Title, source: bytes.Clone(src),
+		sheetsOnDisk: e.Manifest.Density() > 1}
 	if entry := e.Manifest.Entry; entry != "" && !mod.ScriptPath(entry) {
 		description, err := tree.Draft().Describe()
 		if err != nil {

@@ -26,8 +26,8 @@ const (
 // Drafting is how the map editor's project drafts the files of one kind.
 type Drafting struct {
 	Context DraftContext
-	// Held: the project holds every file of the kind whole from the open,
-	// and a save takes out of the folder one the last save wrote and the
+	// Held: the project holds every file of the kind whole from the open
+	// but the sheets of a dense mod, and a save takes out of the folder one the last save wrote and the
 	// project no longer holds.
 	Held bool
 }

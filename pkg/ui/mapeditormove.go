@@ -163,7 +163,7 @@ func (e *MapEditor) adoptDocument(next *InspectionDocument, err error, terrain b
 	}
 	e.cancelRestore, e.listRestore = nil, nil
 	e.clearSelection()
-	if terrain || e.terrainDiffers(next) {
+	if terrain || e.terrainDiffers(next) || e.sharperDiffer(next) {
 		e.adoptTerrainEdit(next)
 	} else {
 		// A record edit does not change terrain. Retain the live viewer (camera,

@@ -3,12 +3,14 @@ package mod
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"againrom/pkg/formats/sprpack"
 )
@@ -36,6 +38,24 @@ func ReadParts(p FileParts) ([]byte, error) {
 		err = nil
 	}
 	return b, err
+}
+
+// Stamp writes to w what names the content of p without reading a host file:
+// its path, place, size and time. Bytes held in memory are written whole.
+func Stamp(w io.Writer, p FileParts) {
+	f, ok := p.(*filePart)
+	if !ok {
+		fmt.Fprintf(w, "%d\n", p.Size())
+		io.Copy(w, io.NewSectionReader(p, 0, p.Size()))
+		return
+	}
+	written := f.written
+	if written.IsZero() { // a packed mod's own file
+		if info, err := os.Stat(f.path); err == nil {
+			written = info.ModTime()
+		}
+	}
+	fmt.Fprintf(w, "%q %d %d %d\n", f.path, f.at, f.size, written.UnixNano())
 }
 
 // Folder reports a sheet given as a folder of frames.
@@ -82,7 +102,13 @@ func (f InstallFile) Sheet() FileParts {
 // parted reports a file that comes in parts: a .256 or .16a sheet of a dense
 // mod.
 func (f InstallFile) parted() bool {
-	return f.Density > 1 && !f.Folder() && sheetFolder(f.Address) && checkFrameFolder(f.Mod, f.Address) == nil
+	return f.Density > 1 && !f.Folder() && InParts(f.Address)
+}
+
+// InParts reports the name of a file a dense mod gives in parts: a sheet, or a
+// frame in a sheet's folder of files/.
+func InParts(rel string) bool {
+	return FrameFolder(rel) != "" || sheetFolder(rel) && checkFrameFolder("", rel) == nil
 }
 
 // atDensity is f in a mod that states density, in the form such a mod's file
@@ -155,6 +181,7 @@ func (f InstallFile) KeepOpen() (release func()) {
 type filePart struct {
 	path     string
 	at, size int64
+	written  time.Time // as the view read it; zero in a packed mod
 	mu       sync.RWMutex
 	kept     *os.File
 }
@@ -201,5 +228,5 @@ func (t Tree) parts(rel string) (FileParts, error) {
 		b, err := t.view.readFile(h)
 		return bytes.NewReader(b), err
 	}
-	return &filePart{path: h, size: info.Size()}, nil
+	return &filePart{path: h, size: info.Size(), written: info.ModTime()}, nil
 }

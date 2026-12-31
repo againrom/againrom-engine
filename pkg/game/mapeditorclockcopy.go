@@ -464,21 +464,27 @@ func (s *mapInspectionEdits) dropSavedCopies(read func(string) bool, snapshot ma
 		}
 		return next
 	}
-	if w := clean(s.workspace); w != s.workspace {
+	s.restate(clean)
+}
+
+// restate puts change's answer in place of each state undo can restore; an
+// answer that is the state itself leaves it.
+func (s *mapInspectionEdits) restate(change func(*editorWorkspaceState) *editorWorkspaceState) {
+	if w := change(s.workspace); w != s.workspace {
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	}
 	var saved editorWorkspaceState
 	decodeWorkspace(s.savedWorkspace, &saved)
-	if w := clean(&saved); w != &saved {
+	if w := change(&saved); w != &saved {
 		s.savedWorkspace = workspaceBytes(w)
 	}
 	for _, steps := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
 		for i := range steps {
 			step := &steps[i]
-			step.workspace, step.departed = clean(step.workspace), clean(step.departed)
+			step.workspace, step.departed = change(step.workspace), change(step.departed)
 			for j := range step.linked {
 				link := &step.linked[j]
-				link.workspace = clean(link.workspace)
+				link.workspace = change(link.workspace)
 			}
 		}
 	}

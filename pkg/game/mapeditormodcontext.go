@@ -80,18 +80,34 @@ func (x *MapInspector) picturesFrom() *Archives {
 	return x.archives
 }
 
+// pictureDensity is the highest density of the pictures the laid mod brought.
+func (x *MapInspector) pictureDensity() int {
+	if a := x.picturesFrom(); a != nil {
+		return a.mods.density()
+	}
+	return 1
+}
+
 // replacedFiles is a digest of the files in files that change what the editor
-// draws, "" for none. A sharper sheet stands beside the install's and changes
-// nothing at the density the editor draws at.
+// draws, "" for none. A sheet of a dense mod that comes in parts is named by
+// mod.Stamp, not read whole.
 func replacedFiles(files mod.FileData) string {
 	sum, any := sha256.New(), false
 	for _, f := range files.Files {
-		if f.Density > 1 || f.Kind == mod.FileSound || f.Kind == mod.FileText {
+		if f.Kind == mod.FileSound || f.Kind == mod.FileText {
 			continue
 		}
 		any = true
-		fmt.Fprintf(sum, "%q %d %d\n", mod.FoldAddress(f.Address), len(f.Bytes), len(f.Frames))
+		fmt.Fprintf(sum, "%q %d %d %d\n", mod.FoldAddress(f.Address), f.Density, len(f.Bytes), len(f.Frames)+len(f.FrameParts))
 		sum.Write(f.Bytes)
+		if f.Parts != nil {
+			fmt.Fprintf(sum, "%q ", f.File)
+			mod.Stamp(sum, f.Parts)
+		}
+		for _, n := range slices.Sorted(maps.Keys(f.FrameParts)) {
+			fmt.Fprintf(sum, "%q %d ", f.File, n)
+			mod.Stamp(sum, f.FrameParts[n])
+		}
 		for _, n := range slices.Sorted(maps.Keys(f.Frames)) {
 			fmt.Fprintf(sum, "%d %d\n", n, len(f.Frames[n]))
 			sum.Write(f.Frames[n])
@@ -316,7 +332,7 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	// The art library of a copy still reads the install's own containers.
 	shown := *f.Archives
 	shown.art, shown.townArt = screenart.NewLibrary(screenArtSource{shown.Containers}), nil
-	m.context = &editorContext{table: f.Table, tiles: terrain.LoadTileset(f.Archives.Containers), structures: structures, statics: statics, objectRows: objectRows, units: units, shown: &shown, files: files}
+	m.context = &editorContext{table: f.Table, tiles: loadTiles(f.Archives), structures: structures, statics: statics, objectRows: objectRows, units: units, shown: &shown, files: files}
 	m.catalog = characterCatalog(f.Table)
 	m.fileOverrides = f.ModFileOverrides()
 	m.flow = forkFlow(f)

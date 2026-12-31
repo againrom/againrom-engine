@@ -595,6 +595,9 @@ func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) e
 }
 
 func (s *mapInspectionEdits) commitWorkspace(next *editorWorkspaceState, model *mapedit.Editor) (*ui.InspectionDocument, error) {
+	if err := s.takeSheets(next); err != nil {
+		return nil, err
+	}
 	image := workspaceBytes(next)
 	if model == s.model && bytes.Equal(image, s.workspaceImage) {
 		return nil, nil

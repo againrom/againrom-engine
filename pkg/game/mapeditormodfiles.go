@@ -102,16 +102,25 @@ func serveModFiles(a *Archives, files mod.FileData, sounds *vfs.FS) (*Archives, 
 
 // heldInstallFiles is the files of files/ the project d holds, by
 // "<language>:<install path>" folded. The project holds each such file of
-// the folder with its bytes, so a file an undo took out is not held.
+// the folder with its bytes, so a file an undo took out is not held; a sheet
+// it leaves on the disk (leavesSheet) is.
 func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]string {
 	held := map[string]string{}
-	for name, b := range d.Files {
-		if key := installFileKey(name); key != "" && b != nil {
+	take := func(name string) {
+		if key := installFileKey(name); key != "" {
 			if folder := mod.FrameFolder(name); folder != "" {
 				held[installFileKey(folder)] = folder + "/"
 			} else {
 				held[key] = name
 			}
+		}
+	}
+	for _, rel := range s.inspector.mod.sheetsLeft(d) {
+		take(mod.FilesDir + rel[len(mod.FilesDir):])
+	}
+	for name, b := range d.Files {
+		if b != nil {
+			take(name)
 		}
 	}
 	return held
@@ -254,7 +263,7 @@ func filesRows() *pageRows {
 				return f
 			}, set: func(at *recordAt[string]) error {
 				held, ok := at.s.heldModFile(at.id)
-				if !ok || !strings.HasPrefix(held, mod.FilesDir+"/") {
+				if !ok || !strings.HasPrefix(namefold.ModTree(held), mod.FilesDir+"/") {
 					return at.gone
 				}
 				return at.k.drop(held)

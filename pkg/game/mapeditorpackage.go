@@ -706,6 +706,8 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := x.SetMod(folder); err != nil {
 		return "", err
 	}
+	// The undo steps still leave the sheets on the disk.
+	x.mod.sheetsOnDisk = x.mod.sheetsOnDisk || prior != nil && prior.sheetsOnDisk
 	s.joinMod()
 	if err := x.mod.checkWritten(wrote); err != nil {
 		return "", err

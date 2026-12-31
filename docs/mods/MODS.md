@@ -2791,7 +2791,8 @@ of a mod that is off.
 In a large window or when you zoom in, one pixel of the game's pictures covers
 several on your screen. A mod can bring the same ground, buildings, trees, creatures
 and people with two or four pixels a side for each one. The game shows them once a pixel of the map covers
-1.5 pixels of the window; a full HD window reaches that at zoom 1. Write the density
+1.5 pixels of the window; a full HD window reaches that at zoom 1. The map editor
+shows them at the same zooms while the mod is open. Write the density
 in `mod.toml`:
 
 ```

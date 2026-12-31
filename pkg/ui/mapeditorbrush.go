@@ -971,6 +971,16 @@ func (e *MapEditor) terrainDiffers(next *InspectionDocument) bool {
 		!equalSlice(a.Tiles, b.Tiles) || !equalSlice(a.Altitudes, b.Altitudes) || !equalSlice(a.Overlay, b.Overlay)
 }
 
+// sharperDiffer reports that next draws a mod's sharper pictures the viewer
+// in use does not hold, or holds ones next does not draw.
+func (e *MapEditor) sharperDiffer(next *InspectionDocument) bool {
+	if next == nil || next.Viewer == nil || e.doc == nil {
+		return false
+	}
+	old, nv := e.doc.Viewer, next.Viewer
+	return old.pictureDensity != nv.pictureDensity || nv.pictureDensity > 1 && old.set != nv.set
+}
+
 func equalSlice[T comparable](a, b []T) bool {
 	if len(a) != len(b) {
 		return false

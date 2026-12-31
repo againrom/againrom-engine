@@ -418,6 +418,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	v.SetStructures(structures)
 	v.SetAnimated(false)
 	v.SetOwnArt(true)
+	v.SetPictureDensity(x.pictureDensity())
 	if x.panelWords != nil {
 		v.SetWords(x.editorWords(*x.panelWords))
 	}
