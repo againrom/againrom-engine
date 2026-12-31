@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [Starter] The line "Load unmarked saves" is gone. It changed nothing: saves made without mods load.
 - [BASE] The map editor names a mod's creatures and buildings by the mod's words, in its lists and palettes. A search still finds them by their keys.
 - [BASE] A building and a spell that a mod adds now show the names the mod gives them. They showed the text key.
 - [BASE] A creature that a mod adds now shows the name the mod gives it on its card. A creature the map gave no name of its own showed none.

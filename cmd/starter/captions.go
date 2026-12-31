@@ -60,7 +60,6 @@ const (
 	cExtraArgs              captionID = "extra-args"
 	cCloseAfterPlay         captionID = "close-after-play"
 	cGameProgram            captionID = "game-program"
-	cLoadUnmarked           captionID = "load-unmarked"
 	cOn                     captionID = "on"
 	cOff                    captionID = "off"
 	cValueDefault           captionID = "value-default"
@@ -265,7 +264,6 @@ const (
 	cTipLang            captionID = "tip-lang"
 	cTipClose           captionID = "tip-close"
 	cTipProgram         captionID = "tip-program"
-	cTipUnmarked        captionID = "tip-unmarked"
 )
 
 // captionRow is one caption in every language the starter has it in. source
@@ -341,7 +339,6 @@ var captionRows = []captionRow{
 	row(cExtraArgs, "Extra arguments", "Доп. аргументы", ""),
 	row(cCloseAfterPlay, "Close after Play", "Закрыть после запуска", "main.txt: Close"),
 	row(cGameProgram, "Game program", "Программа игры", ""),
-	row(cLoadUnmarked, "Load unmarked saves", "Сохранения без метки", ""),
 	row(cOn, "on", "Вкл", "dialogs.txt: On"),
 	row(cOff, "off", "Выкл", "dialogs.txt: Off"),
 	row(cValueDefault, "default", "по умолчанию", ""),
@@ -543,7 +540,6 @@ var captionRows = []captionRow{
 	row(cTipLang, "The language of the starter alone. The game keeps its own.", "Язык слов стартера. На игру не влияет, у нее свой.", ""),
 	row(cTipClose, "The starter closes when the game has started.", "Стартер закрывается, когда игра запустилась.", ""),
 	row(cTipProgram, "Empty: the game beside the starter.", "Пусто: игра, что лежит рядом со стартером.", ""),
-	row(cTipUnmarked, "With modules, load saves that name no modules.", "Загружать с модулями сохранения, где модули не записаны.", ""),
 }
 
 var captionIndex = func() map[captionID]captionRow {

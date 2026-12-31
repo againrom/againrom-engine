@@ -68,7 +68,6 @@ const (
 	rowLanguage
 	rowCloseOnPlay
 	rowGameProgram
-	rowAcceptUnmarked
 )
 
 // settingsRow is one line of the settings.
@@ -95,7 +94,6 @@ var settingsRows = []settingsRow{
 	{kind: rowLanguage, tab: 2},
 	{kind: rowCloseOnPlay, tab: 2, daily: true},
 	{kind: rowGameProgram, tab: 2},
-	{kind: rowAcceptUnmarked, tab: 2},
 	{key: launch.Mission.Key, tab: 1},
 	{key: launch.Picker.Key, tab: 1},
 	{key: launch.Chicken.Key, tab: 1},
@@ -133,7 +131,7 @@ func (a *app) defaultOptions() {
 		a.s.setOption(st, st.Load(""))
 	}
 	program := a.s.Againrom
-	a.s.CloseOnPlay, a.s.AcceptUnmarked, a.s.Againrom = false, false, ""
+	a.s.CloseOnPlay, a.s.Againrom = false, ""
 	if program != "" {
 		a.probeVersion()
 	}

@@ -37,18 +37,17 @@ type base = launch.NamedBase
 
 // settings is everything the starter keeps between runs.
 type settings struct {
-	Againrom       string // path of the game executable; empty means beside this program
-	CloseOnPlay    bool
-	Language       string                 // locale code of the starter's own words, empty for the base's
-	LastBase       string                 // key of the selected base
-	LastOf         [frontGameCount]string // key of each game's base used last, by frontGames
-	Bases          []base
-	BaseGames      map[string]int                  // game of each base key the starter has seen, by frontGames
-	ModsDir        string                          // empty means the profile default
-	Mods           [frontGameCount]launch.GameMods // by frontGames, their Settings in ModSettings
-	Game           int                             // the game of the selected base, by frontGames; not kept
-	AcceptUnmarked bool                            // pass -mods-accept-unmarked: load saves written without a mod mark
-	ModSettings    []modSetting
+	Againrom    string // path of the game executable; empty means beside this program
+	CloseOnPlay bool
+	Language    string                 // locale code of the starter's own words, empty for the base's
+	LastBase    string                 // key of the selected base
+	LastOf      [frontGameCount]string // key of each game's base used last, by frontGames
+	Bases       []base
+	BaseGames   map[string]int                  // game of each base key the starter has seen, by frontGames
+	ModsDir     string                          // empty means the profile default
+	Mods        [frontGameCount]launch.GameMods // by frontGames, their Settings in ModSettings
+	Game        int                             // the game of the selected base, by frontGames; not kept
+	ModSettings []modSetting
 
 	// The rows of launch.Settings, kept in [options]; optionViews binds each
 	// to its field.
@@ -110,7 +109,6 @@ func loadSettings(f *ini.File) settings {
 		s.Mods[i] = launch.ReadGameMods(f, gameKeys[i])
 		s.Mods[i].Settings = nil // ModSettings holds those of every mod
 	}
-	s.AcceptUnmarked = launch.ParseBool(get(secMods, "accept-unmarked"), false)
 	s.ModSettings = launch.ReadModSettings(f)
 	for _, st := range launch.Settings {
 		s.setOption(st, st.Load(get(secOptions, st.Key)))
@@ -158,7 +156,6 @@ func (s settings) store(f *ini.File) {
 		f.Set(secMods, launch.ModsEnabledKeyOf(gameKeys[i]), strings.Join(l.On, ","))
 		f.Set(secMods, launch.ModsPlainKeyOf(gameKeys[i]), launch.FormatBool(l.Plain))
 	}
-	f.Set(secMods, "accept-unmarked", launch.FormatBool(s.AcceptUnmarked))
 	kept := map[string]bool{}
 	for _, m := range s.ModSettings {
 		kept[strings.ToLower(launch.ModSectionPrefix+m.Mod+"\x00"+m.Key)] = true
@@ -385,11 +382,9 @@ func (s settings) launchArgs(g gameLaunch) ([]string, error) {
 			return []string{g.Root}
 		case launch.Base.Key:
 			return []string{g.Base}
-		case launch.ModsAcceptUnmarked.Key:
-			return []string{launch.FormatBool(s.AcceptUnmarked)}
 		case launch.Check.Key:
 			return []string{launch.FormatBool(g.Check)}
-		case launch.Version.Key, launch.Hero.Key, launch.TestPlay.Key, launch.TraceRules.Key:
+		case launch.Version.Key, launch.Hero.Key, launch.TestPlay.Key, launch.TraceRules.Key, launch.ModsAcceptUnmarked.Key:
 			return nil
 		case launch.Mission.Key:
 			if g.Mission != "" {

@@ -64,7 +64,6 @@ func TestEditsThroughTheSettingsViewSaveTheSameFile(t *testing.T) {
 	onTab(a, 2)
 	do(t, a, action{kind: aCloseOnPlay})
 	enter(fAgainrom, "g.exe")
-	do(t, a, action{kind: aAcceptUnmarked})
 	if a.statusBad {
 		t.Fatalf("status %q", a.status)
 	}
@@ -77,7 +76,7 @@ func TestEditsThroughTheSettingsViewSaveTheSameFile(t *testing.T) {
 	s := loadSettings(f)
 	s.Sound, s.Volume, s.Movies, s.Video, s.Markers = soundOn, "42", false, video4x, true
 	s.Saves, s.Mission, s.Picker, s.Chicken = "sv", "7", true, true
-	s.Skill, s.Extra, s.CloseOnPlay, s.Againrom, s.AcceptUnmarked = "axe", "-x", true, "g.exe", true
+	s.Skill, s.Extra, s.CloseOnPlay, s.Againrom = "axe", "-x", true, "g.exe"
 	s.store(f)
 	if string(got) != string(f.Bytes()) {
 		t.Fatalf("saved file differs\n got:\n%s\nwant:\n%s", got, f.Bytes())

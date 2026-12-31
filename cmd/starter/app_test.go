@@ -669,8 +669,7 @@ func TestSettingsCyclesAndToggles(t *testing.T) {
 	do(t, a, action{kind: aPicker})
 	onTab(a, 2)
 	do(t, a, action{kind: aCloseOnPlay})
-	do(t, a, action{kind: aAcceptUnmarked})
-	if !a.s.Picker || !a.s.CloseOnPlay || !a.s.Markers || !a.s.AcceptUnmarked {
+	if !a.s.Picker || !a.s.CloseOnPlay || !a.s.Markers {
 		t.Fatalf("%+v", a.s)
 	}
 }

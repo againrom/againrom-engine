@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,7 +86,7 @@ func TestStoreWritesAFreshFileInDocumentedOrder(t *testing.T) {
 	s.addBase(root)
 	s.LastBase = "en"
 	s.store(f)
-	want := "[starter]\nagainrom =\nclose-on-play = false\nlast-base = en\n[bases]\nen = " + root + "\n[mods]\ndir =\nenabled =\nenabled-rom1 =\nplain-rom1 = false\nenabled-rom2 =\nplain-rom2 = false\naccept-unmarked = false\n[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nnet-map-debug = false\nwindow = false\ncursor-in-window = false\nsaves =\nmission =\npicker = false\nskill =\nshop-stock-multiplier = 1\nextra =\n"
+	want := "[starter]\nagainrom =\nclose-on-play = false\nlast-base = en\n[bases]\nen = " + root + "\n[mods]\ndir =\nenabled =\nenabled-rom1 =\nplain-rom1 = false\nenabled-rom2 =\nplain-rom2 = false\n[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nnet-map-debug = false\nwindow = false\ncursor-in-window = false\nsaves =\nmission =\npicker = false\nskill =\nshop-stock-multiplier = 1\nextra =\n"
 	if got := string(f.Bytes()); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -116,8 +117,6 @@ func TestLaunchArgsExactArgv(t *testing.T) {
 		{"picker", func(s *settings) { s.Picker = true }, []string{"-assets", root, "-picker"}},
 		{"skill", func(s *settings) { s.Skill = "pike" }, []string{"-assets", root, "-skill", "pike"}},
 		{"extra", func(s *settings) { s.Extra = `-headless "C:\a b\s.json"` }, []string{"-assets", root, "-headless", `C:\a b\s.json`}},
-		{"accept unmarked with mods", func(s *settings) { s.Mods[0].On, s.AcceptUnmarked = []string{"a"}, true }, []string{"-assets", root, "-mods", "a", "-mods-dir", mods, "-mods-accept-unmarked"}},
-		{"accept unmarked without mods", func(s *settings) { s.AcceptUnmarked = true }, []string{"-assets", root}},
 		{"everything in order", func(s *settings) {
 			s.Mods[0].On = []string{"a"}
 			s.Sound, s.Volume, s.Movies, s.Video, s.Markers = soundOn, "100", false, video8x, true
@@ -226,5 +225,19 @@ func TestPathsBesideTheStarter(t *testing.T) {
 	want, err := filepath.Abs(s.Againrom)
 	if got := s.gameExecutable(self, "windows"); err != nil || got != want {
 		t.Fatalf("program %q, want %q (%v)", got, want, err)
+	}
+}
+
+// A file that still holds the word of a removed line opens, and the word is
+// not passed to the game.
+func TestAKeptAcceptUnmarkedWordStillOpens(t *testing.T) {
+	f, problems := ini.Parse([]byte("[starter]\nlast-base = en\n[mods]\naccept-unmarked = true\nenabled = a\n"))
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	s := loadSettings(f)
+	args, err := s.launchArgs(gameLaunch{Root: "root"})
+	if err != nil || s.LastBase != "en" || slices.Contains(args, "-mods-accept-unmarked") {
+		t.Fatalf("%q, %v, %+v", args, err, s)
 	}
 }

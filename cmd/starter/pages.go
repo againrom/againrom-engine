@@ -928,9 +928,6 @@ func (p *paper) setting(r settingsRow, y int) {
 	case rowGameProgram:
 		label, tip = a.t(cGameProgram), cTipProgram
 		p.written(fAgainrom, valueX, y, room)
-	case rowAcceptUnmarked:
-		label, tip = a.t(cLoadUnmarked), cTipUnmarked
-		toggle(a.s.AcceptUnmarked, aAcceptUnmarked)
 	case rowLanguage:
 		label, tip = a.t(cStarterLang), cTipLang
 		p.languages(valueX, y, textWord, 4)

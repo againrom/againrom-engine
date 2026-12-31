@@ -10,7 +10,6 @@ enabled-rom1 =
 plain-rom1 = false
 enabled-rom2 =
 plain-rom2 = false
-accept-unmarked = false
 [options]
 sound = default
 volume =
@@ -45,7 +44,6 @@ enabled-rom1 =
 plain-rom1 = false
 enabled-rom2 =
 plain-rom2 = false
-accept-unmarked = false
 [options]
 sound = default
 volume =
@@ -78,7 +76,6 @@ enabled-rom1 =
 plain-rom1 = false
 enabled-rom2 =
 plain-rom2 = false
-accept-unmarked = false
 [options]
 sound = default
 volume =

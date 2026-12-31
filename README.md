@@ -187,7 +187,6 @@ a player needs most:
 | Movies, Mission movies | play the intro, and the movies of the missions |
 | Saves folder | where saves go; empty means the default (see [Saves](#saves)) |
 | In a window | start in a window; Alt+Enter switches in the game |
-| Load unmarked saves | no longer needed: saves made without mods always load |
 | Debug mode of the map in network games | when you host: every player may open the mode with Ctrl+Shift+F9 |
 | Close after Play | close the starter when the game starts |
 | Starter language | the words of the starter; the games keep their own |
