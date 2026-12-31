@@ -80,6 +80,7 @@ if pay(5) != 495:
 		{"spawn", `spawn_unit("orc_sword", 1, 1)`, "mods.act.map", ""},
 		{"cell", "cell(1, 1)", "", "there is no map here"},
 		{"relation", `set_relation(1, 2, "ally")`, "mods.act.map", ""},
+		{"chance", "chance(100)", "mods.act.chance", ""},
 		{"players", "get_players()", "", "there is no map here"},
 		{"author", `refuse(tr("stop", "стой"))`, "stop", ""},
 		{"error", `fail("broken")`, "", "broken"},

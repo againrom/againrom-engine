@@ -141,7 +141,7 @@ func (p *pagePress) run(e rules.Event) {
 		view.Hero, view.HasHero, view.Mage, view.Gear = e.Hero, true, press.Mage, units.gear(e.Hero.ID, gold)
 	}
 	view.Live = press.Live
-	act := &action{Press: modui.Press{State: stepAct{e.Act, party}}, step: true, store: e.Store, lang: p.lang, open: p.open}
+	act := &action{Press: modui.Press{State: stepAct{e.Act, party}}, step: true, store: e.Store, chance: e.Chance, lang: p.lang, open: p.open}
 	tok, err := p.call(view, fn, press.ID, press.Index, act)
 	row, fault := act.result(tok)
 	if err == nil {

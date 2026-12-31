@@ -42,6 +42,9 @@ def on_press(p):
     if p.id == "poor":
         ui.message("first")
         pay(999999)
+    if p.id == "luck":
+        if chance(100) and not chance(0): ui.message("luck")
+        for i in range(12): ui.message("1" if chance(50) else "0")
     if p.id == "share": set_setting("show", True)
     if p.id == "purse": pay(p.view.gold)
     if p.id == "refuse": refuse(tr("No", "Нет"))
@@ -253,6 +256,11 @@ func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 			t.Fatal(en)
 		}
 
+		luck := text(nil, "luck", -1)
+		host, same := press("a chance", luck, sim.SelfSlot, 1)
+		if host.Fault != "" || len(host.Messages) != 13 || host.Messages[0] != "luck" || !slices.Equal(host.Messages, same.Messages) {
+			t.Fatal("a chance of a press", host, same)
+		}
 		share := text(nil, "share", -1)
 		if en, _ := press("the setting of all", share, 2, 2); en.Refused.Word != "mods.act.setting" || first.LiveValue(0, show) != 0 {
 			t.Fatal("a guest changed the setting of all", en)

@@ -46,6 +46,10 @@ type scriptInputs struct {
 	// units scripts made in it.
 	listens bool
 	spawned int
+	// chances counts the calls of chance in the step that began at began. Both
+	// stand only inside a step.
+	chances uint32
+	began   uint64
 	// entered lists the players who took a seat since the last step.
 	entered []uint32
 	// losses stands only inside a step.

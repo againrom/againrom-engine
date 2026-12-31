@@ -97,6 +97,7 @@ const (
 	sidesInEvent  = "only an event of a mission changes a relation"
 	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
+	chanceNowhere = "needs a running mission. Call it in an event, or in a window of the map"
 	enchantInTown = "a worn piece keeps its make while a mission runs. Call this from a button in town"
 	eventAnswers  = "only an event answers with a change. "
 	factAnswer    = "tells what happened: return nothing"
@@ -124,6 +125,8 @@ var callRules = func() map[string]callRule {
 	enchanting, noMap, noRelation := soft(enchantInTown), soft(unitInEvent), soft(sidesInEvent)
 	mapEnchanting, noUnitHere, noSidesHere := enchanting, noMap, noRelation
 	mapEnchanting.word, noUnitHere.word, noSidesHere.word = "mods.act.enchant_map", "mods.act.event", "mods.act.event"
+	noChance := soft(chanceNowhere)
+	noChance.word = "mods.act.chance"
 	press := soft(eventAnswers + "Here use ui.set or set_setting")
 	fact := soft("this event " + factAnswer + ". Remove change(...)")
 
@@ -160,6 +163,9 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: noSidesHere, inMenuPress: noSidesHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"set_relation")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noChance, inMapPress: ok, inMenuPress: noChance,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
+		"chance")
 	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"cell", "get_players", "get_relation")

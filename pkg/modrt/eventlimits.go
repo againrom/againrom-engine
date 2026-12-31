@@ -310,7 +310,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "chance", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}

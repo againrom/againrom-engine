@@ -163,6 +163,7 @@ func TestCallArguments(t *testing.T) {
 		{"def helper(a, b):\n    return a\ndef caller():\n    return helper(b=1)\n", "helper: too few arguments: none for a"},
 		{"def helper(a, b=1):\n    return a\ndef caller():\n    return helper(1) + helper(1, b=2)\n", ""},
 		{"def caller():\n    return pay()\n", "pay: too few arguments: none for sum"},
+		{"def caller():\n    return chance()\n", "chance: too few arguments: none for percent"},
 		{"def caller():\n    return ui.text('a', 'b')\n", "ui.text: too many arguments: at most 1, here 2"},
 		{"load('lib.star', 'helper')\ndef caller():\n    return helper()\n", "helper: too few arguments: none for a"},
 		{"def caller():\n    pay = 5\n    return pay(1, 2)\n", ""},

@@ -128,6 +128,7 @@ var callShapes = func() map[string]callShape {
 		"get_players":     {"", ""},
 		"get_relation":    {"a b", ""},
 		"set_relation":    {"a b relation", ""},
+		"chance":          {"percent", ""},
 		"ui.message":      {"text", ""},
 		"ui.float_text":   {"=unit =text *parts", "color? side? speed?"},
 		"ui.entry":        {"place caption fill hero? key? tip? at? town? style?", ""},

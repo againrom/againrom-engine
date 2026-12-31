@@ -17,6 +17,7 @@ type action struct {
 	modui.Press
 	event        bool
 	store        rules.LiveStore
+	chance       func(int32) (hit, ok bool)
 	live, memory []boundSetting
 	settings     map[string]string
 	lang         string
@@ -137,6 +138,20 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return a.spawnUnit(t, b.Name(), args, kw)
 	case "set_relation":
 		return a.setRelation(b.Name(), args, kw)
+	case "chance":
+		var value starlark.Value
+		if err := starlark.UnpackArgs(b.Name(), args, kw, "percent", &value); err != nil {
+			return nil, err
+		}
+		if a.chance == nil {
+			return nil, a.unavailable()
+		}
+		if percent, err := starlark.AsInt32(value); err == nil {
+			if hit, ok := a.chance(int32(percent)); ok {
+				return starlark.Bool(hit), nil
+			}
+		}
+		return nil, errors.New("chance needs a whole percent in 0..100")
 	case "refuse":
 		var reason starlark.Value
 		if err := starlark.UnpackArgs("refuse", args, kw, "reason", &reason); err != nil {

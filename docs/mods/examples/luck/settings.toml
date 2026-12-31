@@ -1,0 +1,13 @@
+[luck]
+type = "int"
+label = { en = "Chance of gold for a kill (%)", ru = "Шанс получить золото за убийство (%)" }
+min = 0
+max = 100
+default = 10
+
+[gold]
+type = "int"
+label = { en = "How much gold", ru = "Сколько золота" }
+min = 1
+max = 10000
+default = 50

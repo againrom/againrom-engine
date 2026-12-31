@@ -654,7 +654,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
-		act := &action{Press: modui.Press{State: e.Act, Unavailable: "no running mission"}, event: true, store: e.Store,
+		act := &action{Press: modui.Press{State: e.Act, Unavailable: "no running mission"}, event: true, store: e.Store, chance: e.Chance,
 			live: p.live, memory: p.memory, fields: fields}
 		t.SetLocal("place", place)
 		t.SetLocal("action", act)

@@ -63,6 +63,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 			return "def act(p):\n    " + line + "\ndef page(v): return ui.window('W',ui.button('go','Go',on_press=act))\nui.entry('" + place + "','W',page)\n"
 		}
 	}
+	line := func(line string) string { return "def row(v):\n    " + line + "\nui.hud(row)\n" }
 	kill, panel, town, options := event("on_kill"), press("panel"), press("town"), press("settings")
 	for _, c := range []struct {
 		in                   func(string) string
@@ -94,6 +95,15 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{panel, "set_relation(3, 1, 'ally')", "", "set_relation: " + sidesInEvent},
 		{fill, "set_relation(3, 1, 'ally')", "set_relation: " + outsideAction, ""},
 		{panel, "get_relation(1, 3)", "", ""},
+		{kill, "chance(50)", "", ""},
+		{event("on_experience"), "chance(50)", "", ""},
+		{event("on_training"), "return 5 if chance(50) else 0", "", ""},
+		{event("on_clear_path"), "return chance(50)", "", ""},
+		{panel, "chance(50)", "", ""},
+		{fill, "chance(50)", "chance: " + outsideAction, ""},
+		{line, "chance(50)", "chance: " + outsideAction, ""},
+		{town, "chance(50)", "", "chance: " + chanceNowhere},
+		{options, "chance(50)", "", "chance: " + chanceNowhere},
 		{fill, "get_players()", "", ""},
 		{town, "get_relation(1, 3)", "", "get_relation: " + cellInTown},
 		{town, "get_players()", "", "get_players: " + cellInTown},
@@ -131,6 +141,10 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 				t.Errorf("%s: %q, want %q", c.line, half.lines, half.want)
 			}
 		}
+	}
+	top := map[string]string{mod.ManifestName: practiceManifest, EntryName: "x = chance(50)\ndef on_kill(e): pass\n"}
+	if _, err := Load(makeMods(t, map[string]map[string]string{"practice": top}), "rom1-en", nil, Options{}); err == nil || !strings.Contains(err.Error(), "chance: "+outsideAction) {
+		t.Fatal("a chance at load", err)
 	}
 	// A name of the script's own is no call of the game, and a helper's parameter is nobody's event.
 	own := load(map[string]string{EntryName: "def change(a): pass\ndef show(e): return e.state.rank\ndef on_kill(e):\n    change(1)\n    show(e.attacker)\n"}, Options{})
@@ -193,6 +207,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	}{
 		{panel, "pay(1)", ""}, {panel, "refuse('No')", "No"}, {panel, "enchant_item(None, None, 'body', 1)", "mods.act.enchant_map"},
 		{panel, "spawn_unit('orc', 1, 1)", "mods.act.event"}, {panel, "set_relation(3, 1, 'ally')", "mods.act.event"},
+		{panel, "chance(50)", ""}, {town, "chance(50)", "mods.act.chance"}, {options, "chance(50)", "mods.act.chance"},
 		{options, "pay(1)", "elsewhere"}, {options, "refuse('No')", "elsewhere"},
 	} {
 		view := load(map[string]string{EntryName: c.in(c.line)}, Options{}).Views

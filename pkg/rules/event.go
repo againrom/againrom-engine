@@ -182,6 +182,9 @@ type Event struct {
 	Read                           func(field int32) int32
 	Change                         *Change
 	Tick                           uint64
+	// Chance answers true in percent of 100 calls. A percent past 0..100 is not
+	// ok and takes no number. It is nil outside a step.
+	Chance func(percent int32) (hit, ok bool)
 	// Units answers for the units as they are now; nil in an event told
 	// outside a World.
 	Units UnitSource

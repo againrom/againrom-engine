@@ -99,7 +99,7 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 	}
 	e.Units, e.Mission = units, w.scriptMission()
 	if w.scripted.inStep {
-		e.Store, e.Act = eventStore{units}, act
+		e.Store, e.Act, e.Chance = eventStore{units}, act, w.chance
 		if e.Press != nil {
 			e.Store = pressStore{eventStore{units}, act.player}
 		}

@@ -513,7 +513,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	clear(w.ruleCalls[:])
 	w.scripted.inStep, w.scripted.listens, w.scripted.spawned = true, w.rules.Listening(), 0
-	defer func() { w.scripted.inStep, w.scripted.losses = false, stepLosses{} }()
+	w.scripted.chances, w.scripted.began = 0, w.tick
+	defer func() {
+		w.scripted.inStep, w.scripted.losses = false, stepLosses{}
+		w.scripted.chances, w.scripted.began = 0, 0
+	}()
 	if len(w.handSets) != 0 && w.wearRule != nil && w.rules.Listens(ruleWeapon) {
 		w.beginWeaponTurn(cmds)
 		defer func() { w.weaponTurn = nil }()
@@ -615,21 +619,10 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 	if w.orderState(e).ownsBody() {
 		return false
 	}
-	// A MOVER THAT OWES TRANSIT TICKS IS PAYING FOR THE CELL IT HAS ALREADY
-	// TAKEN, and nothing else about it happens: no search, no step, no
-	// route, no stall count. The count falls by one and the tick is over for
-	// it.
-	//
-	// The test stands BEFORE the target test and not after it, and that is
-	// the placement rather than an ordering: a mover that reaches its target
-	// mid-stride clears its order on the tick it lands, and it must still
-	// finish the crossing it began — otherwise the drawn body freezes
-	// between two cells and the pair stays on the entity for good, which is
-	// residue the byte form would carry forever.
-	//
-	// It also means a mover under a crossing takes no stall count, because a
-	// stall counts consecutive ticks on which a NEAR SEARCH found nothing,
-	// and a mover that made no attempt has not been held up by anything.
+	// A mover pays for the cell it has taken: the count falls by one and its
+	// tick is over. The test stands before the target test: a mover that
+	// reaches its target mid-stride clears its order and still finishes the
+	// crossing. It takes no stall count, having made no attempt.
 	if e.Transit > 0 {
 		// A step whose stride is zero leaves the unit at its centre, which
 		// is standing (MOVE-282, R2-ENGINE-1967).
@@ -653,20 +646,10 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 		w.syncFootprint(i)
 		return false
 	}
-	// AN ATTACKER IS AIMED BEFORE IT IS ADVANCED. An attack order carries a
-	// destination as well as a victim — the pursuit that lets an order name
-	// something out of reach — and this is where the two are kept agreeing.
-	//
-	// AFTER the crossing above, by that test's own rule: a mover that
-	// arrived mid-stride finishes the crossing it began whatever it has
-	// been told to do next. BEFORE the target is read, so the destination
-	// the rest of this body walks toward is the one this tick's victim
-	// position implies rather than the previous tick's.
-	//
-	// It may CLEAR the target as well as set one — an attacker in reach
-	// stands still — so it stands above the test below rather than beside
-	// it, and an attacker that has arrived falls through that test in the
-	// same tick it arrives.
+	// An attacker is aimed before it is advanced: the destination of its order
+	// is kept at the victim of this tick. This stands after the crossing, which
+	// a mover finishes whatever it was told since, and above the target test:
+	// an attacker in reach has its target cleared and falls through at once.
 	if e.HasAttackTarget && !e.PendingOrder.RowAdmitted {
 		// A DESTINATION HELD BEHIND A LOADED CYCLE IS NOT WALKED, and nor is
 		// a structure use pending behind one. The cycle owns the body until

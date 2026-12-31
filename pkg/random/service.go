@@ -34,6 +34,7 @@ const (
 	ShopStock     Name = "shop-stock"
 	Generator     Name = "generator"
 	StartFacing   Name = "start-facing"
+	ModChance     Name = "mod-chance"
 )
 
 // ownInOriginal names the streams that keep their own generator in original

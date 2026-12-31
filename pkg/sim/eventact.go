@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	"againrom/pkg/random"
 	"againrom/pkg/rules"
 )
 
@@ -22,6 +23,17 @@ type eventAct struct {
 }
 
 func (a eventAct) Units() rules.UnitSource { return a.event.Units }
+
+// chance is Event.Chance. It reads the generator and never moves it. The tick
+// moves inside a step, so the one the step began at tells the steps apart.
+func (w *World) chance(percent int32) (hit, ok bool) {
+	if percent < 0 || percent > 100 {
+		return false, false
+	}
+	s := &w.scripted
+	s.chances++
+	return random.Keyed(w.RandomState(), random.ModChance, s.began<<32|uint64(s.chances), 99) < percent, true
+}
 
 // begin readies a change of units: the offers of an attack show the start of
 // the function, so they are made before it.

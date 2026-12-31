@@ -153,6 +153,7 @@
 "mods.act.large" = "There is too much text on this page."
 "mods.act.gone" = "This action is no longer possible."
 "mods.act.event" = "A button cannot do this."
+"mods.act.chance" = "A chance works in an event of a mission and in a window of the map."
 "mods.act.map" = "This action is only available on a map."
 "mods.act.cell" = "A unit cannot stand on this cell."
 "mods.act.owner" = "No such player is on this map."

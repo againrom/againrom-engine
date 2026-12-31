@@ -1617,15 +1617,16 @@ Use `len`, `range`, `min`, `max`, `sorted` and `fail("message")`.
 Keep range arguments between −536870912 and 536870912 inclusive.
 A failure message takes up to 256 bytes.
 Sorting and extrema take simple values. Use positional arguments.
-Tuples can be constructed as pairs. Collection methods, slices, recursion, floating point, randomness,
+Tuples can be constructed as pairs. Collection methods, slices, recursion, floating point,
 the system clock and access to the computer are unavailable.
+The one source of randomness is [`chance`](#act-by-chance).
 
 | Limit | Maximum |
 |---|---|
 | Source | 64 KiB per file, 256 KiB together, 32 files deep |
 | Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Memory | 64 names per mod, with the same integer and choice limits as settings |
-| Acting calls | 64 per event handler or press, including messages and `give_experience` |
+| Acting calls | 64 per event handler or press, including messages, `give_experience` and `chance` |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | `spawn_unit` | 16 units per tick for all mods together, none while 2048 living units stand on the map |
 | `on_experience` | 64 calls per tick, 512 steps each |
@@ -2214,7 +2215,7 @@ button with his `id` in its name and look for that `id` in `p.party`.
 | Question | Answer |
 |---|---|
 | Whom | Living units on the map that belong to the player who pressed, and only his gold |
-| Which commands | All of the table above except `enchant_item`, which stops the handler (`-check` warns of it). `spawn_unit` and `set_relation` work only in events. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Which commands | All of the table above except `enchant_item`, which stops the handler (`-check` warns of it). `spawn_unit` and `set_relation` work only in events. [`chance`](#act-by-chance) works. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
 | Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
 | What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
 | Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
@@ -2228,6 +2229,7 @@ function, the waiting press is dropped and the load window says so.
 
 Every command of the table above except `enchant_item` works in every [event](#rules-in-scripts) of a mission, in facts and in
 questions, in both games and in network play. Bounds and results are the same.
+For something that happens now and then see [`chance`](#act-by-chance).
 
 ```python
 def on_kill(e):
@@ -2363,6 +2365,62 @@ A button changes no relation, and `-check` warns of one that tries.
 
 Copy [truce](examples/truce/) to `mods/truce/`. When a hero kills one of a hostile computer side and
 only a few of it are left, the side and the hero's player become allies. A setting gives the number. It does nothing in a network game.
+
+### Act by chance
+
+`chance(percent)` answers `True` in `percent` of 100 calls and `False` in the others.
+At 0 it is always `False`, at 100 always `True`.
+
+Copy [luck](examples/luck/) to `mods/luck/` or create these three files. A kill by
+one of the party now and then brings gold. The starter sets how often and how much.
+
+`mods/luck/mod.toml`
+
+```toml
+id = "luck"
+title = "Luck"
+version = "1.0"
+api = 2
+```
+
+`mods/luck/settings.toml`
+
+```toml
+[luck]
+type = "int"
+label = { en = "Chance of gold for a kill (%)", ru = "Шанс получить золото за убийство (%)" }
+min = 0
+max = 100
+default = 10
+
+[gold]
+type = "int"
+label = { en = "How much gold", ru = "Сколько золота" }
+min = 1
+max = 10000
+default = 50
+```
+
+`mods/luck/main.star`
+
+```python
+def on_kill(e):
+    if e.party and chance(e.settings.luck):
+        modify_gold(e.attacker, e.settings.gold)
+        ui.float_text(e.attacker, "+", e.settings.gold, color=0xffd040)
+```
+
+| Question | Answer |
+|---|---|
+| What does it take | A whole number from 0 to 100. Anything else is an error of the script |
+| Where does it work | In every event of a mission, in facts and in questions, and in a press in a window of the map. Such a press [goes on as an order](#change-something-on-a-map), and the number is drawn at its step |
+| Where does it not | Loading, a drawing function and a map line: an error, and `-check` names the file and the line. A page of a town, of a shop or an inn on a map, of the main menu or of Game Options: the handler stops, the player reads why, and `-check` warns |
+| Does it change the game's own luck | No. Its numbers are apart. If your mod does nothing with the answer, the fight goes as it does without the mod |
+| Network play and LOAD | Every machine gets the same answers. After a LOAD of one save the answers are the same as long as the fight goes the same way |
+| Two calls | Each call is a new number. To use one answer twice, keep it in a name |
+
+`on_cast`, `on_walk_cast`, `on_clear_path` and `on_weapon` are asked again and again, and
+a chance in them is rolled each time. At 10 percent such a question soon gets its `True`.
 
 ### Count monsters
 
