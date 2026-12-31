@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/reg"
+	"againrom/pkg/namefold"
 )
 
 // Sprite paths: the archive entry a class's art sits at, and the overlay entry
@@ -123,7 +124,7 @@ func spritePath(base string) string {
 	if base == "" {
 		return ""
 	}
-	return base + ".256"
+	return base + indexedSuffix
 }
 
 // UnitSheetPaths are the sheet and overlay entries of a unit whose files lie
@@ -132,11 +133,26 @@ func UnitSheetPaths(base string) (sheet, overlay string) {
 	return spritePath(base), overlayPath(base)
 }
 
+// SheetNeighbours returns candidates. A trailing b may also belong to a base name.
+func SheetNeighbours(name string) (base, edge string) {
+	stem, ok := strings.CutSuffix(namefold.Archive(name), indexedSuffix)
+	if !ok {
+		return "", ""
+	}
+	if plain, ok := strings.CutSuffix(stem, edgeSuffix); ok {
+		base = spritePath(plain)
+	}
+	return base, overlayPath(stem)
+}
+
+const indexedSuffix = ".256"
+const edgeSuffix = "b"
+
 func overlayPath(base string) string {
 	if base == "" {
 		return ""
 	}
-	return base + "b.256"
+	return spritePath(base + edgeSuffix)
 }
 
 // palettePath is the entry one TIER's colour table sits at: the sheet's own

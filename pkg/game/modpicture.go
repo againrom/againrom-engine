@@ -293,13 +293,18 @@ func dollPictureRule() modPictureRule {
 var stripPictureRule = modPictureRule{bmpBits: bmp.IndexedBitsPerPixel, size: sizeMax,
 	w: terrain.CellSize, h: terrain.CellSize * terrain.MaxStripFrames}
 
+const (
+	indexedSheetExt  = ".256"
+	coverageSheetExt = ".16a"
+)
+
 // checkModPicture serves the replacement at the install's size and depth.
 func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 	address := mod.FoldAddress(f.Address)
 	switch ext := path.Ext(address); ext {
 	case ".pal":
 		return f.Bytes, checkReplacementPalette(c.installed, f.Bytes)
-	case ".256", ".16a", ".16":
+	case indexedSheetExt, coverageSheetExt, ".16":
 		_, err := checkReplacementSheet(address, ext, c.installed, f.Bytes, 1)
 		return f.Bytes, err
 	default:
@@ -375,7 +380,7 @@ func sheetLayout(address, ext string, raw []byte) (sheetShape, error) {
 		return sheetShape{sizes: sizes}, nil
 	}
 	kind := sheetKind256
-	if ext == ".16a" {
+	if ext == coverageSheetExt {
 		kind = sheetKind16A
 	}
 	sheet, err := decodeInstallSheet(address, raw, kind)
@@ -389,15 +394,23 @@ func sheetLayout(address, ext string, raw []byte) (sheetShape, error) {
 	return sheetShape{sizes: sizes, own: sheet.b != nil && sheet.b.HasPalette}, nil
 }
 
-// checkReplacementSheet decodes every frame of both sheets once and answers
-// the shape of the install's.
-func checkReplacementSheet(address, ext string, installed, replacement []byte, density int) (sheetShape, error) {
+func installedSheetLayout(address, ext string, installed []byte) (sheetShape, error) {
 	if len(installed) == 0 {
 		return sheetShape{}, words.Refuse("editor.files.err.emptysheet")
 	}
 	want, err := sheetLayout(address, ext, installed)
 	if err != nil {
 		return want, words.Refuse("editor.files.err.installsheet", err)
+	}
+	return want, nil
+}
+
+// checkReplacementSheet decodes every frame of both sheets once and answers
+// the shape of the install's.
+func checkReplacementSheet(address, ext string, installed, replacement []byte, density int) (sheetShape, error) {
+	want, err := installedSheetLayout(address, ext, installed)
+	if err != nil {
+		return want, err
 	}
 	got, err := sheetLayout(address, ext, replacement)
 	if err != nil {

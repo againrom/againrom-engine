@@ -163,8 +163,26 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
 	// A later mask needs the install's indices even if an earlier mod replaces it.
 	pictures := make(map[*vfs.FS]*vfs.FS)
-	for _, file := range files {
+	packed := make(map[int][]byte)
+	for i, file := range files {
 		installed, err := b.installed(file, pictures)
+		if file.Frames != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return file.Refusal(words.Refuse("editor.files.err.nosheet", file.Address))
+			}
+			if err != nil {
+				return file.Refusal(words.Refuse("editor.files.err.installsheet", err))
+			}
+			if packed[i] == nil {
+				if err := packSheetFolders(files, i, installed, func(address string) ([]byte, error) {
+					return b.installed(mod.InstallFile{Address: address, Kind: mod.FilePicture}, pictures)
+				}, packed); err != nil {
+					return err
+				}
+			}
+			body := packed[i]
+			file.Bytes, file.Read = body, func() ([]byte, error) { return body, nil }
+		}
 		c.installed = installed
 		if file.Kind == mod.FilePicture && file.Density > 1 && (err == nil || errors.Is(err, fs.ErrNotExist)) {
 			kind := denseKindOf(file.Address)

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/spr256"
+	"againrom/pkg/formats/sprpack"
 	"againrom/pkg/namefold"
 )
 
@@ -116,7 +117,7 @@ func build(paths []string, palettePath string) (*spr256.Sprite, string, error) {
 		}
 		return s, "shared PNG palette", nil
 	}
-	s, err := builtPalette(imgs)
+	s, err := sprpack.Indexed(imgs)
 	if err != nil {
 		return nil, "", err
 	}
@@ -146,35 +147,6 @@ func rgbKey(c color.NRGBA) uint32 { return colorKey(c.R, c.G, c.B) }
 
 func colorKey(r, g, b uint8) uint32 {
 	return uint32(r)<<16 | uint32(g)<<8 | uint32(b)
-}
-
-// wholePixel is the colour of c in 8 bits a channel and whether it is opaque.
-// It refuses partial alpha and an opaque colour of 16 bits a channel that no
-// colour of 8 bits equals.
-func wholePixel(c color.Color) (color.NRGBA, bool, error) {
-	n := nrgba(c)
-	r, g, b, a := c.RGBA()
-	switch {
-	case a == 0:
-		return n, false, nil
-	case a != 0xffff && a%0x101 == 0:
-		return n, false, fmt.Errorf("alpha %d is neither transparent (0) nor opaque (255)", n.A)
-	case a != 0xffff:
-		return n, false, fmt.Errorf("16-bit alpha %d is neither transparent (0) nor opaque (65535)", a)
-	case r%0x101 != 0 || g%0x101 != 0 || b%0x101 != 0:
-		return n, false, fmt.Errorf("16-bit colour (%d,%d,%d) has no equal of 8 bits a channel; save the picture with 8 bits a channel", r, g, b)
-	}
-	return n, true, nil
-}
-
-// opaquePixel reads one frame pixel, naming a refused one by frame and x,y.
-func opaquePixel(img image.Image, frame, x, y int) (color.NRGBA, bool, error) {
-	b := img.Bounds()
-	c, opaque, err := wholePixel(img.At(b.Min.X+x, b.Min.Y+y))
-	if err != nil {
-		return c, false, fmt.Errorf("frame %d pixel (%d,%d): %w", frame, x, y, err)
-	}
-	return c, opaque, nil
 }
 
 func frameSize(img image.Image) (int, int) {
@@ -236,61 +208,6 @@ func sharedPalette(ps []*image.Paletted) (*spr256.Sprite, error) {
 	return &spr256.Sprite{HasPalette: true, Palette: palette, Frames: frames}, nil
 }
 
-// builtPalette collects the frames' distinct opaque colours in first-seen order.
-func builtPalette(imgs []image.Image) (*spr256.Sprite, error) {
-	frames := make([][]color.NRGBA, len(imgs))
-	for fi, img := range imgs {
-		w, h := frameSize(img)
-		px := make([]color.NRGBA, w*h)
-		for y := 0; y < h; y++ {
-			for x := 0; x < w; x++ {
-				c, opaque, err := opaquePixel(img, fi, x, y)
-				if err != nil {
-					return nil, err
-				}
-				if opaque {
-					px[y*w+x] = c
-				}
-			}
-		}
-		frames[fi] = px
-	}
-	pal, overflow := spr256.BuildPalette(frames, 0, spr256.FirstSeen)
-	if overflow != nil {
-		fi, x, y := 0, 0, 0
-		found := false
-		for i, img := range imgs {
-			w, h := frameSize(img)
-			for yy := 0; yy < h && !found; yy++ {
-				for xx := 0; xx < w; xx++ {
-					p := frames[i][yy*w+xx]
-					if p.A != 0 && p.R == overflow.R && p.G == overflow.G && p.B == overflow.B {
-						fi, x, y, found = i, xx, yy, true
-						break
-					}
-				}
-			}
-			if found {
-				break
-			}
-		}
-		return nil, fmt.Errorf("frames carry more than %d distinct colours (no quantising); frame %d pixel (%d,%d) is #%02x%02x%02x",
-			maxColors, fi, x, y, overflow.R, overflow.G, overflow.B)
-	}
-	out := make([]spr256.Frame, len(imgs))
-	for fi, img := range imgs {
-		w, h := frameSize(img)
-		pixels := make([]spr256.Pixel, w*h)
-		for k, p := range frames[fi] {
-			if p.A != 0 {
-				pixels[k] = spr256.OpaquePixel(pal.Index(p))
-			}
-		}
-		out[fi] = spr256.Frame{Width: w, Height: h, Pixels: pixels}
-	}
-	return &spr256.Sprite{HasPalette: true, Palette: pal.Entries, Frames: out}, nil
-}
-
 // forcePalette resolves every opaque frame pixel by colour against colors.
 func forcePalette(imgs []image.Image, colors []spr256.Color, source string) (*spr256.Sprite, error) {
 	index := make(map[uint32]int, len(colors))
@@ -306,7 +223,7 @@ func forcePalette(imgs []image.Image, colors []spr256.Color, source string) (*sp
 		pixels := make([]spr256.Pixel, w*h)
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
-				c, opaque, err := opaquePixel(img, fi, x, y)
+				c, opaque, err := sprpack.OpaquePixel(img, fi, x, y)
 				if err != nil {
 					return nil, err
 				}
@@ -371,7 +288,7 @@ func paletteFromPNG(img image.Image) ([]spr256.Color, error) {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
-			c, opaque, err := wholePixel(img.At(x, y))
+			c, opaque, err := sprpack.WholePixel(img.At(x, y))
 			if err != nil {
 				return nil, fmt.Errorf("pixel (%d,%d): %w", x-b.Min.X, y-b.Min.Y, err)
 			}

@@ -37,11 +37,12 @@ const starlarkModule = "go.starlark.net"
 // is a fail-closed violation, so packages added later cannot silently escape the
 // DAG.
 var allow = map[string][]string{
-	"pkg/formats/res":    {"pkg/namefold"},
-	"pkg/formats/reg":    {"pkg/namefold"},
-	"pkg/formats/alm":    {"pkg/scriptprofile", "pkg/rowtable", "pkg/formats/textinput", "pkg/namefold"},
-	"pkg/formats/spr256": {"pkg/formats/pal"},
-	"pkg/formats/spr16":  {"pkg/formats/bytecursor", "pkg/formats/pal"},
+	"pkg/formats/res":     {"pkg/namefold"},
+	"pkg/formats/reg":     {"pkg/namefold"},
+	"pkg/formats/alm":     {"pkg/scriptprofile", "pkg/rowtable", "pkg/formats/textinput", "pkg/namefold"},
+	"pkg/formats/sprpack": {"pkg/formats/spr256", "pkg/formats/spr16"},
+	"pkg/formats/spr256":  {"pkg/formats/pal"},
+	"pkg/formats/spr16":   {"pkg/formats/bytecursor", "pkg/formats/pal"},
 	// The byte-cursor leaf is the one bounded little-endian reader; the SAV
 	// and databin decoders share it and keep their own error texts.
 	"pkg/formats/bytecursor": {},
@@ -238,10 +239,10 @@ var allow = map[string][]string{
 	"pkg/maptool": {"pkg/formats/alm", "pkg/mapload", "pkg/game", "pkg/ui", "internal/toolbytes"},
 	// almtool itself only starts the game program, which carries pkg/maptool.
 	"cmd/almtool": {"pkg/launch", "internal/buildinfo"},
-	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16", "internal/toolpic"},
+	"cmd/sprtool": {"pkg/data", "pkg/formats/sprpack", "pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16", "internal/toolpic"},
 	// png2spr256 packs PNG drawings into a .256 sheet through the one writer
 	// in pkg/formats/spr256; it reads no archive and names no other tier.
-	"cmd/png2spr256": {"pkg/formats/spr256", "pkg/namefold"},
+	"cmd/png2spr256": {"pkg/formats/sprpack", "pkg/formats/spr256", "pkg/namefold"},
 	// savtool reads and edits an original save and names the format leaf alone:
 	// every verb it has is a question about one file.
 	"cmd/savtool": {"pkg/formats/sav", "internal/toolbytes"},
@@ -478,7 +479,7 @@ var allow = map[string][]string{
 	// condition and action bounds and a mod global's id are the script limits
 	// of pkg/scriptprofile.
 	"pkg/ini": {},
-	"pkg/mod": {"pkg/ini", "pkg/hostfile", "pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile", "pkg/itemvalue"},
+	"pkg/mod": {"pkg/formats/sprpack", "pkg/ini", "pkg/hostfile", "pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile", "pkg/itemvalue"},
 	// The install languages: one record per language, read by every surface
 	// that depends on the install's language. A stdlib-only leaf.
 	"pkg/locale": {},

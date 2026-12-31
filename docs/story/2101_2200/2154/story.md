@@ -3,6 +3,7 @@
 ## Result
 
 In either game a mod can replace a bitmap with a PNG or supply a native sprite sheet, font sheet or palette.
+A folder of PNG frames can replace a sheet. The sheet example draws six sizes of ground sack.
 A recoloured body can keep its sheet and use a new colour table.
 The map editor checks the replacement and can undo a format switch in one step.
 The game checks mask colours so that a reordered palette keeps the right clickable areas.
@@ -26,35 +27,43 @@ The game checks mask colours so that a reordered palette keeps the right clickab
 9. Files takes .256, .16a, .16 and .pal at the same extension. The game serves the checked bytes unchanged.
 10. Sheets must decode with the same frame count and sizes. Extra bytes before the trailer are allowed.
 11. Refuse an empty installed sheet or a change to the presence of a built-in .256 palette.
-12. A palette must match the installed file in byte length and decode with the first decoder that reads that file.
+12. Match the palette byte length and first working decoder (pal.Decode, then pal.DecodeOwnerTables).
+13. For .256 and .16a folders require frame_000.png onward, exact count and sizes, and no subfolders.
+14. A .256 takes clear or opaque pixels. A .16a keeps zero clear and rounds positive alpha to 1/16 through 16/16.
+15. Equal-count base and edge sheets need two folders in one mod. Share up to 256 painted RGB colours per sheet or pair.
+16. Keep .16 fonts, palette-less .256 sheets and .256 sheets under graphics/units/ and graphics/projectiles/ native.
+17. Files shows the folder and refuses a native import over it. Packing keeps the frames. Pictures stay state-free.
+18. Export edges through the matching base palette. Coverage export keeps straight RGB and the alpha from Resolve.
+19. Of the human.pal files under graphics/units/ only humans/human.pal supplies player colours.
 
 ## Code
 
 | kind | its one builder | change |
 |---|---|---|
-| Install address | `pkg/mod/files.go` InstallAddress | Resolve the picture name for the folder, drafts and editor. |
-| Mod file tree | `pkg/mod/kinds.go` dataKinds | Admit bitmaps, sheets and palettes as pictures. |
-| File layer | `pkg/game/modfiles.go` serveInstallFiles | Check pictures against the install and serve native bytes. |
-| Mod picture | `pkg/game/modpicture.go` decodeModPicture | Apply replacementSize to bitmaps and frames. Check palette formats. |
-| Sheet | `pkg/game/statics.go` decodeInstallSheet | Read indexed and coverage sheets. Use spr16.DecodeG for font sheets. |
-| Bitmap | `pkg/formats/bmp/encode.go` Encode | Write both depths with one header and row layout. |
-| Tile strip | `pkg/render/terrain/tileset.go` GroupStripPath | Recognise tile addresses separately from dirt. |
-| Editor import | `pkg/game/modassetimport.go` importModFiles | Draft both changes together. |
+| Install address | `pkg/mod/files.go` InstallAddress | readInstallFiles groups drawings in InstallFile.Frames under the path admitted by dataKinds. |
+| File layer | `pkg/game/modfiles.go` serveInstallFiles | Check native bytes against the install. Pack folders with packSheetFolders before serving. |
+| Mod picture | `pkg/game/modpicture.go` decodeModPicture | Apply replacementSize to bitmaps and frames. Check palettes and sheets with sheetLayout and decodeInstallSheet. |
+| Bitmap | `pkg/formats/bmp` Encode | Write both depths. GroupStripPath identifies tile strips. |
+| Editor import | `pkg/game/modassetimport.go` importModFiles | Switch bitmap formats together. Reject a sheet import over a folder. |
+| Frame indexing | `pkg/formats/sprpack` index | Use spr256.BuildPalette and write both formats through pal.EncodeEntries. |
+| Edge name | `pkg/data/sprite.go` SheetNeighbours | Derive candidates from spritePath and overlayPath for export and play. |
+| Coverage | `pkg/formats/spr16` EncodeA | Write skips and literals. NRGBA exports the palette RGB at Resolve coverage. |
 
 ## Proof
 
 | test | rules |
 |---|---|
-| `TestInstallFilesTakeTheInstallLanguageOverCommon` | 1, 2 |
-| `TestInstallFilesRefuseWhatTheGameCannotUse` | 2, 9 |
-| `TestInstallFileDraftsGoOverTheFolder` | 1, 2 |
+| `TestInstallFilesTakeTheInstallLanguageOverCommon`, `TestInstallFilesRefuseWhatTheGameCannotUse` | 1, 2, 9, 13 |
+| `TestInstallFileDraftsGoOverTheFolder` | 1, 2, 17 |
 | `TestModPictureMustDecodeAsTheInstallsAtItsSize` | 3 |
-| `TestInstallPNGUsesMaskIndicesOrStripColours` | 2, 4, 5, 6 |
-| `TestTerrainPageModSavesPublishesAndPlays` | 6 |
-| `TestFilesPageImportsByTheRulesTheGameServesBy` | 1, 7, 9, 10 |
-| `TestInstallSheetsKeepFramesAndPalettes` | 8, 9, 10, 11, 12 |
-| `TestInstallFilesAndTheStateFreeMods` | 8 |
-| `TestCheckTakesAModsInstallFilesAndRefusesWhatTheGameCannotUse` | 2, 8, 9 |
+| `TestInstallPNGUsesMaskIndicesOrStripColours`, `TestTerrainPageModSavesPublishesAndPlays` | 2, 4, 5, 6 |
+| `TestFilesPageImportsByTheRulesTheGameServesBy` | 1, 7, 9, 10, 17 |
+| `TestInstallSheetsKeepFramesAndPalettes` | 8, 9, 10, 11, 12, 19 |
+| `TestInstallFilesAndTheStateFreeMods`, `TestCheckTakesAModsInstallFilesAndRefusesWhatTheGameCannotUse` | 2, 8, 9, 17 |
+| `TestInstallSheetFolders` | 13, 14, 15, 16, 17 |
+| `TestPackedModReadsAsItsFolder` | 17 |
+| `TestDecodeAMultiFrame` | 14 |
+| `TestSheetExportColoursAndCoverage` | 14, 15, 18 |
 
 Release tests at the release
 
@@ -64,4 +73,4 @@ Release tests at the release
 
 ## Open debt
 
-- Slice 3 covers frame folders.
+- Verify the sack and its edge in both games with the sheet example enabled, loose and packed.

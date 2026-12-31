@@ -4,13 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
-)
 
-// paletteEntrySize is the bytes one palette entry occupies: [B, G, R, 0].
-// maxPaletteEntries is how many entries fit the fixed 1024-byte block.
-const (
-	paletteEntrySize  = 4
-	maxPaletteEntries = paletteSize / paletteEntrySize
+	"againrom/pkg/formats/pal"
 )
 
 // Encode writes s as the .256 stream Decode reads: the optional leading
@@ -23,8 +18,8 @@ func Encode(s *Sprite) ([]byte, error) {
 	if s == nil {
 		return nil, fmt.Errorf("spr256: nil sprite")
 	}
-	if len(s.Palette) > maxPaletteEntries {
-		return nil, fmt.Errorf("spr256: palette has %d entries, want at most %d", len(s.Palette), maxPaletteEntries)
+	if len(s.Palette) > pal.EntryCount {
+		return nil, fmt.Errorf("spr256: palette has %d entries, want at most %d", len(s.Palette), pal.EntryCount)
 	}
 	if uint64(len(s.Frames)) > frameCountMask {
 		return nil, fmt.Errorf("spr256: %d frames do not fit the 31-bit frame count", len(s.Frames))
@@ -38,13 +33,7 @@ func Encode(s *Sprite) ([]byte, error) {
 	trailer := uint32(len(s.Frames))
 	var out []byte
 	if s.HasPalette {
-		palette := make([]byte, paletteSize)
-		for i, c := range s.Palette {
-			e := palette[i*paletteEntrySize:]
-			e[0], e[1], e[2] = c.B, c.G, c.R
-			// e[3] is the entry's reserved byte and stays zero.
-		}
-		out = append(out, palette...)
+		out = pal.EncodeEntries(s.Palette)
 		trailer |= hasPaletteBit
 	}
 	for i, f := range s.Frames {

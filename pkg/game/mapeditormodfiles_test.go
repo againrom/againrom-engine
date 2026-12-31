@@ -254,6 +254,21 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	if tree(t, dir)["files/common/"+sheet] != string(regCurSheet256()) {
 		t.Fatal("the native sheet did not keep its name and bytes")
 	}
+	const fx = "graphics/pic/b.16a"
+	const folder = "files/common/" + fx + "/"
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if s.workspace.Project == nil {
+		t.Fatal("missing mod project")
+	}
+	s.workspace.Project.Files[folder+"frame_000.png"] = assetPNG(t, 2, 1, color.RGBA{})
+	if f, _ := filesField(s, importKey("common", fx)); !strings.Contains(f.Meaning, folder) {
+		t.Fatalf("folder missing: %q", f.Meaning)
+	}
+	if err := importFile(s, "common", fx, replacement16Sheet(true, 2), t); err == nil || !strings.Contains(err.Error(), "one file per install path") {
+		t.Fatalf("native over folder: %v", err)
+	}
 }
 
 // A replacement goes to its language folder, the common folder's and each

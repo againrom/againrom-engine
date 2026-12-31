@@ -30,6 +30,8 @@ examples/samples/
 *.alm
 *.16a
 *.256
+!/docs/mods/examples/sheet/files/common/graphics/backpack/sprites.256/
+!/docs/mods/examples/sheet/files/common/graphics/backpack/spritesb.256/
 *.spr
 *.pal
 *.fnt

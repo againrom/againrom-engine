@@ -6,6 +6,8 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +15,7 @@ import (
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/formats/pal"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -410,5 +413,172 @@ func TestMarkNamingAStateFreeModLoadsWhileItIsActive(t *testing.T) {
 	}
 	if _, err := applyModMark(marked, mapload.ModContext{Set: mod.Set{Base: set.Base}}, rules.Rules{}); err == nil {
 		t.Fatal("a marked save with no mod active loaded")
+	}
+}
+
+func TestInstallSheetFolders(t *testing.T) {
+	const base, edge, fx = "graphics/a.256", "graphics/ab.256", "graphics/a.16a"
+	const prefix = "files/common/"
+	const first, second = "frame_000.png", "frame_001.png"
+	pic := func(alpha uint8) []byte {
+		img := image.NewNRGBA(image.Rect(0, 0, 257, 1))
+		img.SetNRGBA(1, 0, color.NRGBA{R: 173, G: 53, A: alpha})
+		return encodePNG(t, img)
+	}
+	full, half := pic(255), pic(128)
+	wide := image.NewNRGBA64(image.Rect(0, 0, 257, 1))
+	wide.SetNRGBA64(1, 0, color.NRGBA64{R: 1, A: 65535})
+	badRGB := encodePNG(t, wide)
+	blue := encodePNG(t, solidPicture(257, 1, color.RGBA{B: 172, A: 255}))
+	many := image.NewNRGBA(image.Rect(0, 0, 257, 1))
+	for i := range 256 {
+		many.SetNRGBA(i, 0, color.NRGBA{R: uint8(i), A: 255})
+	}
+	limit := encodePNG(t, many)
+	many.SetNRGBA(256, 0, color.NRGBA{G: 1, A: 255})
+	overflow := encodePNG(t, many)
+	native := func(count int, own bool) []byte {
+		sheet := &spr256.Sprite{HasPalette: own}
+		for range count {
+			sheet.Frames = append(sheet.Frames, spr256.Frame{Width: 257, Height: 1})
+		}
+		data, err := spr256.Encode(sheet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	body := native(2, true)
+	effect := replacement16Sheet(true, 257, 257)
+	for _, tc := range []struct {
+		name, address       string
+		installed, one, two []byte
+		other               string
+		want, detail        string
+	}{
+		{"indexed", base, body, full, full, "", "", ""},
+		{"coverage", fx, effect, half, full, "", "", ""},
+		{"clear", fx, effect, pic(0), pic(0), "", "", ""},
+		{"faint", fx, effect, pic(1), pic(255), "", "", ""},
+		{"missing", base, body, full, nil, "", "missing frame_001.png", "frame count is 1, expected 2"},
+		{"gap", fx, effect, nil, half, "", "missing frame_000.png", "frame count is 1, expected 2"},
+		{"extra", fx, effect, full, full, "extra", "extra frame_002.png", "frame count is 3, expected 2"},
+		{"name", base, body, full, full, "wrong", "wrong.png", "name each PNG"},
+		{"nested", base, body, full, full, "nested", "nested", "another folder"},
+		{"size", fx, effect, half, encodePNG(t, solidPicture(3, 1, color.RGBA{})), "", second, "3x1; the install's is 257x1"},
+		{"broken", base, body, full, []byte("bad"), "", second, "readable PNG"},
+		{"partial", base, body, full, half, "", second, "(1,0) has alpha 128"},
+		{"wide RGB", fx, effect, full, badRGB, "", second, "16-bit RGB (1,0,0)"},
+		{"indexed overflow", base, body, overflow, full, "", first, "258 colours, limit 256"},
+		{"coverage overflow", fx, effect, overflow, half, "", first, "258 colours, limit 256"},
+		{"257 colours", base, body, overflow, overflow, "", first, "257 colours, limit 256"},
+		{"font", "main/a.16", replacement16Sheet(false, 2), full, full, "", "font", "native .16"},
+		{"unit", "graphics/UNITS/x.256", body, full, full, "", "units", "indices"},
+		{"projectile", "graphics/projectiles/x.256", body, full, full, "", "projectiles", "separate colour table"},
+		{"borrowed", base, native(2, false), full, full, "", "no built-in palette", "external colour indices"},
+		{"pair", base, body, full, full, "paired", "", ""},
+		{"combined", base, body, limit, limit, "paired", first, "257 colours, limit 256"},
+		{"base alone", base, body, full, full, "single", edge, "also supply"},
+		{"edge alone", edge, body, full, full, "single", base, "also supply"},
+		{"unrelated", base, body, full, full, "different", "", ""},
+		{"dense size", "graphics/structures/a.256", body, full, full, "dense", first, "the install's is 514x2"},
+		{"mixed", base, body, full, full, "mixed", edge, "native file"},
+		{"native draft beside folder", fx, effect, full, full, "duplicate", fx, "one file per install path"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			write := func(name string, b []byte) {
+				if b != nil {
+					writeFileAll(t, filepath.Join(dir, filepath.FromSlash(prefix+name)), b)
+				}
+			}
+			write(tc.address+"/"+first, tc.one)
+			write(tc.address+"/"+second, tc.two)
+			b := modFilesOver(t, nil)
+			b.fs.Overlay(tc.address, func() ([]byte, error) { return tc.installed, nil })
+			density, other := 1, edge
+			if tc.address == edge {
+				other = base
+			}
+			switch tc.other {
+			case "extra":
+				write(tc.address+"/frame_002.png", full)
+			case "dense":
+				density = 2
+			case "wrong":
+				write(tc.address+"/wrong.png", full)
+			case "nested":
+				write(tc.address+"/nested/"+first, full)
+			case "different":
+				b.fs.Overlay(other, func() ([]byte, error) { return native(1, true), nil })
+			case "single", "paired", "mixed":
+				b.fs.Overlay(other, func() ([]byte, error) { return body, nil })
+				if tc.other == "paired" {
+					write(other+"/"+first, blue)
+					write(other+"/"+second, blue)
+				}
+				if tc.other == "mixed" {
+					write(other, body)
+				}
+			}
+			files, err := mod.ReadInstallFiles("paint", density, dir, "en")
+			if err == nil && tc.other == "duplicate" {
+				files, err = mod.OverlayInstallFiles("paint", 1, "en", files, projectView(nil, map[string][]byte{prefix + fx: effect}))
+			}
+			if err == nil {
+				err = b.serveInstallFiles(&Archives{Containers: b.fs, mods: b}, files)
+			}
+			if tc.want != "" {
+				var why *words.Refusal
+				if !errors.As(err, &why) || !strings.Contains(err.Error(), "paint") || !strings.Contains(err.Error(), prefix) || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), tc.detail) {
+					t.Fatalf("got %v, want %s and %s", err, tc.want, tc.detail)
+				}
+				if ru := why.Worded(words.For("ru")); !strings.Contains(ru, "paint") || !strings.Contains(ru, prefix) || strings.Contains(ru, tc.detail) || strings.Contains(ru, "%!") {
+					t.Fatalf("Russian refusal %s", ru)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(files) == 0 || mod.FilesChangeState(files) || len(files) != len(b.owners) || files[0].File != prefix+tc.address {
+				t.Fatalf("unexpected ownership for %s", tc.address)
+			}
+			raw := []byte(servedText(t, b, tc.address))
+			if tc.address == fx {
+				got, err := spr16.DecodeA(raw, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				px := got.Frames[0].Pixels
+				if px[0].Painted || px[1].Painted != (tc.name != "clear") {
+					t.Fatal("wrong coverage mask")
+				}
+				if tc.name == "faint" && (px[1].Level != 0 || got.Palette[px[1].Index].R != 173) {
+					t.Fatal("the faintest painted pixel lost its colour or level")
+				}
+				if tc.name == "coverage" && (px[1].Level != 7 || got.Palette[px[1].Index].R != 173 || got.Frames[1].Pixels[1].Level != 15) {
+					t.Fatal("coverage or colour changed")
+				}
+				return
+			}
+			got, err := spr256.Decode(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			px := got.Frames[0].Pixels
+			if px[0].Opaque || !px[1].Opaque || got.Palette[px[1].Index].R != 173 {
+				t.Fatal("indexed pixels changed")
+			}
+			if tc.other == "paired" {
+				border, err := spr256.Decode([]byte(servedText(t, b, edge)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(files) != 2 || !slices.Equal(got.Palette, border.Palette) || got.Palette[border.Frames[0].Pixels[0].Index].B != 172 {
+					t.Fatal("edge does not use base colours")
+				}
+			}
+		})
 	}
 }

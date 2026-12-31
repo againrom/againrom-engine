@@ -106,7 +106,11 @@ func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]s
 	held := map[string]string{}
 	for name, b := range d.Files {
 		if key := installFileKey(name); key != "" && b != nil {
-			held[key] = name
+			if folder := mod.FrameFolder(name); folder != "" {
+				held[installFileKey(folder)] = folder + "/"
+			} else {
+				held[key] = name
+			}
 		}
 	}
 	return held
@@ -156,6 +160,10 @@ func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 			rel = strings.TrimSuffix(rel, path.Ext(rel)) + ".png"
 		}
 	}
+	held := at.s.heldInstallFiles(at.project)
+	if folder := held[installFileKey(rel)]; strings.HasSuffix(folder, "/") {
+		return pageImport{}, mod.DuplicateInstallFile(x.mod.id, rel, folder)
+	}
 	check := func(data []byte) error {
 		_, err := mod.DraftInstallFile(x.mod.id, at.s.pictureDensity(), rel, data)
 		return err
@@ -164,7 +172,7 @@ func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 	if err != nil {
 		return pageImport{}, err
 	}
-	files := appendInstallDraft(nil, at.s.heldInstallFiles(at.project), rel, data)
+	files := appendInstallDraft(nil, held, rel, data)
 	return at.brings(files, false, func(*recordAt[string], []string) error { return nil }), nil
 }
 
@@ -231,6 +239,9 @@ func filesRows() *pageRows {
 			return heldRows(s, d)
 		}}, head: func(at *recordAt[string]) string { return at.x.word("editor.files.held") }, rows: []fieldRow[string]{
 			{key: filesDropKey, show: func(at *recordAt[string]) shown {
+				if strings.HasSuffix(at.id, "/") {
+					return at.line(ui.NoteInfo, at.id)
+				}
 				f := at.button()
 				f[0].Label = fmt.Sprintf(at.label(), at.id)
 				return f

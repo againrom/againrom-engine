@@ -147,3 +147,13 @@ func Picture(width, height int, px []color.RGBA) *image.RGBA {
 	}
 	return pic
 }
+
+// EncodeEntries writes a full table with zeroes after the supplied entries.
+func EncodeEntries(colors []Color) []byte {
+	b := make([]byte, TableSize)
+	for i, c := range colors[:min(len(colors), EntryCount)] {
+		e := b[i*EntrySize:]
+		e[0], e[1], e[2] = c.B, c.G, c.R
+	}
+	return b
+}

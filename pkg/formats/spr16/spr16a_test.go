@@ -117,6 +117,14 @@ func TestDecodeAMultiFrame(t *testing.T) {
 	}
 	assertFrameA(t, "frame 0", s.Frames[0], 3, 4, grid0)
 	assertFrameA(t, "frame 1", s.Frames[1], 552, 1, grid1)
+	b, err := EncodeA(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	round := decodeAOK(t, "encoded", b, true)
+	if !reflect.DeepEqual(s, round) {
+		t.Fatal("encoding changed frames or palette")
+	}
 
 	if len(s.Palette) != 256 {
 		t.Fatalf("palette has %d entries, want 256", len(s.Palette))

@@ -121,6 +121,7 @@ func errText(err error) string {
 func TestPackedModReadsAsItsFolder(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "packed-fix")
 	files := packFixture("packed-fix")
+	files["files/en/graphics/effect.16a/frame_000.png"] = "frame bytes"
 	for rel, body := range files {
 		writeTreeFile(t, dir, rel, body)
 	}

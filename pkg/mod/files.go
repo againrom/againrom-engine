@@ -2,14 +2,17 @@ package mod
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"againrom/pkg/formats/sprpack"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/locale"
 	"againrom/pkg/namefold"
@@ -114,6 +117,7 @@ type InstallFile struct {
 	Address string
 	Kind    FileKind
 	Bytes   []byte
+	Frames  map[int][]byte
 	// Density is the picture density of the mod's manifest, 1 or more.
 	Density int
 	// Read reads the file again through the mod's tree.
@@ -240,22 +244,49 @@ type DraftView interface {
 // file view drafts is replaced by its draft or taken out. density is the
 // draft manifest's, which the folder's files take too.
 func OverlayInstallFiles(id string, density int, lang string, files []InstallFile, view DraftView) ([]InstallFile, error) {
-	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted })
-	for i := range out {
+	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted && f.Frames == nil })
+	folders := make(map[string]map[int][]byte)
+	for i, f := range out {
 		out[i].Density = max(density, 1)
+		if f.Frames != nil {
+			out[i].Frames = maps.Clone(f.Frames)
+			folders[namefold.ModTree(f.File)] = out[i].Frames
+		}
 	}
 	for _, rel := range view.Drafted() {
 		if !strings.HasPrefix(namefold.ModTree(rel), FilesDir+"/") || keptPath(rel, false) {
 			continue
 		}
 		b, _ := view.Draft(rel)
-		if b == nil {
+		var frames map[int][]byte
+		if dir := FrameFolder(rel); dir != "" {
+			if err := checkFrameFolder(id, dir); err != nil {
+				return nil, err
+			}
+			key := namefold.ModTree(dir)
+			index, err := frameIndex(Source{Mod: id, File: rel}, int64(len(b)))
+			if err != nil {
+				return nil, err
+			}
+			if b == nil {
+				delete(folders[key], index)
+				continue
+			}
+			if known := folders[key]; known != nil {
+				known[index] = b
+				continue
+			}
+			frames = map[int][]byte{index: b}
+			folders[key] = frames
+			rel, b = dir, nil
+		} else if b == nil {
 			continue
 		}
 		f, err := DraftInstallFile(id, density, FilesDir+rel[len(FilesDir):], b)
 		if err != nil {
 			return nil, err
 		}
+		f.Frames = frames
 		if f.Lang != CommonFiles && f.Lang != lang {
 			continue
 		}
@@ -264,7 +295,7 @@ func OverlayInstallFiles(id string, density int, lang string, files []InstallFil
 		case at < 0:
 			out = append(out, f)
 		case out[at].Lang == f.Lang:
-			return nil, refuseSource(Source{Mod: f.Mod, File: f.File}, "file.addresstwice", "names the install path of %s; one language folder holds one file per install path", out[at].File)
+			return nil, DuplicateInstallFile(f.Mod, f.File, out[at].File)
 		case f.Lang != CommonFiles:
 			out[at] = f
 		}
@@ -309,23 +340,46 @@ func readInstallFiles(id string, density int, fsys fs.FS, langs []string, lang s
 			spelled[low] = parts[0]
 			return nil
 		}
-		if d.IsDir() {
+		folder := d.IsDir()
+		if folder && !sheetFolder(rel) {
 			return nil
+		}
+		if folder {
+			if err := checkFrameFolder(id, rel); err != nil {
+				return err
+			}
 		}
 		info, err := d.Info()
 		if err != nil {
 			return bad("file.os", "%v", err)
 		}
-		f, err := installFileAt(id, density, rel, info.Size(), func() ([]byte, error) { return fs.ReadFile(fsys, rel) })
+		size := info.Size()
+		if folder {
+			size = 0
+		}
+		f, err := installFileAt(id, density, rel, size, func() ([]byte, error) {
+			if folder {
+				return nil, nil
+			}
+			return fs.ReadFile(fsys, rel)
+		})
 		if err != nil {
 			return err
 		}
 		for _, other := range byLang[f.Lang] {
 			if FoldAddress(other.Address) == FoldAddress(f.Address) {
-				return bad("file.addresstwice", "names the install path of %s; one language folder holds one file per install path", other.File)
+				return DuplicateInstallFile(id, rel, other.File)
+			}
+		}
+		if folder {
+			if f.Frames, err = readSheetFolder(fsys, id, rel); err != nil {
+				return err
 			}
 		}
 		byLang[f.Lang] = append(byLang[f.Lang], f)
+		if folder {
+			return fs.SkipDir
+		}
 		return nil
 	})
 	if err != nil {
@@ -346,4 +400,78 @@ func readInstallFiles(id string, density int, fsys fs.FS, langs []string, lang s
 	}
 	sort.Slice(out, func(i, j int) bool { return FoldAddress(out[i].Address) < FoldAddress(out[j].Address) })
 	return out, nil
+}
+
+func DuplicateInstallFile(id, rel, other string) error {
+	return refuseSource(Source{Mod: id, File: rel}, "file.addresstwice", "names the install path of %s; one language folder holds one file per install path", other)
+}
+
+func sheetFolder(rel string) bool {
+	switch namefold.Host(path.Ext(rel)) {
+	case ".256", ".16a", ".16":
+		return true
+	}
+	return false
+}
+
+// FrameFolder groups the held drawings under their sheet on the Files page.
+func FrameFolder(rel string) string {
+	if dir := path.Dir(rel); sheetFolder(dir) && strings.HasPrefix(namefold.ModTree(rel), FilesDir+"/") {
+		return dir
+	}
+	return ""
+}
+
+func checkFrameFolder(id, rel string) error {
+	if namefold.Host(path.Ext(rel)) == ".16" {
+		return refuseSource(Source{Mod: id, File: rel}, "file.fontfolder", "a .16 font uses glyph values and separate widths. Keep the native .16 file")
+	}
+	return nil
+}
+
+func readSheetFolder(fsys fs.FS, id, dir string) (map[int][]byte, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, refuseSource(Source{Mod: id, File: dir}, "file.os", "%v", err)
+	}
+	frames := make(map[int][]byte, len(entries))
+	for _, d := range entries {
+		name := d.Name()
+		rel := dir + "/" + name
+		if strings.HasPrefix(name, ".") || Kept(rel, d.IsDir()) {
+			continue
+		}
+		src := Source{Mod: id, File: rel}
+		if d.IsDir() {
+			return nil, refuseSource(src, "file.subfolder", "a frame folder cannot contain another folder")
+		}
+		if d.Type()&fs.ModeSymlink != 0 || !hostfile.IsFileEntry(d) {
+			return nil, refuseSource(src, "file.notregular", "is not a regular file or folder")
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil, refuseSource(src, "file.os", "%v", err)
+		}
+		index, err := frameIndex(src, info.Size())
+		if err != nil {
+			return nil, err
+		}
+		frames[index], err = fs.ReadFile(fsys, rel)
+		if err != nil {
+			return nil, refuseSource(src, "file.os", "%v", err)
+		}
+	}
+	return frames, nil
+}
+
+func frameIndex(src Source, size int64) (int, error) {
+	name := path.Base(src.File)
+	index, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, "frame_"), ".png"))
+	if err != nil || index < 0 || name != sprpack.FrameName(index) {
+		return 0, refuseSource(src, "file.framename", "name each PNG frame_000.png, frame_001.png and so on")
+	}
+	if size > MaxInstallFileBytes {
+		return 0, refuseSource(src, "file.framelarge", "frame holds %d bytes, limit %d", size, MaxInstallFileBytes)
+	}
+	return index, nil
 }

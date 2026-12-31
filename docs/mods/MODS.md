@@ -50,7 +50,7 @@ mission number. Only the manifest is required.
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
 | mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml`, `dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file; in dialogs/, a tavern row's talk | texts per language key |
 | map variable numbers and names | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
-| install pictures | `files/{layer}/**/*.bmp`, `files/{layer}/**/*.png`, `files/{layer}/**/*.256`, `files/{layer}/**/*.16a`, `files/{layer}/**/*.16`, `files/{layer}/**/*.pal` | BMP, PNG, native sheet or palette | install path | common or en/ru |
+| install pictures | `files/{layer}/**/*.bmp`, `files/{layer}/**/*.png`, `files/{layer}/**/*.256`, `files/{layer}/**/*.16a`, `files/{layer}/**/*.16`, `files/{layer}/**/*.pal`, `files/{layer}/**/*.256/frame_*.png`, `files/{layer}/**/*.16a/frame_*.png` | BMP, PNG, native sheet or palette | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
 | install texts | `files/{layer}/**/*.txt` | UTF-8 TXT | install path | common or en/ru |
 | install registries | `files/{layer}/**/map.reg`, `files/{layer}/**/scenario.reg`, `files/{layer}/**/globalmap.reg`, `files/{layer}/**/npc.reg` | REG registry | install path | common or en/ru |
@@ -2334,7 +2334,7 @@ language folder. One Undo restores the previous file.
   the ambiguous pixel. Pixel errors give the coordinates and colour.
 
 For a sheet or palette, use the same path and extension on **Files** or under
-`files/common/`. PNG replaces only a BMP. The game reads native replacements
+`files/common/`. The game reads native replacements
 byte for byte. It skips extra bytes between the last frame and the trailer.
 Frame numbers start at zero. An empty installed sheet has no picture to replace.
 
@@ -2348,6 +2348,47 @@ from `graphics/units/humans/human.pal`.
 The game draws the edge sheet `xb.256` with the palette of its base sheet
 `x.256`. When changing that palette, replace both sheets together so the
 same indices refer to the same colours in both.
+
+**PNG frame folders**
+
+A folder named after a sheet replaces it as one picture. Copy [sheet](examples/sheet/)
+to `mods/sheet/` and enable it to see turquoise ground sacks in either game.
+Each of the two folders holds six 32 × 32 drawings, from `frame_000.png` to
+`frame_005.png`. The sack grows at values 10, 100, 1,000, 10,000 and 100,000.
+
+To edit a sheet, export it into an empty folder outside the install. For example,
+these commands use the paths inside `graphics.res`.
+
+```
+sprtool png graphics.res backpack/sprites.256 sprites.256
+sprtool png graphics.res backpack/spritesb.256 spritesb.256
+```
+
+Edit the drawings and put both folders under `files/common/graphics/backpack/`.
+For a coverage sheet use `sprtool png16a <archive> <path> <dir>` and put the
+folder at the corresponding `.16a` path. Keep each frame's size and the exact
+names `frame_000.png`, `frame_001.png` and so on. Include every frame once.
+Leave out other files and subfolders. If export skips an empty frame, use the
+native sheet. **Files** shows the folder. It imports single files only.
+Move the folder out before importing a native sheet at that path in the same
+language. Packing a mod includes the drawings. Pictures alone leave saves
+independent of the mod.
+
+- Use 8-bit RGB channels and up to 256 distinct painted colours. Clear pixels
+  use no colour. For `.256`, alpha must be 0 or 255.
+- For `.16a`, alpha 0 stays clear. Positive alpha rounds to the nearest
+  coverage from 1/16 through 16/16. One RGB colour can use all 16 levels.
+- When the installed `x.256` and `xb.256` have equal frame counts, supply
+  both as folders in the same mod. Together they have room for 256 colours.
+  The exporter reports when it uses the base palette for the edge sheet.
+- Keep `.16` fonts native for their glyph values and separate widths. Keep
+  `.256` sheets under `graphics/units/` and `graphics/projectiles/` native
+  for recolouring and external tables. Sheets without a built-in palette
+  also need their original indices.
+- In a mod with `picture-density` 2 or 4 a folder may bring a building sheet.
+  Each frame is then 2 or 4 times as wide and as high.
+
+**Native sheets**
 
 `sprtool png <archive> <path> <dir>` reads a `.256` entry in a resource archive
 and writes one PNG per frame. Without a built-in palette it shows indices in

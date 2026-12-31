@@ -1,6 +1,7 @@
 package modrt
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,6 +73,20 @@ func TestInstallFilesAndTheStateFreeMods(t *testing.T) {
 		}
 		if marked, want := res.Set.Marked(), map[string]int{"rom1-en": 4, "rom1-ru": 3}[c.base]; len(marked.Mods) != want {
 			t.Errorf("%s: marked %+v", c.base, marked.Mods)
+		}
+	}
+	example, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"sheet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"rom1-en", "rom2-ru"} {
+		result, err := Load(example, base, nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := result.Files.Files
+		if len(files) != 2 || len(files[0].Frames) != 6 || len(files[1].Frames) != 6 || len(result.Set.Marked().Mods) != 0 {
+			t.Fatalf("%s: expected two six-frame sheets and no save mark", base)
 		}
 	}
 	bad := makeMods(t, map[string]map[string]string{"bad": {"files/xx/main/a.txt": "x"}})

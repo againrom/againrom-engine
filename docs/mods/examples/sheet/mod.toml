@@ -1,0 +1,5 @@
+id = "sheet"
+title = "Star purses"
+version = "1.0"
+description = "Turquoise purses with a gold star grow as the loot inside becomes more valuable."
+api = 2

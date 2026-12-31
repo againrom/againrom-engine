@@ -6,43 +6,29 @@
 //	sprtool png16a <archive> <path> <dir>  decode one .16a entry, one PNG per frame
 //	sprtool png16 <archive> <path> <dir>   decode one .16 entry, one PNG per frame
 //
-// sprtool reads the entry through the 0001 .res archive reader, decodes it with
-// pkg/formats/spr256 or pkg/formats/spr16, and writes each frame as a PNG under
-// <dir>. png maps opaque .256 pixels through the palette to RGBA and
-// transparent pixels to alpha 0 (a palette-less sprite falls back to a
-// grayscale ramp on the index). The 16-bit commands each carry one viewing
-// convention of this tool — a presentation choice, never a format fact —
-// printed to stderr on every run: png16a declares the palette present (the
-// tool's own fixed declaration) and draws a painted pixel as its palette RGB at
-// alpha level*17, a transparent pixel as alpha 0; png16 draws a painted value
-// as opaque gray value*17, a transparent pixel as alpha 0. It is a
-// developer-run tool for verifying the decoders against a lawful install and is
-// never part of the test suite. Point <dir> at a git-ignored folder (the repo
-// ignores sprtool-out/): decoded frames are converted game assets and must
-// never be committed.
+// A matching base supplies the palette of its edge sheet.
+// Coverage sheets export straight RGB and alpha at (level+1)/16.
+// Keep exported game assets outside version control.
 package main
 
 import (
 	"fmt"
 	"image"
 	"image/color"
+	"io"
 	"os"
 	"path/filepath"
 
 	"againrom/internal/toolpic"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/res"
 	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
+	"againrom/pkg/formats/sprpack"
 )
 
-// The 16-bit commands' viewing conventions — presentation choices of this
-// tool, never format facts. Each is disclosed twice: in the usage text below
-// and as one line to stderr on every run. The palette declaration is png16a's
-// own fixed choice (presence is the consumer's declaration, so a viewer must
-// make one), and the *17 ramps stretch a 4-bit level or value over 0..255
-// (15*17 = 255).
 const (
-	view16A = "palette declared present (this tool's fixed declaration); painted pixel = the game's own resolution, palette RGB at coverage (level+1)/16 premultiplied, transparent = alpha 0"
+	view16A = "palette declared present, straight palette RGB at coverage (level+1)/16, transparent = alpha 0"
 	view16G = "painted value = opaque gray value*17, transparent = alpha 0"
 )
 
@@ -67,7 +53,7 @@ func run(args []string) error {
 		if len(args) != 4 {
 			return fmt.Errorf("usage: sprtool png <archive> <path> <dir>")
 		}
-		return doPNG(args[1], args[2], args[3])
+		return doPNG(args[1], args[2], args[3], os.Stderr)
 	case "png16a":
 		if len(args) != 4 {
 			return fmt.Errorf("usage: sprtool png16a <archive> <path> <dir>")
@@ -83,16 +69,16 @@ func run(args []string) error {
 	}
 }
 
-func doPNG(archivePath, entryPath, dir string) error {
+func doPNG(archivePath, entryPath, dir string, stderr io.Writer) error {
 	a, err := res.Open(archivePath)
 	if err != nil {
 		return err
 	}
-	data, err := a.ReadFile(entryPath)
+	raw, err := a.ReadFile(entryPath)
 	if err != nil {
 		return err
 	}
-	sprite, err := spr256.Decode(data)
+	sprite, err := spr256.Decode(raw)
 	if err != nil {
 		return err
 	}
@@ -101,20 +87,28 @@ func doPNG(archivePath, entryPath, dir string) error {
 	}
 
 	table := viewTable(sprite)
+	if base, _ := data.SheetNeighbours(entryPath); base != "" {
+		if body, err := a.ReadFile(base); err == nil {
+			if main, err := spr256.Decode(body); err == nil && main.HasPalette && len(main.Frames) == len(sprite.Frames) {
+				table = viewTable(main)
+				fmt.Fprintf(stderr, "sprtool: %s uses the palette of %s\n", entryPath, base)
+			}
+		}
+	}
 	written := 0
 	for i, f := range sprite.Frames {
 		if f.Width == 0 || f.Height == 0 {
-			fmt.Fprintf(os.Stderr, "sprtool: frame %d is empty (%dx%d); skipped\n", i, f.Width, f.Height)
+			fmt.Fprintf(stderr, "sprtool: frame %d is empty (%dx%d); skipped\n", i, f.Width, f.Height)
 			continue
 		}
 		img := f.RGBA(table)
-		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
+		name := filepath.Join(dir, sprpack.FrameName(i))
 		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}
 		written++
 	}
-	fmt.Fprintf(os.Stderr, "sprtool: wrote %d of %d frames to %s\n", written, len(sprite.Frames), dir)
+	fmt.Fprintf(stderr, "sprtool: wrote %d of %d frames to %s\n", written, len(sprite.Frames), dir)
 	return nil
 }
 
@@ -140,8 +134,8 @@ func doPNG16A(archivePath, entryPath, dir string) error {
 			fmt.Fprintf(os.Stderr, "sprtool: frame %d is empty (%dx%d); skipped\n", i, f.Width, f.Height)
 			continue
 		}
-		img := f.RGBA(sprite.Palette)
-		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
+		img := f.NRGBA(sprite.Palette)
+		name := filepath.Join(dir, sprpack.FrameName(i))
 		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}
@@ -183,7 +177,7 @@ func doPNG16(archivePath, entryPath, dir string) error {
 				img.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 0xFF})
 			}
 		}
-		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
+		name := filepath.Join(dir, sprpack.FrameName(i))
 		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}

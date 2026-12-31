@@ -123,6 +123,28 @@ func TestInstallFileDraftsGoOverTheFolder(t *testing.T) {
 	if want := "common:graphics/interface/a.bmp common:graphics/terrain/c.bmp ru:main/text/sites.txt"; addresses(got) != want || string(got[0].Bytes) != "BMnew" {
 		t.Fatalf("%s, want %s", addresses(got), want)
 	}
+	const folder = "files/common/graphics/icon.256"
+	const frame = folder + "/frame_000.png"
+	held, err := ReadInstallFiles("m", 1, writeFiles(t, map[string]string{frame: "before"}), "ru")
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit, err := OverlayInstallFiles("m", 1, "ru", held, foldedDrafts{frame: []byte("after")})
+	if err != nil || len(edit) != 1 || edit[0].File != folder || string(edit[0].Frames[0]) != "after" || string(held[0].Frames[0]) != "before" {
+		t.Fatalf("frame draft: %+v %v", edit, err)
+	}
+	if _, err := OverlayInstallFiles("m", 1, "ru", held, foldedDrafts{folder: []byte("native")}); err == nil || !strings.Contains(err.Error(), "one file per install path") {
+		t.Fatalf("sheet draft: %v", err)
+	}
+	const local = "files/ru/graphics/icon.256"
+	masked, err := ReadInstallFiles("m", 1, writeFiles(t, map[string]string{frame: "common", local: "native"}), "ru")
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := OverlayInstallFiles("m", 1, "ru", masked, foldedDrafts{local: nil, frame: []byte("common")})
+	if err != nil || len(restored) != 1 || restored[0].File != folder || string(restored[0].Frames[0]) != "common" {
+		t.Fatalf("common folder after removal: %+v %v", restored, err)
+	}
 	for rel, want := range map[string]string{
 		"files/common/graphics/terrain/c.jpg":   "no install file of this kind",
 		"files/common/graphics/interface/a.png": "one language folder holds one file per install path",
@@ -169,6 +191,14 @@ func TestInstallFilesRefuseWhatTheGameCannotUse(t *testing.T) {
 	}
 	if _, err := ReadInstallFiles("m", 1, big, "en"); err == nil || !strings.Contains(err.Error(), "is larger than") {
 		t.Errorf("a large file: %v", err)
+	}
+	for _, ext := range []string{".256", ".16a"} {
+		dir := "files/common/graphics/a" + ext
+		fsys := fstest.MapFS{dir + "/frame_000.png": {Data: []byte("PNG")}, "files/common/graphics/A" + ext: {Data: []byte("native")}}
+		_, err = readInstallFiles("paint", 1, fsys, InstallLanguages(), "en")
+		if err == nil || !strings.Contains(err.Error(), dir) || !strings.Contains(err.Error(), "one file per install path") {
+			t.Fatalf("native beside folder: %v", err)
+		}
 	}
 }
 
@@ -250,4 +280,5 @@ func TestInstallFilesRefuseTwoSpellingsOfALanguageFolder(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `is the language folder "en"`) || !strings.Contains(err.Error(), "files/EN") || !strings.Contains(err.Error(), "files/en") {
 		t.Fatalf("two spellings: %v", err)
 	}
+
 }
