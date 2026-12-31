@@ -91,13 +91,13 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 		_, changed, _ := saveCurrentEffect(t, f)
 		load(legacy(changed), version, []ui.ModMismatchRow{{Kind: ui.ModMismatchUnnamedSettings}}, 0, 1, 6, 2)
 	})
-	for _, name := range []string{"text", "second game", "version", "value", "order", "moved", "pack", "hand", "layer", "foe", "corpse", "sack", "position", "cap", "setting", "creature", "trigger", "size"} {
+	for _, name := range []string{"text", "second game", "second game's hands", "version", "value", "order", "moved", "pack", "hand", "layer", "foe", "corpse", "sack", "position", "cap", "setting", "creature", "trigger", "size"} {
 		t.Run(name, func(t *testing.T) {
 			front := func() *FrontEnd { return globalsMillFront(t, globalsMillFolder) }
 			f := front()
 			var page *ui.App
 			switch name {
-			case "second game":
+			case "second game", "second game's hands":
 				dir := secondGlobalsDir(t, secondGlobalsFiles(t, nil, nil))
 				second, app, screen := secondGlobalsFront(t, dir)
 				secondGlobalsEnter(t, second, app, screen)
@@ -240,6 +240,13 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 				} else {
 					want = []ui.ModMismatchRow{{Kind: kind, Who: who, Mod: id, What: item.Key}}
 				}
+			case "second game's hands":
+				for i, it := range []sim.ItemInstance{secondBagWornWeapon, secondBagWornArmour} {
+					row := uint8(data.ItemCode(it.Code).D())
+					m := mapload.ModItem{Mod: id, Key: []string{"blade", "mail"}[i], Code: it.Code, Row: row, StandInCode: it.Code, StandInRow: row}
+					f.Table.Mods.Items = append(f.Table.Mods.Items, m)
+					want = append(want, ui.ModMismatchRow{Kind: ui.ModMismatchItemWorn, Mod: id, What: m.Key})
+				}
 			case "cap":
 				what := "blade"
 				if member.Mage {
@@ -249,7 +256,7 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 			case "setting":
 				want = []ui.ModMismatchRow{{Kind: ui.ModMismatchReset, Mod: id, Setting: "skill_cap"}}
 			case "creature":
-				refuse = "dragon"
+				want = []ui.ModMismatchRow{{Kind: ui.ModMismatchCreature, Mod: id, What: "dragon"}}
 			case "size":
 				refuse = "size"
 			case "trigger":
@@ -312,9 +319,9 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 					raiseActor(t, &doc, int(a.Bindings[i].Object)-1, 120)
 				case "creature":
 					m.Mission.Units = map[int]mapload.ModClassName{}
-					visitClasses(&doc, func(building bool, num, row int) {
-						if !building {
-							m.Mission.Units[num] = mapload.ModClassName{Mod: id, Key: "dragon", Row: row}
+					visitClasses(&doc, func(s classSite) {
+						if doc.Objects[s.object].Class == "Unit" {
+							m.Mission.Units[s.id] = mapload.ModClassName{Mod: id, Key: "dragon", Row: s.row}
 						}
 					})
 				case "size":
@@ -358,14 +365,19 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 				g.Table.Rules, g.Table.Mods.Set = r, changed
 				open, town, err := g.RestoreOriginal(raw)
 				if refuse != "" {
-					if err == nil || !strings.Contains(err.Error(), refuse) || name == "creature" && !strings.Contains(err.Error(), id) {
+					if err == nil || !strings.Contains(err.Error(), refuse) {
 						t.Fatalf("expected %s: %v", refuse, err)
 					}
 					return
 				}
 				var got []ui.ModMismatchRow
 				if err != nil {
-					got = modLoadRows(t, err)
+					got = slices.Clone(modLoadRows(t, err))
+				}
+				if name == "second game's hands" {
+					for i := range got {
+						got[i].Who = "" // the hero, by the name his record gives
+					}
 				}
 				if town || !slices.Equal(got, want) {
 					t.Fatalf("pass %d: got %+v want %+v", pass, got, want)
@@ -387,12 +399,16 @@ func TestMissionLoadsUnderEditedMods(t *testing.T) {
 					t.Fatalf("pack %v", pack)
 				}
 				switch name {
+				case "creature":
+					if len(loaded.Entities()) != len(g.live.mission.ids) || len(loaded.DeadBodies()) != 0 {
+						t.Fatal("the creature is on the map, or fell")
+					}
 				case "layer", "position":
 					if len(loaded.Positions(hero)) != 0 {
 						t.Fatal("still worn")
 					}
-				case "hand":
-					if !worn[0].Empty() {
+				case "hand", "second game's hands":
+					if !worn[0].Empty() || !worn[2].Empty() {
 						t.Fatal("hand")
 					}
 				case "corpse":

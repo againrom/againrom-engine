@@ -45,7 +45,7 @@ type savedField struct {
 	Mission bool     `json:"mission,omitempty"`
 }
 
-func classNames(numbers map[int]keyStatement, creatures map[int]mapload.ModCreature) map[int]mapload.ModClassName {
+func classNames(numbers map[int]keyStatement, creatures map[int]mapload.ModCreature, words map[string]string) map[int]mapload.ModClassName {
 	if len(numbers) == 0 {
 		return nil
 	}
@@ -55,7 +55,31 @@ func classNames(numbers map[int]keyStatement, creatures map[int]mapload.ModCreat
 	}
 	out := map[int]mapload.ModClassName{}
 	for id, p := range numbers {
-		out[id] = mapload.ModClassName{Mod: p.mod, Key: p.key, Row: rows[p.key]}
+		out[id] = mapload.ModClassName{Mod: p.mod, Key: p.key, Row: rows[p.key], Name: words[p.key]}
+	}
+	return out
+}
+
+// classWords are the names of the classes rows state, by key: the text the row's
+// mod has in lang under the name, else the name as written.
+func classWords[R any](rows []R, lang string, of func(R) (head mod.RowHead, key, name string)) map[string]string {
+	out, texts := map[string]string{}, map[string]func(string) (string, bool){}
+	for _, r := range rows {
+		head, key, name := of(r)
+		if name == "" {
+			continue
+		}
+		text, read := texts[head.Dir]
+		if !read && head.Dir != "" {
+			text, _ = mod.TextLookup(head.Dir, lang)
+			texts[head.Dir] = text
+		}
+		if text != nil {
+			if word, held := text(name); held {
+				name = word
+			}
+		}
+		out[key] = strings.TrimSpace(name)
 	}
 	return out
 }
@@ -110,74 +134,123 @@ func (n *missionNames) used(doc *sav.DocumentData) *missionNames {
 	out := *n
 	out.Units, out.Buildings = map[int]mapload.ModClassName{}, map[int]mapload.ModClassName{}
 	a, _ := readCurrentActions(doc)
-	visitMissionClasses(doc, a, func(building bool, id, row int) {
+	visitMissionClasses(doc, a, nil, func(s classSite) {
 		from, to := n.Units, out.Units
-		if building {
+		if s.building {
 			from, to = n.Buildings, out.Buildings
 		}
-		if name, ok := from[id]; ok {
-			to[id] = name
+		if name, ok := from[s.id]; ok {
+			to[s.id] = name
 		}
 	})
 	return &out
 }
 
-// visitMissionClasses includes classes held outside the map.
-func visitMissionClasses(doc *sav.DocumentData, a *currentActionData, visit func(bool, int, int)) {
-	visitClasses(doc, visit)
+// visitMissionClasses includes classes held outside the map: in the actions
+// leaf a, or in the rows of a file without an engine document.
+func visitMissionClasses(doc *sav.DocumentData, a *currentActionData, rows *currentMissionRows, visit func(classSite)) {
+	if doc != nil {
+		visitClasses(doc, visit)
+	}
+	unit := func(id *int32) {
+		if id != nil && *id > 0 {
+			visit(classSite{id: int(*id), object: -1, set: func(n, _ int) { *id = int32(n) }})
+		}
+	}
+	person := func(p *currentPartyMember) {
+		if p.Template != nil {
+			visitClasses(&sav.DocumentData{Objects: p.Template.Records.Objects}, func(s classSite) {
+				s.object = -1
+				visit(s)
+			})
+		}
+		if m := p.Member; m != nil && m.UnitMember() && m.Class > 0 {
+			visit(classSite{id: int(m.Class), row: int(m.DefinitionRow), object: -1, set: func(n, row int) {
+				m.Class, m.DefinitionRow = int32(n), uint16(row)
+			}})
+		}
+	}
+	runtime := func(t *sim.ActorRuntimeType) {
+		if t == nil {
+			return
+		}
+		visit(classSite{id: int(t.Wire), object: -1, set: func(n, _ int) { t.Wire = uint16(n) }})
+		visit(classSite{id: int(t.Value), object: -1, set: func(n, _ int) { t.Value = int32(n) }, revert: func() { t.Value = int32(t.Wire) }})
+	}
+	order := func(v *sim.ActorContinuation) {
+		if c := v.Current; c != nil {
+			unit(c.Class)
+		}
+	}
+	if rows != nil {
+		for i := range rows.Kinds {
+			unit(rows.Kinds[i].Kind.Class)
+			runtime(rows.Kinds[i].Kind.Values.RuntimeType)
+		}
+		for _, list := range [][]currentMissionPerson{rows.Party, rows.Roster} {
+			for i := range list {
+				person(&list[i].Member)
+			}
+		}
+	}
+	for v := range savedOrders(a, rows) {
+		order(v)
+	}
 	if a == nil {
 		return
 	}
-	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
-		for _, p := range rows {
-			if p.Template != nil {
-				visitClasses(&sav.DocumentData{Objects: p.Template.Records.Objects}, visit)
-			}
-		}
-	}
-	unit := func(id int32) {
-		if id > 0 {
-			visit(false, int(id), 0)
+	for _, list := range [][]currentPartyMember{a.Party, a.Roster} {
+		for i := range list {
+			person(&list[i])
 		}
 	}
 	if a.Policy != nil && a.Policy.Ghost != nil {
-		unit(a.Policy.Ghost.TypeID)
-		unit(a.Policy.Ghost.Class)
+		unit(&a.Policy.Ghost.TypeID)
+		unit(&a.Policy.Ghost.Class)
 	}
 	for _, v := range a.Values {
-		if v.RuntimeType != nil {
-			unit(int32(v.RuntimeType.Wire))
-			unit(v.RuntimeType.Value)
-		}
+		runtime(v.RuntimeType)
 	}
-	for _, e := range a.DepartedBodies {
-		unit(e.TypeID)
-		unit(e.Class)
-	}
-	for _, list := range [][]sim.ActorContinuation{a.Actions.Actors, a.Held} {
-		for _, v := range list {
-			if c := v.Current; c != nil && c.Class != nil {
-				unit(*c.Class)
-			}
-		}
+	for i := range a.DepartedBodies {
+		unit(&a.DepartedBodies[i].TypeID)
+		unit(&a.DepartedBodies[i].Class)
 	}
 }
 
-func visitClasses(doc *sav.DocumentData, visit func(bool, int, int)) {
+func visitClasses(doc *sav.DocumentData, visit func(classSite)) {
 	for i := range doc.Objects {
 		o := &doc.Objects[i]
+		s := classSite{object: i}
+		put := func(name string, n int) { _ = savedStructureSetValue(o, name, uint32(n)) }
 		switch o.Class {
 		case "Unit", "Human", "Humanoid":
 			id, _ := savedStructureValue(o, "T0E")
-			row, _ := savedStructureValue(o, "T0C")
-			if o.Class != "Unit" {
-				row = 0
+			s.id = int(id)
+			if o.Class == "Unit" {
+				row, _ := savedStructureValue(o, "T0C")
+				s.row = int(row)
 			}
-			visit(false, int(id), int(row))
+			s.set = func(id, row int) {
+				put("T0E", id)
+				if o.Class == "Unit" {
+					put("T0C", row)
+				}
+			}
 		case "Building", "Shop", "Tavern", "Inn", "Pointer", "Outpost":
 			id, _ := savedStructureValue(o, "B40")
-			visit(true, int(id), 0)
+			s.building, s.id = true, int(id)
+			s.set = func(n, _ int) {
+				for _, name := range []string{"T0C", "T0E"} {
+					if v, err := savedStructureValue(o, name); err == nil && v == id {
+						put(name, n)
+					}
+				}
+				put("B40", n)
+			}
+		default:
+			continue
 		}
+		visit(s)
 	}
 }
 
@@ -186,53 +259,17 @@ func missionWords(selector int) words.Book {
 	return words.For(l.Code)
 }
 
-func (src *originalSource) checkMissionMods(in originalInstall) error {
-	l := &src.mods
-	state := src.populationDocument()
-	if state == nil {
+// readyGoneSpells takes the spells no mod brings now out of what the save
+// states, before a World is built from it.
+func (src *originalSource) readyGoneSpells(in originalInstall) error {
+	doc := src.populationDocument().whole()
+	if doc == nil || !src.mods.changed {
 		return nil
 	}
-	doc := state.Document
-	if !l.changed || doc == nil {
-		return nil
+	if spells := (townSpells{game: mapload.SpellGameOf(in.table), gone: goneSpells(in.table)}); spells.gone != 0 {
+		return src.takeSavedSpells(doc, spells)
 	}
-	m := tableModContext(in.table)
-	var problem error
-	visitMissionClasses(doc, src.campaign.actions, func(building bool, id, row int) {
-		if problem != nil {
-			return
-		}
-		now := m.UnitNames
-		if building {
-			now = m.BuildingNames
-		}
-		active, added := now[id]
-		if n := l.names; n != nil {
-			old := n.Units
-			if building {
-				old = n.Buildings
-			}
-			if name, ok := old[id]; ok && (name != active || !building && row != 0 && row != name.Row) {
-				problem = fmt.Errorf(missionWords(in.selector).Text("load.mods.moved_class"), name.Mod, name.Key)
-			}
-		} else if added {
-			l.loss.numbered()
-		} else if in.missingClass(building, id, row) {
-			problem = fmt.Errorf(missionWords(in.selector).Text("load.mods.no_class"), id)
-		}
-	})
-	if problem != nil {
-		return problem
-	}
-	spells := townSpells{game: mapload.SpellGameOf(in.table), gone: goneSpells(in.table)}
-	if spells.gone != 0 {
-		if n, err := src.takeSavedSpells(doc, spells); err != nil {
-			return err
-		} else if n != 0 {
-			return fmt.Errorf(missionWords(in.selector).Text("load.mods.no_spell"), spells.row(n, 0).What)
-		}
-	}
-	return l.loss.takeWaitingLoss(src, in.table, spells)
+	return nil
 }
 
 func (in originalInstall) missingClass(building bool, id, row int) bool {
@@ -556,6 +593,27 @@ func (r *recordCodes) quiet(word uint16) (uint16, bool) {
 	return code.Word(), ok
 }
 
+// held is the code now of a thing an action has in hand, without a row.
+func (r *recordCodes) held(it sim.ItemInstance) (data.ItemCode, bool) {
+	n := len(r.rows)
+	code, ok := r.next(mapload.CodeOf(it), "", ui.ModMismatchTrigger)
+	r.rows = r.rows[:n]
+	return code, ok
+}
+
+// reserve notes a thing an action has in hand and no mod holds: the World takes
+// it with the action (takeLeftThings).
+func (r *recordCodes) reserve(l *modMarkLoad, id sim.SavedObjectID, it *sim.ItemInstance) {
+	if slices.ContainsFunc(l.loss.reserved, func(v reservedThing) bool { return v.id == id }) {
+		it.Own = 0
+		return
+	}
+	name, _ := r.named(mapload.CodeOf(*it))
+	l.loss.reserved = append(l.loss.reserved, reservedThing{id: id, item: it.Clone(),
+		modMarkItem: modMarkItem{Mod: name.Mod, Key: name.Key, Code: it.Code, Own: it.Own, Row: uint8(data.ItemCode(it.Code).D())}})
+	it.Own = 0
+}
+
 func (r *recordCodes) mission(doc *sav.DocumentData, a *currentActionData, mark modMark, ctx mapload.ModContext, skills sim.Rules, l *modMarkLoad) error {
 	if a == nil || doc.Head.Mission == 0 {
 		return nil
@@ -636,10 +694,10 @@ func (r *recordCodes) mission(doc *sav.DocumentData, a *currentActionData, mark 
 				if next, ok := mark.Positions[k].now(ctx.Items); ok {
 					recodeItem(v, next.ItemCode())
 				}
-			} else if next, ok := r.next(mapload.CodeOf(*v), "", ui.ModMismatchTrigger); ok {
+			} else if next, ok := r.held(*v); ok {
 				recodeItem(v, next)
 			} else {
-				return missionLoadError{word: "load.mods.reserved", name: r.rows[len(r.rows)-1].What}
+				r.reserve(l, row.ID, v)
 			}
 		}
 		if m, ok := old[row.Object]; ok && !row.Retired {
@@ -664,10 +722,10 @@ func (r *recordCodes) mission(doc *sav.DocumentData, a *currentActionData, mark 
 	}
 	for i := range a.Actions.Scrolls {
 		it := &a.Actions.Scrolls[i].Item
-		if next, ok := r.next(mapload.CodeOf(*it), "", ui.ModMismatchTrigger); ok {
+		if next, ok := r.held(*it); ok {
 			recodeItem(it, next)
 		} else {
-			return missionLoadError{word: "load.mods.reserved", name: r.rows[len(r.rows)-1].What}
+			r.reserve(l, it.ObjectID, it)
 		}
 	}
 	if q := a.Pending; q != nil {
@@ -728,8 +786,10 @@ func (e missionLoadError) localized(selector int) error {
 // missionLoss tracks removals until the world can name their holders.
 type missionLoss struct {
 	modTownLoss
-	places  map[archiveIndex][]sim.LoadedPlace
-	gone    []modMarkItem
+	places map[archiveIndex][]sim.LoadedPlace
+	gone   []modMarkItem
+	// bare are the things that stand without their own material, by object.
+	bare    []keptThing
 	holders []holderLoss
 	// things are the stacks of gone by their document objects, live the
 	// settings and memory of mods that are off, as the mission held them.
@@ -742,6 +802,22 @@ type missionLoss struct {
 	// books are the spells of the books and scrolls among gone, by object.
 	books  map[int]uint16
 	spells townSpells
+	// ending are the spells in flight, at work or under way that no mod brings.
+	ending uint32
+	// reserved are the gone things of actions, objects the ids of the others.
+	reserved []reservedThing
+	objects  map[archiveIndex]sim.SavedObjectID
+	// left are the names of the units taken off the map, numbers the ones the
+	// returning units take, goal a check of the script that names a gone unit.
+	left    map[sim.EntityID]string
+	numbers map[int]sim.EntityID
+	goal    bool
+}
+
+type reservedThing struct {
+	id sim.SavedObjectID
+	modMarkItem
+	item sim.ItemInstance
 }
 
 type savedLive struct {
@@ -791,14 +867,17 @@ func (l *missionLoss) remember(ref archiveIndex, p sim.LoadedPlace) {
 
 func (l originalLoad) currentActions() error {
 	loss := &l.src.mods.loss
-	if len(l.src.mods.gone) > 0 {
+	if len(l.src.mods.gone)+len(loss.bare) > 0 {
 		loss.gone = l.src.mods.gone
 		loss.places = map[archiveIndex][]sim.LoadedPlace{}
 		for _, v := range loss.gone {
 			loss.places[archiveIndex(v.Object+1)] = nil
 		}
+		for _, v := range loss.bare {
+			loss.places[archiveIndex(v.Object+1)] = nil
+		}
 	}
-	if len(loss.gone)+len(loss.live) != 0 || !l.src.mods.kept.empty() {
+	if len(loss.gone)+len(loss.bare)+len(loss.live)+len(l.src.mods.classes) != 0 || !l.src.mods.kept.empty() {
 		l.ms.modLoss = loss
 	}
 	if err := restoreOriginalActions(l.ms, l.in.table); err != nil {
@@ -815,6 +894,12 @@ func (l *missionLoss) locations(w *sim.World, objects map[sim.SavedObjectID]arch
 	g := w.SavedObjects()
 	if g == nil {
 		return
+	}
+	l.objects = map[archiveIndex]sim.SavedObjectID{}
+	for id, ref := range objects {
+		if _, ok := l.places[ref]; ok {
+			l.objects[ref] = id
+		}
 	}
 	sacks := map[sim.SavedObjectID]sim.Sack{}
 	for _, s := range w.Sacks() {
@@ -843,8 +928,21 @@ func (l *missionLoss) locations(w *sim.World, objects map[sim.SavedObjectID]arch
 	}
 }
 
-func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.EntityID]sim.EntityID) error {
+func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.EntityID]sim.EntityID) {
 	l.ids = ids
+	for _, v := range l.bare {
+		if places := l.places[archiveIndex(v.Object+1)]; len(places) != 0 {
+			p := places[0]
+			v.Object, v.Slot = 0, int(p.Owner.Slot)
+			held := holderLoss{id: p.Owner.Entity, place: cmp.Or(v.Slot, packPlace+int(p.Index)), row: v.materialRow(ui.ModFateKept), thing: &v}
+			if p.Owner.Kind == sim.SavedOwnerSack {
+				v.Ground = &[2]int32{p.X, p.Y}
+				v.Slot, held.ground = 0, v.Ground
+			}
+			l.holders = append(l.holders, held)
+		}
+	}
+	l.bare = nil
 	type removal struct {
 		p sim.LoadedPlace
 		m modMarkItem
@@ -857,7 +955,9 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 				// No holder has it: it stays an object of the save.
 				continue
 			}
-			return missionLoadError{word: "load.mods.unbound", name: m.Mod + "." + m.Key}
+			w.DropLoadedObject(l.objects[archiveIndex(m.Object+1)])
+			l.unheld(m)
+			continue
 		}
 		for _, p := range places {
 			list = append(list, removal{p, m})
@@ -873,7 +973,8 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 			held.place = int(p.Owner.Slot)
 		}
 		if !w.RemoveLoadedItem(p) {
-			return missionLoadError{word: "load.mods.detach", name: strings.Trim(m.Mod+"."+m.label(), ".")}
+			l.unheld(m)
+			continue
 		}
 		row := ui.ModMismatchRow{Kind: ui.ModMismatchItemPack, Mod: m.Mod, What: m.label()}
 		var thing *keptThing
@@ -900,7 +1001,7 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 			row.Kind = ui.ModMismatchGround
 		case p.Owner.Slot != 0:
 			row.Kind = ui.ModMismatchItemWorn
-		case !p.Body:
+		case !p.Body && a != nil:
 			for i, h := range a.HandSets {
 				if id, ok := ids[h.Actor]; ok && id == p.Owner.Entity && h.Pack > int32(p.Index) {
 					a.HandSets[i].Pack--
@@ -911,10 +1012,20 @@ func (l *missionLoss) remove(w *sim.World, a *currentActionData, ids map[sim.Ent
 		l.holders = append(l.holders, held)
 	}
 	l.gone = nil
-	return nil
 }
 
-func (l originalLoad) packLayers(id sim.EntityID, body bool, off []modMarkPosition, items []mapload.ModItem) error {
+// bareLayers notes the worn things of marks that stand without their own
+// material on unit id.
+func (l originalLoad) bareLayers(id sim.EntityID, marks []modMarkPosition) {
+	loss := &l.src.mods.loss
+	for _, p := range marks {
+		if v, ok := p.bare(loss.mods); ok {
+			loss.holders = append(loss.holders, holderLoss{id: id, place: p.Position.Slot, row: v.materialRow(ui.ModFateKept), thing: &v})
+		}
+	}
+}
+
+func (l originalLoad) packLayers(id sim.EntityID, body bool, off []modMarkPosition, items []mapload.ModItem) {
 	for _, v := range off {
 		pos := v.Position
 		next, keep := v.now(items)
@@ -928,10 +1039,9 @@ func (l originalLoad) packLayers(id sim.EntityID, body bool, off []modMarkPositi
 			recodeItem(&pos.Item, next.ItemCode())
 		}
 		if !l.ms.World.RemoveLoadedPosition(id, body, pos, keep) {
-			return fmt.Errorf(missionWords(l.in.selector).Text("load.mods.detach"), v.Mod+"."+v.Key)
+			l.src.mods.loss.unheld(v.modMarkItem)
 		}
 	}
-	return nil
 }
 
 func (mw *mapWorld) holderName(id sim.EntityID, selector int) string {
@@ -976,9 +1086,11 @@ func (src *originalSource) missionRows(mw *mapWorld, selector int) []ui.ModMisma
 	for _, v := range l.holders {
 		row := v.row
 		switch {
-		case row.Kind == ui.ModMismatchGround:
+		case row.Kind == ui.ModMismatchGround || row.Kind == ui.ModMismatchMaterial:
 		case v.ground != nil:
 			row.Who = missionWords(selector).Text("load.mods.on_ground")
+		case l.left[v.id] != "":
+			row.Who = l.left[v.id]
 		default:
 			row.Who = mw.holderName(v.id, selector)
 		}
@@ -986,16 +1098,8 @@ func (src *originalSource) missionRows(mw *mapWorld, selector int) []ui.ModMisma
 	}
 	if len(src.mods.lowered) > 0 {
 		party := map[int]*mapload.PartyMember{}
-		if a := src.campaign.actions; a != nil {
-			for _, b := range a.Bindings {
-				if !b.Structure && !b.Missing {
-					party[int(b.Object)-1] = mw.missionPartyMember(b.ID)
-				}
-			}
-		} else if ms.actorRegistry != nil {
-			for _, b := range ms.actorRegistry.actors {
-				party[int(b.Source.ArchiveIndex)-1] = mw.missionPartyMember(b.ID)
-			}
+		for object, id := range src.objectActors(ms) {
+			party[object] = mw.missionPartyMember(id)
 		}
 		for _, s := range src.mods.lowered {
 			if p := party[s.Object]; p != nil {

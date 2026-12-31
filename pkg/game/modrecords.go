@@ -52,8 +52,8 @@ type recordCodes struct {
 
 // A mark older than Coded names only its item objects and layers. Even an
 // unchanged material number may need a new base in each record.
-func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
-	r := &recordCodes{names: map[uint16]modMarkName{}, byRow: map[[2]int]modMarkName{}, owns: map[uint16]modMarkName{}, items: items}
+func movedCodes(mark modMark, items []mapload.ModItem, mods modPresence) *recordCodes {
+	r := &recordCodes{names: map[uint16]modMarkName{}, byRow: map[[2]int]modMarkName{}, owns: map[uint16]modMarkName{}, items: items, mods: mods}
 	add := func(code uint16, id, key string) {
 		if key == "" {
 			return
@@ -106,11 +106,14 @@ func (r *recordCodes) named(old data.ItemCode) (modMarkItem, bool) {
 
 func (r *recordCodes) keep(it sim.ItemInstance, count uint32, slot int, place string) {
 	mark, known := r.named(mapload.CodeOf(it))
-	if r.holder == nil || it.Code == 0 || !known || !r.mods.off(mark.Mod) {
+	if r.holder == nil || it.Code == 0 || !known {
 		return
 	}
-	if _, held := mark.now(r.items); !held {
-		thing := newKeptThing(*r.holder, mark, it, count, slot, place)
+	thing, ok := bareThing(*r.holder, mark, r.mods, count, slot, place)
+	if _, held := mark.now(r.items); !held && r.mods.off(mark.Mod) {
+		thing, ok = newKeptThing(*r.holder, mark, it, count, slot, place), true
+	}
+	if ok {
 		thing.at = len(r.things)
 		r.things = append(r.things, thing)
 	}
@@ -172,6 +175,9 @@ func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKin
 
 func (r *recordCodes) lost(n modMarkName, who string, kind ui.ModMismatchKind) {
 	row := ui.ModMismatchRow{Kind: kind, Who: who, Mod: n.Mod, What: n.Key}
+	if kind == ui.ModMismatchMaterial && r.mods.off(n.Mod) {
+		row.Fate = ui.ModFateKept
+	}
 	// Only a thing that is held reads as put away.
 	if (kind == ui.ModMismatchItemPack || kind == ui.ModMismatchItemWorn) && r.holder != nil &&
 		slices.ContainsFunc(r.things, func(v keptThing) bool { return v.who == who && v.Mod == n.Mod && v.Key == n.Key }) {
@@ -260,7 +266,7 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 	if p == nil {
 		return
 	}
-	who := string(p.Name)
+	who := p.heldName()
 	listed := len(r.rows)
 	if p.Member != nil {
 		r.keepMember(p.Member, marked)
@@ -322,6 +328,20 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 		packLostPosition(m, x)
 	}
 	return layers
+}
+
+// heldName is the name p has in the save: a member off the map has it in his
+// own record.
+func (p *currentPartyMember) heldName() string {
+	if len(p.Name) != 0 || p.Template == nil {
+		return string(p.Name)
+	}
+	r := p.Template.Records
+	chars, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: r.Objects}, []archiveIndex{r.Actor})
+	if err != nil || len(chars) != 1 {
+		return ""
+	}
+	return chars[0].Character.Name
 }
 
 // template renames the codes and materials of items held by a member off
@@ -437,7 +457,7 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 		kept, r.holder = keptUnion(kept, r.things), nil
 	}
 	hold := func(p *currentPartyMember, guest string) {
-		r.holder = &keptHolder{Member: string(p.ID), Guest: guest, who: string(p.Name)}
+		r.holder = &keptHolder{Member: string(p.ID), Guest: guest, who: p.heldName()}
 	}
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
 		source(func() {
@@ -474,8 +494,11 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 			for i := range g.Party {
 				layers = append(layers, r.member(&g.Party[i], false)...)
 			}
-			if g.Member != nil {
+			// On the map the guest's own unit is listed, as the party's are above.
+			if g.Member != nil || doc.Head.Mission != 0 {
 				r.rows = r.rows[:listed]
+			}
+			if g.Member != nil {
 				source(func() {
 					hold(g.Member, guestKey(g.Mod, g.Key))
 					layers = r.member(g.Member, false)

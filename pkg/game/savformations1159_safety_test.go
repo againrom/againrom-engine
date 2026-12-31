@@ -166,6 +166,29 @@ func TestSavedFormation1159NativePairRefusalsAreAtomic(t *testing.T) {
 
 func TestSavedFormation1159ValidOwnerCoverageGaps(t *testing.T) {
 	sourceFront, source := formation1159Snapshot(t)
+	for _, root := range []bool{false, true} {
+		// A Group formed again names its Player by the Slot alone. The number of
+		// an actor's root in the file says nothing of the World's Group.
+		var world sim.World
+		if err := world.UnmarshalBinary(source.World); err != nil {
+			t.Fatal(err)
+		}
+		state, err := cloneSavedDocument(source.SavedDocument)
+		if err != nil {
+			t.Fatal(err)
+		}
+		groups, orders, _ := world.SavedGroups()
+		groups[0].Owner.Key, groups[0].Owner.Archive = 0, 0
+		if err := world.ImportSavedGroups(groups, orders); err != nil {
+			t.Fatal(err)
+		}
+		if b := &state.GroupBindings.Groups[0]; root {
+			b.RootOnly, b.Owner.Owner = true, b.Owner.Owner+1
+		}
+		if err := savedFormationWorld(state, &world, false); err != nil {
+			t.Fatalf("a Group without a key, root %v: %v", root, err)
+		}
+	}
 	for _, tc := range []struct {
 		name     string
 		resolved bool

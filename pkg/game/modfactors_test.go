@@ -202,6 +202,7 @@ func TestAnItemOfAnAddedMaterial(t *testing.T) {
 			t.Errorf("%s: the save marks %+v", place.name, mark.Items)
 		}
 		lost := []ui.ModMismatchRow{{Kind: ui.ModMismatchMaterial, Mod: "m", What: "damascus"}}
+		kept := []ui.ModMismatchRow{{Kind: ui.ModMismatchMaterial, Fate: ui.ModFateKept, Mod: "m", What: "damascus"}}
 		for _, now := range []struct {
 			name  string
 			set   mod.Set
@@ -212,7 +213,7 @@ func TestAnItemOfAnAddedMaterial(t *testing.T) {
 			{"the same mod", set, materials, 1, nil},
 			{"a material before it", modFilesEdited(set), []mapload.ModItem{{Mod: "m", Key: "glass", Own: 1}, {Mod: "m", Key: "damascus", Own: 2}}, 2, nil},
 			{"the mod without the material", modFilesEdited(set), nil, 0, lost},
-			{"no mod", mod.Set{Base: set.Base}, nil, 0, lost},
+			{"no mod", mod.Set{Base: set.Base}, nil, 0, kept},
 		} {
 			cold := place.open()
 			under(cold, now.set, now.items)

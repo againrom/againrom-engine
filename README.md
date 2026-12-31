@@ -187,7 +187,7 @@ a player needs most:
 | Movies, Mission movies | play the intro, and the movies of the missions |
 | Saves folder | where saves go; empty means the default (see [Saves](#saves)) |
 | In a window | start in a window; Alt+Enter switches in the game |
-| Load unmarked saves | with mods on, also load saves made without them |
+| Load unmarked saves | no longer needed: saves made without mods always load |
 | Debug mode of the map in network games | when you host: every player may open the mode with Ctrl+Shift+F9 |
 | Close after Play | close the starter when the game starts |
 | Starter language | the words of the starter; the games keep their own |
@@ -213,7 +213,8 @@ F2 makes a quick save and F3 loads it.
 
 From version 1.0.0 on, a save made without mods opens in every later 1.x
 version. Older saves and saves made with mods are not part of this promise. A
-save made with a mod does not open once that mod has changed.
+save made with a mod still opens when that mod has changed or is off, and the
+game lists what that took.
 
 Your saves lie in the `saves` folder beside the program. If you unpacked
 AgainROM inside a game's install folder, they lie in `Againrom/saves` there, or,
@@ -273,10 +274,9 @@ their mods, or without any while **Plain game, no modules** is chosen. **rescan*
 finds a mod you added while the starter was open. A mod that does not fit the
 game or another mod says so in red. **Missions** starts a mission of a mod.
 
-A save made with mods remembers them, and loads only with the same mods and
-settings. A save made in a town also loads after a mod was updated or its
-settings changed. A save made without mods loads with mods on only when **Load
-unmarked saves** is on.
+A save made with mods remembers them, and still loads when they were changed,
+switched off or removed. The game then lists what was lost and what waits in the
+save for its mod. A save made without mods loads with any.
 
 ## Map editor
 

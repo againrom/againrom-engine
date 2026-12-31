@@ -76,6 +76,13 @@ func cellBuildingBits(value byte, blocking bool) byte {
 	return value & 0xfa
 }
 
+// footprintGrid is the block grid's bits of cell key under st, whose ground is
+// static, in a World that keeps no cell planes.
+func footprintGrid(st Structure, key uint16, static byte) byte {
+	b := cellBuildingBits(static, st.Blocking&footprintBit(st, key) != 0)
+	return b&3 | (b&4)<<1
+}
+
 // footprintBit is cell key's bit of b's footprint words: row-major over the
 // rectangle from b's origin.
 func footprintBit(b Structure, key uint16) uint32 {

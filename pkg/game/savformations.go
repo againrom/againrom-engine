@@ -129,7 +129,9 @@ func savedFormationWorld(state *SnapshotSAVDocument, world *sim.World, project b
 	groups, _, _ := world.SavedGroups()
 	bindings := make(map[uint32]SnapshotSAVGroupBinding, len(b.Groups))
 	for _, g := range b.Groups {
-		bindings[g.ID] = g
+		if !g.RootOnly { // Its number is the file's, and a Group of the World can have it.
+			bindings[g.ID] = g
+		}
 	}
 	for _, g := range groups {
 		if binding, bound := bindings[g.ID]; bound {
@@ -158,6 +160,10 @@ func validateSavedFormationOwner(state *SnapshotSAVDocument, binding SnapshotSAV
 		if owner.Class != 1 || owner.Key != 0 || owner.Archive != 0 {
 			return fmt.Errorf("saved Group %d formation owner lacks native command authority", g.ID)
 		}
+		owner.Key = binding.Owner.Key
+	} else if owner.Class == 1 && owner.Key == 0 {
+		// A Group formed again holds its Player by the Slot alone, and the
+		// document gave the key (savedGroupReferenceKey).
 		owner.Key = binding.Owner.Key
 	}
 	if owner.Key != binding.Owner.Key || owner.Class != binding.Owner.Class || owner.Owner != binding.Owner.Owner {

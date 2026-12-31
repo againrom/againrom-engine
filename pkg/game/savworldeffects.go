@@ -609,6 +609,7 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 	}
 	var structures []sim.Structure
 	var bodies []sim.OriginalDeadRecord
+	unrecorded := unrecordedUnits(state, world)
 	for i, d := range drivers.Projectiles {
 		if state.WorldEffects.ProjectileIDs[i] != d.ID {
 			return fmt.Errorf("native projectile identity differs")
@@ -640,9 +641,10 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			continue
 		}
 		e, live := world.Entity(d.Target)
-		if live && (e.SourceBinding.Class == 0 || e.SourceBinding.RuntimeID == 0) {
+		if live && (e.SourceBinding.Class == 0 || e.SourceBinding.RuntimeID == 0 || unrecorded[e.ID]) {
 			// A native actor holds no source runtime identity; the writer
-			// assigns its wire identity at SAVE and rewrites the leaf.
+			// assigns its wire identity at SAVE and rewrites the leaf. One
+			// made since the LOAD holds his own, and has no record here yet.
 			found = !d.TargetDetached && sim.ProjectileTargetKey(e) == target.ActionTarget
 		}
 		for _, a := range state.Actors {

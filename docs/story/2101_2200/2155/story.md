@@ -25,7 +25,7 @@ The example mod leaves a weapon or shield the player changed himself alone until
 8. The example mod takes no set without a weapon. The engine keeps such a set, and the player may take it.
 9. A restart gives the sets as the party entered. After a LOAD in the mission it takes the party as it stands.
 10. A town save with a set is SAVX. A party with no set writes the SAV of before.
-11. A LOAD without the save's mod is refused, as always. A mission with no weapon mod has no set and joins the twins.
+11. A save opens without its mod and keeps the sets. A new mission with no weapon mod has none and joins the twins.
 12. A new map of a network session starts with no set on every machine. An exported character takes none.
 13. The weapon question says whether the player's own order changed the hero's hands in this fight.
 14. Take, Swap, the swap key, wear and take off count. A refused order, Record, Clear, the arrows or a script do not.

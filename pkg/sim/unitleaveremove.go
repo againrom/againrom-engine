@@ -75,8 +75,19 @@ func unlinkLeavingActor(w *World, x *unitLeave) { w.unlinkActorTraversal(x.id) }
 func detachLeavingShots(w *World, x *unitLeave) { w.detachSavedProjectileTargets(x.id) }
 func endLeavingMotion(w *World, x *unitLeave) {
 	w.invalidateActorMotion(x.id, "native actor removal supersedes original movement")
+	if x.way == classGone && w.savedMotion != nil {
+		// Nothing of him stays for a SAVE to bind his walk to.
+		w.savedMotion.Motions = slices.DeleteFunc(w.savedMotion.Motions, func(m SavedActorMotion) bool { return m.Entity == x.id })
+	}
 }
-func detachLeavingSlots(w *World, x *unitLeave)  { w.detachTerminalRegistry(x.id, true) }
+func detachLeavingSlots(w *World, x *unitLeave) {
+	if x.way == classGone && x.i >= 0 {
+		// A cell of the file that still names him would hold the cell for good.
+		w.clearTerminalRegistry(map[EntityID]bool{x.id: true}, map[uint32]bool{w.entities[x.i].SourceBinding.Identity: true}, nil)
+		return
+	}
+	w.detachTerminalRegistry(x.id, true)
+}
 func detachLeavingMember(w *World, x *unitLeave) { w.detachSavedMember(x.id) }
 func retireLeavingCommand(w *World, x *unitLeave) {
 	if !w.holdsOriginalBody(x.id) {
@@ -126,6 +137,12 @@ func compactLeavingActors(w *World, x *unitLeave) {
 
 func retireLeavingIdentity(w *World, x *unitLeave) {
 	w.entityIDFloor = max(w.entityIDFloor, uint64(x.id)+1)
+	if x.way == classGone {
+		// No record says that he fell: a script reads him as never there.
+		w.originalDead = slices.DeleteFunc(slices.Clone(w.originalDead), func(d originalDeadRecord) bool { return d.ID == x.id })
+		w.currentTerminalActors = slices.DeleteFunc(slices.Clone(w.currentTerminalActors), func(d CurrentTerminalActor) bool { return d.ID == x.id })
+		return
+	}
 	w.retireOriginalDead(x.id)
 }
 

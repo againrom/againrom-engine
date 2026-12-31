@@ -829,7 +829,9 @@ func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
 	if f.Table != nil {
 		skills = f.Table.Rules
 	}
-	source, err := decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed(), leaves)
+	mods := f.modContext()
+	mods.Classes = f.originalInstall()
+	source, err := decodeOriginalSource(saved, mods, skills, f.Campaign.Value(), f.missionPointed(), leaves)
 	if e, ok := err.(missionLoadError); ok {
 		return nil, e.localized(f.textSelector())
 	}
@@ -1101,7 +1103,11 @@ func (f *FrontEnd) restoreOriginalTown(src *originalSource, in originalInstall, 
 	if err := f.takeModLoss(&draft, loss); err != nil {
 		return nil, fmt.Errorf("original between-mission save: %w", err)
 	}
+	src.settleHires(&draft, &f.InstallResources, &loss)
 	src.returnToTown(&draft, &f.InstallResources, &loss)
+	if err := src.renewTownBooks(&draft, &f.InstallResources); err != nil {
+		return nil, fmt.Errorf("original between-mission save: %w", err)
+	}
 	f.Units = cloneCandidateUnits(f.Units)
 	f.installCandidate(&restoreCandidate{fame: draft.fame, quickSpells: src.quickSpells, offered: src.offered(),
 		difficulty: src.campaign.difficulty, town: draft.Town, carried: draft.Carried,

@@ -472,7 +472,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		for _, g := range groups {
 			found := false
 			for _, b := range state.GroupBindings.Groups {
-				if b.ID == g.ID {
+				if b.ID == g.ID && !b.RootOnly {
 					row := currentGroupContinuation{Object: b.PlayerObject, Inline: b.InlineIndex, ID: g.ID, Authored: g.Authored, Uncontained: players && g.Authored && g.ContainerID == 0}
 					if !g.Authored && g.Owner.Class == 1 && g.Owner.Key == 0 && g.Owner.Archive == 0 && b.Owner.Class == 1 {
 						row.KeylessOwner = b.Owner.Key
@@ -1396,9 +1396,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	}
 	repairCurrentNativePacks(ms, a, actorIDs)
 	if ms.modLoss != nil {
-		if err := ms.modLoss.remove(ms.World, a, actorIDs); err != nil {
-			return err
-		}
+		ms.modLoss.remove(ms.World, a, actorIDs)
 	}
 	if err := restoreCurrentPartyMembers(ms, a, table); err != nil {
 		return err
@@ -1511,7 +1509,7 @@ func (mw *mapWorld) restoreOriginalActionView() error {
 		}
 		byObject[object] = id
 	}
-	ids := map[sim.EntityID]sim.EntityID{}
+	ids, gone := map[sim.EntityID]sim.EntityID{}, map[sim.EntityID]bool{}
 	for _, b := range a.Bindings {
 		if !b.Structure && b.Missing {
 			ids[b.ID] = b.ID
@@ -1520,9 +1518,12 @@ func (mw *mapWorld) restoreOriginalActionView() error {
 			id, ok := byObject[b.Object]
 			if ok {
 				ids[b.ID] = id
+			} else if ms.changedMods {
+				gone[b.ID] = true
 			}
 		}
 	}
+	a.forgetActors(gone)
 	if err := loadResidueCarriers(residueLoad{mw: mw, a: a, ids: ids, objects: byObject}); err != nil {
 		return err
 	}

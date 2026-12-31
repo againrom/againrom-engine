@@ -1,11 +1,15 @@
 package game
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -35,11 +39,127 @@ func keptPasses(t *testing.T, raw []byte, kept, back []ui.ModMismatchRow, pass f
 	}
 }
 
+// fightAndSave sets the hero and the map's unit of player 3 on the units that
+// came back, and those on them. The loaded file has no record of the returned
+// ones, and a SAVE in the fight still opens in cold with every target.
+func fightAndSave(t *testing.T, f, cold *FrontEnd, back []sim.Entity) {
+	t.Helper()
+	hero, foe := f.live.mission.ids[0], poolEntity(t, f.live.world, 92).ID
+	f.live.pending = append(f.live.pending, sim.SetRelation(3, sim.SelfSlot, 3, 1), sim.SetRelation(sim.SelfSlot, 3, 3, 1))
+	for _, e := range back {
+		enemy := foe
+		if e.Owner == 3 {
+			enemy = hero
+		}
+		f.live.pending = append(f.live.pending, sim.Attack(enemy, e.ID), sim.Attack(e.ID, enemy))
+	}
+	for range 4 {
+		f.live.tick()
+	}
+	// The numbers of the units are the file's: they are told by their cells.
+	aims := func(w *sim.World) (out [][4]int32) {
+		for _, e := range w.Entities() {
+			if id, kind, ok := e.RequestedAttackTarget(); ok && kind == sim.AttackTargetUnit {
+				v, _ := w.Entity(id)
+				out = append(out, [4]int32{e.X, e.Y, v.X, v.Y})
+			}
+		}
+		slices.SortFunc(out, func(a, b [4]int32) int { return slices.Compare(a[:], b[:]) })
+		return out
+	}
+	w := f.live.world
+	want := aims(w)
+	for _, id := range []sim.EntityID{hero, foe} {
+		e, _ := w.Entity(id)
+		if at, _, ok := e.RequestedAttackTarget(); !ok || !slices.ContainsFunc(back, func(b sim.Entity) bool { return b.ID == at }) {
+			t.Fatalf("unit %d aims at no returned unit: %+v", id, e)
+		}
+	}
+	open, town, err := cold.RestoreOriginal(globalsSave(t, f, true))
+	if err != nil || town || open == nil {
+		t.Fatalf("the LOAD of a fight: town %v, %v", town, err)
+	}
+	if err := cold.App("fight").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if got := aims(cold.live.world); !slices.Equal(got, want) {
+		t.Fatalf("after the LOAD they aim %v, want %v", got, want)
+	}
+}
+
+// shootAndSave lets the hero and the map's unit of player 3 shoot at made, who
+// was made since the LOAD, and him at them. Each tick is saved until he lies
+// dead with his things on the ground. The saves with the shots in flight and
+// after the fall open with every shot at its target and the things there.
+func shootAndSave(t *testing.T, f *FrontEnd, cold func() *FrontEnd, made sim.EntityID) {
+	t.Helper()
+	const potion, falls, last = 0x0e02, 8, 200
+	hero, foe := f.live.mission.ids[0], poolEntity(t, f.live.world, 92).ID
+	f.live.world.CheatGod(hero) // his fall would end the mission
+	if !f.live.world.CheatAddItem(made, sim.PlainStack(potion, 2)) {
+		t.Fatalf("unit %d took no potions", made)
+	}
+	shoot := func(from, at sim.EntityID) {
+		x, y, _ := f.live.world.ProjectilePoint(from)
+		if _, ok := f.live.world.ReleaseCast(sim.CastRecord{Caster: from, Picture: 1, Phases: 1, X: x, Y: y, Target: at, HasTarget: true, Segments: 40}); !ok {
+			t.Fatalf("no shot flies from %d at %d", from, at)
+		}
+	}
+	// The shots at the living, by the cells of their targets.
+	shots := func(w *sim.World) (out [][2]int32) {
+		for _, d := range w.SavedWorldEffectDrivers().Projectiles {
+			if e, ok := w.Entity(d.Target); ok && e.Alive() && d.HasTarget && !d.Retired && !d.TargetDetached {
+				out = append(out, [2]int32{e.X, e.Y})
+			}
+		}
+		slices.SortFunc(out, func(a, b [2]int32) int { return slices.Compare(a[:], b[:]) })
+		return out
+	}
+	opens := func(raw []byte, want [][2]int32, sacks int) {
+		t.Helper()
+		g := cold()
+		open, town, err := g.RestoreOriginal(raw)
+		if err != nil || town || open == nil {
+			t.Fatalf("the LOAD of a shot: town %v, %v", town, err)
+		}
+		if err := g.App("shots").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		if got := shots(g.live.world); !slices.Equal(got, want) || g.live.world.SackCount() != sacks {
+			t.Fatalf("after the LOAD the shots aim at %v and %d sacks lie, want %v and %d", got, g.live.world.SackCount(), want, sacks)
+		}
+	}
+	lay := f.live.world.SackCount()
+	for tick := range last {
+		if tick == 0 || tick == falls {
+			shoot(hero, made)
+			shoot(foe, made)
+			shoot(made, hero)
+		}
+		if e, ok := f.live.world.Entity(made); tick == falls && ok && e.Alive() {
+			headlessDamage(t, f.live.world, made, e.HP+10) // a body leaves its things at -10
+		}
+		f.live.tick()
+		raw, w := globalsSave(t, f, true), f.live.world
+		if tick == 1 {
+			if len(shots(w)) < 3 {
+				t.Fatalf("the shots in flight are %v", shots(w))
+			}
+			opens(raw, shots(w), w.SackCount())
+		}
+		if e, stands := w.Entity(made); tick >= falls && (!stands || !e.Alive()) && w.SackCount() > lay {
+			opens(raw, shots(w), w.SackCount())
+			return
+		}
+	}
+	t.Fatalf("unit %d dropped nothing in %d ticks", made, last)
+}
+
 // What an off mod's save holds is named as kept, stays through SAVEs without
 // the mod and comes back once with it, to its holder and its place.
 func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 	const extra = "extra"
-	for _, name := range []string{"pack", "stack", "hand", "layer", "foe", "corpse", "sack"} {
+	for _, name := range []string{"pack", "guest", "stack", "hand", "layer", "foe", "corpse", "sack"} {
 		t.Run("mission "+name, func(t *testing.T) {
 			front := func() *FrontEnd { return globalsMillFront(t, globalsMillFolder) }
 			f := front()
@@ -97,7 +217,7 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 				}
 			default:
 				added = w.CheatAddItem(hero, sim.PlainStack(item.Code, 1))
-				if name == "pack" || !added {
+				if name == "pack" || name == "guest" || !added {
 					break
 				}
 				// The sack held nothing else, so it is gone with the thing, and
@@ -149,7 +269,11 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			if n, _ := held(w); n != count {
 				t.Fatalf("the fixture holds %d things, want %d", n, count)
 			}
-			keptPasses(t, globalsSave(t, f, true), []ui.ModMismatchRow{{Kind: kind, Fate: ui.ModFateKept, Who: who, Mod: extra, What: item.Key}}, []ui.ModMismatchRow{back},
+			backs := []ui.ModMismatchRow{back}
+			if name == "guest" {
+				backs = nil
+			}
+			keptPasses(t, globalsSave(t, f, true), []ui.ModMismatchRow{{Kind: kind, Fate: ui.ModFateKept, Who: who, Mod: extra, What: item.Key}}, backs,
 				func(raw []byte, enabled bool) ([]byte, error) {
 					g := front()
 					g.Table.Rules, g.Table.Mods.Set, g.Table.Mods.Items = f.Table.Rules, off, nil
@@ -164,6 +288,15 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 					if err := g.App("kept things").OpenMission(open); err != nil {
 						t.Fatal(err)
 					}
+					if name == "guest" {
+						// Its holder waits in another mission: it stays put away here.
+						want = 0
+						if k := g.Town.kept; k == nil || len(k.Things) != 1 {
+							t.Fatalf("with the mod on %v the save keeps %+v", enabled, k)
+						}
+						g.Town.kept = &keptPart{Things: slices.Clone(g.Town.kept.Things)}
+						g.Town.kept.Things[0].Guest = "extra/far"
+					}
 					n, worn := held(g.live.world)
 					if n != want || enabled && worn != (back.Kind == ui.ModMismatchItemWorn) {
 						t.Fatalf("with the mod on %v the mission holds %d things, worn %v; want %d", enabled, n, worn, want)
@@ -172,6 +305,237 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 				})
 		})
 	}
+	// The units of dragonClass leave without the mod. Two that share a map
+	// number are both built from their records alone. Those of a script have no
+	// map number: the player ordered two of the mod's and one of the game's,
+	// and two of the mod's of another owner stand in one Group.
+	const dragonClass = poolFixtureClass + 1
+	unit := func(id uint16, class int16, x uint32) synth.ALMUnit {
+		return synth.ALMUnit{X: x<<8 | 128, Y: 16<<8 | 128, UnitID: id, ClassID: class}
+	}
+	foe := unit(92, poolFixtureClass, 28)
+	foe.Owner = 3
+	for name, units := range map[string][]synth.ALMUnit{
+		"creature":              {unit(91, dragonClass, 15), unit(92, poolFixtureClass, 18)},
+		"creatures of a script": {unit(91, dragonClass, 15), foe},
+		"creatures":             {unit(94, dragonClass, 12), unit(94, poolFixtureClass, 15), unit(95, dragonClass, 18), unit(95, poolFixtureClass, 21), unit(91, poolFixtureClass, 24)},
+	} {
+		for _, bare := range []bool{false, true} {
+			t.Run(fmt.Sprintf("mission %s, records alone %v", name, bare), func(t *testing.T) {
+				m := extendedScriptMap(t, units)
+				// The row names a text of the mod, which the list shows.
+				dir := t.TempDir()
+				writeModText(t, dir, mod.StringsFile("en"), "\"creature_dragon\" = \"Ice Dragon\"\n")
+				words := classWords([]mod.Creature{{RowHead: mod.RowHead{Dir: dir}, Key: "dragon", Name: "creature_dragon"}, {Key: "wolf", Name: "Wolf.5"}}, "en",
+					func(c mod.Creature) (mod.RowHead, string, string) { return c.RowHead, c.Key, c.Name })
+				if words["wolf"] != "Wolf.5" {
+					t.Fatalf("a name as written reads %q", words["wolf"])
+				}
+				front := func(enabled bool) *FrontEnd {
+					f := extendedScriptFront(t, m)
+					if enabled {
+						rows := f.Table.Units.(dbCollection)
+						f.Table.Units = append(slices.Clone(rows), dbEntry{name: "dragon", params: data.WithUnitKeyPair(rows[1].params, dragonClass, 0)})
+						f.Table.Mods.Set = mod.Set{Mods: []mod.SetEntry{{ID: extra, Version: "1", Digest: "e"}}}
+						f.Table.Mods.UnitNames = classNames(map[int]keyStatement{dragonClass: {extra, "dragon"}},
+							map[int]mapload.ModCreature{len(rows): {Key: "dragon"}}, words)
+					}
+					return f
+				}
+				dragons := func(w *sim.World) []sim.Entity {
+					return slices.DeleteFunc(w.Entities(), func(e sim.Entity) bool { return e.TypeID != dragonClass })
+				}
+				f := front(true)
+				w := openExtendedMission(t, f, 40)
+				if name == "creatures of a script" {
+					hero, _ := w.Entity(f.live.mission.ids[0])
+					last, other := f.Table.Units.Len()-1, uint32(3)
+					if w.HumanOwner(other) || !w.HumanOwner(hero.Owner) {
+						t.Fatalf("the hero is of player %d", hero.Owner)
+					}
+					var orders []sim.Command
+					for i, v := range []struct {
+						row        int
+						owner, tag uint32
+					}{{last, hero.Owner, 1}, {last, hero.Owner, 1}, {1, hero.Owner, 1}, {last, other, 2}, {last, other, 2}} {
+						c, err := mapload.CreatureOfRow(v.row, f.Table, mapload.DifficultyNormal)
+						if err != nil {
+							t.Fatal(err)
+						}
+						c.Actor.Owner = v.owner
+						id, err := w.CheatSummon(c.Actor, c.Pack, c.Worn, 23+2*int32(i), 25)
+						if err != nil {
+							t.Fatal(err)
+						}
+						f.live.rememberCreatedActor(id, c.Name)
+						orders = append(orders, sim.GroupStance(id, sim.OrderStandGround, v.tag))
+					}
+					f.live.pending = append(f.live.pending, orders...)
+					f.live.tick()
+					w = f.live.world
+				}
+				was, all := dragons(w), len(w.Entities())
+				const potion = 0x0e02
+				if len(was) == 0 || !w.CheatAddItem(was[0].ID, sim.PlainStack(potion, 2)) {
+					t.Fatal("no creature took the potions")
+				}
+				view := f.live.view.SaveApplication()
+				view.Selection = []uint32{uint32(was[0].ID), uint32(f.live.mission.ids[0])}
+				view.Groups[1] = view.Selection[:1]
+				if err := f.live.view.RestoreSaveApplication(view); err != nil {
+					t.Fatal(err)
+				}
+				raw := globalsSave(t, f, true)
+				if bare {
+					raw = hiredActorWithoutSupplement(t, raw)
+				}
+				row := ui.ModMismatchRow{Kind: ui.ModMismatchCreature, Fate: ui.ModFateKept, Mod: extra, What: "Ice Dragon"}
+				if len(was) > 1 {
+					row.What = fmt.Sprintf("Ice Dragon x%d", len(was))
+				}
+				back := row
+				back.Fate = ui.ModFateReturned
+				var last []byte
+				pass := func(raw []byte, enabled bool) ([]byte, error) {
+					g := front(enabled)
+					open, town, listed := g.RestoreOriginal(raw)
+					if town || open == nil {
+						t.Fatalf("mission LOAD: town %v, %v", town, listed)
+					}
+					if err := g.App("kept creature").OpenMission(open); err != nil {
+						t.Fatal(err)
+					}
+					now := dragons(g.live.world)
+					if !enabled {
+						view := g.live.view.SaveApplication()
+						hero := []uint32{uint32(g.live.mission.ids[0])}
+						if len(now) != 0 || len(g.live.world.Entities()) != all-len(was) || !slices.Equal(view.Selection, hero) || len(view.Groups[1]) != 0 {
+							t.Fatalf("without the mod %d creatures of %d units stand, selected %v and %v, want the hero %v alone",
+								len(now), len(g.live.world.Entities()), view.Selection, view.Groups[1], hero)
+						}
+						last = globalsSave(t, g, true)
+						return last, listed
+					}
+					if len(now) != len(was) || len(g.live.world.Entities()) != all {
+						t.Fatalf("%d creatures of %d units came back, want %d of %d", len(now), len(g.live.world.Entities()), len(was), all)
+					}
+					for _, old := range was {
+						i := slices.IndexFunc(now, func(e sim.Entity) bool { return e.MapUnitID == old.MapUnitID && e.X == old.X && e.Y == old.Y })
+						if i < 0 || now[i].HP != old.HP || now[i].Owner != old.Owner {
+							t.Fatalf("creature %d came back as %+v", old.MapUnitID, now)
+						}
+						pack, _ := g.live.world.CarriedStacks(now[i].ID)
+						if first := old.ID == was[0].ID; first != (len(pack) == 1) || first && (pack[0].Code != potion || pack[0].Count != 2) {
+							t.Fatalf("creature %d came back with %v", old.MapUnitID, pack)
+						}
+					}
+					last = globalsSave(t, g, true)
+					if name == "creatures of a script" {
+						fightAndSave(t, g, front(true), now)
+					}
+					if name == "creatures of a script" && listed != nil {
+						// At this LOAD alone they came back: the next file has their records.
+						again := func() *FrontEnd { return front(true) }
+						shootAndSave(t, g, again, now[len(now)-1].ID)
+						c, err := mapload.CreatureOfRow(1, g.Table, mapload.DifficultyNormal)
+						if err != nil {
+							t.Fatal(err)
+						}
+						c.Actor.Owner = 3
+						id, err := g.live.world.CheatSummon(c.Actor, c.Pack, c.Worn, 30, 20)
+						if err != nil {
+							t.Fatal(err)
+						}
+						g.live.rememberCreatedActor(id, c.Name)
+						shootAndSave(t, g, again, id)
+					}
+					return last, listed
+				}
+				for range 2 {
+					keptPasses(t, raw, []ui.ModMismatchRow{row}, []ui.ModMismatchRow{back}, pass)
+					raw = last
+				}
+			})
+		}
+	}
+	t.Run("mission building", func(t *testing.T) {
+		f, snapshot, w, _, _ := currentBuildingRootCandidate(t, true)
+		withLoadedCellPlanes(t, f, w)
+		off := f.ModSet()
+		on := off
+		on.Mods = append(slices.Clone(off.Mods), mod.SetEntry{ID: extra, Version: "1", Digest: "e"})
+		named := func(n int) map[int]mapload.ModClassName {
+			return map[int]mapload.ModClassName{n: {Mod: extra, Key: "hut"}}
+		}
+		f.Table.Mods.Set, f.Table.Mods.BuildingNames = on, named(1)
+		kind := 1 // the mod gives the class another number at each LOAD with it
+		snapshot.modNames = f.namesOfMission(f.live.mission.state)
+		snapshot.World, _ = w.MarshalBinary()
+		raw, err := f.ExportCurrentSave(snapshot, "kept building")
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := ui.ModMismatchRow{Kind: ui.ModMismatchBuilding, Fate: ui.ModFateKept, Mod: extra, What: "hut x2"}
+		back := row
+		back.Fate = ui.ModFateReturned
+		keptPasses(t, raw, []ui.ModMismatchRow{row}, []ui.ModMismatchRow{back}, func(raw []byte, enabled bool) ([]byte, error) {
+			g, table := cellStateFront(t), *f.Table
+			table.Mods.Set, table.Mods.BuildingNames = off, nil
+			if enabled {
+				kind++
+				edited := on
+				edited.Mods = slices.Clone(on.Mods)
+				edited.Mods[len(edited.Mods)-1].Version = strconv.Itoa(kind)
+				table.Mods.Set, table.Mods.BuildingNames = edited, named(kind)
+			}
+			g.Campaign, g.Table = f.Campaign, &table
+			open, town, listed := g.RestoreOriginal(raw)
+			if town || open == nil {
+				t.Fatalf("mission LOAD: town %v, %v", town, listed)
+			}
+			if err := g.App("kept building").OpenMission(open); err != nil {
+				t.Fatal(err)
+			}
+			var health []uint16
+			for _, s := range g.live.world.Structures() {
+				if s.Col != 18 || s.Row != 19 || int(s.Kind) != kind {
+					t.Fatalf("building %d stands at %d,%d, want number %d", s.Kind, s.Col, s.Row, kind)
+				}
+				health = append(health, s.Field42)
+			}
+			if enabled && !slices.Equal(health, []uint16{31, 43}) || !enabled && len(health) != 0 {
+				t.Fatalf("with the mod on %v the buildings have health %v", enabled, health)
+			}
+			return globalsSave(t, g, true), listed
+		})
+	})
+	t.Run("a mission begun anew", func(t *testing.T) {
+		unit := sim.EntityID(0)
+		at := keptHolder{Mission: 10, Unit: &unit}
+		his := keptThing{keptHolder: keptHolder{Mission: 10, Member: "hero"}, modMarkItem: modMarkItem{Mod: extra, Key: "ring"}, Count: 1}
+		part := &keptPart{Things: []keptThing{his, {keptHolder: at, modMarkItem: his.modMarkItem, Count: 1}},
+			Spells: []keptSpell{{keptHolder: at, Spell: 2}}, Units: []keptUnit{{keptHolder: at, Mod: extra, Key: "dragon"}},
+			Buildings: []keptBuilding{{Mission: 10, Mod: extra, Key: "hut"}}}
+		town := &Town{kept: part}
+		if err := seatKeptPart(carrierSeat{r: missionRequest{n: 10, town: town, snap: &Snapshot{}}}); err != nil || town.kept != part {
+			t.Fatal("a mission resumed drops what is kept", err)
+		}
+		if err := seatKeptPart(carrierSeat{r: missionRequest{n: 10, town: town}}); err != nil || town.kept == nil || len(town.kept.Things) != 1 ||
+			town.kept.Things[0].Member != "hero" || len(town.kept.Spells)+len(town.kept.Units)+len(town.kept.Buildings) != 0 {
+			t.Fatalf("a mission begun anew keeps %+v: %v", town.kept, err)
+		}
+		// A row that does not read is left out, and the others stay.
+		b, err := json.Marshal(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b = append([]byte(`{"units":[{"mod":"extra","key":"odd","hp":"many"}],`), bytes.Replace(b, []byte(`"units"`), []byte(`"others"`), 1)[1:]...)
+		var read keptPart
+		if err := json.Unmarshal(b, &read); err != nil || len(read.Things) != 2 || len(read.Buildings) != 1 || len(read.Units) != 0 ||
+			!slices.Equal(read.unread, []modMarkItem{{Mod: extra, Key: "odd"}}) {
+			t.Fatalf("read %+v: %v", read, err)
+		}
+	})
 	t.Run("mission memory", func(t *testing.T) {
 		on := loadPracticeMemory(t, practiceMemory)
 		f := startPracticeMission(t, on)
@@ -367,6 +731,52 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			return again, listed
 		})
 	})
+	t.Run("second game's hired creature", func(t *testing.T) {
+		const druid = "MercenaryDruid70"
+		keyed := keyedHireTable(t)
+		on := mod.Set{Mods: []mod.SetEntry{{ID: "extra", Version: "1", Digest: "e"}}}
+		front := func(enabled bool) *FrontEnd {
+			g, _, _ := secondCampaignFixtureFiles(t, false)
+			table := *keyed
+			if table.Mods.Set = on; !enabled {
+				table.Mods.Set = mod.Set{}
+				table.Units = slices.DeleteFunc(slices.Clone(keyed.Units.(dbCollection)), func(e dbEntry) bool { return e.name == druid })
+			}
+			g.Table = &table
+			return g
+		}
+		f := front(true)
+		c := secondShopSample()
+		c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}}, secondTownSquare
+		c.bank[secondHireSelection+2], c.bank[secondHireAvailability+2] = 1, 1
+		f.Town.second, f.Town.gold = c, 500
+		*c.heroBag() = nil
+		sets := func(g *FrontEnd) []mapload.PartyMember {
+			party, err := recordSecondEntry(g.Carried, g.Town, g.Table)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return party
+		}
+		f.Carried = []mapload.PartyMember{{ID: "hero", Name: "Aldor", PlayerCharacter: true, StartingHero: true}}
+		if f.Carried = sets(f); len(f.Carried) != 2 || f.Carried[1].Name != druid {
+			t.Fatalf("the fixture hires %+v", f.Carried)
+		}
+		mapload.NameParty(f.Carried)
+		f.Town.settleCityGroups(f.Carried)
+		kept := []ui.ModMismatchRow{{Kind: ui.ModMismatchHire, Fate: ui.ModFateKept, What: druid}}
+		keptPasses(t, exportTown(t, f), kept, nil, func(raw []byte, enabled bool) ([]byte, error) {
+			g := front(enabled)
+			_, town, listed := g.RestoreOriginal(raw)
+			if !town || len(g.Carried) != 1 {
+				t.Fatalf("town LOAD %v holds %d people: %v", town, len(g.Carried), listed)
+			}
+			if party := sets(g); enabled != (len(party) == 2 && party[1].Name == druid) || !enabled && len(party) != 1 {
+				t.Errorf("with the mod on %v the party sets off as %+v", enabled, party)
+			}
+			return exportTown(t, g), listed
+		})
+	})
 	t.Run("town pack", func(t *testing.T) {
 		f := currentTrainingCity(t)
 		set := modTestSet(150)
@@ -428,6 +838,108 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			}
 			return modTownSave(t, g), listed
 		})
+	})
+	made := mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "m", Version: "1.0.0", Digest: "abc", Rest: mod.NoRest, Materials: true}}}
+	// The things of an own material stand as those of its base while its mod is
+	// off, and one of the stack is lost meanwhile in the mission.
+	material := func(t *testing.T, inTown bool, raw []byte, sword, piece uint16, open func(set mod.Set, items []mapload.ModItem) (*FrontEnd, sim.EntityID), save func(*FrontEnd) []byte) {
+		const count = 3
+		row := ui.ModMismatchRow{Kind: ui.ModMismatchMaterial, Fate: ui.ModFateKept, Mod: "m", What: "damascus"}
+		back := row
+		back.Fate = ui.ModFateReturned
+		pass, left := 0, count
+		keptPasses(t, raw, []ui.ModMismatchRow{row}, []ui.ModMismatchRow{back}, func(raw []byte, enabled bool) ([]byte, error) {
+			now, items, own := mod.Set{Base: made.Base}, []mapload.ModItem(nil), uint16(0)
+			if enabled {
+				// Another material came before it meanwhile.
+				now, own = modFilesEdited(made), 2
+				items = []mapload.ModItem{{Mod: "m", Key: "glass", Own: 1}, {Mod: "m", Key: "damascus", Own: 2}}
+			}
+			g, id := open(now, items)
+			opener, town, listed := g.RestoreOriginal(raw)
+			if town != inTown {
+				t.Fatalf("LOAD: town %v, %v", town, listed)
+			}
+			var worn, pack []sim.ItemInstance
+			if town {
+				hands := mapload.MemberItemEquipment(g.Carried[0], g.Table)
+				worn, pack = hands[:], mapload.MemberCarriedItems(g.Carried[0], g.Table)
+			} else {
+				if err := g.App("kept material").OpenMission(opener); err != nil {
+					t.Fatal(err)
+				}
+				hands, _ := g.live.world.EquippedItems(id)
+				worn = hands[:]
+				pack, _ = g.live.world.CarriedItems(id)
+			}
+			if worn[0].Code != sword || worn[0].Own != own {
+				t.Errorf("with the mod on %v the hand holds %#x of material %d, want %#x of %d", enabled, worn[0].Code, worn[0].Own, sword, own)
+			}
+			n := 0
+			for _, it := range pack {
+				if it.Code == piece && it.Own == own {
+					n++
+				}
+			}
+			if n != left {
+				t.Errorf("with the mod on %v the pack holds %d pieces of material %d, want %d: %+v", enabled, n, own, left, pack)
+			}
+			if pass++; pass == 2 && !town {
+				i := slices.IndexFunc(pack, func(it sim.ItemInstance) bool { return it.Code == piece })
+				if hands, _ := g.live.world.EquippedItems(id); i < 0 || !g.live.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: slices.Delete(pack, i, i+1), EquippedItems: hands}) {
+					t.Fatal("the fixture did not lose a piece")
+				}
+				left--
+			}
+			return save(g), listed
+		})
+	}
+	materials := []mapload.ModItem{{Mod: "m", Key: "damascus", Own: 1}}
+	under := func(t *testing.T, f *FrontEnd, set mod.Set, items []mapload.ModItem) {
+		t.Helper()
+		f.Table.Mods.Items = items
+		if err := f.SetMods(f.Table.Rules, set, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("mission material", func(t *testing.T) {
+		m := firstWeaponMemoryMission(t)
+		sword, great := m.held, m.other
+		sword.Own, great.Own = 1, 1
+		stock := sim.Stock{ID: m.id, ItemInstances: []sim.ItemInstance{great, great, great}}
+		stock.EquippedItems[0] = sword
+		if !m.f.live.world.ReplaceStock(stock) {
+			t.Fatal("the fixture member has no stock")
+		}
+		under(t, m.f, made, materials)
+		material(t, false, m.save(t, m.f), sword.Code, great.Code, func(set mod.Set, items []mapload.ModItem) (*FrontEnd, sim.EntityID) {
+			g := itemMutationFront(t, 1)
+			under(t, g, set, items)
+			return g, m.id
+		}, func(g *FrontEnd) []byte { return m.save(t, g) })
+	})
+	t.Run("town material", func(t *testing.T) {
+		city, room := shopRoom(t, nil)
+		city.Town.open = true
+		hero := &city.Carried[0]
+		hero.ID, hero.Name, hero.StartingHero, hero.PlayerCharacter, hero.Profile.Fighter = "hero", "Hero", true, true, true
+		hero.Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
+		helm := city.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, city, ShelfArmour)].Instance()
+		helm.Own = 1
+		cityShopSetTestPack(t, city, 0, sim.StackItem(helm, 3))
+		cityShopGraph(t, city)
+		under(t, city, made, materials)
+		sword := mapload.ItemInstanceFromCode(eqSwordCode, city.Table)
+		sword.Own = 1
+		if action := room.shopWearItemInto(1, sword); action.Msg != "" {
+			t.Fatal(action.Msg)
+		}
+		if worn := mapload.MemberItemEquipment(city.Carried[0], city.Table); worn[0].Code != sword.Code || worn[0].Own != 1 {
+			t.Fatalf("the fixture wears %+v", worn[0])
+		}
+		material(t, true, cityProjectionSave(t, city), sword.Code, helm.Code, func(set mod.Set, items []mapload.ModItem) (*FrontEnd, sim.EntityID) {
+			return modTownFront(t, city, items, set, city.Table.Rules), 0
+		}, func(g *FrontEnd) []byte { return cityProjectionSave(t, g) })
 	})
 	t.Run("the town and the main mission are gone", func(t *testing.T) {
 		f := currentTrainingCity(t)

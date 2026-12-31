@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -360,6 +361,43 @@ func packCells(f *FrontEnd) (out []packCell) {
 	return out
 }
 
+// setsWithoutTheirMod opens a save of a mission and one of a town with the mod
+// off, twice, and with it on again. The sets name the same things each time.
+func setsWithoutTheirMod(t *testing.T, front func() *FrontEnd, mission, town []byte) {
+	t.Helper()
+	for _, raw := range [][]byte{mission, town} {
+		want := ""
+		for i, on := range []bool{true, false, false, true} {
+			f := front()
+			if !on {
+				if err := f.SetMods(rules.Default(), mod.Set{Base: f.ModSet().Base}, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			open, inTown, err := f.RestoreOriginal(raw)
+			modsWentOff(t, err)
+			got, none := "", false
+			if inTown {
+				got, none = fmt.Sprint(f.Carried[0].HandSets, packCells(f)), f.Carried[0].HandSets == (sim.HandMarks{})
+				raw = globalsSave(t, f, false)
+			} else {
+				if err := f.App("Hands without their mod").OpenMission(open); err != nil {
+					t.Fatal(err)
+				}
+				rows := f.live.world.SavedHandSets()
+				got, none = fmt.Sprint(rows), len(rows) == 0
+				raw, _, _ = saveCurrentEffect(t, f)
+			}
+			if i == 0 {
+				want = got
+			}
+			if none || got != want {
+				t.Fatalf("LOAD %d with the mod on %v, town %v, holds the sets %s, want %s", i+1, on, inTown, got, want)
+			}
+		}
+	}
+}
+
 // setsBetweenMissions wins the mission of the save mission, where set I lies in
 // the pack beside a twin of its sword. The sets go through a town, its save and
 // load, into the next mission and its restart. A mission with no weapon decision
@@ -404,6 +442,7 @@ func setsBetweenMissions(t *testing.T, front func() *FrontEnd, plain *FrontEnd, 
 	if !exceedsSAV(raw) {
 		t.Fatal("sets in a town fit a plain SAV")
 	}
+	setsWithoutTheirMod(t, front, mission, raw)
 	// The second LOAD reads what the first one wrote. The last mission starts
 	// under the mod with its weapon decision taken away.
 	for _, decides := range []bool{true, true, false} {

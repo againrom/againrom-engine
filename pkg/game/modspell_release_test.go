@@ -216,9 +216,52 @@ func TestReleaseModSpellEditsReachACastAndTheSave(t *testing.T) {
 		t.Errorf("the restored mage's spell is %+v ok=%v, want the edited mana 7 and range 21", slot, ok)
 	}
 
-	plain := spellModFront(t, "")
-	if _, _, err := plain.RestoreOriginal(raw); err == nil {
-		t.Error("a game without the mod loaded the SAV written under it")
+	// Without the mod the SAV opens, and the spell and the hero's book have the
+	// installed cost and reach.
+	plain, _ := openWithoutMods(t, raw)
+	installed, _ := control.live.world.Spell(wall)
+	if now, ok := plain.live.world.Spell(wall); !ok || now.ManaCost != baseline[wall-1].ManaCost || now.MaxRange != installed.MaxRange {
+		t.Errorf("without the mod the spell is %+v, installed %+v", now, installed)
+	}
+	checkBook := func(when string, f *FrontEnd) {
+		w, his := f.live.world, skillCapHero(t, f)
+		now := sim.BookSlotValues(w.Rules(), his, w.Spells())[wall-1]
+		sim.RenewBook(w.Rules(), &his, w.Spells())
+		rule, _ := w.Spell(wall)
+		if want := sim.BookSlotValues(w.Rules(), his, w.Spells())[wall-1]; now != want || int32(now.ManaCost) != rule.ManaCost {
+			t.Errorf("%s the hero's book holds %+v, want %+v and mana %d", when, now, want, rule.ManaCost)
+		}
+	}
+	checkBook("without the mod", plain)
+	// A save without the mod opens under it, and one with it under its next
+	// version, which costs more.
+	next := filepath.Join(dir, "spell-edit")
+	for name, edit := range map[string][2]string{"mod.toml": {"1.0", "1.1"}, "data/spells.toml": {"mana = 7", "mana = 9"}} {
+		p := filepath.Join(next, filepath.FromSlash(name))
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(strings.Replace(string(b), edit[0], edit[1], 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for when, raw := range map[string][]byte{"under the mod's next version": raw, "under a mod the save does not know": exportSave(t, control), "with the mod on again": exportSave(t, plain)} {
+		f := spellModFront(t, dir)
+		open, town, err := f.RestoreOriginal(raw)
+		if err != nil {
+			modLoadRows(t, err)
+		}
+		if town || open == nil {
+			t.Fatalf("%s no mission opens: town %v, %v", when, town, err)
+		}
+		if err := f.App(when).OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		if rule, _ := f.live.world.Spell(wall); rule.ManaCost != 9 {
+			t.Errorf("%s the spell costs %d, want 9", when, rule.ManaCost)
+		}
+		checkBook(when, f)
 	}
 	for _, power := range []int32{0, 100} {
 		t.Run(fmt.Sprintf("whole_columns_power%d", power), func(t *testing.T) {

@@ -860,6 +860,12 @@ func TestATownListNamesTheHolderAsTheTownDoes(t *testing.T) {
 	if got := in.townRows(rows, party, 1); !slices.Equal(got, want) {
 		t.Fatalf("%+v, want %+v", got, want)
 	}
+	// The pack of the second game's town may not name the hero, who has a name.
+	named := []mapload.PartyMember{party[0], {Name: "Aldor", StartingHero: true}}
+	unnamed := []ui.ModMismatchRow{{Kind: ui.ModMismatchItemPack, Mod: "m"}}
+	if got := in.townRows(unnamed, named, 1); len(got) != 1 || got[0].Who != "Aldor" {
+		t.Fatalf("the hero's row without his name reads %+v", got)
+	}
 	// Loss control: a row that names no holder keeps its words.
 	if set := []ui.ModMismatchRow{{Kind: ui.ModMismatchState, Mod: "m"}}; !slices.Equal(in.townRows(set, party, 1), set) {
 		t.Fatal("a row without a holder gained one")

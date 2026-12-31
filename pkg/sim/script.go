@@ -2394,6 +2394,11 @@ func (w *World) containerHolds(c []ItemStack, code uint16) bool {
 	return slices.ContainsFunc(c, func(st ItemStack) bool { return w.isScriptItem(st.ItemInstance, code) })
 }
 
+// ScriptChecksItem reports a check of the script that asks who holds item.
+func (w *World) ScriptChecksItem(item ItemInstance) bool {
+	return !item.Empty() && slices.ContainsFunc(w.script.Checks(), func(c ScriptCheck) bool { return c.HasItem && w.isScriptItem(item, c.Item) })
+}
+
 // DeclareScriptItems installs the items the item codes of a map's script
 // stand for; a code it does not hold is a plain item of that code.
 func (w *World) DeclareScriptItems(items map[uint16]ItemInstance) { w.scriptItems = items }

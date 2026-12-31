@@ -122,8 +122,8 @@ func TestReleaseGuestPartyMemberWieldsAnAddedWeaponRow(t *testing.T) {
 	}
 	kept := ui.ModMismatchRow{Kind: ui.ModMismatchItemWorn, Fate: ui.ModFateKept, Mod: warGlaiveMod, What: "war_glaive",
 		Who: asciiLabel([]byte(off.live.missionPartyMember(bare).Name), off.textSelector())}
-	if !slices.Contains(rows, kept) {
-		t.Fatalf("a LOAD without the glaive's mod lists %+v, want %+v", rows, kept)
+	if !slices.Equal(rows, []ui.ModMismatchRow{kept}) {
+		t.Fatalf("a LOAD without the glaive's mod lists %+v, want %+v alone", rows, kept)
 	}
 }
 

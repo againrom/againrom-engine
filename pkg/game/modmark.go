@@ -555,11 +555,11 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	}
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
-		return modMarkLoad{saved: saved}, nil
+		return modMarkLoad{saved: saved, unmarked: true}, nil
 	}
 	mark, present, err := readModMark(doc)
 	if err == nil && !present {
-		return modMarkLoad{saved: saved}, nil
+		return modMarkLoad{saved: saved, unmarked: true}, nil
 	}
 	var load modMarkLoad
 	apply := func(unread bool) error {
@@ -607,6 +607,12 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 	}
 	loss := &load.loss.modTownLoss
 	loss.mods = presenceOf(mark.Mods, ctx.Set, ctx.Items)
+	loss.mods.unread = unread
+	if mark.Kept != nil {
+		for _, v := range mark.Kept.unread {
+			loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchKeptUnread, Mod: cmp.Or(v.Mod, "?"), What: cmp.Or(v.Key, "?")})
+		}
+	}
 	if unread {
 		loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchUnread})
 	}
@@ -687,6 +693,14 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 			load.loss.things[g.Object] = v.Value
 		}
 	}
+	for _, m := range mark.Items {
+		bare, ok := bareThing(keptHolder{}, m, loss.mods, 1, 0, "")
+		if v, err := savedItemRecord(doc, archiveIndex(m.Object+1)); ok && err == nil {
+			load.loss.things[m.Object] = v.Value
+			bare.Object, bare.Count = m.Object, max(1, v.Value.Count)
+			load.loss.bare = append(load.loss.bare, bare)
+		}
+	}
 	if changed {
 		a, err := readCurrentActions(doc)
 		if err != nil {
@@ -695,11 +709,13 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 		if a != nil && doc.Head.Mission == 0 && a.needsItemTable() {
 			load.records = modDifferenceRows(differences)
 		}
-		if records := movedCodes(mark, ctx.Items); records != nil || a != nil && doc.Head.Mission != 0 {
+		if doc.Head.Mission != 0 || mark.Mission != nil {
+			load.moveClasses(ctx, doc, a, nil)
+		}
+		if records := movedCodes(mark, ctx.Items, loss.mods); records != nil || a != nil && doc.Head.Mission != 0 {
 			if records == nil {
-				records = &recordCodes{items: ctx.Items}
+				records = &recordCodes{items: ctx.Items, mods: loss.mods}
 			}
-			records.mods = loss.mods
 			if err := records.mission(doc, a, mark, ctx, skills, &load); err != nil {
 				return modMarkLoad{}, err
 			}
@@ -810,6 +826,8 @@ type modMarkLoad struct {
 	layers  []modMarkPosition
 	changed bool
 	edited  bool
+	// unmarked is a save without a mark under active mods.
+	unmarked bool
 	// globals is the campaign store of mod globals the mark holds, as the
 	// active mods admit it.
 	globals   modGlobalStore
@@ -828,6 +846,9 @@ type modMarkLoad struct {
 	// gone are the stamped item objects whose mod and key no active mod
 	// declares now; each still holds its stand-in, and the town takes it away.
 	gone []modMarkItem
+	// classes are the units and buildings whose class no active mod holds; each
+	// unit's record holds a base class until the World takes it off the map.
+	classes []goneClass
 	// dropped lists the campaign missions and waiting guests the campaign
 	// decode left out (pruneUndeclaredMissions, adoptChangedGuests).
 	dropped []ui.ModMismatchRow

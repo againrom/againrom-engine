@@ -126,6 +126,14 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 	return "", projectSavedOrderFields(&state.Document.Objects[index-1], current)
 }
 
+// unboundTargetError refuses a target on the field that no record of the
+// document stands for.
+type unboundTargetError struct{ target sim.EntityID }
+
+func (unboundTargetError) Error() string {
+	return "target lacks an exact persisted object binding"
+}
+
 // savedCurrentOrderActorKey is the key of target's record in state: its bound
 // actor record, or the dead root of a body the World w still holds.
 func savedCurrentOrderActorKey(state *SnapshotSAVDocument, w *sim.World, entities []sim.Entity, target sim.EntityID) (uint32, error) {
@@ -162,7 +170,7 @@ func savedCurrentOrderActorKey(state *SnapshotSAVDocument, w *sim.World, entitie
 		}
 	}
 	if index == 0 || int(index) > len(state.Document.Objects) {
-		return 0, fmt.Errorf("target lacks an exact persisted object binding")
+		return 0, unboundTargetError{target}
 	}
 	key, err := savedStructureValue(&state.Document.Objects[index-1], "Identity")
 	if err != nil || key == 0 {

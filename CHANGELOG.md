@@ -28,7 +28,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] When you create a character outside the campaign and go back from the character sheet, the name field is now empty, as in the original. The clan line stays.
 - [BASE] A mage you order to attack your own or an allied unit now uses his marked attack spell on it, as he would against an enemy. He never picks your own units by himself.
 - [BASE] In single player a shop on the map no longer shows the enter pointer, and a click on it is a click on an ordinary building. Network games are unchanged.
-- [BASE] A save now opens when its mods were switched off, removed or added. The load window lists what is missing, and the things of a mod that is off come back when you turn it on again.
+- [BASE] A save now opens when its mods were switched off, removed or added. The load window lists what is missing, and the things of a mod that is off, and the material it gave to other items, come back when you turn it on again.
+- [BASE] A mission save now opens without the mod of its creatures, buildings or spells. They leave the map, and the creatures and buildings come back when you turn the mod on in the same mission.
 - [ROM2] An added mission now pays the promised gold on the first win, including after a load.
 - [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.
 - [BASE] Ctrl-click the ground in either game or an enemy unit in the second game to move and fight along the way. Press A first to attack one target.
@@ -101,6 +102,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With the example mod Two weapon sets, a weapon or shield you change yourself stays in your hero's hands until the fight ends.
 - [ROM1] A mod tavern talk without a mission can ask the player before a companion joins: the `take` reply brings him, another reply brings nobody.
 - [BASE] With a mod that lets a spell such as Fire Ball burn on the ground, the game now saves while the fire lies there, and a save made while the spell is in flight opens again. The fire goes on as without the load.
+- [BASE] After a loaded game the save is no longer refused while units fight a creature that came onto the map since the load, by a spell, a script or a mod that is on again. Shots at it in flight and the things it picked up no longer stop the save either.
 - [ROM2] In an inn talk a guest now speaks with the face the inn shows for him: the orc of the Druids' inn no longer talks as a human swordsman, and the second mission talk of stage 50 (guest 2) no longer has an empty face box.
 - [BASE] With a mod of sharper pictures, a jump across the map or a zoom step no longer freezes the picture; some pictures sharpen a few frames later.
 
@@ -121,7 +123,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] An inn talk of a mod can play once and then be gone (once = true), and an inn row can name its mission by the mission's own key, so a new number no longer breaks it (example kaarg).
 - [ROM2] `-check` warns of four things the second game passes over in silence, and says what to write instead: a school window, a report in the tavern, a speaker's own figure at the inn and a road into a mission. The launch warns too, and the Characters page no longer offers a companion row there.
 - [ROM2] A mod moves a town on the world map and gives it its own flag picture, square, inn, shop, sounds and music.
-- [BASE] A save made inside a mission opens after the mod's files, version, settings or order changed, and the load window names what was lost; a mod switched off, or a removed creature or building, still refuses the load (that comes next).
+- [BASE] A save made inside a mission opens after the mod's files, version, settings or order changed, and the load window names what was lost.
 - [BASE] Mods can supply a .256 or .16a sheet as a folder of PNG frames. The sheet example gives valuable loot a larger turquoise purse.
 - [BASE] A mod's document folder can have its own sheet, arrows, OK button and text colour. The Documents page of the map editor sets them.
 - [BASE] A mod can keep its own numbers for a mission, a campaign or a hero: they are saved and shown in its windows, and a mod can read the elapsed mission time (example orc-hunt).

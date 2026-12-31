@@ -170,6 +170,9 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		if leaves != nil {
 			leaves.stateMission(src)
 		}
+		if src.mods.changed && src.mission != nil {
+			src.mods.moveClasses(mods, nil, nil, src.mission)
+		}
 		src.projectiles, src.hasProjectiles, err = originalProjectiles(sf)
 		if err != nil {
 			return nil, damagedSave(err)
@@ -520,7 +523,7 @@ type originalMissionPlan struct {
 // planMission builds the candidate of a mission SAV and its restored party.
 // units is the candidate's unit bundle. A refusal changes nothing.
 func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSet, selectedMarkers map[int]bool) (*originalMissionPlan, error) {
-	if err := src.checkMissionMods(in); err != nil {
+	if err := src.readyGoneSpells(in); err != nil {
 		return nil, err
 	}
 	sf, n := src.sf, src.campaign.mission
@@ -551,6 +554,11 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	}
 	applyOriginalCharacterName(restored, src.characterName)
 	mapload.NameParty(restored)
+	if src.mods.changed {
+		if err := src.mods.loss.takeWaitingLoss(src, in.table, src.mods.loss.spells, restored); err != nil {
+			return nil, err
+		}
+	}
 	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {
 		return !l.party() || !slices.ContainsFunc(restored, func(p mapload.PartyMember) bool { return p.ID == l.Member })
 	})
@@ -640,6 +648,9 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 		if err != nil {
 			return nil, src.misfitOf(err)
 		}
+		if len(src.mods.classes) != 0 {
+			registry.numberLast(src.mods.classes, src.archiveObjects())
+		}
 		censusOriginalBlocks(m, sf, &r)
 		// Report after the opener applies the fog plane.
 		report := func(applied bool) {
@@ -658,14 +669,22 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			if ms.changedMods = src.mods.changed; ms.changedMods {
 				ms.goneSpells = goneSpells(in.table)
 			}
-			l := originalLoad{ms: ms, src: src, in: in, registry: registry, r: &r}
+			otherBooks := ms.changedMods || src.mods.unmarked
+			if otherBooks {
+				ms.World.AwaitLoadedBooks()
+			}
+			l := originalLoad{ms: ms, src: src, in: in, registry: registry, r: &r, candidate: plan.candidate}
+			var own []sim.SpellRule
+			if gone := src.mods.loss.ending; gone != 0 {
+				own = ms.World.LendLoadedSpells(gone)
+			}
 			for _, step := range originalLoadSteps() {
 				if err := step.run(l); err != nil {
 					return src.misfitOf(err)
 				}
 			}
-			if len(src.mods.loss.gone) > 0 {
-				return fmt.Errorf(missionWords(in.selector).Text("load.mods.unbound"), src.mods.loss.gone[0].Key)
+			if err := l.takeLeftThings(); err != nil {
+				return err
 			}
 			if src.mods.aliases != nil {
 				ms.ownAliases = src.mods.aliases
@@ -679,11 +698,16 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 					return err
 				}
 			}
+			l.endGoneSpells(own)
 			if err := l.takeGoneSpells(); err != nil {
 				return err
 			}
-			if err := l.returnToMission(); err != nil {
+			if err := l.takeGoneClasses(); err != nil {
 				return err
+			}
+			l.returnToMission()
+			if otherBooks {
+				ms.World.RenewLoadedBooks()
 			}
 			currentGroups, _, _ := ms.World.SavedGroups()
 			r.GroupsRestored, r.GroupIssues = len(currentGroups), ms.World.SavedGroupIssues()
@@ -711,11 +735,10 @@ func (l originalLoad) restoreWorldPositions() error {
 	}
 	for i, id := range l.ms.Start.IDs {
 		if i < len(l.ms.Party) {
+			l.bareLayers(id, slices.DeleteFunc(slices.Clone(party), func(p modMarkPosition) bool { return p.Member != l.ms.Party[i].ID }))
 			for _, p := range off {
 				if p.Member == l.ms.Party[i].ID {
-					if err := l.packLayers(id, false, []modMarkPosition{p}, items); err != nil {
-						return err
-					}
+					l.packLayers(id, false, []modMarkPosition{p}, items)
 				}
 			}
 		}
@@ -757,10 +780,15 @@ func (l originalLoad) restoreWorldPositions() error {
 		}
 		worn := one[0].Positions
 		if _, live := l.ms.World.Entity(k.id); live || k.body {
-			if err := l.packLayers(k.id, k.body, off, items); err != nil {
-				return err
-			}
+			l.bareLayers(k.id, marks[k])
+			l.packLayers(k.id, k.body, off, items)
 		} else if inRoster {
+			for _, p := range marks[k] {
+				if v, ok := p.bare(l.src.mods.loss.mods); ok {
+					v.Member, v.who = member.ID, member.Name
+					l.src.mods.loss.kept.Things = append(l.src.mods.loss.kept.Things, v)
+				}
+			}
 			for _, v := range off {
 				row, thing := v.lost(l.src.mods.loss.mods)
 				row.Who = member.Name
@@ -802,6 +830,8 @@ type originalLoad struct {
 	in       originalInstall
 	registry *originalActorRegistry
 	r        *OriginalSaveResume
+	// candidate is the campaign the LOAD commits.
+	candidate *restoreCandidate
 }
 
 // scriptRecordSource translates the saved actor registry into the record tables
@@ -817,6 +847,7 @@ func (l originalLoad) scriptRecordSource() scriptRecordSource {
 			units[body.MapUnitID] = id
 		}
 	}
+	l.bindReturning(units)
 	source := scriptRecordSource{
 		Units:      units,
 		Structures: mapload.ScriptStructures(ms.Map),
@@ -858,10 +889,26 @@ func (l originalLoad) bindScriptRecords() error {
 		return nil
 	}
 	source := l.scriptRecordSource()
-	refs := campaignScriptRefsWith(ms.Map, l.in.table, ms.Party, ms.Number, &source)
-	program, err := ms.bindScript(l.in.table, refs)
+	bind := func() (*sim.Script, error) {
+		return ms.bindScript(l.in.table, campaignScriptRefsWith(ms.Map, l.in.table, ms.Party, ms.Number, &source))
+	}
+	program, err := bind()
 	if err != nil || program == nil {
 		return err
+	}
+	// The script names a gone unit no more, as after the next LOAD.
+	if gone := l.goneMapUnits(source.Units); len(gone) != 0 {
+		for _, c := range program.Checks() {
+			_, one := gone[c.Unit]
+			_, two := gone[c.Unit2]
+			src.mods.loss.goal = src.mods.loss.goal || c.HasUnit && one || c.HasUnit2 && two
+		}
+		for _, number := range gone {
+			delete(source.Units, number)
+		}
+		if program, err = bind(); err != nil || program == nil {
+			return err
+		}
 	}
 	return ms.World.RestoreScriptProgram(program)
 }

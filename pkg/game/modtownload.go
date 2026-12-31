@@ -69,7 +69,7 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 		}
 	}
 	var things []keptThing
-	if len(l.gone) != 0 {
+	if len(l.gone)+len(l.loss.bare) != 0 {
 		doc, err := sav.DecodeDocumentData(saved)
 		if err != nil {
 			return loss, err
@@ -108,6 +108,22 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 			}
 			loss.add(row)
 		}
+		for _, v := range l.loss.bare {
+			// What no pack or slot of the party holds is no hero's.
+			if held, ok := goneModItem(&doc, v.Object, party, chars, graph); ok {
+				i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == held.member })
+				v.Object, v.Member, v.who, v.Slot, v.at = 0, held.member, party[i].Name, held.slot, held.at
+				things = append(things, v)
+			}
+		}
+	}
+	for _, p := range l.layers {
+		if v, ok := p.bare(loss.mods); ok {
+			if i := slices.IndexFunc(party, func(m mapload.PartyMember) bool { return m.ID == p.Member }); i >= 0 {
+				v.Member, v.who = p.Member, party[i].Name
+				things = append(things, v)
+			}
+		}
 	}
 	for _, layer := range off {
 		if i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == layer.Member }); i >= 0 {
@@ -134,12 +150,12 @@ func (loss *modTownLoss) add(row ui.ModMismatchRow) {
 }
 
 // townRows gives every holder of rows the name the town's character pane
-// shows. A row without one is the starting hero's: only his name is no part of
-// a town save.
+// shows. A row without one is the starting hero's: only his name may be no part
+// of a town save, or of the pack one of the second game has apart from him.
 func (in *InstallResources) townRows(rows []ui.ModMismatchRow, party []mapload.PartyMember, selector int) []ui.ModMismatchRow {
 	holder := func(row ui.ModMismatchRow) int {
 		return slices.IndexFunc(party, func(p mapload.PartyMember) bool {
-			return p.Name == row.Who && (row.Who != "" || p.StartingHero)
+			return row.Who != "" && p.Name == row.Who || row.Who == "" && p.StartingHero
 		})
 	}
 	rows = rowsByHolder(rows, func(row ui.ModMismatchRow) int {
@@ -174,6 +190,10 @@ func (p modMarkPosition) lost(mods modPresence) (ui.ModMismatchRow, *keptThing) 
 	thing := newKeptThing(keptHolder{}, p.modMarkItem, p.Position.Item, 1, 0, p.Position.Key)
 	thing.Marked = p.Marked
 	return row, &thing
+}
+
+func (p modMarkPosition) bare(mods modPresence) (keptThing, bool) {
+	return bareThing(keptHolder{}, p.modMarkItem, mods, 1, 0, p.Position.Key)
 }
 
 func lostLayer(who, modID, key string) ui.ModMismatchRow {

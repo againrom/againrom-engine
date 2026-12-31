@@ -119,6 +119,22 @@ type SnapshotSAVActor struct {
 	packTail   int
 }
 
+// whole is the decoded document of a complete state, nil for none.
+func (state *SnapshotSAVDocument) whole() *sav.DocumentData {
+	if state == nil {
+		return nil
+	}
+	return state.Document
+}
+
+// actorRows are the actors of the document, none for no document.
+func (state *SnapshotSAVDocument) actorRows() []SnapshotSAVActor {
+	if state == nil {
+		return nil
+	}
+	return state.Actors
+}
+
 func cloneSavedDocument(src *SnapshotSAVDocument, allowCurrentSackDrift ...bool) (*SnapshotSAVDocument, error) {
 	if src == nil {
 		return nil, nil
@@ -259,6 +275,24 @@ func validateSavedDocumentWorld(state *SnapshotSAVDocument, world *sim.World) er
 	// which already have a constructor basis. This validates retained bindings;
 	// projectCurrentActions checks complete coverage on the constructed graph.
 	return nil
+}
+
+// unrecordedUnits are the units on the field that no actor row of state names:
+// those made since the LOAD that read its document, by a script, a summon, a
+// mod that is on again or a cheat. The first pass of a SAVE projects that
+// document, where they are a gap. The document the SAVE writes has a record of
+// every unit, so there the answer is empty and each check stands whole.
+func unrecordedUnits(state *SnapshotSAVDocument, world *sim.World) map[sim.EntityID]bool {
+	out := map[sim.EntityID]bool{}
+	for _, e := range world.EntityView() {
+		out[e.ID] = true
+	}
+	for _, a := range state.Actors {
+		if !a.Retired {
+			delete(out, a.EntityID)
+		}
+	}
+	return out
 }
 
 func restoreSavedDocument(ms *Mission, source *SnapshotSAVDocument) error {

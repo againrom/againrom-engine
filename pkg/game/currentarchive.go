@@ -158,7 +158,9 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[archiv
 	}
 	bindings := map[uint32]SnapshotSAVGroupBinding{}
 	for _, b := range state.GroupBindings.Groups {
-		bindings[b.ID] = b
+		if !b.RootOnly {
+			bindings[b.ID] = b
+		}
 	}
 	groups, _, _ := w.SavedGroups()
 	for _, g := range groups {

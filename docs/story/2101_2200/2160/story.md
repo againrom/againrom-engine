@@ -34,7 +34,7 @@ The example avenger sends another orc after the killer of one, a set number of t
 17. Off the map both answers are False. In a window a cell not seen now gives None, and units not shown do not count.
 18. A drawing function cannot make a unit. A button is refused and `-check` warns. In a town `cell` stops the function.
 19. A unit made in the middle of a step leaves the references of the running passes good.
-20. Two players and a loaded game stay equal. A save opens with the mod off, and a unit not of that mod stands.
+20. Two players and a loaded game stay equal. With the mod off the unit stands; a creature of the mod waits for it.
 
 ## Code
 

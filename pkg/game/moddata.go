@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
@@ -258,8 +259,11 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 	}
 	if f.Table != nil {
 		r.numbers.itemsOf(f.Table)
-		f.Table.Mods.UnitNames = classNames(r.numbers.units, f.Table.Mods.Creatures)
-		f.Table.Mods.BuildingNames = classNames(r.numbers.structures, nil)
+		l, _ := locale.ByBaseSuffix(f.Archives.BaseID())
+		f.Table.Mods.UnitNames = classNames(r.numbers.units, f.Table.Mods.Creatures, classWords(d.Creatures.Creatures, l.Code,
+			func(c mod.Creature) (mod.RowHead, string, string) { return c.RowHead, c.Key, c.Name }))
+		f.Table.Mods.BuildingNames = classNames(r.numbers.structures, nil, classWords(d.Structures.Structures, l.Code,
+			func(s mod.Structure) (mod.RowHead, string, string) { return s.RowHead, s.Key, s.Name }))
 	}
 	// The missions apply before the structures; the map rules read the
 	// mod's structure rows and run once those are applied.

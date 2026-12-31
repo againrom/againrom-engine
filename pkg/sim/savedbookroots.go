@@ -154,7 +154,7 @@ func (w *World) validateSavedBookRoots() error {
 		for slot, id := range root.Slots {
 			if id != 0 {
 				child := w.savedObjects.spell(id)
-				if child == nil || !w.bookRootValueMatches(child.Value, values[slot]) {
+				if child == nil || !w.oldBooks && !w.bookRootValueMatches(child.Value, values[slot]) {
 					return fmt.Errorf("sim: saved book root differs from current actor")
 				}
 			}

@@ -30,8 +30,11 @@ func init() {
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing", "MissionBodies", "RestoreMissionBodies", "BodyClaims", "MissionMarks", "LoosePlanes")
 	worldMethods = append(worldMethods, "LooseCommand")
-	worldMethods = append(worldMethods, "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells")
-	worldWriters = append(worldWriters, "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells")
+	worldMethods = append(worldMethods, "ScriptChecksItem", "RenewLoadedBooks", "AwaitLoadedBooks", "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells",
+		"TakeLoadedUnits", "ReturnLoadedUnit", "TakeLoadedStructures", "ReturnLoadedStructure", "LendLoadedSpells", "EndLoadedSpells", "DropLoadedObject", "RemakeLoadedItems")
+	worldWriters = append(worldWriters, "RenewLoadedBooks", "AwaitLoadedBooks", "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells",
+		"TakeLoadedUnits", "ReturnLoadedUnit", "TakeLoadedStructures", "ReturnLoadedStructure", "LendLoadedSpells", "EndLoadedSpells", "DropLoadedObject", "RemakeLoadedItems")
+	worldArgReaders["ScriptChecksItem"] = []reflect.Value{reflect.ValueOf(ItemInstance{})}
 	worldArgReaders["LooseCommand"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
 	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
 	worldArgReaders["LoosePlanes"] = []reflect.Value{reflect.ValueOf([]SavedActorBlock(nil))}

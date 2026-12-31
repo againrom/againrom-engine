@@ -121,6 +121,16 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	return c.Actor, c.Pack, c.Worn, err
 }
 
+// CreatureOfRow is the creature of Units row, whatever other row has its name.
+func CreatureOfRow(row int, t *Table, diff Difficulty) (sim.SpellCreature, error) {
+	if t == nil || t.Units == nil || row <= 0 || row >= t.Units.Len() {
+		return sim.SpellCreature{}, fmt.Errorf("creature row %d is unavailable", row)
+	}
+	local := *t
+	local.Units = cheatDefinition{t.Units, row}
+	return CheatCreature(t.Units.EntryName(row), false, &local, diff)
+}
+
 // CheatCreature builds the actor a summon names: the creature of that name, else
 // the person. hero builds the person as a hero, which leaves with the party at
 // the mission's end (UNIT-741); it changes no creature.

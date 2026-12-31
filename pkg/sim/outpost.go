@@ -506,7 +506,8 @@ func (w *World) reformOutpostGroup(owner, selector uint32, ids []EntityID) {
 	}
 	g, orders := w.constructedGroup(owner, selector, members, w.scriptNamedGroups(), false)
 	if old := w.outpostGroup(owner, selector); old != nil {
-		g.ID, g.ContainerID, g.OwnerID, g.Authored, g.Reference = old.ID, old.ContainerID, old.OwnerID, old.Authored, old.Reference
+		g.ID, g.ContainerID, g.OwnerID, g.Authored = old.ID, old.ContainerID, old.OwnerID, old.Authored
+		g.Reference, g.Owner = old.Reference, old.Owner
 		g.Members = append(slices.Clone(old.Members), g.Members...)
 		*old = g
 	} else {

@@ -295,7 +295,7 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 		AutoSpells: sim.AutoSpellsOf(31), Carried: []uint16{held[0].Code}, CarriedItems: held[:1]}
 	src.quickSpells[0] = ui.Shortcut{Spell: 29}
 	draft := CampaignSession{quickSpells: src.quickSpells}
-	var loss modTownLoss
+	loss := modTownLoss{mods: presenceOf(set.Record().Mods, mod.Set{}, nil)}
 	loadWaiting := func() {
 		t.Helper()
 		if err := draft.forgetGoneSpells(src, next.Table, nil, &loss, nil, nil); err != nil {
@@ -331,6 +331,22 @@ func TestABroughtSpellHasANumberOfItsOwnAndTheSaveKeepsIt(t *testing.T) {
 	}
 	if !slices.Equal(loss.rows, listed) {
 		t.Fatalf("waiting losses %+v, want %+v", loss.rows, listed)
+	}
+	// A mark that does not read cannot tell of the mods, so the list does. A
+	// save that states it had none is silent.
+	for _, unread := range []bool{true, false} {
+		late := mapload.PartyMember{Name: "Late", Mage: true, Book: mage.Book, KnownSpells: mage.KnownSpells}
+		src.guest, loss = &guestMission{member: &late}, modTownLoss{mods: modPresence{unread: unread}}
+		loadWaiting()
+		listed = nil
+		for _, row := range want {
+			if row.Who = late.Name; unread {
+				listed = append(listed, row)
+			}
+		}
+		if late.KnownSpells != own || !slices.Equal(loss.rows, listed) {
+			t.Fatalf("a mark unread %v: knows %#x, lists %+v, want %+v", unread, late.KnownSpells, loss.rows, listed)
+		}
 	}
 
 	// A set voices a brought spell only for a table that brings it.

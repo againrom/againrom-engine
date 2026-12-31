@@ -240,15 +240,21 @@ func cheatCount(s string) (uint32, string) {
 // Inn ally built into the mission's actor manifest under its Units row name,
 // so SAVE writes it and LOAD names it again.
 func (mw *mapWorld) rememberCreatedActor(id sim.EntityID, name string) {
-	manifest := cloneActorManifest(mw.mission.state.ActorManifest)
+	mw.mission.state.enterCreatedActor(id, name)
+	mw.installActorManifest(mw.mission.state.ActorManifest, mw.mission.table)
+	mw.rememberCheatCharacter(id, name)
+}
+
+// enterCreatedActor gives an actor createActor built its row in the manifest,
+// which a mission of its own units alone may not have yet.
+func (ms *Mission) enterCreatedActor(id sim.EntityID, name string) {
+	manifest := cloneActorManifest(ms.ActorManifest)
 	if manifest == nil {
 		manifest = &SnapshotActorManifest{Version: actorManifestVersion}
 	}
 	manifest.NativeNamesOnly = false
 	manifest.Actors = append(manifest.Actors, SnapshotActor{ID: id, Name: name, Constructed: true})
-	mw.mission.state.ActorManifest = manifest
-	mw.installActorManifest(manifest, mw.mission.table)
-	mw.rememberCheatCharacter(id, name)
+	ms.ActorManifest = manifest
 }
 
 func (mw *mapWorld) rememberCreatedActors(actors []sim.CreatedActor) {

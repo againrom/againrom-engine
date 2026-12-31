@@ -303,7 +303,11 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []archiveIndex) { savedObjectSetRefs(actor, field, refs, false) })
 	}
 	sacks := boundGroundSacks(world)
+	unrecorded := unrecordedUnits(state, world)
 	for _, c := range r.Containers {
+		if c.Owner.Kind == sim.SavedOwnerActorPack && unrecorded[c.Owner.Entity] {
+			continue // his record, and his pack in it, are the writer's
+		}
 		var values []sim.ItemStack
 		var index archiveIndex
 		field, cursor := "Inventory", "Inventory1C"

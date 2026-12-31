@@ -120,6 +120,26 @@ const (
 	ModMismatchMain
 	// ModMismatchPart: What, one of the Lost names, could not be read.
 	ModMismatchPart
+	// ModMismatchCreature and ModMismatchBuilding: What of mod Mod, whose class
+	// the mods no longer bring, left the map. ModMismatchClass: a unit or a
+	// building of a class known by its number What alone did.
+	ModMismatchCreature
+	ModMismatchBuilding
+	ModMismatchClass
+	// ModMismatchCast: spell What, in flight, at work or under way, ended.
+	ModMismatchCast
+	// ModMismatchGoal: the mission's script asks about something that left.
+	ModMismatchGoal
+	// ModMismatchUnheld: thing What of mod Mod, which no hand gave up, is lost.
+	ModMismatchUnheld
+	// ModMismatchWaits: What found no room and stays put away.
+	ModMismatchWaits
+	// ModMismatchKeptUnread: What of mod Mod was put away in the save, whose
+	// row of it does not read. Either may be unknown.
+	ModMismatchKeptUnread
+	// ModMismatchHire: hired creature What, which no mod brings, left the party
+	// in a town.
+	ModMismatchHire
 )
 
 // ModFate is what became of a row's thing under changed mods.
@@ -273,6 +293,24 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.spell")
 	case ModMismatchRoles:
 		return f.word("load.roles.row")
+	case ModMismatchCreature:
+		return f.word("load.mods.creature")
+	case ModMismatchBuilding:
+		return f.word("load.mods.building")
+	case ModMismatchClass:
+		return f.word("load.mods.class")
+	case ModMismatchCast:
+		return f.word("load.mods.cast")
+	case ModMismatchGoal:
+		return f.word("load.mods.goal")
+	case ModMismatchUnheld:
+		return f.word("load.mods.unheld")
+	case ModMismatchWaits:
+		return f.word("load.mods.waits")
+	case ModMismatchKeptUnread:
+		return f.word("load.mods.kept_unread")
+	case ModMismatchHire:
+		return f.word("load.mods.hire")
 	}
 	return ""
 }
@@ -281,6 +319,38 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 // its own.
 func (f *flow) modFateWord(r ModMismatchRow) string {
 	ground, spell := r.Kind == ModMismatchGround, r.Kind == ModMismatchSpell
+	if r.Kind == ModMismatchCreature {
+		switch r.Fate {
+		case ModFateKept:
+			return f.word("load.mods.kept_creature")
+		case ModFateReturned:
+			return f.word("load.mods.back_creature")
+		case ModFateExpired:
+			return f.word("load.mods.expired_creature")
+		}
+	}
+	if r.Kind == ModMismatchBuilding {
+		switch r.Fate {
+		case ModFateKept:
+			return f.word("load.mods.kept_building")
+		case ModFateReturned:
+			return f.word("load.mods.back_building")
+		case ModFateExpired:
+			return f.word("load.mods.expired_building")
+		}
+	}
+	if r.Kind == ModMismatchHire && r.Fate == ModFateKept {
+		return f.word("load.mods.kept_hire")
+	}
+	if r.Kind == ModMismatchMaterial {
+		switch r.Fate {
+		case ModFateKept:
+			return f.word("load.mods.kept_material")
+		case ModFateReturned:
+			return f.word("load.mods.back_material")
+		}
+		return f.word("load.mods.material")
+	}
 	switch r.Fate {
 	case ModFateKept:
 		switch {

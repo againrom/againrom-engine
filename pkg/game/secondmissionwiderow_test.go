@@ -57,7 +57,11 @@ func secondPageSave(t *testing.T, f *FrontEnd, app *ui.App) []byte {
 	if _, err := prepared.Commit(true); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "page.sav"))
+	files, err := filepath.Glob(filepath.Join(dir, "page.*")) // a state with things of a mod is a SAVX
+	if err != nil || len(files) != 1 {
+		t.Fatal("the page wrote", files, err)
+	}
+	raw, err := os.ReadFile(files[0])
 	if err != nil {
 		t.Fatal(err)
 	}

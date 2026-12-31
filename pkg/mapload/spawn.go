@@ -1714,11 +1714,22 @@ type ModClassName struct {
 	Mod string `json:"mod,omitempty"`
 	Key string `json:"key,omitempty"`
 	Row int    `json:"row,omitempty"`
+	// Name is what the player sees; it is no part of the identity.
+	Name string `json:"name,omitempty"`
+}
+
+// ClassTables answer for the class numbers of the installed tables. StandIn is
+// a creature of the base game.
+type ClassTables interface {
+	Missing(building bool, id, row int) bool
+	StandIn() (id, row int)
 }
 
 // ModContext is the mod set a session runs under.
 type ModContext struct {
 	UnitNames, BuildingNames map[int]ModClassName
+	// Classes are set for a LOAD alone; nil takes every number for a known one.
+	Classes ClassTables
 	// Set is the resolved mod set; empty when no mod is active.
 	Set mod.Set
 	// AcceptUnmarked is the player's old word for saves without a mod mark.

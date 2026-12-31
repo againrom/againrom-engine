@@ -147,11 +147,13 @@ func (s *CampaignSession) forgetGoneSpells(src *originalSource, t *mapload.Table
 			spells.list(loss, party[i].Name, spells.forget(&party[i])&^told[party[i].Name], ui.ModFateLost)
 		}
 	}
-	return loss.takeWaitingLoss(src, t, spells)
+	return loss.takeWaitingLoss(src, t, spells, nil)
 }
 
-// A won link reports its final member. Its starting party is history.
-func (loss *modTownLoss) takeWaitingLoss(src *originalSource, t *mapload.Table, spells townSpells) error {
+// A won link reports its final member. Its starting party is history. Of a
+// member of standing, the party in the mission, the World tells
+// (takeGoneSpells).
+func (loss *modTownLoss) takeWaitingLoss(src *originalSource, t *mapload.Table, spells townSpells, standing []mapload.PartyMember) error {
 	links, _ := (campaignHeroes{records: src.guest}).links()
 	for _, g := range links {
 		for _, layer := range src.mods.waitingLayers[[2]string{g.mission.Mod, g.mission.Key}] {
@@ -185,26 +187,29 @@ func (loss *modTownLoss) takeWaitingLoss(src *originalSource, t *mapload.Table, 
 			if err := rows.capMember(p, t); err != nil {
 				return fmt.Errorf("waiting mission %d: %w", g.mission.Number, err)
 			}
-			spells.list(rows, p.Name, lost, ui.ModFateLost)
+			stands := slices.ContainsFunc(standing, func(o mapload.PartyMember) bool {
+				return p.ID != "" && o.ID == p.ID || p.StartingHero && o.StartingHero
+			})
+			// Of a save that states it had no mod, nothing brought the spell.
+			if !stands && (len(loss.mods.saw) != 0 || loss.mods.unread) {
+				spells.list(rows, p.Name, lost, ui.ModFateLost)
+			}
 		}
 	}
 	return nil
 }
 
 // takeSavedSpells readies a mission save for a World without the spells: it
-// answers one in flight or under way, which refuses the LOAD, else drops the
-// orders for them and lists their books and scrolls with the things to take.
-func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpells) (int, error) {
+// notes those in flight or under way, which the World ends (endGoneSpells),
+// drops the orders for the others and lists their books and scrolls with the
+// things to take.
+func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpells) error {
 	loss, file := &src.mods.loss, src.missionDocument.Document
 	a, err := readCurrentActions(file)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	for n := range sim.SpellIDLimit {
-		if spells.gone&castingSpells(doc, a, src.mission)&(1<<n) != 0 {
-			return n, nil
-		}
-	}
+	loss.ending = spells.gone & castingSpells(doc, a, src.mission)
 	loss.spells, loss.books = spells, map[int]uint16{}
 	for i := range doc.Objects {
 		// The engine document alone says where each thing lies.
@@ -233,7 +238,7 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 		if v.PendingOrder.IsCastRow() && gone(uint32(v.PendingOrder.Spell)) {
 			v.PendingOrder = sim.PendingOrder{}
 		}
-		if c := v.Current; c != nil && gone(uint32(c.AdmittedBookSpell)) {
+		if c := v.Current; c != nil && gone(uint32(c.AdmittedBookSpell)) && loss.ending&(1<<c.AdmittedBookSpell) == 0 {
 			c.AdmittedBookSpell = 0
 		}
 	}
@@ -245,7 +250,7 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 		}
 	}
 	if a == nil {
-		return 0, nil
+		return nil
 	}
 	for i, run := range a.Runs {
 		// The cast motion plays on, without the sound of its spell.
@@ -271,9 +276,9 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 	}
 	b, err := json.Marshal(a)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	return 0, sav.SetNativeActions(&file.State, b)
+	return sav.SetNativeActions(&file.State, b)
 }
 
 // savedOrders are the orders of units a mission save holds, in its engine

@@ -312,6 +312,35 @@ func (w *World) RefreshPlayerBooks(player uint32) int {
 	return walked
 }
 
+// RenewBook gives each spell of e's book the cost and the reach its row of
+// table has, where RefreshBook keeps the cost the book holds.
+func RenewBook(r Rules, e *Entity, table []SpellRule) {
+	if !e.Book.HasInstances() {
+		return
+	}
+	for _, rule := range table {
+		if slot := e.Book.Slot(rule.ID); slot != nil && knowsSpell(*e, uint32(rule.ID)) {
+			*slot = bookInstanceOf(rule)
+		}
+	}
+	RefreshBook(r, e, table)
+}
+
+// AwaitLoadedBooks begins a LOAD under other mods than the save's: the spells of
+// the books in it may differ from what these mods make of them, until
+// RenewLoadedBooks.
+func (w *World) AwaitLoadedBooks() { w.oldBooks = true }
+
+// RenewLoadedBooks renews every book of a World loaded under other mods than
+// its save's.
+func (w *World) RenewLoadedBooks() {
+	w.oldBooks = false
+	for i := range w.entities {
+		RenewBook(w.rules, &w.entities[i], w.spells)
+		w.refreshSavedBookRoots(i)
+	}
+}
+
 func (w *World) refreshAppliedBook(ci int, id uint32) {
 	if !w.entities[ci].Book.HasInstances() {
 		return

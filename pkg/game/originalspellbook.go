@@ -67,12 +67,21 @@ func refreshPartyBook(r sim.Rules, p *mapload.PartyMember, table []sim.SpellRule
 }
 
 func refreshDerivedPartyBook(p *mapload.PartyMember, table *mapload.Table) {
+	derivePartyBook(p, table, sim.RefreshBook)
+}
+
+// renewPartyBook is refreshDerivedPartyBook that takes the costs of table too.
+func renewPartyBook(p *mapload.PartyMember, table *mapload.Table) {
+	derivePartyBook(p, table, sim.RenewBook)
+}
+
+func derivePartyBook(p *mapload.PartyMember, table *mapload.Table, walk func(sim.Rules, *sim.Entity, []sim.SpellRule)) {
 	if !p.Book.HasInstances() {
 		return
 	}
 	d, _, _ := mapload.PartySpawnWithTable(*p, table)
 	e := sim.Entity{Book: p.Book, KnownSpells: p.KnownSpells, Skill: d.Skill, Mind: d.Mind}
-	sim.RefreshBook(mapload.TableRules(table), &e, mapload.SpellRules(table))
+	walk(mapload.TableRules(table), &e, mapload.SpellRules(table))
 	p.Book = e.Book
 }
 

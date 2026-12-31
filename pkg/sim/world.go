@@ -2064,6 +2064,9 @@ type World struct {
 	unpaidOwners [scriptprofile.MaxPlayers]bool
 
 	smoothRegen bool
+	// oldBooks is up from AwaitLoadedBooks to RenewLoadedBooks within one LOAD.
+	// It is not state: no byte form carries it, and a decode keeps it.
+	oldBooks bool
 
 	// burst holds the Fire_Ball burst's installed phase count and the blasts of
 	// the current effect walk that have not yet built their record. Neither is

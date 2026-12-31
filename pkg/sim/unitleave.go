@@ -23,8 +23,9 @@ const (
 	loadUnbound
 	seatReplaced
 	absentWalk
+	classGone
 	lastLeaveWay
-	anyRemoval = recordRemoved | recordDecayed | corpseRaised | heroReturns | outpostReturns | playerLeaves | loadTerminal | loadPlacement | loadUnbound
+	anyRemoval = recordRemoved | recordDecayed | corpseRaised | heroReturns | outpostReturns | playerLeaves | loadTerminal | loadPlacement | loadUnbound | classGone
 )
 
 type absenceRule uint8
@@ -152,8 +153,11 @@ var unitLeaveRules = []leaveRule{
 	{"entities[].deadRank", identityKept, corpseTorn, leaveActor, rankBody},
 	{"attached[].Target", absentAllowed, corpseExpiry, leaveActor, expireLeavingBody},
 
-	{"inn.InnGuests[].Entity", absentAllowed, playerLeaves, beforeRemoval, leaveInnGuests},
-	{"shops[].Guests[]", absentAllowed, playerLeaves, beforeRemoval, leaveShopGuests},
+	{"bookCasts[].Target scrollCasts[].Target entities[].PendingOrder.Target", settledInSameStep, classGone, leaveActor, endCastsAtGone},
+	{"entities[].HeldOrder.Target entities[].EscortTarget casts[].Target deliveries[].Target", absentAllowed, classGone, leaveActor, endOrdersAtGone},
+
+	{"inn.InnGuests[].Entity", absentAllowed, playerLeaves | classGone, beforeRemoval, leaveInnGuests},
+	{"shops[].Guests[]", absentAllowed, playerLeaves | classGone, beforeRemoval, leaveShopGuests},
 	{"attached[].Target", absentAllowed, recordDecayed, beforeRemoval, expireLeavingBodies},
 	{"positions{key}", actorRequired, heroReturns, beforeRemoval, rememberHero},
 	{"carried equipment", actorRequired, anyRemoval, collectHoldings, holdLeavingItems},
@@ -187,7 +191,7 @@ var unitLeaveRules = []leaveRule{
 	{"attached[].Target", absentAllowed, recordDecayed, finishRemoval, expireLeavingBodies},
 	{"reuse[].id", identityKept, playerLeaves, finishRemoval, poolLeavingPlayers},
 	{"reuse[].id", identityKept, heroReturns | outpostReturns, finishRemoval, unpoolReturningActor},
-	{"deadBodies[].ID", identityKept, loadPlacement | loadUnbound, finishRemoval, discardPlacementBodies},
+	{"deadBodies[].ID", identityKept, loadPlacement | loadUnbound | classGone, finishRemoval, discardPlacementBodies},
 	{"positions{key}", actorRequired, heroReturns, afterReturn, restoreLeavingHero},
 
 	keeps("entities[].HeldOrder.Target", absentAllowed),

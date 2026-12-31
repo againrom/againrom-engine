@@ -1518,7 +1518,8 @@ member, dropped, worn out or gone leaves its own place empty; the other hand
 and the other set stay. A thing bought back is a new thing.
 
 The sets stay with the hero or companion: through the town, its saves and the
-next missions. A saved game and a player who joins keep them. A mission started
+next missions. A saved game and a player who joins keep them. A save opened with
+the mod off keeps them for the time it is on again. A mission started
 without a mod that has `on_weapon` ends them, and so does a new map of a
 network game. An exported character takes none along.
 
@@ -2284,8 +2285,9 @@ player with the lowest number to whom the first human player is hostile. So at
 A computer player's unit guards its cell and fights what it sees. A human player's
 unit takes orders like a hired one and stays behind when the mission ends.
 Either gives experience, gold and quest credit when it dies.
-A save holds it. With your mod off the save still opens and the unit stays on the map. Only a
-creature that your mod itself brought stops the LOAD, which names it, until the mod is on.
+A save holds it. With your mod off the save still opens and the unit stays on the map. A creature
+that your mod itself brought leaves the map then, and the window names it. It comes back, to its
+owner too, when the mod is on in the same mission (Saves).
 
 `passable` tells whether the ground takes the unit, `free` whether no unit of its layer (ground or air)
 stands on the cell, steps into it or is about to. `who` is a unit or a name and gives the size and
@@ -2825,9 +2827,7 @@ item names, class and spell tables), so a mod that serves any text is marked
 even when that text changes nothing; a registry is marked the same way. A picture or a sound is only drawn and
 played. A state-free mod is not written into a save's mod mark, so a save
 made with a mod of pictures and sounds loads without it. A mod that changes
-game state is marked. A save whose mark
-names a mod loads while every mod it names is active, whether or not that
-mod is state-free now.
+game state is marked.
 
 A town or mission save loads in either game when its mods changed, were
 switched off or removed, or when others were added. A save made without mods
@@ -2846,8 +2846,12 @@ the first hero gets it. The window has separate words for things put away,
 returned and lost for good. A mod that is on but no longer has the thing loses
 it for good.
 
-These do not return: the material a mod gave to an item of the base game,
-skill levels above the cap, items of a mod's own companion that left with the
+The material a mod gave to an item of another returns too. While the mod is off
+the item stays with its holder as one of the base material. Later the material
+goes back to it where it lies, else to the like item its holder or the party
+has, and to as many of a stack as are left. If none is left, it is gone.
+
+These do not return: skill levels above the cap, items of a mod's own companion that left with the
 mod, spells of a waiting guest, and spells in quick cells. In a mission the
 orders for a spell that is put away are dropped. Shop shelves are filled anew.
 
@@ -2863,19 +2867,42 @@ progress must still be declared.
 
 A mission keeps its saved units, buildings, sacks, triggers and relations between players. The ground
 comes from the current map. Start the mission again to use edited triggers.
-LOAD refuses a different map size, a missing or renumbered named creature or
-building class, or a spell still in use that the mod no longer brings from
-the other game. Older marks without class or trigger item names can only use
-the saved numbers. LOAD warns when it matches them by number. A missing
-named trigger item can no longer be found or given.
+LOAD refuses a different map size. A creature or building class may change its
+number: LOAD finds it by mod and key. Older marks without class or trigger
+item names can only use the saved numbers. LOAD warns when it matches them by
+number. A missing named trigger item can no longer be found or given.
+
+A creature whose class is gone leaves the map before the first frame. This is
+no death: nobody gets experience, nothing drops and no trigger of a death
+runs. Orders, spells and shots at it end. While its mod is off the save keeps
+its place, health, group and things, and it comes back when you turn the mod on
+in the same mission, to its cell or the nearest free one. When the mission is
+over, or you begin it anew, it is dropped. It returns as its class makes it: skills
+gained in play, orders and spells at work on it do not come back. A building of a
+gone class leaves with its shop or inn. It returns to its own cells with its
+health and goods. While something stands on them it waits, and the window says so.
+A hired creature leaves the party, and the first hero gets its things. It returns
+as your unit, outside the party. In a town such a creature leaves the party the
+same way, and its hire waits: it marches again when its mod is on.
+A trigger that asks about any of them, or about a thing one of them has, finds
+nobody, so a goal may be out of reach; the window says so. The spells in a book
+take the mana cost and the reach they have under the mods that are on. A spell that is gone ends where it flies or works,
+without a last blow, and a unit that was casting it stands. A lasting area of a
+shipped spell lies on until its time is over, though the mod that made it last is off.
+
+What a unit outside the party held, and what lay on the ground, belongs to its
+mission and is dropped when the mission is over or begun anew. A thing that finds
+no room on its return waits in the save, and the window names it. A thing of a
+guest who waits in another mission comes back in the town. If a part of what the
+save put away cannot be read, the window names it and the save opens without it.
 
 An item of a material that is gone is the same item of its base, with the
-price and numbers it was saved with, and the list names the material.
+price and numbers it was saved with, and the list names the material: as put
+away when its mod is off, and as gone when the mod is on without it.
 
 LOAD still refuses, by name, when the file cannot be read, when it belongs to
-another base game, when no hero can be made, when the mission or its map is no
-longer there, and when a mission holds a creature, a building or a spell in use
-of a mod that is off.
+another base game, when no hero can be made or nobody is left in the party, and
+when the mission or its map is no longer there.
 
 ### Sharper pictures of the map
 
@@ -6802,7 +6829,7 @@ check prints each override. A row a mod adds shows in its own town's
 tavern; a row of layer 0 shows in the town that offers its mission. A
 quest accepted from a mod row is a mission record as any other, and a save
 carries its talk and quest as the original's offer arrays do: the mod is
-named in the save's mod mark, and a LOAD without it is refused.
+named in the save's mod mark, and a LOAD without it lists what is gone.
 
 A save keeps the current chapter's offers as they were. A LOAD adds no row,
 so a mod row of the loaded chapter shows from the next chapter or a new game.

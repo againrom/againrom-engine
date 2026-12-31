@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -280,7 +279,7 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 // whose moment is mission entry, the party keeps each hired member whose
 // row marches, once, and gains a member of each marching row it lacks, in
 // row order; a town without a hire bank, or another profile, enters
-// unchanged.
+// unchanged. A hire whose creature the tables do not have stays behind.
 func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
 	p, s := files.hire, rules.hires(town, table)
 	if p == nil || p.moment != hireAtEntry || s.bank == nil {
@@ -290,7 +289,7 @@ func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyM
 	seen := make([]bool, len(p.rows)+1)
 	for _, m := range party {
 		if i := slices.IndexFunc(p.rows, func(r hireRow) bool { return r.holds(m) }); i >= 0 {
-			if seen[i+1] || !p.rows[i].marches(s) {
+			if goneUnitHire(m, table) || seen[i+1] || !p.rows[i].marches(s) {
 				continue
 			}
 			seen[i+1] = true
@@ -302,10 +301,9 @@ func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyM
 			continue
 		}
 		members, ok := hireMembers(p, s, r.identity, 1)
-		if !ok {
-			return nil, fmt.Errorf("campaign hire %d at stage %d has no actor template", r.identity, r.stageOf(s))
+		if ok {
+			out = append(out, members[0])
 		}
-		out = append(out, members[0])
 	}
 	return mapload.OwnParty(out), nil
 }

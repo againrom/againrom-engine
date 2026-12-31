@@ -420,7 +420,7 @@ func TestChangedMaterialBaseFollowsTheItem(t *testing.T) {
 		t.Fatalf("stand-in %#x", word)
 	}
 
-	r := movedCodes(modMark{Coded: modMarkNames(old)}, tab.Mods.Items)
+	r := movedCodes(modMark{Coded: modMarkNames(old)}, tab.Mods.Items, modPresence{})
 	if r == nil {
 		t.Fatal("the material kept its number but changed base")
 	}
@@ -469,7 +469,7 @@ func TestChangedModKeepsRetiredPairAndReportsIncompatibleSlot(t *testing.T) {
 		if gone, err := restoreModItems(&doc, again, changed, true); err != nil || !slices.Equal(gone, again) || mark.resolves(changed) {
 			t.Fatalf("replacement %#x, lost %+v, %v", other, gone, err)
 		}
-		r := movedCodes(mark, changed)
+		r := movedCodes(mark, changed, modPresence{})
 		if r == nil {
 			t.Fatal("missing change of slot")
 		}
@@ -496,7 +496,7 @@ func TestChangedModUpdatesCarriedEquipmentCodes(t *testing.T) {
 			want = 0
 		}
 		guest := captureCurrentParty(0, mapload.PartyMember{Name: "Guest", Carry: carry})
-		r := movedCodes(mark, remaining)
+		r := movedCodes(mark, remaining, modPresence{})
 		if r == nil {
 			t.Fatal("no change of item numbers")
 		}
@@ -541,7 +541,7 @@ func TestModMarkKeepsAnAddedPairWhenItsRowAndMaterialMove(t *testing.T) {
 			t.Fatalf("restored %#x, %v, want %#x", got, err, want)
 		}
 		for _, mark := range []modMark{{Items: marks}, {Coded: modMarkNames(before)}} {
-			records := movedCodes(mark, items)
+			records := movedCodes(mark, items, modPresence{})
 			if records == nil {
 				t.Fatal("no change of item numbers")
 			}

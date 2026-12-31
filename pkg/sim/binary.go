@@ -2420,6 +2420,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.liveHost = src.liveHost
 	w.diary = src.diary
 	w.loadedRecord = src.loadedRecord
+	w.oldBooks = src.oldBooks
 	w.struck = src.struck
 	w.heldSpells = src.heldSpells
 	w.humanSlots = src.humanSlots

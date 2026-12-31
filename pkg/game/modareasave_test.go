@@ -6,11 +6,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
+	"againrom/pkg/rules"
+	"againrom/pkg/savedclass"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // modAreaGame is one game's mission in which a mage casts a Fire Ball that a
@@ -251,6 +256,40 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 			})
 		}
 	}
+	// With the mod off a Fire Ball burns on as it lies. A spell the mod brought
+	// ends as it is loaded, and nothing of it comes back.
+	for _, brought := range []bool{false, true} {
+		g := firstModAreaGame()
+		t.Run(fmt.Sprintf("%s/mod off, a spell of the mod %v", g.name, brought), func(t *testing.T) {
+			live := g.lying(t)
+			live.Table.Mods.Set = mod.Set{Mods: []mod.SetEntry{{ID: "extra", Version: "1", Digest: "e"}}}
+			raw, doc, _ := saveCurrentEffect(t, live)
+			want, kept := modAreas(t, live.live.world), []ui.ModMismatchRow(nil)
+			if brought {
+				number, _ := rules.BroughtSpellNumber(rules.SpellGameFirst, "Ice_Missile")
+				for i := range doc.Objects {
+					if doc.Objects[i].Class == savedclass.AreaEffectName {
+						savedObjectSetValue(&doc.Objects[i], "T0C", uint32(number))
+					}
+				}
+				var err error
+				if raw, err = sav.EncodeDocumentData(doc); err != nil {
+					t.Fatal(err)
+				}
+				want, kept = nil, []ui.ModMismatchRow{{Kind: ui.ModMismatchCast, What: "Ice_Missile"}}
+			}
+			keptPasses(t, raw, kept, nil, g.modOff(t, live, func(t *testing.T, got []sim.AreaSaveState) {
+				if len(got) != len(want) {
+					t.Fatalf("%d areas lie after the LOAD, want %d", len(got), len(want))
+				}
+				for i, a := range got {
+					if b := want[i]; a.Spell != b.Spell || a.Remaining != b.Remaining || !slices.Equal(a.Cells, b.Cells) {
+						t.Fatalf("the area lies as %+v, want %+v", a, b)
+					}
+				}
+			}))
+		})
+	}
 	for _, g := range []modAreaGame{firstModAreaGame(), secondModAreaGame(true)} {
 		t.Run(g.name+"/no row", func(t *testing.T) {
 			g.withoutRow(t, func(a *currentActionData) {
@@ -269,6 +308,37 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 				rows[0].RingCells = []uint16{0xffff}
 			})
 		})
+	}
+}
+
+// modOff LOADs raw as a player whose mod is on or off does, and SAVEs it. Off,
+// Fire Ball burns no ground. held is asked for the areas after the LOAD.
+func (g modAreaGame) modOff(t *testing.T, source *FrontEnd, held func(*testing.T, []sim.AreaSaveState)) func([]byte, bool) ([]byte, error) {
+	return func(raw []byte, on bool) ([]byte, error) {
+		f, table := currentPoolFixtureFront(t, 91, 92), *source.Table
+		if !on {
+			spells := slices.Clone(table.Spells.(dbCollection))
+			spells[2].params = slices.Clone(spells[2].params)
+			spells[2].params[11] = 0
+			table.Spells, table.Mods.Set = spells, mod.Set{}
+		}
+		f.Table, f.Humans = &table, source.Humans
+		open, town, listed := f.RestoreOriginal(raw)
+		if town || open == nil {
+			t.Fatalf("mission LOAD: town %v, %v", town, listed)
+		}
+		if err := f.App("area of a mod").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		held(t, modAreas(t, f.live.world))
+		if a, b := len(source.live.world.Entities()), len(f.live.world.Entities()); a != b {
+			t.Fatalf("%d units after the LOAD, %d before it", b, a)
+		}
+		again, _, a := saveCurrentEffect(t, f)
+		if len(a.NativeAreas) != len(modAreas(t, f.live.world)) {
+			t.Fatalf("the file holds %d area rows for %d areas", len(a.NativeAreas), len(modAreas(t, f.live.world)))
+		}
+		return again, listed
 	}
 }
 

@@ -1,7 +1,9 @@
 package game
 
 import (
+	"cmp"
 	"encoding/binary"
+	"errors"
 	"fmt"
 
 	"againrom/pkg/formats/sav"
@@ -119,15 +121,24 @@ func projectSavedGroupGraph(state *SnapshotSAVDocument, world *sim.World) error 
 	}
 	projectSavedPlayerCounts(next.Document)
 	orderEntities := world.Entities()
+	object := func(id sim.EntityID) archiveIndex { return cmp.Or(actorObjects[id], boundMembers[id]) }
+	// A unit made since the LOAD has no record in the loaded document, and an
+	// earlier order can name him as its target: he is a gap before any order is
+	// written, not a refusal. The SAVE writes his record itself.
 	for _, order := range orders {
-		index := actorObjects[order.Entity]
-		if index == 0 {
-			index = boundMembers[order.Entity]
-		}
-		if index == 0 {
+		if object(order.Entity) == 0 {
 			return unavailable(fmt.Sprintf("actor %d order lacks a persisted exact binding", order.Entity))
 		}
+	}
+	unrecorded := unrecordedUnits(next, world)
+	for _, order := range orders {
+		index := object(order.Entity)
 		gap, err := projectSavedCurrentOrder(next, orderEntities, index, order, world)
+		var unbound unboundTargetError
+		if errors.As(err, &unbound) && unrecorded[unbound.target] {
+			// The order can name one who has no order himself, as a body.
+			return unavailable(err.Error())
+		}
 		if err != nil {
 			return err
 		}

@@ -134,6 +134,7 @@ var nstPinned = []struct {
 		{"tallies", "[70]sim.PlayerTally"},
 		{"unpaidOwners", "[70]bool"},
 		{"smoothRegen", "bool"},
+		{"oldBooks", "bool"},
 		// The burst picture's installed phase count, install-derived like ghost
 		// and carried across a decode, and the blasts of one effect walk that
 		// wait for their record; the queue is empty between ticks.
