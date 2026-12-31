@@ -91,7 +91,8 @@ func (v *Viewer) castArmCursor(x, y int) (string, bool) {
 			if mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
 				return "move", true
 			}
-			if v.bookTargetsHostileOnly(v.selectedSpell) && mask&hoverMaskHostile == 0 {
+			// castOnce: the cast was armed with the book shut (DIV-2274, DIV-2265).
+			if !v.castOnce && v.bookTargetsHostileOnly(v.selectedSpell) && mask&hoverMaskHostile == 0 {
 				return "move", !v.missionScreen.Pointer.BookCastSelects
 			}
 			return "cast", true
@@ -147,8 +148,7 @@ func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 	return "", false
 }
 
-// castSightAt reports whether the ground cell under a frame point takes a
-// cast, as the release asks it: a point that names no cell takes none.
+// castSightAt reports whether the cell under a frame point takes a cast.
 func (v *Viewer) castSightAt(x, y int) bool {
 	col, row, inside := v.groundCellAt(float64(x), float64(y))
 	return inside && v.cellInSight(col, row)

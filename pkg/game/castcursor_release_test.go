@@ -149,13 +149,14 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 		spell uint32
 		want  kindWant
 		cast  string // where a cast click is made
+		shutC *kindWant
 	}{
-		{cursorFireArrow, kindWant{false, false, true, false}, "foe"},
-		{cursorFireBall, kindWant{true, true, true, true}, "ground"},
-		{cursorTeleport, kindWant{true, true, true, true}, "ground"},
-		{cursorShield, kindWant{true, false, false, false}, "caster"},
+		{cursorFireArrow, kindWant{false, false, true, false}, "foe", &kindWant{true, true, true, false}},
+		{cursorFireBall, kindWant{true, true, true, true}, "ground", nil},
+		{cursorTeleport, kindWant{true, true, true, true}, "ground", nil},
+		{cursorShield, kindWant{true, false, false, false}, "caster", nil},
 		// Last: it spends the caster's health and mana.
-		{cursorSacrifice, kindWant{true, false, false, false}, "caster"},
+		{cursorSacrifice, kindWant{true, false, false, false}, "caster", nil},
 	}
 	check := func(stage string, spell uint32, want kindWant) {
 		t.Helper()
@@ -181,15 +182,19 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 		book(false)
 		check("book closed", k.spell, none)
 
+		hook := k.want
+		if k.shutC != nil {
+			hook = *k.shutC
+		}
 		if err := a.HeadlessKey("c"); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := a.HeadlessSpellPoint(cursorFireArrow); err != nil {
 			t.Fatalf("spell %d: C did not open the book", k.spell)
 		}
-		check("C hook, book open", k.spell, k.want)
+		check("C hook, book open", k.spell, hook)
 		book(false)
-		check("C hook, book closed", k.spell, k.want)
+		check("C hook, book closed", k.spell, hook)
 
 		live.pending = nil
 		x, y := where(k.cast)

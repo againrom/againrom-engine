@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] An attack spell armed with the Cast button, C or a hot key while the book is shut can be cast at your own and allied units. In the second game Ice Missile, Diamond Dust and Drain Life picked in the open book no longer hit them.
 - [Starter] The line "Load unmarked saves" is gone. It changed nothing: saves made without mods load.
 - [BASE] The map editor names a mod's creatures and buildings by the mod's words, in its lists and palettes. A search still finds them by their keys.
 - [BASE] A building and a spell that a mod adds now show the names the mod gives them. They showed the text key.
