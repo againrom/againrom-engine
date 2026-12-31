@@ -57,8 +57,11 @@ func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
 
 // SetMainHeroes names the entities the Main Heroes value resolves to: the
 // party's permanent members, mercenaries left out. The session sets it from
-// the party at mission entry, at LOAD and when a hero joins.
-func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
+// the party at mission entry, at LOAD and when a hero joins. leads are the ones
+// the players started with, who stand first in a window's party.
+func (w *World) SetMainHeroes(ids []EntityID, leads ...EntityID) {
+	w.mainHeroes, w.leadHeroes = slices.Clone(ids), slices.Clone(leads)
+}
 
 func (w *World) IsMainHero(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }
 

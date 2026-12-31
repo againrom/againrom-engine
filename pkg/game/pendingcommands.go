@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -35,6 +36,17 @@ func validateSnapshotPending(q *SnapshotPendingQueue) error {
 		if !sim.CommandClassOf(c.Kind).Pending {
 			return fmt.Errorf("pending command kind %d is invalid", c.Kind)
 		}
+		if err := validatePendingText(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validatePendingText bounds the text of a waiting press; no other kind has one.
+func validatePendingText(c sim.Command) error {
+	if len(c.Text) > rules.PressTextLimit || c.Text != "" && c.Kind != sim.KindModPress {
+		return fmt.Errorf("pending command text is invalid")
 	}
 	return nil
 }
@@ -58,7 +70,10 @@ func validateCurrentPending(q *currentPendingQueue) error {
 		if !cl.Pending {
 			return fmt.Errorf("pending command kind %d is invalid", c.Kind)
 		}
-		if cl.PlayerScoped {
+		if err := validatePendingText(c); err != nil {
+			return err
+		}
+		if !cl.NamesActor(c) {
 			if p.Issuer != nil {
 				return fmt.Errorf("player command has an actor binding")
 			}
@@ -99,7 +114,7 @@ func projectCurrentPending(r SnapshotResidue, actors, structures map[sim.EntityI
 	for i, c := range r.PendingQueue.Commands {
 		p := currentPendingCommand{Command: c, Ignored: r.PendingQueue.Ignored[i]}
 		cl := sim.CommandClassOf(c.Kind)
-		if !cl.PlayerScoped {
+		if cl.NamesActor(c) {
 			p.Issuer = bind(c.Entity, false)
 		}
 		if target, structure := cl.TargetBinding(); target {
@@ -181,7 +196,7 @@ func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[arc
 func (mw *mapWorld) pendingEndpointAbsent(c sim.Command) bool {
 	// World resolves a listed order's units and target itself (AI-1018, AI-1019).
 	cl := sim.CommandClassOf(c.Kind)
-	if cl.PlayerScoped || cl.ListsUnits() {
+	if !cl.NamesActor(c) || cl.ListsUnits() {
 		return false
 	}
 	if _, ok := mw.world.Entity(c.Entity); !ok {

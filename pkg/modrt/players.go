@@ -48,8 +48,8 @@ func (v *playerValue) Attr(name string) (starlark.Value, error) {
 		}
 		return starlark.MakeInt64(int64(v.row.Units)), nil
 	case "name":
-		if v.page == nil {
-			return nil, shownName(v.Type())
+		if err := unnamed(v.page, v.Type()); err != nil {
+			return nil, err
 		}
 		return starlark.String(v.page.PlayerName(v.row.ID)), nil
 	}

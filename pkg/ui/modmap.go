@@ -50,6 +50,11 @@ func (a *App) updateModLines(v *Viewer) {
 	if v == nil || v != a.flow.viewer {
 		return
 	}
+	answers := v.pressAnswers
+	v.pressAnswers = nil
+	for _, answer := range answers {
+		a.flow.pressAnswered(answer)
+	}
 	d := a.flow.modUI.dynamic
 	o := &d.overlay
 	if o.viewer != v {

@@ -49,12 +49,19 @@ func (f *flow) pageOptions(hero bool) []LiveOption {
 	return f.gameOptions.Live(true, view.Hero.ID)
 }
 
+func findOption(options func(bool) []LiveOption, mod, key string) (LiveOption, bool) {
+	for _, o := range append(options(false), options(true)...) {
+		if o.Mod == mod && o.Key == key {
+			return o, true
+		}
+	}
+	return LiveOption{}, false
+}
+
 func (f *flow) pageOption(r modui.Row) LiveOption {
 	mod := f.modUI.screens[f.modUI.open].Mod
-	for _, o := range append(f.pageOptions(false), f.pageOptions(true)...) {
-		if o.Mod == mod && o.Key == r.ID {
-			return o
-		}
+	if o, ok := findOption(f.pageOptions, mod, r.ID); ok {
+		return o
 	}
 	o := LiveOption{Mod: mod, Key: r.ID, Label: r.Label, Boolean: r.Kind == "check", Min: r.Min, Max: r.Max, Value: r.Value}
 	if r.Kind == "select" || r.Kind == "radio" {
@@ -63,13 +70,13 @@ func (f *flow) pageOption(r modui.Row) LiveOption {
 	return o
 }
 
-func (f *flow) changeLive(mod string, r modui.Row) {
+func (f *flow) changeLive(h callHost, r modui.Row) {
 	sent := false
 	if r.Kind == "reset" {
-		own := f.pageOptions(f.modUI.dynamic.view.HasHero)
-		own = slices.DeleteFunc(own, func(o LiveOption) bool { return o.Mod != mod })
+		own := h.options(h.bound)
+		own = slices.DeleteFunc(own, func(o LiveOption) bool { return o.Mod != h.mod })
 		sent = resetLive(own)
-	} else if o := f.pageOption(r); o.Set != nil {
+	} else if o, _ := findOption(h.options, h.mod, r.ID); o.Set != nil {
 		o.Set(r.Value)
 		sent = true
 	}

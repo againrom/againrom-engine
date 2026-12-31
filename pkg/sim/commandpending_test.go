@@ -15,7 +15,7 @@ func TestPendingCommandKinds(t *testing.T) {
 		kind := uint8(id)
 		reason, now := immediate[kind]
 		if !row.Known {
-			if kind <= KindPickUpUnderfoot || kind == KindPlayerDropGold || kind >= KindPlayerParameter && kind <= KindHandSet || now || row.Pending {
+			if kind <= KindPickUpUnderfoot || kind == KindPlayerDropGold || kind >= KindPlayerParameter && kind <= KindModPress || now || row.Pending {
 				t.Errorf("command %d lacks a known row, restore it in commandKinds", kind)
 			}
 			continue

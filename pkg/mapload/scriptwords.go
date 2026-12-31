@@ -25,6 +25,14 @@ type scriptWords struct {
 	// creatures holds a sim.SpellCreature by the row it is built from, asked
 	// the same by the rules.UnitName a script wrote.
 	creatures, asked sync.Map
+	bookOnce         sync.Once
+	book             []uint16
+}
+
+// BookRows is the spell at each place of the book under the table's mods.
+func (s *scriptWords) BookRows() []uint16 {
+	s.bookOnce.Do(func() { s.book = SpellGameProfileOf(s.table).BookRows() })
+	return s.book
 }
 
 type itemWords struct {

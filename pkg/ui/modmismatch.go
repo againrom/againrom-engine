@@ -97,6 +97,9 @@ const (
 	ModMismatchUnnamedSettings
 	ModMismatchTrigger
 	ModMismatchReset
+	// ModMismatchPress: a waiting press of Mod on page Setting, which it no
+	// longer has.
+	ModMismatchPress
 	ModMismatchGround
 	// ModMismatchState: the values, documents and reports of mod Mod; its Fate
 	// is never lost.
@@ -232,6 +235,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.trigger")
 	case ModMismatchReset:
 		return f.word("load.mods.reset")
+	case ModMismatchPress:
+		return f.word("load.mods.press")
 	case ModMismatchGround:
 		return f.word("load.mods.ground")
 	case ModMismatchGlobal:

@@ -102,6 +102,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In a mission the `limit` of a hero statistic no longer moves when a potion or `modify_stat` changes the statistic, so it shows how far the statistic can still rise.
+- [BASE] A button on a mod page opened over the map can now take gold, heal, teach, give an item or experience and change the mod's memory, as it already could in town, alone and in a network game (example healer).
 - [BASE] A mod script can list the players of a map with `get_players`, read how one treats another with `get_relation` and change it with `set_relation`. In the example truce a beaten side makes peace with you.
 - [BASE] A mod script can put a creature or a person on the map with `spawn_unit` and ask with `cell` whether a cell is free. The example avenger sends another orc after the killer of one.
 - [BASE] In the map editor, renaming a mission of a mod no longer lists Items among the unsaved pages; a changed text is listed on the page that uses it.

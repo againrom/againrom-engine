@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The rule-by-ID map that orders the book is built only in pkg/game's bookOrder.
+// The rule-by-ID map that orders the book is built only in pkg/sim's BookOrder.
 func TestBookCellOrderHasOneBuilder(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -22,7 +22,7 @@ func TestBookCellOrderHasOneBuilder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := regexp.MustCompile(`map\[\w+\]\s*\*?sim\.SpellRule`)
+	byID := regexp.MustCompile(`map\[\w+\]\s*\*?(sim\.)?SpellRule`)
 	var homes []string
 	for file, src := range files {
 		file = filepath.ToSlash(file)
@@ -33,7 +33,7 @@ func TestBookCellOrderHasOneBuilder(t *testing.T) {
 			homes = append(homes, file)
 		}
 	}
-	if len(homes) != 1 || !strings.HasSuffix(homes[0], "pkg/game/spell.go") {
-		t.Fatalf("the cell order map is built in %v, want only pkg/game/spell.go", homes)
+	if len(homes) != 1 || !strings.HasSuffix(homes[0], "pkg/sim/modpress.go") {
+		t.Fatalf("the cell order map is built in %v, want only pkg/sim/modpress.go", homes)
 	}
 }

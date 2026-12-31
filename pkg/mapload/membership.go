@@ -67,6 +67,19 @@ func MainHeroIDs(party []PartyMember, ids []sim.EntityID) []sim.EntityID {
 	}
 	return out
 }
+
+// StartingHeroIDs are the entities of the heroes the players started with; ids
+// is parallel to party.
+func StartingHeroIDs(party []PartyMember, ids []sim.EntityID) []sim.EntityID {
+	var out []sim.EntityID
+	for i, p := range party {
+		if i < len(ids) && p.StartingHero {
+			out = append(out, ids[i])
+		}
+	}
+	return out
+}
+
 func (p PartyMember) UnitMember() bool { return p.Membership().Units }
 func (p PartyMember) TavernType() uint8 {
 	if m := p.Membership(); m.Is(TavernMember) {

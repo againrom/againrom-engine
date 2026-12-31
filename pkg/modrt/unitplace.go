@@ -21,11 +21,11 @@ var mapWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.own
 func (a *action) mapRefusal(call, refused string, err error) error {
 	switch {
 	case errors.Is(err, rules.ErrNoMap):
-		return a.decline("map", func() string { return a.Word("mods.act.map") })
+		return a.decline("map", rules.Refusal{Word: "mods.act.map"})
 	case err != nil:
 		return fmt.Errorf("%s: %w", call, err)
 	case refused != "":
-		return a.decline(refused, func() string { return a.Word(mapWords[refused]) })
+		return a.decline(refused, rules.Refusal{Word: mapWords[refused]})
 	}
 	return nil
 }

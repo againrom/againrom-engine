@@ -37,10 +37,12 @@ const (
 
 // CommandClass holds the static classes of one command kind.
 type CommandClass struct {
-	Known             bool
-	Pending           bool
-	PlayerScoped      bool
-	Player            CommandPlayer
+	Known        bool
+	Pending      bool
+	PlayerScoped bool
+	Player       CommandPlayer
+	// ActorOptional: an Entity of PressNoHero names no actor.
+	ActorOptional     bool
 	Target            CommandTarget
 	Group             bool
 	executeGroup      func(*World, []int, cell)
@@ -67,6 +69,11 @@ func (cl CommandClass) TargetBinding() (present, structure bool) {
 // NamesPlayer reports whether c.Player is a roster slot rather than another field.
 func (cl CommandClass) NamesPlayer(c Command) bool {
 	return cl.Player == CommandPlayerAlways || cl.Player == CommandPlayerWhenSet && c.Player != 0
+}
+
+// NamesActor reports whether c.Entity is an actor.
+func (cl CommandClass) NamesActor(c Command) bool {
+	return !cl.PlayerScoped && !(cl.ActorOptional && c.Entity == PressNoHero)
 }
 
 func (cl CommandClass) storesOrder(c Command) bool {
@@ -191,6 +198,7 @@ var commandKinds = [256]CommandClass{
 	KindHandSet:     {Known: true, Pending: true, Player: CommandPlayerAlways, ChangesInventory: true, ChangesWorn: true},
 	KindModSetting:  {Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways},
 	KindHeroSetting: {Known: true, Pending: true, Player: CommandPlayerAlways},
+	KindModPress:    {Known: true, Pending: true, Player: CommandPlayerAlways, ActorOptional: true},
 	KindPlayerParameter: {
 		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
 	},

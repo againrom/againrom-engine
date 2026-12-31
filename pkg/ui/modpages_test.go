@@ -321,7 +321,7 @@ func TestTownModButtonAndList(t *testing.T) {
 		if f.menuPlacement().backdrop != townBackdrop {
 			t.Fatal("lost room backdrop")
 		}
-		f.changeLive("practice", modui.Row{Kind: "set", ID: "show", Value: 1 - town.value})
+		f.changeLive(callHost{mod: "practice", options: f.pageOptions}, modui.Row{Kind: "set", ID: "show", Value: 1 - town.value})
 		a.step(appInput{}, atAt)
 		a.step(appInput{}, atAt)
 		if fills != before+2 || f.modUI.dynamic.page.Children[0].Labels[0] != fmt.Sprint(town.value) {

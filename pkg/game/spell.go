@@ -134,31 +134,10 @@ func spellBookSelfCastable(rule sim.SpellRule) bool {
 	return !spellRuleCellOrder(rule) && sim.SpellMayTargetCaster(rule)
 }
 
-// bookOrder lists the table in cell-row order when every row is in it (true), else in table order.
-// A row 0 is an empty cell and lists a rule of ID 0.
-func bookOrder(table []sim.SpellRule, rows []uint16) ([]sim.SpellRule, bool) {
-	byID := make(map[uint16]sim.SpellRule, len(table))
-	for _, rule := range table {
-		byID[rule.ID] = rule
-	}
-	ordered := make([]sim.SpellRule, 0, len(rows))
-	for _, id := range rows {
-		if rule, ok := byID[id]; ok {
-			ordered = append(ordered, rule)
-		} else if id == 0 {
-			ordered = append(ordered, sim.SpellRule{})
-		}
-	}
-	if len(rows) != 0 && len(ordered) == len(rows) {
-		return ordered, true
-	}
-	return table, false
-}
-
 func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.SpellRule, names map[uint16]string,
 	w ui.Words, icon func(uint16) *image.RGBA, rows []uint16) []ui.SpellEntry {
 	var book []ui.SpellEntry
-	ordered, _ := bookOrder(table, nil)
+	ordered, _ := sim.BookOrder(table, nil)
 	for _, rule := range ordered {
 		var known bool
 		rule, known = sim.BookRuleFor(e, rule)
@@ -202,7 +181,7 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 	if len(selected) == 0 {
 		return nil, false
 	}
-	ordered, fixed := bookOrder(table, rows)
+	ordered, fixed := sim.BookOrder(table, rows)
 	book := make([]ui.SpellEntry, 0, len(ordered))
 	for _, rule := range ordered {
 		if rule.ID == 0 {

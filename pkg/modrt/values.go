@@ -3,6 +3,7 @@ package modrt
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
@@ -27,7 +28,9 @@ type fieldValue interface {
 
 // shownName is the answer for a shown name in an event: it differs by language
 // and would part two machines of one game.
-func shownName(source string) error {
+func shownName(source string) error { return shownNameIn(source, "an event") }
+
+func shownNameIn(source, place string) error {
 	what, use := "a "+source, "word"
 	switch source {
 	case "item", "item effect":
@@ -38,7 +41,7 @@ func shownName(source string) error {
 	default:
 		return nil
 	}
-	return fmt.Errorf("the name of %s differs by language: use %s in an event", what, use)
+	return fmt.Errorf("the name of %s differs by language: use %s in %s", what, use, place)
 }
 
 func textValue(s string) starlark.Value {
@@ -203,7 +206,7 @@ func (u *unitRecord) ratings() (starlark.Value, starlark.Value) {
 	rows := func(ratings []rules.Rating, skill bool) starlark.Tuple {
 		out, made := make(starlark.Tuple, len(ratings)), make([]ratingValue, len(ratings))
 		for i := range ratings {
-			made[i] = ratingValue{row: ratings[i], skill: skill, page: u.page != nil}
+			made[i] = ratingValue{row: ratings[i], skill: skill, page: u.page}
 			out[i] = &made[i]
 		}
 		return out
@@ -224,8 +227,9 @@ func (u *unitRecord) items(worn bool) starlark.Value {
 // ratingValue is a statistic or a skill of a hero.
 type ratingValue struct {
 	scriptValue
-	row         rules.Rating
-	skill, page bool
+	row   rules.Rating
+	skill bool
+	page  modui.Units
 }
 
 func (v *ratingValue) String() string { return "<" + v.Type() + " " + v.row.ID + ">" }
@@ -248,10 +252,11 @@ func (v *ratingValue) Attr(name string) (starlark.Value, error) {
 	switch {
 	case name == "id":
 		return starlark.String(v.row.ID), nil
-	case name == "name" && v.page:
-		return starlark.String(v.row.Name), nil
 	case name == "name":
-		return nil, shownName(v.Type())
+		if err := unnamed(v.page, v.Type()); err != nil {
+			return nil, err
+		}
+		return starlark.String(v.row.Name), nil
 	case name == "limit":
 		return starlark.MakeInt64(int64(v.row.Limit)), nil
 	case name == "level" && v.skill, name == "value" && !v.skill:
@@ -337,6 +342,14 @@ func (*itemValue) Type() string        { return "item" }
 func (*itemValue) AttrNames() []string { return itemNames }
 
 func (v *itemValue) Attr(name string) (starlark.Value, error) {
+	if name == "name" || name == "lines" {
+		if err := unnamed(v.page, v.Type()); err != nil {
+			if name == "lines" {
+				err = errors.New(strings.Replace(err.Error(), "the name of an item differs", "item lines differ", 1))
+			}
+			return nil, err
+		}
+	}
 	if c := v.cell; c != nil {
 		switch name {
 		case "count":
@@ -352,14 +365,8 @@ func (v *itemValue) Attr(name string) (starlark.Value, error) {
 	}
 	switch name {
 	case "name":
-		if v.page != nil {
-			return starlark.String(v.page.ItemName(v.ref)), nil
-		}
-		return nil, shownName(v.Type())
+		return starlark.String(v.page.ItemName(v.ref)), nil
 	case "lines":
-		if v.page == nil {
-			return nil, errors.New("item lines differ by language: use word in an event")
-		}
 		lines := v.page.ItemLines(v.ref, v.cell)
 		out := make(starlark.Tuple, len(lines))
 		for i, line := range lines {
@@ -456,8 +463,8 @@ func (v *effectValue) Attr(name string) (starlark.Value, error) {
 		return v.value, nil
 	case "name":
 		if v.field == "value" {
-			if v.page == nil {
-				return nil, shownName("item effect")
+			if err := unnamed(v.page, "item effect"); err != nil {
+				return nil, err
 			}
 			c := rules.ItemChoice{Axis: "effect", Word: v.word, Place: int(v.kind)}
 			return starlark.String(v.page.ChoiceName(c)), nil
@@ -497,6 +504,9 @@ func (v *spellValue) bookAttr(name string) (starlark.Value, error) {
 	case "id":
 		return starlark.MakeInt(v.cell.ID), nil
 	case "name":
+		if err := unnamed(v.page, v.Type()); err != nil {
+			return nil, err
+		}
 		return starlark.String(v.cell.Name), nil
 	}
 	s := v.page.Spell(v.unit, v.cell.ID)

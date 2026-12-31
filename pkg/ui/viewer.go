@@ -112,6 +112,7 @@ func (m Mode) String() string {
 type Viewer struct {
 	modSnapshot         func(uint32, bool) (uint64, modui.Snapshot)
 	settingDropped      bool
+	pressAnswers        []modui.PressAnswer
 	modOverlay          *mapOverlay
 	missionScreen       MissionScreen
 	refusedText         string

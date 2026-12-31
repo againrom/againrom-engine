@@ -74,7 +74,7 @@ func ordersBy(orders []sim.Command, to func(sim.EntityID) (sim.EntityID, bool), 
 			}
 			return next
 		}
-		if !cl.PlayerScoped {
+		if cl.NamesActor(c) {
 			c.Entity = name(c.Entity)
 		}
 		if target, structure := cl.TargetBinding(); target && !structure {
@@ -117,7 +117,7 @@ func (mw *mapWorld) takeWaiting(m *missionWaiting) {
 		if sim.ListsUnits(c.Kind) {
 			mw.groupTag = max(mw.groupTag, c.Group)
 		}
-		if !sim.CommandClassOf(c.Kind).PlayerScoped && c.Entity != noUnit {
+		if c.Kind != sim.KindModPress && !sim.CommandClassOf(c.Kind).PlayerScoped && c.Entity != noUnit {
 			mw.commanded[c.Entity] = true
 		}
 	}

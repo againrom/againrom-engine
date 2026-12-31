@@ -751,6 +751,58 @@ def answer(p):
 	if got, err := pair.Views[1].Press(view, second.Children[0], -1, modui.Press{}); err != nil || strings.Join(got.Messages, "") != "B" {
 		t.Fatal(got, err)
 	}
+	files = map[string]string{"mod.toml": practiceManifest, "main.star": `load("scripts/deal.star", sell="buy")
+DEALS = [sell]
+def line(id, do):
+    return ui.button(id, id, on_press=do)
+def page(v):
+    return ui.window("W", line("buy", DEALS[0]), line("ask", ask), ui.list("rest", ["One"]))
+def ask(p):
+    refuse("no")
+def on_press(p):
+    ui.message("first")
+    take = pay
+    take(p.index)
+ui.entry("game", "W", page)
+ui.entry("town", "W", page)
+`, "scripts/deal.star": `def buy(p):
+    count(p)
+    ui.message(p.view.items[0].name)
+def count(p):
+    modify_gold(p.hero, -1)
+`}
+	acts, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
+	if err != nil || len(acts.PageErrors) != 0 || acts.Set.Mods[0].StateFree {
+		t.Fatal(err, acts.PageErrors)
+	}
+	if _, warnings := acts.CheckPageItems(nil, nil, nil); len(warnings) != 1 || !strings.Contains(warnings[0], "scripts/deal.star:3") {
+		t.Fatal(warnings)
+	}
+	knows := acts.Rules.Decision(rules.Pressing).Knows
+	for fn, want := range map[drawName]bool{{"scripts/deal.star", "buy"}: true, {"main.star", "on_press"}: true, {"main.star", "ask"}: false,
+		{"scripts/deal.star", "count"}: false, {"main.star", "page"}: false, {"main.star", "sell"}: false} {
+		if order := (rules.PressOrder{Mod: "practice", Page: "page", File: fn.file, Func: fn.name}); knows(order) != want {
+			t.Fatal(fn, want)
+		}
+	}
+	for _, e := range acts.Views {
+		var order modui.PressOrder
+		press := modui.Press{Unavailable: "unavailable"}
+		if e.Place == "game" {
+			press.Order = &order
+		}
+		page, err := e.Fill(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := e.Press(view, page.Children[0], -1, press)
+		if err != nil || (len(got.Messages) == 0) != (e.Place == "game") || order.Func != map[string]string{"game": "buy"}[e.Place] {
+			t.Fatal(e.Place, got, order, err)
+		}
+	}
+	if pair.Rules.Decision(rules.Pressing).Decide != nil || !pair.Set.Mods[0].StateFree {
+		t.Fatal("a page that changes nothing takes orders")
+	}
 	school, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"school"})
 	if err != nil {
 		t.Fatal(err)

@@ -182,6 +182,10 @@ func (f *flow) viewError(err error, prior ...string) {
 		f.modUI.list = nil
 		f.closeModScreen()
 	}
+	f.sayFault(err, prior...)
+}
+
+func (f *flow) sayFault(err error, prior ...string) {
 	msg := f.word("mods.failed") + ": " + collapseGaps(err.Error())
 	f.sayView(strings.Join(append(prior, msg), " "), MessageRed)
 }
@@ -475,25 +479,37 @@ func (f *flow) pressView(row modui.Row, index int) {
 	if host := f.townModHost(); host != nil {
 		press.State = host.ModAct()
 	}
-	if press.State == nil {
+	switch {
+	case press.State != nil:
+	case f.townModHost() != nil:
+		press.Unavailable = f.word("mods.act.visit")
+	default:
 		press.Unavailable = f.word("mods.act.unavailable")
+		if f.overMission() && f.gameOptions.Press != nil {
+			press.Order = &modui.PressOrder{}
+		}
 	}
 	answer, err := e.Press(view, row, index, press)
+	if press.Order != nil && press.Order.Func != "" {
+		f.orderPress(view, *press.Order)
+		return
+	}
 	town := press.State != nil || d.room != nil
 	if town {
 		d.changed = true
 	}
-	var leave modui.Row
-	for _, call := range answer.Children {
-		switch call.Kind {
-		case "set", "reset":
-			f.changeLive(e.Mod, call)
-		case "swap", "take":
-			f.orderKit(e.Mod, call)
-		case "open", "close":
-			leave = call
-		}
+	host := callHost{mod: e.Mod, options: f.pageOptions, bound: view.HasHero}
+	if f.overMission() && view.HasHero {
+		host.hero, host.kit = view.Hero.ID, f.gameOptions.Kit
 	}
+	f.showAnswer(e, answer, err, host, town)
+}
+
+// showAnswer does what a press answered on the open page e. joined shows its
+// messages as one line.
+func (f *flow) showAnswer(e *modui.Entry, answer modui.Row, err error, host callHost, joined bool) {
+	m := &f.modUI
+	leave := f.runCalls(host, answer.Children)
 	switch leave.Kind {
 	case "close":
 		m.list = nil
@@ -511,7 +527,7 @@ func (f *flow) pressView(row modui.Row, index int) {
 			return
 		}
 	}
-	if town {
+	if joined {
 		if err != nil {
 			f.viewError(err, answer.Messages...)
 		} else if len(answer.Messages) > 0 {
@@ -623,6 +639,9 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		c.rect.Max.Y -= terrain.StatusBarHeight
 		c.progress = &r
 	case "button":
+		if f.pressWaits(r.ID, -1) {
+			r.Label = "... " + r.Label
+		}
 		b, cut := a.modPush(r.Style, r.Label, r.Line, rect)
 		c.kind, c.label, c.rect, c.push = settingsPush, b.Label, b.Rect, &b
 		c.hint = captionHint(cut, c.hint)
@@ -659,6 +678,12 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		c.tabs.Active = min(d.view.Local[r.ID], len(r.Children)-1)
 		c.hint = c.tabHints[c.tabs.Active]
 	case "list":
+		for i := range r.Labels {
+			if f.pressWaits(r.ID, i) {
+				r.Labels = slices.Clone(r.Labels)
+				r.Labels[i] = "... " + r.Labels[i]
+			}
+		}
 		pitch := max(24, listRowPitch(f.menuFont))
 		box := listAtPitch(rect, max(1, (rect.Dy()-listBottomExtra)/pitch), pitch)
 		c.rect = box.Rect

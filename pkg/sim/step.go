@@ -3,6 +3,8 @@ package sim
 import (
 	"slices"
 	"sort"
+
+	"againrom/pkg/rules"
 )
 
 // Command is the only way to change a world: a KIND, the entity it names, and
@@ -52,6 +54,8 @@ type Command struct {
 	// Item marks the carried item the command was given for (ForItem); zero
 	// names the place in the pack alone.
 	Item uint32 `json:",omitempty"`
+	// Text is the page order of KindModPress (rules.PressOrder).
+	Text string `json:",omitempty"`
 }
 
 // The command kinds. KindMoveTo is deliberately the ZERO VALUE: a caller who
@@ -465,6 +469,8 @@ type Report struct {
 	Runes []RuneEvent
 	// RefusedReplies are the conditions that dropped a dialogue reply this step.
 	RefusedReplies []Command
+	// Presses are the answers of the presses this step took or refused.
+	Presses []rules.PressAnswer
 }
 
 // StepReported is Step with all observations reported. StepObserved is this
@@ -488,7 +494,7 @@ func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) 
 		AreaPaints: obs.paints, Damages: obs.damages, Texts: obs.texts, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, ScriptEquipment: obs.scriptEquipment, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
-		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves, RefusedReplies: obs.refused}
+		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves, RefusedReplies: obs.refused, Presses: obs.presses}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal

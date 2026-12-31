@@ -37,7 +37,7 @@ var partyWords = []struct {
 		w.SetBuildingVisits(visits, ids)
 	}},
 	{[]partyPoint{partyOpened, partyJoined, partySessionJoined}, func(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, _ bool) {
-		w.SetMainHeroes(mapload.MainHeroIDs(party, ids))
+		w.SetMainHeroes(mapload.MainHeroIDs(party, ids), mapload.StartingHeroIDs(party, ids)...)
 	}},
 	{[]partyPoint{partyOpened}, func(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, _ bool) {
 		w.SetStartingHero(heroClassSubject(party, ids, w))

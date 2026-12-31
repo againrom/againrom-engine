@@ -332,7 +332,7 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 	}
 	t.Run("members", func(t *testing.T) {
 		w, _ := unitBlow(t, 6)
-		w.SetMainHeroes([]sim.EntityID{2, 3})
+		w.SetMainHeroes([]sim.EntityID{2, 3}, 3)
 		party := []mapload.PartyMember{{PlayerCharacter: true}, {Mage: true, MercenaryType: 3}, {PlayerCharacter: true, StartingHero: true}}
 		party[1].Hero.Body = 28
 		mw := &mapWorld{world: w, localSlot: sim.SelfSlot, mission: &missionNotices{party: party, ids: []sim.EntityID{2, 1, 3}}}
@@ -394,6 +394,7 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 			t.Fatal("rebuilt word table")
 		}
 		mw.mission.party, inTown.party = party[1:2], party[1:2]
+		setPartyWords(partyJoined, w, party[1:2], []sim.EntityID{1}, false)
 		if len(onMap.Party())+len(inTown.Party()) != 0 {
 			t.Fatal("a hire in the party of heroes")
 		}

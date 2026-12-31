@@ -111,7 +111,7 @@ func enchant(t *starlark.Thread, call string, args starlark.Tuple, kw []starlark
 	ref.Change = wish
 	if act != nil {
 		if !worn || u.ID != ref.Unit || !act.State.EnchantItem(act.target(u.ID), ref, v.from) {
-			return nil, act.decline("enchant", func() string { return act.Word("mods.act.enchant") })
+			return nil, act.decline("enchant", rules.Refusal{Word: "mods.act.enchant"})
 		}
 		return starlark.None, nil
 	}

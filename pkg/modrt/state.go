@@ -140,7 +140,7 @@ func (a *action) writeValue(call string, args starlark.Tuple, kw []starlark.Tupl
 		}
 	}
 	refuse := func() (starlark.Value, error) {
-		return nil, a.decline(reason, func() string { return a.Word(word) })
+		return nil, a.decline(reason, rules.Refusal{Word: word})
 	}
 	var id uint32
 	if f.Hero {

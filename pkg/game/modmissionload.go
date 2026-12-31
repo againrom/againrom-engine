@@ -450,6 +450,13 @@ func (l *missionLoss) settings(mark modMark, a *currentActionData, skills sim.Ru
 		out := q.Commands[:0]
 		for _, row := range q.Commands {
 			c := &row.Command
+			if c.Kind == sim.KindModPress {
+				order, ok := rules.ReadPress(c.Text)
+				if knows := skills.Decision(rules.Pressing).Knows; !ok || knows == nil || !knows(order) {
+					l.add(ui.ModMismatchRow{Kind: ui.ModMismatchPress, Mod: order.Mod, Setting: order.Page})
+					continue
+				}
+			}
 			if (c.Kind == sim.KindModSetting || c.Kind == sim.KindHeroSetting) && !bind(&c.X, &c.Y, c.Kind == sim.KindHeroSetting, true) {
 				continue
 			}

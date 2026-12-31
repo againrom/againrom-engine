@@ -202,7 +202,7 @@ var unitLeaveRules = []leaveRule{
 	keeps("savedSpellGraph.Nodes[].Target savedSpellGraph.Nodes[].Caster", absentAllowed),
 	keeps("struck[].Actor struck[].StruckVictim.Target", outsideForm),
 	keeps("heldSpells{key}", outsideForm),
-	keeps("mainHeroes[]", outsideForm),
+	keeps("mainHeroes[] leadHeroes[]", outsideForm),
 	keeps("visitors[]", outsideForm),
 	keeps("innMap.Escorts[] innMap.Targets[]", outsideForm),
 	keeps("innMap.Intercepts[]", outsideForm),

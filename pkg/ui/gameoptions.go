@@ -4,6 +4,8 @@ import (
 	"image"
 	"slices"
 	"strings"
+
+	"againrom/pkg/modui"
 )
 
 // GameOption names a working setting shared by the menu and map shortcuts.
@@ -231,6 +233,10 @@ type GameOptionControls struct {
 	Live func(bool, uint32) []LiveOption
 	// Kit is a hero's hand set 1 or 2 for a page of the named mod.
 	Kit func(mod string, actor uint32, set int) (KitRow, bool)
+	// Press orders a press on a page of the map; bound says that actor is the
+	// hero of the page. Pressed lists those that wait for their step.
+	Press   func(actor uint32, bound bool, text string)
+	Pressed func() []modui.PressOrder
 	// Column is the edition's Game Options column (base.Edition.Options).
 	Column   string
 	Autosave TimedAutosaveControls

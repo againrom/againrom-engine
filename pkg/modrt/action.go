@@ -27,6 +27,11 @@ type action struct {
 	answers      []*pageToken
 	open         func(*starlark.Function) string
 	notice       string
+	// step: the press runs at a step of the game. known and order are of a
+	// press at the window, sent when it goes on as that order.
+	step, known, sent bool
+	order             rules.PressOrder
+	refused           rules.Refusal
 }
 
 func (a *action) stop(text string) error {
@@ -36,11 +41,15 @@ func (a *action) stop(text string) error {
 
 // decline stops a call the game refuses. Every machine of a network game
 // notes one plain word for it, a page shows the player his own language.
-func (a *action) decline(plain string, text func() string) error {
+func (a *action) decline(plain string, r rules.Refusal) error {
 	if a.event {
 		return a.stop(plain)
 	}
-	return a.stop(text())
+	if a.step {
+		a.refused = r
+		return a.stop(r.Word)
+	}
+	return a.stop(r.Text(a.Word))
 }
 
 type actionKind uint8
@@ -60,17 +69,24 @@ func acting(t *starlark.Thread, call string) (*action, error) {
 	if a == nil {
 		return nil, errors.New(outsideAction)
 	}
-	kind := callRules[call].acts
-	if a.event && call == "give_experience" {
+	rule := callRules[call]
+	kind, here := rule.acts, rule.at[callPlaceOf(t)]
+	switch {
+	case a.event && call == "give_experience":
 		// The event itself gives, outside a step too.
 		kind = liveAction
+	case a.onMap() && here.kind == answered:
+		kind = pageAction
 	}
 	a.calls++
 	if a.calls > 64 {
 		return nil, errors.New("at most 64 acting calls")
 	}
+	if here.word != "" {
+		return nil, a.decline(here.why, rules.Refusal{Word: here.word})
+	}
 	if kind == townAction && a.State == nil || kind == liveAction && !a.event && a.store == nil {
-		return nil, a.stop(a.Unavailable)
+		return nil, a.unavailable()
 	}
 	return a, nil
 }
@@ -95,7 +111,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		}
 		gold, ok := a.State.Spend(int(sum))
 		if !ok {
-			return nil, a.decline("gold", func() string { return fmt.Sprintf(a.Word("mods.act.pay"), sum) })
+			return nil, a.decline("gold", rules.Refusal{Word: "mods.act.pay", Sum: sum, Priced: true})
 		}
 		return starlark.MakeInt64(gold), nil
 	case "enchant_item":
@@ -116,7 +132,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 				return starlark.None, nil
 			}
 		}
-		return nil, a.decline("item", func() string { return a.Word("mods.act.item") })
+		return nil, a.decline("item", rules.Refusal{Word: "mods.act.item"})
 	case "spawn_unit":
 		return a.spawnUnit(t, b.Name(), args, kw)
 	case "set_relation":
@@ -225,7 +241,5 @@ func (a *action) modify(call string, args starlark.Tuple, kw []starlark.Tuple) (
 			return starlark.MakeInt64(n), nil
 		}
 	}
-	return nil, a.decline(strings.TrimPrefix(call, "modify_"), func() string {
-		return fmt.Sprintf(a.Word("mods.act.value"), a.Word(word))
-	})
+	return nil, a.decline(strings.TrimPrefix(call, "modify_"), rules.Refusal{Word: "mods.act.value", About: word})
 }

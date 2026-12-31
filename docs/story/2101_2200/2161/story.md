@@ -19,8 +19,8 @@ In the example truce a hostile side with few units left makes peace with the pla
 1. The players are those the map lists, by number. A map with no list has its persons and the owners of its units.
 2. A person who left stays in the list and is not playing. `spawn_unit` reads the same list and refuses him.
 3. `human` and `playing` are True or False everywhere. `units` counts living units on the map now.
-4. A window or map line gets None as `units` of every player but its own.
-5. `name` is the name the game shows. An event cannot read it, and `-check` names such a read.
+4. A window, map line or press gets None as `units` of every player but its own.
+5. `name` is the name the game shows. An event or a map press that acts cannot read it, and `-check` names such a read.
 6. A relation is directed. The hostile bit wins over the allied one, and a player is his own ally.
 7. A number no player has is an error in `get_relation`.
 8. `set_relation` writes one direction as instant 10 of a map script does. The six higher bits stay.
@@ -29,7 +29,7 @@ In the example truce a hostile side with few units left makes peace with the pla
 11. A person's row in a network game and a session of fixed diplomacy are refused with `diplomacy`.
 12. A refusal changes no byte and takes no draw. The function stops and the trace names the reason.
 13. An unknown word is an error. `-check` finds it when the script writes it as a literal.
-14. A drawing function cannot change a relation. A button is refused and `-check` warns. In a town all three calls stop the function.
+14. A drawing function cannot change a relation. A button is refused, `-check` warns. In a town all three calls fail.
 15. A side set to hostile attacks. A side set to ally chooses its former enemy no more.
 16. `spawn_unit` without an owner finds the hostile side by the reading of 6.
 17. Two players and a loaded game stay equal. A save opens with the mod off and keeps the relation.

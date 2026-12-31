@@ -4741,6 +4741,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	}
 	mw.observeSettledPages(queued, report)
 	mw.noteDroppedSettings(cmds)
+	mw.answerPresses(report.Presses)
 	mw.keepFlightStarts(report.FlightStarts)
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)

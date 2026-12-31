@@ -1805,7 +1805,8 @@ setting, so use each once per window. In a window a hero's setting needs an entr
 with `hero`. In a mission these controls, `ui.set` and `ui.reset` send the same change
 as the page of settings: it waits with `...` for the next step of the
 game, only the host changes a shared value, and a setting with
-`editable = false` is refused. A press on a mission page cannot write memory yet.
+`editable = false` is refused. A press on a mission page can also pay, give, teach and
+write memory, see [Change something on a map](#change-something-on-a-map).
 An order the game cannot apply when
 its step comes leaves the old value and says so.
 A map button adds no pause. A window opened in a menu keeps its pause.
@@ -1924,9 +1925,10 @@ A later refusal leaves earlier payments in place.
 ### Change something in a town
 
 For `set_state`, `modify_state` and `set_setting` see [Mod memory](#mod-memory).
-Use a button or list handler in town for the commands below. Drawing, loading and mission pages
-(including shops on a mission) cannot run these commands. Events of a mission
-run them too, see [Change something in an event](#change-something-in-an-event).
+Use a button or list handler for the commands below. Drawing and loading cannot run them, nor can
+a page of the main menu or of Game Options, nor one opened in a shop or an inn on a mission map. A press on a map page runs them too, see
+[Change something on a map](#change-something-on-a-map), and so do the events of a mission,
+see [Change something in an event](#change-something-in-an-event).
 
 | Command | Bounds and result | When it stops the handler |
 |---|---|---|
@@ -1997,6 +1999,45 @@ file and line, keeping earlier changes, messages and UI calls.
 sees the changes. To buy every lesson the gold lasts for, `buy_lessons` uses the balance
 and level returned by the commands. Two calls per lesson allow up to 32 lessons per press.
 
+### Change something on a map
+
+The same page with the same handler works in town and on the map, in both games, alone and in network play.
+Copy [healer](examples/healer/) to `mods/healer/`. Select one hero, open Healer and press Heal.
+
+```python
+def heal(p):
+    wounds = p.hero.max_hp - p.hero.hp
+    if wounds <= 0:
+        refuse(tr("This hero is not wounded.", "Этот герой не ранен."))
+    pay(PRICE)
+    modify_hp(p.hero, min(HEAL, wounds))
+    ui.message(tr("The wounds are dressed.", "Раны перевязаны."))
+
+ui.entry("panel", NAME, healer, hero="any")
+ui.entry("town", NAME, healer, hero="any")
+```
+
+A press that only shows something is answered at once. A press that pays, gives, teaches or writes goes to
+the next step of the game. The button shows `...` until the answer comes, and no other such press
+is taken meanwhile. In a paused game it waits, and a save keeps it. Check first, then `pay`, then make
+the change: the game has gone on since the player looked at the page, so `p.hero` and `p.view` show the hero and
+the purse at that step. What stands above a refusal or an error stays done.
+A hero who died meanwhile is no longer in `p.party`, and those behind him move up. To act on a companion, give him a
+button with his `id` in its name and look for that `id` in `p.party`.
+
+| Question | Answer |
+|---|---|
+| Whom | Living units on the map that belong to the player who pressed, and only his gold |
+| Which commands | All of the table above except `enchant_item`, which stops the handler (`-check` warns of it). `spawn_unit` and `set_relation` work only in events. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
+| What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
+| Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
+| `ui.message`, `ui.open`, `ui.close` | Only the player who pressed sees them. If another window is open by then, only the message is shown |
+| How many | Four presses of one player in one step |
+
+If the hero falls or the player leaves before the step, nothing changes. After a load without the mod, the page or the
+function, the waiting press is dropped and the load window says so.
+
 ### Change something in an event
 
 Every command of the table above except `enchant_item` works in every [event](#rules-in-scripts) of a mission, in facts and in
@@ -2015,7 +2056,7 @@ def on_kill(e):
 | Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops. At the start and the win of a mission, the player whose party it is pays |
 | Whose gold does `modify_gold` change | That of the player who owns the unit |
 | Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
-| How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it, even while `limit` shows more |
+| How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it |
 | What about `enchant_item` | It stops the function and changes nothing. `enchant_choices` and `enchanted` do answer |
 | Can a command kill | No. `modify_hp` leaves at least 1, and no command starts another event |
 
@@ -2066,8 +2107,8 @@ stands on the cell, steps into it or is about to. `who` is a unit or a name and 
 the way of moving. Without it the question is about a walker of one cell. A large unit is asked about all of its
 cells, and `x`, `y` is the upper left one. A unit asked about also takes its own cells, and a fresh body
 takes the cell it lies on. The end of someone's order is free. Off the map both are `False`.
-In a window or map line both are `None` when the player does not see one of the cells now.
-An event counts invisible units in `free`. A window or map line counts only those its player is shown. In a town `cell` stops the function.
+In a window, map line or press both are `None` when the player does not see one of the cells now.
+An event counts invisible units in `free`. A window, map line or press counts only those its player is shown. In a town `cell` stops the function.
 
 A walking unit has `x`, `y` of the cell it leaves until the middle of the step, then of the cell it enters.
 A body has the cell it fell on.
@@ -2108,8 +2149,8 @@ def on_mission_started(e):
 
 `id` is the number a unit has as `owner`. `human` tells a person from a computer, and `playing` is `False` for a person
 who has left the game. Both are `True` or `False` everywhere. `units` counts the living units on the map now.
-In a window or map line it is `None` for every player but the one who looks.
-`name` is the name the game shows. Only windows and presses read it.
+In a window, map line or press it is `None` for every player but the one who looks.
+`name` is the name the game shows. Only windows and presses read it. A press that [acts on a map](#change-something-on-a-map) uses `id`.
 
 A relation has a direction: `a` may be hostile to `b` while `b` is neutral to `a`. Call `set_relation` twice to change both.
 A player is his own ally. A number no player has is an error. In a town `get_players` and `get_relation` stop the function.
@@ -2280,20 +2321,20 @@ heroes without declared names give `None`. A memory bool reads as `True` or
 `False`, a bool setting as 1 or 0. A choice reads as its key.
 `e.time`, `v.time` and `p.time` count whole mission seconds (16 ticks each), zero in town.
 
-| Call in an event or a campaign town press | Result |
+| Call in an event or a press in town or on a map page | Result |
 |---|---|
 | `modify_state(name, amount, hero=None)` | Add a signed 64-bit integer to integer memory. Return the new value |
 | `set_state(name, value, hero=None)` | Set a number, boolean or choice key. Return `None` |
-| `set_setting(name, value, hero=None)` | Set a live setting, even with `editable = false`. Return `None` |
+| `set_setting(name, value, hero=None)` | Set a live setting, even with `editable = false`. On a map page the rule of the settings page holds. Return `None` |
 
 Pass `hero=u` for hero names. Omit it for all others. Reads show the start of the function.
 Writes stand immediately, even after a later error or rejected answer. The next
-handler sees them in the same tick. A press on a map page, including a shop
-on a running map, cannot write memory yet. Drawing and loading cannot write.
+handler sees them in the same tick. A press on a page in a shop
+on a running map cannot write. Drawing and loading cannot write.
 
 A refusal leaves that value alone and stops the function. In events it is silent.
 `-trace-rules` names the mod, file, line and reason (`state` or `setting`).
-A town press shows a message. Use `-check` for undeclared names, wrong hero
+A press shows a message. Use `-check` for undeclared names, wrong hero
 arguments, impossible values, mission writes confined to town and calls from drawing helpers.
 
 [Orc hunt](examples/orc-hunt/) counts kills with `modify_state("orcs", 1)`.

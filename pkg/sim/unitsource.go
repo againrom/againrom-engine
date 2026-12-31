@@ -109,8 +109,16 @@ type ScriptUnits struct {
 	old     []unitView
 	live    []LiveSetting
 	start   func(EntityID) *ItemInstance
-	viewer  uint32
-	cells   *cellPicture
+	// viewer is the player a window or a press answers, zero in an event.
+	viewer uint32
+	cells  *cellPicture
+	// player is who pressed a button of a page, zero outside a press: his
+	// hired people show him what his heroes do.
+	player uint32
+}
+
+func (u *ScriptUnits) pressed(e *Entity) bool {
+	return u.player != 0 && e.Owner == u.player && InPersistBand(e.TypeID)
 }
 
 // NewScriptUnits is w as a window reads it, always as it is now. start is
@@ -124,7 +132,7 @@ func (u *ScriptUnits) Mission() int32 { return u.w.scriptMission() }
 
 func (u *ScriptUnits) Open() rules.UnitSource {
 	outer, _ := u.w.scripted.pictures.(*ScriptUnits)
-	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start, viewer: u.viewer}
+	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start, viewer: u.viewer, player: u.player}
 	u.w.scripted.pictures = p
 	return p
 }
@@ -239,7 +247,7 @@ func (u *ScriptUnits) Number(id uint32, field rules.UnitField) int64 {
 	case rules.UnitSight:
 		return int64(e.ScanRange)
 	case rules.UnitMage:
-		return flag(u.w.permanentHero(e) && skillMage(*e))
+		return flag((u.w.permanentHero(e) || u.pressed(e)) && skillMage(*e))
 	case rules.UnitExperience:
 		if u.w.permanentHero(e) {
 			return int64(e.SkillExperienceTotal())
@@ -270,7 +278,7 @@ func (u *ScriptUnits) Family(id uint32) (kind, typ string) {
 
 func (u *ScriptUnits) Ratings(id uint32) (out rules.Ratings) {
 	v, ok := u.hero(id)
-	if !ok {
+	if !ok && (v.e == nil || !u.pressed(v.e)) {
 		return out
 	}
 	return u.ratings(v, skillMage(*v.e), nil)
@@ -323,22 +331,25 @@ func (u *ScriptUnits) ratings(v unitView, mage bool, member *MemberStats) rules.
 			}
 			continue
 		}
+		// The limit stands above the own value by the room that is left, so
+		// the own value holds what was gained or lost since the entry.
+		var own int32
 		if member != nil {
-			limits[i] += values[i] - member.Own[i]
+			own = member.Own[i] + e.PotionStats[i]
 		} else {
-			limits[i] += values[i] - v.ownStat(i, limits[i], !mage)
+			own = v.ownStat(i, limits[i], !mage)
 		}
+		limits[i] += values[i] - own
 	}
 	return u.w.rules.HeroRatings(mage, values, limits, levels)
 }
 
-// ownStat recovers the member's entry value. Both ends of the room range lose information.
+// ownStat recovers the member's own value now. Both ends of the room range lose information.
 func (v unitView) ownStat(slot int, limit int32, fighter bool) int32 {
-	gain := v.e.PotionStats[slot]
 	if room := v.e.PotionHeadroom[slot]; room > 0 && room < rules.StatCeiling {
-		return limit - room - gain
+		return limit - room
 	}
-	own := v.e.statValue(slot) - gain
+	own := v.e.statValue(slot)
 	// The signed modifier includes charged and running effects, but skips single-use terms.
 	basis := &v.e.NativeBasis
 	known := basis.ModifierByteKnown(slot)
@@ -441,7 +452,7 @@ func (u *ScriptUnits) holdings(ref rules.ItemRef) (h Holdings) {
 		return Holdings{Words: u.w.scripted.words, Spells: u.w.SpellGame()}
 	}
 	v, ok := u.view(id)
-	if !ok || !(cell && u.start != nil) && !u.w.permanentHero(v.e) {
+	if !ok || !(cell && (u.start != nil || u.pressed(v.e))) && !u.w.permanentHero(v.e) {
 		return h
 	}
 	h = Holdings{Worn: v.worn, Places: v.places, Pack: v.pack, Words: u.w.scripted.words, Spells: u.w.SpellGame()}

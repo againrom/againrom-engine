@@ -93,10 +93,16 @@ func (w *World) setLive(actor EntityID, field, v int32) {
 func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, accept func(int64, rules.Change) bool) int64 {
 	var change rules.Change
 	units := &ScriptUnits{w: w}
+	act := eventAct{w: w, event: &e}
+	if e.Press != nil {
+		units.player, units.viewer, act.player = e.Press.Player, e.Press.Player, e.Press.Player
+	}
 	e.Units, e.Mission = units, w.scriptMission()
 	if w.scripted.inStep {
-		act := eventAct{w: w, event: &e}
 		e.Store, e.Act = eventStore{units}, act
+		if e.Press != nil {
+			e.Store = pressStore{eventStore{units}, act.player}
+		}
 		if e.Give == nil {
 			e.Give = act.give
 		}
@@ -113,6 +119,10 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 	calls := &w.ruleCalls
 	if kind == ruleWeapon && e.WeaponPhase == "attack" {
 		// weaponTurn limits attacks to one call per fighter.
+		calls = &rules.Calls{}
+	}
+	if e.Press != nil {
+		// applyCommands limits the presses of each player.
 		calls = &rules.Calls{}
 	}
 	n := calls.Ask(kind, d, e)

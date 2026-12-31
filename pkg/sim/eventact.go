@@ -16,6 +16,9 @@ type (
 type eventAct struct {
 	w     *World
 	event *rules.Event
+	// player is who pressed a button of a page, zero in an event. He pays, and
+	// only his units change.
+	player uint32
 }
 
 func (a eventAct) Units() rules.UnitSource { return a.event.Units }
@@ -32,7 +35,7 @@ func (a eventAct) begin() {
 // standing is the index of a living unit on the map, or -1.
 func (a eventAct) standing(to eventTarget) int {
 	i := indexOfEntity(a.w.entities, EntityID(to.ID))
-	if i < 0 || to.Party || a.w.entities[i].OffMap || !a.w.entities[i].InLife(LifeStanding) {
+	if i < 0 || to.Party || a.w.entities[i].OffMap || !a.w.entities[i].InLife(LifeStanding) || a.player != 0 && a.w.entities[i].Owner != a.player {
 		return -1
 	}
 	return i
@@ -41,6 +44,9 @@ func (a eventAct) standing(to eventTarget) int {
 // payer is the player of the first unit of the event a person plays: the
 // attacker or the hero before the target or the enemy.
 func (a eventAct) payer() (uint32, bool) {
+	if a.player != 0 {
+		return a.player, true
+	}
 	e := a.event
 	for _, u := range [2]struct {
 		id   uint32
@@ -176,6 +182,9 @@ func (a eventAct) GiveItem(to eventTarget, name string) (bool, error) {
 }
 
 func (a eventAct) GiveExperience(to eventTarget, amount int64, slot int32) ([]rules.Gain, error) {
+	if a.player != 0 && a.standing(to) < 0 {
+		return nil, nil
+	}
 	return a.event.Give(to.Recipient, amount, slot), nil
 }
 

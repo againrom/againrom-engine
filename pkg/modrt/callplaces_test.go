@@ -24,7 +24,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	}
 	for _, name := range registered {
 		for place := range callPlaces {
-			if r := callRules[name].at[place]; r.kind == undecided || (r.why == "") != (r.kind == works || r.kind == byGuide) {
+			if r := callRules[name].at[place]; r.kind == undecided || (r.why == "") != (r.kind == works || r.kind == answered || r.kind == byGuide) {
 				t.Error("no ruling for", name, "in place", place, r)
 			}
 		}
@@ -63,7 +63,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 			return "def act(p):\n    " + line + "\ndef page(v): return ui.window('W',ui.button('go','Go',on_press=act))\nui.entry('" + place + "','W',page)\n"
 		}
 	}
-	kill, panel, town := event("on_kill"), press("panel"), press("town")
+	kill, panel, town, options := event("on_kill"), press("panel"), press("town"), press("settings")
 	for _, c := range []struct {
 		in                   func(string) string
 		line, fault, warning string
@@ -71,7 +71,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{kill, "change('share', 1, None)", "", "tells what happened: return nothing. Remove change(...)"},
 		{event("on_clear_path"), "return change('share', 1, True)", "", yesNoAnswer},
 		{event("on_training"), "return change('share', 1, None)", "", ""},
-		{kill, "enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "", enchantInEvent},
+		{kill, "enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "", enchantInTown},
 		{kill, "give_experience(e.attacker, 5, skill='fire')", "", ""},
 		{fill, "ui.float_text(v.hero, 'x')", "", "ui.text"},
 		{fill, "ui.entry('panel','X',page)", "", "ui.entry: " + lateEntry},
@@ -82,6 +82,11 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{town, "current_action(p)", awardInWindow, ""},
 		{town, "return ui.window('X')", "", "ui.window: " + invalidAnswer},
 		{panel, "pay(1)", "", ""},
+		{panel, "refuse('x')", "", ""},
+		{panel, "set_setting('share', 1)", "", ""},
+		{panel, "enchant_item(p.hero, p.hero.worn[0], 'body', 1)", "", enchantInTown},
+		{options, "pay(1)", "", ""},
+		{options, "change('share', 1, None)", "", "Here use ui.set"},
 		{panel, "spawn_unit('orc', 1, 1)", "", "spawn_unit: " + unitInEvent},
 		{panel, "cell(1, 1)", "", ""},
 		{town, "cell(1, 1)", "", "cell: " + cellInTown},
@@ -179,6 +184,27 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		}
 		if _, err = view[i].Press(modui.View{}, row.Children[0], -1, modui.Press{}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatal(line, err)
+		}
+	}
+	// Only a call that works on a map sends an order, and Game Options send none.
+	for _, c := range []struct {
+		in         func(string) string
+		line, says string
+	}{
+		{panel, "pay(1)", ""}, {panel, "refuse('No')", "No"}, {panel, "enchant_item(None, None, 'body', 1)", "mods.act.enchant_map"},
+		{panel, "spawn_unit('orc', 1, 1)", "mods.act.event"}, {panel, "set_relation(3, 1, 'ally')", "mods.act.event"},
+		{options, "pay(1)", "elsewhere"}, {options, "refuse('No')", "elsewhere"},
+	} {
+		view := load(map[string]string{EntryName: c.in(c.line)}, Options{}).Views
+		i := slices.IndexFunc(view, func(e modui.Entry) bool { return e.Press != nil })
+		row, err := view[i].Fill(modui.View{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var order modui.PressOrder
+		answer, err := view[i].Press(modui.View{}, row.Children[0], -1, modui.Press{Order: &order, Unavailable: "elsewhere", Word: func(s string) string { return s }})
+		if said := strings.Join(answer.Messages, " "); err != nil || said != c.says || (order.Func == "act") != (c.says == "") {
+			t.Fatal(c.line, err, said, order)
 		}
 	}
 }

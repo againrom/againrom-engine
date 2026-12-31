@@ -49,34 +49,8 @@ func (u *scriptedMap) words() *ui.Words {
 	return u.labels
 }
 
-func (u *scriptedMap) Party() []uint32 {
-	party, ids := u.mw.localParty()
-	return leaderFirst(party, func(i int) (uint32, bool) {
-		if i >= len(ids) {
-			return 0, false
-		}
-		e, ok := u.world.Entity(ids[i])
-		return uint32(ids[i]), ok && u.mw.showsHero(e)
-	})
-}
-
-// leaderFirst is the IDs of the permanent heroes of party that id gives, the
-// starting hero before the others.
-func leaderFirst(party []mapload.PartyMember, id func(int) (uint32, bool)) []uint32 {
-	var out []uint32
-	leader, _ := startingHeroIndex(party)
-	for i := range party {
-		n, ok := id(i)
-		switch {
-		case !ok || !party[i].MainHero():
-		case i == leader:
-			out = slices.Insert(out, 0, n)
-		default:
-			out = append(out, n)
-		}
-	}
-	return out
-}
+// Party asks the World, as a press at its step does.
+func (u *scriptedMap) Party() []uint32 { return u.PartyOf(u.mw.localSlot) }
 
 func (u *scriptedMap) Number(id uint32, field rules.UnitField) int64 {
 	if field == rules.UnitMage {
@@ -304,8 +278,20 @@ func (u *memberUnits) card(i int) ui.PanelSubject {
 	return c
 }
 
+// Party is the starting hero before the others.
 func (u *memberUnits) Party() []uint32 {
-	return leaderFirst(u.party, func(i int) (uint32, bool) { return uint32(i + 1), true })
+	var out []uint32
+	leader, _ := startingHeroIndex(u.party)
+	for i := range u.party {
+		switch {
+		case !u.party[i].MainHero():
+		case i == leader:
+			out = slices.Insert(out, 0, uint32(i+1))
+		default:
+			out = append(out, uint32(i+1))
+		}
+	}
+	return out
 }
 
 func (u *memberUnits) Unit(id uint32) (rules.Unit, bool) {

@@ -99,7 +99,15 @@ type Press struct {
 	Word        func(string) string
 	Unavailable string
 	Here        func(*Entry) bool
+	// Order, on a page of a running mission, takes the press when its function
+	// acts: Func is then set, and the answer is empty.
+	Order *PressOrder
 }
+
+type (
+	PressOrder  = rules.PressOrder
+	PressAnswer = rules.PressAnswer
+)
 
 type Entry struct {
 	Town, Hint, Source, Style       string

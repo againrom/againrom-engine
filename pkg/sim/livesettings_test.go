@@ -29,10 +29,8 @@ func TestWhatAHeroWasGivenLeavesWithHim(t *testing.T) {
 		cap := w.rules.StatCapBase(false, false)[2]
 		for _, own := range []int32{cap - 6, cap, cap + 6, cap - 101} {
 			for _, add := range []int32{-3, 4} {
-				for _, gain := range []int32{0, 6} {
-					if gain > 0 && own >= cap {
-						continue
-					}
+				// A gain or a loss of the mission does not move the limit.
+				for _, gain := range []int32{-3, 0, 6} {
 					e := &w.entities[0]
 					e.Mind = own + gain + add + 2
 					e.PotionHeadroom[2] = min(100, max(0, cap-own-gain))
@@ -41,7 +39,7 @@ func TestWhatAHeroWasGivenLeavesWithHim(t *testing.T) {
 					w.attached = []ActiveEffect{{Target: id, Kind: EffectMind, Magnitude: 2}, {Target: id + 1, Kind: EffectMind, Magnitude: 8}}
 					window := source.MemberRatings(id, MemberStats{Own: [4]int32{12, 0, own}})
 					event := source.Ratings(id)
-					if window.Stats[2].Limit != cap+e.Mind-own || event.Stats[2] != window.Stats[2] ||
+					if window.Stats[2].Limit != cap+add+2 || event.Stats[2] != window.Stats[2] ||
 						window.Stats[0].Value != 12 || event.Stats[0].Value != 0 {
 						t.Fatal(own, add, gain, window.Stats, event.Stats)
 					}

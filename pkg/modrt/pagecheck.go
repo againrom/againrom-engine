@@ -136,6 +136,7 @@ type drawChecks struct {
 	order        []drawName
 	events       []eventRoot
 	invalidPress map[syntax.Expr]bool
+	press        pressRefs
 	files        map[string]bool
 	reads        map[drawName][]stateRead
 	brought      []broughtEvent
@@ -466,6 +467,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						d.comparison(sources, x.Y, x.X)
 					}
 				case *syntax.DotExpr:
+					d.press.noteName(key, x, sources.of(x.X))
 					if from, ok := strings.CutSuffix(statePath(paths, x.X), ".state"); ok {
 						d.reads[key] = append(d.reads[key], stateRead{x.Name.NamePos, param, from, x.Name.Name})
 					}

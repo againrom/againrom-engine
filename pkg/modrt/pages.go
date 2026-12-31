@@ -660,7 +660,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			input := newView(&view, units, e.Place, settings, local, memory...)
 			if act != nil {
 				act.live, act.memory = live.live, memory
-				act.store, _ = act.State.(rules.LiveStore)
+				if act.store == nil {
+					act.store, _ = act.State.(rules.LiveStore)
+				}
 				input = input.press(act, id, index)
 			}
 			input.Freeze()
@@ -725,6 +727,23 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			return modui.Row{}, pageFault(e.Mod, p.fn.Position(), e.Name, err)
 		}
+		open := func(here func(*modui.Entry) bool) func(*starlark.Function) string {
+			return func(fn *starlark.Function) string {
+				for _, dest := range pages {
+					entry := dest.entry
+					entry.Mod = e.Mod
+					if dest.fn == fn && entry.Place == e.Place && (here == nil || here(&entry)) {
+						return entry.Name
+					}
+				}
+				return ""
+			}
+		}
+		handlers := l.script.pressed(e.Place, p.fn)
+		if len(handlers) > 0 {
+			// At a step a page of the place opens whatever the player sees.
+			sh.presses = append(sh.presses, pagePress{mod: e.Mod, page: e.Name, hero: e.Hero, lang: ctx.lang, handlers: handlers, open: open(nil), call: call})
+		}
 		e.Press = func(v modui.View, row modui.Row, i int, caller modui.Press) (modui.Row, error) {
 			fn, _ := row.OnPress.(starlark.Callable)
 			if fn == nil && press != nil {
@@ -736,18 +755,16 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				}
 				return modui.Row{}, fmt.Errorf("%s/%s %q: %s", e.Mod, p.fn.Position(), row.ID, noPress)
 			}
-			act := &action{Press: caller, lang: ctx.lang}
-			act.open = func(fn *starlark.Function) string {
-				for _, dest := range pages {
-					entry := dest.entry
-					entry.Mod = e.Mod
-					if dest.fn == fn && entry.Place == e.Place && (caller.Here == nil || caller.Here(&entry)) {
-						return entry.Name
-					}
-				}
-				return ""
+			if pressPlace(e.Place) != inMapPress {
+				caller.Order = nil
 			}
+			act := &action{Press: caller, lang: ctx.lang, open: open(caller.Here)}
+			act.carry(handlers, fn, rules.PressOrder{Mod: e.Mod, Page: e.Name, ID: row.ID, Index: i, Local: v.Local, Texts: v.Texts})
 			tok, err := call(v, fn, row.ID, i, act)
+			if act.sent {
+				*caller.Order = act.order
+				return modui.Row{}, nil
+			}
 			result, fault := act.result(tok)
 			if err == nil {
 				err = fault

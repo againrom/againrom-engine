@@ -151,7 +151,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, mod.InMod(id, err)
 		}
-		start := len(live)
+		start, presses := len(live), len(sh.presses)
 		var lookup func(string) (string, bool)
 		for _, s := range decl {
 			if s.Scope == "" {
@@ -204,7 +204,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 				}
 			}
 		}
-		state = state || start != len(live) || data.state || mod.FilesChangeState(files)
+		state = state || start != len(live) || presses != len(sh.presses) || data.state || mod.FilesChangeState(files)
 		tree, err := mod.OpenTree(m.Dir)
 		if err != nil {
 			return Result{}, err
@@ -244,6 +244,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			entry.IncludeScripts(script.files)
 			faults, notes := script.draw.errors(id, script.pages, live[start:], &pageItems)
 			pageErrors, warnings = append(pageErrors, faults...), append(warnings, notes...)
+			pageItems = append(pageItems, script.pressNames(id)...)
 		}
 		set.Mods = append(set.Mods, entry)
 	}
@@ -258,7 +259,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	var providers []string
 	var digest string
-	if len(sh.listeners) > 0 || len(events.Records) > 0 || len(live) > 0 {
+	if len(sh.listeners) > 0 || len(events.Records) > 0 || len(live) > 0 || len(sh.presses) > 0 {
 		digest = set.Marked().Digest()
 	}
 	if len(live) > 0 {
@@ -294,6 +295,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		p.live, p.memory = sh.liveOf(p.Mod, false), sh.liveOf(p.Mod, true)
 		r = r.WithDecision(p.kind, p.bind(opt, digest, r.Decision(p.kind)))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
+	}
+	if d, ok := sh.pressing(opt, digest); ok {
+		r = r.WithDecision(rules.Pressing, d)
 	}
 	sh.data.SetOrder(precedence)
 	if !sh.data.Missions.Empty() || !sh.data.Documents.Empty() {
@@ -332,6 +336,7 @@ type shared struct {
 	files     mod.FileData
 	events    []mod.Patch[string, provider]
 	listeners []provider
+	presses   []pagePress
 }
 
 // ruleField declares one parameter of game.rules. Adding a parameter is adding

@@ -396,6 +396,12 @@ func SetHeroSetting(player uint32, hero EntityID, field, value int32) Command {
 	return Command{Kind: KindHeroSetting, Player: player, Entity: hero, X: field, Y: value}
 }
 
+// PressPage runs a function of a mod's page for player; hero is the one the
+// page stands for or PressNoHero, and text a rules.PressOrder.
+func PressPage(player uint32, hero EntityID, text string) Command {
+	return Command{Kind: KindModPress, Player: player, Entity: hero, Text: text}
+}
+
 // HandSetOrder manages hero's hand set 1 or 2; hand, 0 the weapon and 1 the
 // shield, is read by the two cycling actions.
 func HandSetOrder(player uint32, hero EntityID, action HandSetAction, set, hand int) Command {

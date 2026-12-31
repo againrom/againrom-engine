@@ -178,6 +178,7 @@ func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.
 		if err := l.script.check(f); err != nil {
 			return nil, err
 		}
+		l.script.draw.press.read(rel, f)
 		l.script.files = append(l.script.files, mod.ScriptFile{Path: rel, Source: src})
 		env = eventEnv
 	}
@@ -191,6 +192,9 @@ func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.
 	}
 	globals, err := prog.Init(t, env)
 	globals.Freeze()
+	if l.script != nil && err == nil {
+		l.script.draw.press.hold(rel, globals)
+	}
 	return globals, err
 }
 

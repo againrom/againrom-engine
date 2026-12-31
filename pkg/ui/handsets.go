@@ -43,12 +43,11 @@ func (f *flow) kitRow(set int) (KitRow, bool) {
 	return f.gameOptions.Kit(f.modUI.screens[f.modUI.open].Mod, d.view.Hero.ID, set)
 }
 
-func (f *flow) orderKit(mod string, answer modui.Row) {
-	set := max(1, answer.Value)
-	if f.gameOptions.Kit == nil || !f.overMission() || !f.modUI.dynamic.view.HasHero {
+func (h callHost) orderKit(answer modui.Row) {
+	if h.kit == nil {
 		return
 	}
-	row, ok := f.gameOptions.Kit(mod, f.modUI.dynamic.view.Hero.ID, set)
+	row, ok := h.kit(h.mod, h.hero, max(1, answer.Value))
 	switch {
 	case !ok:
 	case answer.Kind == "swap" && row.Swap != nil:

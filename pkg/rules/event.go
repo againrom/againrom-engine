@@ -14,6 +14,7 @@ const (
 	ClearingPath
 	MissionStarted
 	MissionWon
+	Pressing
 	eventCount
 )
 
@@ -162,6 +163,8 @@ type Field struct {
 
 type Event struct {
 	Store LiveStore
+	// Press is set for Pressing alone.
+	Press *Press
 	// Act is nil outside a step.
 	Act                            Act
 	Cause                          string
@@ -208,6 +211,9 @@ type Decision struct {
 	Decide func(event Event, overLimit bool) int64
 	Trace  func(event Event, answer int64, gain int32)
 	Reject func(event Event, reason string)
+	// Knows, of Pressing, reports that the mods hold the page and the function
+	// of an order.
+	Knows func(PressOrder) bool
 }
 
 func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
@@ -217,10 +223,11 @@ func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
 
 func (r *Rules) Listens(kind EventKind) bool { return r.events[kind].Decide != nil }
 
-// Listening reports that some event has a function.
+// Listening reports that some event has a function. A press of a page is none:
+// it puts no unit on the map.
 func (r *Rules) Listening() bool {
 	for i := range r.events {
-		if r.events[i].Decide != nil {
+		if EventKind(i) != Pressing && r.events[i].Decide != nil {
 			return true
 		}
 	}

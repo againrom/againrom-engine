@@ -31,6 +31,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			(c.Item == 0 || !rearmed[wornPlace{id, slot}] || w.wornItem(i, slot).ObjectID != 0)
 	}
 	defer func() { w.attackIssued = false }()
+	var pressed map[uint32]int
 	// dropped is where the commands of a refused reply end.
 	dropped := 0
 	for k, c := range cmds {
@@ -70,6 +71,17 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if c.Kind == KindModSetting || c.Kind == KindHeroSetting {
 			if w.MaySetLive(c) {
 				w.setLive(c.Entity, c.X, c.Y)
+			}
+			continue
+		}
+		if c.Kind == KindModPress {
+			answer := w.applyPress(c, pressed[c.Player])
+			if pressed == nil {
+				pressed = map[uint32]int{}
+			}
+			pressed[c.Player]++
+			if obs != nil {
+				obs.presses = append(obs.presses, answer)
 			}
 			continue
 		}

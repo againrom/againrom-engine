@@ -16,7 +16,9 @@ const (
 	atLoad callPlace = iota
 	inDrawing
 	inTownPress
+	// inMapPress is a press that a step of the game may take as an order.
 	inMapPress
+	// inMenuPress is the main menu and Game Options. It sends no order.
 	inMenuPress
 	// inFact is an event that only tells what happened.
 	inFact
@@ -54,7 +56,10 @@ type rulingKind uint8
 const (
 	undecided rulingKind = iota
 	works
-	// byGuide needs the town: the guide says so and the game tells the player.
+	// answered works and answers the player at once: it sends no order.
+	answered
+	// byGuide needs the town or a map: the guide says so and the game tells the
+	// player.
 	byGuide
 	// declined is a warning of the check. The game answers in its own way.
 	declined
@@ -68,6 +73,8 @@ const (
 type ruling struct {
 	kind rulingKind
 	why  string
+	// word is the sentence the player reads where a press outside a town declines.
+	word string
 }
 
 func (r ruling) line(call string) string { return call + ": " + r.why }
@@ -78,22 +85,22 @@ type callRule struct {
 }
 
 const (
-	outsideAction  = "Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press."
-	needsAward     = "needs this on_experience event"
-	awardInWindow  = "passes on the award of an on_experience event. A window has none"
-	lateEntry      = "register in the main file at load"
-	windowOnly     = "a window does this, not an event. Show a line above a unit with ui.float_text."
-	drawnAtLoad    = "a window draws this. Call it from the function given to ui.entry or ui.hud"
-	eventText      = "only in an event of a mission"
-	invalidAnswer  = "expected None, close, set, reset, swap, take or open in this place"
-	unitInEvent    = "only an event of a mission puts a unit on the map"
-	sidesInEvent   = "only an event of a mission changes a relation"
-	cellAtLoad     = "a file has no map while it loads. Ask in an event or a window"
-	cellInTown     = "a town has no map. Ask in an event, or in a window of the map"
-	enchantInEvent = "a worn piece keeps its make while a mission runs. Call this from a button in town"
-	eventAnswers   = "only an event answers with a change. "
-	factAnswer     = "tells what happened: return nothing"
-	yesNoAnswer    = "return True, False or None without change(...)"
+	outsideAction = "Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press."
+	needsAward    = "needs this on_experience event"
+	awardInWindow = "passes on the award of an on_experience event. A window has none"
+	lateEntry     = "register in the main file at load"
+	windowOnly    = "a window does this, not an event. Show a line above a unit with ui.float_text."
+	drawnAtLoad   = "a window draws this. Call it from the function given to ui.entry or ui.hud"
+	eventText     = "only in an event of a mission"
+	invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"
+	unitInEvent   = "only an event of a mission puts a unit on the map"
+	sidesInEvent  = "only an event of a mission changes a relation"
+	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
+	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
+	enchantInTown = "a worn piece keeps its make while a mission runs. Call this from a button in town"
+	eventAnswers  = "only an event answers with a change. "
+	factAnswer    = "tells what happened: return nothing"
+	yesNoAnswer   = "return True, False or None without change(...)"
 )
 
 // callRules is the one table of what a script may call where. The game and the
@@ -106,15 +113,18 @@ var callRules = func() map[string]callRule {
 		}
 	}
 	ok := ruling{kind: works}
+	answer := ruling{kind: answered}
 	town := ruling{kind: byGuide}
-	no := func(why string) ruling { return ruling{refused, why} }
-	warn := func(why string) ruling { return ruling{warned, why} }
-	soft := func(why string) ruling { return ruling{declined, why} }
-	drawn := ruling{unanswered, invalidAnswer}
+	no := func(why string) ruling { return ruling{kind: refused, why: why} }
+	warn := func(why string) ruling { return ruling{kind: warned, why: why} }
+	soft := func(why string) ruling { return ruling{kind: declined, why: why} }
+	drawn := ruling{kind: unanswered, why: invalidAnswer}
 	still, window, late := no(outsideAction), no(windowOnly), warn(lateEntry)
 	noAward, noUnit := no(awardInWindow), warn(eventText+". Tell the player with ui.message")
-	enchanting, noMap, noRelation := soft(enchantInEvent), soft(unitInEvent), soft(sidesInEvent)
-	press := soft(eventAnswers + "Here use ui.set, or set_setting in town")
+	enchanting, noMap, noRelation := soft(enchantInTown), soft(unitInEvent), soft(sidesInEvent)
+	mapEnchanting, noUnitHere, noSidesHere := enchanting, noMap, noRelation
+	mapEnchanting.word, noUnitHere.word, noSidesHere.word = "mods.act.enchant_map", "mods.act.event", "mods.act.event"
+	press := soft(eventAnswers + "Here use ui.set or set_setting")
 	fact := soft("this event " + factAnswer + ". Remove change(...)")
 
 	add(noAction, [callPlaces]ruling{atLoad: ok, inDrawing: ok, inTownPress: ok, inMapPress: ok, inMenuPress: ok,
@@ -135,22 +145,25 @@ var callRules = func() map[string]callRule {
 	add(noAction, [callPlaces]ruling{atLoad: no(eventText), inDrawing: warn(eventText + ". Write it in the window with ui.text"),
 		inTownPress: noUnit, inMapPress: noUnit, inMenuPress: noUnit, inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"ui.float_text")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
-		"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "refuse", "give_experience")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
+		"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "give_experience")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: answer, inMenuPress: town,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
+		"refuse")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: mapEnchanting, inMenuPress: town,
 		inFact: enchanting, inAward: enchanting, inQuestion: enchanting, inYesNo: enchanting},
 		"enchant_item")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: noMap, inMenuPress: noMap,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: noUnitHere, inMenuPress: noUnitHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"spawn_unit")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: noRelation, inMenuPress: noRelation,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: noSidesHere, inMenuPress: noSidesHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"set_relation")
 	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"cell", "get_players", "get_relation")
-	add(liveAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
+	add(liveAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"set_state", "modify_state", "set_setting")
 	add(noAction, [callPlaces]ruling{atLoad: no(needsAward), inDrawing: noAward, inTownPress: noAward, inMapPress: noAward, inMenuPress: noAward,
@@ -158,16 +171,26 @@ var callRules = func() map[string]callRule {
 		"current_action")
 	add(noAction, [callPlaces]ruling{atLoad: soft(eventAnswers + "Give the first value in settings.toml"),
 		inDrawing:   soft(eventAnswers + "Call ui.set from a button handler"),
-		inTownPress: press, inMapPress: press, inMenuPress: press,
+		inTownPress: press, inMapPress: press, inMenuPress: soft(eventAnswers + "Here use ui.set"),
 		inFact: fact, inAward: fact, inQuestion: ok, inYesNo: soft(yesNoAnswer)},
 		"change")
 	return out
 }()
 
+func callPlaceOf(t *starlark.Thread) callPlace {
+	place, _ := t.Local("place").(callPlace)
+	return place
+}
+
+// ordered reports that call changes the game from a press of a map.
+func ordered(call string) bool {
+	r := callRules[call]
+	return r.acts > pageAction && r.at[inMapPress].kind == works
+}
+
 // callHere refuses a call that stops a script where t stands.
 func callHere(t *starlark.Thread, call string) error {
-	place, _ := t.Local("place").(callPlace)
-	if r := callRules[call].at[place]; r.kind >= warned {
+	if r := callRules[call].at[callPlaceOf(t)]; r.kind >= warned {
 		return errors.New(r.line(call))
 	}
 	return nil

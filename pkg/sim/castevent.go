@@ -160,6 +160,7 @@ type castObs struct {
 	round            RoundEnd
 	runes            []RuneEvent
 	refused          []Command
+	presses          []rules.PressAnswer
 	// fan is the victims of the spray a weapon has just fired, for its record.
 	fan []CastVictim
 	// deals is where the deal commands of this step read their lists.
