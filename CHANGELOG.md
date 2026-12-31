@@ -173,6 +173,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The guide for mod makers is corrected: its example of a lessons window now works, and it says what two mods with a world map text do.
 - [BASE] A mod can now act when a mission starts and when it is won, for example to pay the party. The mod check also names window calls that do nothing in an event.
 - [BASE] A mod can bring the ground, buildings, objects, creatures, people, sacks, shots and spells of the map at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
+- [BASE] In a mod's document folder a text with line breaks and a PNG with a palette or transparency now show; a text the game cannot draw stops the launch and `-check` with the file and line.
 
 ## 0.183.0
 

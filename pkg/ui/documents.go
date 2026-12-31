@@ -124,7 +124,9 @@ func DocumentPanelRects() [4]image.Rectangle {
 // puts it through the wrap (MISSION-DOC-021).
 type DocumentPage struct {
 	Picture *image.RGBA
-	Text    string
+	// Over lays the picture over the sheet, so its clear pixels show it.
+	Over bool
+	Text string
 	// Entry is the register entry the page shows; 0 on the stock register.
 	Entry int32
 }
@@ -516,7 +518,11 @@ func composeDocumentsPanel(p *documentPanel) *image.RGBA {
 		return dst
 	}
 	if pic := p.picture(); pic != nil {
-		drawPicture(dst, pic, docContentAt, docSheetRect, pictureSrc)
+		blend := pictureSrc
+		if p.pages[p.doc].Over {
+			blend = pictureOver
+		}
+		drawPicture(dst, pic, docContentAt, docSheetRect, blend)
 		return dst
 	}
 	if p.font == nil {

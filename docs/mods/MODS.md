@@ -289,6 +289,11 @@ A register takes an `id` from 1 to 64 within the mod; an entry an `id` from
 of `text` and `picture`. Without `icon` the folder shows the stock documents
 icon. A refusal names the file and the line.
 
+A line break in an entry's text (`\n` in `strings.toml`) starts a new
+paragraph. A blank line is drawn only at the start of the text. A tab, or a
+character the install's alphabet lacks, stops the launch and `-check`. An
+entry's picture is a PNG of any colour type; a clear pixel shows the sheet.
+
 A register can have its own look. Every key is optional; without them the
 panel is the game's.
 

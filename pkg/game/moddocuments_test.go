@@ -1,11 +1,13 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +19,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/text"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -381,5 +384,32 @@ func registerRound(t *testing.T, dialect sim.ScriptDialect) {
 		if got := adjustFolders(receiver, gift, table, startHoldings(m, table, nil, nil)); len(got) != 0 {
 			t.Fatalf("a folder the map places in %s was given again: %v", name, got)
 		}
+	}
+}
+
+// An entry's line break is the panel's paragraph break, a PNG of any colour
+// type is a page, and an entry no page can show is refused.
+func TestModDocumentEntryPages(t *testing.T) {
+	page, err := entryPage(mod.DocumentEntry{ID: 3, TextKey: "k", Text: "one\ntwo\r\n\n\u00abthree\u00bb\n"}, text.SelectorConverting)
+	if err != nil || page.Entry != 3 || page.Text != "one\r\ntwo\r\n\r\n\"three\"\r\n" {
+		t.Fatalf("the text page is %d %q (%v)", page.Entry, page.Text, err)
+	}
+	for _, bad := range []string{"a\tb", "a\rb", "a \U0001F600"} {
+		if _, err := entryPage(mod.DocumentEntry{TextKey: "k", Text: bad}, text.SelectorConverting); err == nil {
+			t.Errorf("text %q is taken", bad)
+		}
+	}
+	pal := image.NewPaletted(image.Rect(0, 0, 2, 1), color.Palette{color.NRGBA{R: 255}, color.NRGBA{G: 200, A: 255}})
+	pal.Pix[1] = 1
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, pal); err != nil {
+		t.Fatal(err)
+	}
+	page, err = entryPage(mod.DocumentEntry{ID: 4, PictureBytes: buf.Bytes()}, text.SelectorConverting)
+	if err != nil || page.Picture == nil || !page.Over {
+		t.Fatalf("a palette PNG is no page (%v)", err)
+	}
+	if clear, solid := page.Picture.RGBAAt(0, 0), page.Picture.RGBAAt(1, 0); clear != (color.RGBA{}) || solid != (color.RGBA{G: 200, A: 255}) {
+		t.Fatalf("the palette PNG's pixels are %v and %v", clear, solid)
 	}
 }

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"strings"
 
+	"againrom/pkg/formats/textinput"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -145,7 +147,7 @@ func (s documentSource) liveRegister(register int32) (mod.DocumentRegister, []si
 
 // RegisterDocuments is the pages of a mod register's folder: the entries it
 // holds, in the register's order, a text in the install's alphabet or a
-// picture at its natural size. An entry that does not resolve is dropped.
+// picture at its natural size. The launch refuses an entry with no page.
 func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 	folder, registers, ok := s.liveRegister(register)
 	if !ok {
@@ -181,21 +183,34 @@ func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 		if !ok {
 			continue
 		}
-		if e.PictureBytes != nil {
-			img, err := mod.DecodePNG(e.PictureBytes)
-			if err != nil {
-				continue
-			}
-			out = append(out, ui.DocumentPage{Picture: rgbaOf(img), Entry: id})
-			continue
+		if page, err := entryPage(e, s.f.textSelector()); err == nil {
+			out = append(out, page)
 		}
-		text, err := encodeSaveLabel(plainForm(e.Text), s.f.textSelector())
-		if err != nil || text == "" {
-			continue
-		}
-		out = append(out, ui.DocumentPage{Text: text, Entry: id})
 	}
 	return out
+}
+
+// entryPage is the page entry e draws, or the reason no page can show it. A
+// line break of a text is the panel's paragraph break, and the clear pixels of
+// a picture show the sheet.
+func entryPage(e mod.DocumentEntry, selector int) (ui.DocumentPage, error) {
+	if e.PictureBytes != nil {
+		img, err := modPictureRGBA(e.PictureBytes, plainPictureRule)
+		if err != nil {
+			return ui.DocumentPage{}, fmt.Errorf("picture %q: %v", e.Picture, err)
+		}
+		return ui.DocumentPage{Picture: img, Over: true, Entry: e.ID}, nil
+	}
+	// Panels draw the install's byte alphabet, not UTF-8.
+	lines := strings.Split(strings.ReplaceAll(e.Text, "\r\n", "\n"), "\n")
+	for i, line := range lines {
+		shown, err := textinput.EncodeText(plainForm(line), selector, textinput.Refuse)
+		if err != nil {
+			return ui.DocumentPage{}, fmt.Errorf("text %q cannot be drawn by this install: %v", e.TextKey, err)
+		}
+		lines[i] = shown
+	}
+	return ui.DocumentPage{Text: strings.Join(lines, "\r\n"), Entry: e.ID}, nil
 }
 
 // RegisterArt is the art the panel of a mod register's folder draws: the
