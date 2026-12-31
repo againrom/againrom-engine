@@ -128,6 +128,13 @@ func (w *World) experienceParty(ai int) []rules.Unit {
 	if !a.GainsXP || !InPersistBand(a.TypeID) || !w.liveMainHero(a) || a.OffMap {
 		return nil
 	}
+	return w.partyOf(ai)
+}
+
+// partyOf lists the living permanent heroes on the map of the player of
+// entity ai: that hero first, the others by ascending id.
+func (w *World) partyOf(ai int) []rules.Unit {
+	a := &w.entities[ai]
 	out := []rules.Unit{ruleUnit(a)}
 	for _, id := range w.liveMainHeroes() {
 		i := indexOfEntity(w.entities, id)

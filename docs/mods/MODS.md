@@ -607,6 +607,8 @@ A fact returns nothing, and a question returns an answer or `None` to leave the 
 | `on_attack_started` | Fact | `attacker`, `target`, `party` | Nothing | Continue the attack |
 | `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
+| `on_mission_won` | Fact | `party` | Nothing | Keep the win |
 | `on_experience` | Fact | `hero`, `enemy`, `party` | Nothing | Only `current_action(e)` passes the award on |
 | `on_training` | Question | `hero`, `enemy` | 0 to 100 percent | No extra experience |
 | `on_cast` | Question | `hero` | `(spell_id, target_id)` or `x.pick` | Allow ordinary support |
@@ -667,6 +669,8 @@ The next mod sees the first mod's changes.
 | on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
+| on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
+| on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
 | on_experience | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
 | on_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
@@ -946,6 +950,44 @@ def on_experience(e):
 
 `-trace-rules` shows facts, calls to `current_action`, requested and
 paid amounts and the reason `skill at its limit`. It also names the reasons of refused commands.
+
+### Start and win of a mission
+
+| Fact | When | Calls per tick | Steps per mod |
+|---|---|---|---|
+| `on_mission_started(e)` | Once, at the first step of a new mission | 64 | 4096 |
+| `on_mission_won(e)` | Once, when the script of the map reports the win, before the victory window | 64 | 4096 |
+
+`e.party` lists the player's living permanent heroes on the map, main hero first.
+In a network game each player with such a hero gets his own call. A player who enters a running map
+is told the start once, and not again when he returns with the same hero.
+
+A LOAD repeats neither fact. After Continue on the victory window the win stays silent, and
+a loss tells nothing. What the start gives is there in the first frame. What the win gives
+goes to the town and the next mission with the party.
+`pay` takes the gold of the player whose party it is. A setting of one hero is read for `e.party[0]`.
+
+Copy [purse](examples/purse/) to `mods/purse/`. It pays 100 gold for each companion at the start and 1000 at the win.
+
+```python
+START = 100
+WIN = 1000
+
+
+def reward(hero, gold):
+    modify_gold(hero, gold)
+    ui.float_text(hero, "+", gold, color=0xffd040)
+
+
+def on_mission_started(e):
+    companions = len(e.party) - 1
+    if companions > 0:
+        reward(e.party[0], START * companions)
+
+
+def on_mission_won(e):
+    reward(e.party[0], WIN)
+```
 
 ### Rising text with `ui.float_text`
 
@@ -1470,6 +1512,7 @@ the system clock and access to the computer are unavailable.
 | `on_attack_started` | 64 calls per tick, 512 steps each |
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
 | `on_kill` | 240 calls per tick, 1024 steps each |
+| `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
 | `on_walk_cast` | Up to 8 calls per tick in unit order, 8,192 steps and 16,384 extra unit or cell visits per call |
@@ -1941,7 +1984,7 @@ def on_kill(e):
 | Question | Answer |
 |---|---|
 | Whom | Any living unit on the map that the event gives you. A fallen one stops the function |
-| Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops |
+| Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops. At the start and the win of a mission, the player whose party it is pays |
 | Whose gold does `modify_gold` change | That of the player who owns the unit |
 | Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
 | How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it, even while `limit` shows more |
@@ -1949,6 +1992,9 @@ def on_kill(e):
 | Can a command kill | No. `modify_hp` leaves at least 1, and no command starts another event |
 
 `e` shows the start of the function, a command returns the new value.
+Windows belong to a press. `ui.message`, `ui.set`, `ui.open`, `ui.close` and the other window calls stop an event, `ui.float_text`
+works, and `current_action` needs `on_experience`. `-check` names the file and the line.
+
 A refusal stops the function without a word to the player. What was done
 above it stays, and a question gets the ordinary choice of the game.
 `-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,

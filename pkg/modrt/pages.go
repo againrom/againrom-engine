@@ -66,7 +66,7 @@ func pageLabel(v starlark.Value, lang string) (string, error) {
 
 func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	if s == nil || s.depth != 1 {
-		return nil, errors.New("register in the main file at load")
+		return nil, errors.New(lateEntry)
 	}
 	var fill starlark.Value
 	var r registration
@@ -194,6 +194,12 @@ func attachPress(r *modui.Row, value starlark.Value) error {
 
 func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	name := b.Name()
+	if run, _ := t.Local("action").(*action); run != nil && run.event {
+		if refusal := eventRefusal(name); refusal != "" {
+			return nil, errors.New(refusal)
+		}
+	}
+	// act stays nil for a call that draws: only an answer of the press is kept.
 	var act *action
 	var err error
 	if actingPageCall(name) {

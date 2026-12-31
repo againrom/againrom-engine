@@ -39,6 +39,8 @@ var events = []eventSpec{
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber, true, weaponTrace, setTrace},
 	{"on_walk_cast", rules.WalkCasting, 8, 8192, castFields(true), walkCastPair, true, castTrace, spellTrace},
 	{"on_clear_path", rules.ClearingPath, 8, 1024, clearPathFields, clearPathAnswer, false, clearPathTrace, clearPathAnswerTrace},
+	{"on_mission_started", rules.MissionStarted, 64, 4096, partyFields, nil, false, partyTrace, nil},
+	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
 }
 
 // input omits settings during source checks.
@@ -100,19 +102,22 @@ func participant(from rules.UnitSource, u rules.Unit, absent bool) starlark.Valu
 	return unitFields(from, u)
 }
 
+func partyFields(e rules.Event) starlark.StringDict {
+	if e.Party == nil {
+		return starlark.StringDict{"party": starlark.None}
+	}
+	units := make([]starlark.Value, len(e.Party))
+	for i, u := range e.Party {
+		units[i] = unitFields(e.Units, u)
+	}
+	return starlark.StringDict{"party": starlark.NewList(units)}
+}
+
 func participants(e rules.Event, hero, enemy string) starlark.StringDict {
-	var party starlark.Value = starlark.None
-	if e.Party != nil {
-		units := make([]starlark.Value, len(e.Party))
-		for i, u := range e.Party {
-			units[i] = unitFields(e.Units, u)
-		}
-		party = starlark.NewList(units)
-	}
-	return starlark.StringDict{
-		hero: participant(e.Units, e.Hero, e.NoHero), enemy: participant(e.Units, e.Enemy, e.NoEnemy),
-		"party": party, "skill": starlark.MakeInt64(int64(e.Skill)),
-	}
+	f := partyFields(e)
+	f[hero], f[enemy] = participant(e.Units, e.Hero, e.NoHero), participant(e.Units, e.Enemy, e.NoEnemy)
+	f["skill"] = starlark.MakeInt64(int64(e.Skill))
+	return f
 }
 
 func startedFields(e rules.Event) starlark.StringDict {
@@ -167,13 +172,14 @@ func experienceSlot(skill starlark.Value) (int32, error) {
 
 func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	c, _ := t.Local("experience").(*experienceCall)
-	if c == nil {
+	award := b.Name() == "current_action"
+	if c == nil && !award {
 		return nil, fmt.Errorf("%s is unavailable here", b.Name())
 	}
 	var gains []rules.Gain
-	if b.Name() == "current_action" {
-		if c.current == nil || len(a) != 1 || len(kw) != 0 || a[0] != c.event {
-			return nil, errors.New("current_action needs this on_experience event")
+	if award {
+		if c == nil || c.current == nil || len(a) != 1 || len(kw) != 0 || a[0] != c.event {
+			return nil, errors.New(needsAward)
 		}
 		if c.called {
 			return nil, errors.New("current_action may be called only once")
@@ -476,7 +482,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if !known {
 			return false, at.Errorf("unknown event %s", name)
 		}
-		l.script.draw.events = append(l.script.draw.events, drawName{pos.Filename(), fn.Name()})
+		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, spec.kind == rules.Experience})
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
 		if spec.answer == nil {
 			sh.listeners = append(sh.listeners, p)
@@ -531,6 +537,14 @@ func setTrace(answer int64) string { return fmt.Sprintf("set %d", answer) }
 
 func clearPathTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("attacker %d target %d fallen %d ally %t -> %s", e.Hero.ID, e.Enemy.ID, e.Fallen.ID, e.Ally, outcome)
+}
+
+func partyTrace(e rules.Event, outcome string, _ int32) string {
+	ids := make([]uint32, len(e.Party))
+	for i, u := range e.Party {
+		ids[i] = u.ID
+	}
+	return fmt.Sprintf("party %d -> %s", ids, outcome)
 }
 
 func clearPathAnswerTrace(answer int64) string { return starlark.Bool(answer == 1).String() }

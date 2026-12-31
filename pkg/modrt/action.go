@@ -53,7 +53,7 @@ const (
 
 func acting(t *starlark.Thread, kind actionKind) (*action, error) {
 	a, _ := t.Local("action").(*action)
-	if a == nil || a.event && kind == pageAction {
+	if a == nil {
 		return nil, errors.New(outsideAction)
 	}
 	a.calls++

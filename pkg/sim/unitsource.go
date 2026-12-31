@@ -34,6 +34,8 @@ type scriptInputs struct {
 	inStep   bool
 	// acted tells that the last function asked has changed a unit.
 	acted bool
+	// entered lists the players who took a seat since the last step.
+	entered []uint32
 }
 
 var nothingWorn [EquipSlots]ItemInstance

@@ -25,6 +25,13 @@ type drawCall struct {
 	write    *liveWrite
 }
 
+// eventRoot is a handler of an event; award marks the one that may pass an
+// award on.
+type eventRoot struct {
+	drawName
+	award bool
+}
+
 // parameterPress is a handler the caller of a helper chooses.
 const parameterPress = "?"
 
@@ -95,7 +102,7 @@ type drawChecks struct {
 	handlers     map[drawName]bool
 	common       drawName
 	order        []drawName
-	events       []drawName
+	events       []eventRoot
 	invalidPress map[syntax.Expr]bool
 }
 
@@ -581,9 +588,17 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		townFill = 1 << iota
 		mapFill
 		townPress
-		other
+		mapPress
+		event
+		award
 		drawing = townFill | mapFill
+		inEvent = event | award
 	)
+	note := func(pos syntax.Position, fault string) {
+		if line := fmt.Sprintf("%s/%s: %s", mod, pos, fault); !slices.Contains(out, line) {
+			out = append(out, line)
+		}
+	}
 	seen := map[drawName]int{}
 	var walk func(drawName, int)
 	walk = func(key drawName, route int) {
@@ -594,7 +609,15 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		seen[key] |= route
 		for _, c := range d.calls[key] {
 			callee := d.target(drawName{key.file, c.name})
+			if callee.name == "current_action" && route != award {
+				note(c.pos, needsAward)
+			}
 			if route&drawing == 0 {
+				if name, ui := strings.CutPrefix(callee.name, "ui."); ui && route&inEvent != 0 && slices.Contains(pageCalls, name) {
+					if fault := eventRefusal(name); fault != "" {
+						note(c.pos, fault)
+					}
+				}
 				walk(callee, route)
 				continue
 			}
@@ -606,7 +629,7 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 				if route == townFill {
 					walk(handler, townPress)
 				} else {
-					walk(handler, other)
+					walk(handler, mapPress)
 				}
 				if c.supplied {
 					fits, known := d.handlers[handler]
@@ -637,8 +660,12 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		}
 		walk(drawName{p.fn.Position().Filename(), p.fn.Name()}, route)
 	}
-	for _, key := range d.events {
-		walk(key, other)
+	for _, root := range d.events {
+		route := event
+		if root.award {
+			route = award
+		}
+		walk(root.drawName, route)
 	}
 	for _, key := range d.order {
 		for _, c := range d.calls[key] {

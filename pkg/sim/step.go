@@ -543,6 +543,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if tr != nil {
 		tr.Tick = w.tick
 	}
+	w.tellStart()
 	for _, p := range stepOrder {
 		w.runStepPass(p, r)
 		obs.endPart(partOfPass(p, r.phase == scriptPassPhase))

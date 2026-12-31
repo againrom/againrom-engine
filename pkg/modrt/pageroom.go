@@ -12,6 +12,8 @@ import (
 )
 
 const outsideAction = "Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press."
+const needsAward = "current_action needs this on_experience event"
+const lateEntry = "register in the main file at load"
 const duplicateTip = "ui.tip and tip= on one element"
 
 func actingPageCall(name string) bool {
@@ -20,6 +22,18 @@ func actingPageCall(name string) bool {
 		return true
 	}
 	return false
+}
+
+// eventRefusal says why an event refuses the interface call name, or "" for one
+// that works there.
+func eventRefusal(name string) string {
+	switch name {
+	case "float_text", "tr", "art":
+		return ""
+	case "entry", "hud":
+		return "ui." + name + ": " + lateEntry
+	}
+	return "ui." + name + ": a window does this, not an event. Show a line above a unit with ui.float_text."
 }
 
 const invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"

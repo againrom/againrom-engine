@@ -20,11 +20,14 @@ type SessionWords struct {
 	SmoothRegen bool
 	// Dialogues are the raised dialogues, with who answers each.
 	Dialogues []RaisedDialogue
+	// Entered are the players the next step tells the mission's start.
+	Entered []uint32 `json:",omitempty"`
 }
 
 // SessionWords are w's.
 func (w *World) SessionWords() SessionWords {
-	return SessionWords{Leaves: w.leaves, Seats: w.humanSlots, Levels: slices.Clone(w.innMap.Levels), SmoothRegen: w.smoothRegen, Dialogues: w.RaisedDialogues()}
+	return SessionWords{Leaves: w.leaves, Seats: w.humanSlots, Levels: slices.Clone(w.innMap.Levels), SmoothRegen: w.smoothRegen, Dialogues: w.RaisedDialogues(),
+		Entered: slices.Clone(w.scripted.entered)}
 }
 
 // RestoreSession makes w the World form and words were taken from. The host's
@@ -46,6 +49,7 @@ func (w *World) RestoreSession(form []byte, words SessionWords) error {
 	n.leaves, n.humanSlots, n.smoothRegen = words.Leaves, words.Seats, words.SmoothRegen
 	n.networkSession, n.leaveWriter = w.networkSession, w.leaveWriter
 	n.dialogues = slices.Clone(words.Dialogues)
+	n.scripted.entered = slices.Clone(words.Entered)
 	n.innMap = w.innMap // the map's own, but for the levels
 	n.innMap.Levels = slices.Clone(words.Levels)
 	n.ResetLoadedAreaCosts()
@@ -118,5 +122,6 @@ func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws
 	ids := []EntityID{id}
 	w.InsertActorRuntimeIDs(ids)
 	w.ConstructActorDiaries(ids)
+	w.scripted.entered = append(slices.Clone(w.scripted.entered), member.Owner)
 	return id, nil
 }

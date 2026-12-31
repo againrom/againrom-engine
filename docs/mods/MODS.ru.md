@@ -860,7 +860,7 @@ def on_kill(e):
 | Вопрос | Ответ |
 |---|---|
 | Кого менять | Любого живого бойца на карте, которого даёт событие. На павшем функция остановится |
-| Чьё золото берёт `pay` | Игрока, которому принадлежит `attacker` или `hero`. Если за него не играет человек, то игрока `target` или `enemy`. Если человека нет и там, функция остановится |
+| Чьё золото берёт `pay` | Игрока, которому принадлежит `attacker` или `hero`. Если за него не играет человек, то игрока `target` или `enemy`. Если человека нет и там, функция остановится. В начале и при победе в миссии платит игрок, чей это отряд |
 | Чьё золото меняет `modify_gold` | Игрока, которому принадлежит боец |
 | У кого есть характеристики и навыки | У героев и всех других людей, в том числе у нанятых. У чудовища их нет, даже у нанятого, и функция остановится |
 | Насколько растёт характеристика | Насколько её ещё поднимет зелье. Прибавка, полученная раньше в этой миссии, уменьшает запас, даже если `limit` показывает больше |
@@ -868,6 +868,9 @@ def on_kill(e):
 | Может ли команда убить | Нет. `modify_hp` оставляет хотя бы 1, и ни одна команда не вызывает новых событий |
 
 `e` показывает начало функции, новое значение возвращает сама команда.
+Окна работают только при нажатии. `ui.message`, `ui.set`, `ui.open`, `ui.close` и другие вызовы окон
+останавливают событие, `ui.float_text` работает, а `current_action` нужен `on_experience`. Проверка `-check` назовёт файл и строку.
+
 Отказ останавливает функцию, игрок ничего не видит. Сделанное выше остаётся,
 а на вопрос игра отвечает сама, как обычно. `-trace-rules` укажет строку и
 причину: `gold`, `item`, `hp`, `mana`, `stat`, `skill`, `enchant` или текст из `refuse`.
@@ -1030,6 +1033,8 @@ default = 0
 | `on_attack_started` | Факт | `attacker`, `target`, `party` | Ничего | Атака продолжается |
 | `on_attack_finished` | Факт | `attacker`, `target`, `party` | Ничего | Удар уже состоялся |
 | `on_kill` | Факт | `attacker`, `target`, `party` | Ничего | Цель уже погибла |
+| `on_mission_started` | Факт | `party` | Ничего | Миссия начинается |
+| `on_mission_won` | Факт | `party` | Ничего | Победа уже засчитана |
 | `on_experience` | Факт | `hero`, `enemy`, `party` | Ничего | Начисление передаёт дальше только `current_action(e)` |
 | `on_training` | Вопрос | `hero`, `enemy` | Процент от 0 до 100 | Без дополнительного опыта |
 | `on_cast` | Вопрос | `hero` | `(spell_id, target_id)` или `x.pick` | Действует обычная поддержка |
@@ -1058,6 +1063,8 @@ default = 0
 | on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
+| on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
+| on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
 | on_experience | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
 | on_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
@@ -1399,9 +1406,47 @@ def on_weapon(e):
 бойцов за такт. Если на карте больше 8192 существ, игра пропускает поиск
 в покое, а при атаке `e.casting` учитывает только указанного врага.
 
+## Начало и победа в миссии
+
+| Событие | Когда | Вызовов за такт | Шагов на мод |
+|---|---|---|---|
+| `on_mission_started(e)` | Один раз, на первом шаге новой миссии | 64 | 4096 |
+| `on_mission_won(e)` | Один раз, когда скрипт карты сообщает о победе, до окна победы | 64 | 4096 |
+
+В `e.party` живые постоянные герои игрока на карте, главный герой первый.
+По сети каждый игрок с таким героем получает свой вызов. Вошедший в уже идущую игру получает
+начало один раз, а при возвращении с тем же героем повтора нет.
+
+Загрузка не повторяет ни одно из событий. Если в окне победы нажать «Продолжить», о победе
+больше не сообщат. О поражении событий нет. Полученное в начале видно уже в первом кадре,
+а полученное за победу отряд уносит в город и следующую миссию.
+`pay` берёт золото у игрока, чей это отряд. Настройка героя читается у `e.party[0]`.
+
+Скопируйте [purse](examples/purse/) в `mods/purse/`. Мод даёт 100 золотых за каждого спутника в начале и 1000 за победу.
+
+```python
+START = 100
+WIN = 1000
+
+
+def reward(hero, gold):
+    modify_gold(hero, gold)
+    ui.float_text(hero, "+", gold, color=0xffd040)
+
+
+def on_mission_started(e):
+    companions = len(e.party) - 1
+    if companions > 0:
+        reward(e.party[0], START * companions)
+
+
+def on_mission_won(e):
+    reward(e.party[0], WIN)
+```
+
 ## Всплывающий текст над бойцом
 
-Вызывайте `ui.float_text(unit, part, ...)` из трёх событий боя,
+Вызывайте `ui.float_text(unit, part, ...)` из трёх событий боя, `on_mission_started`, `on_mission_won`,
 `on_experience`, `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` или их вспомогательных
 функций. В окне, строке на карте, `init` и вне функций вызов даст ошибку.
 Метод возвращает `None`.

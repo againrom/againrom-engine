@@ -12,6 +12,8 @@ const (
 	Kill
 	WalkCasting
 	ClearingPath
+	MissionStarted
+	MissionWon
 	eventCount
 )
 

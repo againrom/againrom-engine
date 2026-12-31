@@ -427,16 +427,40 @@ def on_cast(e):
 			t.Fatal(script, err)
 		}
 	}
-	for call, want := range map[string]int{"pay(0)": 0, "ui.message('no')": 1} {
-		var faults []string
-		old, err := load("def on_kill(e): "+call+"\n", Options{Report: func(s string) { faults = append(faults, s) }})
-		if err != nil {
-			t.Fatal(err)
+	const inWindow = ": a window does this, not an event. Show a line above a unit with ui.float_text."
+	for call, want := range map[string]string{
+		"pay(0)": "", "ui.float_text(None, 'x')": "",
+		"ui.message('no')": "ui.message" + inWindow, "ui.close()": "ui.close" + inWindow, "ui.window('W')": "ui.window" + inWindow,
+		"ui.hud(helper)": "ui.hud: " + lateEntry, "current_action(e)": needsAward,
+	} {
+		for script, line := range map[string]string{
+			"def helper(e): pass\ndef on_kill(e):\n    " + call + "\n":                            "main.star:3:",
+			"def on_kill(e): helper(e)\ndef on_mission_won(e): helper(e)\ndef helper(e): " + call: "main.star:3:",
+		} {
+			var faults []string
+			old, err := load(script+"\n", Options{Report: func(s string) { faults = append(faults, s) }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			old.Rules.Decision(rules.Kill).Decide(rules.Event{}, false)
+			if want == "" && len(faults)+len(old.PageErrors) == 0 {
+				continue
+			}
+			if want == "" || len(faults) != 1 || !strings.Contains(faults[0], want) || len(old.PageErrors) != 1 ||
+				!strings.Contains(old.PageErrors[0], line) || !strings.Contains(old.PageErrors[0], want) {
+				t.Fatal(script, faults, old.PageErrors)
+			}
 		}
-		old.Rules.Decision(rules.Kill).Decide(rules.Event{}, false)
-		if len(faults) != want || want != 0 && !strings.Contains(faults[0], outsideAction) {
-			t.Fatal(call, faults)
-		}
+	}
+	shared, err := load(`def on_experience(e): award(e)
+def on_training(e): award(e)
+def award(e): current_action(e)
+def say(p): ui.message("hi")
+def page(v): return ui.window("W", ui.button("go", "Go", on_press=say))
+ui.entry("town", "W", page)
+`, Options{})
+	if err != nil || len(shared.PageErrors) != 1 || !strings.Contains(shared.PageErrors[0], "main.star:3:") || !strings.Contains(shared.PageErrors[0], needsAward) {
+		t.Fatal(err, shared.PageErrors)
 	}
 	const pairHint = "write a pair of values. In on_cast, return (spell_id, target_id) or an attack's pick unchanged. In on_walk_cast, return (spell_id, target_id) without lead"
 	if _, err := load("def on_walk_cast(e): return (6, 9, 1)\n", Options{}); err == nil || !strings.Contains(err.Error(), pairHint) {
@@ -451,6 +475,8 @@ def on_cast(e):
 def on_attack_started(e): pass
 def on_attack_finished(e): pass
 def on_kill(e): pass
+def on_mission_started(e): pass
+def on_mission_won(e): pass
 def on_training(e):
     if e.mission: return e.mission - 1
 def on_weapon(e): return 2
@@ -487,6 +513,8 @@ def on_clear_path(e):
 		{rules.AttackStarted, 0, "on_attack_started attacker 3 target 9 skill 4 value 6 -> steps 2"},
 		{rules.AttackFinished, 0, "on_attack_finished attacker 3 target 9 skill 4 value 6 hit 1 damage 5 felled 0 hit_worth 11 -> steps 2"},
 		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
+		{rules.MissionStarted, 0, "on_mission_started party [3 4] -> steps 2"},
+		{rules.MissionWon, 0, "on_mission_won party [3 4] -> steps 2"},
 		{rules.Training, 0, "on_training hero 3 enemy 9 miss 1 amount 7 -> pass, XP 0"},
 		{rules.Training, 1, "on_training hero 3 enemy 9 miss 1 amount 7 -> 0%, XP 0"},
 		{rules.Training, 51, "on_training hero 3 enemy 9 miss 1 amount 7 -> 50%, XP 12"},
@@ -501,7 +529,7 @@ def on_clear_path(e):
 		traces = nil
 		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
 			NoHero: tc.kind == rules.Kill || tc.kind == rules.ClearingPath, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
-			Fallen: rules.Unit{ID: 5}, Ally: true,
+			Fallen: rules.Unit{ID: 5}, Ally: true, Party: []rules.Unit{{ID: 3}, {ID: 4}},
 			Skill: 4, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
 			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
 				if tc.kind != rules.Casting {

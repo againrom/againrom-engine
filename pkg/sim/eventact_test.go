@@ -142,7 +142,7 @@ func TestEventActInEveryEventAtBothBounds(t *testing.T) {
 	}
 	eachGame(t, func(t *testing.T, second bool) {
 		for _, saved := range []bool{false, true} {
-			for kind := RuleTraining; kind <= ruleClearPath; kind++ {
+			for kind := RuleTraining; kind <= ruleMissionWon; kind++ {
 				w := eventActWorld(t, second, saved)
 				w.scripted.inStep = true
 				asked := false

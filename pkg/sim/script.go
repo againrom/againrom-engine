@@ -2658,8 +2658,9 @@ const escortRangeDefault uint8 = 3
 func (w *World) scriptReport(tr *ScriptTrace) {
 	if loseCounted(w.lost) {
 		w.outcome = OutcomeLost
-	} else if w.outcome != OutcomeLost && w.won != 0 {
+	} else if w.outcome == OutcomeUndecided && w.won != 0 {
 		w.outcome = OutcomeWon
+		w.tellParties(ruleMissionWon, w.HumanOwners())
 	}
 	if tr != nil {
 		tr.Report, tr.Outcome = true, w.outcome
