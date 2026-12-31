@@ -260,7 +260,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 }
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
-	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
+	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared", "player-count"}
 	warnings := []string{"owner-slot", "document-copy", "doll-value", "wear-item", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-unreadable", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
@@ -471,6 +471,13 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 				})
 			},
 			func() *mapedit.Editor { return built(t, cleanOptions(), nil, nil) }},
+		{"more players than the game has", "player-count", "Player", 16,
+			func() *mapedit.Editor {
+				return built(t, with(func(o *synth.ALMOptions) { o.Players = make([]synth.ALMPlayer, 17) }), nil, nil)
+			},
+			func() *mapedit.Editor {
+				return built(t, with(func(o *synth.ALMOptions) { o.Players = make([]synth.ALMPlayer, 16) }), nil, nil)
+			}},
 		{"a structure with an owner outside the roster", "owner-slot", "Structure", 0,
 			func() *mapedit.Editor {
 				return built(t, with(func(o *synth.ALMOptions) { o.Objects = []synth.ALMObject{hut(14, 12, 1)} }), nil, func(b []byte, payload func(uint32) int) {

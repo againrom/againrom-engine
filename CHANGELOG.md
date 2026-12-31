@@ -119,6 +119,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `againrom -help` lists the command-line flags. An unknown flag is named with the nearest known one, and from a console no window opens.
 - [ROM1] The shop's shelf of magic things holds more pieces, most of all in a rich shop: it is filled until 20 pieces stand or 201 tries have failed, where successful tries used to count against that limit.
 - [ROM1] The shop can now offer a magic thing with a spell of power 1 where its price limit only just reaches that spell; it used to drop such a thing.
+- [BASE] Check in the map editor now gives an error for a map with more than 16 players. Such a map cannot be packaged or tried from the editor until the extra players are deleted. A mod that already holds one still loads, with a warning.
 
 ### For map makers and modders
 

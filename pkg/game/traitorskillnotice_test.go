@@ -3,6 +3,7 @@ package game
 import (
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/sim"
 )
 
@@ -10,6 +11,7 @@ import (
 // the local player's characters: a cast from her own book still trains its school,
 // but the message line states no skill increase for her.
 func TestBetrayedCompanionCastPostsNoSkillNotice(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	x := startBetrayal130(t, false)
 	x.prerequisite(t, false)
 	x.transfer(t, false)

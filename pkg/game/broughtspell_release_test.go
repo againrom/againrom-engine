@@ -489,8 +489,11 @@ func secondGameBroughtSpells(t *testing.T, root string, first *mapload.Table) {
 	err = load(next)
 	rows := modLoadRows(t, err)
 	got := next.Carried[0]
-	if want := []ui.ModMismatchRow{{Kind: ui.ModMismatchSpell, Who: got.Name, What: "Freezing_Cloud"}}; !reflect.DeepEqual(rows, want) {
+	if want := []ui.ModMismatchRow{{Kind: ui.ModMismatchSpell, Who: asciiLabel([]byte(got.Name), next.textSelector()), What: "Freezing_Cloud"}}; !reflect.DeepEqual(rows, want) {
 		t.Fatalf("rows %+v, want %+v", rows, want)
+	} else if EncodeInstallText(rows[0].Who, next.textSelector()) != got.Name {
+		// The list holds UTF-8, the party the bytes of the install.
+		t.Fatalf("the list reads the name %x as %q", got.Name, rows[0].Who)
 	}
 	if got.KnownSpells != known|1<<fire || !got.AutoSpells.Empty() || next.quickSpells[0] != (ui.Shortcut{}) {
 		t.Fatalf("after the mod dropped the spell the mage knows %#x, auto %d, quick %+v", got.KnownSpells, got.AutoSpells.Only(), next.quickSpells[0])

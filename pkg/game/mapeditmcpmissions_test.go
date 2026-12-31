@@ -439,6 +439,32 @@ func TestPublishModAsksAndPublishes(t *testing.T) {
 	must("save", map[string]any{"at": "mod/package", "confirmed": true})
 }
 
+// A map of seventeen players plays: a mod's LOAD warns of it, and only the
+// editor refuses to pack it.
+func TestAModMapOfSeventeenPlayersLoadsAndIsNotPacked(t *testing.T) {
+	f, e, _, dir := graphEditFixture(t, "")
+	many := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "many", Players: make([]synth.ALMPlayer, 17)})
+	// The map of mission 10.
+	writeFileAll(t, filepath.Join(dir, "maps", "first.alm"), many)
+	// The editor takes the files written beside it on a new opening.
+	if err := f.x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Open(filepath.Join(dir, "maps", "first.alm")); err != nil {
+		t.Fatal(err)
+	}
+	tool, _ := editorMCP(t, e)
+	if msg := toolError(t, tool("save", map[string]any{"at": "mod/package", "output": t.TempDir()})); !strings.Contains(msg, "17 players") {
+		t.Fatalf("packing answers %q", msg)
+	}
+	d := campaignFlowRows(t, campaignFlowRow(20, `map = "many.alm"`))
+	d.Missions[0].MapBytes = many
+	notes, err := campaignFlowFront(t, d).checkModMaps(d)
+	if err != nil || !slices.ContainsFunc(notes, func(s string) bool { return strings.Contains(s, "17 players") }) {
+		t.Fatalf("the LOAD notes %q (%v)", notes, err)
+	}
+}
+
 func TestPublishModConfirmedRefusesOtherOutput(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)

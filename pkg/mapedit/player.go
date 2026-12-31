@@ -12,7 +12,8 @@ import (
 )
 
 const (
-	playerLimit = 16
+	// PlayerLimit is how many players a map may hold.
+	PlayerLimit = 16
 )
 
 var playerBaseFields = []Field{
@@ -28,7 +29,7 @@ func playerFields(e *Editor, _ []byte) []Field {
 // playerRelationFields is one relation field per player of the roster.
 func playerRelationFields(e *Editor) []Field {
 	var out []Field
-	for i := 0; i < min(e.Count(KindPlayer), playerLimit); i++ {
+	for i := 0; i < min(e.Count(KindPlayer), PlayerLimit); i++ {
 		out = append(out, Field{Key: fmt.Sprintf("relation%d", i), Label: fmt.Sprintf("Relation to player %d (0 neutral, 1 hostile, 2 ally)", i+1),
 			Offset: alm.GroupRelations + 2*i, Width: 2, Min: 0, Max: 2, Toward: i + 1})
 	}
@@ -41,8 +42,8 @@ func (e *Editor) NewPlayerRecord() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if w.n() >= playerLimit {
-		return nil, fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), playerLimit)
+	if w.n() >= PlayerLimit {
+		return nil, fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), PlayerLimit)
 	}
 	return w.sec.blank(w.n()), nil
 }
@@ -60,7 +61,7 @@ func newPlayerRow(n int, self uint16) []byte {
 	binary.LittleEndian.PutUint32(rec[4:], 1)
 	binary.LittleEndian.PutUint32(rec[8:], 5000)
 	copy(rec[alm.GroupName:alm.GroupName+alm.GroupNameLen], fmt.Sprintf("New Player %d", n+1))
-	for j := 0; j < playerLimit; j++ {
+	for j := 0; j < PlayerLimit; j++ {
 		value := uint16(1)
 		if j == n {
 			value = self
@@ -118,8 +119,8 @@ func validateSecondPlayerPlacement(_ *Editor, w walk, rec []byte) error {
 // validatePlayerRow checks a new roster row against fields; a row with a
 // diagonal word holds it at secondSelfRelation.
 func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
-	if w.n() >= playerLimit {
-		return fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), playerLimit)
+	if w.n() >= PlayerLimit {
+		return fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), PlayerLimit)
 	}
 	for _, f := range fields {
 		if f.Text == nil && f.Key != "flags" {
@@ -131,7 +132,7 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 	if err := validatePlayerName(rec); err != nil {
 		return err
 	}
-	for j := 0; j < playerLimit; j++ {
+	for j := 0; j < PlayerLimit; j++ {
 		v := binary.LittleEndian.Uint16(rec[alm.GroupRelations+2*j:])
 		if j == diagonal && v == secondSelfRelation {
 			continue
@@ -357,7 +358,7 @@ func playerDeleteParts(e *Editor, roster walk, index int) ([]part, error) {
 		}
 	}
 	parts = append(parts, words.number(e, roster, index)...)
-	if index >= playerLimit {
+	if index >= PlayerLimit {
 		return parts, nil
 	}
 	for i := 0; i < roster.n(); i++ {

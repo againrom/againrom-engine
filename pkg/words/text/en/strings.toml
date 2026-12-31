@@ -21,6 +21,7 @@
 "editor.check.ref.group.empty" = "%s %d (opcode %#x) names group %d, which no unit holds%s"
 "editor.check.scriptcell" = "%s %d (opcode %#x) names the cell %d,%d, which lies outside the %dx%d map"
 "editor.check.item.element" = "element %d: %v"
+"editor.check.players" = "the map lists %d players, and a map may hold no more than %d; delete the players past that"
 "editor.check.owner.unit" = "the unit's %s%s"
 "editor.check.owner.structure" = "the structure's %s%s"
 "editor.check.unit.blocked" = "the unit stands on cell %d,%d, which its movement class cannot enter; the mission does not place it"

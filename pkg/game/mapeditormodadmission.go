@@ -56,6 +56,24 @@ func (x *MapInspector) admitPackage(result modrt.Result, kept *modMapChecks) err
 		return nil
 	}
 	result.Files.Whole = true
-	_, _, err := x.admittedFork(result, kept)
-	return err
+	if kept == nil {
+		kept = &modMapChecks{}
+	}
+	f, _, err := x.admittedFork(result, kept)
+	if err != nil || f == nil {
+		return err
+	}
+	// A LOAD only warns of an error the game plays through; no package takes it.
+	for _, m := range result.Missions.Missions {
+		checked := f.Archives.mapChecks.rows[m.Number]
+		if checked == nil {
+			continue
+		}
+		for _, finding := range checked.findings {
+			if finding.Error {
+				return wordErr("editor.mod.err.mission", m.Key, finding.Line())
+			}
+		}
+	}
+	return nil
 }

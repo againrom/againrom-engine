@@ -31,8 +31,11 @@ import (
 // table, by editing its row. Authority names the claims and the code that
 // state the rule.
 type mapRule struct {
-	ID        string
-	Error     bool
+	ID    string
+	Error bool
+	// Plays says the game still plays such a map: a LOAD of a mod warns, and
+	// only the editor, where the map is tried or packed, refuses it.
+	Plays     bool
 	Authority string
 	Meaning   string
 	run       func(*mapCheck) []mapHit
@@ -120,6 +123,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-5108; data/globals.toml of the mission's mod",
 		Meaning:   "a script node names a global its mod does not declare: it reads 0 and writes nothing",
 		run:       (*mapCheck).globalUndeclared},
+	{ID: "player-count", Error: true, Plays: true,
+		Authority: "mapedit.PlayerLimit; the engine holds no more player slots",
+		Meaning:   "the map lists more players than the game has: players past the last one do not work in full",
+		run:       (*mapCheck).playerCount},
 	{ID: "document-copy", Error: false,
 		Authority: "data/documents.toml of the mission mod",
 		Meaning:   "a script names a missing register or entry, or adds or reads an entry of a copy",
@@ -907,6 +914,15 @@ func rosterSlotError(m *alm.Map, owner uint32) error {
 		return wordErr("editor.err.roster", owner, mapload.RosterSlots(m))
 	}
 	return nil
+}
+
+// playerCount names the first player row past the limit.
+func (c *mapCheck) playerCount() []mapHit {
+	n := len(c.m.Groups)
+	if n <= mapedit.PlayerLimit {
+		return nil
+	}
+	return []mapHit{{Kind: ui.KindPlayer, Index: mapedit.PlayerLimit, Text: c.say("editor.check.players", n, mapedit.PlayerLimit)}}
 }
 
 func (c *mapCheck) unitOwner() []mapHit {

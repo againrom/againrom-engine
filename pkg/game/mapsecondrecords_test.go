@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,6 +144,18 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 	if len(rows) != 1 || rows[0].Error || rows[0].Kind != ui.KindShopStock || !strings.Contains(rows[0].Text, "no Shop") {
 		t.Fatalf("stock-link findings %+v, want one warning on the entry", rows)
 	}
+	// Seventeen player rows are one more than a map may hold: an error here too.
+	b = secondFixtureMap()
+	at := secondPayloads(b)(alm.TypeGroups)
+	le.PutUint32(b[secondPayloads(b)(0)+alm.MetaGroupCount:], 17)
+	le.PutUint32(b[at-alm.RecordHeaderSize+alm.RecordPayloadSize:], 17*alm.GroupSize)
+	many, err := mapedit.New(slices.Insert(b, at+2*alm.GroupSize, make([]byte, 15*alm.GroupSize)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := ofRule(findings(t, x, many, "second.alm"), "player-count"); len(rows) != 1 || !rows[0].Error || rows[0].Kind != ui.KindPlayer || rows[0].Index != 16 {
+		t.Fatalf("player-count findings %+v, want one error on the seventeenth player", rows)
+	}
 	// The other rules stay off and the report names them.
 	skipped := ofRule(findings(t, x, loose, "second.alm"), ruleSkipped)
 	if len(skipped) != 1 {
@@ -151,7 +164,7 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 	if !strings.Contains(skipped[0].Text, "message-overlap") {
 		t.Errorf("rule message-overlap is not named as off: %q", skipped[0].Text)
 	}
-	for _, id := range []string{"mod-message-text", "sack-unreadable", "sack-duplicate", "drop-cell", "script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory", ruleExtendedName} {
+	for _, id := range []string{"mod-message-text", "sack-unreadable", "sack-duplicate", "drop-cell", "script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory", ruleExtendedName, "player-count"} {
 		if strings.Contains(skipped[0].Text, id) {
 			t.Errorf("rule %s is named as off: %q", id, skipped[0].Text)
 		}

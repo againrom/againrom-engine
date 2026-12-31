@@ -21,6 +21,7 @@
 "editor.check.ref.group.empty" = "%s %d (код операции %#x): ссылка на группу %d, которой не принадлежит ни один юнит%s"
 "editor.check.scriptcell" = "%s %d (код операции %#x): клетка %d,%d лежит за пределами карты %dx%d"
 "editor.check.item.element" = "элемент %d: %v"
+"editor.check.players" = "игроков на карте: %d, а допускается не больше %d; удалите лишних"
 "editor.check.owner.unit" = "юнит: %s%s"
 "editor.check.owner.structure" = "строение: %s%s"
 "editor.check.unit.blocked" = "юнит стоит в клетке %d,%d, куда его класс движения не пускает; задание его не ставит"

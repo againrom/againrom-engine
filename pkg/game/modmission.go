@@ -938,6 +938,11 @@ func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
 	return &MapInspector{archives: f.Archives, table: f.Table, structures: structures, modTable: f.Table != nil && !f.Table.Mods.Set.Empty()}, nil
 }
 
+// playsAnyway reports the rule of an error that does not stop a mod's LOAD.
+func playsAnyway(id string) bool {
+	return slices.ContainsFunc(mapRules, func(r mapRule) bool { return r.ID == id && r.Plays })
+}
+
 // checkModMaps runs the map editor's rule table over the map of every mission
 // the mods declare, with the texts that mission ships. An error finding
 // refuses the mission; the lines of the warnings come back.
@@ -973,7 +978,7 @@ func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 		}
 		var refusals []string
 		for _, finding := range kept.findings {
-			if finding.Error {
+			if finding.Error && !playsAnyway(finding.Rule) {
 				refusals = append(refusals, finding.Line())
 				continue
 			}
