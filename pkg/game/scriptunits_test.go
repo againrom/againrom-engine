@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,6 +51,17 @@ func (unitWordsFake) ItemKind(*sim.ItemInstance) (string, bool) { return "other"
 
 func (unitWordsFake) Named(word string) (sim.ItemInstance, bool) {
 	return countedThing, word == "thing"
+}
+
+func (unitWordsFake) StructureSight(uint16) uint8 { return 0 }
+
+// Creature is one orc, of a size its tier gives.
+func (unitWordsFake) Creature(name rules.UnitName) (sim.SpellCreature, error) {
+	if name.Name != "orc_sword" || name.Tiered && name.Tier > 2 {
+		return sim.SpellCreature{}, errors.New("no unit is called " + name.Name)
+	}
+	orc := sim.Entity{HP: 20, MaxHP: 20, TokenSize: uint8(max(name.Tier, 1)), DyingTime: 16}
+	return sim.SpellCreature{Name: "Orc_Sword", Actor: orc}, nil
 }
 
 // askedUnits counts the lists a script asks its source for.

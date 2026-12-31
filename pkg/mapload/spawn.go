@@ -1670,7 +1670,7 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 	}
 	w.SetBuildRules(build)
 	if t != nil {
-		w.SetScriptWords(&scriptWords{table: t})
+		w.SetScriptWords(NewScriptWords(t))
 	}
 }
 

@@ -1,0 +1,7 @@
+[limit]
+scope = "mod"
+type = "int"
+label = { en = "Avengers per mission", ru = "Мстителей за миссию" }
+min = 0
+max = 100
+default = 10

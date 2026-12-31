@@ -439,7 +439,7 @@ def on_training(e):
 		}
 		issues, warnings := run.CheckPageItems(nil, func(field, word string) bool {
 			return field == "kind" && word == "friend" || field == "item" && word == "Gift"
-		})
+		}, nil)
 		want := []struct{ line, message string }{
 			{"2", "kind \"ogree\""}, {"2", "type \"woolf\""}, {"5", "item \"Missing\""}, {"6", "use word"}, {"10", "item \"Lost\""},
 			{"15", "spell \"Wrong\""}, {"16", "use word"}, {"18", "spell \"Oops\""}, {"21", "item \"Gone\""}, {"21", "item kind \"weaponn\""},
@@ -480,7 +480,7 @@ def on_press(press):
 		if err != nil {
 			t.Fatal(err)
 		}
-		items, warnings := run.CheckPageItems(nil, func(_, name string) bool { return name == "Axe" })
+		items, warnings := run.CheckPageItems(nil, func(_, name string) bool { return name == "Axe" }, nil)
 		if len(warnings) != 0 {
 			t.Fatal(warnings)
 		}

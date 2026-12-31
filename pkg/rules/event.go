@@ -140,6 +140,9 @@ type Act interface {
 	Modify(unit Target, field Field, amount int64) (int64, bool)
 	EnchantItem(unit Target, ref ItemRef, seen UnitSource) bool
 	GiveItem(unit Target, name string) (bool, error)
+	// SpawnUnit puts a unit on the cell. It returns the unit's id, or the plain
+	// word of the refusal; an error is a name nothing has.
+	SpawnUnit(name UnitName, x, y int32, owner UnitOwnerChoice) (id uint32, refused string, err error)
 	GiveExperience(to Target, amount int64, slot int32) ([]Gain, error)
 }
 
@@ -210,6 +213,16 @@ func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
 }
 
 func (r *Rules) Listens(kind EventKind) bool { return r.events[kind].Decide != nil }
+
+// Listening reports that some event has a function.
+func (r *Rules) Listening() bool {
+	for i := range r.events {
+		if r.events[i].Decide != nil {
+			return true
+		}
+	}
+	return false
+}
 
 func (r Rules) Decision(kind EventKind) Decision { return r.events[kind] }
 

@@ -5,12 +5,12 @@ import "slices"
 // publishHeld makes n, a sourceMutationCopy of w, the World and keeps the arrays
 // and records of w: the passes of a running step hold references into them.
 func (w *World) publishHeld(n World) {
-	holdArray(w.entities, &n.entities)
-	holdArray(w.carried, &n.carried)
-	holdArray(w.equipment, &n.equipment)
+	holdGrown(w.entities, &n.entities)
+	holdGrown(w.carried, &n.carried)
+	holdGrown(w.equipment, &n.equipment)
 	holdArray(w.attached, &n.attached)
 	holdArray(w.scrollCasts, &n.scrollCasts)
-	holdArray(w.routes, &n.routes)
+	holdGrown(w.routes, &n.routes)
 	holdArray(w.sacks, &n.sacks)
 	holdArray(w.grid, &n.grid)
 	holdArray(w.cost, &n.cost)
@@ -19,7 +19,7 @@ func (w *World) publishHeld(n World) {
 	holdArray(w.savedStructureCells, &n.savedStructureCells)
 	g := w.savedGroups
 	holdArray(g.Groups, &n.savedGroups.Groups)
-	holdArray(g.Orders, &n.savedGroups.Orders)
+	holdGrown(g.Orders, &n.savedGroups.Orders)
 	holdArray(g.Players, &n.savedGroups.Players)
 	holdRecord(g, &n.savedGroups)
 	if m := w.savedMotion; m != nil && n.savedMotion != nil {
@@ -36,6 +36,14 @@ func holdArray[T any](held []T, made *[]T) {
 	if len(held) == len(*made) {
 		copy(held, *made)
 		*made = held
+	}
+}
+
+// holdGrown is holdArray for an array that may have taken a new unit at its end.
+// Groups are no such array: a new one stands among the others.
+func holdGrown[T any](held []T, made *[]T) {
+	if n := len(*made); len(held) <= n && n <= cap(held) {
+		holdArray(held[:n], made)
 	}
 }
 
@@ -56,6 +64,9 @@ func (w *World) sourceMutationCopy(i int) World {
 		n.damageObservation = &damageObservation{events: slices.Clone(w.damageObservation.events), texts: slices.Clone(w.damageObservation.texts)}
 	}
 	n.savedGroups = cloneSavedGroups(w.savedGroups)
+	if g := n.savedGroups; g != nil && w.scripted.listens {
+		g.Orders = withRoom(g.Orders)
+	}
 	n.savedObjects = w.savedObjects.Clone()
 	n.savedMotion = cloneActorMotions(w.savedMotion)
 	n.cellRecords = slices.Clone(w.cellRecords)
@@ -74,17 +85,17 @@ func (w *World) sourceMutationCopy(i int) World {
 	n.cellTails = append([]cellTail(nil), w.cellTails...)
 	n.savedStructureCells = append([]SavedStructureCell(nil), w.savedStructureCells...)
 	n.rebuildStructureSlots()
-	n.entities = append([]Entity(nil), w.entities...)
-	n.carried = append([][]ItemStack(nil), w.carried...)
+	n.entities = cloneRoom(w.entities)
+	n.carried = cloneRoom(w.carried)
 	for j := range n.carried {
 		n.carried[j] = cloneStacks(w.carried[j])
 	}
-	n.equipment = append([][EquipSlots]ItemInstance(nil), w.equipment...)
+	n.equipment = cloneRoom(w.equipment)
 	for j := range n.equipment {
 		n.equipment[j] = cloneEquipment(w.equipment[j])
 	}
 	n.attached = append([]ActiveEffect(nil), w.attached...)
 	n.scrollCasts = append([]ScrollCast(nil), w.scrollCasts...)
-	n.routes = append([][]cell(nil), w.routes...)
+	n.routes = cloneRoom(w.routes)
 	return n
 }

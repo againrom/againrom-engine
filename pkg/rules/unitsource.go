@@ -1,5 +1,7 @@
 package rules
 
+import "errors"
+
 // UnitField is a number of a unit that a script reads by name.
 type UnitField uint8
 
@@ -127,6 +129,36 @@ type ItemEffect struct {
 	Number     int64
 }
 
+// UnitName names a kind of unit: a row of the tables, or a type with its tier.
+type UnitName struct {
+	Name   string
+	Tier   int32
+	Tiered bool
+}
+
+// UnitOwnerChoice is the player a new unit gets, the hostile side when none is
+// named.
+type UnitOwnerChoice struct {
+	Player int64
+	Named  bool
+}
+
+// CellAsk asks about the cell (X, Y) for the size and the way of moving of a
+// standing unit, of a named kind of unit, or of a walker of one cell.
+type CellAsk struct {
+	X, Y     int32
+	Name     UnitName
+	Unit     uint32
+	Standing bool
+}
+
+// CellState is what a cell is to a unit. Hidden says the player does not see
+// it now, so the rest is not told.
+type CellState struct{ Passable, Free, Hidden bool }
+
+// ErrNoMap answers a question about a cell where there is no map.
+var ErrNoMap = errors.New("there is no map here")
+
 // UnitSource answers for the units a script reads, field by field, so that
 // nothing is made before it is read. A list it gives belongs to the caller.
 type UnitSource interface {
@@ -153,4 +185,6 @@ type UnitSource interface {
 	// CountItem is how many things called word a unit wears and carries. It is
 	// false for a word that names no item.
 	CountItem(id uint32, word string) (int64, bool)
+	// Cell is a cell as it is now, with the units made by the run itself.
+	Cell(CellAsk) (CellState, error)
 }

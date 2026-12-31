@@ -39,6 +39,8 @@ type actorCreationProfile struct {
 	// when hasLevel; any other actor starts at 1.
 	level    uint8
 	hasLevel bool
+	// held keeps the arrays the running passes hold references into.
+	held bool
 }
 
 // createActor is the one runtime builder of an actor and its group: the cheat
@@ -126,14 +128,14 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	n.casts = append([]scriptCast(nil), w.casts...)
 	// A reused id keeps the unit's place in id order.
 	i, _ := slices.BinarySearchFunc(n.entities, id, func(e Entity, id EntityID) int { return cmp.Compare(e.ID, id) })
-	n.entities = slices.Insert(slices.Clone(n.entities), i, template)
+	n.entities = slices.Insert(n.entities, i, template)
 	if !p.inherited {
 		n.constructFacing(&n.entities[i])
 	}
 	n.constructMover(n.entities[i])
-	n.routes = slices.Insert(slices.Clone(n.routes), i, nil)
-	n.carried = slices.Insert(slices.Clone(n.carried), i, held[0])
-	n.equipment = slices.Insert(slices.Clone(n.equipment), i, equipped[0])
+	n.routes = slices.Insert(n.routes, i, nil)
+	n.carried = slices.Insert(n.carried, i, held[0])
+	n.equipment = slices.Insert(n.equipment, i, equipped[0])
 	px, py, found := search(&n, i)
 	if !found || !p.inherited && !n.placeAt(i, px, py) {
 		w.keepCandidateDraws(&n, keepDraws)
@@ -182,7 +184,11 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	} else if p.pooled {
 		n.joinReuseList(id, template.Humanoid)
 	}
-	*w = n
+	if p.held {
+		w.publishHeld(n)
+	} else {
+		*w = n
+	}
 	return id, nil
 }
 

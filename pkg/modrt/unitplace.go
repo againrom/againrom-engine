@@ -1,0 +1,129 @@
+package modrt
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"go.starlark.net/starlark"
+
+	"againrom/pkg/modui"
+	"againrom/pkg/rules"
+)
+
+// cellSteps is what cell costs on a map of any size.
+const cellSteps = 16
+
+// spawnWords are the shown texts of the refusals of spawn_unit.
+var spawnWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.owner", "limit": "mods.act.limit"}
+
+// lattice is a coordinate, off every map when it is too large to be one.
+func lattice(n int64) int32 {
+	if n < 0 || n > math.MaxInt16 {
+		return -1
+	}
+	return int32(n)
+}
+
+func wholeNumber(call, name string, v starlark.Value) (int64, error) {
+	n, ok := v.(starlark.Int)
+	if ok {
+		if i, fits := n.Int64(); fits {
+			return i, nil
+		}
+	}
+	return 0, fmt.Errorf("%s: %s needs a whole number", call, name)
+}
+
+// spawnUnit is spawn_unit: it answers with the unit it made.
+func (a *action) spawnUnit(t *starlark.Thread, call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var name string
+	var x, y int64
+	var owner, tier starlark.Value = starlark.None, starlark.None
+	if err := starlark.UnpackArgs(call, args, kw, "name", &name, "x", &x, "y", &y, "owner?", &owner, "tier?", &tier); err != nil {
+		return nil, err
+	}
+	who, err := unitName(call, name, tier)
+	if err != nil {
+		return nil, err
+	}
+	var to rules.UnitOwnerChoice
+	if owner != starlark.None {
+		if to.Player, err = wholeNumber(call, "owner", owner); err != nil {
+			return nil, err
+		}
+		to.Named = true
+	}
+	id, refused, err := a.State.SpawnUnit(who, lattice(x), lattice(y), to)
+	switch {
+	case errors.Is(err, rules.ErrNoMap):
+		return nil, a.decline("map", func() string { return a.Word("mods.act.map") })
+	case err != nil:
+		return nil, fmt.Errorf("%s: %w", call, err)
+	case refused != "":
+		return nil, a.decline(refused, func() string { return a.Word(spawnWords[refused]) })
+	}
+	from, _ := t.Local("items").(rules.UnitSource)
+	made := unitFields(from, rules.Unit{ID: id})
+	made.page, _ = from.(modui.Units)
+	return made, nil
+}
+
+func unitName(call, name string, tier starlark.Value) (rules.UnitName, error) {
+	who := rules.UnitName{Name: name}
+	if tier != starlark.None {
+		n, err := wholeNumber(call, "tier", tier)
+		if err != nil {
+			return who, err
+		}
+		if n < math.MinInt32 || n > math.MaxInt32 {
+			return who, fmt.Errorf("%s: the unit %q has no tier %d", call, name, n)
+		}
+		who.Tier, who.Tiered = int32(n), true
+	}
+	return who, nil
+}
+
+// cellCall is cell: what the cell is to a unit now.
+func cellCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var x, y int64
+	var who starlark.Value = starlark.None
+	if err := starlark.UnpackArgs(b.Name(), args, kw, "x", &x, "y", &y, "who?", &who); err != nil {
+		return nil, err
+	}
+	ask := rules.CellAsk{X: lattice(x), Y: lattice(y)}
+	switch v := who.(type) {
+	case starlark.NoneType:
+	case starlark.String:
+		if v == "" {
+			return nil, fmt.Errorf("%s: no unit is called %q", b.Name(), "")
+		}
+		ask.Name.Name = string(v)
+	default:
+		u, ok := unitFromValue(who)
+		if !ok {
+			return nil, fmt.Errorf("%s: who is a unit, a name or None", b.Name())
+		}
+		ask.Unit, ask.Standing = u.ID, true
+	}
+	if err := charge(t, cellSteps, 64); err != nil {
+		return nil, err
+	}
+	state, err := rules.CellState{Hidden: true}, error(nil)
+	switch from := t.Local("items").(type) {
+	case nil:
+		err = rules.ErrNoMap
+	case rules.UnitSource:
+		state, err = from.Cell(ask)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", b.Name(), err)
+	}
+	passable, free := starlark.Value(starlark.Bool(state.Passable)), starlark.Value(starlark.Bool(state.Free))
+	if state.Hidden {
+		passable, free = starlark.None, starlark.None
+	}
+	out := record(starlark.StringDict{"passable": passable, "free": free})
+	out.Freeze()
+	return out, nil
+}

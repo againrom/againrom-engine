@@ -148,9 +148,14 @@ func inCircle(foes, circle []int) []int {
 // fights as Swarm 2. A member that takes a foe holds pending order 5, as a
 // decision's engage leaves it.
 func (w *World) joinSavedEngagedGroups() {
-	for gi := range w.savedGroups.Groups {
-		g := &w.savedGroups.Groups[gi]
-		if !w.groupAwake(g) {
+	// A script asked here may list a new Group among the others.
+	walk := make([]uint32, len(w.savedGroups.Groups))
+	for gi, g := range w.savedGroups.Groups {
+		walk[gi] = g.ID
+	}
+	for gi, id := range walk {
+		g := w.savedGroupNear(gi, id)
+		if g == nil || !w.groupAwake(g) {
 			continue
 		}
 		members, complete := w.savedLiving(g)
@@ -161,9 +166,10 @@ func (w *World) joinSavedEngagedGroups() {
 		if order == 0x11 {
 			order = orderSwarm2
 		}
+		stamps := w.game.groupRoute.runsStampWindow(g.AI[0x20])
 		inWindow := func(i int) bool {
 			o := w.savedOrder(w.entities[i].ID)
-			return o != nil && w.game.groupRoute.runsStampWindow(g.AI[0x20]) && w.strikeWindow(i, o)
+			return o != nil && stamps && w.strikeWindow(i, o)
 		}
 		w.joinEngagedGroup(w.entities[members[0]].Owner, order, w.storedCircle(g), members, inWindow, func(i int) {
 			if o := w.savedOrder(w.entities[i].ID); o != nil {

@@ -86,7 +86,8 @@ func (f *FrontEnd) checkPageApp(views []modui.Entry) (*ui.App, error) {
 }
 
 func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
-	issues, warnings := run.CheckPageItems(mapload.NewScriptWords(f.Table), func(field, word string) bool {
+	words := mapload.NewScriptWords(f.Table)
+	issues, warnings := run.CheckPageItems(words, func(field, word string) bool {
 		switch field {
 		case "item":
 			_, ok := mapload.ItemByWord(word, f.Table)
@@ -98,6 +99,9 @@ func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 		default:
 			return mapload.KnownUnitWord(f.Table, field, word)
 		}
+	}, func(name rules.UnitName) error {
+		_, err := words.Creature(name)
+		return err
 	})
 	if len(issues) > 0 {
 		return warnings, errors.New(strings.Join(issues, "\n"))

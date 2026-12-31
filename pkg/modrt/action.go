@@ -117,6 +117,8 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 			}
 		}
 		return nil, a.decline("item", func() string { return a.Word("mods.act.item") })
+	case "spawn_unit":
+		return a.spawnUnit(t, b.Name(), args, kw)
 	case "refuse":
 		var reason starlark.Value
 		if err := starlark.UnpackArgs("refuse", args, kw, "reason", &reason); err != nil {

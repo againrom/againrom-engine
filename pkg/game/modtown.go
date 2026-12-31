@@ -448,6 +448,11 @@ func (a townAct) GiveItem(unit rules.Target, name string) (bool, error) {
 	return true, nil
 }
 
+// SpawnUnit refuses: a town has no map.
+func (townAct) SpawnUnit(rules.UnitName, int32, int32, rules.UnitOwnerChoice) (uint32, string, error) {
+	return 0, "", rules.ErrNoMap
+}
+
 func (a townAct) GiveExperience(to rules.Target, amount int64, slot int32) ([]rules.Gain, error) {
 	i, m := a.member(to)
 	if m == nil || amount == 0 {

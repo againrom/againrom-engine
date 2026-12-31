@@ -63,6 +63,9 @@ func (g *guideTable) Effects(uint32) []rules.UnitEffect {
 	return []rules.UnitEffect{{Word: "Potion", Seconds: 2}}
 }
 func (g *guideTable) Spell(uint32, int) rules.BookSpell { return g.book }
+func (*guideTable) Cell(rules.CellAsk) (rules.CellState, error) {
+	return rules.CellState{Passable: true}, nil
+}
 
 func TestScriptFieldsMatchGuide(t *testing.T) {
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
@@ -194,6 +197,14 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 			p := v.press(&action{}, "buy", 2)
 			compare("enchantment", &enchantValue{}, &enchantValue{choiceValue: choiceValue{page: g}})
 			compare("choice", &choiceValue{choice: rules.ItemChoice{Word: "Iron"}}, &choiceValue{choice: rules.ItemChoice{Word: "Iron"}, page: g})
+			thread := &starlark.Thread{}
+			thread.SetLocal("items", rules.UnitSource(g))
+			thread.SetLocal("budget", &scriptBudget{remaining: 1 << 10, steps: 1 << 10})
+			at, err := starlark.Call(thread, eventEnv["cell"], starlark.Tuple{starlark.MakeInt(3), starlark.MakeInt(4), read(v, "hero")}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("cell", at, false)
 			check("view", v, false)
 			check("press", p, false)
 			first := func(obj starlark.Value, name string) starlark.Value { return read(obj, name).(starlark.Tuple)[0] }

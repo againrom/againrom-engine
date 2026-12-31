@@ -535,7 +535,11 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		} else if order == subCommandFollow {
 			w.cmdGroupEscort(in, actorStateFollow)
 		} else {
+			made := w.scripted.spawned
 			w.cmdGroupAttack(in)
+			if w.scripted.spawned != made {
+				groups, _ = w.resolveSavedGroups(in.Group)
+			}
 		}
 		for _, g := range groups {
 			for _, i := range w.scriptOrdered(g) {

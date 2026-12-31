@@ -1,0 +1,6 @@
+[avenged]
+scope = "mission"
+type = "int"
+min = 0
+max = 100
+default = 0

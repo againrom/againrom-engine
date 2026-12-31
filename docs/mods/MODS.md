@@ -666,6 +666,7 @@ The next mod sees the first mod's changes.
 | skill | `id`, `name`, `level`, `limit`, `school_price` |
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
 | choice | `word`, `name` |
+| cell | `passable`, `free` |
 | unit effect | `word`, `seconds` |
 | enchantment | `word`, `name`, `value`, `minimum`, `limit` |
 | item effect | `word`, `name`, `value` |
@@ -1533,6 +1534,7 @@ the system clock and access to the computer are unavailable.
 | Memory | 64 names per mod, with the same integer and choice limits as settings |
 | Acting calls | 64 per event handler or press, including messages and `give_experience` |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
+| `spawn_unit` | 16 units per tick for all mods together, none while 2048 living units stand on the map |
 | `on_experience` | 64 calls per tick, 512 steps each |
 | `on_attack_started` | 64 calls per tick, 512 steps each |
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
@@ -2023,11 +2025,69 @@ works, and `current_action` needs `on_experience`. `-check` names the file and t
 A refusal stops the function without a word to the player. What was done
 above it stays, and a question gets the ordinary choice of the game.
 `-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,
-`stat`, `skill`, `enchant` or the text of `refuse`.
+`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map) adds its own reasons.
 
 The game tests the answer to a question after the commands. A spell does not
 start if the function has spent its mana, a set of hands must still reach the enemy, and
 a fighter must still see the fallen unit he is to strike.
+
+### Put a unit on the map
+
+```python
+def on_kill(e):
+    if e.target.kind == "orc":
+        ground = cell(e.target.x + 2, e.target.y, e.target)
+        if ground.passable and ground.free:
+            spawn_unit(e.target.type, e.target.x + 2, e.target.y, e.target.owner, e.target.tier)
+```
+
+| Call | Answer | Where |
+|---|---|---|
+| `spawn_unit(name, x, y, owner=None, tier=None)` | The new unit with all the fields of `e.target` | Any event of a mission, in both games and in network play |
+| `cell(x, y, who=None)` | A record with `passable` and `free` | Events, windows, map lines and presses. 16 steps |
+
+`name` is a row of Units (`"Orc_Bow.3"`), a `type` with its `tier` (`"orc_bow"`, 3) or a row of
+Humans for a person. Case does not matter, a creature comes before a person, and a type alone is tier 1.
+A person has no `type`, so write the row. A row that makes a hero is not taken.
+The unit has the numbers of its row at the difficulty of the mission.
+
+`owner` is a player number of this map, as in `unit.owner`. Without it the unit joins the computer
+player with the lowest number to whom the first human player is hostile. So at
+`on_mission_started` and `on_mission_won`, where no unit is a target, leave it out to get an enemy.
+A computer player's unit guards its cell and fights what it sees. A human player's
+unit takes orders like a hired one and stays behind when the mission ends.
+Either gives experience, gold and quest credit when it dies.
+A save holds it. With your mod off the save still opens and the unit stays on the map. Only a
+creature that your mod itself brought stops the LOAD, which names it, until the mod is on.
+
+`passable` tells whether the ground takes the unit, `free` whether no unit of its layer (ground or air)
+stands on the cell, steps into it or is about to. `who` is a unit or a name and gives the size and
+the way of moving. Without it the question is about a walker of one cell. A large unit is asked about all of its
+cells, and `x`, `y` is the upper left one. A unit asked about also takes its own cells, and a fresh body
+takes the cell it lies on. The end of someone's order is free. Off the map both are `False`.
+In a window or map line both are `None` when the player does not see one of the cells now.
+An event counts invisible units in `free`. A window or map line counts only those its player is shown. In a town `cell` stops the function.
+
+A walking unit has `x`, `y` of the cell it leaves until the middle of the step, then of the cell it enters.
+A body has the cell it fell on.
+
+| `spawn_unit` refuses | Reason in `-trace-rules` |
+|---|---|
+| The map has no such player, the player has left, or no side is hostile | `owner` |
+| All scripts together have added 16 units this tick, or 2048 living units stand on the map | `limit` |
+| The unit would not stand on exactly that cell, by the answers of `cell` | `cell` |
+| There is no map, as in a town | `map` |
+
+A refusal changes nothing and stops the function. An unknown name or a tier the
+row lacks is an error, and `-check` finds it when the name is written in quotes.
+A call in a drawing function is an error too. A button puts no unit on the map, and `-check` warns of one that tries.
+
+The new unit belongs to no group of the mission's script and has no map number. It counts where the script counts
+all living units of a player, or looks for the player's unit nearest to a cell. So a mission won by killing every enemy waits for it too.
+
+Copy [avenger](examples/avenger/) to `mods/avenger/`. Another orc of the same kind and
+tier comes for the killer of an orc, to the first free cell round them. A new one is
+avenged as well, so a setting limits their number in a mission, and [mod memory](#mod-memory) counts them.
 
 ### Count monsters
 

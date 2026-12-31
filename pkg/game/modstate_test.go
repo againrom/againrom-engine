@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -116,6 +117,66 @@ func TestOrcHuntCampaign(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkLine(0, 1)
+}
+
+// The new orc is a unit of the mission: a save holds it without the mod.
+func TestAnAvengerStandsWithItsModOff(t *testing.T) {
+	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"avenger"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{Report: func(s string) { t.Error(s) }})
+	if err != nil || len(r.PageErrors) != 0 {
+		t.Fatal(err, r.PageErrors)
+	}
+	front := func(on bool) *FrontEnd {
+		f := twoPracticeMaps(t, practiceFront(t), duelMapBytes(), duelMapBytes())
+		units := f.Table.Units.(dbCollection)
+		units[1].name = "Orc_Sword.2"
+		units[1].params[4], units[1].params[15], units[1].params[37] = 1, 0, 0
+		if on {
+			if err := f.SetMods(r.Rules, r.Set, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return f
+	}
+	f := front(true)
+	party := f.ChargenParty(ui.ChargenResult{Name: "Hunter", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	if err := f.App("Avenger").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
+	hero, start := f.live.mission.ids[0], f.live.world.Entities()
+	last := start[len(start)-1].ID
+	f.live.pending = append(f.live.pending, sim.Attack(hero, poolEntity(t, f.live.world, 91).ID))
+	made := func(w *sim.World) sim.Entity {
+		units := w.Entities()
+		return units[len(units)-1]
+	}
+	for step := 0; step < 800 && made(f.live.world).ID == last; step++ {
+		f.live.tick()
+	}
+	killer, _ := f.live.world.Entity(hero)
+	orc := made(f.live.world)
+	if orc.ID == last || orc.Owner != 3 || orc.MapUnitID != 0 || orc.MaxHP != 1 || max(orc.X-killer.X, killer.X-orc.X, orc.Y-killer.Y, killer.Y-orc.Y) != 1 {
+		t.Fatalf("no orc beside the killer at %d,%d: %+v", killer.X, killer.Y, orc)
+	}
+	raw, _, _ := saveCurrentEffect(t, f)
+	f = front(false)
+	open, town, err := f.RestoreOriginal(raw)
+	modsWentOff(t, err)
+	if town || open == nil {
+		t.Fatal("LOAD without the mod opens no mission", town, err)
+	}
+	if err := f.App("mods off").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(f.live.world.Entities(), func(e sim.Entity) bool {
+		return e.X == orc.X && e.Y == orc.Y && e.HP == orc.HP && e.Owner == 3 && e.MapUnitID == 0
+	}) {
+		t.Fatalf("the orc does not stand after the LOAD: %+v", f.live.world.Entities())
+	}
+	missionSteps(f.live, 20)
 }
 
 const practiceSettings = "[hunt]\nscope='mod'\ntype='bool'\ndefault=false\n"

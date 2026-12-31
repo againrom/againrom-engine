@@ -53,13 +53,16 @@ type broughtEvent struct {
 // parameterPress is a handler the caller of a helper chooses.
 const parameterPress = "?"
 
-type literalPair struct{ tier, material string }
+type literalPair struct {
+	tier, material string
+	unit           rules.UnitName
+}
 type pageItem struct {
 	source, field, name string
 	pair                *literalPair
 }
 
-func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word string) bool) (issues, warnings []string) {
+func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word string) bool, unit func(rules.UnitName) error) (issues, warnings []string) {
 	for _, item := range r.pageItems {
 		field := item.field
 		switch field {
@@ -85,6 +88,11 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				} else {
 					warnings = append(warnings, message)
 				}
+			}
+			continue
+		case "spawn_unit", "cell":
+			if err := unit(item.pair.unit); err != nil {
+				issues = append(issues, fmt.Sprintf("%s: %s: %v", item.source, field, err))
 			}
 			continue
 		case "count_item", "give_item", "find_item":
@@ -212,6 +220,28 @@ func (d *drawChecks) findLiteral(x *syntax.CallExpr) {
 		}
 	}
 	d.words = append(d.words, drawCall{name: "pair", pos: syntax.Start(x), id: lit.Value.(string), pair: pair})
+}
+
+// unitLiteral notes a unit named in quotes, with its tier when the script
+// computes none.
+func (d *drawChecks) unitLiteral(target drawName, name, tier syntax.Expr, known map[string]starlark.Value) {
+	word, ok := starlark.AsString(writeLiteral(name, known))
+	if name == nil || !ok {
+		return
+	}
+	who := rules.UnitName{Name: word}
+	if tier != nil && pageCallee(tier) != "None" {
+		n, ok := writeLiteral(tier, known).(starlark.Int)
+		if !ok {
+			return
+		}
+		value, err := unitName(target.name, word, n)
+		if err != nil {
+			return
+		}
+		who = value
+	}
+	d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(name), id: word, pair: &literalPair{unit: who}})
 }
 
 type wordSources map[string]string
@@ -492,6 +522,10 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 					case "find_item":
 						d.findLiteral(x)
+					case "spawn_unit":
+						d.unitLiteral(target, elementArgument(x, "name", 0), elementArgument(x, "tier", 4), known)
+					case "cell":
+						d.unitLiteral(target, elementArgument(x, "who", 2), nil, known)
 					case "enchant_choices":
 						word = elementArgument(x, "replace", 1)
 					case "enchanted", "enchant_item":
@@ -732,6 +766,11 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 		switch word.name {
 		case "modify_stat":
 			_, err = statField(word.id)
+		case "spawn_unit", "cell":
+			// A script may call a function of its own cell.
+			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
+				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
+			}
 		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 		default:

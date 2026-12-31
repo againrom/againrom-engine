@@ -23,6 +23,10 @@ type ScriptWords interface {
 	Named(word string) (ItemInstance, bool)
 	// Same reports that the word of named is the word of item.
 	Same(item, named *ItemInstance) bool
+	// Creature is the unit name names, as the mission's difficulty makes it.
+	Creature(name rules.UnitName) (SpellCreature, error)
+	// StructureSight is how far a building of kind sees, in cells.
+	StructureSight(kind uint16) uint8
 }
 
 // scriptInputs is what the scripts of a World read beside its state. The words
@@ -34,6 +38,10 @@ type scriptInputs struct {
 	inStep   bool
 	// acted tells that the last function asked has changed a unit.
 	acted bool
+	// listens tells in a step that some event has a function; spawned counts the
+	// units scripts made in it.
+	listens bool
+	spawned int
 	// entered lists the players who took a seat since the last step.
 	entered []uint32
 }
@@ -97,6 +105,8 @@ type ScriptUnits struct {
 	old     []unitView
 	live    []LiveSetting
 	start   func(EntityID) *ItemInstance
+	viewer  uint32
+	cells   *cellPicture
 }
 
 // NewScriptUnits is w as a window reads it, always as it is now. start is
@@ -110,7 +120,7 @@ func (u *ScriptUnits) Mission() int32 { return u.w.scriptMission() }
 
 func (u *ScriptUnits) Open() rules.UnitSource {
 	outer, _ := u.w.scripted.pictures.(*ScriptUnits)
-	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start}
+	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start, viewer: u.viewer}
 	u.w.scripted.pictures = p
 	return p
 }

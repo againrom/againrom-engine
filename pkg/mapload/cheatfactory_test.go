@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -274,6 +275,45 @@ func TestCheatActorPrefersUnitsForSharedNamesAndHeroFlag(t *testing.T) {
 		}
 		if e.Humanoid || e.TypeID != 64 || e.ActorLoad.Source.Class != 1 || e.SourceBinding.ActorClass() != 1 || e.SourceBinding.TokenRow != 2 || e.HP != 80 || e.ActorLoad.Source.Stats[0] != 23 {
 			t.Fatalf("hero=%t selected Human or changed the Units constructor: %+v", hero, e)
+		}
+	}
+
+	// A script names a row or a type with its tier, a creature before a person.
+	table = cheatActorTable()
+	units = table.Units.(ghostResistanceCollection)
+	units[1].name, units[2].name = "Orc_Bow", "Orc_Bow.3"
+	table.Humans.(ghostResistanceCollection)[1].name = "Orc_Bow"
+	words := NewScriptWords(table)
+	for _, tc := range []struct {
+		name    string
+		tier    int32
+		tiered  bool
+		row     string
+		refused string
+		health  int32
+	}{
+		{"orc_bow", 0, false, "Orc_Bow", "", 40},
+		{"ORC BOW.3", 0, false, "Orc_Bow.3", "", 80},
+		{"orc_bow", 3, true, "Orc_Bow.3", "", 80},
+		{"Orc_Bow.3", 3, true, "Orc_Bow.3", "", 80},
+		{"orc_bow", 1, true, "Orc_Bow", "", 40},
+		{"orc_bow", 2, true, "", "no tier 2", 0},
+		{"named person", 0, false, "Named Person", "", 100},
+		{"named person", 2, true, "", "no tier 2", 0},
+		{"Hero Row", 0, false, "", "no unit is called", 0},
+		{"orc_shaman", 0, false, "", "no unit is called", 0},
+		{"", 0, false, "", "no unit is called", 0},
+	} {
+		c, err := words.Creature(rules.UnitName{Name: tc.name, Tier: tc.tier, Tiered: tc.tiered})
+		if tc.refused != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.refused) {
+				t.Errorf("%q %d: %v, want %q", tc.name, tc.tier, err, tc.refused)
+			}
+			continue
+		}
+		want, wantErr := CheatCreature(tc.row, false, table, DifficultyNormal)
+		if err != nil || wantErr != nil || !reflect.DeepEqual(c, want) || tc.health != 100 && c.Actor.MaxHP != tc.health {
+			t.Errorf("%q %d: %+v %v", tc.name, tc.tier, c, err)
 		}
 	}
 }

@@ -44,6 +44,7 @@ const (
 	readSpell
 	readTime
 	readLive
+	readCell
 )
 
 // readKey is one question to a Units.
@@ -52,6 +53,7 @@ type readKey struct {
 	ref  rules.ItemRef
 	n    int
 	word string
+	cell rules.CellAsk
 }
 
 type (
@@ -66,6 +68,10 @@ type (
 	countAnswer struct {
 		n  int64
 		ok bool
+	}
+	cellAnswer struct {
+		state rules.CellState
+		err   error
 	}
 )
 
@@ -111,6 +117,9 @@ func (k readKey) ask(u Units) any {
 		return countAnswer{n, ok}
 	case readParty:
 		return u.Party()
+	case readCell:
+		state, err := u.Cell(k.cell)
+		return cellAnswer{state, err}
 	}
 	return u.Spell(id, k.n)
 }
@@ -127,6 +136,9 @@ func sameAnswer(a, b any) bool {
 		return slices.Equal(a, b.([]rules.EnchantChoice))
 	case []rules.ItemEffect:
 		return slices.Equal(a, b.([]rules.ItemEffect))
+	case cellAnswer:
+		now := b.(cellAnswer)
+		return a.state == now.state && (a.err == nil) == (now.err == nil)
 	}
 	return a == b
 }
@@ -286,6 +298,11 @@ func (r *Reads) ItemName(ref rules.ItemRef) string {
 func (r *Reads) CountItem(id uint32, word string) (int64, bool) {
 	a := readOf[countAnswer](r, readKey{kind: readCount, ref: ofUnit(id), word: word})
 	return a.n, a.ok
+}
+
+func (r *Reads) Cell(ask rules.CellAsk) (rules.CellState, error) {
+	a := readOf[cellAnswer](r, readKey{kind: readCell, cell: ask})
+	return a.state, a.err
 }
 
 func (r *Reads) Party() []uint32 { return readOf[[]uint32](r, readKey{kind: readParty}) }

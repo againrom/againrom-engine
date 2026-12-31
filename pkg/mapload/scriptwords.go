@@ -17,10 +17,14 @@ import (
 // different languages agree. What it made of an item it keeps.
 type scriptWords struct {
 	table         *Table
+	diff          Difficulty
 	catalogueOnce sync.Once
 	catalogue     itemCatalogue
 	// items holds itemWords by itemKey, named an item by its word.
 	items, named, offers sync.Map
+	// creatures holds a sim.SpellCreature by the row it is built from, asked
+	// the same by the rules.UnitName a script wrote.
+	creatures, asked sync.Map
 }
 
 type itemWords struct {
@@ -28,8 +32,8 @@ type itemWords struct {
 	twoHanded  bool
 }
 
-// NewScriptWords is the words of t.
-func NewScriptWords(t *Table) sim.ScriptWords { return &scriptWords{table: t} }
+// NewScriptWords is the words of t, its units of the normal difficulty.
+func NewScriptWords(t *Table) sim.ScriptWords { return &scriptWords{table: t, diff: DifficultyNormal} }
 
 func (s *scriptWords) Family(row int, person bool) (kind, typ string, tier int32) {
 	if person {

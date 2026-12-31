@@ -86,6 +86,9 @@ const (
 	drawnAtLoad    = "a window draws this. Call it from the function given to ui.entry or ui.hud"
 	eventText      = "only in an event of a mission"
 	invalidAnswer  = "expected None, close, set, reset, swap, take or open in this place"
+	unitInEvent    = "only an event of a mission puts a unit on the map"
+	cellAtLoad     = "a file has no map while it loads. Ask in an event or a window"
+	cellInTown     = "a town has no map. Ask in an event, or in a window of the map"
 	enchantInEvent = "a worn piece keeps its make while a mission runs. Call this from a button in town"
 	eventAnswers   = "only an event answers with a change. "
 	factAnswer     = "tells what happened: return nothing"
@@ -109,7 +112,7 @@ var callRules = func() map[string]callRule {
 	drawn := ruling{unanswered, invalidAnswer}
 	still, window, late := no(outsideAction), no(windowOnly), warn(lateEntry)
 	noAward, noUnit := no(awardInWindow), warn(eventText+". Tell the player with ui.message")
-	enchanting := soft(enchantInEvent)
+	enchanting, noMap := soft(enchantInEvent), soft(unitInEvent)
 	press := soft(eventAnswers + "Here use ui.set, or set_setting in town")
 	fact := soft("this event " + factAnswer + ". Remove change(...)")
 
@@ -137,6 +140,12 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
 		inFact: enchanting, inAward: enchanting, inQuestion: enchanting, inYesNo: enchanting},
 		"enchant_item")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: noMap, inMenuPress: noMap,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
+		"spawn_unit")
+	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
+		"cell")
 	add(liveAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"set_state", "modify_state", "set_setting")

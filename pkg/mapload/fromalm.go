@@ -333,6 +333,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 		return nil, nil, err
 	}
 	t.bindTableInputs(w, m)
+	t.bindUnitNames(w, diff)
 	BindFlightInputs(w, t)
 	authored := units
 	if m != nil && m.AuthoredUnits != nil {

@@ -37,6 +37,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if k < dropped {
 			continue
 		}
+		w.keepRoom()
 		w.attackIssued = c.Kind == KindAttack && !w.game.orders.attackCutsLoadedTurn
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))

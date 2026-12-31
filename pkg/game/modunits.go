@@ -28,6 +28,7 @@ func (mw *mapWorld) scriptUnits() *scriptedMap {
 		}
 		mw.pageUnits = &scriptedMap{ScriptUnits: sim.NewScriptUnits(mw.world, mw.startingItem), mw: mw, world: mw.world}
 	}
+	mw.pageUnits.SetViewer(mw.localSlot)
 	return mw.pageUnits
 }
 
@@ -491,6 +492,11 @@ func (u *memberUnits) CountItem(id uint32, word string) (int64, bool) {
 	h := u.holdings(rules.ItemRef{Unit: id})
 	h.Words = u.itemWords()
 	return h.CountItem(word)
+}
+
+// Cell refuses: a town has no map.
+func (*memberUnits) Cell(rules.CellAsk) (rules.CellState, error) {
+	return rules.CellState{}, rules.ErrNoMap
 }
 
 func (u *memberUnits) Spell(id uint32, spell int) rules.BookSpell {

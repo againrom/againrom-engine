@@ -237,7 +237,7 @@ func (s *mapInspectionEdits) checkScriptWords(result *modrt.Result, townPages bo
 		}
 	}
 	if f == nil {
-		_, warnings := result.CheckPageItems(nil, func(string, string) bool { return true })
+		_, warnings := result.CheckPageItems(nil, func(string, string) bool { return true }, nil)
 		return warnings, nil
 	}
 	lines, err := f.checkPageItems(*result)

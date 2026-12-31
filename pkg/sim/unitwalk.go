@@ -53,6 +53,8 @@ type unitWalk struct {
 	// waits says a unit felled now falls in its own step, though the walk has
 	// not begun.
 	waits bool
+	// joined takes the route plane again after a unit joined during the walk.
+	joined func()
 }
 
 // fallWaits reports a unit another one felled, whose fall is its own step's
@@ -73,7 +75,7 @@ func (w *World) walkUnits(r *stepRun) []EntityID {
 	scratch := tickRouteScratch(w)
 	defer releaseRouteScratch(scratch)
 	run := slices.Clone(w.actorTraversalIDs())
-	w.walk = unitWalk{on: true}
+	w.walk = unitWalk{on: true, joined: func() { scratch.occupy(w) }}
 	w.walk.mage, w.walk.mageTurn = w.castingMage()
 	defer func() { w.walk = unitWalk{} }()
 	if g := w.savedGroups; len(g.Orders) > 0 {
@@ -115,6 +117,7 @@ func (w *World) stepUnit(id EntityID, scratch *routeScratch, r *stepRun) {
 		if u.done || i < 0 || w.entities[i].OffMap {
 			break
 		}
+		w.keepRoom()
 		w.runUnitPart(p, i, &u, scratch, r)
 	}
 	if i := indexOfEntity(w.entities, id); i >= 0 {

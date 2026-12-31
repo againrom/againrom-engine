@@ -594,6 +594,7 @@ func (noUnits) ItemWord(rules.ItemRef) string                             { retu
 func (noUnits) ItemKind(rules.ItemRef) (string, bool)                     { return "", false }
 func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect              { return nil }
 func (noUnits) CountItem(uint32, string) (int64, bool)                    { return 0, true }
+func (noUnits) Cell(rules.CellAsk) (rules.CellState, error)               { return rules.CellState{}, rules.ErrNoMap }
 func (noUnits) EnchantChoices(rules.ItemRef, uint8) []rules.EnchantChoice { return nil }
 
 func (noUnits) Party() []uint32                               { return nil }
@@ -629,6 +630,11 @@ func (p sampleUnits) Member(id uint32) string {
 
 func (p sampleUnits) Unit(id uint32) (rules.Unit, bool) {
 	return p.s.Hero, p.s.HasHero && p.s.Hero.ID == id
+}
+
+// Cell tells of no cell: the editor shows a page without its map.
+func (p sampleUnits) Cell(rules.CellAsk) (rules.CellState, error) {
+	return rules.CellState{Hidden: true}, nil
 }
 
 func (p sampleUnits) Number(_ uint32, field rules.UnitField) int64 {
