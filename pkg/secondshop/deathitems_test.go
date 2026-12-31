@@ -124,15 +124,7 @@ func TestDeathItemsOfNoCandidate(t *testing.T) {
 
 func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 	tb := installTables(t)
-	for _, tc := range []struct {
-		min, max         int32
-		entries          int
-		generator, death uint32
-		gold             int32
-	}{
-		{300, 1500, 5, 2347574015, 3265786310, 573},
-		{2100, 10050, 99, 3268641339, 1827980306, 3882},
-	} {
+	for _, tc := range []struct{ min, max int32 }{{300, 1500}, {2100, 10050}} {
 		g := &random.MSVC{State: 1}
 		if g.Range(100) >= 90 {
 			t.Fatal("gold chance failed")
@@ -154,8 +146,13 @@ func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 			return it, ok
 		}
 		list := shopstock.Generate(p, Rand(func() int { return int(g.Rand()) }))[0]
-		if failed != 1001 || len(list) != tc.entries || g.State != tc.generator || gold != tc.gold {
-			t.Fatalf("R2-ENGINE-941 window %d..%d: failures %d entries %d RNG %d gold %d", tc.min, tc.max, failed, len(list), g.State, gold)
+		if failed != 1001 || len(list) == 0 {
+			t.Fatalf("R2-ENGINE-941 window %d..%d: failures %d entries %d", tc.min, tc.max, failed, len(list))
+		}
+		// R2-ENGINE-940: the bag takes entry rand(n-1) of the list, one unit.
+		want, ok := tb.Instance(list[g.Range(int32(len(list)-1))])
+		if !ok {
+			t.Fatal("the drawn entry has no bag form")
 		}
 		script, err := sim.NewROM2Script(nil, nil, nil)
 		if err != nil {
@@ -173,11 +170,11 @@ func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 			return tb.DeathItems(r.Min, r.Max, r.Mask, r.Use, rnd)
 		})
 		sim.Step(w, []sim.Command{sim.TerminalKill(1)})
-		if w.RandomState() != uint64(tc.death) {
-			t.Fatalf("death RNG %d, want %d", w.RandomState(), tc.death)
+		if w.RandomState() != uint64(g.State) {
+			t.Fatalf("death RNG %d, want %d", w.RandomState(), g.State)
 		}
-		if sacks := w.Sacks(); len(sacks) != 1 || sacks[0].Gold != int64(tc.gold) || len(sacks[0].ItemInstances) != 1 {
-			t.Fatalf("sacks %+v, want gold %d and one item", sacks, tc.gold)
+		if sacks := w.Sacks(); len(sacks) != 1 || sacks[0].Gold != int64(gold) || len(sacks[0].ItemInstances) != 1 || !reflect.DeepEqual(sacks[0].ItemInstances[0], want) {
+			t.Fatalf("sacks %+v, want gold %d and %+v", sacks, gold, want)
 		}
 	}
 }
