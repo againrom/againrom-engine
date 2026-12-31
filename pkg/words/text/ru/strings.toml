@@ -5242,6 +5242,8 @@
 "editor.mod.why.rowtwice" = "%v %v стоит в этом файле дважды, первый раз в строке %v"
 "editor.mod.why.intlist" = "%v должно быть списком от 1 до %v целых чисел"
 "editor.mod.why.skilllist" = "%v должно быть списком из %v целых чисел от 0 до %v"
+"editor.mod.why.creaturedying" = "%v: время умирания, 34-е число, равно %v: не больше %v"
+"editor.mod.why.creaturehealth" = "%v: здоровье, пятое число, равно %v: нужно 0 или больше, либо -1, чтобы взять значение игры"
 "editor.mod.why.textlist" = "%v должно быть списком не более чем из %v строк"
 "editor.mod.why.classkeys" = "class должно быть таблицей в фигурных скобках с ключами units.reg"
 "editor.mod.why.classkey" = "ключ %v в class должен быть целым числом или списком целых чисел"

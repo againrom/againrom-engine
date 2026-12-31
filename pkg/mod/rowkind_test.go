@@ -55,12 +55,14 @@ func TestANewRowKindIsData(t *testing.T) {
 	}
 
 	for value, want := range map[string]string{
-		"kind = \"\"":                    "data/creatures.toml:3: kind must be a non-empty string",
-		"kind = 3":                       "data/creatures.toml:3: kind must be a non-empty string",
-		"kind = \"Bad\"":                 "data/creatures.toml:3: kind \"Bad\" must be 1 to 32 of a-z, 0-9 and '_', starting with a letter",
-		"stats = [1, 9999999999]":        "data/creatures.toml:3: stats is 9999999999; use -2147483648 to 2147483647",
+		"kind = \"\"":             "data/creatures.toml:3: kind must be a non-empty string",
+		"kind = 3":                "data/creatures.toml:3: kind must be a non-empty string",
+		"kind = \"Bad\"":          "data/creatures.toml:3: kind \"Bad\" must be 1 to 32 of a-z, 0-9 and '_', starting with a letter",
+		"stats = [1, 9999999999]": "data/creatures.toml:3: stats is 9999999999; use -2147483648 to 2147483647",
+		"stats = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,128]": "data/creatures.toml:3: stats: the dying time, the 34th number, is 128: at most 127",
 		"class = { Width = 9999999999 }": "data/creatures.toml:3: Width is 9999999999; use -2147483648 to 2147483647",
 		"class = { Width = \"a\" }":      "data/creatures.toml:3: class key Width must be an integer or a list of integers",
+		"stats = [1, 1, 1, 1, -9]":       "data/creatures.toml:3: stats: health, the fifth number, is -9: it must be 0 or more, or -1 for the game's default",
 	} {
 		if _, err := ParseCreatures("m", CreaturesFile, []byte("[[creature]]\nkey = \"orc\"\n"+value+"\n")); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %s", value, err, want)

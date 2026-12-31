@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A save that holds a mod's creature of negative health opens again. It never loaded, with the mod on or off.
 - [ROM2] An attack spell can be ordered at the caster himself, as in the original: it is cast at once and costs its mana. Draining yourself changes no health.
 - [ROM2] With the spell book open, the Cast button and C do nothing. With the book shut they open it, and a spell you then pick there is cast on anyone.
 - [ROM1] A spell you pick in the book that C or the Cast button opened stays ready for that one cast. The pick used to drop it.
@@ -121,6 +122,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod creature row with health below 0 or a dying time above 127 is now refused with its file and line. Such a creature played and then spoiled the save.
+- [BASE] A script that spawns a mod creature by its key now gets that creature, also when two rows share a name. It got the first of the two.
+- [BASE] When a mod script cannot change a unit, its trace now names the unit and the likely reasons, not only "gold" or "hp".
 - [BASE] A mod script can now act on every spell that reaches a unit with `on_spell_hit`, also one that heals or lays an effect, and learns who cast it, which spell, how much health it took or gave and what effect it left. The example mender gives a mage experience for the health he restores to his own.
 - [BASE] A script can change harm before it is dealt: `on_before_damage` is asked about every loss of health from a blow, a spell or poison and answers another number, 0 or `"miss"`, so a mod can add dodging, critical hits and shields. The example `ward` shields a hero until it is spent and fills with time.
 - [BASE] A script can act by chance: `chance(percent)` answers yes in that many calls of 100, in every event of a mission and in a button of a window on the map. The example `luck` sometimes pays gold for a kill.

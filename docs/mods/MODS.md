@@ -8176,6 +8176,15 @@ the row. A sheet with fewer frames than the class's animation tables address is
 refused. `stats` is the Units row from its first column; a column left out keeps the
 game's default, and the engine writes the type id and face into the row. A dead creature leaves itself as its corpse.
 
+The fifth number of `stats` is health. A number below 0 is refused with the file and
+line; -1 keeps the game's default. A creature of health 0 is never harmed by a blow
+and no row of either game has it; scripts still count it among its player's units.
+A save that already holds a creature of negative health opens, its maximum health 0. The 34th number, the
+dying time, may be at most 127: a save keeps no longer one.
+
+`spawn_unit` with a row's `key` makes that row, also when another row has the same
+`name`.
+
 `weapon` does what the equipment string of a Units row of the game does: the weapon
 adds its damage, gives its reach and its times, and casts the spell its braces name.
 It lies in the creature's weapon slot and drops from the fallen as the game's own

@@ -256,5 +256,7 @@ func (a *action) modify(call string, args starlark.Tuple, kw []starlark.Tuple) (
 			return starlark.MakeInt64(n), nil
 		}
 	}
-	return nil, a.decline(strings.TrimPrefix(call, "modify_"), rules.Refusal{Word: "mods.act.value", About: word})
+	u, _ := unitFromValue(unit)
+	return nil, a.decline(fmt.Sprintf("%s: unit %d cannot take this change: it has fallen, is off the map, or the result is out of range",
+		strings.TrimPrefix(call, "modify_"), u.ID), rules.Refusal{Word: "mods.act.value", About: word})
 }

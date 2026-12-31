@@ -5245,6 +5245,8 @@
 "editor.mod.why.rowtwice" = "%v %v stands twice in this file, first at line %v"
 "editor.mod.why.intlist" = "%v must be a list of 1 to %v whole numbers"
 "editor.mod.why.skilllist" = "%v must be a list of %v whole numbers from 0 to %v"
+"editor.mod.why.creaturedying" = "%v: the dying time, the 34th number, is %v: at most %v"
+"editor.mod.why.creaturehealth" = "%v: health, the fifth number, is %v: it must be 0 or more, or -1 for the game's default"
 "editor.mod.why.textlist" = "%v must be a list of at most %v strings"
 "editor.mod.why.classkeys" = "class must be an inline table of units.reg keys"
 "editor.mod.why.classkey" = "class key %v must be a whole number or a list of whole numbers"

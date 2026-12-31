@@ -90,6 +90,13 @@ type CreatureData struct {
 // Empty reports whether no mod declares a creature.
 func (d CreatureData) Empty() bool { return len(d.Creatures) == 0 }
 
+// Places in stats. A SAVE keeps the dying time in a signed byte.
+const (
+	creatureHealthColumn = 4
+	creatureDyingColumn  = 33
+	maxCreatureDying     = 127
+)
+
 // creatureKind is the creatures kind: [[creature]] rows named by key.
 var creatureKind = rowKind[string, Creature]{
 	table: "creature",
@@ -129,6 +136,15 @@ var creatureKind = rowKind[string, Creature]{
 				}
 				if !ok || len(list) == 0 || len(list) > MaxCreatureColumns {
 					return v.bad("intlist", "%s must be a list of 1 to %d integers", v.key, MaxCreatureColumns)
+				}
+				// -1 is the game's default.
+				if len(list) > creatureHealthColumn && list[creatureHealthColumn] < -1 {
+					return v.bad("creaturehealth", "%s: health, the fifth number, is %d: it must be 0 or more, or -1 for the game's default",
+						v.key, list[creatureHealthColumn])
+				}
+				if len(list) > creatureDyingColumn && list[creatureDyingColumn] > maxCreatureDying {
+					return v.bad("creaturedying", "%s: the dying time, the 34th number, is %d: at most %d",
+						v.key, list[creatureDyingColumn], maxCreatureDying)
 				}
 				c.Stats = list
 				return nil

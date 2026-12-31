@@ -316,6 +316,17 @@ func TestCheatActorPrefersUnitsForSharedNamesAndHeroFlag(t *testing.T) {
 			t.Errorf("%q %d: %+v %v", tc.name, tc.tier, c, err)
 		}
 	}
+
+	// The key decides between rows of one name.
+	table = cheatActorTable()
+	table.Units.(ghostResistanceCollection)[2].name = "First Creature"
+	table.Mods.Creatures = map[int]ModCreature{1: {Key: "pet_one", Kind: "pet", Face: 1}, 2: {Key: "pet_two", Kind: "pet", Face: 1}}
+	words = NewScriptWords(table)
+	for key, health := range map[string]int32{"pet_one": 40, "pet_two": 80} {
+		if c, err := words.Creature(rules.UnitName{Name: key}); err != nil || c.Actor.MaxHP != health {
+			t.Errorf("%s: %d health, want %d (%v)", key, c.Actor.MaxHP, health, err)
+		}
+	}
 }
 
 func TestCheatActorFallsBackToHumansWhenUnitTypeIsZero(t *testing.T) {

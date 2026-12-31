@@ -22,16 +22,22 @@ func (t *Table) bindUnitNames(w *sim.World, diff Difficulty) {
 // person: a row name, or a type with its tier, 1 when none is given. Case does
 // not matter. A name that makes a hero names no unit.
 func UnitRow(t *Table, name rules.UnitName) (string, error) {
+	row, _, err := unitRow(t, name)
+	return row, err
+}
+
+// unitRow is UnitRow with the row number, 0 for a person.
+func unitRow(t *Table, name rules.UnitName) (string, int, error) {
 	unknown := fmt.Errorf("no unit is called %q", name.Name)
 	if t == nil || name.Name == "" || len(name.Name) > 4096 {
-		return "", unknown
+		return "", 0, unknown
 	}
 	word := foldUnitName(name.Name)
-	kind, typed := "", false
+	kind, at, typed := "", 0, false
 	if t.Units != nil {
 		for row := 1; row < t.Units.Len(); row++ {
 			if !name.Tiered && foldUnitName(t.Units.EntryName(row)) == word && makesUnit(t, row) {
-				return t.Units.EntryName(row), nil
+				return t.Units.EntryName(row), row, nil
 			}
 		}
 		for row := 1; row < t.Units.Len(); row++ {
@@ -41,13 +47,13 @@ func UnitRow(t *Table, name rules.UnitName) (string, error) {
 			}
 			typed = true
 			if tier == name.Tier || !name.Tiered && tier == 1 {
-				kind = t.Units.EntryName(row)
+				kind, at = t.Units.EntryName(row), row
 				break
 			}
 		}
 	}
 	if kind != "" {
-		return kind, nil
+		return kind, at, nil
 	}
 	if !typed && t.Humans != nil {
 		for row := 1; row < t.Humans.Len(); row++ {
@@ -56,17 +62,17 @@ func UnitRow(t *Table, name rules.UnitName) (string, error) {
 				continue
 			}
 			if typed = true; !name.Tiered || name.Tier == 0 {
-				return person, nil
+				return person, 0, nil
 			}
 		}
 	}
 	switch {
 	case !typed:
-		return "", unknown
+		return "", 0, unknown
 	case !name.Tiered:
-		return "", fmt.Errorf("the unit %q needs a tier", name.Name)
+		return "", 0, fmt.Errorf("the unit %q needs a tier", name.Name)
 	}
-	return "", fmt.Errorf("the unit %q has no tier %d", name.Name, name.Tier)
+	return "", 0, fmt.Errorf("the unit %q has no tier %d", name.Name, name.Tier)
 }
 
 func foldUnitName(name string) string {
@@ -89,19 +95,30 @@ func (s *scriptWords) Creature(name rules.UnitName) (sim.SpellCreature, error) {
 	if held, ok := s.asked.Load(name); ok {
 		return held.(sim.SpellCreature), nil
 	}
-	row, err := UnitRow(s.table, name)
+	row, at, err := unitRow(s.table, name)
 	if err != nil {
 		return sim.SpellCreature{}, err
 	}
-	if held, ok := s.creatures.Load(row); ok {
+	// A mod's row is built by number: names may repeat.
+	var key any = row
+	_, modded := s.table.Mods.Creatures[at]
+	if modded {
+		key = at
+	}
+	if held, ok := s.creatures.Load(key); ok {
 		s.asked.Store(name, held)
 		return held.(sim.SpellCreature), nil
 	}
-	c, err := CheatCreature(row, false, s.table, s.diff)
+	var c sim.SpellCreature
+	if modded {
+		c, err = CreatureOfRow(at, s.table, s.diff)
+	} else {
+		c, err = CheatCreature(row, false, s.table, s.diff)
+	}
 	if err != nil {
 		return sim.SpellCreature{}, fmt.Errorf("the unit %q cannot be made: %w", name.Name, err)
 	}
-	s.creatures.Store(row, c)
+	s.creatures.Store(key, c)
 	s.asked.Store(name, c)
 	return c, nil
 }

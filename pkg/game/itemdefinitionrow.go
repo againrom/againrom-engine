@@ -115,7 +115,11 @@ func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) 
 	if err != nil {
 		return nil, err
 	}
-	if repairEquipmentRecords(&doc, table) == 0 && !adopted && !stated {
+	settled, err := settleNegativeMaximum(&doc)
+	if err != nil {
+		return nil, err
+	}
+	if repairEquipmentRecords(&doc, table) == 0 && !adopted && !stated && !settled {
 		return saved, nil
 	}
 	repaired, err := sav.EncodeDocumentData(doc)

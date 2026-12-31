@@ -21,7 +21,7 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		{"pay(500)", "gold", "", nil},
 		{"if pay(499) != 0: fail('left')\n    modify_gold(e.attacker, 1)", "", "", nil},
 		{"modify_gold(e.target, 7)", "", "", func(w *sim.World) bool { return w.Balance(3) == 7 }},
-		{"modify_gold(e.target, -1)", "gold", "", nil},
+		{"modify_gold(e.target, -1)", "gold: unit 9 cannot", "", nil},
 		{"modify_hp(e.target, -e.target.hp)", "hp", "", nil},
 		{"if modify_hp(e.target, 1 - e.target.hp) != 1 or e.target.hp == 1: fail('health')", "", "",
 			func(w *sim.World) bool { e, _ := w.Entity(9); return e.HP == 1 }},

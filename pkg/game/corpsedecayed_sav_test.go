@@ -266,3 +266,34 @@ func TestSAVCorruptCorpseDecayedOnLivingActorRefused(t *testing.T) {
 		t.Fatal("accepted CorpseDecayed=true on a living actor in SAV")
 	}
 }
+
+// A negative maximum loads as 0 and the save written after loads again.
+func TestAUnitOfNoHealthInASaveLoadsAgain(t *testing.T) {
+	for _, tc := range []struct {
+		health int32
+		ticks  int
+		second bool
+	}{{-9, 0, false}, {-9, 1, false}, {-9, 40, false}, {-9, 2000, false}, {0, 40, false}, {-9, 0, true}, {-9, 40, true}} {
+		unit := sim.Entity{ID: 9, X: 5, Y: 5, TypeID: 80, HP: tc.health, MaxHP: tc.health, Owner: sim.SelfSlot, DyingTime: 8}
+		f := corpseDecayedFixtureFront(t, tc.second, unit)
+		for range tc.ticks {
+			f.live.tick()
+		}
+		for round := 1; round <= 2; round++ {
+			before, stood := f.live.world.Entity(unit.ID)
+			_, cold, err := exportAndReloadCorpseSAV(t, f, tc.second, nil)
+			if err != nil {
+				t.Errorf("second %t health %d, %d ticks, LOAD %d: %v", tc.second, tc.health, tc.ticks, round, err)
+				break
+			}
+			back, ok := cold.live.world.Entity(unit.ID)
+			t.Logf("health %d, %d ticks, LOAD %d: %t %d/%d decay %d, was %t %d/%d decay %d", tc.health, tc.ticks, round,
+				ok, back.HP, back.MaxHP, back.Decay, stood, before.HP, before.MaxHP, before.Decay)
+			if ok != stood || back.HP != before.HP || back.MaxHP != max(before.MaxHP, 0) || back.Decay != before.Decay {
+				t.Errorf("health %d, %d ticks, LOAD %d differs", tc.health, tc.ticks, round)
+			}
+			cold.live.tick()
+			f = cold
+		}
+	}
+}
