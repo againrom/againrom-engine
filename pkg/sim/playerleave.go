@@ -90,7 +90,7 @@ func (w *World) leavePass() {
 		player := uint32(slot)
 		if w.leaveWriter != nil {
 			n := *w
-			n.castObservation, n.damageObservation, n.scripted.losses = nil, nil, stepLosses{}
+			n.castObservation, n.damageObservation, n.scripted.facts = nil, nil, stepFacts{}
 			w.leaveWriter(player, &n)
 		}
 		w.removePlayer(player)

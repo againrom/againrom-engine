@@ -52,8 +52,8 @@ type scriptInputs struct {
 	began   uint64
 	// entered lists the players who took a seat since the last step.
 	entered []uint32
-	// losses stands only inside a step.
-	losses stepLosses
+	// facts stands only inside a step.
+	facts stepFacts
 }
 
 var nothingWorn [EquipSlots]ItemInstance

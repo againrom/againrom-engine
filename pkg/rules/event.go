@@ -13,6 +13,7 @@ const (
 	WalkCasting
 	ClearingPath
 	Damage
+	SpellHit
 	MissionStarted
 	MissionWon
 	Pressing
@@ -169,8 +170,10 @@ type Event struct {
 	// Act is nil outside a step.
 	Act   Act
 	Cause string
-	// Spell is the word of the spell that hurt, empty for a blow.
-	Spell                          string
+	// Spell is the word of the spell that acted, empty for a blow; Effect is
+	// that of the effect it left on Enemy, and Healed the health it gave.
+	Spell, Effect                  string
+	Healed                         int64
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64
 	NoHero, NoEnemy                bool

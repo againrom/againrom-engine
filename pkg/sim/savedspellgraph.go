@@ -267,7 +267,7 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		}
 		return
 	}
-	if w.applyPointEffect(ci, ti, rule, read.kind, read.mag, read.dur, read.mode) {
+	if w.applyKeptEffect(ci, ti, rule, read) {
 		w.pointAttribution(ci, ti, rule)
 		w.markSpellEffect(ti, rule.ID)
 	}

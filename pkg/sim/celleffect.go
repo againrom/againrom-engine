@@ -964,11 +964,12 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 	if e.HasCaster {
 		ci = indexOfEntity(w.entities, e.Caster)
 	}
+	facts := &w.scripted.facts
+	facts.area, facts.tail = e.Mode, len(facts.list)
 	w.walkAreaBodies(e.Mode, ci, rule, attaches, cells, w.cellLayerOccupants, func(i int) {
 		applied := false
 		if attaches {
-			kept := land.kept
-			if applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode); applied {
+			if applied = w.applyKeptEffect(ci, i, rule, land.kept); applied {
 				w.areaAttribution(ci, i, rule)
 			}
 		} else {
@@ -989,6 +990,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 			w.applyStructureSpellAt(x, y, rule, power)
 		}
 	})
+	w.scripted.facts.area = 0
 }
 
 // areaLanding is what an area puts on its bodies: its own rule's effect, or the

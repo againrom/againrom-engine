@@ -34,6 +34,7 @@ var events = []eventSpec{
 	{"on_attack_started", rules.AttackStarted, 64, 512, startedFields, nil, false, attackTrace, nil},
 	{"on_attack_finished", rules.AttackFinished, 128, 512, finishedFields, nil, false, finishedTrace, nil},
 	{"on_damage", rules.Damage, 240, 512, damageFields, nil, false, damageTrace, nil},
+	{"on_spell_hit", rules.SpellHit, 128, 512, spellHitFields, nil, false, spellHitTrace, nil},
 	{"on_kill", rules.Kill, 240, 1024, killFields, nil, false, attackTrace, nil},
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage, true, trainingTrace, percentageTrace},
 	{"on_cast", rules.Casting, 1, 49152, castFields(false), castPair, true, castTrace, spellTrace},
@@ -146,6 +147,15 @@ func damageFields(e rules.Event) starlark.StringDict {
 	f["cause"] = starlark.String(e.Cause)
 	f["spell"] = textValue(e.Spell)
 	f["felled"] = flagValue(e.Felled)
+	return f
+}
+
+func spellHitFields(e rules.Event) starlark.StringDict {
+	f := startedFields(e)
+	f["spell"] = textValue(e.Spell)
+	f["damage"] = starlark.MakeInt64(e.Damage)
+	f["healed"] = starlark.MakeInt64(e.Healed)
+	f["effect"] = textValue(e.Effect)
 	return f
 }
 
@@ -523,13 +533,21 @@ func attackDetails(e rules.Event) string {
 	return fmt.Sprintf("attacker %s target %d skill %d value %d", traceUnit(e.Hero, e.NoHero), e.Enemy.ID, e.Skill, e.Value)
 }
 
-func damageTrace(e rules.Event, outcome string, _ int32) string {
-	spell := e.Spell
-	if spell == "" {
-		spell = "None"
+func traceWord(word string) string {
+	if word == "" {
+		return "None"
 	}
+	return word
+}
+
+func spellHitTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("attacker %s target %s skill %d spell %s damage %d healed %d effect %s -> %s",
+		traceUnit(e.Hero, e.NoHero), traceUnit(e.Enemy, e.NoEnemy), e.Skill, traceWord(e.Spell), e.Damage, e.Healed, traceWord(e.Effect), outcome)
+}
+
+func damageTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("attacker %s target %s skill %d damage %d cause %s spell %s felled %s -> %s",
-		traceUnit(e.Hero, e.NoHero), traceUnit(e.Enemy, e.NoEnemy), e.Skill, e.Damage, e.Cause, spell, flagValue(e.Felled), outcome)
+		traceUnit(e.Hero, e.NoHero), traceUnit(e.Enemy, e.NoEnemy), e.Skill, e.Damage, e.Cause, traceWord(e.Spell), flagValue(e.Felled), outcome)
 }
 
 func attackTrace(e rules.Event, outcome string, _ int32) string {

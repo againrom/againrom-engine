@@ -1,0 +1,7 @@
+[percent]
+scope = "hero"
+type = "int"
+label = { en = "Experience for healing (%)", ru = "Опыт за лечение (%)" }
+min = 0
+max = 200
+default = 100

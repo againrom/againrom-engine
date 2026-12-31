@@ -613,6 +613,7 @@ A fact returns nothing, and a question returns an answer or `None` to leave the 
 | `on_attack_started` | Fact | `attacker`, `target`, `party` | Nothing | Continue the attack |
 | `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_damage` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_spell_hit` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
 | `on_mission_won` | Fact | `party` | Nothing | Keep the win |
@@ -678,6 +679,7 @@ The next mod sees the first mod's changes.
 | on_attack_started | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill` |
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `cause`, `spell`, `felled` |
+| on_spell_hit | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `spell`, `damage`, `healed`, `effect` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
@@ -814,7 +816,7 @@ the imported creature's kind if known, otherwise its `key`.
 | `human` | Human |
 
 `-check` warns about unknown quoted words in `count_item` and in `==` or `!=` comparisons
-with a unit kind or type, item kind, item word or spell word, `e.spell` too. It flags reads of `name` in events.
+with a unit kind or type, item kind, item word or spell word, `e.spell` and `e.effect` too. It flags reads of `name` in events.
 Show the source, as in `e.target.kind`, `v.book[0].word` or `i.word` in a loop over `v.items`.
 It skips words in variables and expressions. It checks kinds, types and spells against
 both games' shared tables, items and extra rows against the installed game and loaded mods.
@@ -868,6 +870,7 @@ without needing `load-after`. Return nothing. An answer, including
 | `on_attack_started(e)` | Once at the start of a swing or bow shot | `skill` | 64 | 512 |
 | `on_attack_finished(e)` | After the blow, its weapon spell and ordinary awards | `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` | 128 | 512 |
 | `on_damage(e)` | For each loss of health, after all units have acted | `skill`, `damage`, `cause`, `spell`, `felled` | 240 | 512 |
+| `on_spell_hit(e)` | For each unit a spell reached, after all units have acted | `skill`, `spell`, `damage`, `healed`, `effect` | 128 | 512 |
 | `on_kill(e)` | At final death, after gold, counts and quest credit | `skill`, `value` | 240 | 1024 |
 
 Casts, including attacks that start as weapon spells, have no swing facts.
@@ -994,6 +997,86 @@ def page(v):
 ui.entry("hero", NAME, page, hero="any")
 ```
 
+#### Every unit a spell reaches with `on_spell_hit(e)`
+
+The event comes once for each unit one application of a spell reaches, whoever
+sent it: a book, a scroll, a weapon, a building, the map or a thing picked up.
+It is told for harm, healing, Drain Life (its victim) and an effect. It also
+comes when protection left no damage or a heal found full health. An area
+that strikes at once is one event for each unit, however many of its cells
+were covered. Each stage of a spell that spreads in rings counts anew.
+A wall or a cloud that stays gives an event only when it lays an effect the unit
+did not have. What it takes is in `on_damage` alone.
+
+| Field | Value |
+|---|---|
+| `attacker` | Who cast it. `None` when nobody did or when he has left the map |
+| `target` | Whom it reached, or `None` when he is already gone |
+| `spell` | The word of the spell, as in `on_cast` |
+| `damage` | Health this application took, or 0 |
+| `healed` | Health it gave back, or 0 |
+| `effect` | The word of the effect it left on the target, as in `effects` of a unit, or `None`. Bless that only takes off Curse leaves none |
+| `skill` | The skill it trains in the attacker, 1 to 5, or 0 for none. For a mage who heals or blesses it is the school of the spell |
+
+`on_damage` and `on_spell_hit` share one order, that of the events themselves.
+The losses of an application come before its hit. An area gives all its losses first,
+then one hit for each unit in the order it reached them. A blow with a
+weapon spell gives the loss of the blow, the loss of the spell and the hit.
+Both units show the end of the tick, as in `on_damage`.
+
+An attacking spell on a unit that is no enemy is told too: one's own, an ally's or
+a neutral that stays neutral. After it `give_experience` can pay. A script that pays
+for `damage` must compare the owners itself, as the mender below does for `healed`.
+
+There is no event for a cast that was refused or did not work, a heal the game keeps
+from an enemy, Teleport, Summon, Control Spirit, a building as the target, a later
+pulse of a standing effect or anything a script does.
+
+Copy [mender](examples/mender/) to `mods/mender/` or create these three files.
+A mage gains experience in the school of the spell for the health he gives back to
+units of his own player, himself included. Open **Mender** in the spell book to set the share.
+
+`mods/mender/mod.toml`
+
+```toml
+id = "mender"
+title = "Mender"
+version = "1.0"
+api = 2
+```
+
+`mods/mender/settings.toml`
+
+```toml
+[percent]
+scope = "hero"
+type = "int"
+label = { en = "Experience for healing (%)", ru = "Опыт за лечение (%)" }
+min = 0
+max = 200
+default = 100
+```
+
+`mods/mender/main.star`
+
+```python
+NAME = tr("Mender", "Целитель")
+
+def on_spell_hit(e):
+    mage = e.attacker
+    patient = e.target
+    if not (e.healed and e.party and mage.mage and patient and patient.owner == mage.owner):
+        return
+    ui.float_text(patient, "+", e.healed, color=0x60ff60)
+    for gain in give_experience(mage, e.healed * e.settings.percent // 100):
+        ui.float_text(gain.unit, "+", gain.amount, " XP", color=0x60ff60)
+
+def page(v):
+    return ui.window(NAME, ui.slider("percent"))
+
+ui.entry("book", NAME, page, hero="mage", key=True)
+```
+
 #### Methods
 
 Call `give_experience(to, amount)` in any event. In a question there is no
@@ -1009,7 +1092,10 @@ Session and enemy reward restrictions apply to each receiver. For the
 target, the attacker is the enemy. An ownerless target or dead killer
 pays nobody. As in ordinary play, a blow against another player's unit
 gives no experience. Only blows against computer opponents count.
-In `on_damage` this holds for a spell and poison too.
+In `on_damage` this holds for a spell and poison too, and in `on_spell_hit`
+for a spell on a hostile unit. On a unit that is not hostile, as with a heal or a
+blessing, no enemy stands against the receiver, so the healer can be paid.
+The limits of the game type and of the skill stay.
 Eligible party members split the sum equally in party order,
 one extra point each until the remainder runs out. Each share has its own
 cap. Excess is lost. A skill at its limit gets nothing.
@@ -1633,6 +1719,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 | `on_attack_started` | 64 calls per tick, 512 steps each |
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
 | `on_damage` | 240 calls per tick, 512 steps each |
+| `on_spell_hit` | 128 calls per tick, 512 steps each |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |

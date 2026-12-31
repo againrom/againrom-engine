@@ -475,6 +475,7 @@ ui.entry("town", "W", page)
 def on_attack_started(e): pass
 def on_attack_finished(e): pass
 def on_damage(e): pass
+def on_spell_hit(e): pass
 def on_kill(e): pass
 def on_mission_started(e): pass
 def on_mission_won(e): pass
@@ -514,6 +515,7 @@ def on_clear_path(e):
 		{rules.AttackStarted, 0, "on_attack_started attacker 3 target 9 skill 4 value 6 -> steps 2"},
 		{rules.AttackFinished, 0, "on_attack_finished attacker 3 target 9 skill 4 value 6 hit 1 damage 5 felled 0 hit_worth 11 -> steps 2"},
 		{rules.Damage, 0, "on_damage attacker 3 target 9 skill 4 damage 5 cause kill spell Haste felled 0 -> steps 2"},
+		{rules.SpellHit, 0, "on_spell_hit attacker 3 target 9 skill 4 spell Haste damage 5 healed 12 effect None -> steps 2"},
 		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
 		{rules.MissionStarted, 0, "on_mission_started party [3 4] -> steps 2"},
 		{rules.MissionWon, 0, "on_mission_won party [3 4] -> steps 2"},
@@ -532,7 +534,7 @@ def on_clear_path(e):
 		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
 			NoHero: tc.kind == rules.Kill || tc.kind == rules.ClearingPath, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
 			Fallen: rules.Unit{ID: 5}, Ally: true, Party: []rules.Unit{{ID: 3}, {ID: 4}},
-			Skill: 4, Spell: "Haste", Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
+			Skill: 4, Spell: "Haste", Healed: 12, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
 			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
 				if tc.kind != rules.Casting {
 					t.Fatal("unexpected attack forecast", tc.kind)

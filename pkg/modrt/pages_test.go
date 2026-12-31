@@ -434,6 +434,9 @@ def on_training(e):
 def on_damage(e):
     if e.spell == "Fire_Arow" or e.cause == "fall":
         return
+def on_spell_hit(e):
+    if e.effect == "Blesss" or e.target.kind == "friend":
+        return
 `
 		files := map[string]string{"mod.toml": practiceManifest, "main.star": source}
 		run, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
@@ -446,7 +449,7 @@ def on_damage(e):
 		want := []struct{ line, message string }{
 			{"2", "kind \"ogree\""}, {"2", "type \"woolf\""}, {"5", "item \"Missing\""}, {"6", "use word"}, {"10", "item \"Lost\""},
 			{"15", "spell \"Wrong\""}, {"16", "use word"}, {"18", "spell \"Oops\""}, {"21", "item \"Gone\""}, {"21", "item kind \"weaponn\""},
-			{"26", "use id"}, {"27", "use id"}, {"30", "spell \"Fire_Arow\""},
+			{"26", "use id"}, {"27", "use id"}, {"30", "spell \"Fire_Arow\""}, {"33", "spell \"Blesss\""},
 		}
 		if len(issues) != 0 || len(warnings) != len(want) {
 			t.Fatal(issues, warnings)

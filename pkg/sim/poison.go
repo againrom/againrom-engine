@@ -53,8 +53,8 @@ func (w *World) applyPoisonAttachment(index, target int) {
 		caster = w.effectCaster(&w.attached[index])
 	}
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
-	if listens {
-		w.keepLoss(caster, target, &previous, lossPoison, w.attached[index].Spell)
+	if listens || w.scripted.facts.running.on {
+		w.noteLoss(caster, target, &previous, lossPoison, w.attached[index].Spell)
 	}
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)

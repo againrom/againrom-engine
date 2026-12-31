@@ -348,7 +348,7 @@ func (d *drawChecks) comparison(s wordSources, field, word syntax.Expr) {
 		if source == "spell" || source == "item" {
 			d.literal(source, word)
 		}
-	case "spell":
+	case "spell", "effect":
 		if source == "event" {
 			d.literal("spell", word)
 		}

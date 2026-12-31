@@ -206,7 +206,11 @@ func (w *World) tellFact(kind rules.EventKind, ai, ti int, blow blowResult, cred
 
 // deedCounts reports that a deed of unit ai on unit ti may train and pay.
 func (w *World) deedCounts(ai, ti int) bool {
-	return ai >= 0 && ti >= 0 && w.entities[ti].Owner != 0 && w.entities[ai].Alive() && !w.entities[ai].OffMap
+	return ti >= 0 && w.entities[ti].Owner != 0 && w.deedActs(ai)
+}
+
+func (w *World) deedActs(ai int) bool {
+	return ai >= 0 && w.entities[ai].Alive() && !w.entities[ai].OffMap
 }
 
 func (w *World) hitWorth(hi, ei int, amount int64, rolled bool) int64 {

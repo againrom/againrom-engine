@@ -64,10 +64,10 @@ func TestEachLossOfHealthIsToldOnce(t *testing.T) {
 			if len(told) != 0 {
 				t.Error("told before the units had acted", told)
 			}
-			w.tellLosses()
+			w.tellFacts()
 			w.scripted.inStep = false
-			if len(w.scripted.losses.list) != 0 || w.scripted.losses.over {
-				t.Error("a note is left", w.scripted.losses)
+			if len(w.scripted.facts.list) != 0 || w.scripted.facts.lossesOver {
+				t.Error("a note is left", w.scripted.facts)
 			}
 		}
 
@@ -178,7 +178,7 @@ func TestEachLossOfHealthIsToldOnce(t *testing.T) {
 		inStep(w, func() {
 			for range 300 {
 				w.applySpellDamage(-1, 1, bolt, 30)
-				if n := len(w.scripted.losses.list); n > 240 {
+				if n := len(w.scripted.facts.list); n > 240 {
 					t.Fatal("the list holds", n)
 				}
 			}
@@ -208,7 +208,7 @@ func TestEachLossOfHealthIsToldOnce(t *testing.T) {
 			if plain.Hash() != heard.Hash() {
 				t.Fatal("listening changed the World at tick", heard.Tick())
 			}
-			if len(heard.scripted.losses.list) != 0 {
+			if len(heard.scripted.facts.list) != 0 {
 				t.Fatal("a step left notes")
 			}
 		}

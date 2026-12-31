@@ -287,7 +287,9 @@ func (w *World) ownerlessPointTarget(ci, ti int, rule SpellRule) (handled, appli
 	if !w.spellActsOn(w.entities[ti], rule) {
 		return true, false
 	}
+	w.beginSpell(ci, ti, rule)
 	w.pointAttribution(ci, ti, rule)
+	w.endSpell(true)
 	return true, true
 }
 
@@ -323,6 +325,21 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 	if ti < 0 || ti >= len(w.entities) {
 		return false
 	}
+	w.beginSpell(ci, ti, rule)
+	applied := w.landPayload(ci, ti, rule, power)
+	w.endSpell(applied)
+	return applied
+}
+
+// applyKeptEffect lays the effect a save or an area holds built on unit ti.
+func (w *World) applyKeptEffect(ci, ti int, rule SpellRule, kept savedPayload) bool {
+	w.beginSpell(ci, ti, rule)
+	applied := w.applyPointEffect(ci, ti, rule, kept.kind, kept.mag, kept.dur, kept.mode)
+	w.endSpell(applied)
+	return applied
+}
+
+func (w *World) landPayload(ci, ti int, rule SpellRule, power int32) bool {
 	// One gate serves direct, area, script and item application (spellActsOn):
 	// restorative Heal may revive above -10, and Control Spirit owns its
 	// explicit corpse route.
@@ -338,6 +355,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		// A script cast has no caster and no side.
 		if !rule.HealHostile && !rule.unbidden && ci >= 0 && ci < len(w.entities) &&
 			w.hostileTo(&w.entities[ci], &w.entities[ti]) {
+			w.scripted.facts.running = spellRun{}
 			return true
 		}
 		w.applySpellHealing(ci, ti, rule, power)
@@ -446,11 +464,34 @@ func effectIsTimed(mode EffectMode) bool { return mode&effectTimedModes != 0 }
 // applyPointEffect puts a built effect on entity ti and pays the caster what
 // its attachment is worth.
 func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
-	// Poison notes its own loss (applyPoisonAttachment).
-	if kind == EffectHealth && mag < 0 && w.rules.Listens(rules.Damage) && !(areaRow(rule.arm()).poison && mode&EffectContinuous != 0) {
-		before := w.entities[ti]
-		defer func() { w.keepLoss(ci, ti, &before, lossEffect, rule.ID) }()
+	target, stood := w.entities[ti].ID, false
+	if w.scripted.facts.running.on {
+		_, stood = effectIndex(w.attached, target, rule.ID)
 	}
+	applied := false
+	// Poison notes its own loss (applyPoisonAttachment).
+	if kind == EffectHealth && !(areaRow(rule.arm()).poison && mode&EffectContinuous != 0) &&
+		(w.scripted.facts.running.on || mag < 0 && w.rules.Listens(rules.Damage)) {
+		before := w.entities[ti]
+		applied = w.layPointEffect(ci, ti, rule, kind, mag, duration, mode)
+		w.noteLoss(ci, ti, &before, lossEffect, rule.ID)
+	} else {
+		applied = w.layPointEffect(ci, ti, rule, kind, mag, duration, mode)
+	}
+	if r := &w.scripted.facts.running; r.on {
+		_, r.stands = effectIndex(w.attached, target, rule.ID)
+		r.laid = r.stands && !stood
+	}
+	if !applied || !effectIsTimed(mode) {
+		return applied
+	}
+	if spellArmOf(rule.arm()).attachAward && w.game.skillAward.attachAward {
+		w.awardSpellDamage(ci, ti, rule, int64(w.entities[ti].MaxHP)*3/100)
+	}
+	return true
+}
+
+func (w *World) layPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
 	if !effectIsTimed(mode) {
 		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
 			return false
@@ -462,13 +503,7 @@ func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, ma
 	if ci >= 0 && ci < len(w.entities) {
 		casterID = w.entities[ci].ID
 	}
-	if !w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode) {
-		return false
-	}
-	if spellArmOf(rule.arm()).attachAward && w.game.skillAward.attachAward {
-		w.awardSpellDamage(ci, ti, rule, int64(w.entities[ti].MaxHP)*3/100)
-	}
-	return true
+	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
 }
 
 // curseEarth is the Earth protection of entity ti that Stone Curse reads.
@@ -1529,6 +1564,7 @@ func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 		amount = cap
 	}
 	target.setCurrentHealth(int32(int64(target.HP) + amount))
+	w.scripted.facts.running.add(int64(before) - int64(target.HP))
 	w.restoreAfterHealthGain(vi, before)
 }
 

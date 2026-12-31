@@ -34,6 +34,7 @@ const (
 	RuleAttackFinished = rules.AttackFinished
 	RuleKill           = rules.Kill
 	RuleDamage         = rules.Damage
+	RuleSpellHit       = rules.SpellHit
 )
 
 // NewRules builds the Rules a RulesParams describes.
