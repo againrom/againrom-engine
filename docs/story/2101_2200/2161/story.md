@@ -2,8 +2,8 @@
 
 ## Result
 
-A script lists the players of a running map with `get_players`.
-It reads how one player treats another with `get_relation` and changes it with `set_relation`.
+A script lists the players of a running map.
+It reads how one player treats another and can change it.
 All three work in both games, alone and in network play.
 In the example truce a hostile side with few units left makes peace with the player who beat it.
 

@@ -2,9 +2,9 @@
 
 ## Result
 
-A script can make a creature or a person appear on a cell of a running mission with `spawn_unit`.
+A script can make a creature or a person appear on a cell of a running mission.
 It works in every event, in both games and in network play.
-`cell` answers whether the ground of a cell takes a unit and whether another unit holds the cell.
+A second call answers whether the ground of a cell takes a unit and whether another unit holds the cell.
 The example avenger sends another orc after the killer of one, a set number of times in a mission.
 
 ## Authority
@@ -31,10 +31,10 @@ The example avenger sends another orc after the killer of one, a set number of t
 14. A cell is taken by a unit that stands on it, steps into it or is about to step into it, in its own layer.
 15. The end of an order takes a unit. The one ordered there stops beside it.
 16. `cell` answers by the rule of 14 for the size and way of moving of the unit asked about.
-17. Off the map both answers are False. A window gets None for a cell its player does not see now, and counts no unit he is not shown.
+17. Off the map both answers are False. In a window a cell not seen now gives None, and units not shown do not count.
 18. A drawing function cannot make a unit. A button is refused and `-check` warns. In a town `cell` stops the function.
 19. A unit made in the middle of a step leaves the references of the running passes good.
-20. Two players and a loaded game stay equal. A save opens with the mod off, and the unit stands unless its creature is the mod's own.
+20. Two players and a loaded game stay equal. A save opens with the mod off, and a unit not of that mod stands.
 
 ## Code
 
