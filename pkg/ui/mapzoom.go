@@ -62,6 +62,7 @@ func smoothMapSize(c *camera.Camera, z float64) (w, h int) {
 // frame draws them through the kept pictures (drawKeptMap).
 func (v *Viewer) drawMap(dst *ebiten.Image) {
 	v.beginMapFrame()
+	defer func() { v.denseReads.armed = false }()
 	v.marksComposed = false
 	v.mapKeep.overDrawn = false
 	if !v.graphics.Smoothing || v.mapDensity() == 1 {

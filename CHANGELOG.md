@@ -100,6 +100,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A mod tavern talk without a mission can ask the player before a companion joins: the `take` reply brings him, another reply brings nobody.
 - [BASE] With a mod that lets a spell such as Fire Ball burn on the ground, the game now saves while the fire lies there, and a save made while the spell is in flight opens again. The fire goes on as without the load.
 - [ROM2] In an inn talk a guest now speaks with the face the inn shows for him: the orc of the Druids' inn no longer talks as a human swordsman, and the second mission talk of stage 50 (guest 2) no longer has an empty face box.
+- [BASE] With a mod of sharper pictures, a jump across the map or a zoom step no longer freezes the picture; some pictures sharpen a few frames later.
 
 ### For map makers and modders
 

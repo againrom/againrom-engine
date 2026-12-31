@@ -299,6 +299,7 @@ type Viewer struct {
 	denseSprites   map[denseSpriteKey]*mapTexture
 	densityHold    densityHold
 	pictureDensity int
+	denseReads     denseReads
 
 	placeholder *ebiten.Image
 

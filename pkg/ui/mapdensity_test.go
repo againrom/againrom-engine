@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -245,5 +246,94 @@ func TestPlainGroundBlendsAcrossCellBordersAboveDensityOne(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A map frame after the first reads new dense pictures for a bounded time, the
+// other density standing in after a zoom step. A picture costs 5 ms here.
+func TestMapFrameReadsNewDensePicturesForABoundedTime(t *testing.T) {
+	blit := blitSmoothMap
+	t.Cleanup(func() { blitSmoothMap = blit })
+	blitSmoothMap = func(_, _ *ebiten.Image, _ *ebiten.DrawImageOptions, _ frameFilter) {}
+	v := denseViewer(t, 3.5, func(int) uint8 { return 0 }, 4, 0, 4)
+	var now time.Time
+	v.denseReads.clock = func() time.Time { now = now.Add(5 * time.Millisecond); return now }
+	// A far corner of two more strips, eight pictures the first view lacks.
+	for _, slot := range []int{8, 12} {
+		s := &terrain.Strip{}
+		s.SubCells = append(append(s.SubCells, v.set.Slots[0].SubCells...), v.set.Slots[4].SubCells...)
+		v.set.Slots[slot], v.set.Dense[slot] = s, repeatedStrip{s, 4}
+	}
+	for y := range 8 {
+		for x := range 8 {
+			v.grid.Tiles[y*24+x] = slotWord(2+y%2) + uint16(x%4)
+		}
+	}
+	dst := ebiten.NewImage(v.cam.ViewW, v.cam.ViewH)
+	far := func(density int) (n int) {
+		for key := range v.denseCells {
+			if key.slot >= 8 && key.density == density {
+				n++
+			}
+		}
+		return n
+	}
+	v.drawMap(dst)
+	first := len(v.denseCells)
+	if first <= 3 || far(4) != 0 {
+		t.Fatalf("the first frame read %d pictures, %d of the far corner: want every one of its view", first, far(4))
+	}
+	v.cam.CenterOn(v.cellWorldCentre(image.Pt(3, 3)))
+	for _, want := range []int{3, 6, 8, 8} {
+		if v.drawMap(dst); far(4) != want || len(v.denseCells) != first+want {
+			t.Fatalf("after the jump: %d far and %d held, want %d and %d", far(4), len(v.denseCells), want, first+want)
+		}
+	}
+
+	v.cam.Zoom = 2
+	v.cam.CenterOn(v.cellWorldCentre(image.Pt(3, 3)))
+	held := len(v.denseCells)
+	v.drawMap(dst)
+	if got := len(v.denseCells) - held; got != 3 {
+		t.Fatalf("the frame after the zoom step read %d pictures, want 3", got)
+	}
+	stoodIn := 0
+	for key, tex := range v.denseCells {
+		twin := key
+		twin.density = 2
+		if key.slot >= 8 && key.density == 4 && v.denseCells[twin] == nil {
+			if tex.frame != v.textures.frame {
+				t.Fatalf("%+v was not drawn while its density 2 is unread", key)
+			}
+			stoodIn++
+		}
+	}
+	if stoodIn == 0 {
+		t.Fatal("no picture of density 4 stood in")
+	}
+	for range 40 {
+		v.drawMap(dst)
+	}
+	if far(2) != 8 {
+		t.Fatalf("%d far pictures of density 2, want all 8", far(2))
+	}
+
+	// A sprite reads by the same bound, only inside a map frame.
+	sheet := repeatedStrip{v.set.Slots[0], 4}
+	dense := &terrain.DenseFrame{Picture: sheet}
+	v.denseReads.armed, v.denseReads.spent = true, denseReadBound
+	if img, _ := v.denseSprite(dense, 4); img != nil {
+		t.Fatal("a sprite was read past the bound")
+	}
+	v.denseReads.armed = false
+	want, _ := v.denseSprite(dense, 4)
+	v.denseReads.armed = true
+	if img, density := v.denseSprite(dense, 2); want == nil || img != want || density != 4 {
+		t.Fatalf("past the bound a sprite is drawn at %d, want its texture of density 4", density)
+	}
+	v.denseReads.armed = false
+	v.drawMap(dst)
+	if v.denseReads.armed {
+		t.Fatal("the bound stays in force after the frame")
 	}
 }

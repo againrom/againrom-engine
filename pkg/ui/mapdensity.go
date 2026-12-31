@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 	"sync"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -16,6 +17,38 @@ const (
 	densityTwoFrom  = 1.5
 	densityFourFrom = 3
 )
+
+// denseReadBound is a map frame's time for new dense pictures (DIV-8011).
+const denseReadBound = 12 * time.Millisecond
+
+// denseReads is that time in the frame beginMapFrame opens.
+type denseReads struct {
+	clock  func() time.Time // time.Now when nil
+	spent  time.Duration
+	armed  bool // the bound is in force
+	opened bool // the viewer has had a map frame
+}
+
+func (r *denseReads) full() bool { return r.armed && r.spent >= denseReadBound }
+
+func (r *denseReads) now() time.Time {
+	if r.clock != nil {
+		return r.clock()
+	}
+	return time.Now()
+}
+
+func (r *denseReads) count(start time.Time) { r.spent += r.now().Sub(start) }
+
+// heldDense is a picture's held texture of either dense density, or nil.
+func heldDense[K comparable](m *mapTextures, cache map[K]*mapTexture, at func(density int) K) (*ebiten.Image, int) {
+	for _, d := range [2]int{2, 4} {
+		if tex := cache[at(d)]; tex != nil {
+			return m.use(tex), d
+		}
+	}
+	return nil, 1
+}
 
 // SetPictureDensity states the highest density of the pictures mods brought
 // for the map; a viewer that is not told draws the install's alone.
@@ -80,6 +113,9 @@ func (v *Viewer) composedDensity() int {
 // the window's scale changes.
 func (v *Viewer) beginMapFrame() {
 	v.textures.frame++
+	// The first frame and the editor's kept picture are drawn whole.
+	r := &v.denseReads
+	r.spent, r.armed, r.opened = 0, r.opened && !v.editorView, true
 	pressed := v.textures.trim()
 	if v.cam == nil || v.pictureDensity <= 1 {
 		return
@@ -210,6 +246,7 @@ type denseCellKey struct {
 
 // denseCell is the dense texture of the cell (col, row) under word for a
 // composition at density d and its own density; nil when no mod brought one.
+// Past the read bound it is a held one of either density, or nil.
 func (v *Viewer) denseCell(word uint16, col, row, d int) (*ebiten.Image, int) {
 	src, _, cell := v.cellTexture(word, col, row)
 	pic := v.set.DenseSlot(cell.slot)
@@ -220,6 +257,10 @@ func (v *Viewer) denseCell(word uint16, col, row, d int) (*ebiten.Image, int) {
 	if tex := v.denseCells[key]; tex != nil {
 		return v.textures.use(tex), key.density
 	}
+	if v.denseReads.full() {
+		return heldDense(&v.textures, v.denseCells, func(d int) denseCellKey { key.density = d; return key })
+	}
+	defer v.denseReads.count(v.denseReads.now())
 	pixels := v.denseCellPixels(key)
 	if pixels == nil {
 		return nil, 1
@@ -349,12 +390,17 @@ func (k denseSpriteKey) pixels() *image.RGBA {
 }
 
 // denseSprite is the texture of f for a composition at density d and its own
-// density, nil when the picture cannot be read.
+// density, nil when the picture cannot be read. Past the read bound it is a
+// held one of either density, or nil.
 func (v *Viewer) denseSprite(f *terrain.DenseFrame, d int) (*ebiten.Image, int) {
 	key := denseSpriteKey{frame: *f, density: min(d, f.Picture.Density())}
 	if tex := v.denseSprites[key]; tex != nil {
 		return v.textures.use(tex), key.density
 	}
+	if v.denseReads.full() {
+		return heldDense(&v.textures, v.denseSprites, func(d int) denseSpriteKey { key.density = d; return key })
+	}
+	defer v.denseReads.count(v.denseReads.now())
 	pixels := key.pixels()
 	if pixels == nil {
 		return nil, 1
