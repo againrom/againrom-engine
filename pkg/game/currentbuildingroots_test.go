@@ -21,7 +21,8 @@ func currentBuildingRootFixture(t *testing.T, completeCell bool) (*FrontEnd, Sna
 
 // currentBuildingRootCandidate is the LOAD candidate before its cell planes:
 // the Buildings, their cells and, with completeCell, the document cell record.
-func currentBuildingRootCandidate(t *testing.T, completeCell bool) (*FrontEnd, Snapshot, *sim.World, []sim.Structure, []sim.SavedStructure) {
+// Each edit sees the Buildings before their import.
+func currentBuildingRootCandidate(t *testing.T, completeCell bool, edits ...func([]sim.Structure, []sim.SavedStructure)) (*FrontEnd, Snapshot, *sim.World, []sim.Structure, []sim.SavedStructure) {
 	t.Helper()
 	f, snapshot, world := partialCurrentGraphAs(t, true, false)
 	var err error
@@ -42,6 +43,9 @@ func currentBuildingRootCandidate(t *testing.T, completeCell bool) (*FrontEnd, S
 		binary.LittleEndian.PutUint32(source[i].Position[8:], snapshot.SavedDocument.Document.World.TerrainIdentity)
 		source[i].Base52[14], source[i].Base52[15] = 1, 1
 		binary.LittleEndian.PutUint32(source[i].Base52[18:], 4)
+	}
+	for _, edit := range edits {
+		edit(live, source)
 	}
 	cells := []sim.SavedStructureCell{{Cell: 0x1312, BaselineCost: 44, BaselineStatic: 0xa8, ID: 17, HasStructure: true}}
 	if err := world.ImportOriginalStructures(live, source, cells, make([]byte, int(world.Bounds().Width*world.Bounds().Height))); err != nil {

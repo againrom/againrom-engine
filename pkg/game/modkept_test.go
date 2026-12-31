@@ -509,6 +509,71 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			return globalsSave(t, g, true), listed
 		})
 	})
+	t.Run("orders that wait at a building", func(t *testing.T) {
+		const leaves, stays = 1, 2
+		f, snapshot, w, live, _ := currentBuildingRootCandidate(t, true, func(live []sim.Structure, source []sim.SavedStructure) {
+			live[1].Kind, source[1].Kind, source[1].Token0E = stays, stays, stays
+		})
+		withLoadedCellPlanes(t, f, w)
+		off := f.ModSet()
+		on := off
+		on.Mods = append(slices.Clone(off.Mods), mod.SetEntry{ID: extra, Version: "1", Digest: "e"})
+		names := map[int]mapload.ModClassName{leaves: {Mod: extra, Key: "hut"}}
+		f.Table.Mods.Set, f.Table.Mods.BuildingNames = on, names
+		snapshot.modNames = f.namesOfMission(f.live.mission.state)
+		member := func(w *sim.World) sim.EntityID {
+			all := w.Entities()
+			i := slices.IndexFunc(all, func(e sim.Entity) bool { return e.X == 15 && e.Y == 15 })
+			if i < 0 {
+				t.Fatal("the unit with the orders is not on the map")
+			}
+			return all[i].ID
+		}
+		unit := member(w)
+		snapshot.Residue.PendingQueue = &SnapshotPendingQueue{Ignored: make([]bool, 3), Commands: []sim.Command{
+			sim.AttackStructure(unit, live[0].ID), sim.UseStructure(unit, live[0].ID), sim.AttackStructure(unit, live[1].ID),
+		}}
+		snapshot.World, _ = w.MarshalBinary()
+		raw, err := f.ExportCurrentSave(snapshot, "orders at buildings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := ui.ModMismatchRow{Kind: ui.ModMismatchBuilding, Fate: ui.ModFateKept, Mod: extra, What: "hut"}
+		back := row
+		back.Fate = ui.ModFateReturned
+		keptPasses(t, raw, []ui.ModMismatchRow{row}, []ui.ModMismatchRow{back}, func(raw []byte, enabled bool) ([]byte, error) {
+			g, table := cellStateFront(t), *f.Table
+			table.Mods.Set, table.Mods.BuildingNames = off, nil
+			if enabled {
+				table.Mods.Set, table.Mods.BuildingNames = on, names
+			}
+			g.Campaign, g.Table = f.Campaign, &table
+			open, town, listed := g.RestoreOriginal(raw)
+			if town || open == nil {
+				t.Fatalf("mission LOAD: town %v, %v", town, listed)
+			}
+			if err := g.App("orders at buildings").OpenMission(open); err != nil {
+				t.Fatal(err)
+			}
+			stand := map[uint16]sim.StructureID{}
+			for _, s := range g.live.world.Structures() {
+				stand[uint16(s.Kind)] = s.ID
+			}
+			if _, returned := stand[leaves]; returned != enabled || len(stand) != len(g.live.world.Structures()) {
+				t.Fatalf("with the mod on %v the buildings are %v", enabled, stand)
+			}
+			// An order at the building that left names nothing, and still does
+			// once it is back. The World ends such an attack without a target,
+			// as it does one at a unit that left; the visit is ignored.
+			const nothing = ^sim.StructureID(0)
+			unit := member(g.live.world)
+			want := []sim.Command{sim.AttackStructure(unit, nothing), sim.UseStructure(unit, nothing), sim.AttackStructure(unit, stand[stays])}
+			if got := g.live.pending; !slices.Equal(got, want) || !slices.Equal(g.live.pendingIgnored, []bool{false, true, false}) {
+				t.Fatalf("with the mod on %v the orders are %+v, ignored %v, want %+v", enabled, got, g.live.pendingIgnored, want)
+			}
+			return globalsSave(t, g, true), listed
+		})
+	})
 	t.Run("a mission begun anew", func(t *testing.T) {
 		unit := sim.EntityID(0)
 		at := keptHolder{Mission: 10, Unit: &unit}
