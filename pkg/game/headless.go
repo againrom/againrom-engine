@@ -325,7 +325,9 @@ type HeadlessState struct {
 
 	// Document is the campaign documents panel, present only while it is
 	// showing, on Chargen's own reasoning.
-	Document   *ui.HeadlessDocuments  `json:"document,omitempty"`
+	Document *ui.HeadlessDocuments `json:"document,omitempty"`
+	// Page is the words of the shown page of a mod.
+	Page       *ui.HeadlessPage       `json:"page,omitempty"`
 	SaveDialog *ui.HeadlessSaveDialog `json:"save_dialog,omitempty"`
 }
 
@@ -872,6 +874,13 @@ func (f *FrontEnd) headlessSnapshot(screen ui.Screen, town *townScreen) Headless
 			return storedWeaponCast(code, mapload.MemberWeapon(member, f.Table), f.Table)
 		}
 		m.Worn = headlessWorn(m.Equipment, f.Table, resolveDamage)
+		worn := mapload.MemberItemEquipment(member, f.Table)
+		if hasLiveID && f.live != nil {
+			if equipped, ok := f.live.world.EquippedItems(id); ok {
+				worn = equipped
+			}
+		}
+		m.nameThings(worn, f.Table, resolveDamage, f.Words)
 		state.Members = append(state.Members, m)
 	}
 	if f.Town != nil {
@@ -903,6 +912,27 @@ func (f *FrontEnd) headlessSnapshot(screen ui.Screen, town *townScreen) Headless
 		}
 	}
 	return state
+}
+
+// nameThings gives a worn thing of a mod the name and lines the player sees;
+// its code alone names its base.
+func (m *HeadlessMemberSnapshot) nameThings(items [sim.EquipSlots]sim.ItemInstance, table *mapload.Table,
+	resolve weaponCastResolver, words ui.Words) {
+	for n, item := range sim.Worn(&items) {
+		face := mapload.ItemFace(table, item)
+		if item.Empty() || face == mapload.CodeOf(item) {
+			continue
+		}
+		for i := range m.Worn {
+			if w := &m.Worn[i]; w.Slot == n+1 && w.Code == item.Code {
+				w.Name = itemName(face, table)
+				w.Info = itemInstanceInfoLinesWithWeaponDamage(item, table, resolve, words)
+			}
+		}
+		if n == 0 && m.Weapon != nil && m.Weapon.Code == item.Code {
+			m.Weapon.Name = itemName(face, table)
+		}
+	}
 }
 
 func headlessWorn(slots [sim.EquipSlots]uint16, table *mapload.Table,
@@ -953,6 +983,7 @@ func headlessAppSnapshot(front *FrontEnd, app *ui.App) HeadlessState {
 	}
 	state.Screen = app.Screen().String()
 	state.Message = app.HeadlessModMessage()
+	state.Page = app.HeadlessModPage()
 	// The generation screen's own state, present only while it is showing. It
 	// is attached here rather than inside HeadlessSnapshot because it is a
 	// property of the controller and not of the front end: the front end holds

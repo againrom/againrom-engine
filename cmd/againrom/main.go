@@ -247,7 +247,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == launchset.MapToolFlag {
 		os.Exit(maptool.Main(os.Args[2:]))
 	}
-	desktop.tell = pathdialog.Tell
+	desktop.tell, desktop.console = pathdialog.Tell, pathdialog.LaunchConsole
 	report := openCrashReport(os.Args[1:], os.Stderr)
 	code := run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	report.Close()
@@ -296,7 +296,16 @@ var desktop = struct {
 	setIcon func([]image.Image)
 	run     func(*ui.App) error
 	tell    func(title, text string) error
+	console func() pathdialog.Console
 }{setIcon: ui.SetWindowIcon, run: (*ui.App).Run}
+
+// consoleOf is who reads what the program prints.
+func consoleOf() pathdialog.Console {
+	if desktop.console == nil {
+		return pathdialog.NoConsole
+	}
+	return desktop.console()
+}
 
 // gameWindowIcon hands the game's own icon to the window, on every root.
 func gameWindowIcon() { desktop.setIcon(appicon.Images(appicon.Game)) }
@@ -537,7 +546,7 @@ func parse(args []string) (options, error) {
 	})
 	if err := fs.Parse(args); err != nil {
 		if !o.editor {
-			return o, err
+			return o, flagRefusal(fs, err)
 		}
 		if fs.NFlag() != 0 {
 			return o, errors.New("--editor must come first: the map editor's arguments follow it")
@@ -550,6 +559,9 @@ func parse(args []string) (options, error) {
 	if len(args) == 1 && fs.NArg() == 1 && game.IsMapPath(args[0]) {
 		o.editor, o.editorArgs = true, fs.Args()
 		return o, nil
+	}
+	if fs.Arg(0) == "/?" {
+		return o, flagRefusal(fs, flag.ErrHelp)
 	}
 	if fs.NArg() != 0 {
 		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
@@ -795,10 +807,27 @@ func refuseUsage(stderr io.Writer, reason string) int {
 
 func runWithProfilePaths(args []string, getenv func(string) string, stdout, stderr io.Writer, executable, userConfigDir string) int {
 	o, err := parse(args)
+	var help helpRequest
+	if errors.As(err, &help) {
+		fmt.Fprint(stdout, help.text)
+		if consoleOf() == pathdialog.OwnConsole {
+			fmt.Fprint(stdout, "\nPress Enter to close. Нажмите Enter, чтобы закрыть окно.")
+			_, _ = fmt.Scanln()
+		}
+		return 0
+	}
 	if err != nil {
-		if !errors.Is(err, flag.ErrHelp) && !launchset.RequestsFlag(args, launchset.Check.Flag, launchset.Version.Flag,
+		var unknown unknownFlag
+		isUnknown := errors.As(err, &unknown)
+		// An unknown flag opens no window for a caller who reads the refusal.
+		if !(isUnknown && consoleOf() == pathdialog.CallerConsole) && !launchset.RequestsFlag(args, launchset.Check.Flag, launchset.Version.Flag,
 			"headless", "media-check", "owner-fidelity-check", "dump-base", "pack-mod", "pack-out", "pack-replace") {
 			tellPlayer(o, getenv, err.Error())
+		}
+		if isUnknown {
+			// The last line is the one the starter shows.
+			fmt.Fprintf(stderr, "againrom: %s\nagainrom: %s\n", unknown.russian(), unknown.english())
+			return 2
 		}
 		return refuseUsage(stderr, err.Error())
 	}

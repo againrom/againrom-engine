@@ -10,6 +10,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/menu"
 )
 
@@ -1201,8 +1202,48 @@ func (a *App) headlessPageControl(target string, room bool) error {
 				return nil
 			}
 		}
+		if !room {
+			return a.headlessPageListRow(p, target)
+		}
 	}
 	return fmt.Errorf("headless activate %q: no enabled page control", target)
+}
+
+// headlessPageListRow chooses the row of a list of page p that target names,
+// by the row's text without regard to case or as the list's ID, a colon and
+// the row's number from 1. Choosing sends no press; the list takes the focus,
+// so the key enter sends one.
+func (a *App) headlessPageListRow(p settingsPage, target string) error {
+	var found []settingsControl
+	var at, row []int
+	for i, c := range p.layout(a).controls {
+		if c.row == nil || c.row.Kind != "list" || c.list == nil || c.disabled || c.area(c.rect).Empty() {
+			continue
+		}
+		for n, label := range c.row.Labels {
+			if namefold.HostEqual(target, strings.TrimSpace(label)) || namefold.HostEqual(target, c.row.ID+":"+strconv.Itoa(n+1)) {
+				found, at, row = append(found, c), append(at, i), append(row, n)
+			}
+		}
+	}
+	switch len(found) {
+	case 0:
+		return fmt.Errorf("headless activate %q: no enabled page control", target)
+	case 1:
+	default:
+		names := make([]string, len(found))
+		for i, c := range found {
+			names[i] = c.row.ID + ":" + strconv.Itoa(row[i]+1)
+		}
+		return fmt.Errorf("headless activate %q: %d rows have this name; use one of %s", target, len(found), strings.Join(names, ", "))
+	}
+	c := found[0]
+	c.list.Select(row[0])
+	c.picked()
+	p.focus.Select(at[0])
+	a.flow.modUI.dynamic.focused = c.key
+	a.finishModStep()
+	return nil
 }
 
 func (a *App) HeadlessModMessage() string {

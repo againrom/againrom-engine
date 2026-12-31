@@ -673,6 +673,20 @@ ui.entry("panel", "Hunt", show)
 		t.Fatal(err)
 	}
 	f.openModScreen(0, ScreenMap, 0)
+	words := a.HeadlessModPage()
+	if words == nil || words.Title != "Pick" || len(words.Lines) != 2 ||
+		!slices.Equal(words.Lines[0].Rows, []HeadlessPageRow{{Text: "Alex 3", Chosen: true}, {Text: "Sam 5"}, {Text: "Max 7"}}) ||
+		words.Lines[1].ID != "take" || words.Lines[1].Text != "Take" || words.Lines[1].On == nil || !*words.Lines[1].On {
+		t.Fatalf("the words of the page are %+v", words)
+	}
+	for i, name := range []string{"who:2", "max 7"} {
+		if err := a.HeadlessActivate(name); err != nil {
+			t.Fatal(err)
+		}
+		if rows := a.HeadlessModPage().Lines[0].Rows; !rows[i+1].Chosen {
+			t.Fatalf("activate %q left the rows %+v", name, rows)
+		}
+	}
 	list := f.modPage().layout(a).controls[1]
 	drag := func(row int, in appInput) {
 		for y := list.rect.Min.Y; y < list.rect.Max.Y; y++ {

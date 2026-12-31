@@ -22,6 +22,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/game"
+	"againrom/pkg/pathdialog"
 	"againrom/pkg/render/menu"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
@@ -624,8 +625,8 @@ func TestCheck(t *testing.T) {
 		if code := run([]string{"-nosuchflag"}, noEnv, &out, &errOut); code == 0 {
 			t.Errorf("exit = 0 on an undefined flag")
 		}
-		if !strings.Contains(errOut.String(), usage) {
-			t.Errorf("stderr = %q, want the usage line", errOut.String())
+		if !strings.Contains(errOut.String(), "againrom -help lists the flags") {
+			t.Errorf("stderr = %q, want where the list of flags is", errOut.String())
 		}
 		// The starter shows the last line: it names the refused flag.
 		lines := strings.Split(strings.TrimSpace(errOut.String()), "\n")
@@ -1344,8 +1345,29 @@ func TestGameFlagSurface(t *testing.T) {
 			}
 			var out, errOut bytes.Buffer
 			run(args, func(string) string { return "" }, &out, &errOut)
-			if strings.Contains(errOut.String(), "not defined") {
+			if strings.Contains(errOut.String(), "unknown flag") {
 				t.Errorf("-%s is no longer a defined flag: %s", f.name, errOut.String())
+			}
+		}
+	})
+
+	t.Run("an unknown flag is named and help lists the flags", func(t *testing.T) {
+		saved := desktop
+		defer func() { desktop = saved }()
+		told := 0
+		desktop.tell = func(string, string) error { told++; return nil }
+		desktop.console = func() pathdialog.Console { return pathdialog.CallerConsole }
+		none := func(string) string { return "" }
+		var out, errOut bytes.Buffer
+		if code := run([]string{"--mod", "x"}, none, &out, &errOut); code != 2 || told != 0 ||
+			!strings.Contains(errOut.String(), "unknown flag -mod. The nearest known flag is -mods. againrom -help lists the flags.") {
+			t.Errorf("-mod: exit %d, %d windows, %q", code, told, errOut.String())
+		}
+		for _, arg := range []string{"-help", "--help", "-h", "/?"} {
+			out.Reset()
+			if code := run([]string{arg}, none, &out, &errOut); code != 0 || told != 0 ||
+				!strings.Contains(out.String(), "-mods-accept-unmarked") || !strings.Contains(out.String(), "-window  ") {
+				t.Errorf("%s: exit %d, %d windows, %q", arg, code, told, out.String())
 			}
 		}
 	})
@@ -1355,7 +1377,7 @@ func TestGameFlagSurface(t *testing.T) {
 		for _, name := range []string{"ruins", "unshaded", "flat", "blocked", "objectanim", "structures", "statics"} {
 			var out, errOut bytes.Buffer
 			run([]string{"-" + name}, func(string) string { return "" }, &out, &errOut)
-			if !strings.Contains(errOut.String(), "not defined") {
+			if !strings.Contains(errOut.String(), "unknown flag") {
 				t.Errorf("-%s parsed; it is a developer diagnostic and the game front-end must not offer one", name)
 			}
 		}

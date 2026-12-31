@@ -144,6 +144,15 @@ func TestANamedThingIsOneThingWhereverItIsNamed(t *testing.T) {
 	if _, _, ok := mageCardDamage(mapload.SpellGameOf(f.Table), blade, mapload.TableRules(f.Table), mapload.SpellRules(f.Table)); ok {
 		t.Fatal("a mage's card shows the spell of a weapon he strikes with")
 	}
+	carried := f.Carried
+	holder := mapload.PartyMember{ID: "holder", Name: "Holder"}
+	holder.Worn[0], holder.WornItems[0] = blade.Code, blade
+	f.Carried = []mapload.PartyMember{holder}
+	if m := f.HeadlessSnapshot(ui.ScreenMenu).Members[0]; len(m.Worn) != 1 || m.Worn[0].Name != shown ||
+		!slices.Equal(m.Worn[0].Info, itemInstanceInfoLines(blade, f.Table, f.Words)) || m.Weapon != nil && m.Weapon.Name != shown {
+		t.Fatalf("a capture names the worn thing %+v, weapon %+v", m.Worn, m.Weapon)
+	}
+	f.Carried = carried
 	plain := mapload.ItemInstanceFromCode(uint16(things[2].Code), f.Table)
 	if tables, ok := secondShopTables(f.Table); second && ok {
 		it, _ := secondshop.FromInstance(plain)

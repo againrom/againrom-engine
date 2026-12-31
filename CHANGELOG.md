@@ -112,6 +112,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A mission marker that a mod moves on the world map no longer carries a rectangle of the map with it.
 - [ROM1] After you load a save of the original game and create a unit with the `#summon` command on your own unit, your next save opens again and holds the new unit in full. Such a save could refuse to open. The same holds for a flying unit a mod creates above your unit.
 - [BASE] The game no longer stops for a moment when it saves by itself or on F2 in a large mission. The file is written while you play on, and the word that the game is saved comes when the file is there.
+- [BASE] `againrom -help` lists the command-line flags. An unknown flag is named with the nearest known one, and from a console no window opens.
 
 ### For map makers and modders
 
@@ -219,6 +220,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod script can now act on every loss of health by a blow, a spell or poison with `on_damage`, and learns who did it, how much, by what and whether it felled the target. The example vampire heals a hero by a share of the harm he does.
 - [ROM1] The check of a mod now measures a mission title in the font of the world map card. It warned about some titles that fit and missed some Russian titles that are cut.
 - [BASE] The map editor imports a picture for a small button of a mod. It refuses a picture that is not 32x32 and says the size.
+- [BASE] A headless `capture` now prints the words of a mod's page: its texts, values, list rows and buttons. It printed only that a mod's screen was open.
+- [BASE] A headless run can choose a row of a mod's list, by its text or by the list's name and the row's number. Only the key `down` moved the choice.
+- [BASE] A headless `capture` now gives a worn finished thing of a mod the name and lines the player sees. It showed the name and lines of its base item.
 
 ## 0.183.0
 

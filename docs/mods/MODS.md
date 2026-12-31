@@ -11,6 +11,11 @@ game with no window and writes the frame of a town (section Headless runs).
 A mod's `files` folder replaces install pictures, sounds and texts (section
 Install files). A mod folder packs into one file, `mod-<id>.res`, that the
 game reads as the folder (section Packed mods).
+`againrom -help` (also `--help`, `-h`, `/?`) lists every flag with a line each.
+A flag the game does not have ends the program before the game window opens,
+with exit code 2: it names the flag and the nearest known one. Run from a
+console, or with the error output sent to a file or a pipe, it opens no window
+at all; started from a shortcut, it shows a message window.
 
 ## Fixed tree
 
@@ -8410,6 +8415,14 @@ On a square use `activate` with `mod:mod_id/fill_name` to open a matching
 entry. On a mod page use the button ID as `target`. Capture or assert
 `message` for the resulting text.
 
+A row of a `ui.list` is chosen by `activate` with the text of the row as the
+page shows it, without regard to case, or with the list's ID, a colon and the
+row's number counted from 1: `{"command":"activate","target":"offer:2"}`. A
+name that two rows have is refused with both numbers. Choosing a row is a
+click on it: it sends no press. The list then holds the focus, so
+`{"command":"key","key":"enter"}` presses the row for a list with `on_press`.
+The rows are in `page` of a capture.
+
 For the room's own controls use `{"command":"activate","action":"room","target":"next"}`.
 The targets are `next`, `previous`, `character`, `book` and `pack`.
 Omit `action` to press a mod button even if its ID is `next`.
@@ -8497,7 +8510,9 @@ Each step prints one line: `step`, `command`, and `state`, the game's state
 after the step: `screen` (`menu`, `town`, `map`, `chargen`, `gamemenu`,
 `load` and the others above), `town_place` on the square or world map (`square`,
 `world_map`), `purse`, `members` (each with `id`, `name`, `xp`, skills,
-equipment, load and capacity) and the open dialog or panel, if any.
+equipment, load and capacity) and the open dialog or panel, if any. A worn
+finished thing of a mod has its own `name` and `info` lines there, those the
+player sees, not those of its base.
 
 In both games an open shop adds `shop` to the state. It shows the selected
 member, gold, equipment, pack and the items on the counter. Use `assert_shop`
@@ -8505,6 +8520,26 @@ to check them. A `code` in `at.shop` picks the first visible match on the select
 shelf, in the shown pack or on the counter. Use the full item code from the
 shop capture in both `at.shop` and `assert_shop`. An added material and its
 base material have different codes.
+
+While a mod's page is shown (`screen` is `mod`: a room of a town, a window, a
+page of the hero window or of the book, a mod's screen or the list of them), the
+state holds `page`: the mod, the `title` and `lines` in the order of the page,
+those scrolled out of sight included. The words are in UTF-8. The mod settings
+page is not listed.
+
+| `kind` of a line | what it holds |
+|---|---|
+| `text`, `heading` | `text` |
+| `value`, `progress` | `text`, the label, and `value` (`3/5` for a progress bar) |
+| `button` | `id`, `text`, `value` (the second caption of a room's command), `on`, and `off`, why it cannot be pressed |
+| `list` | `id` and `rows`, each with `text`, `value` and `chosen` |
+| `tabs`, `select`, `radio` | `id`, `text` and `rows` with the `chosen` one. Only the lines of the chosen tab follow |
+| `check` | `id`, `text`, `on` |
+| `slider`, `number`, `field` | `id`, `text`, `value` |
+| `item`, `spell` | `rows` with the names |
+
+The exit button a room draws by itself is listed without an `id`; press it with
+the key `escape`.
 
 A `capture` step also prints `name`. From version 10 it prints `town` while the
 party is in town, including in the shop and on the game menu over the town.
