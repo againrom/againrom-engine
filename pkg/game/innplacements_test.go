@@ -22,15 +22,19 @@ func TestInnRolesStayOnTheirUnitsAfterALoad(t *testing.T) {
 	}{
 		{"nobody left the list", []uint16{0, 11, 11, 13}, []sim.EntityID{0, 1, 2, 3}, []int{0, 1, 2}, []int{5, 6, 7, 8}},
 		{"numbered anew", []uint16{0, 11, 11, 13}, []sim.EntityID{4, 2, 3, 0}, nil, []int{8}},
+		{"a unit is gone", []uint16{0, 11, 13, 14}, []sim.EntityID{0, 1, 2}, []int{0, 1, 2}, []int{5, 6, 7, 8}},
+		{"no numbered unit left", []uint16{0, 11, 12, 13}, []sim.EntityID{0}, []int{0, 1, 2}, []int{5, 6, 7, 8}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var units []alm.Unit
 			var entities []sim.Entity
 			for i, n := range c.numbers {
 				units = append(units, alm.Unit{UnitID: n})
-				entities = append(entities, sim.Entity{ID: c.ids[i], MapUnitID: n})
+				if i < len(c.ids) {
+					entities = append(entities, sim.Entity{ID: c.ids[i], MapUnitID: n})
+				}
 			}
-			got := moveInnPlacements(sim.InnMap{Escorts: []sim.EntityID{0, 1, 2}, Levels: []uint8{5, 6, 7, 8}}, units, entities)
+			got := moveInnPlacements(sim.InnMap{Escorts: []sim.EntityID{0, 1, 2}, Levels: []uint8{5, 6, 7, 8}}, units, entities, true)
 			var escorts, levels []int
 			for _, id := range got.Escorts {
 				escorts = append(escorts, int(id))

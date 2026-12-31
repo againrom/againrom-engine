@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] After a LOAD the inn on a map and an Outpost again know the role and level of a unit that has died. A load forgot them.
 - [ROM2] When you create a character outside the campaign and go back from the character sheet, the name field is now empty, as in the original. The clan line stays.
 - [BASE] A mage you order to attack your own or an allied unit now uses his marked attack spell on it, as he would against an enemy. He never picks your own units by himself.
 - [BASE] In single player a shop on the map no longer shows the enter pointer, and a click on it is a click on an ordinary building. Network games are unchanged.
