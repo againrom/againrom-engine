@@ -665,7 +665,11 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if r.loaded != nil {
 		r.loaded(mw)
 	}
-	mw.observeVisits(mapload.InnPlacements(ms.Map, ports.install.missionTable()).Bind(mw.world))
+	inns := mapload.InnPlacements(ms.Map, ports.install.missionTable())
+	if !r.fresh() {
+		inns = loadedInnPlacements(ms, ports.install.missionTable(), mw.world.Entities())
+	}
+	mw.observeVisits(inns.Bind(mw.world))
 	// The first game's mission start runs one session step itself after the map
 	// load, so the mission is entered at sub-tick 1 and the first frame follows
 	// it (SESS-086).

@@ -183,17 +183,7 @@ func placedEntities(m *alm.Map, entities []sim.Entity, roster map[sim.EntityID]m
 		}
 		return out
 	}
-	byMapID := make(map[uint16]int, len(m.Units))
-	for i, u := range m.Units {
-		if u.UnitID == 0 {
-			continue
-		}
-		if _, found := byMapID[u.UnitID]; found {
-			byMapID[u.UnitID] = -1
-		} else {
-			byMapID[u.UnitID] = i
-		}
-	}
+	byMapID := placementByNumber(m.Units)
 	paired := make(map[sim.EntityID]bool, len(entities))
 	types := make(map[sim.EntityID]int32, len(entities))
 	for _, e := range entities {
@@ -217,6 +207,23 @@ func placedEntities(m *alm.Map, entities []sim.Entity, roster map[sim.EntityID]m
 		}
 	}
 	slices.SortFunc(out, func(a, b placedEntity) int { return cmp.Compare(a.id, b.id) })
+	return out
+}
+
+// placementByNumber is the place in units of each unit number, -1 for a number
+// several placements hold. Number 0 names none.
+func placementByNumber(units []alm.Unit) map[uint16]int {
+	out := make(map[uint16]int, len(units))
+	for i, u := range units {
+		if u.UnitID == 0 {
+			continue
+		}
+		if _, found := out[u.UnitID]; found {
+			out[u.UnitID] = -1
+		} else {
+			out[u.UnitID] = i
+		}
+	}
 	return out
 }
 
