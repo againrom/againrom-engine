@@ -105,6 +105,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After a loaded game the save is no longer refused while units fight a creature that came onto the map since the load, by a spell, a script or a mod that is on again. Shots at it in flight and the things it picked up no longer stop the save either.
 - [ROM2] In an inn talk a guest now speaks with the face the inn shows for him: the orc of the Druids' inn no longer talks as a human swordsman, and the second mission talk of stage 50 (guest 2) no longer has an empty face box.
 - [BASE] With a mod of sharper pictures, a jump across the map or a zoom step no longer freezes the picture; some pictures sharpen a few frames later.
+- [ROM1] A mission marker that a mod moves on the world map no longer carries a rectangle of the map with it.
 
 ### For map makers and modders
 

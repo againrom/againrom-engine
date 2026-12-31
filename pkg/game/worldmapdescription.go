@@ -64,9 +64,12 @@ type WorldMapDescription struct {
 	Cards *WorldMapCards `json:"cards"`
 	// RecordArt names the bound entry a registry record's own picture is
 	// read through; empty for none.
-	RecordArt string               `json:"record-art"`
-	Markers   []WorldMapMarkerRule `json:"markers"`
-	Text      *WorldMapTextSpec    `json:"text"`
+	RecordArt string `json:"record-art"`
+	// RecordArtHoldsGround says that a record picture of the whole map's size
+	// is painted on the map's ground, which a moved marker leaves behind.
+	RecordArtHoldsGround bool                 `json:"record-art-holds-ground"`
+	Markers              []WorldMapMarkerRule `json:"markers"`
+	Text                 *WorldMapTextSpec    `json:"text"`
 	// Cycle names the sheets whose frame counts wrap the marker and party
 	// counters; an empty name wraps a counter by the drawn sheet's own count.
 	Cycle WorldMapCycle `json:"cycle"`

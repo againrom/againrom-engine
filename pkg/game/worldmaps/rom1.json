@@ -32,6 +32,7 @@
   "task": {"art": "available", "at": [-4, -32], "cite": ["TOWN-528"]},
   "cards": {"scroll": "scroll", "pressed": "pressed", "cite": ["TOWN-036", "TOWN-118"]},
   "record-art": "marker",
+  "record-art-holds-ground": true,
   "sounds": {"route": ["point1.wav", "point2.wav"], "route-short": 1, "cards": ["scrollup.wav", "scrolldn.wav"], "cite": ["TOWN-815"]},
   "cursor": "select",
   "cite": ["TOWN-118", "TOWN-119", "TOWN-120", "TOWN-121"]

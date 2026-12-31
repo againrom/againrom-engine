@@ -159,7 +159,10 @@ type worldMapAssets struct {
 	pressed               [3]*image.RGBA
 	markers               map[string]*image.RGBA
 	markerTried           map[string]bool
-	texts                 map[int]worldMapText
+	// cutMarkers are the marker sheets without the map's ground, made at the
+	// first draw of a moved one.
+	cutMarkers map[string]*image.RGBA
+	texts      map[int]worldMapText
 	// recordText is the decoded text source of a description's text block.
 	recordText      string
 	recordTextTried bool
@@ -300,7 +303,7 @@ func readWorldMapCatalog(src entrySource) *worldMapCatalog {
 // optional: one that does not read is absent and drawn as nothing.
 func loadWorldMapAssets(archives *Archives, catalog *worldMapCatalog) *worldMapAssets {
 	a := &worldMapAssets{
-		markers: make(map[string]*image.RGBA), markerTried: make(map[string]bool),
+		markers: make(map[string]*image.RGBA), markerTried: make(map[string]bool), cutMarkers: make(map[string]*image.RGBA),
 		texts: make(map[int]worldMapText), reads: make(map[string]int),
 	}
 	if archives == nil || archives.Containers == nil {
@@ -414,7 +417,8 @@ func (m campaignProgressMarker) placed() (string, image.Point) {
 // a mod's can be, is centred on the mission's point (DIV-107). Every other
 // marker stands at the map's origin plus its two dwords. The install's art is
 // a sheet of the whole map drawn round the registry's point, so the marker of
-// a mission a mod moved shifts by as much as the mission.
+// a mission a mod moved shifts by as much as the mission, without the ground
+// under it where the map's description says that the sheet holds it.
 func (t *townScreen) worldMarkerPicture(a *worldMapAssets, frame image.Image, mission int, path string, saved image.Point) (image.Image, image.Point) {
 	pic := a.marker(path)
 	if pic == nil {
@@ -426,7 +430,14 @@ func (t *townScreen) worldMarkerPicture(a *worldMapAssets, frame image.Image, mi
 			return pic, at.Anchor.Sub(image.Pt(b.Dx()/2, b.Dy()/2))
 		}
 	}
-	return pic, saved.Add(points.movedBy(mission))
+	by := points.movedBy(mission)
+	if by != (image.Point{}) && frame != nil && a.desc != nil && a.desc.RecordArtHoldsGround {
+		if a.cutMarkers[path] == nil {
+			a.cutMarkers[path] = markerAlone(pic, frame)
+		}
+		pic = a.cutMarkers[path]
+	}
+	return pic, saved.Add(by)
 }
 
 // missionPoints is the builder of the session's mission points on map a.
