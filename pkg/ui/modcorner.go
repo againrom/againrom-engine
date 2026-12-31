@@ -19,7 +19,9 @@ func (v *Viewer) onModCorner(x, y int) bool {
 		return false
 	}
 	line, _ := o.cornerLine()
-	return line != nil && image.Pt(v.windowToFrame(x, y)).In(modCornerRect(v, 0))
+	w := windowSpec{Controls: []controlSpec{{ID: 1, Rect: modCornerRect(v, 0)}}}
+	_, on := w.at(image.Pt(v.windowToFrame(x, y)), true)
+	return line != nil && on
 }
 
 // modCornerRect is where a mod's small button stands on the character pane:
