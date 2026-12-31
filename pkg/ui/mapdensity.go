@@ -17,6 +17,10 @@ const (
 	densityFourFrom = 3
 )
 
+// SetPictureDensity states the highest density of the pictures mods brought
+// for the map; a viewer that is not told draws the install's alone.
+func (v *Viewer) SetPictureDensity(d int) { v.pictureDensity = d }
+
 // densityHold is the density the texture ledger's pressure left the map at,
 // 0 for none, at one place: the zoom and the window's scale. Pressure before
 // the frame until is that of textures another density left behind.
@@ -37,7 +41,7 @@ func (v *Viewer) windowScale() float64 {
 
 // mapDensity is how many pixels a side the map's composition has for one
 // world pixel: 1, or 2 or 4 where the window shows a world pixel that large
-// and a mod brought ground or building pictures for it (DIV-8011).
+// and a mod brought pictures for it (DIV-8011).
 func (v *Viewer) mapDensity() int {
 	d := v.pictureDensity
 	if d <= 1 || v.editorView {
@@ -134,17 +138,24 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	return mix(top, bottom, f.y) * colour
 }`
 
-// denseSpriteShader draws a building's frame stored without light as
+// denseSpriteShader draws a sprite's frame stored without light as
 // terrain.SpriteRGBA lights it: custom holds the tint and the gain in eighths,
-// the same at every corner, so buildings of any row stay in one batch.
+// the same at every corner, so sprites of any row stay in one batch. A gain
+// below 0 is a petrified body's, whose grey is the sum of the channels times
+// the gain cut once by 24; the half keeps a whole quotient whole however the
+// card divides.
 const denseSpriteShader = `//kage:unit pixels
 package main
 
 func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	c := imageSrc0At(src)
 	light := floor(custom + 0.5)
-	lit := min(floor((floor(c.rgb*255.0+0.5)+light.xyz)*light.w/8.0), vec3(255.0)) / 255.0
-	return vec4(lit, 1.0) * c.a * colour
+	rgb := floor(c.rgb*255.0 + 0.5)
+	lit := floor((rgb + light.xyz) * light.w / 8.0)
+	if light.w < 0.0 {
+		lit = vec3(floor((0.5 - (rgb.r+rgb.g+rgb.b)*light.w) / 24.0))
+	}
+	return vec4(min(lit, vec3(255.0))/255.0, 1.0) * c.a * colour
 }`
 
 type densePrograms struct{ ground, picture, sprite *ebiten.Shader }
@@ -201,7 +212,7 @@ func (v *Viewer) denseCell(word uint16, col, row, d int) (*ebiten.Image, int) {
 // a block of density by density, inside the border of a ground texture; nil
 // when the picture cannot be read.
 func (v *Viewer) denseCellPixels(key denseCellKey) *image.RGBA {
-	pic := v.set.DenseSlot(key.slot).Frame(key.sub, key.density)
+	pic := v.set.DenseSlot(key.slot).Frame(key.sub, key.density, nil)
 	if pic == nil {
 		return nil
 	}
@@ -261,8 +272,8 @@ func (g *denseGround) draw(v *Viewer, tx, ty int, verts [4]ebiten.Vertex) bool {
 	return true
 }
 
-// denseSpriteKey names a frame of a dense picture at one density, without
-// light. Copies of one frame share it.
+// denseSpriteKey names a frame of a dense picture at one density, in the
+// colours of its table and without light. Copies of one frame share it.
 type denseSpriteKey struct {
 	frame   terrain.DenseFrame
 	density int
@@ -270,7 +281,7 @@ type denseSpriteKey struct {
 
 // pixels are the frame's, nil when the picture cannot be read.
 func (k denseSpriteKey) pixels() *image.RGBA {
-	return k.frame.Picture.Frame(k.frame.Index, k.density)
+	return k.frame.Picture.Frame(k.frame.Index, k.density, k.frame.Table)
 }
 
 // denseSprite is the texture of f for a composition at density d and its own
@@ -296,7 +307,7 @@ type denseSpriteTarget interface {
 // reports whether there was one to draw.
 func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row int, op *ebiten.DrawImageOptions) bool {
 	d := v.composedDensity()
-	if d == 1 || f.Dense == nil || f.Grayscale {
+	if d == 1 || f.Dense == nil {
 		return false
 	}
 	shaded, onCard := target.(shaderTarget)
@@ -308,7 +319,7 @@ func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row
 	if img == nil {
 		return false
 	}
-	verts := denseSpriteVertices(img.Bounds().Size(), density, op, row, v.lightTint())
+	verts := denseSpriteVertices(img.Bounds().Size(), density, op, row, v.lightTint(), f.Grayscale)
 	if !onCard {
 		recorder.drawDenseSprite(f, img, verts, op)
 		return true
@@ -321,11 +332,15 @@ func (v *Viewer) drawDenseSprite(target imageTarget, f *terrain.StaticFrame, row
 // denseSpriteVertices is a picture of size, density of its pixels a side for
 // one of the frame op places, as denseSpriteShader reads it at row under
 // tint. The gain of a row is its distance from terrain.SpriteRowCount in
-// eighths; the unlit row is a gain of one without tint.
-func denseSpriteVertices(size image.Point, density int, op *ebiten.DrawImageOptions, row int, tint [3]uint8) [4]ebiten.Vertex {
+// eighths; the unlit row is a gain of one without tint. A grey frame has the
+// gain below 0 and no tint.
+func denseSpriteVertices(size image.Point, density int, op *ebiten.DrawImageOptions, row int, tint [3]uint8, grey bool) [4]ebiten.Vertex {
 	gain := terrain.SpriteRowCount - row
 	if row == spriteUnlit {
 		gain, tint = terrain.SpriteRowCount/2, [3]uint8{}
+	}
+	if grey {
+		gain, tint = -gain, [3]uint8{}
 	}
 	var out [4]ebiten.Vertex
 	for i, p := range [4]image.Point{{}, {X: size.X}, {Y: size.Y}, size} {

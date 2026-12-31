@@ -67,12 +67,16 @@ func (r *headlessArtTarget) drawDenseSprite(f *terrain.StaticFrame, img *ebiten.
 			continue
 		}
 		light := verts[0]
-		d := HeadlessArtDraw{Kind: "sprite", Frame: f, Pixels: key.pixels(), ColorScale: op.ColorScale, Filter: op.Filter,
+		kind, grey := "sprite", light.Custom3 < 0
+		if grey {
+			kind, light.Custom3 = "stone", -light.Custom3
+		}
+		d := HeadlessArtDraw{Kind: kind, Frame: f, Pixels: key.pixels(), ColorScale: op.ColorScale, Filter: op.Filter,
 			Shading: terrain.SpriteRowCount - int(light.Custom3), Density: r.v.composedDensity() / key.density}
 		tint := [3]uint8{uint8(light.Custom0), uint8(light.Custom1), uint8(light.Custom2)}
 		for i := 0; i < len(d.Pixels.Pix); i += 4 {
 			if px := d.Pixels.Pix[i : i+4]; px[3] != 0 {
-				c := terrain.SpriteRGBA(color.RGBA{R: px[0], G: px[1], B: px[2], A: px[3]}, tint, d.Shading, false)
+				c := terrain.SpriteRGBA(color.RGBA{R: px[0], G: px[1], B: px[2], A: px[3]}, tint, d.Shading, grey)
 				px[0], px[1], px[2] = c.R, c.G, c.B
 			}
 		}

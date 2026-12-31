@@ -675,3 +675,6 @@ func (h *heldPacked) ReadNode(i int) ([]byte, error) {
 	h.mu.Unlock()
 	return data, err
 }
+
+// NodeFile is the archive's own: parts of a file are read from the disk.
+func (h *heldPacked) NodeFile(i int) (string, int64, int64, error) { return h.a.NodeFile(i) }

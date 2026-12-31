@@ -195,7 +195,7 @@ func TestInstallFilesRefuseWhatTheGameCannotUse(t *testing.T) {
 	for _, ext := range []string{".256", ".16a"} {
 		dir := "files/common/graphics/a" + ext
 		fsys := fstest.MapFS{dir + "/frame_000.png": {Data: []byte("PNG")}, "files/common/graphics/A" + ext: {Data: []byte("native")}}
-		_, err = readInstallFiles("paint", 1, fsys, InstallLanguages(), "en")
+		_, err = readInstallFiles("paint", 1, fsys, nil, InstallLanguages(), "en")
 		if err == nil || !strings.Contains(err.Error(), dir) || !strings.Contains(err.Error(), "one file per install path") {
 			t.Fatalf("native beside folder: %v", err)
 		}
@@ -276,7 +276,7 @@ func TestInstallFilesRefuseTwoSpellingsOfALanguageFolder(t *testing.T) {
 		"files/EN/main/text/a.txt": {Data: []byte("x")},
 		"files/en/main/text/b.txt": {Data: []byte("y")},
 	}
-	_, err := readInstallFiles("m", 1, fsys, []string{CommonFiles, "en", "ru"}, "en")
+	_, err := readInstallFiles("m", 1, fsys, nil, []string{CommonFiles, "en", "ru"}, "en")
 	if err == nil || !strings.Contains(err.Error(), `is the language folder "en"`) || !strings.Contains(err.Error(), "files/EN") || !strings.Contains(err.Error(), "files/en") {
 		t.Fatalf("two spellings: %v", err)
 	}

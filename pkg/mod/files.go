@@ -1,6 +1,8 @@
 package mod
 
 import (
+	"bytes"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -117,7 +119,10 @@ type InstallFile struct {
 	Address string
 	Kind    FileKind
 	Bytes   []byte
-	Frames  map[int][]byte
+	// Parts reads the .256 sheet of a mod whose Density is above 1, whose
+	// Bytes is nil; it is nil for every other file.
+	Parts  FileParts
+	Frames map[int][]byte
 	// Density is the picture density of the mod's manifest, 1 or more.
 	Density int
 	// Read reads the file again through the mod's tree.
@@ -138,6 +143,9 @@ func (f InstallFile) Refusal(err error) error {
 type FileData struct {
 	Files []InstallFile
 	Order Precedence
+	// Whole has every frame of a dense sheet decoded where the files are
+	// checked, not its headers alone.
+	Whole bool
 }
 
 // Empty reports whether no mod carries an install file.
@@ -173,7 +181,7 @@ func ReadInstallFiles(id string, density int, dir, lang string) ([]InstallFile, 
 	case !st.IsDir():
 		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.notfolder", "is not a folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
 	}
-	return readInstallFiles(id, density, t.FS(), InstallLanguages(), lang)
+	return readInstallFiles(id, density, t.FS(), t.parts, InstallLanguages(), lang)
 }
 
 // InstallLanguages is the language folders of files/: common, then each locale.
@@ -186,8 +194,9 @@ func InstallLanguages() []string {
 }
 
 // installFileAt is the file at rel in files/, held to the rules of one
-// file; the folder walk and the editor's drafts both ask it.
-func installFileAt(id string, density int, rel string, size int64, read func() ([]byte, error)) (InstallFile, error) {
+// file; the folder walk and the editor's drafts both ask it. inParts gives the
+// file of a dense mod in parts, nil for a folder of frames.
+func installFileAt(id string, density int, rel string, size int64, read func() ([]byte, error), inParts func() (FileParts, error)) (InstallFile, error) {
 	bad := func(why, format string, args ...any) (InstallFile, error) {
 		return InstallFile{}, refuseSource(Source{Mod: id, File: rel}, why, format, args...)
 	}
@@ -206,21 +215,37 @@ func installFileAt(id string, density int, rel string, size int64, read func() (
 	if size > MaxInstallFileBytes {
 		return bad("file.large", "is larger than %d bytes", MaxInstallFileBytes)
 	}
-	b, err := read()
-	if err != nil {
+	f := InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: address, Kind: kind, Density: max(density, 1), Read: read}
+	if f.Density > 1 && inParts != nil {
+		p, err := inParts()
+		if err != nil {
+			return bad("file.os", "%v", err)
+		}
+		f.Read = func() ([]byte, error) { return io.ReadAll(io.NewSectionReader(p, 0, p.Size())) }
+		if f.parted() {
+			f.Parts = p
+			return f, nil
+		}
+	}
+	var err error
+	if f.Bytes, err = read(); err != nil {
 		return bad("file.os", "%v", err)
 	}
-	if kind == FileText && !utf8.Valid(b) {
+	if kind == FileText && !utf8.Valid(f.Bytes) {
 		return bad("file.notutf8", "is not UTF-8 text")
 	}
-	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: address, Kind: kind, Bytes: b, Density: max(density, 1), Read: read}, nil
+	return f, nil
 }
 
 // DraftInstallFile is the editor's draft b of the file at rel in files/ of
 // mod id, whose manifest states density, held to the rules of one file and of
 // the language folders.
 func DraftInstallFile(id string, density int, rel string, b []byte) (InstallFile, error) {
-	f, err := installFileAt(id, density, rel, int64(len(b)), func() ([]byte, error) { return b, nil })
+	var inParts func() (FileParts, error)
+	if b != nil {
+		inParts = func() (FileParts, error) { return bytes.NewReader(b), nil }
+	}
+	f, err := installFileAt(id, density, rel, int64(len(b)), func() ([]byte, error) { return b, nil }, inParts)
 	if err != nil {
 		return InstallFile{}, err
 	}
@@ -247,7 +272,10 @@ func OverlayInstallFiles(id string, density int, lang string, files []InstallFil
 	out := slices.DeleteFunc(slices.Clone(files), func(f InstallFile) bool { _, drafted := view.Draft(f.File); return drafted && f.Frames == nil })
 	folders := make(map[string]map[int][]byte)
 	for i, f := range out {
-		out[i].Density = max(density, 1)
+		var err error
+		if out[i], err = f.atDensity(density); err != nil {
+			return nil, err
+		}
 		if f.Frames != nil {
 			out[i].Frames = maps.Clone(f.Frames)
 			folders[namefold.ModTree(f.File)] = out[i].Frames
@@ -305,8 +333,8 @@ func OverlayInstallFiles(id string, density int, lang string, files []InstallFil
 }
 
 // readInstallFiles is ReadInstallFiles over the mod folder fsys, whose files/
-// folder exists.
-func readInstallFiles(id string, density int, fsys fs.FS, langs []string, lang string) ([]InstallFile, error) {
+// folder exists; partsOf gives a file of it in parts.
+func readInstallFiles(id string, density int, fsys fs.FS, partsOf func(rel string) (FileParts, error), langs []string, lang string) ([]InstallFile, error) {
 	byLang := map[string][]InstallFile{}
 	spelled := map[string]string{}
 	err := fs.WalkDir(fsys, FilesDir, func(rel string, d fs.DirEntry, err error) error {
@@ -354,15 +382,16 @@ func readInstallFiles(id string, density int, fsys fs.FS, langs []string, lang s
 			return bad("file.os", "%v", err)
 		}
 		size := info.Size()
+		inParts := func() (FileParts, error) { return partsOf(rel) }
 		if folder {
-			size = 0
+			size, inParts = 0, nil
 		}
 		f, err := installFileAt(id, density, rel, size, func() ([]byte, error) {
 			if folder {
 				return nil, nil
 			}
 			return fs.ReadFile(fsys, rel)
-		})
+		}, inParts)
 		if err != nil {
 			return err
 		}

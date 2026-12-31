@@ -12,5 +12,5 @@ func LoadSackBoundaries(src terrain.EntrySource) []*terrain.StaticFrame {
 		return nil
 	}
 	c := sheetCache{src: src, decoded: make(map[string]*spr256.Sprite), converted: make(map[string][]*terrain.StaticFrame)}
-	return c.boundaryFrames(c.frames(sackSheetPath), sackSheetPath, "backpack/spritesb.256")
+	return c.boundaryFrames(c.frames(sackSheetPath), sackSheetPath, sackBoundaryPath)
 }

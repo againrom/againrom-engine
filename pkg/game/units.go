@@ -258,16 +258,23 @@ func repalette(base []*terrain.StaticFrame, p [256]color.RGBA) []*terrain.Static
 	}
 	out := make([]*terrain.StaticFrame, len(base))
 	for i, f := range base {
-		tinted := *f
-		tinted.Palette = p
+		out[i] = recoloured(f, p)
 		if f.Boundary != nil {
-			boundary := *f.Boundary
-			boundary.Palette = p
-			tinted.Boundary = &boundary
+			out[i].Boundary = recoloured(f.Boundary, p)
 		}
-		out[i] = &tinted
 	}
 	return out
+}
+
+// recoloured is a copy of f in the colours of p. A mod's dense picture of f
+// is drawn through the copy's own table, unless f had those colours already.
+func recoloured(f *terrain.StaticFrame, p [256]color.RGBA) *terrain.StaticFrame {
+	out := *f
+	out.Palette = p
+	if f.Palette != p {
+		out.Dense = f.Dense.In(&out.Palette)
+	}
+	return &out
 }
 
 // linkCorpses fills every class's corpse link from the id its Dying key

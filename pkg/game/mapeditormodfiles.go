@@ -96,6 +96,7 @@ func (x *MapInspector) forkedInstallSounds() *vfs.FS {
 // game's launch serves them; the archives that carry the layer are returned.
 func serveModFiles(a *Archives, files mod.FileData, sounds *vfs.FS) (*Archives, error) {
 	own := layeredArchives(a, files.Order, sounds)
+	own.mods.whole = files.Whole
 	return own, own.mods.serveInstallFiles(own, files.Files)
 }
 
@@ -165,7 +166,13 @@ func importInstallFile(at *recordAt[string], lang string) (pageImport, error) {
 		return pageImport{}, mod.DuplicateInstallFile(x.mod.id, rel, folder)
 	}
 	check := func(data []byte) error {
-		_, err := mod.DraftInstallFile(x.mod.id, at.s.pictureDensity(), rel, data)
+		f, err := mod.DraftInstallFile(x.mod.id, at.s.pictureDensity(), rel, data)
+		if err != nil || f.Parts == nil || x.archives == nil || x.archives.Containers == nil {
+			return err
+		}
+		archives := *x.archives
+		archives.mods = nil
+		_, err = serveModFiles(&archives, mod.FileData{Files: []mod.InstallFile{f}, Whole: true}, nil)
 		return err
 	}
 	data, err := x.hostFileBytes(at.value, mod.MaxInstallFileBytes, check, wordErr("editor.files.err.file", at.value))
@@ -406,7 +413,7 @@ func (x *MapInspector) modFileOverrides(m *editorMod, density int, view draftVie
 		return []string{err.Error()}
 	}
 	lang := modrt.LanguageFor(m.base)
-	files := mod.FileData{Order: mod.PrecedenceOf(result.Ordered)}
+	files := mod.FileData{Order: mod.PrecedenceOf(result.Ordered), Whole: true}
 	for _, e := range result.Ordered {
 		var of []mod.InstallFile
 		for _, f := range result.Files.Files {

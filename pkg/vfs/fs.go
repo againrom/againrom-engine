@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -36,6 +37,8 @@ type FS struct {
 	// overlay holds addresses a caller added after opening: the bytes served
 	// ahead of every archive and directory. Enumeration does not list them.
 	overlay map[string]func() ([]byte, error)
+	// beside holds what a caller hung beside an address, which no read serves.
+	beside map[string]any
 }
 
 // archiveSource is one listed archive: the identity derived from its host path,
@@ -234,11 +237,29 @@ func (f *FS) Overlay(address string, read func() ([]byte, error)) {
 	f.overlay[fold(address)] = read
 }
 
+// SetBeside hangs v beside address for a reader that asks Beside, nil to take
+// it away. The address is read as before. It is called as Overlay is, before
+// any read.
+func (f *FS) SetBeside(address string, v any) {
+	if v == nil {
+		delete(f.beside, fold(address))
+		return
+	}
+	if f.beside == nil {
+		f.beside = map[string]any{}
+	}
+	f.beside[fold(address)] = v
+}
+
+// Beside is what hangs beside address, nil for nothing.
+func (f *FS) Beside(address string) any { return f.beside[fold(address)] }
+
 // Fork is a filesystem over the same archives and directories with its own
-// overlay, so a caller can add addresses without touching the filesystem it
-// was forked from. The archives are shared and read-only.
+// overlay and values beside addresses, so a caller can add addresses without
+// touching the filesystem it was forked from. The archives are shared and
+// read-only.
 func (f *FS) Fork() *FS {
-	c := &FS{archives: f.archives, dirs: f.dirs}
+	c := &FS{archives: f.archives, dirs: f.dirs, beside: maps.Clone(f.beside)}
 	if len(f.overlay) > 0 {
 		c.overlay = make(map[string]func() ([]byte, error), len(f.overlay))
 		for k, v := range f.overlay {

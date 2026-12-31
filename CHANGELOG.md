@@ -161,7 +161,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod may open an enchanter in town, where an effect of a worn thing is bought, raised or replaced within its magic capacity (example `enchant`).
 - [ROM1] -check names a town picture of a wrong size, with the file, its size and the one wanted.
 - [BASE] A mod may let a computer fighter finish a fallen unit that blocks his way (on_clear_path, example `clearway`).
-- [BASE] A mod can bring ground and building pictures at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 - [BASE] In every event of a mission a mod can now pay or charge gold, give an item or experience, and change the health, mana, stats and skills of a unit at once. Orc hunt pays at the fifth kill.
 - [BASE] One item name in a mod gives one and the same thing worn, in the bag, in the cells and in the shop; -check names a line that now gives another thing.
 - [BASE] Body, reaction, mind and spirit a hero gains in a mission now count once. When a companion joined, or after a load with one, they counted again.
@@ -169,6 +168,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor a new unit no longer takes the number of a deleted one that a speaker or a check still names, and a new group no longer takes the number a script or an outpost names.
 - [BASE] The map editor no longer copies to another map a trigger whose line one of this map's speakers says; before, a speaker of the other map said it.
 - [BASE] The guide for mod makers is corrected: its example of a lessons window now works, and it says what two mods with a world map text do.
+- [BASE] A mod can bring the ground, buildings, objects, creatures, people and sacks of the map at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 
 ## 0.183.0
 

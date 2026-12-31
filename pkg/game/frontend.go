@@ -1316,6 +1316,7 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, fmt.Errorf("load %s: %w", e.Source, err)
 	}
+	mv.Viewer.SetPictureDensity(f.Archives.mods.density())
 	// The unit bundle rides the same way the object one does: the one loaded at
 	// startup, handed over per map, no flag anywhere on the path. A front-end
 	// holding none — a hand-assembled one — passes nil and draws every

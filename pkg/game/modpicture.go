@@ -10,6 +10,7 @@ import (
 	"image/draw"
 	"image/png"
 	"path"
+	"slices"
 	"strings"
 
 	"againrom/pkg/data"
@@ -305,8 +306,7 @@ func checkModPicture(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 	case ".pal":
 		return f.Bytes, checkReplacementPalette(c.installed, f.Bytes)
 	case indexedSheetExt, coverageSheetExt, ".16":
-		_, err := checkReplacementSheet(address, ext, c.installed, f.Bytes, 1)
-		return f.Bytes, err
+		return f.Bytes, checkReplacementSheet(address, ext, c.installed, f.Bytes)
 	default:
 		return checkModBitmap(c, f)
 	}
@@ -334,10 +334,16 @@ func checkReplacementPalette(installed, replacement []byte) error {
 	return nil
 }
 
-// isStructureSheet reports a sheet of the install's buildings, an edge sheet
-// among them.
-func isStructureSheet(folded string) bool {
-	return strings.HasPrefix(folded, graphicsPrefix+"structures/") && path.Ext(folded) == ".256"
+// denseSheets are the sheets of the graphics archive a mod may bring at a
+// density: whole folders, and single sheets.
+var denseSheets = []string{"structures/", "objects/", "units/", sackSheetPath, sackBoundaryPath}
+
+// isDenseSheet reports a .256 sheet of denseSheets, an edge sheet among them.
+func isDenseSheet(folded string) bool {
+	rest, ok := strings.CutPrefix(folded, graphicsPrefix)
+	return ok && path.Ext(rest) == indexedSheetExt && slices.ContainsFunc(denseSheets, func(s string) bool {
+		return rest == s || strings.HasSuffix(s, "/") && strings.HasPrefix(rest, s)
+	})
 }
 
 // sheetShape is what a replacement sheet keeps of the install's: the size of
@@ -405,18 +411,17 @@ func installedSheetLayout(address, ext string, installed []byte) (sheetShape, er
 	return want, nil
 }
 
-// checkReplacementSheet decodes every frame of both sheets once and answers
-// the shape of the install's.
-func checkReplacementSheet(address, ext string, installed, replacement []byte, density int) (sheetShape, error) {
+// checkReplacementSheet decodes every frame of both sheets once.
+func checkReplacementSheet(address, ext string, installed, replacement []byte) error {
 	want, err := installedSheetLayout(address, ext, installed)
 	if err != nil {
-		return want, err
+		return err
 	}
 	got, err := sheetLayout(address, ext, replacement)
 	if err != nil {
-		return want, words.Refuse("editor.files.err.sheet", err)
+		return words.Refuse("editor.files.err.sheet", err)
 	}
-	return want, want.takes(got, density)
+	return want.takes(got, 1)
 }
 
 // replacementSize is the size of a picture of density pixels a side for one of

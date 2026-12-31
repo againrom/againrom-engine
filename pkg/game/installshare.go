@@ -100,6 +100,7 @@ func loadModInstallShare(root string, files mod.FileData, sounds *SoundBank) (*i
 			snd = sounds.src
 		}
 		b := newModFileLayer(archives, files.Order, snd)
+		b.whole = files.Whole
 		archives.mods = b
 		if err := b.serveInstallFiles(archives, files.Files); err != nil {
 			return nil, err
@@ -114,7 +115,7 @@ func loadModInstallShare(root string, files mod.FileData, sounds *SoundBank) (*i
 func readInstallShare(archives *Archives, units *terrain.UnitSet) *installShare {
 	s := &installShare{archives: archives}
 	s.statics, s.staticsErr = LoadStatics(archives.Containers)
-	s.structures, s.structuresErr = loadStructures(archives.Containers, archives.mods)
+	s.structures, s.structuresErr = LoadStructures(archives.Containers)
 	s.units, s.unitSounds, s.unitsErr = loadUnitRegistry(archives.Containers, units)
 	square, src := TownDescription(archives.Base.Profile), archives.artSource()
 	art := newTownArtLoads(square, src)

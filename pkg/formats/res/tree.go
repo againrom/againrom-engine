@@ -61,8 +61,18 @@ func (a *FileArchive) Tree() ([]Node, []int) {
 
 // ReadNode returns the payload of file node i, read from the file.
 func (a *FileArchive) ReadNode(i int) ([]byte, error) {
-	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile || a.nodes[i].dead {
-		return nil, &fs.PathError{Op: "readnode", Path: fmt.Sprint(i), Err: fs.ErrInvalid}
+	_, offset, size, err := a.NodeFile(i)
+	if err != nil {
+		return nil, err
 	}
-	return a.readRange(a.nodes[i].name, int64(a.nodes[i].off), int64(a.nodes[i].size))
+	return a.readRange(a.nodes[i].name, offset, size)
+}
+
+// NodeFile is the host file that holds file node i's payload and the
+// payload's place in it, for reads of its parts.
+func (a *FileArchive) NodeFile(i int) (path string, offset, size int64, err error) {
+	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile || a.nodes[i].dead {
+		return "", 0, 0, &fs.PathError{Op: "readnode", Path: fmt.Sprint(i), Err: fs.ErrInvalid}
+	}
+	return a.path, int64(a.nodes[i].off), int64(a.nodes[i].size), nil
 }

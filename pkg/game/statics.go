@@ -120,11 +120,9 @@ func sheetCheck(b []byte) error {
 // failures as well as the successes: a nil entry is a sheet that is absent or
 // will not decode, and a second class naming it must not re-read it to find that
 // out again. Presence in the map, never the value, is what says a path has been
-// tried. mods is the layer whose dense pictures stand beside the frames, nil
-// for a sheet that takes none.
+// tried.
 type sheetCache struct {
 	src       terrain.EntrySource
-	mods      *modFiles
 	decoded   map[string]*spr256.Sprite
 	converted map[string][]*terrain.StaticFrame
 }
@@ -335,7 +333,18 @@ func (c *sheetCache) frames(path string) []*terrain.StaticFrame {
 			out = append(out, f)
 		}
 	}
-	c.mods.densePicture(graphicsPrefix + path).beside(out)
+	c.dense(path).beside(out, nil)
 	c.converted[path] = out
 	return out
+}
+
+// dense is the mod's dense sheet that hangs beside path in the source, nil for
+// none and for a source that holds a mod's own data.
+func (c *sheetCache) dense(path string) *densePicture {
+	src, ok := c.src.(interface{ Beside(string) any })
+	if !ok {
+		return nil
+	}
+	p, _ := src.Beside(graphicsPrefix + path).(*densePicture)
+	return p
 }

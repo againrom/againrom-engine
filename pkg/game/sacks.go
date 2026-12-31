@@ -6,7 +6,10 @@ import (
 	"againrom/pkg/sim"
 )
 
-const sackSheetPath = "backpack/sprites.256"
+const (
+	sackSheetPath    = "backpack/sprites.256"
+	sackBoundaryPath = "backpack/spritesb.256"
+)
 
 // LoadSackFrames decodes the sack sheet's every frame, in the sheet's own
 // order, into the render tier's drawable frame type — or answers no frames

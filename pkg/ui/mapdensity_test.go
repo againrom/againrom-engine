@@ -20,7 +20,7 @@ type repeatedStrip struct {
 
 func (r repeatedStrip) Density() int { return r.density }
 
-func (r repeatedStrip) Frame(i, density int) *image.RGBA {
+func (r repeatedStrip) Frame(i, density int, _ *[256]color.RGBA) *image.RGBA {
 	cell := r.strip.SubCell(i)
 	out := image.NewRGBA(image.Rect(0, 0, terrain.CellSize*density, terrain.CellSize*density))
 	for y := range out.Rect.Dy() {
@@ -73,6 +73,9 @@ func denseViewer(t *testing.T, z float64, altitude func(x int) uint8, density in
 	v, err := NewViewer("dense", g, ts)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(pack) != 0 {
+		v.SetPictureDensity(density)
 	}
 	layoutViewport(v, 640, 480)
 	v.SetGraphicsOptions(GraphicsOptions{})

@@ -55,6 +55,7 @@ func (x *MapInspector) admitPackage(result modrt.Result, kept *modMapChecks) err
 		}
 		return nil
 	}
+	result.Files.Whole = true
 	_, _, err := x.admittedFork(result, kept)
 	return err
 }

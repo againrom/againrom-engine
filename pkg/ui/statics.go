@@ -403,7 +403,7 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 	if s.Unlit {
 		row = spriteUnlit
 	}
-	if !s.Stone && !s.Tint.On && v.drawDenseSprite(target, s.Frame, row, &op) {
+	if !s.Tint.On && v.drawDenseSprite(target, s.Frame, row, &op) {
 		return
 	}
 	img := v.staticImage(s.Frame, row)

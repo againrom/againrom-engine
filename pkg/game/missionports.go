@@ -57,6 +57,7 @@ func (s installMission) decodeMission(addr string, loose bool, size *missionName
 	if err != nil {
 		return nil, fmt.Errorf("decode %s: %w", addr, err)
 	}
+	mv.Viewer.SetPictureDensity(s.in.Archives.mods.density())
 	mv.Viewer.SetBookCastUsesTown(s.in.profile().BookCastUsesTown)
 	return mv, nil
 }

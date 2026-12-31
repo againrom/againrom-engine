@@ -49,12 +49,6 @@ const verticalWoodenBridgeClass = 33 // TERR-STRUCT-105
 // behind frames() is per path, so two classes naming one sheet receive ONE
 // slice, pointer for pointer.
 func LoadStructures(src terrain.EntrySource) (*terrain.StructureSet, error) {
-	return loadStructures(src, nil)
-}
-
-// loadStructures is LoadStructures with the dense sheets of mods beside the
-// frames they stand for.
-func loadStructures(src terrain.EntrySource, mods *modFiles) (*terrain.StructureSet, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%s: no graphics archive", StructureRegistry)
 	}
@@ -72,7 +66,6 @@ func loadStructures(src terrain.EntrySource, mods *modFiles) (*terrain.Structure
 	// been tried, and two caches would be two answers to that.
 	sheets := sheetCache{
 		src:       src,
-		mods:      mods,
 		decoded:   make(map[string]*spr256.Sprite),
 		converted: make(map[string][]*terrain.StaticFrame),
 	}

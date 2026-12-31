@@ -951,6 +951,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	if missionStage {
 		preferences = game.OptionsStore{}
 	}
+	modRun.Files.Whole = o.check
 	front, err := modFrontEnd(root, o, preferences, modRun.Files)
 	if err != nil {
 		var notInstall *base.NotInstallError

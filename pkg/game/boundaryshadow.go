@@ -28,9 +28,8 @@ func (c *sheetCache) boundaryFrames(base []*terrain.StaticFrame, basePath, bound
 		} else {
 			delete(c.decoded, boundaryPath)
 		}
-		if edge := c.mods.densePicture(graphicsPrefix + boundaryPath); edge != nil {
-			table, _ := sheet.Table()
-			edge.edgeOf(c.mods.densePicture(graphicsPrefix+basePath), table).beside(paired)
+		if edge := c.dense(boundaryPath); edge != nil && len(paired) != 0 {
+			edge.beside(paired, edge.edgeTable(c.dense(basePath), &paired[0].Palette))
 		}
 		c.converted[key] = paired
 	}

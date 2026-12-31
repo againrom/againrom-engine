@@ -427,7 +427,7 @@ A list can span lines or be a single string. The limit is 64 KiB per file for
 | `api` | integer, default 1. Use 2 for combat rules (Rules in scripts) |
 | `applies-to` | a string or list; default `["common"]`. Entries are `common` (every install), an install id such as `rom1-en`, or a family word: `rom1` (every first-game install) or `rom2` (every second-game install). The mod is refused on an install none of them names |
 | `entry` | the Starlark file; default `main.star` when the folder holds one |
-| `picture-density` | 1, 2 or 4, default 1: how many pixels a side the mod's ground and building pictures have for one of the game's (see "Sharper ground and buildings") |
+| `picture-density` | 1, 2 or 4, default 1: how many pixels a side the mod's map pictures have for one of the game's (see "Sharper pictures of the map") |
 | `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=` or `==`, dotted numbers). The required mod must be enabled and loads before this one |
 | `conflicts` | ids that must not be enabled together with this mod |
 | `load-after` | ids this mod loads after when they are enabled; it orders and does not require |
@@ -2452,11 +2452,11 @@ the same item of its base, with the price and numbers it was saved with, and
 the list names the material. A mod that is gone and did anything else is
 refused as below.
 
-### Sharper ground and buildings
+### Sharper pictures of the map
 
 In a large window or when you zoom in, one pixel of the game's pictures covers
-several on your screen. A mod can bring the same ground and buildings with two or
-four pixels a side for each one. The game shows them once a pixel of the map covers
+several on your screen. A mod can bring the same ground, buildings, trees, creatures
+and people with two or four pixels a side for each one. The game shows them once a pixel of the map covers
 1.5 pixels of the window; a full HD window reaches that at zoom 1. Write the density
 in `mod.toml`:
 
@@ -2473,17 +2473,30 @@ plain daylight. Try [sharp-ground](examples/sharp-ground/): the first
 game's plain grass, `tile1-03`, at density 2. Its cells join on every side, since the
 game puts any of them side by side.
 
-Put each building's sheet at its install path too,
-`files/common/graphics/structures/<folder>/<name>.256`. Keep the number and the
-order of the frames and make each frame that many times larger both ways: a
-frame of 32 by 32 pixels is 64 by 64 at density 2. `sprtool png` writes the
+Put each sheet of frames at its install path too, under `files/common/graphics/`:
+
+| path | what it draws |
+|---|---|
+| `structures/<folder>/<name>.256` | buildings |
+| `objects/<folder>/<name>.256` | trees and other objects of the map |
+| `units/<folder>/<name>.256` | creatures and people, the bodies of heroes under `units/heroes/` and `units/heroes_l/` |
+| `backpack/sprites.256`, `backpack/spritesb.256` | a sack on the ground and its edge |
+
+Keep the number and the order of the frames and make each frame that many times
+larger both ways: a frame of 32 by 32 pixels is 64 by 64 at density 2. `sprtool png` writes the
 frames of the game's sheet as PNG files, and
 `png2spr256 -o house.256 frame0.png frame1.png` packs the new ones, with up to
-256 colours in a sheet and clear pixels left clear. The game lights buildings by
-the hour as well.
+256 colours in a sheet and clear pixels left clear. The game lights them by the
+hour as well.
 
-An edge sheet `xb.256` holds the soft edge of the building `x.256`, drawn half
-clear with Smoothing on. Bring it together with the building. The game draws it
+The game draws some bodies through its own colour tables: people in the colours of
+their owner, and the kinds of one creature that share a sheet in the colours of each
+kind. The numbers of the colours decide there. Keep the palette order of the
+install's sheet in such a sheet, or the wrong places change colour. A body turned to
+stone is grey in any palette.
+
+An edge sheet `xb.256` holds the soft edge of the sheet `x.256`, drawn half
+clear with Smoothing on. Bring both together. The game draws the edge
 in the colours of your sharper `x.256`, or of the sheet the game itself uses
 when your mod has none, and leaves the palette in `xb.256` unread. Give both
 sheets one colour table: `png2spr256 -palette colours.png`, once for each.
@@ -2505,19 +2518,24 @@ view would be too wide for it.
   from another mod.
 - A mod of density 2 is drawn at 2 where the table says 4. A mod of density 4
   is scaled down where the table says 2.
-- Strips and sheets you leave out stay the game's own. Burnt earth, creatures,
-  trees and objects keep the game's pictures too. Clicks, shadows and the size
-  of a building do not change.
+- Strips and sheets you leave out stay the game's own. Burnt earth, shots and
+  spells keep the game's pictures too. Clicks, shadows and the size and place of
+  everything on the map stay as they are with the game's pictures.
 - When the pictures in view need too much video memory, the game takes the next lower
   density until you change the zoom.
 - The map editor always shows the map at size 1.
 
 A mod with the key at 2 or 4 may bring no other pictures under `files`. The game
-refuses a picture that is neither a terrain strip nor a building sheet of the
-install, and one of the wrong size (it names the size found and the size wanted,
+refuses a picture that is neither a terrain strip nor one of the sheets above in
+the install, and one of the wrong size (it names the size found and the size wanted,
 and in a sheet the frame). It also refuses a strip with a clear pixel (it names
 the place) and a sheet with another number of frames or without its palette. Put
 other pictures into a second mod without the key.
+The start of the game reads only the sizes of the frames in a sheet, so a large pack
+does not slow it down. To check every frame, start the game with `-check`, or open the
+**Files** page or save the mod in the editor: a frame that cannot be read is refused by its
+number. In play such a sheet is dropped with one line in the log, and you see the
+game's own picture.
 When two mods bring one picture, the later one wins. If the later one is of the
 ordinary size, the sharper one is not shown at all.
 

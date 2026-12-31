@@ -1,6 +1,7 @@
 package spr256_test
 
 import (
+	"bytes"
 	"encoding/binary"
 	"reflect"
 	"testing"
@@ -70,6 +71,10 @@ func decodeOK(t *testing.T, name string, data []byte) *spr256.Sprite {
 		t.Fatalf("%s: nil *Sprite without error", name)
 	}
 	sheet, err := spr256.Open(data)
+	ranged, rangedErr := spr256.OpenAt(bytes.NewReader(data), int64(len(data)))
+	if rangedErr != nil || ranged.Len() != len(s.Frames) || ranged.HasPalette != s.HasPalette || !reflect.DeepEqual(ranged.Palette, s.Palette) {
+		t.Fatalf("%s: opened over a range %+v, %v, want what the bytes give", name, ranged, rangedErr)
+	}
 	if err != nil || sheet.Len() != len(s.Frames) || sheet.HasPalette != s.HasPalette || !reflect.DeepEqual(sheet.Palette, s.Palette) {
 		t.Fatalf("%s: opened %+v, %v, want the palette and count of the decoded sheet", name, sheet, err)
 	}
@@ -78,6 +83,9 @@ func decodeOK(t *testing.T, name string, data []byte) *spr256.Sprite {
 		w, h := sheet.Size(i)
 		if err != nil || !reflect.DeepEqual(f, s.Frames[i]) || w != f.Width || h != f.Height {
 			t.Fatalf("%s: frame %d alone is %+v, size %dx%d, %v, want %+v", name, i, f, w, h, err, s.Frames[i])
+		}
+		if f, err := ranged.Frame(i); err != nil || !reflect.DeepEqual(f, s.Frames[i]) {
+			t.Fatalf("%s: frame %d over a range is %+v, %v, want %+v", name, i, f, err, s.Frames[i])
 		}
 	}
 	return s
@@ -91,6 +99,13 @@ func assertReject(t *testing.T, name string, data []byte) {
 	}
 	if s != nil {
 		t.Fatalf("%s: expected a nil *Sprite on error, got non-nil", name)
+	}
+	sheet, over := spr256.OpenAt(bytes.NewReader(data), int64(len(data)))
+	for i := 0; over == nil && i < sheet.Len(); i++ {
+		_, over = sheet.Frame(i)
+	}
+	if over == nil || over.Error() != err.Error() {
+		t.Fatalf("%s: over a range %v, want %v", name, over, err)
 	}
 }
 

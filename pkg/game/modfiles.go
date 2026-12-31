@@ -34,6 +34,7 @@ type modFiles struct {
 	order      mod.Precedence
 	owners     map[string]modFileEntry
 	dense      map[string]modFileEntry // the dense pictures, which cover no path
+	whole      bool                    // decode every frame of a dense sheet at its check
 	overrides  []string
 }
 
@@ -98,6 +99,7 @@ func (b *modFiles) serve(e modFileEntry) error {
 		case b.order.After(e.mod, prior.mod):
 			if prior.dense != nil {
 				delete(b.dense, key)
+				b.fs.SetBeside(e.address, nil)
 			}
 			b.overrides = append(b.overrides, fmt.Sprintf("install file %s: mod %q (%s) overrides mod %q (%s)", e.address, e.mod, e.file, prior.mod, prior.file))
 		case b.order.After(prior.mod, e.mod):
@@ -115,6 +117,7 @@ func (b *modFiles) serve(e modFileEntry) error {
 			b.dense = map[string]modFileEntry{}
 		}
 		b.dense[key] = e
+		b.fs.SetBeside(e.address, e.dense)
 		return nil
 	}
 	b.owners[key] = e
@@ -160,7 +163,7 @@ func modSource(a *Archives, address string) (modID, file string, ok bool) {
 // is refused, naming the mod, the file and the reason. A picture of a mod with
 // a density above 1 is of a dense kind and in the install, or is refused.
 func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error {
-	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
+	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition()), whole: b.whole}
 	// A later mask needs the install's indices even if an earlier mod replaces it.
 	pictures := make(map[*vfs.FS]*vfs.FS)
 	packed := make(map[int][]byte)
@@ -225,11 +228,12 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 
 // modFileCheck is what a mod's install file is checked against: the
 // install's text selector and code, and the install's own file of the same
-// path.
+// path. whole decodes every frame of a dense sheet.
 type modFileCheck struct {
 	selector  int
 	code      TextCode
 	installed []byte
+	whole     bool
 }
 
 // modFileKindRow is the check an install file of kind meets before it

@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"os"
-	"path"
 	"slices"
 	"sync"
 
@@ -16,50 +15,40 @@ import (
 	"againrom/pkg/words"
 )
 
-// mapPictureBudget bounds the opened dense pictures of the whole program.
+// mapPictureBudget bounds the decoded dense strips of the whole program.
 const mapPictureBudget = 64 << 20
 
 // densePicture is a mod's picture of several pixels a side for one of the
 // install's. It implements terrain.DensePicture out of the store.
 type densePicture struct {
 	mod, file string
-	read      func() ([]byte, error)
-	kind      *denseKind
-	denseForm
-	failed bool // the store's, under its lock
-}
-
-// denseForm is what a dense file is held to each time it is read, and the
-// colours its frames are drawn in when it has indices.
-type denseForm struct {
-	density int
-	rule    modPictureRule   // a strip's
-	shape   sheetShape       // the install's sheet's
-	table   *[256]color.RGBA // a sheet's
+	density   int
+	read      func() ([]byte, error) // a strip's, held to rule each time
+	rule      modPictureRule
+	sheet     *denseSheet // stays open for good, nil for a strip
+	failed    bool        // the store's, under its lock
 }
 
 // denseKind is one kind of picture a mod brings at a density: the folded
-// paths it admits, the check of a file against the install's own, and how a
-// file is opened for its frames.
+// paths it admits, and the check of a file against the install's own, which
+// fills in how the picture is read.
 type denseKind struct {
 	admits func(folded string) bool
-	check  func(modFileCheck, mod.InstallFile) (denseForm, error)
-	open   func([]byte, denseForm) (denseFile, error)
+	check  func(modFileCheck, mod.InstallFile, *densePicture) error
 }
 
-// denseFile is an opened file as the store holds it.
+// denseFile is an opened file.
 type denseFile interface {
-	// bytes is the memory it takes.
-	bytes() int
-	// frame is the picture frame i stands in and its place there, a nil
-	// picture where the file holds no such frame.
-	frame(i int, form denseForm) (*image.RGBA, image.Rectangle, error)
+	// frame is the picture frame i stands in, in the colours of table where
+	// it has indices, and its place there, a nil picture where the file holds
+	// no such frame.
+	frame(i, density int, table *[256]color.RGBA) (*image.RGBA, image.Rectangle, error)
 }
 
 // denseKinds are the pictures a mod may bring at a density.
 var denseKinds = []denseKind{
-	{admits: terrain.IsTileStrip, check: checkDenseStrip, open: openDenseStrip},
-	{admits: isStructureSheet, check: checkDenseSheet, open: openDenseSheet},
+	{admits: terrain.IsTileStrip, check: checkDenseStrip},
+	{admits: isDenseSheet, check: checkDenseSheet},
 }
 
 // denseKindOf is the row that admits address, nil for none.
@@ -73,36 +62,36 @@ func denseKindOf(address string) *denseKind {
 }
 
 // newDensePicture is f as the dense picture of the install's file c holds, or
-// why the game cannot use it. The check decodes the whole file once and keeps
-// nothing of it.
+// why the game cannot use it.
 func newDensePicture(kind *denseKind, c modFileCheck, f mod.InstallFile) (*densePicture, error) {
-	form, err := kind.check(c, f)
-	if err != nil {
+	p := &densePicture{mod: f.Mod, file: f.File, density: f.Density}
+	if err := kind.check(c, f, p); err != nil {
 		return nil, err
 	}
-	return &densePicture{mod: f.Mod, file: f.File, read: f.Read, kind: kind, denseForm: form}, nil
+	return p, nil
 }
 
 // denseStrip is a ground strip, decoded whole.
 type denseStrip struct{ pic *image.RGBA }
 
-func checkDenseStrip(c modFileCheck, f mod.InstallFile) (denseForm, error) {
+// checkDenseStrip decodes the whole strip once and keeps nothing of it.
+func checkDenseStrip(c modFileCheck, f mod.InstallFile, p *densePicture) error {
 	installed, _, err := installedPicture(c)
 	if err != nil {
-		return denseForm{}, err
+		return err
 	}
-	form := denseForm{density: f.Density, rule: replacementSize(installed.Bounds().Size(), f.Density)}
-	form.rule.format = pictureFormat(f.File)
-	_, err = openDenseStrip(f.Bytes, form)
-	return form, err
+	p.rule = replacementSize(installed.Bounds().Size(), f.Density)
+	p.rule.format, p.read = pictureFormat(f.File), f.Read
+	_, err = openDenseStrip(f.Bytes, p.rule)
+	return err
 }
 
-func openDenseStrip(b []byte, form denseForm) (denseFile, error) {
-	pic, err := modPictureRGBA(b, form.rule)
+func openDenseStrip(b []byte, rule modPictureRule) (*denseStrip, error) {
+	pic, err := modPictureRGBA(b, rule)
 	var size *wrongPictureSize
 	switch {
 	case errors.As(err, &size):
-		return nil, words.Refuse("editor.files.err.densesize", size.got.X, size.got.Y, form.rule.w, form.rule.h)
+		return nil, words.Refuse("editor.files.err.densesize", size.got.X, size.got.Y, rule.w, rule.h)
 	case err != nil:
 		return nil, words.Refuse("editor.files.err.denseread", err)
 	}
@@ -111,68 +100,84 @@ func openDenseStrip(b []byte, form denseForm) (denseFile, error) {
 			return nil, words.Refuse("editor.files.err.denseclear", i%pic.Stride/4, i/pic.Stride)
 		}
 	}
-	return denseStrip{pic}, nil
+	return &denseStrip{pic}, nil
 }
 
-func (s denseStrip) bytes() int { return len(s.pic.Pix) }
+func (s *denseStrip) bytes() int { return len(s.pic.Pix) }
 
 // frame is a square cell of the strip.
-func (s denseStrip) frame(i int, form denseForm) (*image.RGBA, image.Rectangle, error) {
-	side := terrain.CellSize * form.density
+func (s *denseStrip) frame(i, density int, _ *[256]color.RGBA) (*image.RGBA, image.Rectangle, error) {
+	side := terrain.CellSize * density
 	if i < 0 || (i+1)*side > s.pic.Rect.Dy() {
 		return nil, image.Rectangle{}, nil
 	}
 	return s.pic, image.Rect(0, i*side, side, (i+1)*side), nil
 }
 
-// denseSheet is a building's sheet, its frames still packed.
-type denseSheet struct{ *spr256.Sheet }
-
-func checkDenseSheet(c modFileCheck, f mod.InstallFile) (denseForm, error) {
-	address := mod.FoldAddress(f.Address)
-	shape, err := checkReplacementSheet(address, path.Ext(address), c.installed, f.Bytes, f.Density)
-	if err != nil {
-		return denseForm{}, err
-	}
-	form := denseForm{density: f.Density, shape: shape}
-	sheet, err := spr256.Open(f.Bytes)
-	if err == nil {
-		form.table, _ = sheet.Table()
-	}
-	return form, err
+// denseSheet is a sheet of indices, its frames still in the file: a frame is
+// read and decoded alone when it is asked for.
+type denseSheet struct {
+	*spr256.Sheet
+	own *[256]color.RGBA // the sheet's own colours, nil without a palette
 }
 
-func openDenseSheet(b []byte, form denseForm) (denseFile, error) {
-	sheet, err := spr256.Open(b)
+// checkDenseSheet compares the headers of both sheets, and decodes every
+// frame where the check is whole.
+func checkDenseSheet(c modFileCheck, f mod.InstallFile, p *densePicture) error {
+	if len(c.installed) == 0 {
+		return words.Refuse("editor.files.err.emptysheet")
+	}
+	installed, err := spr256.Open(c.installed)
 	if err != nil {
-		return nil, words.Refuse("editor.files.err.sheet", err)
+		return words.Refuse("editor.files.err.installsheet", err)
 	}
-	got := sheetShape{sizes: make([]image.Point, sheet.Len()), own: sheet.HasPalette}
-	for i := range got.sizes {
-		got.sizes[i] = image.Pt(sheet.Size(i))
+	defer f.KeepOpen()()
+	parts := f.Sheet()
+	sheet, err := spr256.OpenAt(parts, parts.Size())
+	if err != nil {
+		return words.Refuse("editor.files.err.sheet", err)
 	}
-	return denseSheet{sheet}, form.shape.takes(got, form.density)
+	if err := openedShape(installed).takes(openedShape(sheet), f.Density); err != nil {
+		return err
+	}
+	for i := 0; c.whole && i < sheet.Len(); i++ {
+		if _, err := sheet.Frame(i); err != nil {
+			return words.Refuse("editor.files.err.sheet", err)
+		}
+	}
+	p.sheet = &denseSheet{Sheet: sheet}
+	p.sheet.own, _ = sheet.Table()
+	return nil
 }
 
-func (s denseSheet) bytes() int { return s.Bytes() }
+// openedShape is sheet's shape out of its headers.
+func openedShape(sheet *spr256.Sheet) sheetShape {
+	s := sheetShape{sizes: make([]image.Point, sheet.Len()), own: sheet.HasPalette}
+	for i := range s.sizes {
+		s.sizes[i] = image.Pt(sheet.Size(i))
+	}
+	return s
+}
 
-// frame decodes frame i alone.
-func (s denseSheet) frame(i int, form denseForm) (*image.RGBA, image.Rectangle, error) {
-	if form.table == nil || i < 0 || i >= s.Len() {
+func (s *denseSheet) frame(i, _ int, table *[256]color.RGBA) (*image.RGBA, image.Rectangle, error) {
+	if table == nil {
+		table = s.own
+	}
+	if table == nil || i < 0 || i >= s.Len() {
 		return nil, image.Rectangle{}, nil
 	}
 	f, err := s.Frame(i)
 	if err != nil {
 		return nil, image.Rectangle{}, err
 	}
-	pic := f.RGBA(form.table)
+	pic := f.RGBA(table)
 	return pic, pic.Rect, nil
 }
 
 func (p *densePicture) Density() int { return p.density }
 
-// Frame reads frame i out of the store's file.
-func (p *densePicture) Frame(i, density int) *image.RGBA {
+// Frame reads frame i out of the opened file.
+func (p *densePicture) Frame(i, density int, table *[256]color.RGBA) *image.RGBA {
 	if density < 1 || p.density%density != 0 {
 		return nil
 	}
@@ -180,7 +185,7 @@ func (p *densePicture) Frame(i, density int) *image.RGBA {
 	if file == nil {
 		return nil
 	}
-	pic, at, err := file.frame(i, p.denseForm)
+	pic, at, err := file.frame(i, p.density, table)
 	if err != nil {
 		densePictures.fail(p, err)
 	}
@@ -190,27 +195,24 @@ func (p *densePicture) Frame(i, density int) *image.RGBA {
 	return meanPicture(pic, at, p.density/density)
 }
 
-// beside puts each frame of p on the frame of the install's sheet it stands
-// for; a nil p leaves them.
-func (p *densePicture) beside(frames []*terrain.StaticFrame) {
+// beside puts each frame of p, in the colours of table, on the frame of the
+// install's sheet it stands for; a nil p leaves them.
+func (p *densePicture) beside(frames []*terrain.StaticFrame, table *[256]color.RGBA) {
 	if p == nil {
 		return
 	}
 	for i, f := range frames {
-		f.Dense = &terrain.DenseFrame{Picture: p, Index: i}
+		f.Dense = &terrain.DenseFrame{Picture: p, Index: i, Table: table}
 	}
 }
 
-// edgeOf is p, an edge sheet, in the colours of its base sheet: the dense
-// base of the same mod, else the base the game draws at size 1, whose
-// colours are table.
-func (p *densePicture) edgeOf(base *densePicture, table *[256]color.RGBA) *densePicture {
-	edge := *p
-	edge.table = table
+// edgeTable is the colours of p, an edge sheet: those of the dense base of the
+// same mod, else table, those of the base the game draws at size 1.
+func (p *densePicture) edgeTable(base *densePicture, table *[256]color.RGBA) *[256]color.RGBA {
 	if base != nil && base.mod == p.mod {
-		edge.table = base.table
+		return base.sheet.own
 	}
-	return &edge
+	return table
 }
 
 // meanPicture is the part r of src with each block of k by k pixels as one:
@@ -246,16 +248,16 @@ func meanPicture(src *image.RGBA, r image.Rectangle, k int) *image.RGBA {
 	return out
 }
 
-// densePictureStore holds opened files under one limit in bytes and lets the
+// densePictureStore holds decoded strips under one limit in bytes and lets the
 // longest unused go first. Every front end of the program shares it.
 type densePictureStore struct {
 	mu          sync.Mutex
 	limit, held int
-	files       map[*densePicture]denseFile
+	files       map[*densePicture]*denseStrip
 	order       []*densePicture // the longest unused first
 }
 
-var densePictures = &densePictureStore{limit: mapPictureBudget, files: map[*densePicture]denseFile{}}
+var densePictures = &densePictureStore{limit: mapPictureBudget, files: map[*densePicture]*denseStrip{}}
 
 // file is p's file opened, nil once it could not be read again. The caller
 // only reads the answer.
@@ -265,11 +267,14 @@ func (s *densePictureStore) file(p *densePicture) denseFile {
 	if p.failed {
 		return nil
 	}
+	if p.sheet != nil {
+		return p.sheet
+	}
 	file := s.files[p]
 	if file == nil {
 		b, err := p.read()
 		if err == nil {
-			file, err = p.kind.open(b, p.denseForm)
+			file, err = openDenseStrip(b, p.rule)
 		}
 		if err != nil {
 			s.failed(p, err)
@@ -320,6 +325,17 @@ func (b *modFiles) densePicture(address string) *densePicture {
 		return nil
 	}
 	return b.dense[mod.FoldAddress(address)].dense
+}
+
+// density is the highest density of the pictures b serves, 1 with none.
+func (b *modFiles) density() int {
+	d := 1
+	if b != nil {
+		for _, e := range b.dense {
+			d = max(d, e.dense.density)
+		}
+	}
+	return d
 }
 
 // loadTiles is the tileset of a's archives with its mods' dense ground
