@@ -291,6 +291,51 @@ func (g *denseGround) draw(v *Viewer, tx, ty int, verts [4]ebiten.Vertex) bool {
 	return true
 }
 
+// groundLayerMargin is how many world pixels the ground layer reaches past
+// each side of the composition, so that no smoothed sample reads off it.
+const groundLayerMargin = 1
+
+// groundLayerTarget is a recorder that draws the ground layer on the CPU.
+type groundLayerTarget interface {
+	drawGroundLayer(img *ebiten.Image, draw func(triangleTarget))
+}
+
+// composeGroundLayer draws the cells each visits as the map composed at
+// density 1 draws them, over the composition's world rectangle and the margin,
+// and returns that picture. Cells smoothed one by one from their own textures
+// step at their borders; this picture blends there as inside a cell.
+func (v *Viewer) composeGroundLayer(target triangleTarget, displaced bool, each func(func(tx, ty int)), density int) *ebiten.Image {
+	saved := *v.cam
+	defer func() { *v.cam = saved }()
+	v.cam.Zoom = 1
+	v.cam.X, v.cam.Y = saved.X-groundLayerMargin, saved.Y-groundLayerMargin
+	v.cam.ViewW, v.cam.ViewH = saved.ViewW/density+2*groundLayerMargin, saved.ViewH/density+2*groundLayerMargin
+	prev := v.groundLayer
+	img := ensureLayerImage(&v.groundLayer, image.Pt(v.cam.ViewW, v.cam.ViewH))
+	draw := func(t triangleTarget) { v.drawTiles(t, displaced, each, 1) }
+	if r, ok := target.(groundLayerTarget); ok {
+		r.drawGroundLayer(img, draw)
+		return img
+	}
+	if img == prev {
+		img.Clear()
+	}
+	draw(img)
+	return img
+}
+
+// groundLayerVertices is the quad verts of a composition at density, reading
+// the ground layer under its own place.
+func groundLayerVertices(verts [4]ebiten.Vertex, density int, alpha float32) [4]ebiten.Vertex {
+	for i := range verts {
+		w := &verts[i]
+		w.SrcX = w.DstX/float32(density) + groundLayerMargin
+		w.SrcY = w.DstY/float32(density) + groundLayerMargin
+		w.ColorR, w.ColorG, w.ColorB, w.ColorA = alpha, alpha, alpha, alpha
+	}
+	return verts
+}
+
 // denseSpriteKey names a frame of a dense picture at one density, in the
 // colours of its table and without light. Copies of one frame share it.
 type denseSpriteKey struct {

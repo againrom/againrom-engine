@@ -1503,6 +1503,9 @@ type Viewer struct {
 	// smoothMap is the retained composition of the map that drawMap
 	// scales when smoothMapPlacement answers.
 	smoothMap *ebiten.Image
+	// groundLayer is the retained ground at zoom 1 that a composition above
+	// density 1 takes its plain cells from with Smoothing on.
+	groundLayer *ebiten.Image
 
 	quit bool
 }
@@ -3719,18 +3722,23 @@ func (v *Viewer) drawDisplaced(target triangleTarget) {
 
 // drawTiles paints each tile each visits as drawDisplaced, when displaced,
 // or drawFlat paints it, every colour channel of its vertices scaled by
-// alpha, so an alpha below 1 paints it translucent.
+// alpha, so an alpha below 1 paints it translucent. Above density 1 with
+// Smoothing on, a cell without a dense picture is painted from the ground
+// layer (composeGroundLayer), which holds its light already.
 func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func(tx, ty int)), alpha float32) {
+	var op ebiten.DrawTrianglesOptions
+	op.Filter = ebiten.FilterNearest
+	dense := v.denseGround(target)
+	var layer *ebiten.Image
+	if dense != nil && v.graphics.Smoothing {
+		// Before paintCells is set: the layer's pass has cells of its own.
+		layer = v.composeGroundLayer(target, displaced, each, dense.density)
+		op.Filter = ebiten.FilterLinear
+	}
 	if len(v.grid.Block) != 0 {
 		v.paintCells, _ = v.renderCellRect()
 		v.paintingCells = true
 		defer func() { v.paintingCells = false }()
-	}
-	var op ebiten.DrawTrianglesOptions
-	op.Filter = ebiten.FilterNearest
-	dense := v.denseGround(target)
-	if dense != nil && v.graphics.Smoothing {
-		op.Filter = ebiten.FilterLinear
 	}
 
 	each(func(tx, ty int) {
@@ -3750,6 +3758,11 @@ func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func
 			}
 		}
 		if dense != nil && dense.draw(v, tx, ty, verts) {
+			return
+		}
+		if layer != nil {
+			verts = groundLayerVertices(verts, dense.density, alpha)
+			target.DrawTriangles(verts[:], quadIndices[:], layer, &op)
 			return
 		}
 		verts = terrainTextureVertices(verts)

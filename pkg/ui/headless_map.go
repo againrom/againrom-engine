@@ -72,6 +72,17 @@ func (r *headlessTerrainTarget) DrawTriangles(vertices []ebiten.Vertex, indices 
 	r.fill(vertices, indices, texture, op.Filter, [3]uint8{})
 }
 
+// drawGroundLayer draws the pixels of the ground layer img with draw, for the
+// quads that read it.
+func (r *headlessTerrainTarget) drawGroundLayer(img *ebiten.Image, draw func(triangleTarget)) {
+	layer := &headlessTerrainTarget{v: r.v, pix: image.NewRGBA(img.Bounds()), sources: r.sources}
+	draw(layer)
+	r.sources[img] = layer.pix
+	if layer.err != nil {
+		r.err = layer.err
+	}
+}
+
 // DrawTrianglesShader draws a dense ground cell by denseGroundShader's rule.
 func (r *headlessTerrainTarget) DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Shader, op *ebiten.DrawTrianglesShaderOptions) {
 	var tint [3]uint8

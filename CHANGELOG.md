@@ -195,6 +195,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `on_weapon` has `e.by_hand`: the player himself changed this hero's weapon or shield in this fight. Return None to leave it to him (example hands).
 - [ROM2] A mod can bring Iglez or Dina by an inn talk of its own, with a reply that refuses them, and can cancel the moments when they join by themselves (example ask-iglez). The Characters page of the mod editor edits these rows.
 - [ROM2] After a load, a new quest of an inn now names the unit the map gave that role. It could name another unit of the map.
+- [BASE] With Smoothing on and a mod's sharper pictures, plain ground tiles beside them no longer show faint lines at their borders when zoomed in.
 
 ## 0.183.0
 

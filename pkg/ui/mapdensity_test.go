@@ -3,11 +3,13 @@ package ui
 import (
 	"image"
 	"image/color"
+	"math"
 	"slices"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"againrom/pkg/render/camera"
 	"againrom/pkg/render/terrain"
 )
 
@@ -199,4 +201,49 @@ func TestMapIsComposedAtTheDensityOfAModsGround(t *testing.T) {
 	frame("pressure at 2", v.textures.bytes-1, 1)
 	v.cam.Zoom = 3.5
 	frame("another zoom", v.textures.limit, 4)
+}
+
+// Where a mod brought sharper pictures but none of the ground, the ground of
+// the composition is that of density 1 scaled once: with Smoothing on two
+// plain cells blend across their border as inside a cell, on flat ground and
+// on a slope, out to the composition's rim.
+func TestPlainGroundBlendsAcrossCellBordersAboveDensityOne(t *testing.T) {
+	for name, altitude := range map[string]func(int) uint8{
+		"flat":  func(int) uint8 { return 0 },
+		"slope": func(x int) uint8 { return uint8(5 * x) },
+	} {
+		v := denseViewer(t, 2, altitude, 1)
+		v.SetPictureDensity(2)
+		v.SetGraphicsOptions(GraphicsOptions{Smoothing: true})
+		v.SetEntities(nil)
+		v.SetSacks(nil)
+		unit, _, ok := v.smoothMapPlacement()
+		if !ok || unit.Zoom != 2 {
+			t.Fatalf("%s: placement %v at %v, want a composition at 2", name, ok, unit.Zoom)
+		}
+		ground := unit
+		ground.Zoom, ground.X, ground.Y = 1, unit.X-1, unit.Y-1
+		ground.ViewW, ground.ViewH = unit.ViewW/2+2, unit.ViewH/2+2
+		compose := func(c camera.Camera) (pix *image.RGBA) {
+			v.underCamera(c, func() {
+				var err error
+				if pix, _, err = v.headlessMapLayers(); err != nil {
+					t.Fatal(err)
+				}
+			})
+			return pix
+		}
+		got, plain := compose(unit), compose(ground)
+		for y := range got.Rect.Dy() {
+			for x := range got.Rect.Dx() {
+				s := samplePicture(plain, (float64(x)+0.5)/2+1, (float64(y)+0.5)/2+1, ebiten.FilterLinear)
+				g := got.RGBAAt(x, y)
+				for i, c := range [3]uint8{g.R, g.G, g.B} {
+					if math.Abs(float64(c)-s[i]) > 1 {
+						t.Fatalf("%s: pixel (%d,%d) is %v, want %v", name, x, y, g, s)
+					}
+				}
+			}
+		}
+	}
 }

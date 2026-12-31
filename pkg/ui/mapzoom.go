@@ -64,6 +64,9 @@ func (v *Viewer) drawMap(dst *ebiten.Image) {
 	v.beginMapFrame()
 	v.marksComposed = false
 	v.mapKeep.overDrawn = false
+	if !v.graphics.Smoothing || v.mapDensity() == 1 {
+		dropLayerImage(&v.groundLayer)
+	}
 	if unit, op, ok := v.smoothMapPlacement(); ok {
 		v.drawSmoothMap(dst, unit, op)
 		return
