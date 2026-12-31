@@ -23,14 +23,6 @@ func (p hirePrices) at(id, stage int) int {
 	return p[i].Price
 }
 
-// hireProfile is the hire of the game whose catalog the book is.
-func (b *townBook) hireProfile() *hireProfile {
-	if b.offerTable() == town.InnTable {
-		return &bankHires
-	}
-	return &tavernHires
-}
-
 // layerHires takes the [[hire]] rows out of records and lays their prices on
 // book: a hire the game's profile does not hold, a stage no inn is visited at
 // and a game whose profile takes no prices are refused at the row's line; a
@@ -45,7 +37,7 @@ func layerHires(book *townBook, d mod.TownData, in modTownInstall) ([]mod.OfferR
 			offers = append(offers, r)
 			continue
 		}
-		if !p.modPrices {
+		if p.price != hireModPrice {
 			return nil, nil, r.Errorf("this game takes no [[hire]] table: its mercenaries keep the game's own prices")
 		}
 		if _, ok := p.row(r.Row.Hire); !ok {
@@ -168,7 +160,7 @@ func (t *Town) heldSums() hireSums {
 	}
 	s := c.hireState()
 	return t.hirePaid.keep(func(id int) bool {
-		r, ok := bankHires.row(id)
+		r, ok := c.hireProfile().row(id)
 		return ok && r.selected(s)
 	})
 }

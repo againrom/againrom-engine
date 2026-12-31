@@ -59,7 +59,8 @@ func NameParty(party []PartyMember) {
 // that the reason is structural rather than a rule: they hang off the Player's
 // groups, the Player is not serialized into the carried blob, and the client
 // drops them by PARTY-CULL-004 because they carry +0x18c bit 4 and not bit 0.
-// What crosses instead is the count per type, which is Town.mercenaryBoundary.
+// What crosses instead is the count per type, which the walk at a
+// mission's end settles.
 //
 // THIS IS HALF OF ONE RULE AND MUST NOT BE CALLED ALONE. Culling without the
 // per-type merge strands the pool at zero for every hired type -- the hire

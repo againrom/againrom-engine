@@ -50,7 +50,7 @@ func (s *CampaignSession) rebuildHired(table *mapload.Table, limit int) error {
 		if count > limit {
 			return fmt.Errorf("original city save: hired type %d's own MercenaryWorking cell is %d, over the %d-member roster cap", typ, count, limit)
 		}
-		members, ok := hireMembers(&tavernHires, hireState{town: t, table: table}, typ, count)
+		members, ok := hireMembers(t.hires(), hireState{town: t, table: table}, typ, count)
 		if !ok {
 			continue
 		}

@@ -50,7 +50,6 @@ type innProfile struct {
 	opening, opened  func(t *townScreen, req innTalkRequest)
 	taken            func(t *townScreen, req innTalkRequest)
 	exitPress, leave func(t *townScreen)
-	hire             *hireProfile
 	talk             innTalkWay
 	rows             innRowProfile
 	// The page: the list of seats and how many are hires, the room page's
@@ -166,21 +165,21 @@ func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
 		town.InnChapter: {talkers: offerTalkers, actors: []innActorSource{actorTokens}, pressHire: pressSquadHire, seatVerb: innNoVerb,
 			opening: (*townScreen).joinAtOpen, opened: (*townScreen).queueOffer, taken: (*townScreen).offerTaken,
-			exitPress: noTownEffect, leave: func(t *townScreen) { t.Back() }, hire: &tavernHires, talk: fileTalk,
+			exitPress: noTownEffect, leave: func(t *townScreen) { t.Back() }, talk: fileTalk,
 			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: campaignBoard},
 		town.InnBank: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innActivate,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
-			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, hire: &bankHires, talk: sectionTalk,
+			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, talk: sectionTalk,
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: campaignBoard},
 		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innGet,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
-			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, hire: &bankHires, talk: sectionTalk,
+			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, talk: sectionTalk,
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: questSeatList, pageSeats: questPageSeats, mark: mainSlotQuestGiven,
@@ -504,16 +503,16 @@ type innPerson struct {
 // that answers, none when none does.
 func innActor(p innProfile, npc int, in innActorInput) innPerson {
 	for _, way := range p.actors {
-		if person, ok := innActorBy(way, p.hire, npc, in); ok {
+		if person, ok := innActorBy(way, npc, in); ok {
 			return person
 		}
 	}
 	return innPerson{}
 }
 
-// innActorBy is the person way finds behind npc with hire profile hire, ok
-// false when the way does not answer for npc.
-func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput) (innPerson, bool) {
+// innActorBy is the person way finds behind npc, ok false when the way does
+// not answer for npc.
+func innActorBy(way innActorSource, npc int, in innActorInput) (innPerson, bool) {
 	switch way {
 	case actorIdentity:
 		for h := range (campaignHeroes{party: in.party}).walk() {
@@ -523,9 +522,7 @@ func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput
 			}
 		}
 	case actorHire:
-		if hire == nil {
-			return innPerson{}, false
-		}
+		hire := in.campaign.hireProfile()
 		if row, ok := hire.row(npc); ok {
 			s := in.campaign.hireState()
 			s.table = in.install.Table

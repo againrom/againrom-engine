@@ -16,7 +16,7 @@ import (
 // R2-ENGINE-221). It changes no state.
 func (c *secondCampaign) innOptions() []innOffer {
 	s := c.offerState()
-	s.hire = &bankHires
+	s.hire = c.hireProfile()
 	return innOffers(c.offerRows(), s)
 }
 
@@ -73,17 +73,13 @@ func (c *secondCampaign) offerRows() []town.OfferRow {
 func (c *secondCampaign) talkTo(o innOffer) {
 	switch {
 	case o.kind == 0 && o.npc == 5:
-		hire, _ := bankHires.row(5)
-		sim.SetScenario(&c.bank, int64(hire.availability), 1)
-		sim.SetScenario(&c.bank, int64(hire.town), 3)
+		c.openHire(5, 3)
 		sim.SetScenario(&c.bank, 774, 2)
 	case o.kind == 0 && o.npc == 675 && o.topic == 78:
 		sim.SetScenario(&c.bank, 770, 2)
 		c.shop.addClass4()
 	case o.kind == 1:
-		if hire, ok := bankHires.row(o.npc); ok {
-			sim.SetScenario(&c.bank, int64(hire.selection), boolInt32(c.bank[hire.selection] == 0))
-		}
+		c.turnHire(o.npc)
 	}
 	if o.kind != 3 {
 		return
@@ -97,9 +93,7 @@ func (c *secondCampaign) talkTo(o innOffer) {
 		sim.SetScenario(&c.bank, 769, 1)
 	}
 	if o.npc == 22 && o.topic == 30 {
-		hire, _ := bankHires.row(2)
-		sim.SetScenario(&c.bank, int64(hire.availability), 1)
-		sim.SetScenario(&c.bank, int64(hire.town), 2)
+		c.openHire(2, 2)
 	}
 }
 
@@ -135,7 +129,7 @@ func (c *secondCampaign) hires() []innOffer {
 func (c *secondCampaign) enterInn() {
 	c.innTaken = nil
 	s := c.offerState()
-	s.hire, s.deferLive = &bankHires, true
+	s.hire, s.deferLive = c.hireProfile(), true
 	c.innBits, c.innPage = nil, append([]innOffer{}, innOffers(c.offerRows(), s)...)
 	c.innShown = nil
 }
@@ -209,7 +203,7 @@ func (c *secondCampaign) seatHire(npc int) string {
 		// Only kind 1 moves the selection, so only it moves gold.
 		d.refusal = fmt.Sprintf("npc%dreject%d", npc, c.bank[768])
 	} else if home := c.home(); home != nil {
-		d.row, _ = bankHires.row(npc)
+		d.row, _ = c.hireProfile().row(npc)
 		d.purse, d.sums, d.price = home, &home.hirePaid, o.price
 		if d.fire {
 			d.price = home.heldSums().of(npc)

@@ -1098,8 +1098,8 @@ func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *t
 // proves the hire mechanics in isolation); hiring it once, before the walk's
 // first Won call, and never returning it, proves the squad survives not
 // only one save/load cycle but every further completion in the same
-// session — Town.Won alone never runs mercenaryBoundary's mission-end merge
-// (frontend.go:2146), so nothing culls or re-tallies it along the way,
+// session — Town.Won alone never runs the walk over the hires at a
+// mission's end, so nothing culls or re-tallies it along the way,
 // exactly like an ordinary player who hires early and keeps the squad for
 // the rest of the campaign.
 func TestReleaseNativeTownSaveReachabilityWalkThreeCheckpointsRoundTrip(t *testing.T) {

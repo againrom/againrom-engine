@@ -285,7 +285,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 		return nil, Snapshot{}, nil, fmt.Errorf("mission save lacks its current party binding")
 	}
 	world := *f.live.world
-	mercenaries := liveMercenaries(f.live.mission.party, &world, f.live.mission.ids)
+	men := n.Town.hires().count(f.live.mission.party, f.live.mission.ids, &world)
 	moved := keptMotions(&world, f.live.mission.state.savedDocument)
 	if err := world.NormalizeMissionSurvivors(f.live.localSlot); err != nil {
 		return nil, Snapshot{}, nil, err
@@ -299,7 +299,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	if err != nil {
 		return nil, Snapshot{}, nil, err
 	}
-	n.Town.mercenaryBoundary(mercenaries)
+	n.Town.hires().endMission(hireState{town: n.Town}, hiresHome, men)
 	n.Town.gold = int(world.Balance(f.live.localSlot))
 	n.Town.playerColor = uint8(missionPlayerColor(mission.state.Map, f.live.localSlot))
 	n.Town.open = true

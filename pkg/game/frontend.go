@@ -1698,42 +1698,6 @@ func (f *FrontEnd) FinishMission(n int, party []mapload.PartyMember,
 	return f.FinishMissionWithRoster(n, party, w, ids, nil)
 }
 
-// FinishMissionWithRoster is FinishMission with the mission's own person
-// roster: Start.Roster, the templates the map supplied at load. It is what
-// lets an actor a script handed to the player enter the party the mission
-// ends with. FinishMission is this with no roster, which carries exactly the
-// members that walked in and is what every caller holding no start gets.
-// liveMercenaries counts, per mercenary type, the hired men of that type
-// still standing when the mission ended. It is MERC-DEATH-006's tally.
-//
-// The party and ids are parallel: ids[i] is the entity the mission minted for
-// party[i]. A member with no entity, or one whose entity is not alive, is not
-// counted -- which is the whole point of the tally, because for a hired type
-// the pool becomes this number and the dead are what it loses.
-func liveMercenaries(party []mapload.PartyMember, w *sim.World, ids []sim.EntityID) [16]int {
-	var live [16]int
-	if w == nil {
-		return live
-	}
-	alive := make(map[sim.EntityID]bool, len(ids))
-	for _, e := range w.Entities() {
-		if e.Alive() {
-			alive[e.ID] = true
-		}
-	}
-	for i, p := range party {
-		if i >= len(ids) || !p.Hired() {
-			continue
-		}
-		typ := int(p.TavernType())
-		if typ <= 0 || typ >= len(live) || !alive[ids[i]] {
-			continue
-		}
-		live[typ]++
-	}
-	return live
-}
-
 // withoutDeparted drops every walked-in member a script gave to another
 // player (the mission's departed set), dead or alive. PARTY-ENDCULL-026 keeps
 // only the human Player's own actors at the boundary, and PARTY-ADDHERO-017
@@ -1785,6 +1749,11 @@ func withoutFallenBodies(party []mapload.PartyMember, ids []sim.EntityID, w *sim
 	return keptParty, keptIDs
 }
 
+// FinishMissionWithRoster is FinishMission with the mission's own person
+// roster: Start.Roster, the templates the map supplied at load. It is what
+// lets an actor a script handed to the player enter the party the mission
+// ends with. FinishMission is this with no roster, which carries exactly the
+// members that walked in and is what every caller holding no start gets.
 func (f *FrontEnd) FinishMissionWithRoster(n int, party []mapload.PartyMember,
 	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember) (next int, message string) {
 	return f.finishWin(winInput{n: n, party: party, w: w, ids: ids, roster: roster})

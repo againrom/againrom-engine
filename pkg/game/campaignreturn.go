@@ -200,9 +200,9 @@ func (s *CampaignSession) finishMission(in townInstall, n int, party []mapload.P
 // take what they ended with; they are kept as the survivors are.
 func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []mapload.PartyMember,
 	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, placed ...sim.EntityID) string {
-	// MERC-DEATH-006 tallies the living mercenaries before the cull resets a
-	// fallen body, so a hired body the boundary raises still leaves the pool.
-	mercenaries := liveMercenaries(party, w, ids)
+	// The hires are counted before the cull resets a fallen body, so a hired
+	// body the cull raises still leaves the pool (MERC-DEATH-006).
+	men := s.Town.hires().count(party, ids, w)
 	localSlot := s.localSlot()
 	striking := s.live.striking(w)
 	// A failed source inverse must not discard its live effect lifetime or
@@ -228,21 +228,11 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 		keepDigits(carried, party, ids, roster, s.live.view.Groups())
 	}
 
-	// THE TAVERN ECONOMY'S END-OF-MISSION HALF RUNS BEFORE THE CARRY, and the
-	// order is the original's own (MERC-DEATH-006): the live units are tallied
-	// per type first, the pool is merged from that tally and the hire flags are
-	// cleared, and only then does the cull drop every mercenary. A tally taken
-	// after the cull would count the survivors of its own cull, which is zero
-	// for every type.
-	//
-	// IT NEEDS A WORLD. With none there is no live population to count, so the
-	// merge is skipped rather than run against an all-zero tally that would
-	// wipe every hired pool. Every production boundary has one -- continuity
-	// returns early on a nil world, AdvanceLine builds one, and the resume path
-	// hands the live one over -- and the callers that pass nil are the tools
-	// that open a town without playing a mission.
+	// The hires are settled before the carry drops them from the party. With
+	// no World nobody can be counted, so nothing is settled: the callers that
+	// pass none are the tools that open a town without playing a mission.
 	if w != nil && s.Town != nil {
-		s.Town.mercenaryBoundary(mercenaries)
+		s.Town.hires().endMission(hireState{town: s.Town}, hiresHome, men)
 	}
 	// PARTY-ENDCULL-026 expires attached effects before restoring the pools.
 	// Keep the real actor mapping until current-source return admission ends.
@@ -293,7 +283,7 @@ func (s *CampaignSession) carryEntryHome(n int, party []mapload.PartyMember, w *
 	}
 	s.Town.cityObjects = nil
 	if w != nil {
-		s.Town.mercenaryBoundary(liveMercenaries(party, w, ids))
+		s.Town.hires().endMission(hireState{town: s.Town}, hiresHome, s.Town.hires().count(party, ids, w))
 		s.Town.gold = int(w.Balance(s.localSlot()))
 	}
 	if address, ok := MissionMap(n); ok {
@@ -365,23 +355,20 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 	if s.live != nil && s.live.mission != nil && s.live.mission.resumed {
 		// Read before the carry, which resets the fallen bodies and sends the
 		// living hires of the tavern home.
-		fallen := fallenHires(ms.Party, ms.Start.IDs, ms.World)
-		var entry Town
-		if s.Town != nil {
-			entry.townState, entry.others = s.Town.townState, s.Town.others
-		}
+		men := s.Town.hires().count(ms.Party, ms.Start.IDs, ms.World)
+		again := s.Town.keepHires()
 		if refused := s.carryMissionHome(in, n, ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster); refused != "" {
 			return refused
 		}
 		s.retainReturnCity(in, n, ms.World)
 		if restart && s.Town != nil {
-			s.Town.mercPool, s.Town.mercHired, s.Town.others = entry.mercPool, entry.mercHired, entry.others
+			again()
 			if err := s.rebuildHired(in.table, restartHireRebuildCap); err != nil {
 				return err.Error()
 			}
 			s.Town.settleCityGroups(s.Carried)
 		} else if c := s.partyItems(in.table).departure(); c != nil {
-			loseHires(&c.bank, fallen)
+			c.hireProfile().endMission(c.hireState(), hiresLeft, men)
 			s.Town.hirePaid = s.Town.heldSums()
 		}
 		// A mission SAV's session holds no merchant stock; the town's one stock

@@ -192,7 +192,7 @@ func TestReleaseTwoTownHireGoesHomeAcrossAMissionSave(t *testing.T) {
 			g.Town.townID(), g.Town.MercenaryHired(typ), g.Town.mercenaryHiredElsewhere(typ))
 	}
 	m, w := g.live.mission, g.live.world
-	live := liveMercenaries(m.party, w, m.ids)[typ]
+	live := g.Town.hires().count(m.party, m.ids, w)[typ].living
 	if live != squad {
 		t.Fatalf("the loaded mission holds %d of West's %d men standing", live, squad)
 	}

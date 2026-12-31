@@ -109,8 +109,8 @@ func TestReleaseSecondDeadUnitHireSavesAndLoads(t *testing.T) {
 	if _, present := cold.live.world.Entity(hireID); present {
 		t.Fatalf("LOAD kept dead hire actor %d", hireID)
 	}
-	if fallen := fallenHires(cold.live.mission.party, cold.live.mission.ids, cold.live.world); !slices.Contains(fallen, 3) {
-		t.Fatalf("LOAD fallen hires = %v, want 3", fallen)
+	if men := bankHires.count(cold.live.mission.party, cold.live.mission.ids, cold.live.world); men[3].fallen != 1 {
+		t.Fatalf("LOAD counts hires %v, want hire 3 fallen", men)
 	}
 
 	rec, err := captureCurrentPartyTemplate(hireID, m, hero, f.Table)

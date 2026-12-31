@@ -704,56 +704,6 @@ func (t *Town) hiredSquad(typ int) int {
 	return 0
 }
 
-// mercenaryBoundary is MERC-DEATH-006's end-of-mission merge: the half of the
-// tavern economy that runs when a mission ends rather than when a man is hired.
-//
-// live is that type's mercenaries still standing when the mission ended, one
-// element per type, index zero unused as everywhere else here.
-//
-// THE TWO ARMS ARE NOT SYMMETRICAL. For a type that was hired the pool becomes
-// the live tally outright, so every man who died is gone from the pool for
-// good. For a type that was not hired the pool grows by one, and only while it
-// is under the campaign-authored original size held in mercCapacity, which is
-// the claim's MercenaryCount. A squad wiped on a mission therefore takes as
-// many further missions to rebuild as it lost men, and only while it is left at
-// home. A type the campaign never authored has capacity 0 and does not grow.
-//
-// Then all fifteen hire flags are zeroed, so no hire survives a mission.
-// That is the same fact DropHired states from the party's side.
-//
-// Every chapter town's tavern runs the merge, the party's and each other's:
-// a squad hired in one town goes home to that town's pool wherever the
-// mission ended. No type is hired in two towns at once, so each live count
-// has one owner.
-func (t *Town) mercenaryBoundary(live [16]int) {
-	if t == nil {
-		return
-	}
-	t.townState.mercenaryBoundary(live)
-	if len(t.others) == 0 {
-		return
-	}
-	others := make(map[int]townState, len(t.others))
-	for id, s := range t.others {
-		s.mercenaryBoundary(live)
-		others[id] = s
-	}
-	t.others = others
-}
-
-func (s *townState) mercenaryBoundary(live [16]int) {
-	for typ := 1; typ < len(s.mercPool); typ++ {
-		if s.mercHired[typ] {
-			s.mercPool[typ] = live[typ]
-			continue
-		}
-		if s.mercPool[typ] < s.mercCapacity[typ] {
-			s.mercPool[typ]++
-		}
-	}
-	s.mercHired = [16]bool{}
-}
-
 func (t *Town) credit(delta int64) { t.gold = saleCredit(t.gold, delta) }
 
 func (t *Town) spend(cost int) bool {

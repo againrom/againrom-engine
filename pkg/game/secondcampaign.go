@@ -175,21 +175,22 @@ func secondMissionWon(bank *[innBankSlots]int32, n int) bool {
 // mods are the missions the mods open after it.
 func (c *secondCampaign) complete(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, mods ...partyPlace) int {
 	bank, _ := w.ROM2ScenarioState()
-	return c.depart(bank, mods, fallenHires(party, ids, w))
+	return c.depart(bank, mods, c.hireProfile().count(party, ids, w))
 }
 
 // completeBank applies the ordinary departure to the bank a won mission left,
-// in which the fallen hires died, and answers the output DWORD: -1 unless a
-// case body stores one (R2-ENGINE-145, R2-ENGINE-146, R2-ENGINE-148,
+// in which no hire fell, and answers the output DWORD: -1 unless a case body
+// stores one (R2-ENGINE-145, R2-ENGINE-146, R2-ENGINE-148,
 // R2-SESSION-047..050).
-func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
-	return c.depart(bank, nil, fallen)
+func (c *secondCampaign) completeBank(bank [1024]int32) int {
+	return c.depart(bank, nil, nil)
 }
 
-// depart is completeBank with the exits of the mods, which stand before the
-// case's own: with no town available the first record opens at once
-// (R2-ENGINE-422), so a mod's mission plays before what follows.
-func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []int) int {
+// depart is completeBank with the count of the hires who marched and the
+// exits of the mods, which stand before the case's own: with no town available
+// the first record opens at once (R2-ENGINE-422), so a mod's mission plays
+// before what follows.
+func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, men map[int]hireCount) int {
 	if c.shop.policy == nil {
 		shop := newShopState(&bankShopProfile, shopRecordRows(c.shop.nativeRecords()))
 		c.shop.policy, c.shop.records = shop.policy, shop.records
@@ -199,7 +200,7 @@ func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []in
 	c.bank = bank
 	restored := c.restoreAvailable()
 	secondDepartureReset(&c.bank)
-	departHires(&c.bank, fallen)
+	c.hireProfile().endMission(c.hireState(), hiresDeparted, men)
 	sim.SetScenario(&c.bank, int64(896+n), 1)
 	remaining := c.available[:0]
 	for _, l := range c.available {

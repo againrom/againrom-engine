@@ -105,12 +105,12 @@ func (c chapterTownCampaign) talkRow(word innOffer) (town.OfferRow, bool) {
 }
 
 // innInput is the chapter's inn input: no options, the hire offers of the
-// profile's hire over the session's town.
-func (c chapterTownCampaign) innInput(p innProfile) (options, hires []innOffer) {
+// session's town.
+func (c chapterTownCampaign) innInput(innProfile) (options, hires []innOffer) {
 	if c.t.sess.Town == nil {
 		return nil, nil
 	}
-	return nil, innOffers(nil, innState{hire: p.hire, home: c.t.sess.Town, table: c.t.in.Table})
+	return nil, innOffers(nil, innState{hire: c.t.sess.Town.hires(), home: c.t.sess.Town, table: c.t.in.Table})
 }
 
 // townShop is the session's town-arrival shop, none while the session holds

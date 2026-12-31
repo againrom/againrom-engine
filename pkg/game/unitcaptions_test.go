@@ -103,7 +103,7 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 		t.Fatal("campaign party", len(party), err)
 	}
 	for i, p := range party {
-		built, ok := mapload.CampaignActor(f.Table, mapload.CampaignActorSpec{Profile: bankHires.rows[i].arm, Identity: i + 1, Stage: 70, Hire: true}, nil)
+		built, ok := mapload.CampaignActor(f.Table, mapload.CampaignActorSpec{Profile: bankHires.rows[i].actor.Profile, Identity: i + 1, Stage: 70, Hire: true}, nil)
 		if !ok || p.Name != keys[i] || !reflect.DeepEqual(p, built) {
 			t.Fatalf("hire %d did not use its template: %+v", i+1, p)
 		}

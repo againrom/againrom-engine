@@ -220,7 +220,7 @@ func stateLeaks(one, two *Town) []string {
 	if one.MercenaryHired(1) != hired {
 		leaks = append(leaks, "hire")
 	}
-	two.mercenaryBoundary([16]int{})
+	two.hires().endMission(hireState{town: two}, hiresHome, nil)
 	if !reflect.DeepEqual(one.Offers(TownTavern), offers) {
 		leaks = append(leaks, "offers")
 	}

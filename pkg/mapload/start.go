@@ -1097,8 +1097,8 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 	// IT DOES NOT BY ITSELF STOP HIM CROSSING THE BOUNDARY, and nothing
 	// here claims it does: CarryParty carries the whole party by index and
 	// consults no band. DropHired takes the hired men out at the mission's
-	// end (`PARTY-MERC-007`), and Town.mercenaryBoundary merges the count
-	// per type into the pool (`MERC-DEATH-006`).
+	// end (`PARTY-MERC-007`), and the walk over the hires puts the
+	// count per type into the pool (`MERC-DEATH-006`).
 	typeID := p.ServerTypeID()
 	dying, err := partyDyingTime(p, hero, typeID, t)
 	if err != nil {

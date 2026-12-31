@@ -9,11 +9,13 @@ import (
 )
 
 // The hire scan: pkg/game/hire.go holds the hire rows of both games, the one
-// producer hireMembers and the one transaction hireDeal.run. Outside that
-// file no production source names a second-game hire slot (bank 511..571 or
-// the slot constants), sets a hire field of a campaign actor spec, writes a
-// first-game hire flag except where hireWriters names it, or adds a method
-// to hireDeal; and no source anywhere declares a retired second producer.
+// producer hireMembers, the one transaction hireDeal.run and the one walk at
+// a mission's end, hireProfile.endMission. Outside that file no production
+// source names a second-game hire slot (bank 511..571 or the slot constants),
+// sets a hire field of a campaign actor spec, writes a first-game hire flag
+// or pool except where hireWriters names it, names a game's hire profile
+// except where hireProfileFiles does, or adds a method to hireDeal; and no
+// source anywhere declares a retired second producer or walk.
 const hireFile = "pkg/game/hire.go"
 
 var hireSlotNames = map[string]bool{"secondHireSlots": true, "secondHireSelection": true, "secondHireAvailability": true, "secondHireTown": true}
@@ -21,10 +23,20 @@ var hireSlotNames = map[string]bool{"secondHireSlots": true, "secondHireSelectio
 var retiredHireBuilders = map[string]bool{"mercenaryHire": true, "mercenaryReturn": true, "hireOrFire": true, "buildMercenarySquad": true,
 	"buildSiegeSquad": true, "missionParty": true, "innHires": true, "keyedCampaignActor": true}
 
+// retiredHireEnds are the walks at a mission's end that
+// hireProfile.endMission and hireProfile.count replaced.
+var retiredHireEnds = map[string]bool{"mercenaryBoundary": true, "liveMercenaries": true, "departHires": true, "loseHires": true, "fallenHires": true}
+
+// hireProfileFiles are the files that pick a game's hire profile: the rows of
+// its files and of its record reader. Any other source asks hireProfile.
+var hireProfileFiles = map[string]bool{hireFile: true, "pkg/game/gamefiles.go": true, "pkg/game/savread.go": true}
+
 // hireWriters names the functions that may write or hand out a first-game
-// hire flag outside hire.go: the travel restore copies a validated record,
-// and squadDeal hands the flag to the transaction.
-var hireWriters = map[string]bool{"pkg/game/towntravel.go:restoreTowns": true, "pkg/game/tavern.go:squadDeal": true}
+// hire flag or pool outside hire.go: a new town's stock, the restores of a
+// save, and squadDeal, which hands the flag to the transaction. None runs at
+// a mission's end.
+var hireWriters = map[string]bool{"pkg/game/town.go:newTownState": true, "pkg/game/town.go:newTownFromCampaignProgress": true,
+	"pkg/game/save.go:restoreTown": true, "pkg/game/towntravel.go:restoreTowns": true, "pkg/game/tavern.go:squadDeal": true}
 
 // CheckHire reports every hire shape outside the hire rows. files is keyed
 // by module-relative slash path, as LoadDrawnTextSources returns it.
@@ -56,6 +68,9 @@ func CheckHire(files map[string]string) []Violation {
 				if retiredHireBuilders[owner] {
 					vs = append(vs, Violation{From: at(fn), Reason: owner + " is a retired second hire producer; hires are built by hireMembers from the hire rows"})
 				}
+				if retiredHireEnds[owner] {
+					vs = append(vs, Violation{From: at(fn), Reason: owner + " is a retired second walk at a mission's end; hireProfile.endMission settles the hires"})
+				}
 				if recv := receiverName(fn.Recv); recv == "hireDeal" && (name != hireFile || owner != "run") {
 					vs = append(vs, Violation{From: at(fn), Reason: "hireDeal." + owner + " is a second hire transaction; hireDeal.run in " + hireFile + " is the only one"})
 				}
@@ -63,9 +78,17 @@ func CheckHire(files map[string]string) []Violation {
 			if name == hireFile || !strings.HasPrefix(name, "pkg/game/") {
 				continue
 			}
+			written := func(n ast.Node, lhs ast.Expr) {
+				if what := hireCell(lhs); what != "" && !hireWriters[name+":"+owner] {
+					vs = append(vs, Violation{From: at(n), Reason: owner + " writes a first-game hire " + what + "; hireDeal.run and hireProfile.endMission write the hires"})
+				}
+			}
 			ast.Inspect(decl, func(n ast.Node) bool {
 				switch x := n.(type) {
 				case *ast.Ident:
+					if (x.Name == "tavernHires" || x.Name == "bankHires") && !hireProfileFiles[name] {
+						vs = append(vs, Violation{From: at(x), Reason: owner + " names a game's hire profile " + x.Name + "; hireProfile answers the game's own"})
+					}
 					if hireSlotNames[x.Name] {
 						vs = append(vs, Violation{From: at(x), Reason: owner + " names the hire slot " + x.Name + "; hire slots are read through the hire rows"})
 					}
@@ -79,16 +102,16 @@ func CheckHire(files map[string]string) []Violation {
 					}
 				case *ast.AssignStmt:
 					for _, lhs := range x.Lhs {
-						if isHireFlag(lhs) && !hireWriters[name+":"+owner] {
-							vs = append(vs, Violation{From: at(x), Reason: owner + " writes a first-game hire flag; hireDeal.run is the hire transaction"})
-						}
+						written(x, lhs)
 						if sel, ok := ast.Unparen(lhs).(*ast.SelectorExpr); ok && sel.Sel.Name == "Hire" {
 							vs = append(vs, Violation{From: at(x), Reason: owner + " sets Hire of a campaign actor spec; hireMembers builds every hire"})
 						}
 					}
+				case *ast.IncDecStmt:
+					written(x, x.X)
 				case *ast.UnaryExpr:
-					if x.Op == token.AND && isHireFlag(x.X) && !hireWriters[name+":"+owner] {
-						vs = append(vs, Violation{From: at(x), Reason: owner + " takes a first-game hire flag's address; hireDeal.run is the hire transaction"})
+					if what := hireCell(x.X); x.Op == token.AND && what != "" && !hireWriters[name+":"+owner] {
+						vs = append(vs, Violation{From: at(x), Reason: owner + " takes a first-game hire " + what + "'s address; hireDeal.run is the hire transaction"})
 					}
 				case *ast.CompositeLit:
 					if lastName(x.Type) != "CampaignActorSpec" {
@@ -117,10 +140,16 @@ func isBank(e ast.Expr) bool {
 	return lastName(e) == "bank"
 }
 
-// isHireFlag reports whether e is an element of a first-game hire flag list.
-func isHireFlag(e ast.Expr) bool {
-	ix, ok := e.(*ast.IndexExpr)
-	return ok && lastName(ix.X) == "mercHired"
+// hireCell names the first-game hire cell e is, the whole list or an element
+// of it: a flag or a pool, "" for neither.
+func hireCell(e ast.Expr) string {
+	if ix, ok := ast.Unparen(e).(*ast.IndexExpr); ok {
+		e = ix.X
+	}
+	if _, ok := ast.Unparen(e).(*ast.SelectorExpr); !ok {
+		return ""
+	}
+	return map[string]string{"mercHired": "flag", "mercPool": "pool"}[lastName(e)]
 }
 
 // holdsHireSlot reports whether an index expression holds an integer

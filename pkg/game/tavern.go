@@ -26,7 +26,7 @@ func (t *townScreen) tavernMercenaries() []TavernOffer {
 		return nil
 	}
 	var out []TavernOffer
-	for _, o := range innOffers(nil, innState{hire: &tavernHires, home: t.sess.Town, table: t.in.Table}) {
+	for _, o := range innOffers(nil, innState{hire: t.sess.Town.hires(), home: t.sess.Town, table: t.in.Table}) {
 		out = append(out, TavernOffer{Type: o.npc, Count: o.count, Capacity: o.capacity, Price: o.price,
 			Hired: o.high, Affordable: o.affordable})
 	}
@@ -291,7 +291,7 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 // cost from the town's purse and the type's hired flag, refused while
 // another town holds the type or the pool is empty. fire dismisses it.
 func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
-	row, ok := tavernHires.row(typ)
+	row, ok := t.hires().row(typ)
 	d := hireDeal{fire: fire, price: price, row: row}
 	if t == nil || !ok || typ >= len(t.mercPool) {
 		return d
@@ -313,7 +313,7 @@ func (t *townScreen) tavernSquad(typ, count int) ([]mapload.PartyMember, bool) {
 	if t == nil || t.sess == nil {
 		return nil, false
 	}
-	return hireMembers(&tavernHires, hireState{town: t.sess.Town, table: t.in.Table}, typ, count)
+	return hireMembers(t.sess.Town.hires(), hireState{town: t.sess.Town, table: t.in.Table}, typ, count)
 }
 
 // siegeHireName is the Units row name of a hired siege engine (tavern type 1
@@ -330,7 +330,8 @@ func siegeHireName(typ int) string {
 // equals a fresh one.
 func siegeHireMember(c data.Collection, typ int) (mapload.PartyMember, bool) {
 	var member mapload.PartyMember
-	members, ok := hireMembers(&tavernHires, hireState{table: &mapload.Table{Units: c}}, typ, 1)
+	table := &mapload.Table{Units: c}
+	members, ok := hireMembers(tableFiles(table).hire, hireState{table: table}, typ, 1)
 	if ok {
 		member = members[0]
 	}

@@ -19,6 +19,7 @@ import (
 	"againrom/pkg/render/menu"
 	"againrom/pkg/rowtable"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -655,6 +656,23 @@ func MultiplayerMapRuleOf(g base.Game) MultiplayerMapRule { return filesOf(g).mu
 
 // tableEdition is mapload.TableEdition(t), as a value.
 func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(t) }
+
+// hireProfile is the hire of the game campaign c belongs to: the bank's, and
+// the tavern's for no bank campaign.
+func (c *secondCampaign) hireProfile() *hireProfile {
+	if c == nil {
+		return &tavernHires
+	}
+	return &bankHires
+}
+
+// hireProfile is the hire of the game whose catalog the book is.
+func (b *townBook) hireProfile() *hireProfile {
+	if b.offerTable() == town.InnTable {
+		return &bankHires
+	}
+	return &tavernHires
+}
 
 // tableCampaign and tableFiles are the campaign service and file readers of
 // that edition.

@@ -32,6 +32,18 @@ func TestCheckHireNamesEveryShape(t *testing.T) {
 			"package game\nfunc (c *secondCampaign) hireOrFire(npc int) string { return \"\" }\n", "hireOrFire is a retired second hire producer"},
 		{"a hire flag write", "pkg/game/a.go",
 			"package game\nfunc (t *Town) hire(typ int) { t.mercHired[typ] = true }\n", "hire writes a first-game hire flag"},
+		{"a pool write", "pkg/game/a.go",
+			"package game\nfunc (s *townState) after(typ int) { s.mercPool[typ]++ }\n", "after writes a first-game hire pool"},
+		{"whole lists put back", "pkg/game/a.go",
+			"package game\nfunc back(t, e *Town) { t.mercPool, t.mercHired = e.mercPool, e.mercHired }\n", "back writes a first-game hire flag"},
+		{"a new town's stock", "pkg/game/town.go",
+			"package game\nfunc newTownState() (s townState) { s.mercPool[1] = 4; return s }\n", ""},
+		{"a second walk at a mission's end", "pkg/game/a.go",
+			"package game\nfunc (t *Town) mercenaryBoundary(live [16]int) {}\n", "mercenaryBoundary is a retired second walk"},
+		{"a game's hire profile", "pkg/game/a.go",
+			"package game\nvar p = &bankHires\n", "package scope names a game's hire profile bankHires"},
+		{"the game's files", "pkg/game/gamefiles.go",
+			"package game\nvar p = &tavernHires\n", ""},
 		{"a hire flag address", "pkg/game/a.go",
 			"package game\nfunc (t *Town) hire(typ int) *bool { return &t.mercHired[typ] }\n", "hire takes a first-game hire flag's address"},
 		{"the travel restore", "pkg/game/towntravel.go",
@@ -76,7 +88,8 @@ func TestCheckHireNamesEveryShape(t *testing.T) {
 	}
 }
 
-// TestHireHasOneProducerAndOneTransaction is the live-tree half.
+// TestHireHasOneProducerAndOneTransaction is the live-tree half, with the one
+// walk at a mission's end.
 func TestHireHasOneProducerAndOneTransaction(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -90,7 +103,7 @@ func TestHireHasOneProducerAndOneTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"func hireMembers(", "func (d hireDeal) run("} {
+	for _, want := range []string{"func hireMembers(", "func (d hireDeal) run(", "func (p *hireProfile) endMission("} {
 		if !strings.Contains(files[hireFile], want) {
 			t.Fatalf("%s holds no %q; the scan guards nothing", hireFile, want)
 		}

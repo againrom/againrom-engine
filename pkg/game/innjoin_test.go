@@ -107,8 +107,7 @@ func TestInnTalkBringsACompanionInPlaceOfHisOwnComings(t *testing.T) {
 		visit(30)
 		talk("22")
 		innRecordClose(screen)
-		hire, _ := bankHires.row(2)
-		if party("after the cancelled talk", 21); !c.has(secondMission(30)) || c.bank[hire.availability] != 1 {
+		if party("after the cancelled talk", 21); !c.has(secondMission(30)) || c.bank[secondHireAvailability+1] != 1 {
 			t.Fatalf("the cancelled coming took mission 30 or the second hire: %v", c.available)
 		}
 		visit(40)
