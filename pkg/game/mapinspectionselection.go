@@ -768,23 +768,30 @@ func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.I
 // kind first so the lower indices still name their records.
 func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionEdit, said error) {
 	defer s.worded(&said)
-	order := slices.Clone(refs)
-	slices.SortStableFunc(order, func(a, b ui.RecordRef) int {
-		if a.Kind != b.Kind {
-			return strings.Compare(a.Kind.String(), b.Kind.String())
-		}
-		return b.Index - a.Index
-	})
+	var order []ui.RecordRef
 	var refusals []string
 	deleted := 0
 	d, err := s.setEdit(func(m *mapedit.Editor) (bool, error) {
 		refusals, deleted = nil, 0
+		order = s.wholeStrokes(m, refs)
+		slices.SortStableFunc(order, func(a, b ui.RecordRef) int {
+			if a.Kind != b.Kind {
+				return strings.Compare(a.Kind.String(), b.Kind.String())
+			}
+			return b.Index - a.Index
+		})
 		for i, err := range applySteps(m, len(order), func(i int) error {
 			k, err := s.selectionKind(order[i].Kind)
 			if err == nil {
 				err = s.deleteGate(order[i].Kind)
 			}
-			if err == nil {
+			switch {
+			case err != nil:
+			case k == mapedit.KindEnchantment:
+				// The strokes are widened already: deleteRecord would take one
+				// again and move the indices still to go.
+				err = deleteObject(m, k, order[i].Index)
+			default:
 				err = deleteRecord(m, s.numbers(), k, order[i].Index)
 			}
 			return err
@@ -800,9 +807,26 @@ func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionE
 	if err != nil {
 		return ui.SelectionEdit{}, err
 	}
-	out := ui.SelectionEdit{Doc: d, Note: selectionNote(s.inspector.word("editor.selection.deleted"), deleted, len(refs), nil), Refusals: refusals}
+	out := ui.SelectionEdit{Doc: d, Note: selectionNote(s.inspector.word("editor.selection.deleted"), deleted, len(order), nil), Refusals: refusals}
 	if d == nil {
 		out.Selected = refs
 	}
 	return out, nil
+}
+
+// wholeStrokes is refs with every trap of each selected trap's stroke, each
+// record once.
+func (s *mapInspectionEdits) wholeStrokes(m *mapedit.Editor, refs []ui.RecordRef) []ui.RecordRef {
+	out := slices.Clone(refs)
+	for _, ref := range refs {
+		if k, err := s.selectionKind(ref.Kind); err != nil || k != mapedit.KindEnchantment {
+			continue
+		}
+		for _, i := range m.SpellSet(ref.Index) {
+			if r := (ui.RecordRef{Kind: ref.Kind, Index: i}); !slices.Contains(out, r) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }

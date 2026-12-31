@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"maps"
 	"slices"
 
 	"againrom/pkg/formats/alm"
@@ -347,6 +348,14 @@ func (p *regionPlan) speaker(id int) {
 	p.refs[copyReference{copySpeaker, uint32(id)}] = uint32(id)
 }
 
+// say notes a speaker a trigger copied between maps names.
+func (p *regionPlan) say(id int) {
+	if p.said == nil {
+		p.said = map[int]bool{}
+	}
+	p.said[id] = true
+}
+
 func regionDefinitions(d mod.Data) bool {
 	return !d.Creatures.Empty() || !d.Structures.Empty() || !d.Objects.Empty() || !d.Items.Empty() || !d.Spells.Empty() || !d.Terrain.Empty() || !d.Characters.Empty()
 }
@@ -376,6 +385,9 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 			p.used[p.vars.number(mark)] = true
 		}
 		if !region {
+			for id := range file.speakerRefs(from.inspector) {
+				p.say(id)
+			}
 			return d, nil
 		}
 		for id := range file.speakerRefs(from.inspector) {
@@ -445,6 +457,12 @@ func (p *regionPlan) triggerReferences(clip *selectionClip, to *mapInspectionEdi
 						p.used[p.vars.number(ref.value)] = true
 					}
 					if !region {
+						if ref.kind == ui.ScriptMessageParameter && !n.InteractiveMessage() {
+							text, _ := from.messagePage(ref.value)
+							for _, id := range messageSpeakers([]byte(text)) {
+								p.say(id)
+							}
+						}
 						continue
 					}
 					switch ref.kind {
@@ -498,19 +516,29 @@ func (p *regionPlan) planSpeakers(clip *selectionClip, to *mapInspectionEdits) {
 		p.planModSpeakers(from, to, shown)
 	}
 	if checkMap {
-		own, err := clip.source.MapSpeakers()
-		if err != nil {
-			p.block(to.inspector.inLanguage(unreadRef(from.ownMap(), err)).Error())
-			return
-		}
-		for _, r := range own {
-			if _, bound := p.units[int32(r.Unit)]; bound || shown[int(r.Number)] {
-				p.block(fmt.Sprintf("map speaker %d: %s", r.Number, r.Name))
-				delete(shown, int(r.Number))
-			}
+		p.blockMapSpeakers(clip, to, shown)
+	}
+}
+
+// blockMapSpeakers refuses a copy that shows or binds a speaker of the source
+// map: its number names a row of that map alone.
+func (p *regionPlan) blockMapSpeakers(clip *selectionClip, to *mapInspectionEdits, shown map[int]bool) {
+	if len(p.units) == 0 && !slices.ContainsFunc(slices.Collect(maps.Keys(shown)), func(id int) bool { return alm.InMapSpeakerBand(int64(id)) }) {
+		return
+	}
+	own, err := clip.source.MapSpeakers()
+	if err != nil {
+		p.block(to.inspector.inLanguage(unreadRef(clip.host.ownMap(), err)).Error())
+		return
+	}
+	left := maps.Clone(shown)
+	for _, r := range own {
+		if _, bound := p.units[int32(r.Unit)]; bound || left[int(r.Number)] {
+			p.block(fmt.Sprintf("map speaker %d: %s", r.Number, r.Name))
+			delete(left, int(r.Number))
 		}
 	}
-	for id := range shown {
+	for _, id := range slices.Sorted(maps.Keys(left)) {
 		if alm.InMapSpeakerBand(int64(id)) {
 			p.block(fmt.Sprintf("map speaker %d", id))
 		}

@@ -86,6 +86,9 @@ type regionPlan struct {
 	used     map[uint32]bool
 	spells   map[uint16]bool
 	links    []regionSpell
+	// said are the speakers the pages and dialogues of triggers copied
+	// between maps name; a region copy keeps its own in refs.
+	said map[int]bool
 }
 
 type regionSpell struct{ source, owner, slot int }
@@ -173,6 +176,7 @@ func (p *regionPlan) planTriggerNumbers(clip *selectionClip, to *mapInspectionEd
 	if p.refs == nil && len(p.Refused) != 0 {
 		p.Refused = []string{to.inspector.inLanguage(variablesFull(to.model.Profile(), len(p.Refused), 0)).Error()}
 	}
+	p.blockMapSpeakers(clip, to, p.said)
 	return nil
 }
 

@@ -1600,6 +1600,7 @@ profile for that game. The shortcut works on the map even with the strip hidden.
 
 In ordinary windows in town and on the world map, `hero="any"`, `"fighter"` or `"mage"`
 binds the starting hero. Read the hero, items and book in the fill function.
+Without `hero=` a window has no `v.hero`; in a room it means all members.
 A button can run [town commands](#change-something-in-a-town).
 Changes to live settings take effect immediately and travel with the
 campaign save into the next mission. A shop or inn on a mission map uses
@@ -1771,7 +1772,7 @@ ui.entry("town", "Trainer", room, at=(290, 40), town="kaarg")
 
 | Call | Effect |
 |---|---|
-| `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, style="button")` | All squares by default. `at=(x,y)` puts the button on the picture. Omit it for the side button. |
+| `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, key=False, style="button")` | All squares by default. `at=(x,y)` puts the button on the picture. Omit it for the side button. |
 | `ui.room(*panels, commands=[], background=None, pack=False, book=False)` | Up to 8 panels and 4 command buttons. Black field or a 464×480 `ui.art` picture. |
 | `ui.panel(at, size, *rows, tip=None)` | Two pairs of integers. At least 108×108 inside the field. Window rows start 20 pixels inside the frame and do not scroll. |
 | `ui.button(id, label, line=None, tip=None, style="frame", on_press=train)` | Text or integer. `line` goes below the label. Use unique IDs across panels and commands, up to 64 controls. |
@@ -1891,7 +1892,7 @@ def lessons(v):
                      ui.button("one", "One lesson", on_press=buy_one),
                      ui.button("many", "As many as I can pay", on_press=buy_lessons))
 
-ui.entry("town", "Lessons", lessons)
+ui.entry("town", "Lessons", lessons, hero="any")
 
 def lesson_price(level):
     return 25 * (level + 1)
@@ -2274,8 +2275,8 @@ install's resource files hold it: `main/`, `graphics/`, `scenario/`,
 The second game's map text, `main/text/globalmap.txt`, is merged by section: a
 `#title<n>` or `#briefing<n>` the mod's file holds replaces the install's, a
 new one is added, and every other card of the install stays as it is. Write
-only the sections the mod changes. When two mods carry the file, the later one
-replaces the earlier whole. The game finds a section by the first key that
+only the sections the mod changes. When two mods carry the file, the later one's
+sections go over the earlier's; the others stay. The game finds a section by the first key that
 begins with the asked one. A new section it could not find so, such as
 `#title3` beside the install's `#title30`, refuses launch with its name; use
 the mission row's `title` and `briefing` there.

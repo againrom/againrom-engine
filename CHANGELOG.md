@@ -163,6 +163,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In every event of a mission a mod can now pay or charge gold, give an item or experience, and change the health, mana, stats and skills of a unit at once. Orc hunt pays at the fifth kill.
 - [BASE] One item name in a mod gives one and the same thing worn, in the bag, in the cells and in the shop; -check names a line that now gives another thing.
 - [BASE] Body, reaction, mind and spirit a hero gains in a mission now count once. When a companion joined, or after a load with one, they counted again.
+- [ROM2] Deleting selected traps in the map editor no longer takes traps you did not select.
+- [BASE] In the map editor a new unit no longer takes the number of a deleted one that a speaker or a check still names, and a new group no longer takes the number a script or an outpost names.
+- [BASE] The map editor no longer copies to another map a trigger whose line one of this map's speakers says; before, a speaker of the other map said it.
+- [BASE] The guide for mod makers is corrected: its example of a lessons window now works, and it says what two mods with a world map text do.
 
 ## 0.183.0
 

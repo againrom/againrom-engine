@@ -311,8 +311,8 @@ func (e *Editor) secondIDs() (map[uint32]bool, error) {
 }
 
 // takeID gives the lowest id from 1 that no structure or unit holds and no
-// script parameter or record names (DIV-7343), and raises the session's next
-// id above it.
+// script parameter, compared constant, speaker row or record names
+// (DIV-7343), and raises the session's next id above it.
 func (e *Editor) takeID() (uint32, error) {
 	used, err := e.secondIDs()
 	if err != nil {
@@ -323,12 +323,18 @@ func (e *Editor) takeID() (uint32, error) {
 			return 0, err
 		}
 	}
-	named, err := e.recordNumbers()
+	records, err := e.recordNumbers()
 	if err != nil {
 		return 0, err
 	}
-	for id := range named {
-		used[id] = true
+	named, err := e.namedUnitNumbers()
+	if err != nil {
+		return 0, err
+	}
+	for _, numbers := range []map[uint32]bool{records, named} {
+		for id := range numbers {
+			used[id] = true
+		}
 	}
 	for id := uint32(1); id <= secondMaxID; id++ {
 		if !used[id] {

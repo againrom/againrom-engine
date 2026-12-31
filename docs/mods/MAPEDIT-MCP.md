@@ -829,9 +829,10 @@ Read tools answer JSON and change nothing:
   In a trial (`check` at `Trigger/N`) a change named `worn` gives the worn place as `id` and the
   item's name in `from` or `to`.
 - **Groups.** A unit's Add steps include `group`. Without a `group` value a
-  new unit takes the lowest group number no unit of the map carries, so each
-  unit added that way is a script group of its own; a `group` value always
-  wins. `set` at `groups` puts units in one group afterwards.
+  new unit takes the lowest group number that no unit of the map carries and
+  no script or outpost names, so each unit added that way is a script group of
+  its own; a `group` value always wins. `set` at `groups` puts units in one
+  group afterwards.
 - **Playable area.** The border ring is the 8 cells next to each edge of the
   map (`mapload.Playable`); at load the game moves a unit placed there to the
   nearest inner cell. `add` and `read` at `map` answer `playable` as `x0,y0..x1,y1`

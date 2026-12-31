@@ -533,7 +533,8 @@ sprtool png graphics.res backpack/spritesb.256 spritesb.256
 `ui.entry("town", "Охота", hunt)`.
 
 В городе и на карте мира обычное окно с `hero="any"`, `"fighter"` или `"mage"`
-показывает героя, с которым игрок начал кампанию. При отрисовке можно читать данные героя,
+показывает героя, с которым игрок начал кампанию. Без `hero=` в окне нет `v.hero`;
+для комнаты это значит всех участников отряда. При отрисовке можно читать данные героя,
 его вещи и книгу. Кнопка может вызвать команды города. Изменения настроек действуют сразу,
 сохраняются с кампанией и переходят в следующую миссию.
 
@@ -663,7 +664,7 @@ ui.entry("town", "Тренер", room, at=(290, 40), town="kaarg")
 
 | Вызов | Что делает |
 |---|---|
-| `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, style="button")` | По умолчанию во всех городах. `at=(x,y)` ставит кнопку на рисунке, без него кнопка сбоку. |
+| `ui.entry("town", caption, fill, hero=None, at=None, town=None, tip=None, key=False, style="button")` | По умолчанию во всех городах. `at=(x,y)` ставит кнопку на рисунке, без него кнопка сбоку. |
 | `ui.room(*panels, commands=[], background=None, pack=False, book=False)` | До 8 панелей и 4 команд. Фон чёрный или рисунок `ui.art` ровно 464×480. |
 | `ui.panel(at, size, *rows, tip=None)` | Две пары целых чисел. Панель от 108×108 целиком внутри поля. Строки как в окне, отступ от рамки 20 точек, прокрутки нет. |
 | `ui.button(id, label, line=None, tip=None, style="frame", on_press=train)` | Текст или целое число. `line` под подписью. До 64 элементов управления, разные `id` во всех панелях и командах. |
@@ -790,7 +791,7 @@ def lessons(v):
                      ui.button("one", "Один урок", on_press=buy_one),
                      ui.button("many", "Сколько хватит золота", on_press=buy_lessons))
 
-ui.entry("town", "Уроки", lessons)
+ui.entry("town", "Уроки", lessons, hero="any")
 
 def lesson_price(level):
     return 25 * (level + 1)

@@ -589,8 +589,9 @@ func (s *mapInspectionEdits) newUnitGroup(r ui.InspectionNewRecord) int64 {
 	return s.freeGroup(owner)
 }
 
-// freeGroup is the lowest group number no unit of owner's group key carries;
-// a negative owner names no key, so every unit of the map counts.
+// freeGroup is the lowest group number no unit of owner's group key carries
+// and no script parameter or outpost names; a negative owner names no key, so
+// every unit of the map counts.
 func (s *mapInspectionEdits) freeGroup(owner int64) int64 {
 	view, err := s.model.Map()
 	if err != nil {
@@ -602,6 +603,13 @@ func (s *mapInspectionEdits) freeGroup(owner int64) int64 {
 		if owner < 0 || row.groupOwner(int64(u.Owner)) == row.groupOwner(owner) {
 			used[int64(u.GroupID)] = true
 		}
+	}
+	named, err := s.model.NamedGroups()
+	if err != nil {
+		return 1
+	}
+	for g := range named {
+		used[int64(g)] = true
 	}
 	n := int64(1)
 	for used[n] {

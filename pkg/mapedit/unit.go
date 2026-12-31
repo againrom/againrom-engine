@@ -68,8 +68,8 @@ func renumberUnit(e *Editor, w walk, rec []byte) error {
 }
 
 // nextUnitID is the unit id one above the highest of the units w walks and of
-// the Target_Unit parameters of the script, past every id a surviving unit
-// spell record names: a unit that took it would take the spell.
+// the Target_Unit parameters of the script, past every id the map still names
+// (namedUnitNumbers).
 func (e *Editor) nextUnitID(w walk) (uint16, error) {
 	highest := uint32(0)
 	for k := 0; k < w.n(); k++ {
@@ -81,11 +81,11 @@ func (e *Editor) nextUnitID(w walk) (uint16, error) {
 		return 0, err
 	}
 	highest = max(highest, scripted)
-	view, err := e.Map()
+	named, err := e.namedUnitNumbers()
 	if err != nil {
 		return 0, err
 	}
-	for named := view.UnitSpellKeys(); highest < 0xFFFF && named[highest+1]; {
+	for highest < 0xFFFF && named[highest+1] {
 		highest++
 	}
 	if highest >= 0xFFFF {
@@ -172,15 +172,78 @@ func (e *Editor) scriptTargets(param uint32, visit func(v uint32)) error {
 	return nil
 }
 
+// namedUnitNumbers is every unit number the map names, whether a unit holds it
+// or not: the script's Target_Unit parameters and the numbers its checks
+// compare a unit with, the unit spell records and the speaker rows. A new unit
+// that took one would answer to it. A speakers record that does not decode
+// names nothing.
+func (e *Editor) namedUnitNumbers() (map[uint32]bool, error) {
+	m, err := e.Map()
+	if err != nil {
+		return nil, err
+	}
+	sc, err := m.Script()
+	if err != nil {
+		return nil, err
+	}
+	named := m.UnitSpellKeys()
+	if err := e.scriptTargets(paramUnit, func(v uint32) { named[v] = true }); err != nil {
+		return nil, err
+	}
+	checks := map[uint32]alm.ScriptNode{}
+	for _, n := range sc.Conditions {
+		checks[n.ID] = n
+	}
+	ops := e.Profile().Ops
+	for _, t := range sc.Triggers {
+		for k := range t.Pairs() {
+			left, right, cmp := t.Pair(k)
+			if cmp > 1 {
+				continue
+			}
+			for _, side := range [2][2]uint32{{left, right}, {right, left}} {
+				check, number := checks[side[0]], checks[side[1]]
+				if scriptprofile.ComparesUnit(ops, check.Opcode, number.Opcode, number.Type[0]) {
+					named[number.Value[0]] = true
+				}
+			}
+		}
+	}
+	speakers, _ := m.Speakers()
+	for _, row := range speakers {
+		named[uint32(row.Unit)] = true
+	}
+	return named, nil
+}
+
 func (e *Editor) ScriptGroups() (map[uint32]bool, error) {
 	used := map[uint32]bool{}
 	err := e.scriptTargets(paramGroup, func(group uint32) { used[group] = true })
 	return used, err
 }
 
-// HighestGroup is the highest group id a type-6 record holds or a
-// Target_Group parameter of the type-7 script names, 0 when there is none: a
-// group id above it is one no record and no script of the map uses.
+// NamedGroups is every group number the map names, whether a unit carries it or
+// not: the script's Target_Group parameters and the outposts. The one place a
+// new group asks.
+func (e *Editor) NamedGroups() (map[uint32]bool, error) {
+	named, err := e.ScriptGroups()
+	if err != nil {
+		return nil, err
+	}
+	m, err := e.Map()
+	if err != nil {
+		return nil, err
+	}
+	outposts, _ := m.OutpostEntries()
+	for _, o := range outposts {
+		named[o.Group] = true
+	}
+	return named, nil
+}
+
+// HighestGroup is the highest group id a type-6 record holds or the map names
+// (NamedGroups), 0 when there is none: a group id above it is one no record,
+// script or outpost of the map uses.
 func (e *Editor) HighestGroup() (uint64, error) {
 	m, err := e.Map()
 	if err != nil {
@@ -191,11 +254,16 @@ func (e *Editor) HighestGroup() (uint64, error) {
 	// whether the game reserves them or reads them as ordinary groups: no
 	// fresh id can equal one, and counting them would push the counter into
 	// the reserved band.
-	highest, err := e.highestScriptTarget(paramGroup, uint64(scriptprofile.PlayerGroupBase)+1)
+	named, err := e.NamedGroups()
 	if err != nil {
 		return 0, err
 	}
-	out := uint64(highest)
+	out := uint64(0)
+	for g := range named {
+		if g <= scriptprofile.PlayerGroupBase {
+			out = max(out, uint64(g))
+		}
+	}
 	for _, u := range m.Units {
 		if u.GroupID <= scriptprofile.PlayerGroupBase {
 			out = max(out, uint64(u.GroupID))
