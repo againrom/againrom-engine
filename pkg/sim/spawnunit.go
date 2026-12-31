@@ -90,36 +90,21 @@ func (w *World) spawnUnit(c SpellCreature, owner uint32, x, y int32) (EntityID, 
 // the lowest computer player the lowest person's player is hostile to.
 func (w *World) spawnOwner(asked rules.UnitOwnerChoice) (uint32, bool) {
 	if asked.Named {
-		if asked.Player <= 0 || asked.Player >= int64(w.players()) {
-			return 0, false
-		}
-		return uint32(asked.Player), w.playerOnMap(uint32(asked.Player))
+		return uint32(asked.Player), w.playerOnMap(asked.Player)
 	}
 	people := w.HumanOwners()
-	for slot := uint32(1); len(people) != 0 && slot < w.players(); slot++ {
-		if !w.HumanOwner(slot) && w.playerOnMap(slot) && w.relations.Hostile(people[0], slot) {
+	for _, slot := range w.mapPlayers() {
+		if len(people) != 0 && !w.HumanOwner(slot) && !w.PlayerLeft(slot) && w.relationOf(people[0], slot) == rules.RelationHostile {
 			return slot, true
 		}
 	}
 	return 0, false
 }
 
-// playerOnMap reports a player the map has and who has not left it. A World
-// with no list of players has the persons and the owners of its units.
-func (w *World) playerOnMap(slot uint32) bool {
-	if w.PlayerLeft(slot) {
-		return false
-	}
-	if rows, listed := w.CurrentPlayers(); listed {
-		return slices.ContainsFunc(rows, func(p SavedGroupPlayer) bool { return p.Slot == slot })
-	}
-	return w.HumanOwner(slot) || slices.ContainsFunc(w.entities, func(e Entity) bool { return e.Owner == slot })
-}
-
 func (w *World) crowded() bool {
 	living := 0
 	for i := range w.entities {
-		if e := &w.entities[i]; e.Alive() && !e.OffMap {
+		if w.entities[i].standsOnMap() {
 			living++
 		}
 	}

@@ -12,9 +12,15 @@ import (
 
 type cellProbe struct {
 	modui.Units
-	state rules.CellState
-	asked rules.CellAsk
+	state    rules.CellState
+	asked    rules.CellAsk
+	players  []rules.Player
+	relation rules.Relation
 }
+
+func (p *cellProbe) Players() ([]rules.Player, error)              { return p.players, nil }
+func (p *cellProbe) Relation(int64, int64) (rules.Relation, error) { return p.relation, nil }
+func (*cellProbe) PlayerName(id uint32) string                     { return fmt.Sprint("side ", id) }
 
 func (p *cellProbe) Open() rules.UnitSource { return p }
 func (*cellProbe) Close()                   {}
@@ -36,7 +42,15 @@ def on_kill(e):
     cell(1, 1, "Lost")
     cell(1, 1, e.target)
     spawn_unit(e.target.type, 1, 1, e.target.owner, e.target.tier)
+    set_relation(1, 3, "friend")
+    set_relation(1, 3, "ally")
+    for p in get_players():
+        if p.name == "Self" or get_players()[0].name == "Self":
+            return
+def peace(v):
+    set_relation(1, 3, "ally")
 ui.hud(line)
+ui.entry("game", "Peace", peace)
 `}}), "rom1-en", nil, Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -47,11 +61,14 @@ ui.hud(line)
 		}
 		return nil
 	})
-	if len(run.PageErrors) != 1 || !strings.Contains(run.PageErrors[0], "main.star:5") || !strings.Contains(run.PageErrors[0], outsideAction) {
-		t.Fatal("a drawing function may make a unit", run.PageErrors)
+	faults := strings.Join(run.PageErrors, "\n")
+	for _, text := range []string{"main.star:5:5: spawn_unit: " + outsideAction, "main.star:19:5: set_relation: " + outsideAction, `main.star:13:24: unknown relation "friend"`} {
+		if len(run.PageErrors) != 3 || !strings.Contains(faults, text) {
+			t.Fatalf("no %q in %s", text, faults)
+		}
 	}
 	want := []string{"main.star:7:16: spawn_unit: no Gone", "main.star:8:16: spawn_unit: no orc of tier 9", "main.star:9:16: spawn_unit: no orc of tier 8", "main.star:10:16: cell: no Lost"}
-	if len(issues) != len(want) || len(warnings) != 0 {
+	if len(issues) != len(want) || len(warnings) != 2 || !strings.Contains(strings.Join(warnings, ""), "main.star:16") || !strings.Contains(warnings[1], "a player differs by language: use id") {
 		t.Fatal(issues, warnings)
 	}
 	for i, text := range want {
@@ -90,5 +107,27 @@ ui.hud(line)
 	}
 	if _, err := (noUnits{}).Cell(rules.CellAsk{}); !errors.Is(err, rules.ErrNoMap) {
 		t.Fatal(err)
+	}
+
+	run, err = Load(makeMods(t, map[string]map[string]string{"practice": {"mod.toml": practiceManifest, "main.star": `def line(v):
+    ours = get_players()[0]
+    foe = get_players()[1]
+    if foe.units == None and foe.playing and not foe.human:
+        return ui.value(foe.name, get_relation(ours.id, foe.id))
+ui.hud(line)
+`}}), "rom1-en", nil, Options{})
+	if err != nil || len(run.PageErrors) != 0 || len(run.Views) != 1 {
+		t.Fatal(err, run.PageErrors)
+	}
+	probe.players = []rules.Player{{ID: 1, Human: true, Playing: true, Units: 6}, {ID: 4, Playing: true, Units: rules.UnitsUntold}}
+	probe.relation = rules.RelationHostile
+	for _, change := range []func(){func() { probe.relation = rules.RelationAlly }, func() { probe.players = []rules.Player{{ID: 1, Units: 5}, probe.players[1]} }} {
+		row, err := run.Views[0].Fill(view)
+		if text := fmt.Sprintf("%+v", row); err != nil || !strings.Contains(text, "side 4") || !strings.Contains(text, relationWords[probe.relation]) || row.Read == nil || row.Read.Changed(probe) {
+			t.Fatal("the players of a line", text, err)
+		}
+		if change(); !row.Read.Changed(probe) {
+			t.Fatal("the line keeps old players")
+		}
 	}
 }

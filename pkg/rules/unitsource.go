@@ -156,7 +156,26 @@ type CellAsk struct {
 // it now, so the rest is not told.
 type CellState struct{ Passable, Free, Hidden bool }
 
-// ErrNoMap answers a question about a cell where there is no map.
+// Player is a player of the map by his number, which a unit has as its owner.
+// Units are his living units on the map, UnitsUntold where that is hidden.
+type Player struct {
+	ID             uint32
+	Human, Playing bool
+	Units          int32
+}
+
+const UnitsUntold int32 = -1
+
+// Relation is how one player treats another, by its two bits in the World.
+type Relation uint8
+
+const (
+	RelationNeutral Relation = iota
+	RelationHostile
+	RelationAlly
+)
+
+// ErrNoMap answers a question about a map where there is none.
 var ErrNoMap = errors.New("there is no map here")
 
 // UnitSource answers for the units a script reads, field by field, so that
@@ -187,4 +206,8 @@ type UnitSource interface {
 	CountItem(id uint32, word string) (int64, bool)
 	// Cell is a cell as it is now, with the units made by the run itself.
 	Cell(CellAsk) (CellState, error)
+	// Players are the players the map has, by number, and Relation is how from
+	// treats to; an error is a number no player has.
+	Players() ([]Player, error)
+	Relation(from, to int64) (Relation, error)
 }

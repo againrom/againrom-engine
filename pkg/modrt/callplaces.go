@@ -87,6 +87,7 @@ const (
 	eventText      = "only in an event of a mission"
 	invalidAnswer  = "expected None, close, set, reset, swap, take or open in this place"
 	unitInEvent    = "only an event of a mission puts a unit on the map"
+	sidesInEvent   = "only an event of a mission changes a relation"
 	cellAtLoad     = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown     = "a town has no map. Ask in an event, or in a window of the map"
 	enchantInEvent = "a worn piece keeps its make while a mission runs. Call this from a button in town"
@@ -112,7 +113,7 @@ var callRules = func() map[string]callRule {
 	drawn := ruling{unanswered, invalidAnswer}
 	still, window, late := no(outsideAction), no(windowOnly), warn(lateEntry)
 	noAward, noUnit := no(awardInWindow), warn(eventText+". Tell the player with ui.message")
-	enchanting, noMap := soft(enchantInEvent), soft(unitInEvent)
+	enchanting, noMap, noRelation := soft(enchantInEvent), soft(unitInEvent), soft(sidesInEvent)
 	press := soft(eventAnswers + "Here use ui.set, or set_setting in town")
 	fact := soft("this event " + factAnswer + ". Remove change(...)")
 
@@ -143,9 +144,12 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: noMap, inMenuPress: noMap,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"spawn_unit")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: noRelation, inMenuPress: noRelation,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
+		"set_relation")
 	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
-		"cell")
+		"cell", "get_players", "get_relation")
 	add(liveAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: town, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok},
 		"set_state", "modify_state", "set_setting")

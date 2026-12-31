@@ -67,6 +67,8 @@ func (*guideTable) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{Passable: true}, nil
 }
 
+func (*guideTable) Players() ([]rules.Player, error) { return []rules.Player{{ID: 3, Units: 2}}, nil }
+
 func TestScriptFieldsMatchGuide(t *testing.T) {
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
@@ -128,7 +130,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 				for _, name := range names {
 					if event && (name == "name" || name == "lines") {
 						hint := "word"
-						if key == "stat" || key == "skill" {
+						if key == "stat" || key == "skill" || key == "player" {
 							hint = "id"
 						}
 						if _, err := obj.(starlark.HasAttrs).Attr(name); err == nil || !strings.Contains(err.Error(), "use "+hint) {
@@ -205,6 +207,12 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 				t.Fatal(err)
 			}
 			check("cell", at, false)
+			players, err := starlark.Call(thread, eventEnv["get_players"], nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("player", players.(starlark.Tuple)[0], false)
+			check("player", &playerValue{}, true)
 			check("view", v, false)
 			check("press", p, false)
 			first := func(obj starlark.Value, name string) starlark.Value { return read(obj, name).(starlark.Tuple)[0] }

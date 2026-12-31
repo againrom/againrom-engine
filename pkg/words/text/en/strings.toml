@@ -151,6 +151,7 @@
 "mods.act.cell" = "A unit cannot stand on this cell."
 "mods.act.owner" = "No such player is on this map."
 "mods.act.limit" = "No more units can be added now."
+"mods.act.diplomacy" = "This relation cannot be changed."
 "mods.failed" = "Mod error"
 "mods.refused" = "This setting cannot be changed now"
 "mods.need.any" = "Select one hero first"

@@ -14,8 +14,21 @@ import (
 // cellSteps is what cell costs on a map of any size.
 const cellSteps = 16
 
-// spawnWords are the shown texts of the refusals of spawn_unit.
-var spawnWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.owner", "limit": "mods.act.limit"}
+// mapWords are the shown texts of the refusals of the calls that act on a map.
+var mapWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.owner", "limit": "mods.act.limit", "diplomacy": "mods.act.diplomacy"}
+
+// mapRefusal is how a call that acts on a map stops, nil when it did its work.
+func (a *action) mapRefusal(call, refused string, err error) error {
+	switch {
+	case errors.Is(err, rules.ErrNoMap):
+		return a.decline("map", func() string { return a.Word("mods.act.map") })
+	case err != nil:
+		return fmt.Errorf("%s: %w", call, err)
+	case refused != "":
+		return a.decline(refused, func() string { return a.Word(mapWords[refused]) })
+	}
+	return nil
+}
 
 // lattice is a coordinate, off every map when it is too large to be one.
 func lattice(n int64) int32 {
@@ -55,13 +68,8 @@ func (a *action) spawnUnit(t *starlark.Thread, call string, args starlark.Tuple,
 		to.Named = true
 	}
 	id, refused, err := a.State.SpawnUnit(who, lattice(x), lattice(y), to)
-	switch {
-	case errors.Is(err, rules.ErrNoMap):
-		return nil, a.decline("map", func() string { return a.Word("mods.act.map") })
-	case err != nil:
-		return nil, fmt.Errorf("%s: %w", call, err)
-	case refused != "":
-		return nil, a.decline(refused, func() string { return a.Word(spawnWords[refused]) })
+	if err := a.mapRefusal(call, refused, err); err != nil {
+		return nil, err
 	}
 	from, _ := t.Local("items").(rules.UnitSource)
 	made := unitFields(from, rules.Unit{ID: id})

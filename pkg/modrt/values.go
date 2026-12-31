@@ -33,7 +33,7 @@ func shownName(source string) error {
 	case "item", "item effect":
 		what = "an " + source
 	case "choice", "spell":
-	case "stat", "skill":
+	case "stat", "skill", "player":
 		use = "id"
 	default:
 		return nil
@@ -595,6 +595,8 @@ func (noUnits) ItemKind(rules.ItemRef) (string, bool)                     { retu
 func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect              { return nil }
 func (noUnits) CountItem(uint32, string) (int64, bool)                    { return 0, true }
 func (noUnits) Cell(rules.CellAsk) (rules.CellState, error)               { return rules.CellState{}, rules.ErrNoMap }
+func (noUnits) Players() ([]rules.Player, error)                          { return nil, rules.ErrNoMap }
+func (noUnits) Relation(int64, int64) (rules.Relation, error)             { return 0, rules.ErrNoMap }
 func (noUnits) EnchantChoices(rules.ItemRef, uint8) []rules.EnchantChoice { return nil }
 
 func (noUnits) Party() []uint32                               { return nil }
@@ -603,6 +605,7 @@ func (noUnits) ItemCell(rules.ItemRef) modui.Cell             { return modui.Cel
 func (noUnits) ItemLines(rules.ItemRef, *modui.Cell) []string { return nil }
 func (noUnits) ChoiceName(c rules.ItemChoice) string          { return c.Word }
 func (noUnits) ItemName(rules.ItemRef) string                 { return "" }
+func (noUnits) PlayerName(uint32) string                      { return "" }
 func (noUnits) Spell(uint32, int) rules.BookSpell             { return rules.BookSpell{} }
 
 // sampleUnits stands for the source of a page shown without a game: the
@@ -635,6 +638,19 @@ func (p sampleUnits) Unit(id uint32) (rules.Unit, bool) {
 // Cell tells of no cell: the editor shows a page without its map.
 func (p sampleUnits) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{Hidden: true}, nil
+}
+
+// Players is the one player of a page shown without its map, by the number its
+// hero has as owner.
+func (p sampleUnits) Players() ([]rules.Player, error) {
+	return []rules.Player{{Human: true, Playing: true}}, nil
+}
+
+func (p sampleUnits) Relation(from, to int64) (rules.Relation, error) {
+	if from == to {
+		return rules.RelationAlly, nil
+	}
+	return rules.RelationNeutral, nil
 }
 
 func (p sampleUnits) Number(_ uint32, field rules.UnitField) int64 {

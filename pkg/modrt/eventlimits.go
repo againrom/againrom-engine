@@ -39,7 +39,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
-	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, (&enchantValue{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()} {
+	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, playerNames, (&enchantValue{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()} {
 		for _, name := range names {
 			fields[name] = true
 		}
@@ -310,7 +310,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
@@ -332,6 +332,9 @@ var eventEnv = func() starlark.StringDict {
 	}
 	env["count_item"] = starlark.NewBuiltin("count_item", countItem)
 	env["cell"] = starlark.NewBuiltin("cell", cellCall)
+	for _, name := range []string{"get_players", "get_relation"} {
+		env[name] = starlark.NewBuiltin(name, playerCall)
+	}
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]

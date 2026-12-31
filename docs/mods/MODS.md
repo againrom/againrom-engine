@@ -667,6 +667,7 @@ The next mod sees the first mod's changes.
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
 | choice | `word`, `name` |
 | cell | `passable`, `free` |
+| player | `id`, `name`, `human`, `playing`, `units` |
 | unit effect | `word`, `seconds` |
 | enchantment | `word`, `name`, `value`, `minimum`, `limit` |
 | item effect | `word`, `name`, `value` |
@@ -699,7 +700,7 @@ A monster has a false `mage` and empty stat, skill and item lists. Only permanen
 have things in `worn` and `pack`. Missing values give 0, `None` or an empty list.
 
 `name` depends on language. Only windows and presses can read it. In events use
-`id` for stats and skills and `word` for items and spells. Use the item word from
+`id` for stats, skills and players and `word` for items and spells. Use the item word from
 the mod files. An item without a word gives `None`. Spell words are in the
 [table](#spell-names), for example `Fire_Arrow`. Spell `range` counts cells.
 A unit effect rounds `seconds` up (16 ticks per second). A potion effect has
@@ -2025,7 +2026,7 @@ works, and `current_action` needs `on_experience`. `-check` names the file and t
 A refusal stops the function without a word to the player. What was done
 above it stays, and a question gets the ordinary choice of the game.
 `-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,
-`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map) adds its own reasons.
+`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map) and a [relation](#players-and-diplomacy) add their own reasons.
 
 The game tests the answer to a question after the commands. A spell does not
 start if the function has spent its mana, a set of hands must still reach the enemy, and
@@ -2088,6 +2089,52 @@ all living units of a player, or looks for the player's unit nearest to a cell. 
 Copy [avenger](examples/avenger/) to `mods/avenger/`. Another orc of the same kind and
 tier comes for the killer of an orc, to the first free cell round them. A new one is
 avenged as well, so a setting limits their number in a mission, and [mod memory](#mod-memory) counts them.
+
+### Players and diplomacy
+
+```python
+def on_mission_started(e):
+    ours = e.party[0].owner
+    for p in get_players():
+        if not p.human and get_relation(p.id, ours) == "neutral":
+            set_relation(p.id, ours, "hostile")
+```
+
+| Call | Answer | Where |
+|---|---|---|
+| `get_players()` | The players the map has, by number | Events, windows, map lines and presses. 16 steps and one more for each player |
+| `get_relation(a, b)` | How player `a` treats player `b`: `"hostile"`, `"neutral"` or `"ally"` | The same. 16 steps |
+| `set_relation(a, b, relation)` | `None` | Any event of a mission, in both games and in network play |
+
+`id` is the number a unit has as `owner`. `human` tells a person from a computer, and `playing` is `False` for a person
+who has left the game. Both are `True` or `False` everywhere. `units` counts the living units on the map now.
+In a window or map line it is `None` for every player but the one who looks.
+`name` is the name the game shows. Only windows and presses read it.
+
+A relation has a direction: `a` may be hostile to `b` while `b` is neutral to `a`. Call `set_relation` twice to change both.
+A player is his own ally. A number no player has is an error. In a town `get_players` and `get_relation` stop the function.
+
+A change interrupts nothing: a unit that already attacks goes on, and the new relation counts at its next choice.
+A blow makes both sides hostile where they were neutral, but an ally stays an ally. So a truce in the middle of a fight needs `"ally"`.
+The map's own script reads and writes the same relations, and the later write stands.
+Many maps decide the mission by a relation. In mission 10 of the second game a neutral side made an ally
+loses the mission at once. Change only a side whose part in the mission you know.
+A map that waits for the death of a side can still be won: an attack order strikes an ally too. A blow he survives
+gives no experience, his death gives the usual reward.
+The relation goes into saves. With your mod off the save still opens and the relation stays as it was.
+
+| `set_relation` refuses | Reason in `-trace-rules` |
+|---|---|
+| The map has no such player, the player has left, or `a` and `b` are the same | `owner` |
+| `a` is a person in a network game, who settles his relations himself, or the session allows no change | `diplomacy` |
+| There is no map, as in a town | `map` |
+
+A refusal changes nothing and stops the function. The same relation again is no refusal. An unknown word is an
+error, and `-check` finds it when it is written in quotes. A call in a drawing function is an error too.
+A button changes no relation, and `-check` warns of one that tries.
+
+Copy [truce](examples/truce/) to `mods/truce/`. When a hero kills one of a hostile computer side and
+only a few of it are left, the side and the hero's player become allies. A setting gives the number. It does nothing in a network game.
 
 ### Count monsters
 
@@ -2588,7 +2635,7 @@ companions too. A waiting guest follows a renumbered mission. Undeclared
 missions and their waiting guests leave the campaign lists. The mission in
 progress must still be declared.
 
-A mission keeps its saved units, buildings, sacks and triggers. The ground
+A mission keeps its saved units, buildings, sacks, triggers and relations between players. The ground
 comes from the current map. Start the mission again to use edited triggers.
 LOAD refuses a different map size, a missing or renumbered named creature or
 building class, or a spell still in use that the mod no longer brings from

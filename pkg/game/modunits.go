@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"slices"
+	"unicode/utf8"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -198,6 +199,15 @@ func (u *memberUnits) ItemLines(ref rules.ItemRef, c *modui.Cell) []string {
 
 func (u *scriptedMap) ItemName(ref rules.ItemRef) string {
 	return shownItemName(u.Thing(ref), u.mw.invParty.table, *u.words(), u.mw.modGear.text)
+}
+
+// PlayerName is the name the messages of the game call the player by.
+func (u *scriptedMap) PlayerName(id uint32) string {
+	name := u.mw.cheatPlayerName(id)
+	if !utf8.ValidString(name) {
+		return u.mw.modGear.text(name)
+	}
+	return name
 }
 
 // shownItemName is the first line of an item's hint, the name v.items has.
@@ -498,6 +508,12 @@ func (u *memberUnits) CountItem(id uint32, word string) (int64, bool) {
 func (*memberUnits) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{}, rules.ErrNoMap
 }
+
+func (*memberUnits) Players() ([]rules.Player, error) { return nil, rules.ErrNoMap }
+
+func (*memberUnits) Relation(int64, int64) (rules.Relation, error) { return 0, rules.ErrNoMap }
+
+func (*memberUnits) PlayerName(uint32) string { return "" }
 
 func (u *memberUnits) Spell(id uint32, spell int) rules.BookSpell {
 	m, _ := u.member(id)

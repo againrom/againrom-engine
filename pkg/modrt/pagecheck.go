@@ -256,6 +256,8 @@ func (s wordSources) of(expr syntax.Expr) string {
 			return "item"
 		case "enchant_choices", "item_rows", "item_tiers", "item_materials":
 			return "choice"
+		case "get_players":
+			return "player"
 		}
 	case *syntax.IndexExpr:
 		return s.of(x.X)
@@ -526,6 +528,11 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						d.unitLiteral(target, elementArgument(x, "name", 0), elementArgument(x, "tier", 4), known)
 					case "cell":
 						d.unitLiteral(target, elementArgument(x, "who", 2), nil, known)
+					case "set_relation":
+						arg := elementArgument(x, "relation", 2)
+						if id, ok := starlark.AsString(writeLiteral(arg, known)); ok {
+							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
+						}
 					case "enchant_choices":
 						word = elementArgument(x, "replace", 1)
 					case "enchanted", "enchant_item":
@@ -770,6 +777,10 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 			// A script may call a function of its own cell.
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
+			}
+		case "set_relation":
+			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
+				_, err = relationWord(word.id)
 			}
 		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})

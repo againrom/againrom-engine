@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -119,9 +120,10 @@ func TestOrcHuntCampaign(t *testing.T) {
 	checkLine(0, 1)
 }
 
-// The new orc is a unit of the mission: a save holds it without the mod.
+// The new orc and the truce of its side belong to the mission: a save holds them
+// without the mods.
 func TestAnAvengerStandsWithItsModOff(t *testing.T) {
-	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"avenger"})
+	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"avenger", "truce"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +150,14 @@ func TestAnAvengerStandsWithItsModOff(t *testing.T) {
 	}
 	hero, start := f.live.mission.ids[0], f.live.world.Entities()
 	last := start[len(start)-1].ID
-	f.live.pending = append(f.live.pending, sim.Attack(hero, poolEntity(t, f.live.world, 91).ID))
+	// A setting off its default is what a save keeps of truce.
+	left := slices.IndexFunc(r.Rules.LiveFields(), func(f rules.LiveField) bool { return f.Mod == "truce" && f.Key == "left" })
+	f.live.pending = append(f.live.pending, sim.SetModSetting(f.live.localSlot, int32(left), 4), sim.SetRelation(3, sim.SelfSlot, 3, 1), sim.SetRelation(sim.SelfSlot, 3, 3, 1),
+		sim.Attack(hero, poolEntity(t, f.live.world, 91).ID))
+	allies := func(w *sim.World) bool {
+		r := w.Relations()
+		return r.Byte(3, sim.SelfSlot)&3 == 2 && r.Byte(sim.SelfSlot, 3)&3 == 2
+	}
 	made := func(w *sim.World) sim.Entity {
 		units := w.Entities()
 		return units[len(units)-1]
@@ -161,12 +170,21 @@ func TestAnAvengerStandsWithItsModOff(t *testing.T) {
 	if orc.ID == last || orc.Owner != 3 || orc.MapUnitID != 0 || orc.MaxHP != 1 || max(orc.X-killer.X, killer.X-orc.X, orc.Y-killer.Y, killer.Y-orc.Y) != 1 {
 		t.Fatalf("no orc beside the killer at %d,%d: %+v", killer.X, killer.Y, orc)
 	}
+	if !allies(f.live.world) {
+		t.Fatal("a side of one orc makes no truce")
+	}
 	raw, _, _ := saveCurrentEffect(t, f)
 	f = front(false)
 	open, town, err := f.RestoreOriginal(raw)
-	modsWentOff(t, err)
-	if town || open == nil {
-		t.Fatal("LOAD without the mod opens no mission", town, err)
+	var away []string
+	for _, row := range modLoadRows(t, err) {
+		if row.Kind == ui.ModMismatchState && row.Fate == ui.ModFateKept {
+			away = append(away, row.Mod)
+		}
+	}
+	slices.Sort(away)
+	if town || open == nil || !slices.Equal(away, []string{"avenger", "truce"}) {
+		t.Fatal("LOAD without the mods", town, err, away)
 	}
 	if err := f.App("mods off").OpenMission(open); err != nil {
 		t.Fatal(err)
@@ -175,6 +193,9 @@ func TestAnAvengerStandsWithItsModOff(t *testing.T) {
 		return e.X == orc.X && e.Y == orc.Y && e.HP == orc.HP && e.Owner == 3 && e.MapUnitID == 0
 	}) {
 		t.Fatalf("the orc does not stand after the LOAD: %+v", f.live.world.Entities())
+	}
+	if !allies(f.live.world) {
+		t.Fatal("the truce was lost by the load")
 	}
 	missionSteps(f.live, 20)
 }

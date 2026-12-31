@@ -17,6 +17,8 @@ type Units interface {
 	Member(id uint32) string
 	// ItemName is a thing's shown name in UTF-8.
 	ItemName(ref rules.ItemRef) string
+	// PlayerName is a player's shown name in UTF-8.
+	PlayerName(id uint32) string
 	ChoiceName(rules.ItemChoice) string
 	ItemCell(rules.ItemRef) Cell
 	ItemLines(rules.ItemRef, *Cell) []string
@@ -45,6 +47,9 @@ const (
 	readTime
 	readLive
 	readCell
+	readPlayers
+	readPlayerName
+	readRelation
 )
 
 // readKey is one question to a Units.
@@ -54,6 +59,7 @@ type readKey struct {
 	n    int
 	word string
 	cell rules.CellAsk
+	pair [2]int64
 }
 
 type (
@@ -72,6 +78,14 @@ type (
 	cellAnswer struct {
 		state rules.CellState
 		err   error
+	}
+	playersAnswer struct {
+		rows []rules.Player
+		err  error
+	}
+	relationAnswer struct {
+		relation rules.Relation
+		err      error
 	}
 )
 
@@ -120,6 +134,14 @@ func (k readKey) ask(u Units) any {
 	case readCell:
 		state, err := u.Cell(k.cell)
 		return cellAnswer{state, err}
+	case readPlayers:
+		rows, err := u.Players()
+		return playersAnswer{rows, err}
+	case readPlayerName:
+		return u.PlayerName(id)
+	case readRelation:
+		relation, err := u.Relation(k.pair[0], k.pair[1])
+		return relationAnswer{relation, err}
 	}
 	return u.Spell(id, k.n)
 }
@@ -139,6 +161,12 @@ func sameAnswer(a, b any) bool {
 	case cellAnswer:
 		now := b.(cellAnswer)
 		return a.state == now.state && (a.err == nil) == (now.err == nil)
+	case playersAnswer:
+		now := b.(playersAnswer)
+		return slices.Equal(a.rows, now.rows) && (a.err == nil) == (now.err == nil)
+	case relationAnswer:
+		now := b.(relationAnswer)
+		return a.relation == now.relation && (a.err == nil) == (now.err == nil)
 	}
 	return a == b
 }
@@ -303,6 +331,20 @@ func (r *Reads) CountItem(id uint32, word string) (int64, bool) {
 func (r *Reads) Cell(ask rules.CellAsk) (rules.CellState, error) {
 	a := readOf[cellAnswer](r, readKey{kind: readCell, cell: ask})
 	return a.state, a.err
+}
+
+func (r *Reads) Players() ([]rules.Player, error) {
+	a := readOf[playersAnswer](r, readKey{kind: readPlayers})
+	return a.rows, a.err
+}
+
+func (r *Reads) PlayerName(id uint32) string {
+	return readOf[string](r, readKey{kind: readPlayerName, ref: ofUnit(id)})
+}
+
+func (r *Reads) Relation(from, to int64) (rules.Relation, error) {
+	a := readOf[relationAnswer](r, readKey{kind: readRelation, pair: [2]int64{from, to}})
+	return a.relation, a.err
 }
 
 func (r *Reads) Party() []uint32 { return readOf[[]uint32](r, readKey{kind: readParty}) }

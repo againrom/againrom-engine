@@ -79,6 +79,8 @@ if pay(5) != 495:
 		{"item", `give_item(hero, "axe")`, "mods.act.item", ""},
 		{"spawn", `spawn_unit("orc_sword", 1, 1)`, "mods.act.map", ""},
 		{"cell", "cell(1, 1)", "", "there is no map here"},
+		{"relation", `set_relation(1, 2, "ally")`, "mods.act.map", ""},
+		{"players", "get_players()", "", "there is no map here"},
 		{"author", `refuse(tr("stop", "стой"))`, "stop", ""},
 		{"error", `fail("broken")`, "", "broken"},
 		{"steps", "for outer in range(100):\n    for inner in range(100):\n        total = inner + outer", "", "step"},
