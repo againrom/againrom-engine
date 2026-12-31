@@ -151,6 +151,8 @@ func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
 
 // TEXT-073: Back enters the page again: the first picture is lit and counts
 // as pressed, a default becomes its name, a typed name and the difficulty stay.
+// R2-ENGINE-6552: with EmptyOnBack a typed name is emptied at the return and a
+// picture press leaves it empty.
 func TestPreCreateBackEntersThePageAgain(t *testing.T) {
 	c := namedPreCreate()
 	c.SelectDifficulty(2)
@@ -169,6 +171,18 @@ func TestPreCreateBackEntersThePageAgain(t *testing.T) {
 	c.Forward()
 	if !c.Back() || c.PreChoice() != 0 || c.NameText() != "Reniestas" {
 		t.Fatalf("Back from a typed name = %q, picture %d; want Reniestas, 0", c.NameText(), c.PreChoice())
+	}
+	c = namedPreCreate()
+	c.setup.PreCreate.EmptyOnBack = true
+	c.SelectPreChoice(2)
+	c.EditName("s", false)
+	c.Forward()
+	if !c.Back() || c.NameText() != "" {
+		t.Fatalf("Back with EmptyOnBack = %q, picture %d; want empty, 0", c.NameText(), c.PreChoice())
+	}
+	c.SelectPreChoice(3)
+	if c.NameText() != "" {
+		t.Fatalf("picture press after Back with EmptyOnBack wrote %q", c.NameText())
 	}
 }
 

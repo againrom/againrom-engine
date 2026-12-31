@@ -164,6 +164,9 @@ type ChargenPreCreate struct {
 	// OutsideCampaign selects the text fields of a character made outside
 	// the campaign.
 	OutsideCampaign bool
+	// EmptyOnBack loses the typed name at the return from the detailed sheet
+	// (R2-ENGINE-6552); ChargenSetup.Name already opens the field empty.
+	EmptyOnBack bool
 }
 
 // ChargenDetailed is the source wording and hover text for the detailed page.
@@ -568,13 +571,17 @@ func (c *Chargen) skillLingers(id chargenControl) bool {
 // Back returns true when detailed state was discarded and pre-create is now
 // active. A false return means the caller should leave the generator itself.
 // The pre-create page is entered again, so the first picture is lit and a
-// default name becomes its name (TEXT-073).
+// default name becomes its name (TEXT-073); with EmptyOnBack the name is
+// emptied first (R2-ENGINE-6552).
 func (c *Chargen) Back() bool {
 	if c == nil || c.stage != DetailedStage || c.setup.PreCreate == nil {
 		return false
 	}
 	c.stage = PreCreateStage
 	c.detailTip = false
+	if c.setup.PreCreate.EmptyOnBack {
+		c.name = ""
+	}
 	c.enterPreCreate()
 	c.focus = 0
 	c.preview = ChargenPreview{}

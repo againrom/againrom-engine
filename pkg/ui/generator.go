@@ -184,7 +184,9 @@ type GeneratorNameField struct {
 	EnterLine int             `json:"enter-line"`
 	Unnamed   string          `json:"unnamed"`
 	// EmptyOutside opens the field empty for a character made outside the
-	// campaign; else Unnamed stands there too, as in a new campaign.
+	// campaign, at every opening of the first page, the return from the
+	// detailed sheet included (R2-ENGINE-6552); else Unnamed stands there too,
+	// as in a new campaign.
 	EmptyOutside bool `json:"empty-outside-campaign"`
 	// Over mixes the prompt's and the name's coverage glyphs into the page
 	// (text.Font.DrawOver) instead of drawing them darkened.

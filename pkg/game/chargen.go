@@ -155,13 +155,15 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 		// The field opens from the no-name seed, which the page's enter turns
 		// into the enter line's installed name (TEXT-073).
 		name := l.PreCreate.Name
+		outside := start == generatorStartCharacter
+		empty := name.EmptyOutside && outside
 		setup.Name = name.Unnamed
-		if name.EmptyOutside && start == generatorStartCharacter {
+		if empty {
 			setup.Name = ""
 		}
 		setup.PreCreate = &ui.ChargenPreCreate{Prompt: a.Prompt, ClanPrompt: a.ClanPrompt, Back: a.Back, Art: a.Presentation,
 			HeroNames: a.HeroNames, Unnamed: name.Unnamed, EnterName: a.EnterName,
-			OutsideCampaign: start == generatorStartCharacter}
+			OutsideCampaign: outside, EmptyOnBack: empty}
 		setup.ClanSeparator = ui.ClanSeparator
 		setup.EncodeName = func(r rune) (byte, bool) { return textinput.EncodeRune(r, a.Selector) }
 		setup.Detailed = &ui.ChargenDetailed{Back: a.Back, Reset: a.Reset, Play: a.Play,
