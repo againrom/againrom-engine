@@ -227,10 +227,10 @@ func TestLanguageReadsTheInstallEntry(t *testing.T) {
 	}
 }
 
-// TestEveryUsedIDIsInTheEnglishTable reads the production sources of pkg/ui, pkg/modrt and
-// pkg/game for word lookups by a literal id: Text, word and menuWord, and a
-// literal id in a field word or ...Word, or in a list whose name ends in
-// Words. Every id read is in the English table, and every English id is read.
+// TestEveryUsedIDIsInTheEnglishTable reads the production sources of pkg/ui, pkg/modrt,
+// pkg/sim and pkg/game for word lookups by a literal id: Text, word and menuWord, and a
+// literal id in a field word or ...Word of a literal, assigned to a field word,
+// or in a list whose name ends in Words. Every id read is in the English table, and every English id is read.
 func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 	ids, err := IDs(Engine())
 	if err != nil {
@@ -244,7 +244,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 	// Ids built as a literal prefix plus a key (`"editor.mod." + key`) are
 	// read by prefix; the scan cannot see which keys reach them.
 	var prefixes []string
-	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile", "../mod", "../modrt"} {
+	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile", "../mod", "../modrt", "../sim"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
@@ -386,13 +386,13 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 						args = append(args, n.Args[1])
 					}
 				case *ast.AssignStmt:
-					// A word id held in a local named key or word.
+					// A word id held in a local named key or word, or in a field word.
 					if len(n.Lhs) == len(n.Rhs) {
 						for i, l := range n.Lhs {
 							if name, ok := l.(*ast.Ident); ok && (name.Name == "key" || name.Name == "word") {
 								args = append(args, n.Rhs[i])
 							}
-							if sel, ok := l.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Label" || editorID(n.Rhs[i]) && (sel.Sel.Name == "title" || sel.Sel.Name == "help")) {
+							if sel, ok := l.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Label" || sel.Sel.Name == "word" || editorID(n.Rhs[i]) && (sel.Sel.Name == "title" || sel.Sel.Name == "help")) {
 								args = append(args, n.Rhs[i])
 							}
 						}
