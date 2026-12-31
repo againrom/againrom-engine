@@ -122,8 +122,10 @@ func (r *recordCodes) keepMember(m *mapload.PartyMember, marked bool) {
 	for i, it := range m.WornItems {
 		if it.Empty() {
 			it = sim.PlainItem(m.Worn[i])
-			if w := m.Weapon; i == 0 && it.Code == 0 && w != nil && !m.WeaponMaterialized {
-				it = sim.PlainItem(w.Code.Word())
+			if i == 0 {
+				if w := capturePartyWeapon(*m, it).Fallback; w != nil {
+					it = sim.PlainItem(w.Code.Word())
+				}
 			}
 		}
 		r.keep(it, 1, i+1, "")

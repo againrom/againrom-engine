@@ -247,9 +247,10 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 	if a == nil {
 		return 0, nil
 	}
-	for i := range a.Runs {
-		if gone(uint32(a.Runs[i].Spell)) {
-			a.Runs[i].Spell = 0
+	for i, run := range a.Runs {
+		// The cast motion plays on, without the sound of its spell.
+		if gone(uint32(run.Spell)) {
+			a.Runs[i] = SnapshotCastRun{Entity: run.Entity, Left: run.Left, Span: run.Span, Swing: run.Swing, Phase: run.Phase}
 		}
 	}
 	if s := a.Session; s != nil && s.View != nil && gone(s.View.PressedSpell) {
