@@ -278,3 +278,37 @@ func spellIDs(rows []SpellRule) (ids []uint16) {
 	}
 	return ids
 }
+
+// A mage ordered onto an own or allied unit casts his marked attack spell at it
+// and at no nearer one, and at none of them once another order replaces that.
+func TestAMarkedAttackSpellGoesAtAnOrderedAlly(t *testing.T) {
+	const arrow, ally = 1, 3
+	for _, second := range []bool{false, true} {
+		for _, owner := range []uint32{SelfSlot, ally} {
+			mage := spMage(1, 2, 2, 30, 900, 900, acsMask(arrow))
+			mage.Owner, mage.Humanoid, mage.AutoSpells, mage.HealthRegenPeriod = SelfSlot, true, AutoSpellsOf(arrow), 100
+			mage.AttackRelax = 2
+			near, far := acsUnit(2, SelfSlot, 4, 100), acsUnit(3, owner, 7, 100)
+			near.MaxHP, far.MaxHP, far.HP = 1<<20, 1<<20, 1<<20
+			near.HP = near.MaxHP
+			// A blow on his own unit leaves a side hostile to itself.
+			rel := engRel(t, [3]uint32{SelfSlot, SelfSlot, 1}, [3]uint32{SelfSlot, ally, 2}, [3]uint32{ally, SelfSlot, 2})
+			w := hlWorld(t, 23, rel, []SpellRule{hlArrow()}, mage, near, far)
+			if second {
+				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			}
+			Step(w, []Command{Attack(1, 3)})
+			engRun(w, 100)
+			if w.entities[2].HP >= far.HP || w.entities[1].HP != near.HP {
+				t.Errorf("second game %v, owner %d: ordered ally at %d, nearer ally at %d", second, owner, w.entities[2].HP, w.entities[1].HP)
+			}
+			Step(w, []Command{MoveTo(1, CellPoint{X: 2, Y: 5})})
+			engRun(w, 100)
+			mana := w.entities[0].Mana
+			engRun(w, 200)
+			if w.entities[0].Mana != mana {
+				t.Errorf("second game %v, owner %d: after the order the mage spent %d mana", second, owner, mana-w.entities[0].Mana)
+			}
+		}
+	}
+}

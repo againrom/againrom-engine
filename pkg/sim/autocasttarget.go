@@ -14,7 +14,7 @@ type autoChoiceSight struct{ set *observerSet }
 // the actor at ti by sight. The victim a player ordered him onto is the
 // player's choice, so only its Invisibility hides it (DIV-7279).
 func (w *World) autoChoiceSees(ci, ti int, s *autoChoiceSight) bool {
-	if c := w.entities[ci]; w.holdsOrderedVictim(c) && c.AttackTargetKind == AttackTargetUnit && c.AttackTarget == w.entities[ti].ID && !w.invisibleToActor(ci, ti) {
+	if w.orderedAt(w.entities[ci], w.entities[ti].ID) && !w.invisibleToActor(ci, ti) {
 		return true
 	}
 	return w.choiceSightSees(ci, ti, s)

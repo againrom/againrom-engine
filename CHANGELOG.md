@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A mage you order to attack your own or an allied unit now uses his marked attack spell on it, as he would against an enemy. He never picks your own units by himself.
 - [BASE] In single player a shop on the map no longer shows the enter pointer, and a click on it is a click on an ordinary building. Network games are unchanged.
 - [ROM2] An added mission now pays the promised gold on the first win, including after a load.
 - [BASE] As in the original games, clicking a building with the attack cursor now sends your units to the clicked spot. Only spells can damage buildings.

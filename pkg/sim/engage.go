@@ -231,6 +231,12 @@ func (w *World) holdsOrderedVictim(e Entity) bool {
 		(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit || e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetUnit)
 }
 
+// orderedAt reports whether id is the unit a player's attack order holds c on,
+// whatever its side.
+func (w *World) orderedAt(c Entity, id EntityID) bool {
+	return w.holdsOrderedVictim(c) && c.AttackTargetKind == AttackTargetUnit && c.AttackTarget == id
+}
+
 // effectiveGroup selects the temporary command group while an explicit order
 // holds, otherwise the placed group. All AI membership reads use this choice.
 func effectiveGroup(e *Entity) uint32 {

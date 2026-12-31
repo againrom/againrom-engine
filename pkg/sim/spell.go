@@ -3142,7 +3142,10 @@ func (w *World) chooseAutoTarget(ci int, rule SpellRule, reach int64, power int3
 			}
 			key = distance
 		} else if goesAtFoes(rule) {
-			if t.ID == caster.ID || !w.hostileTo(&caster, &t) {
+			// The ordered victim is a foe on any side. A player's mage picks no
+			// other unit of his own, even where his side is hostile to itself.
+			own := t.Owner == caster.Owner && !w.computerControlledUnit(caster)
+			if t.ID == caster.ID || !w.orderedAt(caster, t.ID) && (own || !w.hostileTo(&caster, &t)) {
 				continue
 			}
 			// A unit fighting the enemy a player ordered it onto casts at that
