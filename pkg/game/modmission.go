@@ -950,10 +950,10 @@ func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 	var x *MapInspector
 	var warnings mod.Warnings
 	for _, m := range d.Missions {
-		// The first game's world map draws a row's title on the mission card;
-		// the second game's card takes its own text table.
-		if m.Title != "" && !filesOf(f.Archives.Game()).task.sections &&
-			!ui.WorldMapTitleFits(f.Font.Value(), EncodeModText(m.Title, f.textSelector())) {
+		// A world map with mission cards draws a row's title on the card; one
+		// without them takes its own text table, and no font is named.
+		if m.Title != "" &&
+			!ui.WorldMapTitleFits(f.worldMapCardFont(), EncodeModText(m.Title, f.textSelector())) {
 			long := itemFileError(m.Mod, m.File, m.Line, "title %q is wider than the world map card, which cuts it; shorten it", m.Title)
 			warnings = append(warnings, mod.Refuse("editor.mod.warn.title", long, m.Title))
 		}

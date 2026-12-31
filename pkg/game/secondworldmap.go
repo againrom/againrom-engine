@@ -330,11 +330,25 @@ var worldMapFontPicks = map[string]fontPick{"document": documentFontPick, "insta
 // worldMapFont is the font a description's font word names: font4 for
 // "document", the install's main font for "install".
 func (t *townScreen) worldMapFont(word string) *text.Font {
+	return t.in.worldMapFont(word, t.art)
+}
+
+func (in *InstallResources) worldMapFont(word string, doc documentFonts) *text.Font {
 	pick, ok := worldMapFontPicks[word]
 	if !ok {
 		pick = installFontPick
 	}
-	return t.in.pickFont(pick, t.art)
+	return in.pickFont(pick, doc)
+}
+
+// worldMapCardFont is the font a mission card of this game's world map draws
+// its title in; nil where the map draws no mission card.
+func (f *FrontEnd) worldMapCardFont() *text.Font {
+	d := WorldMapDescriptionFor(f.profile())
+	if d == nil || d.Pick != "scroll" {
+		return nil
+	}
+	return f.worldMapFont(d.Page.Font, f)
 }
 
 func (p *worldMapPage) WorldMapView() ui.WorldMapView {
