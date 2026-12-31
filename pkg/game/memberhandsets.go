@@ -167,12 +167,8 @@ func (s *Snapshot) dropLostHands() {
 			see(place.ShopItem.Instance())
 		}
 	}
-	if s.second != nil {
-		for _, p := range s.second.Party {
-			for _, row := range p.HandSets {
-				held[row.Mark] = true
-			}
-		}
+	for _, m := range s.second.bagHandMarks() {
+		held[m] = true
 	}
 	for i := range s.Party {
 		for set := range s.Party[i].HandSets {

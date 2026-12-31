@@ -271,6 +271,21 @@ func captureSecondCampaign(c *secondCampaign) *currentSecondCampaign {
 	}
 	return out
 }
+
+// bagHandMarks answers the marks that the rows of the bag name, and none for a
+// nil campaign.
+func (c *currentSecondCampaign) bagHandMarks() (marks []uint32) {
+	if c == nil {
+		return nil
+	}
+	for _, p := range c.Party {
+		for _, row := range p.HandSets {
+			marks = append(marks, row.Mark)
+		}
+	}
+	return marks
+}
+
 func (c *currentSecondCampaign) clone() *currentSecondCampaign {
 	if c == nil {
 		return nil
