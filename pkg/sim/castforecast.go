@@ -198,10 +198,12 @@ func (w *World) payloadLoss(ci, ti int, rule SpellRule, power int32) (int64, boo
 	}
 	switch payloadOf(rule) {
 	case payloadDrain:
-		return w.drainTaken(ci, ti, rule, power, middleDraw), true
+		amount, _ := w.drainTaken(ci, ti, rule, power, middleDraw)
+		return amount, true
 	case payloadDamage:
 		base, spread := w.payloadPair(ci, rule, power)
-		return w.resolvedSpellDamage(ti, base, spread, rule.School, middleDraw), true
+		amount, _ := w.resolvedSpellDamage(ti, base, spread, rule.School, middleDraw)
+		return amount, true
 	case payloadEffect:
 		kind, mag, duration, mode := w.builtEffect(ci, ti, rule, spellArmOf(rule.arm()), power)
 		return w.effectLoss(ti, rule, kind, mag, duration, mode)

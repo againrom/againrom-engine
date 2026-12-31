@@ -44,16 +44,9 @@ const (
 	EffectSingleUse  EffectMode = 8
 )
 
-// SpellRule is this package's own stdlib-only record of one row of the spell
-// table: the id, the mana cost, the school, the maximum range, the damage
-// pair, and the two flags a cast reads. It is a PLAIN VALUE — no pointer,
-// no slice — so it is copied by assignment and a world holding one holds
-// nothing that still reaches into pkg/data, which this package may not
-// import (the determinism wall, AGENTS.md).
-//
-// School selects the target's elemental Protection byte for a damaging
-// spell. The field is canonical because all three consumers affect
-// deterministic simulation.
+// SpellRule is one row of the spell table, a plain value without a pointer or
+// a slice, so a World holds nothing of pkg/data. School selects the target's
+// elemental Protection for a damaging spell.
 type SpellRule struct {
 	// Zero retains the timing of native saves written before form95.
 	Delivery, EffectSpeed int32
@@ -176,10 +169,8 @@ const (
 // leaves the added columns zero.
 type GhostTemplate ActorDefinition
 
-// Raisable reports whether the template names a class at all. A world built
-// against no definition table, or one whose table ships no `Ghost` row, holds
-// the zero value and raises nothing — the cast is refused at admission rather
-// than producing an actor no front end can draw.
+// Raisable reports whether the template names a class. Without a Ghost row the
+// cast is refused at admission.
 func (g GhostTemplate) Raisable() bool { return g.Class != 0 }
 
 // fault refuses a template whose raised actor the decoder would refuse.
@@ -492,16 +483,17 @@ func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, ma
 }
 
 func (w *World) layPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
+	casterID := ^EntityID(0)
+	if ci >= 0 && ci < len(w.entities) {
+		casterID = w.entities[ci].ID
+	}
 	if !effectIsTimed(mode) {
+		mag = w.effectHarm(casterID, ti, kind, mag, rule.ID, w.entities[ti].HP)
 		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
 			return false
 		}
 		w.clearFelled(ti)
 		return true
-	}
-	casterID := ^EntityID(0)
-	if ci >= 0 && ci < len(w.entities) {
-		casterID = w.entities[ci].ID
 	}
 	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
 }
@@ -1338,7 +1330,8 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
 	before := *target
 	base, spread := w.payloadPair(ci, rule, power)
-	amount := w.spellDamageAmount(ci, vi, base, spread, rule.School)
+	amount, rolled := w.spellDamageAmount(ci, vi, base, spread, rule.School)
+	amount, _ = w.dealt(ci, vi, harm{lossSpell, rule.ID, rolled, amount})
 	target.loseHealth(amount)
 	w.noteLoss(ci, vi, &before, lossSpell, rule.ID)
 	w.reportHealthLoss(before, vi)
@@ -1355,7 +1348,7 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 // pair draws base plus 0..spread inclusive; a school in 1..5 scales it by its
 // signed protection word, unbounded, by (100-r)/100 with the 0.75 bias. A sum
 // below 0 is 0 (R2-ENGINE-1830).
-func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) int64 {
+func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) (amount, rolled int64) {
 	if ci >= 0 && ci < len(w.entities) {
 		w.blessCurseDraws(w.entities[ci])
 	}
@@ -1365,15 +1358,16 @@ func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) 
 
 // resolvedSpellDamage is the resolver after its draws that change nothing: the
 // pair's roll and the target's protection.
-func (w *World) resolvedSpellDamage(vi int, base, spread int64, school uint8, roll drawBound) int64 {
+func (w *World) resolvedSpellDamage(vi int, base, spread int64, school uint8, roll drawBound) (amount, rolled int64) {
 	if base == 0 && spread == 0 {
-		return 0
+		return 0, 0
 	}
-	v := base + spreadUnder(roll, spread)
+	rolled = base + spreadUnder(roll, spread)
+	v := rolled
 	if school >= 1 && school <= 5 {
 		v = ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1]))
 	}
-	return max(v, 0)
+	return max(v, 0), max(rolled, 0)
 }
 
 func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *castObs) bool {
@@ -1568,28 +1562,14 @@ func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 	w.restoreAfterHealthGain(vi, before)
 }
 
-// spellFXLife is how many ticks a spell effect mark stands. It is AUTHORED:
-// MAGIC-PIC-027 fixes that a direct cast gives the caster a cast action
-// rather than a map object, and says nothing about how long that action
-// runs. Four ticks is a quarter of the sixteen-tick cycle the mission script
-// runs on, which is long enough to read at the pace the game is played at
-// and short enough that two casts in a row do not merge into one mark.
+// spellFXLife is how many ticks a spell effect mark stands, a number of our
+// own: long enough to read, too short for two casts in a row to merge
+// (MAGIC-PIC-027 gives no length).
 const spellFXLife = 4
 
-// castPeriod is the FLOOR ON A BOOK CAST'S WIND-UP. The original applies a
-// spell when the actor's charge counter reaches zero, then observes the
-// actor's separate recovery counter (MAGIC-CASTTICK-030). Eight is also the
-// owner's minimum visible swing, so a shorter or absent installed charge is
-// widened to eight rather than making a one-tick projectile feed.
-//
-// It agrees with the decode rather than contradicting it. `MAGIC-CASTTICK-030`
-// fixes the original's own wind-up `actor+0x134` at a default of 8 ticks, and
-// `MAGIC-CASTANIM-029` measures the shortest expanded Attack timeline over the
-// 34 shipped classes at 8 frames. The floor and both of those are one number.
-//
-// A WEAPON-BORNE RELEASE IS NOT HELD TO IT. Its cadence is the attack cycle's
-// own wind-up, which always has a swing behind it by construction, and refusing
-// a release would leave exactly the swing-without-a-projectile his rule forbids.
+// castPeriod is the shortest wind-up of a book cast, the original's default
+// (MAGIC-CASTTICK-030) and its shortest Attack timeline (MAGIC-CASTANIM-029).
+// A spell a weapon releases is not held to it: the swing is its wind-up.
 const castPeriod = 8
 
 type bookPhase uint8

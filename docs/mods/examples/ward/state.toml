@@ -1,0 +1,13 @@
+[used]
+scope = "hero"
+type = "int"
+min = 0
+max = 10000
+default = 0
+
+[at]
+scope = "hero"
+type = "int"
+min = 0
+max = 2147483647
+default = 0

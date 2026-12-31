@@ -35,7 +35,13 @@ const (
 	RuleKill           = rules.Kill
 	RuleDamage         = rules.Damage
 	RuleSpellHit       = rules.SpellHit
+	RuleBeforeDamage   = rules.BeforeDamage
 )
+
+// RuleMissed and RuleHarm are the answers to RuleBeforeDamage.
+const RuleMissed = rules.Missed
+
+func RuleHarm(n int64) int64 { return rules.HarmAnswer(n) }
 
 // NewRules builds the Rules a RulesParams describes.
 func NewRules(p RulesParams) (Rules, error) { return rules.New(p) }

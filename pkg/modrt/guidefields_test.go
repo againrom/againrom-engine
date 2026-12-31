@@ -222,8 +222,8 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 			for _, spec := range events {
 				fields := spec.input(e, starlark.None)
 				var obj starlark.Value = record(fields)
-				if spec.kind == rules.Casting {
-					obj = &castEvent{fields: record(fields), offers: e.Attacks}
+				if lateFields(spec.kind, e) != nil {
+					obj = &lateEvent{fields: record(fields), late: lateFields(spec.kind, e)}
 				}
 				check(spec.name, obj, true)
 				if read(obj, "mission").String() != "4" {

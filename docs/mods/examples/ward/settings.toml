@@ -1,0 +1,13 @@
+[size]
+type = "int"
+label = { en = "Harm the ward takes (points)", ru = "Сколько урона держит оберег" }
+min = 1
+max = 10000
+default = 30
+
+[refill]
+type = "int"
+label = { en = "Points back a second", ru = "Сколько возвращается за секунду" }
+min = 0
+max = 1000
+default = 1

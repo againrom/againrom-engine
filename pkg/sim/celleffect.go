@@ -46,15 +46,9 @@ type cellEffect struct {
 // Only the unshaped, test-only mode0 predecessor uses the old anchor cap.
 const cellEffectSlots = 6
 
-// cellKey is the engine's own 16-bit cell key, computed the engine's own way.
-//
-// THE ADD IS IN SIXTEEN BITS AND IT IS AN ADD (`TRIG-CELLEFFECT-045`, which
-// supersedes `TRIG-EFFECTTIME-034`'s OR): word 0x0c is shifted left by 8 and
-// word 0x08 is added. So y is truncated to a word and shifted, leaving
-// only its low byte, and x is truncated to a word and ADDED — an x above 255
-// therefore carries into the y byte rather than being masked off. Both
-// differences are invisible on shipped data, where every authored x is 130 or
-// below, and both are what the arm does.
+// cellKey is the original's 16-bit cell key: the low byte of y above x, added
+// and not masked, so an x above 255 carries into the y byte
+// (TRIG-CELLEFFECT-045). No shipped map has an x above 130.
 func cellKey(x, y int32) uint16 {
 	return uint16(uint16(y)<<8) + uint16(x)
 }
@@ -1059,11 +1053,8 @@ func (w *World) walkAreaBodies(mode uint8, ci int, rule SpellRule, attaches bool
 	// that cell's occupant slots before producing the next.
 	for _, k := range cells {
 		x, y := keyCell(k)
-		// WHICH LAYERS ARE READ DIFFERS BY MODE (`MAGIC-AREACELL-039`): the
-		// cloud pulse reads only `+0x4` (`L05435`), while ring (`L05436`,
-		// `L05437`, `L05438`) and blast (`L05439`, `L05440`,
-		// `L05441`) read all three in `+0x4`, `+0x8`, `+0xc` order. The third
-		// is the registered structure slot; clouds stop after the ground slot.
+		// A cloud reads the ground slot alone, a ring and a blast the ground,
+		// the air and the structure slot (MAGIC-AREACELL-039).
 		ground, air := occupants(x, y)
 		groups := [...][]int{ground, air}
 		read := len(groups)

@@ -2,10 +2,15 @@ package sim
 
 import "againrom/pkg/rules"
 
-// drainTaken is what Drain Life takes from ti: the roll, held at health+10.
-func (w *World) drainTaken(ci, ti int, rule SpellRule, power int32, roll drawBound) int64 {
+// drainTaken is what Drain Life takes from ti: rolled after the Astral word,
+// held at health+10.
+func (w *World) drainTaken(ci, ti int, rule SpellRule, power int32, roll drawBound) (amount, rolled int64) {
 	base, spread := w.payloadPair(ci, rule, power)
-	amount := w.spellRow().drainAmount(roll, w.entities[ti].Protection[4], base, spread)
+	rolled = base + w.spellRow().fromOne(roll, spread)
+	return w.drainHeld(ti, w.spellRow().drainAfter(rolled, w.entities[ti].Protection[4])), rolled
+}
+
+func (w *World) drainHeld(ti int, amount int64) int64 {
 	return min(amount, int64(w.entities[ti].HP)+10)
 }
 
@@ -16,7 +21,11 @@ func (w *World) drainTaken(ci, ti int, rule SpellRule, power int32, roll drawBou
 // attacker and flips no relation (AI-826, R2-ENGINE-1892).
 func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 	row := w.spellRow()
-	amount := w.drainTaken(ci, ti, rule, power, w.uniform)
+	amount, rolled := w.drainTaken(ci, ti, rule, power, w.uniform)
+	if amount > 0 {
+		amount, _ = w.dealt(ci, ti, harm{lossSpell, rule.ID, rolled, amount})
+		amount = w.drainHeld(ti, amount)
+	}
 	if amount <= 0 {
 		return
 	}
@@ -32,7 +41,7 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		if ti < 0 {
 			return
 		}
-		amount = min(amount, int64(w.entities[ti].HP)+10)
+		amount = w.drainHeld(ti, amount)
 		if ci >= 0 {
 			ci = indexOfEntity(w.entities, casterID)
 		}

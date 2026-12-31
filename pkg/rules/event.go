@@ -1,5 +1,7 @@
 package rules
 
+import "math"
+
 type EventKind uint8
 
 const (
@@ -14,6 +16,7 @@ const (
 	ClearingPath
 	Damage
 	SpellHit
+	BeforeDamage
 	MissionStarted
 	MissionWon
 	Pressing
@@ -176,15 +179,20 @@ type Event struct {
 	Healed                         int64
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64
-	NoHero, NoEnemy                bool
-	Hit, Felled, SkillAtLimit      bool
-	Party                          []Unit
-	Give                           func(Recipient, int64, int32) []Gain
-	Current                        func() []Gain
-	Texts                          *[]UnitText
-	Read                           func(field int32) int32
-	Change                         *Change
-	Tick                           uint64
+	// Rolled is the harm of BeforeDamage before armour and every resistance.
+	Rolled                    int64
+	NoHero, NoEnemy           bool
+	Hit, Felled, SkillAtLimit bool
+	Party                     []Unit
+	// Side makes the party and the skill when asked, where Party and Skill are
+	// not filled.
+	Side    func() (party []Unit, skill int32)
+	Give    func(Recipient, int64, int32) []Gain
+	Current func() []Gain
+	Texts   *[]UnitText
+	Read    func(field int32) int32
+	Change  *Change
+	Tick    uint64
 	// Chance answers true in percent of 100 calls. A percent past 0..100 is not
 	// ok and takes no number. It is nil outside a step.
 	Chance func(percent int32) (hit, ok bool)
@@ -216,7 +224,7 @@ type Decision struct {
 	// Mod lists the active mod IDs in their order.
 	Mod    string
 	Digest string
-	Calls  uint8
+	Calls  uint16
 	Decide func(event Event, overLimit bool) int64
 	Trace  func(event Event, answer int64, gain int32)
 	Reject func(event Event, reason string)
@@ -245,7 +253,24 @@ func (r *Rules) Listening() bool {
 
 func (r Rules) Decision(kind EventKind) Decision { return r.events[kind] }
 
-type Calls [eventCount]uint8
+// Missed answers BeforeDamage with a miss, HarmAnswer with a harm held to
+// 0..2147483647; 0 lets the harm stand.
+const Missed int64 = -1
+
+func HarmAnswer(n int64) int64 { return min(max(n, 0), math.MaxInt32) + 1 }
+
+// HarmLeft is what answer leaves of harm.
+func HarmLeft(answer, harm int64) (left int64, missed bool) {
+	switch {
+	case answer < 0:
+		return 0, true
+	case answer > 0:
+		return answer - 1, false
+	}
+	return harm, false
+}
+
+type Calls [eventCount]uint16
 
 func (c *Calls) Ask(kind EventKind, d Decision, event Event) int64 {
 	if d.Decide == nil {

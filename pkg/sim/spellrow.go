@@ -90,11 +90,6 @@ func (s *spellRow) healAmount(w *World, base, spread int64) int64 {
 	return base + s.fromOne(w.uniform, spread)
 }
 
-// drainAmount rolls Drain Life's amount against the target ti before the cap.
-func (s *spellRow) drainAmount(roll drawBound, astral int32, base, spread int64) int64 {
-	return s.drainAfter(base+s.fromOne(roll, spread), astral)
-}
-
 // drainAfter is a Drain Life roll v after the row's Astral word astral,
 // v*(100-astral)/100 truncated toward zero where drainAstral holds, held at
 // the ends of the signed 16-bit word the original keeps it in.

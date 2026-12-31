@@ -632,7 +632,7 @@ func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind Effec
 		return false
 	}
 	magnitude = w.landingMagnitude(ti, rule, kind, magnitude)
-	poison := areaRow(rule.arm()).poison && mode&EffectContinuous != 0
+	poison, stood := areaRow(rule.arm()).poison && mode&EffectContinuous != 0, w.entities[ti].HP
 	if w.entities[ti].ActorLoad.Source.Class != 0 && !poison {
 		return w.attachSourceEffect(ti, caster, rule, kind, magnitude, duration, mode)
 	}
@@ -652,7 +652,7 @@ func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind Effec
 			if poison && w.spellRow().second(rule).skipsFirstHealth {
 				return true
 			}
-			w.applyAttachedAt(i, ti, poison)
+			w.applyAttachedAt(i, ti, caster, stood, poison)
 			return true
 		},
 		setPresent:       func() { w.setNativeAttachedEffectMask(target, rule.ID, true) },
@@ -662,10 +662,11 @@ func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind Effec
 }
 
 type effectAttachmentAdapter struct {
-	unapply           func(int) bool
-	remove            func(int) bool
-	apply             func(int) bool
-	applyBeforeInsert func(EffectKind, int32) bool
+	unapply func(int) bool
+	remove  func(int) bool
+	apply   func(int) bool
+	// applyBeforeInsert returns the magnitude the record keeps.
+	applyBeforeInsert func(EffectKind, int32) (int32, bool)
 	setPresent        func()
 	commit            func(clearFelled bool) *World
 	zeroAbsentCaster  bool
@@ -700,8 +701,11 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 		backing.commit(kept.restarts)
 		return true
 	}
-	if backing.applyBeforeInsert != nil && !backing.applyBeforeInsert(kind, magnitude) {
-		return false
+	if backing.applyBeforeInsert != nil {
+		var ok bool
+		if magnitude, ok = backing.applyBeforeInsert(kind, magnitude); !ok {
+			return false
+		}
 	}
 	e := ActiveEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
 	if !e.HasCaster && backing.zeroAbsentCaster {
@@ -726,13 +730,14 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 }
 
 // applyAttachedAt puts record i's stored magnitude on entity ti, the apply
-// of a new attach and of a renewal. A duration record then stores what
-// landed; poison applies its own health change.
-func (w *World) applyAttachedAt(i, ti int, poison bool) {
+// of a new attach and of a renewal by caster, before which ti had the health
+// stood. A duration record then stores what landed; poison applies its own
+// health change.
+func (w *World) applyAttachedAt(i, ti int, caster EntityID, stood int32, poison bool) {
 	e := w.attached[i]
 	if poison {
 		w.applyPoisonAttachment(i, ti)
-	} else if applied, moved := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true); moved && e.Mode&EffectContinuous == 0 {
+	} else if applied, moved := w.applyEffectDeltaMode(ti, e.Kind, w.effectHarm(caster, ti, e.Kind, e.Magnitude, e.Spell, stood), 0, e.Spell, true); moved && e.Mode&EffectContinuous == 0 {
 		w.attached[i].Magnitude = applied
 	}
 	w.settleSpeed(ti, w.attached[i])
@@ -755,11 +760,16 @@ func (w *World) effectCaster(e *ActiveEffect) int {
 // pulseAttached applies the continuous record i to entity ti once more.
 func (w *World) pulseAttached(i, ti int) bool {
 	e := w.attached[i]
-	if e.Kind == EffectHealth && e.Spell != 0 && w.rules.Listens(rules.Damage) {
-		before, caster := w.entities[ti], w.effectCaster(&e)
-		defer func() { w.keepLoss(caster, ti, &before, lossEffect, e.Spell) }()
+	amount := e.Magnitude
+	if e.Kind == EffectHealth && e.Spell != 0 && (w.rules.Listens(rules.Damage) || w.rules.Listens(rules.BeforeDamage)) {
+		before, caster, by := w.entities[ti], w.effectCaster(&e), ^EntityID(0)
+		if caster >= 0 {
+			by = e.Caster
+		}
+		amount = w.effectHarm(by, ti, e.Kind, amount, e.Spell, before.HP)
+		defer func() { w.noteLoss(caster, ti, &before, lossEffect, e.Spell) }()
 	}
-	_, ok := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true)
+	_, ok := w.applyEffectDeltaMode(ti, e.Kind, amount, 0, e.Spell, true)
 	return ok
 }
 

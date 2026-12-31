@@ -614,6 +614,7 @@ A fact returns nothing, and a question returns an answer or `None` to leave the 
 | `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_damage` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_spell_hit` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_before_damage` | Question | `attacker`, `target`, `party` | The harm as a number, or `"miss"` | The harm stands |
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
 | `on_mission_won` | Fact | `party` | Nothing | Keep the win |
@@ -680,6 +681,7 @@ The next mod sees the first mod's changes.
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `cause`, `spell`, `felled` |
 | on_spell_hit | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `spell`, `damage`, `healed`, `effect` |
+| on_before_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `rolled`, `cause`, `spell` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
@@ -875,6 +877,10 @@ without needing `load-after`. Return nothing. An answer, including
 
 Casts, including attacks that start as weapon spells, have no swing facts.
 A saved swing resumes without another start.
+A script can change harm before it is dealt:
+[`on_before_damage`](#change-harm-with-on_before_damagee) is asked at the moment
+of the harm, before `on_damage` and `on_spell_hit`. A blow it stops or turns into
+a miss ends in `on_attack_finished` like a stopped or missed blow of the game.
 Excess facts of each kind are skipped and the limit is reported once.
 
 ```python
@@ -1077,9 +1083,171 @@ def page(v):
 ui.entry("book", NAME, page, hero="mage", key=True)
 ```
 
+#### Change harm with `on_before_damage(e)`
+
+The game asks once for each loss of health a blow, a spell or poison is about to
+deal, after armour and every resistance and before the health goes. The script
+lets the harm stand, gives another number or calls it a miss. These are the losses
+`on_damage` tells of. The question stands before `on_damage` and `on_spell_hit`,
+at the moment of the harm, when other units have still to act in this tick.
+A large unit under an area spell is asked for on each of its cells.
+
+| Field | Value |
+|---|---|
+| `attacker` | Who does it. `None` when nobody does, when he has left the map, and for poison laid by one who has died since |
+| `target` | Who is about to lose health |
+| `damage` | The harm after armour and resistance, as the mods before this one left it |
+| `rolled` | All this harm before armour and every resistance, the elemental parts of a blow included |
+| `cause` | `"blow"`, `"spell"` or `"poison"` |
+| `spell` | The word of the spell, as in `on_cast`, or `None` for a blow |
+| `skill` | The skill this harm trains in the attacker, 1 to 5, or 0 for none |
+
+| Answer | What happens |
+|---|---|
+| `None` | The harm stands |
+| A whole number | This is the harm. Below 0 counts as 0, above 2147483647 as 2147483647. Drain Life takes no more than the health the target has and 10 more |
+| `"miss"` | No harm, and a blow becomes a miss |
+| Anything else | An error of the script. The harm stands |
+
+| `cause` | Where it comes from | After 0 | After `"miss"` |
+|---|---|---|---|
+| `"blow"` | A swing or a shot | A blow the armour stopped. `on_attack_finished` gives `hit = 1` and `damage = 0` | A miss. `on_attack_finished` gives `hit = 0`, with `hit_worth` as after any miss, and `on_training` can pay for it |
+| `"spell"` | A book, a scroll, a weapon, a building, the map, an area, Drain Life, an effect that lowers health at once or by pulses | The spell has reached the target and takes nothing. `on_spell_hit` gives `damage = 0`. Drain Life gives nothing | The same as 0 |
+| `"poison"` | Each bite of poison | This bite takes nothing. The poison stays | The same as 0 |
+
+After 0 or `"miss"` nothing was lost, so `on_damage` is not told at all. After
+another number it tells the health truly lost. Experience, the credit for the
+kill, the spell a weapon casts on a wound and what Drain Life gives all follow
+the harm answered.
+
+The game does not ask about a miss, harm the armour left at 0, a building, a
+decayed body, health a script changes and everything else `on_damage` leaves out.
+It makes its own draws for the blow or the spell before it asks, so a mod that
+answers `None` changes nothing in the fight. The forecast in `e.attacks` and
+`hit_worth` do not know what a mod will answer.
+
+Every mod with this event runs, in load order, without `load-after`. Each sees in
+`damage` what the last one left. After 0 or `"miss"` the rest are not asked.
+What a function wrote with `set_state` stays, also when a later mod stops the harm.
+
+Inside the event work the calls that only ask, [`chance`](#act-by-chance),
+`set_state`, `modify_state` and `ui.float_text`. Everything else that acts
+is an error, because the harm is not dealt yet, and `-check` names the file and the
+line. Do it in `on_damage` or `on_attack_finished`. A setting with `scope = "hero"`
+gives in `e.settings` the value of the attacker. A rule of the target keeps its
+number in [memory](#mod-memory) or in a setting without `scope`.
+
+A hero who sometimes dodges a blow:
+
+```python
+def on_before_damage(e):
+    if e.cause == "blow" and e.target.skills and chance(20):
+        ui.float_text(e.target, "Dodge", color=0x80c0ff)
+        return "miss"
+```
+
+A critical hit of the party:
+
+```python
+def on_before_damage(e):
+    if e.cause == "blow" and e.party and chance(10):
+        ui.float_text(e.attacker, "Critical hit", color=0xffd040)
+        return e.damage * 2
+```
+
+Copy [ward](examples/ward/) to `mods/ward/` or create these four files. A ward
+takes the harm done to a hero until it is spent, and it fills again with time.
+A line on the map and the page **Ward** on the hero pane show what is left.
+The memory holds how much was spent and when. A new mission clears it, so every
+mission begins with a full ward. In town `v.time` is 0, before the time kept,
+and the page shows the ward full.
+
+`mods/ward/mod.toml`
+
+```toml
+id = "ward"
+title = "Ward"
+version = "1.0"
+api = 2
+```
+
+`mods/ward/settings.toml`
+
+```toml
+[size]
+type = "int"
+label = { en = "Harm the ward takes (points)", ru = "Сколько урона держит оберег" }
+min = 1
+max = 10000
+default = 30
+
+[refill]
+type = "int"
+label = { en = "Points back a second", ru = "Сколько возвращается за секунду" }
+min = 0
+max = 1000
+default = 1
+```
+
+`mods/ward/state.toml`
+
+```toml
+[used]
+scope = "hero"
+type = "int"
+min = 0
+max = 10000
+default = 0
+
+[at]
+scope = "hero"
+type = "int"
+min = 0
+max = 2147483647
+default = 0
+```
+
+`mods/ward/main.star`
+
+```python
+NAME = tr("Ward", "Оберег")
+
+def left(hero, now, settings):
+    memory = hero.state
+    if now < memory.at:
+        return settings.size
+    return max(settings.size - max(memory.used - (now - memory.at) * settings.refill, 0), 0)
+
+def on_mission_started(e):
+    for hero in e.party:
+        if hero.state:
+            set_state("used", 0, hero=hero)
+            set_state("at", 0, hero=hero)
+
+def on_before_damage(e):
+    hero = e.target
+    if hero.state and hero.hp > 0:
+        rest = left(hero, e.time, e.settings)
+        takes = min(e.damage, rest)
+        if takes > 0:
+            set_state("used", e.settings.size - rest + takes, hero=hero)
+            set_state("at", e.time, hero=hero)
+            return e.damage - takes
+
+def bar(v):
+    if v.hero and v.hero.state:
+        return ui.progress(NAME, left(v.hero, v.time, v.settings), v.settings.size)
+
+def page(v):
+    return ui.window(NAME, bar(v), ui.value(tr("Points back a second", "Возвращается за секунду"), v.settings.refill))
+
+ui.entry("hero", NAME, page, hero="any")
+ui.hud(bar)
+```
+
 #### Methods
 
-Call `give_experience(to, amount)` in any event. In a question there is no
+Call `give_experience(to, amount)` in any event but `on_before_damage`. In a question there is no
 deed, so every receiver trains his own skill.
 Use a unit from the event or the party itself. `None` pays nobody.
 Give a final integer from 0 to 2147483647. Mind does not apply again.
@@ -1176,7 +1344,7 @@ def on_mission_won(e):
 ### Rising text with `ui.float_text`
 
 Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
-`on_training`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` or their helpers. A page, HUD,
+`on_training`, `on_before_damage`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` or their helpers. A page, HUD,
 `init` or top-level code cannot call it. It returns `None`.
 
 | Argument | Default | What to give |
@@ -1720,6 +1888,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
 | `on_damage` | 240 calls per tick, 512 steps each |
 | `on_spell_hit` | 128 calls per tick, 512 steps each |
+| `on_before_damage` | 4,096 questions per tick for all mods together, 512 steps per mod in each. Past them the game's own harm stands, reported once |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
@@ -1731,6 +1900,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 
 Check and launch refuse bad declarations, syntax and missing dependencies.
 Training, cast and weapon decisions keep ordinary play on errors or exhausted budgets.
+In `on_before_damage` the harm then stands as the mods before left it.
 The game names the mod, file and line on the first failure of each kind
 at that line.
 Each kind of handler has its own budget. Later turns still run.
@@ -1753,6 +1923,7 @@ mod is then not asked and ordinary support goes on.
 When two mods both define `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path` or `on_weapon`, put `load-after = ["practice"]` in the
 manifest of the mod that should replace practice. An unordered pair
 stops launch. Only the winner runs, even if it returns `None`.
+The facts and [`on_before_damage`](#change-harm-with-on_before_damagee) run in every mod and need no order.
 Use the same mods, files, order and starter values for network play
 and to resume a mission.
 
@@ -2316,6 +2487,7 @@ function, the waiting press is dropped and the load window says so.
 
 Every command of the table above except `enchant_item` works in every [event](#rules-in-scripts) of a mission, in facts and in
 questions, in both games and in network play. Bounds and results are the same.
+Only [`on_before_damage`](#change-harm-with-on_before_damagee) takes `chance`, `set_state` and `modify_state` alone.
 For something that happens now and then see [`chance`](#act-by-chance).
 
 ```python

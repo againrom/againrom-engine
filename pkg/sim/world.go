@@ -1422,8 +1422,10 @@ func (s LifeState) holds(hp int64, hasHealth, undying bool) bool {
 	return false
 }
 
-// loseHealth takes amount from e's health and saturates at minHP, so a blow
-// larger than the field cannot wrap it.
+// canLoseHealth is false for an undying unit at its floor.
+func (e *Entity) canLoseHealth() bool { return !e.Undying || e.HP > undyingHealthFloor }
+
+// loseHealth takes amount from e's health, held at minHP.
 func (e *Entity) loseHealth(amount int64) {
 	if hp := int64(e.HP) - amount; hp < int64(minHP) {
 		e.setCurrentHealth(minHP)
@@ -1443,11 +1445,9 @@ func (e *Entity) InLife(s LifeState) bool {
 	return s.holds(int64(e.HP), e.hasHealth(), e.Undying)
 }
 
-// Dead reports whether e's health has fallen below zero.
-//
-// A dead entity is not advanced and is given no order. It holds a cell while
-// dwelling or a restorative target (see counted), and leaves the world when its
-// decay reaches the bottom of the ladder.
+// Dead reports whether e's health has fallen below zero. The dead take no order.
+// One holds a cell while dwelling or a restorative target (see counted), and
+// leaves the world at the end of its decay.
 func (e *Entity) Dead() bool { return e.InLife(LifeDead) }
 
 // Downed reports whether e stands at zero health with a health system.
@@ -1456,8 +1456,7 @@ func (e *Entity) Dead() bool { return e.InLife(LifeDead) }
 // positive maximum.
 func (e *Entity) Downed() bool { return e.InLife(LifeDowned) }
 
-// Alive reports whether e is neither dead nor downed: the complement of their
-// union, so the three are pairwise exclusive and jointly total.
+// Alive reports whether e is neither dead nor downed.
 func (e *Entity) Alive() bool { return e.InLife(LifeAlive) }
 
 // Living is positive health; an undying unit is living at any health.

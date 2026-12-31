@@ -323,7 +323,7 @@ func TestExperienceCausesForecastAndBudget(t *testing.T) {
 		for i := 1; i <= 3; i++ {
 			v.KindWord++
 			w.processKillCredit(1)
-			if a.SkillXP != before || w.ruleCalls[RuleExperience] != uint8(i) || (w.entities[2].SkillXP[1] != ally.SkillXP[1]) != (i == 3) {
+			if a.SkillXP != before || w.ruleCalls[RuleExperience] != uint16(i) || (w.entities[2].SkillXP[1] != ally.SkillXP[1]) != (i == 3) {
 				t.Fatal("pass, hero, party at cap", i, a.SkillXP, w.entities[2].SkillXP)
 			}
 		}

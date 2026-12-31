@@ -866,11 +866,9 @@ func (w *World) countStrikePass(id EntityID) {
 //     spread, selects one Fire-through-Astral protection and adds the reduced
 //     component only on a hit by to-hit plus the roll or an empty pair
 //     (R2-ENGINE-1148);
-//  8. and what is left, if it is positive, comes off the victim's health,
-//     pays the attacker experience — payExperience's own
-//     five refusals, not this routine's, gate whether that payment is
-//     anything but a no-op — and fires the fighter's own weapon-spell rider
-//     (R3-B3, MAGIC-ITEM-007).
+//  8. and what is left, if it is positive, is asked of the scripts (dealt),
+//     comes off the victim's health, pays the attacker experience and fires
+//     the fighter's weapon-spell rider (R3-B3, MAGIC-ITEM-007).
 //
 // THE DRAWS ARE ONE ORDER IN BOTH GAMES: Bless, Curse, the spread, the roll,
 // the second pair, the triple (HERO-205, R2-ENGINE-1149). No part whose spread
@@ -878,10 +876,8 @@ func (w *World) countStrikePass(id EntityID) {
 // added. The roll is drawn on every blow, a miss included; a miss never skips a
 // present second pair's draw.
 //
-// EVERY SUM AND COMPARISON IS IN int64. The seven numbers are carried whole, so
-// to-hit plus a roll, base plus a spread and damage less absorption are each a
-// sum int32 cannot hold at the ends of the range — and a to-hit near the top
-// that wrapped negative would turn a certain hit into a certain miss.
+// EVERY SUM AND COMPARISON IS IN int64: a to-hit near the top of int32 that
+// wrapped would turn a certain hit into a certain miss.
 //
 // THE ITEM-EFFECT SECONDARY COMPONENT USES THE ORIGINAL THIRD-COMPONENT GATE
 // in both games (MAGIC-455, R2-ENGINE-1148): to-hit plus the roll above the
@@ -895,10 +891,7 @@ func (w *World) countStrikePass(id EntityID) {
 // is folded before the entity reaches this resolver. What remains absent is
 // the flight time a blow at a distance takes before it lands.
 //
-// obs IS THREADED THROUGH FOR THE RIDER ALONE (R3-B3): resolveBlow itself
-// records nothing, on ScriptTrace's own "observation only" rule
-// (castevent.go) — it hands obs to weaponRiderApply below unchanged, exactly
-// as advanceAttack already hands it to releaseWeaponSpell.
+// obs is for the rider alone.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !w.rules.Listens(rules.AttackFinished) {
 		w.applyBlow(ai, ti, obs)
@@ -947,25 +940,23 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	primaryAdmitted := physicalHit || physicalEmpty && secondaryPresent
 	secondaryAdded := rollHit || physicalEmpty
 	if !primaryAdmitted && !secondPresent {
-		// A miss reaches the attacker store like any swing (AI-641).
 		if !a.clearingAlly() {
 			w.flipOnResolvedBlow(ai, ti)
-			w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		}
-		w.reportPhysicalBlow(*t, ti)
-		w.weaponRiderApply(ai, ti, blowMissed, obs)
-		if practice {
-			hi, ei := indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID)
-			w.trainBlow(hi, ei, "miss", dmg)
-		}
+		w.missBlow(ai, ti, dmg, practice, obs)
 		return
 	}
 	if !a.clearingAlly() {
 		w.flipOnResolvedBlow(ai, ti)
 	}
 
+	dmg, rolled := resolvedBlowDamage(a, t, dmg, primaryAdmitted, secondaryAdded, w.uniform)
+	dmg, missed := w.dealt(ai, ti, harm{lossBlow, 0, rolled, dmg})
+	if missed {
+		w.missBlow(ai, ti, result.rolled, practice, obs)
+		return
+	}
 	result.hit = true
-	dmg = resolvedBlowDamage(a, t, dmg, primaryAdmitted, secondaryAdded, w.uniform)
 	if dmg <= 0 {
 		if !a.clearingAlly() {
 			w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
@@ -1026,13 +1017,31 @@ func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	return result
 }
 
-func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded bool, roll drawBound) int64 {
+// missBlow ends a blow that missed, behind the hit hook. A miss reaches the
+// attacker store like any swing (AI-641). primary is its primary roll.
+func (w *World) missBlow(ai, ti int, primary int64, practice bool, obs *castObs) {
+	a, t := &w.entities[ai], &w.entities[ti]
+	attackerID, victimID := a.ID, t.ID
+	if !a.clearingAlly() {
+		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
+	}
+	w.reportPhysicalBlow(*t, ti)
+	w.weaponRiderApply(ai, ti, blowMissed, obs)
+	if practice {
+		w.trainBlow(indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID), "miss", primary)
+	}
+}
+
+// resolvedBlowDamage is what a blow with the primary roll dmg takes from t, and
+// all it rolled before armour and every resistance.
+func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded bool, roll drawBound) (taken, rolled int64) {
 	secondary := a.SecondaryDamage
 	secondaryPresent := secondary.Base != 0 || secondary.Spread != 0
 	secondPresent := a.SecondBase != 0 || a.SecondSpread != 0
 	if !primaryAdmitted {
 		dmg = 0
 	} else {
+		rolled = max(dmg, 0)
 		if !a.AlwaysHits && dmg > 0 {
 			dmg -= int64(t.Absorption)
 		}
@@ -1055,6 +1064,7 @@ func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded
 	}
 	if secondPresent {
 		component := int64(a.SecondBase) + spreadUnder(roll, int64(a.SecondSpread))
+		rolled += max(component, 0)
 		// target+0xc6 is signed Water protection, not the third selector.
 		// Do not pre-clamp it: a negative word amplifies this component.
 		component = (component*(100-int64(t.Protection[1])) + 75) / 100
@@ -1064,6 +1074,7 @@ func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded
 	}
 	if secondaryPresent && primaryAdmitted && secondaryAdded {
 		component := int64(secondary.Base) + spreadUnder(roll, int64(secondary.Spread))
+		rolled += max(component, 0)
 		// The protection word is signed and unbounded: a negative one raises
 		// the component, and only the result is clamped (HERO-CLAMP-030,
 		// R2-ENGINE-1830).
@@ -1072,7 +1083,7 @@ func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded
 			dmg += component
 		}
 	}
-	return dmg
+	return dmg, rolled
 }
 
 func ruleUnit(e *Entity) rules.Unit {

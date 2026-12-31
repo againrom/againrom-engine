@@ -304,7 +304,7 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 		return
 	}
 	base, spread := w.payloadPair(ci, rule, power)
-	amount := w.spellDamageAmount(ci, ti, base, spread, rule.School)
+	amount, _ := w.spellDamageAmount(ci, ti, base, spread, rule.School)
 	body.loseHealth(amount)
 	if amount > 0 {
 		w.awardSpellDamage(ci, ti, rule, amount)

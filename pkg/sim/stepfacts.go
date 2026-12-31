@@ -3,6 +3,7 @@ package sim
 import (
 	"slices"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -18,6 +19,63 @@ const (
 )
 
 var lossWords = [...]string{lossBlow: "blow", lossSpell: "spell", lossPoison: "poison", lossEffect: "spell"}
+
+// harm is health about to be taken: rolled before armour and every resistance,
+// amount after them.
+type harm struct {
+	cause          lossCause
+	spell          uint16
+	rolled, amount int64
+}
+
+// dealt is what the scripts leave of the harm unit ai, below 0 for none, is
+// about to do to unit ti. missed: a script turns it into a miss.
+func (w *World) dealt(ai, ti int, h harm) (amount int64, missed bool) {
+	if h.amount <= 0 || !w.rules.Listens(rules.BeforeDamage) {
+		return h.amount, false
+	}
+	return w.askHarm(ai, ti, h)
+}
+
+// askHarm asks for each loss noteLoss would tell of.
+func (w *World) askHarm(ai, ti int, h harm) (amount int64, missed bool) {
+	t := &w.entities[ti]
+	if !w.scripted.inStep || !untornActor(t) || !t.canLoseHealth() {
+		return h.amount, false
+	}
+	d := w.rules.Decision(rules.BeforeDamage)
+	e := rules.Event{Cause: lossWords[h.cause], Tick: w.tick, NoHero: true, Enemy: ruleUnit(t), Damage: h.amount, Rolled: h.rolled}
+	if w.ruleCalls[rules.BeforeDamage] >= d.Calls {
+		d.Decide(e, true)
+		return h.amount, false
+	}
+	if h.cause != lossBlow {
+		e.Spell = w.spellWord(int(h.spell))
+	}
+	if ai >= 0 && !w.entities[ai].OffMap {
+		e.Hero, e.NoHero = ruleUnit(&w.entities[ai]), false
+		e.Side = func() ([]rules.Unit, int32) {
+			return w.experienceParty(ai), w.lossCredit(ai, ti, h.cause, h.spell).slot
+		}
+	}
+	return rules.HarmLeft(w.askRule(rules.BeforeDamage, d, e, nil), h.amount)
+}
+
+// effectHarm is what the scripts leave of amount, the health the effect of
+// spell is about to change in unit ti, who stood at health stood before it.
+func (w *World) effectHarm(caster EntityID, ti int, kind EffectKind, amount int32, spell uint16, stood int32) int32 {
+	if kind != EffectHealth || amount >= 0 || spell == 0 || !w.rules.Listens(rules.BeforeDamage) {
+		return amount
+	}
+	// What a renewal has just given back is no loss.
+	back := max(int64(w.entities[ti].HP)-int64(stood), 0)
+	loss := -int64(amount) - back
+	if loss <= 0 {
+		return amount
+	}
+	left, _ := w.dealt(indexOfEntity(w.entities, caster), ti, harm{lossEffect, spell, loss, loss})
+	return intmath.Clamp32(-left - back)
+}
 
 // stepFact is one loss of health, or one unit a spell reached, the scripts
 // still have to hear of. It names the units by id: a script that runs before it

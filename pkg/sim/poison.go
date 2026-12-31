@@ -38,7 +38,14 @@ func StruckEffect(game rules.SpellGame, r Rules, rule SpellRule, power int32) (l
 // losing health below zero until the record runs out or the body is torn
 // down, where every attachment of the body expires (expireBodyAttachments).
 func (w *World) applyPoisonAttachment(index, target int) {
-	damage := poisonDamage(w.attached[index].Magnitude, w.entities[target].Protection[1])
+	effect := w.attached[index]
+	damage := poisonDamage(effect.Magnitude, w.entities[target].Protection[1])
+	// The caster is read before the write: his own poison may fell him.
+	caster, listens := -1, w.rules.Listens(rules.Damage)
+	if listens || w.rules.Listens(rules.BeforeDamage) {
+		caster = w.effectCaster(&effect)
+	}
+	damage, _ = w.dealt(caster, target, harm{lossPoison, effect.Spell, poisonDamage(effect.Magnitude, 0), damage})
 	if damage == 0 {
 		return
 	}
@@ -47,14 +54,9 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	before := w.entities[target].HP
 	previous := w.entities[target]
 	waits := previous.readyForTeardown()
-	// The caster is read before the write: his own poison may fell him.
-	caster, listens := -1, w.rules.Listens(rules.Damage)
-	if listens {
-		caster = w.effectCaster(&w.attached[index])
-	}
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
 	if listens || w.scripted.facts.running.on {
-		w.noteLoss(caster, target, &previous, lossPoison, w.attached[index].Spell)
+		w.noteLoss(caster, target, &previous, lossPoison, effect.Spell)
 	}
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)

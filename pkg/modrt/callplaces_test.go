@@ -65,6 +65,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	}
 	line := func(line string) string { return "def row(v):\n    " + line + "\nui.hud(row)\n" }
 	kill, panel, town, options := event("on_kill"), press("panel"), press("town"), press("settings")
+	harm := event("on_before_damage")
 	for _, c := range []struct {
 		in                   func(string) string
 		line, fault, warning string
@@ -99,6 +100,17 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{event("on_experience"), "chance(50)", "", ""},
 		{event("on_training"), "return 5 if chance(50) else 0", "", ""},
 		{event("on_clear_path"), "return chance(50)", "", ""},
+		{harm, "return e.damage // 2 if chance(50) else 'miss'", "", ""},
+		{harm, "set_state('n', 1)", "", ""},
+		{harm, "modify_state('n', 1)", "", ""},
+		{harm, "ui.float_text(e.target, 'x')", "", ""},
+		{harm, "pay(1)", "pay: " + harmOnly, ""},
+		{harm, "modify_hp(e.target, 1)", "modify_hp: " + harmOnly, ""},
+		{harm, "give_experience(e.attacker, 1)", "give_experience: " + harmOnly, ""},
+		{harm, "refuse('No')", "refuse: " + harmOnly, ""},
+		{harm, "spawn_unit('orc', 1, 1)", "spawn_unit: " + harmOnly, ""},
+		{harm, "set_relation(3, 1, 'ally')", "set_relation: " + harmOnly, ""},
+		{harm, "set_setting('share', 1)", "set_setting: " + harmOnly, ""},
 		{panel, "chance(50)", "", ""},
 		{fill, "chance(50)", "chance: " + outsideAction, ""},
 		{line, "chance(50)", "chance: " + outsideAction, ""},
@@ -180,6 +192,30 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	if len(reports) != 0 || !slices.Equal(slots, []int32{1, 0}) {
 		t.Fatal(slots, reports)
 	}
+	// Harm goes from mod to mod: 5, 10, 10, 9, 9, and 60, 120, 120, a miss, which
+	// the last mod is not asked about. The bad answer to both is one report.
+	var chain []mod.Entry
+	for i, body := range []string{"return e.damage * 2", "return 'half'", "return e.damage - 1 if e.damage < 99 else 'miss'", "return 1 // 0 if e.damage < 1 else None"} {
+		id := string(rune('a' + i))
+		chain = append(chain, makeMods(t, map[string]map[string]string{id: {
+			mod.ManifestName: "id='" + id + "'\ntitle='Chain'\nversion='1'\napi=2\n",
+			EntryName:        "def on_before_damage(e): " + body + "\n"}})...)
+	}
+	reports = nil
+	chained, err := Load(chain, "rom1-en", nil, report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dealt := chained.Rules.Decision(rules.BeforeDamage)
+	for harm, want := range map[int64]int64{5: rules.HarmAnswer(9), 60: rules.Missed} {
+		if got := dealt.Decide(rules.Event{Damage: harm}, false); got != want {
+			t.Fatal("harm", harm, "became", got, "want", want)
+		}
+	}
+	if len(reports) != 1 || !strings.Contains(reports[0], `return the harm as a whole number, "miss" or None`) {
+		t.Fatal(reports)
+	}
+	reports = nil
 	typo := load(map[string]string{EntryName: event("on_training")("return change('typo', 1, None)")}, report)
 	var change rules.Change
 	typo.Rules.Decision(rules.Training).Decide(rules.Event{Change: &change, Read: func(int32) int32 { return 0 }}, false)

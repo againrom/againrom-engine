@@ -476,6 +476,10 @@ def on_attack_started(e): pass
 def on_attack_finished(e): pass
 def on_damage(e): pass
 def on_spell_hit(e): pass
+def on_before_damage(e):
+    if e.mission == 1: return e.damage + e.rolled
+    if e.mission == 2: return "miss"
+    if e.mission == 3: return -1
 def on_kill(e): pass
 def on_mission_started(e): pass
 def on_mission_won(e): pass
@@ -516,6 +520,10 @@ def on_clear_path(e):
 		{rules.AttackFinished, 0, "on_attack_finished attacker 3 target 9 skill 4 value 6 hit 1 damage 5 felled 0 hit_worth 11 -> steps 2"},
 		{rules.Damage, 0, "on_damage attacker 3 target 9 skill 4 damage 5 cause kill spell Haste felled 0 -> steps 2"},
 		{rules.SpellHit, 0, "on_spell_hit attacker 3 target 9 skill 4 spell Haste damage 5 healed 12 effect None -> steps 2"},
+		{rules.BeforeDamage, 0, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> pass"},
+		{rules.BeforeDamage, 1, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> 13"},
+		{rules.BeforeDamage, 2, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> miss"},
+		{rules.BeforeDamage, 3, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> 0"},
 		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
 		{rules.MissionStarted, 0, "on_mission_started party [3 4] -> steps 2"},
 		{rules.MissionWon, 0, "on_mission_won party [3 4] -> steps 2"},
@@ -534,7 +542,7 @@ def on_clear_path(e):
 		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
 			NoHero: tc.kind == rules.Kill || tc.kind == rules.ClearingPath, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
 			Fallen: rules.Unit{ID: 5}, Ally: true, Party: []rules.Unit{{ID: 3}, {ID: 4}},
-			Skill: 4, Spell: "Haste", Healed: 12, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, HitWorth: 11, Miss: true, Distance: 2,
+			Skill: 4, Spell: "Haste", Healed: 12, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, Rolled: 8, HitWorth: 11, Miss: true, Distance: 2,
 			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
 				if tc.kind != rules.Casting {
 					t.Fatal("unexpected attack forecast", tc.kind)
@@ -542,7 +550,7 @@ def on_clear_path(e):
 				return []rules.CastAttack{{Spell: 6, Target: 9, Lead: true}}, true
 			}}
 		d := choices.Rules.Decision(tc.kind)
-		if answer := d.Decide(event, false); answer != 0 {
+		if answer := d.Decide(event, false); answer != 0 && tc.kind != rules.BeforeDamage {
 			d.Trace(event, answer, 12)
 		}
 		if len(traces) != 1 || traces[0] != "tick 10 practice "+tc.want || len(reports) != 0 {
@@ -566,6 +574,10 @@ def on_clear_path(e):
 		switch spec.kind {
 		case rules.Training, rules.Casting, rules.WalkCasting, rules.Weapon:
 			if !change.Set || change.Value != 1 || len(reports) != 0 {
+				t.Fatal(spec.name, change, reports)
+			}
+		case rules.BeforeDamage:
+			if change.Set || len(reports) != 1 || !strings.Contains(reports[0], harmOnly) {
 				t.Fatal(spec.name, change, reports)
 			}
 		case rules.ClearingPath:

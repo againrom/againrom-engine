@@ -3,6 +3,7 @@ package modrt
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -20,7 +21,7 @@ import (
 type eventSpec struct {
 	name        string
 	kind        rules.EventKind
-	calls       uint8
+	calls       uint16
 	steps       uint64
 	fields      func(rules.Event) starlark.StringDict
 	answer      func(starlark.Value) (int64, error)
@@ -35,6 +36,7 @@ var events = []eventSpec{
 	{"on_attack_finished", rules.AttackFinished, 128, 512, finishedFields, nil, false, finishedTrace, nil},
 	{"on_damage", rules.Damage, 240, 512, damageFields, nil, false, damageTrace, nil},
 	{"on_spell_hit", rules.SpellHit, 128, 512, spellHitFields, nil, false, spellHitTrace, nil},
+	{"on_before_damage", rules.BeforeDamage, 4096, 512, beforeDamageFields, harmAnswer, false, beforeDamageTrace, harmTrace},
 	{"on_kill", rules.Kill, 240, 1024, killFields, nil, false, attackTrace, nil},
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage, true, trainingTrace, percentageTrace},
 	{"on_cast", rules.Casting, 1, 49152, castFields(false), castPair, true, castTrace, spellTrace},
@@ -44,6 +46,9 @@ var events = []eventSpec{
 	{"on_mission_started", rules.MissionStarted, 64, 4096, partyFields, nil, false, partyTrace, nil},
 	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
 }
+
+// chained reports that every mod's function runs, in load order.
+func (s eventSpec) chained() bool { return s.answer == nil || s.kind == rules.BeforeDamage }
 
 // input omits settings during source checks.
 func (s eventSpec) input(e rules.Event, settings starlark.Value) starlark.StringDict {
@@ -148,6 +153,47 @@ func damageFields(e rules.Event) starlark.StringDict {
 	f["spell"] = textValue(e.Spell)
 	f["felled"] = flagValue(e.Felled)
 	return f
+}
+
+// beforeDamageFields leaves the party and the skill to lateFields.
+func beforeDamageFields(e rules.Event) starlark.StringDict {
+	f := damageFields(e)
+	delete(f, "felled")
+	f["rolled"] = starlark.MakeInt64(e.Rolled)
+	return f
+}
+
+func harmAnswer(v starlark.Value) (int64, error) {
+	if v == starlark.String("miss") {
+		return rules.Missed, nil
+	}
+	i, ok := v.(starlark.Int)
+	if !ok {
+		return 0, errors.New(`return the harm as a whole number, "miss" or None`)
+	}
+	n, fits := i.Int64()
+	if !fits {
+		n = int64(i.Sign()) * math.MaxInt32
+	}
+	return rules.HarmAnswer(n), nil
+}
+
+// harmChain asks own after prior, with the harm prior left. A miss or no harm
+// ends it.
+func harmChain(prior, own func(rules.Event, bool) int64) func(rules.Event, bool) int64 {
+	return func(e rules.Event, over bool) int64 {
+		answer := prior(e, over)
+		if over {
+			return own(e, true)
+		}
+		if e.Damage, _ = rules.HarmLeft(answer, e.Damage); e.Damage <= 0 {
+			return answer
+		}
+		if n := own(e, false); n != 0 {
+			return n
+		}
+		return answer
+	}
 }
 
 func spellHitFields(e rules.Event) starlark.StringDict {
@@ -340,7 +386,7 @@ func castFields(walking bool) func(rules.Event) starlark.StringDict {
 		for i := range e.Spells {
 			spells[i] = &spellValue{from: e.Units, spell: &e.Spells[i]}
 		}
-		// At rest castEvent fills attacks on the first read.
+		// At rest lateFields makes attacks.
 		return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "spells": spells,
 			"heal_cost": starlark.MakeInt64(int64(e.HealCost)), "walking": flagValue(walking), "attacks": starlark.Tuple{}}
 	}
@@ -360,43 +406,85 @@ var errForecastLimit = errors.New(forecastLimit)
 
 const forecastLimit = "cast visit limit"
 
-// castEvent is the on_cast record. Its attack offers are made when the script
-// first reads them, so a script that does not ask spends nothing on them.
-type castEvent struct {
+// lateEvent is an event record with fields made when the script first reads
+// them, so a script that does not ask spends nothing on them.
+type lateEvent struct {
 	fields *starlarkstruct.Struct
-	offers func() ([]rules.CastAttack, bool)
-	made   starlark.Value
+	// late makes the late field name and those that come with it, nil for a
+	// field that stands in fields.
+	late func(name string) (starlark.StringDict, error)
+	made starlark.StringDict
 }
 
-func (v *castEvent) String() string        { return v.fields.String() }
-func (v *castEvent) Type() string          { return v.fields.Type() }
-func (v *castEvent) Freeze()               { v.fields.Freeze() }
-func (v *castEvent) Truth() starlark.Bool  { return v.fields.Truth() }
-func (v *castEvent) Hash() (uint32, error) { return 0, errors.New("unhashable: cast event") }
+func (v *lateEvent) String() string        { return v.fields.String() }
+func (v *lateEvent) Type() string          { return v.fields.Type() }
+func (v *lateEvent) Freeze()               { v.fields.Freeze() }
+func (v *lateEvent) Truth() starlark.Bool  { return v.fields.Truth() }
+func (v *lateEvent) Hash() (uint32, error) { return 0, errors.New("unhashable: event") }
 
-func (v *castEvent) AttrNames() []string { return v.fields.AttrNames() }
+func (v *lateEvent) AttrNames() []string { return v.fields.AttrNames() }
 
-func (v *castEvent) Attr(name string) (starlark.Value, error) {
-	if name != "attacks" {
+func (v *lateEvent) Attr(name string) (starlark.Value, error) {
+	if f, ok := v.made[name]; ok {
+		return f, nil
+	}
+	made, err := v.late(name)
+	if err != nil {
+		return nil, err
+	}
+	if made == nil {
 		return v.fields.Attr(name)
 	}
-	if v.made == nil {
+	made.Freeze()
+	v.made = made
+	return made[name], nil
+}
+
+// lateFields is what lateEvent.late makes for an event of kind, nil for a kind
+// without such fields.
+func lateFields(kind rules.EventKind, e rules.Event) func(string) (starlark.StringDict, error) {
+	switch kind {
+	case rules.Casting:
+		return lateAttacks(e.Attacks)
+	case rules.BeforeDamage:
+		return lateSide(e)
+	}
+	return nil
+}
+
+func lateAttacks(list func() ([]rules.CastAttack, bool)) func(string) (starlark.StringDict, error) {
+	return func(name string) (starlark.StringDict, error) {
+		if name != "attacks" {
+			return nil, nil
+		}
 		var offers []rules.CastAttack
-		if v.offers != nil {
-			list, ok := v.offers()
+		if list != nil {
+			made, ok := list()
 			if !ok {
 				return nil, errForecastLimit
 			}
-			offers = list
+			offers = made
 		}
 		out := make(starlark.Tuple, len(offers))
 		for i, a := range offers {
 			out[i] = attackFields(a)
 		}
-		out.Freeze()
-		v.made = out
+		return starlark.StringDict{"attacks": out}, nil
 	}
-	return v.made, nil
+}
+
+func lateSide(e rules.Event) func(string) (starlark.StringDict, error) {
+	return func(name string) (starlark.StringDict, error) {
+		if name != "party" && name != "skill" {
+			return nil, nil
+		}
+		if e.Side != nil {
+			e.Party, e.Skill = e.Side()
+		}
+		f := partyFields(e)
+		f["skill"] = starlark.MakeInt64(int64(e.Skill))
+		return f, nil
+	}
 }
 
 func walkCastPair(v starlark.Value) (int64, error) {
@@ -501,7 +589,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		}
 		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, eventPlace(spec), spec.input(rules.Event{}, nil)})
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
-		if spec.answer == nil {
+		if spec.chained() {
 			sh.listeners = append(sh.listeners, p)
 		} else {
 			sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
@@ -548,6 +636,19 @@ func spellHitTrace(e rules.Event, outcome string, _ int32) string {
 func damageTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("attacker %s target %s skill %d damage %d cause %s spell %s felled %s -> %s",
 		traceUnit(e.Hero, e.NoHero), traceUnit(e.Enemy, e.NoEnemy), e.Skill, e.Damage, e.Cause, traceWord(e.Spell), flagValue(e.Felled), outcome)
+}
+
+func beforeDamageTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("attacker %s target %d damage %d rolled %d cause %s spell %s -> %s",
+		traceUnit(e.Hero, e.NoHero), e.Enemy.ID, e.Damage, e.Rolled, e.Cause, traceWord(e.Spell), outcome)
+}
+
+func harmTrace(answer int64) string {
+	left, missed := rules.HarmLeft(answer, 0)
+	if missed {
+		return "miss"
+	}
+	return fmt.Sprint(left)
 }
 
 func attackTrace(e rules.Event, outcome string, _ int32) string {
@@ -640,6 +741,10 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		return 0
 	}
 	d.Reject = func(e rules.Event, reason string) { refuse(e, reason, reason) }
+	chain := prior.Decide
+	if p.kind == rules.BeforeDamage {
+		prior.Decide = nil
+	}
 	d.Decide = func(e rules.Event, over bool) int64 {
 		if prior.Decide != nil && (over || p.kind != rules.Experience) {
 			prior.Decide(e, over)
@@ -663,8 +768,8 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		fields := p.input(seen, values)
 		event := record(fields)
 		var input starlark.HasAttrs = event
-		if p.kind == rules.Casting {
-			input = &castEvent{fields: event, offers: e.Attacks}
+		if late := lateFields(p.kind, seen); late != nil {
+			input = &lateEvent{fields: event, late: late}
 		}
 		if len(p.memory) > 0 {
 			input = &eventState{HasAttrs: input, from: seen.Units}
@@ -776,10 +881,13 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
-		} else if n == 0 && opt.Trace != nil {
+		} else if (n == 0 || p.kind == rules.BeforeDamage) && opt.Trace != nil {
 			trace(e, p.traceAnswer(n), 0)
 		}
 		return n
+	}
+	if p.kind == rules.BeforeDamage && chain != nil {
+		d.Decide = harmChain(chain, d.Decide)
 	}
 	return d
 }

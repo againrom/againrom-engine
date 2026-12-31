@@ -1146,6 +1146,7 @@ ui.entry("town", NAME, healer, hero="any")
 
 Все команды из таблицы выше, кроме `enchant_item`, работают в каждом [событии миссии](#события-в-миссии):
 и в фактах, и в вопросах, в обеих играх и по сети. Границы и ответы те же.
+Только [`on_before_damage`](#изменить-урон-on_before_damagee) принимает лишь `chance`, `set_state` и `modify_state`.
 Если что-то должно случаться лишь иногда, нужен [`chance`](#действовать-по-случаю).
 
 ```python
@@ -1495,6 +1496,7 @@ default = 0
 | `on_attack_finished` | Факт | `attacker`, `target`, `party` | Ничего | Удар уже состоялся |
 | `on_damage` | Факт | `attacker`, `target`, `party` | Ничего | Здоровье уже потеряно |
 | `on_spell_hit` | Факт | `attacker`, `target`, `party` | Ничего | Заклинание уже подействовало |
+| `on_before_damage` | Вопрос | `attacker`, `target`, `party` | Урон числом или `"miss"` | Урон остаётся |
 | `on_kill` | Факт | `attacker`, `target`, `party` | Ничего | Цель уже погибла |
 | `on_mission_started` | Факт | `party` | Ничего | Миссия начинается |
 | `on_mission_won` | Факт | `party` | Ничего | Победа уже засчитана |
@@ -1541,6 +1543,7 @@ default = 0
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `cause`, `spell`, `felled` |
 | on_spell_hit | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `spell`, `damage`, `healed`, `effect` |
+| on_before_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `rolled`, `cause`, `spell` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
@@ -1740,6 +1743,10 @@ def on_kill(e):
 
 Заклинания не дают событий замаха и удара, даже если атака сразу начинается
 с заклинания оружия. Загрузка посреди замаха не повторяет начало.
+Изменить урон до того, как он нанесён, можно в
+[`on_before_damage`](#изменить-урон-on_before_damagee): вопрос приходит в миг урона, раньше
+`on_damage` и `on_spell_hit`. Удар, который он остановил или объявил промахом, кончается
+в `on_attack_finished` как остановленный или неудачный удар самой игры.
 У каждого события свой предел. Игра пропускает
 лишние события и один раз сообщает о превышении.
 
@@ -1949,9 +1956,173 @@ def page(v):
 ui.entry("book", NAME, page, hero="mage", key=True)
 ```
 
+### Изменить урон: `on_before_damage(e)`
+
+Игра спрашивает один раз о каждой потере здоровья, которую вот-вот нанесут удар,
+заклинание или яд: после брони и всей защиты, но до того, как здоровье отнято. Скрипт
+оставляет урон, называет другое число или объявляет промах. Спрашивают о тех же
+потерях, о которых сообщает `on_damage`. Вопрос идёт раньше `on_damage` и `on_spell_hit`,
+в самый миг урона, когда другие бойцы этого такта ещё не ходили.
+О крупном бойце под заклинанием по площади спрашивают за каждую его клетку.
+
+| Поле | Значение |
+|---|---|
+| `attacker` | Кто ранит. `None`, если никто, если он уже не на карте или если яд наложил тот, кто с тех пор погиб |
+| `target` | Кто вот-вот потеряет здоровье |
+| `damage` | Урон после брони и защиты, каким его оставили моды до этого |
+| `rolled` | Весь этот урон до брони и всей защиты, вместе с добавочным уроном стихий у удара |
+| `cause` | `"blow"` (удар), `"spell"` (заклинание) или `"poison"` (яд) |
+| `spell` | Слово заклинания, как в `on_cast`. Для удара `None` |
+| `skill` | Навык нападающего, который учит этот урон, от 1 до 5, или 0 |
+
+| Ответ | Что будет |
+|---|---|
+| `None` | Урон остаётся |
+| Целое число | Это и есть урон. Меньше 0 считается за 0, больше 2147483647 — за 2147483647. Похищение Жизни отнимет не больше, чем здоровье цели и ещё 10 |
+| `"miss"` | Урона нет, а удар становится промахом |
+| Всё остальное | Ошибка скрипта. Урон остаётся |
+
+| `cause` | Откуда урон | После 0 | После `"miss"` |
+|---|---|---|---|
+| `"blow"` | Удар или выстрел | Удар, который остановила броня. В `on_attack_finished` `hit` равен 1, а `damage` равен 0 | Промах. В `on_attack_finished` `hit` равен 0, `hit_worth` как после любого промаха, и `on_training` может за него заплатить |
+| `"spell"` | Книга, свиток, оружие, здание, карта, заклинание по площади, Похищение Жизни, эффект, который снижает здоровье сразу или раз за разом | Заклинание дошло до цели и ничего не отняло. В `on_spell_hit` `damage` равен 0. Похищение Жизни ничего не даёт | То же, что 0 |
+| `"poison"` | Каждый приём яда | Этот приём ничего не отнимает. Яд остаётся | То же, что 0 |
+
+После 0 или `"miss"` ничего не потеряно, поэтому `on_damage` не приходит вовсе. После
+другого числа он сообщает, сколько здоровья потеряно на деле. Опыт, счёт убийства,
+заклинание, которое оружие накладывает при ране, и то, что даёт Похищение Жизни,
+следуют за названным уроном.
+
+Игра не спрашивает о промахе, об уроне, от которого броня оставила 0, о здании, об истлевшем
+теле, о здоровье, которое меняет скрипт, и обо всём, о чём молчит `on_damage`.
+Свои случайные числа для удара или заклинания она берёт до вопроса, поэтому мод,
+который отвечает `None`, ничего в бою не меняет. Оценка в `e.attacks` и `hit_worth`
+не знают, что ответит мод.
+
+Работает каждый мод с этим событием, по порядку загрузки, без `load-after`. Каждый видит
+в `damage` то, что оставил предыдущий. После 0 или `"miss"` остальных не спрашивают.
+Записанное через `set_state` остаётся, даже если следующий мод остановит урон.
+
+Внутри события работают вызовы, которые только спрашивают, [`chance`](#действовать-по-случаю),
+`set_state`, `modify_state` и `ui.float_text`. Любое другое действие даст ошибку, ведь урон
+ещё не нанесён, а `-check` назовёт файл и строку. Делайте это в `on_damage` или
+`on_attack_finished`. Настройка со `scope = "hero"` даёт в `e.settings` значение
+нападающего. Правило для цели пусть хранит своё число в [памяти](#память-мода) или в настройке без `scope`.
+
+За такт игра задаёт до 4 096 таких вопросов на все моды вместе, по 512 шагов на мод в каждом.
+Дальше остаётся урон самой игры, и об этом она сообщает один раз.
+
+Герой, который иногда уходит от удара:
+
+```python
+def on_before_damage(e):
+    if e.cause == "blow" and e.target.skills and chance(20):
+        ui.float_text(e.target, "Dodge", color=0x80c0ff)
+        return "miss"
+```
+
+Меткий удар отряда:
+
+```python
+def on_before_damage(e):
+    if e.cause == "blow" and e.party and chance(10):
+        ui.float_text(e.attacker, "Critical hit", color=0xffd040)
+        return e.damage * 2
+```
+
+Скопируйте [ward](examples/ward/) в `mods/ward/` или создайте эти четыре файла. Оберег
+принимает урон героя, пока не иссякнет, и со временем наполняется снова.
+Строка на карте и страница «Оберег» в окне героя показывают, сколько осталось.
+Память хранит, сколько потрачено и когда. Новая миссия её очищает, поэтому каждая
+начинается с полным оберегом. В городе `v.time` равно 0, раньше записанного времени,
+и страница показывает полный оберег.
+
+`mods/ward/mod.toml`
+
+```toml
+id = "ward"
+title = "Ward"
+version = "1.0"
+api = 2
+```
+
+`mods/ward/settings.toml`
+
+```toml
+[size]
+type = "int"
+label = { en = "Harm the ward takes (points)", ru = "Сколько урона держит оберег" }
+min = 1
+max = 10000
+default = 30
+
+[refill]
+type = "int"
+label = { en = "Points back a second", ru = "Сколько возвращается за секунду" }
+min = 0
+max = 1000
+default = 1
+```
+
+`mods/ward/state.toml`
+
+```toml
+[used]
+scope = "hero"
+type = "int"
+min = 0
+max = 10000
+default = 0
+
+[at]
+scope = "hero"
+type = "int"
+min = 0
+max = 2147483647
+default = 0
+```
+
+`mods/ward/main.star`
+
+```python
+NAME = tr("Ward", "Оберег")
+
+def left(hero, now, settings):
+    memory = hero.state
+    if now < memory.at:
+        return settings.size
+    return max(settings.size - max(memory.used - (now - memory.at) * settings.refill, 0), 0)
+
+def on_mission_started(e):
+    for hero in e.party:
+        if hero.state:
+            set_state("used", 0, hero=hero)
+            set_state("at", 0, hero=hero)
+
+def on_before_damage(e):
+    hero = e.target
+    if hero.state and hero.hp > 0:
+        rest = left(hero, e.time, e.settings)
+        takes = min(e.damage, rest)
+        if takes > 0:
+            set_state("used", e.settings.size - rest + takes, hero=hero)
+            set_state("at", e.time, hero=hero)
+            return e.damage - takes
+
+def bar(v):
+    if v.hero and v.hero.state:
+        return ui.progress(NAME, left(v.hero, v.time, v.settings), v.settings.size)
+
+def page(v):
+    return ui.window(NAME, bar(v), ui.value(tr("Points back a second", "Возвращается за секунду"), v.settings.refill))
+
+ui.entry("hero", NAME, page, hero="any")
+ui.hud(bar)
+```
+
 ### Методы
 
-В любом событии можно вызвать `give_experience(to, amount)`. В вопросе
+В любом событии, кроме `on_before_damage`, можно вызвать `give_experience(to, amount)`. В вопросе
 каждый получатель развивает собственный навык. Передайте бойца из события или сам отряд
 `e.party`. При `None` опыт никто не получит. Сумма от 0 до 2147483647
 окончательная, разум её повторно не меняет.
@@ -2155,7 +2326,7 @@ def on_mission_won(e):
 ## Всплывающий текст над бойцом
 
 Вызывайте `ui.float_text(unit, part, ...)` из событий боя, `on_mission_started`, `on_mission_won`,
-`on_experience`, `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` или их вспомогательных
+`on_experience`, `on_training`, `on_before_damage`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` или их вспомогательных
 функций. В окне, строке на карте, `init` и вне функций вызов даст ошибку.
 Метод возвращает `None`.
 
@@ -2375,6 +2546,7 @@ def on_walk_cast(e):
 (`on_training`, `on_cast`, `on_walk_cast`, `on_clear_path` или `on_weapon`), укажите
 второму `load-after` с именем первого. Без этого игра откажется их
 запускать вместе. Работает только второе правило, даже при ответе `None`.
+Факты и [`on_before_damage`](#изменить-урон-on_before_damagee) работают в каждом моде, порядок им не нужен.
 
 Скопируйте [march](examples/march/) или создайте эти три файла.
 В книге заклинаний откройте «Помощь в пути». Включите её отдельно

@@ -113,6 +113,7 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For map makers and modders
 
 - [BASE] A mod script can now act on every spell that reaches a unit with `on_spell_hit`, also one that heals or lays an effect, and learns who cast it, which spell, how much health it took or gave and what effect it left. The example mender gives a mage experience for the health he restores to his own.
+- [BASE] A script can change harm before it is dealt: `on_before_damage` is asked about every loss of health from a blow, a spell or poison and answers another number, 0 or `"miss"`, so a mod can add dodging, critical hits and shields. The example `ward` shields a hero until it is spent and fills with time.
 - [BASE] A script can act by chance: `chance(percent)` answers yes in that many calls of 100, in every event of a mission and in a button of a window on the map. The example `luck` sometimes pays gold for a kill.
 - [ROM2] A mod can now set the price of a hire in the inn, by stage, with `[[hire]]` in `data/towns.toml`. His seat shows the price, Hire takes the gold, and Fire before the march gives back what was paid.
 - [BASE] The mod check now names, with file and line, a script call with too many or too few arguments, for script commands and for the mod's own functions. Before, it showed up only when the handler ran in play.

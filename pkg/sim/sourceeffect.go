@@ -10,7 +10,17 @@ func (w *World) attachSourceEffect(ti int, caster EntityID, rule SpellRule, kind
 	if !w.sightOnly(kind, rule.ID) && !w.sourceMutationReady(ti) {
 		return false
 	}
-	n := w.sourceMutationCopy(ti)
+	n, stood := w.sourceMutationCopy(ti), w.entities[ti].HP
+	// apply lands magnitude and returns the one the record keeps: what a
+	// duration takes it gives back.
+	apply := func(kind EffectKind, magnitude int32, spell uint16, mode EffectMode) (int32, bool) {
+		landed := n.effectHarm(caster, ti, kind, magnitude, spell, stood)
+		_, ok := n.applyEffectDeltaMode(ti, kind, landed, 0, spell, false)
+		if mode&EffectContinuous != 0 {
+			landed = magnitude
+		}
+		return landed, ok
+	}
 	unapply := func(index int) bool {
 		e := n.attached[index]
 		if e.Mode&EffectContinuous == 0 {
@@ -33,12 +43,12 @@ func (w *World) attachSourceEffect(ti int, caster EntityID, rule SpellRule, kind
 		apply: func(index int) bool {
 			// attachEffect's renewal on the source operands (R2-ENGINE-986).
 			e := n.attached[index]
-			_, ok := n.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, false)
+			kept, ok := apply(e.Kind, e.Magnitude, e.Spell, e.Mode)
+			n.attached[index].Magnitude = kept
 			return ok
 		},
-		applyBeforeInsert: func(kind EffectKind, magnitude int32) bool {
-			_, ok := n.applyEffectDeltaMode(ti, kind, magnitude, 0, rule.ID, false)
-			return ok
+		applyBeforeInsert: func(kind EffectKind, magnitude int32) (int32, bool) {
+			return apply(kind, magnitude, rule.ID, mode)
 		},
 		commit: func(clearFelled bool) *World {
 			*w = n

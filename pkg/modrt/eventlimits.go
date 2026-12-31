@@ -410,7 +410,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 			if a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
-		case *starlarkstruct.Struct, fieldValue, *castEvent, *gameValue, *dataValue, *rulesValue:
+		case *starlarkstruct.Struct, fieldValue, *lateEvent, *gameValue, *dataValue, *rulesValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
 			if _, item := obj.(*itemValue); item && key == "lines" && err == nil {

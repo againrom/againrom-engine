@@ -226,7 +226,7 @@ func (w *World) hitWorth(hi, ei int, amount int64, rolled bool) int64 {
 		base, spread := w.blowRange(*h)
 		amount = base + spreadUnder(middleDraw, spread)
 	}
-	if dmg := resolvedBlowDamage(h, enemy, amount, true, true, middleDraw); dmg > 0 {
+	if dmg, _ := resolvedBlowDamage(h, enemy, amount, true, true, middleDraw); dmg > 0 {
 		return min(w.skillWorth(c, xpRaw(enemy.ExperienceValue(), dmg, enemy.MaxHP), ei), c.cap)
 	}
 	return 0
