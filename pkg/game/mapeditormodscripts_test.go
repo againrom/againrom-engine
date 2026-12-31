@@ -199,4 +199,28 @@ func TestModScriptUndoAndCheckKeepTheMap(t *testing.T) {
 	if b, err := os.ReadFile(path); err != nil || string(b) != "def (\n" {
 		t.Fatalf("saved script: %q, %v", b, err)
 	}
+	// Item words are asked in every window, and errors leave the warnings told.
+	for _, place := range []string{"shop", "panel"} {
+		h.set(t, scope, key, `def deal(p):
+    count_item(p.hero, "Lost")
+    give_item(p.hero, "Long Swrod")
+def room(v):
+    ui.float_text(v.hero, "no")
+    return ui.window("W", ui.button("go", "Go", on_press=deal))
+ui.entry("`+place+`", "W", room)
+`)
+		report := check()
+		msg, _ := report["error"].(string)
+		lines, _ := report["lines"].([]any)
+		var told []string
+		for _, l := range lines {
+			if s, _ := l.(string); strings.Contains(s, "main.star:") {
+				told = append(told, s)
+			}
+		}
+		if !strings.Contains(msg, "main.star:3:") || !strings.Contains(msg, `unknown item "Long Swrod"`) || len(told) != 2 ||
+			!strings.Contains(told[0], `unknown item "Lost"`) || !strings.HasPrefix(told[1], "warning: ") || !strings.Contains(told[1], "main.star:5:") {
+			t.Fatal(place, msg, told)
+		}
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -153,9 +154,6 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 	if err != nil {
 		return lines, nil, err
 	}
-	if !preview && len(result.PageErrors) > 0 {
-		return lines, nil, errors.New(strings.Join(result.PageErrors, "\n"))
-	}
 	var windows []ui.ScriptPreview
 	var townPages bool
 	for i := range result.Views {
@@ -169,34 +167,33 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			windows = append(windows, ui.ScriptPreview{Entry: *entry})
 		}
 	}
+	if !preview {
+		told, err := s.checkScriptWords(&result, townPages)
+		lines = append(append(lines, told...), ModCheckLines(result)...)
+		if faults := result.PageErrors; len(faults) > 0 {
+			if err != nil {
+				faults = append(faults, x.contextError(err))
+			}
+			err = errors.New(strings.Join(faults, "\n"))
+		}
+		return lines, nil, err
+	}
 	var sample *InstallResources
 	if townPages {
-		if err := x.campaignDraftRows(&result, w, projectView(m.files, d.Files)); err != nil {
-			return lines, nil, err
-		}
-		f, _, err := x.admittedFork(result, m.checks)
+		f, err := s.scriptFork(&result)
 		if err != nil {
 			return lines, nil, err
 		}
 		if f != nil {
 			sample = &f.InstallResources
-			if !preview {
-				warnings, err := f.checkPageItems(result)
-				lines = append(lines, warnings...)
-				if err != nil {
-					return lines, nil, err
-				}
-			}
 			a, err := f.checkPageApp(result.Views)
 			if err != nil {
 				return lines, nil, err
 			}
 			lines = append(lines, a.ModEntryWarnings()...)
-			if preview {
-				a.SetGameMenuArt(f.gameMenuArt())
-				f.wireMenuArt(a)
-				windows = append(windows, a.TownScriptPreviews(m.id, f.InstallResources.previewTown(&f.CampaignSession))...)
-			}
+			a.SetGameMenuArt(f.gameMenuArt())
+			f.wireMenuArt(a)
+			windows = append(windows, a.TownScriptPreviews(m.id, f.InstallResources.previewTown(&f.CampaignSession))...)
 		}
 	}
 	if len(windows) != 0 {
@@ -212,10 +209,46 @@ func (s *mapInspectionEdits) CheckScripts(preview bool) (_ []string, _ []ui.Scri
 			}
 		}
 	}
-	if !preview || townPages {
+	if townPages {
 		lines = append(lines, ModCheckLines(result)...)
 	}
 	return lines, windows, nil
+}
+
+// scriptFork is the fork a script is checked and shown on: the game with the
+// draft of the project.
+func (s *mapInspectionEdits) scriptFork(result *modrt.Result) (*FrontEnd, error) {
+	x, w := s.inspector, s.workspace
+	if err := x.campaignDraftRows(result, w, projectView(x.mod.files, w.Project.Files)); err != nil {
+		return nil, err
+	}
+	f, _, err := x.admittedFork(*result, x.mod.checks)
+	return f, err
+}
+
+// checkScriptWords answers what -check says of the words and the town buttons
+// of a script. A mod that needs neither builds no fork.
+func (s *mapInspectionEdits) checkScriptWords(result *modrt.Result, townPages bool) ([]string, error) {
+	var f *FrontEnd
+	if townPages || result.HoldsWords() {
+		var err error
+		if f, err = s.scriptFork(result); err != nil {
+			return nil, err
+		}
+	}
+	if f == nil {
+		_, warnings := result.CheckPageItems(nil, func(string, string) bool { return true })
+		return warnings, nil
+	}
+	lines, err := f.checkPageItems(*result)
+	if err != nil || !townPages {
+		return lines, err
+	}
+	a, err := f.checkPageApp(result.Views)
+	if err != nil {
+		return lines, err
+	}
+	return append(lines, a.ModEntryWarnings()...), nil
 }
 
 func (in *InstallResources) previewTown(s *CampaignSession) func(int, bool) {

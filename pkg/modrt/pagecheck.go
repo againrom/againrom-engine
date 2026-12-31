@@ -3,13 +3,13 @@ package modrt
 import (
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
 
-	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -22,14 +22,32 @@ type drawCall struct {
 	handler  string
 	id       string
 	supplied bool
+	// returned marks the call a function gives back as it stands.
+	returned bool
 	write    *liveWrite
+	setting  *settingUse
 }
 
-// eventRoot is a handler of an event; award marks the one that may pass an
-// award on.
 type eventRoot struct {
 	drawName
-	award bool
+	place callPlace
+	input starlark.StringDict
+}
+
+// stateRead is a read of one name of memory. from is the way from the
+// function's first parameter to the owner of .state, "$" for the parameter.
+type stateRead struct {
+	pos              syntax.Position
+	param, from, key string
+}
+
+// broughtEvent is an event function of another file that load names in the main
+// file, where nothing else names it.
+type broughtEvent struct {
+	drawName
+	pos    syntax.Position
+	as     string
+	module string
 }
 
 // parameterPress is a handler the caller of a helper chooses.
@@ -49,13 +67,13 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 			warnings = append(warnings, item.source+": "+item.name)
 			continue
 		case "slot", "tier", "material", "row":
-			if !book.KnownChoice(field, item.name) {
+			if book != nil && !book.KnownChoice(field, item.name) {
 				warnings = append(warnings, fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name))
 			}
 			continue
 		case "pair":
 			p := item.pair
-			if book.KnownChoice("row", item.name) && book.KnownChoice("tier", p.tier) && book.KnownChoice("material", p.material) && book.FindItem(item.name, p.tier, p.material) == "" {
+			if book != nil && book.KnownChoice("row", item.name) && book.KnownChoice("tier", p.tier) && book.KnownChoice("material", p.material) && book.FindItem(item.name, p.tier, p.material) == "" {
 				warnings = append(warnings, fmt.Sprintf("%s: no %s in tier %s and material %s", item.source, item.name, p.tier, p.material))
 			}
 			continue
@@ -95,6 +113,12 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 	return issues, warnings
 }
 
+// HoldsWords reports whether a script names an item, a kind or another word that
+// only the data of the game can confirm.
+func (r Result) HoldsWords() bool {
+	return slices.ContainsFunc(r.pageItems, func(i pageItem) bool { return i.field != "name" })
+}
+
 type drawChecks struct {
 	words        []drawCall
 	calls        map[drawName][]drawCall
@@ -104,6 +128,9 @@ type drawChecks struct {
 	order        []drawName
 	events       []eventRoot
 	invalidPress map[syntax.Expr]bool
+	files        map[string]bool
+	reads        map[drawName][]stateRead
+	brought      []broughtEvent
 }
 
 func pageCallee(x syntax.Expr) string {
@@ -253,20 +280,75 @@ func (d *drawChecks) comparison(s wordSources, field, word syntax.Expr) {
 	}
 }
 
-func (d *drawChecks) read(f *syntax.File) error {
+// statePath follows fields from a name in paths; "" is a value nobody knows.
+func statePath(paths map[string]string, x syntax.Expr) string {
+	switch v := x.(type) {
+	case *syntax.Ident:
+		return paths[v.Name]
+	case *syntax.ParenExpr:
+		return statePath(paths, v.X)
+	case *syntax.DotExpr:
+		if from := statePath(paths, v.X); from != "" {
+			return from + "." + v.Name.Name
+		}
+	}
+	return ""
+}
+
+func (d *drawChecks) findBrought(f *syntax.File) {
+	used := map[string]bool{}
+	names := map[*syntax.Ident]bool{}
+	syntax.Walk(f, func(node syntax.Node) bool {
+		switch x := node.(type) {
+		case *syntax.LoadStmt:
+			return false
+		case *syntax.DotExpr:
+			names[x.Name] = true
+		case *syntax.CallExpr:
+			for _, arg := range x.Args {
+				if pair, ok := arg.(*syntax.BinaryExpr); ok && pair.Op == syntax.EQ {
+					if id, ok := pair.X.(*syntax.Ident); ok {
+						names[id] = true
+					}
+				}
+			}
+		case *syntax.Ident:
+			used[x.Name] = used[x.Name] || !names[x]
+		}
+		return true
+	})
+	for _, s := range f.Stmts {
+		if v, ok := s.(*syntax.LoadStmt); ok {
+			for i, id := range v.To {
+				if strings.HasPrefix(id.Name, "on_") && !used[id.Name] {
+					module := v.Module.Value.(string)
+					d.brought = append(d.brought, broughtEvent{drawName{path.Clean(module), v.From[i].Name}, id.NamePos, id.Name, module})
+				}
+			}
+		}
+	}
+}
+
+func (d *drawChecks) read(f *syntax.File, main bool) error {
+	if main {
+		d.findBrought(f)
+	}
 	if d.calls == nil {
 		d.calls = map[drawName][]drawCall{}
 		d.aliases = map[drawName]drawName{}
 		d.handlers = map[drawName]bool{}
+		d.files = map[string]bool{}
+		d.reads = map[drawName][]stateRead{}
 	}
 	constants := map[string]syntax.Expr{}
 	literals := map[string]starlark.Value{}
 	for _, s := range f.Stmts {
 		file := syntax.Start(s).Filename()
+		d.files[file] = true
 		switch v := s.(type) {
 		case *syntax.LoadStmt:
 			for i, id := range v.To {
-				d.aliases[drawName{file, id.Name}] = drawName{v.Module.Value.(string), v.From[i].Name}
+				d.aliases[drawName{file, id.Name}] = drawName{path.Clean(v.Module.Value.(string)), v.From[i].Name}
 			}
 		case *syntax.AssignStmt:
 			if id, ok := v.LHS.(*syntax.Ident); ok {
@@ -299,6 +381,16 @@ func (d *drawChecks) read(f *syntax.File) error {
 			}
 			_, event := eventByName(key.name)
 			sources := wordSources{}
+			paths := map[string]string{}
+			param := ""
+			if len(v.Params) > 0 {
+				if id, ok := v.Params[0].(*syntax.Ident); ok {
+					param = id.Name
+					paths[param] = "$"
+				}
+			}
+			bound := map[int]func(){}
+			returned := map[syntax.Expr]bool{}
 			depth := 0
 			outer := map[int]wordSources{}
 			syntax.Walk(v, func(node syntax.Node) bool {
@@ -306,6 +398,10 @@ func (d *drawChecks) read(f *syntax.File) error {
 					if before := outer[depth]; before != nil {
 						sources = before
 						delete(outer, depth)
+					}
+					if bind := bound[depth]; bind != nil {
+						bind()
+						delete(bound, depth)
 					}
 					depth--
 					return false
@@ -320,6 +416,7 @@ func (d *drawChecks) read(f *syntax.File) error {
 							sources.bind(loop.Vars, loop.X)
 							if id, ok := loop.Vars.(*syntax.Ident); ok {
 								delete(known, id.Name)
+								delete(paths, id.Name)
 							}
 						}
 					}
@@ -327,13 +424,19 @@ func (d *drawChecks) read(f *syntax.File) error {
 					sources.bind(x.Vars, x.X)
 					if id, ok := x.Vars.(*syntax.Ident); ok {
 						delete(known, id.Name)
+						delete(paths, id.Name)
 					}
+				case *syntax.ReturnStmt:
+					returned[x.Result] = true
 				case *syntax.BinaryExpr:
 					if x.Op == syntax.EQL || x.Op == syntax.NEQ {
 						d.comparison(sources, x.X, x.Y)
 						d.comparison(sources, x.Y, x.X)
 					}
 				case *syntax.DotExpr:
+					if from, ok := strings.CutSuffix(statePath(paths, x.X), ".state"); ok {
+						d.reads[key] = append(d.reads[key], stateRead{x.Name.NamePos, param, from, x.Name.Name})
+					}
 					if event && x.Name.Name == "lines" && sources.of(x.X) == "item" {
 						d.words = append(d.words, drawCall{name: "name", pos: x.Name.NamePos, id: "item lines differ by language: use word in an event"})
 					}
@@ -346,6 +449,11 @@ func (d *drawChecks) read(f *syntax.File) error {
 					sources.bind(x.LHS, x.RHS)
 					if id, ok := x.LHS.(*syntax.Ident); ok {
 						values[id.Name] = x.RHS
+						from := ""
+						if depth == 2 {
+							from = statePath(paths, x.RHS)
+						}
+						bound[depth] = func() { paths[id.Name] = from }
 						if depth == 2 {
 							known[id.Name] = writeLiteral(x.RHS, known)
 						} else {
@@ -355,6 +463,10 @@ func (d *drawChecks) read(f *syntax.File) error {
 				case *syntax.CallExpr:
 					call := drawCall{name: pageCallee(x.Fn), pos: syntax.Start(x)}
 					call.name = localCallee(call.name, values)
+					if values[call.name] != nil {
+						call.name = ""
+					}
+					call.returned = returned[x]
 					target := d.target(drawName{key.file, call.name})
 					if target.file == key.file {
 						call.name = target.name
@@ -363,6 +475,8 @@ func (d *drawChecks) read(f *syntax.File) error {
 					switch target.name {
 					case "modify_state", "set_state", "set_setting":
 						call.write = readWrite(target.name, x, known)
+					case "change", "ui.check", "ui.slider", "ui.number", "ui.select", "ui.radio", "ui.set":
+						call.setting = readSetting(target.name, x, known)
 					case "modify_skill":
 						word = elementArgument(x, "skill", 1)
 					case "modify_stat":
@@ -527,6 +641,48 @@ func readWrite(call string, x *syntax.CallExpr, known map[string]starlark.Value)
 	return &liveWrite{name, writeLiteral(elementArgument(x, arg, 1), known), hero != nil && writeLiteral(hero, known) != starlark.None}
 }
 
+func readSetting(call string, x *syntax.CallExpr, known map[string]starlark.Value) *settingUse {
+	key, ok := starlark.AsString(writeLiteral(elementArgument(x, "", 0), known))
+	if !ok {
+		return nil
+	}
+	use := &settingUse{key: key, labels: -1}
+	second := elementArgument(x, "", 1)
+	switch call {
+	case "change", "ui.set":
+		use.value = writeLiteral(second, known)
+	case "ui.select", "ui.radio":
+		if list, ok := second.(*syntax.ListExpr); ok {
+			use.labels = len(list.List)
+		}
+	}
+	return use
+}
+
+// builtin is the call of the game callee names, "" for a name the scripts bind.
+func (d *drawChecks) builtin(callee drawName) string {
+	if _, own := d.handlers[callee]; own || !d.files[callee.file] {
+		return ""
+	}
+	return callee.name
+}
+
+// readScope says whether the memory at from is that of a unit, for a function
+// the game calls in place; input holds the fields of an event.
+func readScope(place callPlace, input starlark.StringDict, from string) (hero, known bool) {
+	field := strings.TrimPrefix(from, "$.")
+	switch {
+	case from == "$":
+		return false, true
+	case input != nil:
+		_, unit := input[field].(*unitRecord)
+		return true, unit
+	case place != inDrawing && field == "view":
+		return false, true
+	}
+	return true, field == "hero" || place != inDrawing && field == "view.hero"
+}
+
 func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) string {
 	state := call != "set_setting"
 	i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return f.State == state && f.Key == w.name })
@@ -567,8 +723,9 @@ func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) s
 	return ""
 }
 
-func (d *drawChecks) errors(mod string, pages []registration, fields []rules.LiveField, items *[]pageItem) []string {
-	var out []string
+// errors names the mistakes of a mod's scripts: faults stop the check, notes
+// are its warnings.
+func (d *drawChecks) errors(mod string, pages []registration, fields []rules.LiveField, items *[]pageItem) (faults, notes []string) {
 	for _, word := range d.words {
 		source := fmt.Sprintf("%s/%s", mod, word.pos)
 		var err error
@@ -581,102 +738,138 @@ func (d *drawChecks) errors(mod string, pages []registration, fields []rules.Liv
 			_, err = skillField(word.id)
 		}
 		if err != nil {
-			out = append(out, fmt.Sprintf("%s: %v", source, err))
+			faults = append(faults, fmt.Sprintf("%s: %v", source, err))
 		}
 	}
-	const (
-		townFill = 1 << iota
-		mapFill
-		townPress
-		mapPress
-		event
-		award
-		drawing = townFill | mapFill
-		inEvent = event | award
-	)
-	note := func(pos syntax.Position, fault string) {
-		if line := fmt.Sprintf("%s/%s: %s", mod, pos, fault); !slices.Contains(out, line) {
-			out = append(out, line)
+	note := func(to *[]string, pos syntax.Position, text string) {
+		if line := fmt.Sprintf("%s/%s: %s", mod, pos, text); !slices.Contains(*to, line) {
+			*to = append(*to, line)
 		}
 	}
-	seen := map[drawName]int{}
-	var walk func(drawName, int)
-	walk = func(key drawName, route int) {
-		if seen[key]&route != 0 {
+	readsOf := func(root drawName, place callPlace, input starlark.StringDict) {
+		for _, r := range d.reads[root] {
+			hero, known := readScope(place, input, r.from)
+			i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return f.State && f.Key == r.key })
+			switch {
+			case !known || i < 0 || fields[i].Hero == hero:
+			case !hero:
+				note(&faults, r.pos, fmt.Sprintf("state %q has scope \"hero\": read it from the .state of a unit", r.key))
+			default:
+				scope := "campaign"
+				if fields[i].Mission {
+					scope = "mission"
+				}
+				note(&faults, r.pos, fmt.Sprintf("state %q has scope %q: read it as %s.state.%s", r.key, scope, r.param, r.key))
+			}
+		}
+	}
+	// seen has a bit for each place a function is reached in. One more for each
+	// press tells apart the windows that draw it.
+	seen := map[drawName]uint32{}
+	var walk func(key drawName, place, press callPlace)
+	handle := func(handler drawName, press callPlace) {
+		walk(handler, press, press)
+		if d.handlers[handler] {
+			readsOf(handler, press, nil)
+		}
+		for _, c := range d.calls[handler] {
+			name := d.builtin(d.target(drawName{handler.file, c.name}))
+			if r := callRules[name].at[press]; c.returned && r.kind == unanswered {
+				note(&notes, c.pos, r.line(name))
+			}
+		}
+	}
+	walk = func(key drawName, place, press callPlace) {
+		bits := uint32(1) << place
+		visit := bits
+		if place == inDrawing {
+			visit = 1 << (callPlaces + press)
+		}
+		if seen[key]&visit != 0 {
 			return
 		}
-		checked := seen[key]&drawing != 0
-		seen[key] |= route
+		seen[key] |= bits | visit
 		for _, c := range d.calls[key] {
 			callee := d.target(drawName{key.file, c.name})
-			if callee.name == "current_action" && route != award {
-				note(c.pos, needsAward)
+			name := d.builtin(callee)
+			r := callRules[name].at[place]
+			switch r.kind {
+			case refused:
+				note(&faults, c.pos, r.line(name))
+			case warned, declined:
+				note(&notes, c.pos, r.line(name))
 			}
-			if route&drawing == 0 {
-				if name, ui := strings.CutPrefix(callee.name, "ui."); ui && route&inEvent != 0 && slices.Contains(pageCalls, name) {
-					if fault := eventRefusal(name); fault != "" {
-						note(c.pos, fault)
-					}
-				}
-				walk(callee, route)
+			if place != inDrawing {
+				walk(callee, place, press)
 				continue
 			}
-			if callee.name == "ui.button" || callee.name == "ui.list" {
+			if name == "ui.button" || name == "ui.list" {
 				handler := d.common
 				if c.supplied {
 					handler = d.target(drawName{key.file, c.handler})
 				}
-				if route == townFill {
-					walk(handler, townPress)
-				} else {
-					walk(handler, mapPress)
-				}
+				handle(handler, press)
 				if c.supplied {
 					fits, known := d.handlers[handler]
 					if handler.name == "" || handler.name == "None" || handler.name == "True" || handler.name == "False" || known && !fits || handler.name != "ui.close" && strings.HasPrefix(handler.name, "ui.") {
 						c.fault = badPress
 					}
-				} else if callee.name == "ui.button" && d.common.name == "" && c.fault == "" {
+				} else if name == "ui.button" && d.common.name == "" && c.fault == "" {
 					c.fault = noPress
 					if c.id != "" {
 						c.fault = fmt.Sprintf("%q: %s", c.id, noPress)
 					}
 				}
 			}
-			name, ui := strings.CutPrefix(callee.name, "ui.")
-			if ui && actingPageCall(name) || slices.Contains(actionCalls, callee.name) || callee.name == "give_experience" {
-				c.fault = callee.name + ": " + outsideAction
+			if c.fault != "" && r.kind != refused {
+				note(&faults, c.pos, c.fault)
 			}
-			if !checked && c.fault != "" {
-				out = append(out, fmt.Sprintf("%s/%s: %s", mod, c.pos, c.fault))
-			}
-			walk(callee, route)
+			walk(callee, place, press)
 		}
 	}
 	for _, p := range pages {
-		route := mapFill
-		if modui.IsTownPlace(p.entry.Place) {
-			route = townFill
-		}
-		walk(drawName{p.fn.Position().Filename(), p.fn.Name()}, route)
+		root := drawName{p.fn.Position().Filename(), p.fn.Name()}
+		walk(root, inDrawing, pressPlace(p.entry.Place))
+		readsOf(root, inDrawing, nil)
 	}
 	for _, root := range d.events {
-		route := event
-		if root.award {
-			route = award
+		walk(root.drawName, root.place, root.place)
+		readsOf(root.drawName, root.place, root.input)
+	}
+	// stands reports whether a call may stand in a place its function is
+	// reached in.
+	stands := func(key drawName, name string) bool {
+		for place := range callPlaces {
+			if seen[key]&(1<<place) != 0 && callRules[name].at[place].kind == works {
+				return true
+			}
 		}
-		walk(root.drawName, route)
+		return seen[key] == 0
 	}
 	for _, key := range d.order {
 		for _, c := range d.calls[key] {
-			if c.write == nil || seen[key]&drawing != 0 {
+			target := d.target(drawName{key.file, c.name})
+			if name := d.builtin(target); c.setting != nil && name != "" && stands(key, name) {
+				var s *boundSetting
+				if i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return !f.State && f.Key == c.setting.key }); i >= 0 {
+					s = &boundSetting{LiveField: fields[i]}
+				}
+				if fault := c.setting.fault(name, s); fault != "" {
+					note(&notes, c.pos, fault)
+				}
+			}
+			if c.write == nil || seen[key]&(1<<inDrawing) != 0 {
 				continue
 			}
-			call := d.target(drawName{key.file, c.name}).name
-			if fault := c.write.check(call, fields, seen[key] == townPress); fault != "" {
-				out = append(out, fmt.Sprintf("%s/%s: %s: %s", mod, c.pos, call, fault))
+			if fault := c.write.check(target.name, fields, seen[key] == 1<<inTownPress); fault != "" {
+				faults = append(faults, fmt.Sprintf("%s/%s: %s: %s", mod, c.pos, target.name, fault))
 			}
 		}
 	}
-	return out
+	for _, b := range d.brought {
+		if d.handlers[d.target(b.drawName)] {
+			note(&notes, b.pos, fmt.Sprintf("%s came by load and never runs. Write load(%q, _%s=%q) and then %s = _%s", b.as, b.module, b.as, b.name, b.as, b.as))
+		}
+	}
+	return faults, notes
 }

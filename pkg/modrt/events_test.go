@@ -240,7 +240,7 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		for range 2 {
 			d.Decide(rules.Event{Hero: rules.Unit{MaxHP: 1}, Texts: &lines, Change: &change, Read: func(int32) int32 { return 0 }}, false)
 		}
-		if d.Calls != 240 || len(lines) != 0 || change.Set || len(faults) != 1 || !strings.Contains(faults[0], "on_kill tells what happened: return nothing") {
+		if d.Calls != 240 || len(lines) != 0 || change.Set || len(faults) != 1 || !strings.Contains(faults[0], "tells what happened: return nothing") {
 			t.Fatal(answer, lines, change, faults)
 		}
 	}

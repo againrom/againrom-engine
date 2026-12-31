@@ -46,15 +46,24 @@ func (a *action) decline(plain string, text func() string) error {
 type actionKind uint8
 
 const (
-	pageAction actionKind = iota
+	noAction actionKind = iota
+	pageAction
 	townAction
 	liveAction
 )
 
-func acting(t *starlark.Thread, kind actionKind) (*action, error) {
+func acting(t *starlark.Thread, call string) (*action, error) {
+	if err := callHere(t, call); err != nil {
+		return nil, err
+	}
 	a, _ := t.Local("action").(*action)
 	if a == nil {
 		return nil, errors.New(outsideAction)
+	}
+	kind := callRules[call].acts
+	if a.event && call == "give_experience" {
+		// The event itself gives, outside a step too.
+		kind = liveAction
 	}
 	a.calls++
 	if a.calls > 64 {
@@ -67,16 +76,11 @@ func acting(t *starlark.Thread, kind actionKind) (*action, error) {
 }
 
 func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
-	kind := townAction
-	switch b.Name() {
-	case "modify_state", "set_state", "set_setting":
-		kind = liveAction
-	}
-	a, err := acting(t, kind)
+	a, err := acting(t, b.Name())
 	if err != nil {
 		return nil, err
 	}
-	if kind == liveAction {
+	if callRules[b.Name()].acts == liveAction {
 		return a.writeValue(b.Name(), args, kw)
 	}
 	switch b.Name() {
@@ -128,15 +132,10 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 }
 
 func (a *action) experience(t *starlark.Thread, start rules.UnitSource) *experienceCall {
-	kind := townAction
-	if a.event {
-		// The event itself gives, outside a step too.
-		kind = liveAction
-	}
 	return &experienceCall{fields: a.fields, start: start,
 		page: func() modui.Units { return a.State.Units().(modui.Units) },
 		admit: func(skill starlark.Value) (int32, error) {
-			if _, err := acting(t, kind); err != nil {
+			if _, err := acting(t, "give_experience"); err != nil {
 				return 0, err
 			}
 			if skill == starlark.None {

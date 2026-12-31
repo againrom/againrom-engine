@@ -72,7 +72,7 @@ func clearPathFields(e rules.Event) starlark.StringDict {
 func clearPathAnswer(v starlark.Value) (int64, error) {
 	b, ok := v.(starlark.Bool)
 	if !ok {
-		return 0, errors.New("return True, False or None without change(...)")
+		return 0, errors.New(yesNoAnswer)
 	}
 	if b {
 		return 1, nil
@@ -171,15 +171,15 @@ func experienceSlot(skill starlark.Value) (int32, error) {
 }
 
 func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
-	c, _ := t.Local("experience").(*experienceCall)
-	award := b.Name() == "current_action"
-	if c == nil && !award {
-		return nil, fmt.Errorf("%s is unavailable here", b.Name())
+	if err := callHere(t, b.Name()); err != nil {
+		return nil, err
 	}
+	c := t.Local("experience").(*experienceCall)
+	award := b.Name() == "current_action"
 	var gains []rules.Gain
 	if award {
-		if c == nil || c.current == nil || len(a) != 1 || len(kw) != 0 || a[0] != c.event {
-			return nil, errors.New(needsAward)
+		if len(a) != 1 || len(kw) != 0 || a[0] != c.event {
+			return nil, errors.New("current_action: " + needsAward)
 		}
 		if c.called {
 			return nil, errors.New("current_action may be called only once")
@@ -249,10 +249,7 @@ type eventTexts struct {
 }
 
 func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
-	out, _ := t.Local("eventTexts").(*eventTexts)
-	if out == nil {
-		return nil, errors.New("ui.float_text: only in an event of a mission")
-	}
+	out := t.Local("eventTexts").(*eventTexts)
 	if len(out.lines) >= 16 || len(a) > 0 && a[0] == starlark.None {
 		return starlark.None, nil
 	}
@@ -482,7 +479,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if !known {
 			return false, at.Errorf("unknown event %s", name)
 		}
-		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, spec.kind == rules.Experience})
+		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, eventPlace(spec), spec.input(rules.Event{}, nil)})
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
 		if spec.answer == nil {
 			sh.listeners = append(sh.listeners, p)
@@ -564,6 +561,7 @@ func spellTrace(answer int64) string {
 
 func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.Decision {
 	var seen sync.Map
+	place := eventPlace(p.eventSpec)
 	d := rules.Decision{Mod: p.Mod, Digest: digest, Calls: p.calls}
 	if prior.Decide != nil {
 		d.Mod = prior.Mod + "," + p.Mod
@@ -636,6 +634,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		limitThread(t, p.steps)
 		act := &action{Press: modui.Press{State: e.Act, Unavailable: "no running mission"}, event: true, store: e.Store,
 			live: p.live, memory: p.memory, fields: fields}
+		t.SetLocal("place", place)
 		t.SetLocal("action", act)
 		var texts eventTexts
 		t.SetLocal("items", seen.Units)
@@ -704,17 +703,20 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			return refuse(e, reason, detail)
 		}
 		var write rules.Change
-		if wrapper, changed := v.(*changedAnswer); changed && p.allowChange {
-			write = p.change(wrapper)
-			if !write.Set || e.Change == nil || e.Read == nil {
+		if wrapper, changed := v.(*changedAnswer); changed {
+			if r := callRules["change"].at[place]; r.kind != works {
+				return refuse(e, "bad answer", r.line("change"))
+			}
+			var fault string
+			if write, fault = p.change(wrapper); fault != "" {
+				return refuse(e, "bad change", fault)
+			}
+			if e.Change == nil || e.Read == nil {
 				return refuse(e, "bad change", "expected one declared live setting and an allowed value")
 			}
 			v = wrapper.answer
 		} else if p.answer == nil && v != starlark.None {
-			if changed {
-				return refuse(e, "bad answer", p.name+" tells what happened: return nothing. Remove change(...)")
-			}
-			return refuse(e, "bad answer", p.name+" tells what happened: return nothing")
+			return refuse(e, "bad answer", p.name+" "+factAnswer)
 		}
 		var n int64
 		if v != starlark.None {
@@ -854,15 +856,60 @@ func withLive(starter *starlarkstruct.Struct, live []boundSetting, read func(int
 	return record(dict)
 }
 
-func (p provider) change(a *changedAnswer) rules.Change {
-	for _, s := range p.live {
-		if a.key != starlark.String(s.Key) {
-			continue
-		}
-		if v, ok := s.value(a.value); ok {
-			return rules.Change{Field: s.index, Value: v, Set: true}
-		}
-		break
+func (p provider) change(a *changedAnswer) (rules.Change, string) {
+	key, _ := starlark.AsString(a.key)
+	s := settingNamed(p.live, key)
+	if fault := (settingUse{key, a.value, -1}).fault("change", s); fault != "" {
+		return rules.Change{}, fault
 	}
-	return rules.Change{}
+	v, _ := s.value(a.value)
+	return rules.Change{Field: s.index, Value: v, Set: true}, ""
+}
+
+func settingNamed(live []boundSetting, key string) *boundSetting {
+	for i := range live {
+		if live[i].Key == key {
+			return &live[i]
+		}
+	}
+	return nil
+}
+
+// settingUse is a call that names a live setting. A nil value and a negative
+// count of labels are not known.
+type settingUse struct {
+	key    string
+	value  starlark.Value
+	labels int
+}
+
+// fault says why call cannot use the setting; s is nil when none has the name.
+func (u settingUse) fault(call string, s *boundSetting) string {
+	if s == nil {
+		return fmt.Sprintf("%s: %q is no setting with a scope. Correct the name or give it a scope in %s", call, u.key, mod.SettingsName)
+	}
+	fits, takes := "ui.slider or ui.number", fmt.Sprintf("%d to %d", s.Min, s.Max)
+	switch {
+	case len(s.Choices) > 0:
+		fits, takes = "ui.select or ui.radio", "one of "+strings.Join(s.Choices, ", ")
+	case s.Boolean:
+		fits, takes = "ui.check", "True or False"
+	}
+	switch {
+	case call != "change" && s.RuleOnly:
+		return fmt.Sprintf("%s: only rules change %q. Show it with ui.value", call, u.key)
+	case call == "change" || call == "ui.set":
+		if u.value != nil {
+			if _, ok := s.value(u.value); !ok {
+				return fmt.Sprintf("%s: %q takes %s", call, u.key, takes)
+			}
+		}
+	case !slices.Contains(strings.Split(fits, " or "), call):
+		return fmt.Sprintf("%s: wrong type of %q. Use %s", call, u.key, fits)
+	case u.labels >= 0 && u.labels != len(s.Choices):
+		return fmt.Sprintf("%s: %q needs a list of %d labels", call, u.key, len(s.Choices))
+	case call == "ui.radio" && len(s.Choices) > maxRadio:
+		return fmt.Sprintf("ui.radio: at most %d choices, use ui.select", maxRadio)
+	}
+	return ""
 }

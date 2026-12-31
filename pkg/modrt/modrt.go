@@ -241,7 +241,8 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)
-			pageErrors = append(pageErrors, script.draw.errors(id, script.pages, live[start:], &pageItems)...)
+			faults, notes := script.draw.errors(id, script.pages, live[start:], &pageItems)
+			pageErrors, warnings = append(pageErrors, faults...), append(warnings, notes...)
 		}
 		set.Mods = append(set.Mods, entry)
 	}

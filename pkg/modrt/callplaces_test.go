@@ -1,0 +1,174 @@
+package modrt
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"go.starlark.net/starlark"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/modui"
+	"againrom/pkg/rules"
+)
+
+func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
+	var registered []string
+	for _, name := range pageCalls {
+		registered = append(registered, "ui."+name)
+	}
+	for name, v := range eventEnv {
+		if _, call := v.(*starlark.Builtin); call && !strings.HasPrefix(name, "@") {
+			registered = append(registered, name)
+		}
+	}
+	for _, name := range registered {
+		for place := range callPlaces {
+			if r := callRules[name].at[place]; r.kind == undecided || (r.why == "") != (r.kind == works || r.kind == byGuide) {
+				t.Error("no ruling for", name, "in place", place, r)
+			}
+		}
+	}
+	for name := range callRules {
+		if !slices.Contains(registered, name) {
+			t.Error("a ruling for no call", name)
+		}
+	}
+	load := func(files map[string]string, opt Options) Result {
+		t.Helper()
+		data := map[string]string{
+			mod.ManifestName: practiceManifest,
+			mod.StateName:    "[n]\nscope='mission'\ntype='int'\ndefault=0\nmin=0\nmax=5\n[rank]\nscope='hero'\ntype='int'\ndefault=0\nmin=0\nmax=5\n",
+			mod.SettingsName: "[show]\nscope='mod'\ntype='bool'\ndefault=true\n[share]\nscope='mod'\ntype='int'\ndefault=1\nmin=0\nmax=9\n" +
+				"[mode]\nscope='mod'\ntype='choice'\nchoices=['low','high']\ndefault='low'\n[rule]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=3\n" +
+				"[fixed]\ntype='int'\ndefault=0\nmin=0\nmax=3\n",
+		}
+		for name, text := range files {
+			data[name] = text
+		}
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom1-en", nil, opt)
+		if err != nil {
+			t.Fatal(files, err)
+		}
+		return r
+	}
+	event := func(name string) func(string) string {
+		return func(line string) string { return "def " + name + "(e):\n    " + line + "\n" }
+	}
+	fill := func(line string) string {
+		return "def page(v):\n    " + line + "\n    return ui.window('W')\nui.entry('panel','W',page)\n"
+	}
+	press := func(place string) func(string) string {
+		return func(line string) string {
+			return "def act(p):\n    " + line + "\ndef page(v): return ui.window('W',ui.button('go','Go',on_press=act))\nui.entry('" + place + "','W',page)\n"
+		}
+	}
+	kill, panel, town := event("on_kill"), press("panel"), press("town")
+	for _, c := range []struct {
+		in                   func(string) string
+		line, fault, warning string
+	}{
+		{kill, "change('share', 1, None)", "", "tells what happened: return nothing. Remove change(...)"},
+		{event("on_clear_path"), "return change('share', 1, True)", "", yesNoAnswer},
+		{event("on_training"), "return change('share', 1, None)", "", ""},
+		{kill, "enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "", enchantInEvent},
+		{kill, "give_experience(e.attacker, 5, skill='fire')", "", ""},
+		{fill, "ui.float_text(v.hero, 'x')", "", "ui.text"},
+		{fill, "ui.entry('panel','X',page)", "", "ui.entry: " + lateEntry},
+		{fill, "change('share', 1, None)", "", "ui.set from a button handler"},
+		{panel, "ui.float_text(p.hero, 'x')", "", "ui.message"},
+		{panel, "ui.hud(act)", "", "ui.hud: " + lateEntry},
+		{town, "change('share', 1, None)", "", "Here use ui.set"},
+		{town, "current_action(p)", awardInWindow, ""},
+		{town, "return ui.window('X')", "", "ui.window: " + invalidAnswer},
+		{panel, "pay(1)", "", ""},
+		{fill, "ui.slider('typo')", "", `ui.slider: "typo" is no setting with a scope`},
+		{fill, "ui.number('fixed')", "", `"fixed" is no setting with a scope`},
+		{fill, "ui.slider('rule')", "", `only rules change "rule"`},
+		{fill, "ui.check('share')", "", "Use ui.slider or ui.number"},
+		{fill, "ui.select('mode', ['One'])", "", "a list of 2 labels"},
+		{fill, "ui.radio('mode', ['One', 'Two'])", "", ""},
+		{fill, "ui.check('show')", "", ""},
+		{fill, "ui.slider(v.place)", "", ""},
+		{panel, "ui.set('typo', 1)", "", `"typo" is no setting`},
+		{panel, "ui.set('share', 10)", "", `"share" takes 0 to 9`},
+		{panel, "ui.set('mode', 'high')", "", ""},
+		{event("on_training"), "return change('typo', 1, None)", "", `change: "typo" is no setting`},
+		{kill, "x = e.state.rank", `state "rank" has scope "hero"`, ""},
+		{kill, "x = e.attacker.state.n", "read it as e.state.n", ""},
+		{kill, "x = e.state.n + e.attacker.state.rank", "", ""},
+		{kill, "x = [u.state.n for u in e.party]", "", ""},
+		{fill, "x = v.state.rank", `has scope "hero"`, ""},
+		{fill, "h = v.hero; x = h.state.n", "read it as v.state.n", ""},
+		{panel, "x = p.view.state.rank", `has scope "hero"`, ""},
+		{panel, "x = p.view.hero.state.n", "read it as p.state.n", ""},
+		{panel, "x = p.state.n + p.hero.state.rank", "", ""},
+	} {
+		r := load(map[string]string{EntryName: c.in(c.line)}, Options{})
+		for _, half := range []struct {
+			lines []string
+			want  string
+		}{{r.PageErrors, c.fault}, {r.Warnings, c.warning}} {
+			if half.want == "" && len(half.lines) == 0 {
+				continue
+			}
+			if half.want == "" || len(half.lines) != 1 || !strings.HasPrefix(half.lines[0], "practice/main.star:2:") || !strings.Contains(half.lines[0], half.want) {
+				t.Errorf("%s: %q, want %q", c.line, half.lines, half.want)
+			}
+		}
+	}
+	// A name of the script's own is no call of the game, and a helper's parameter is nobody's event.
+	own := load(map[string]string{EntryName: "def change(a): pass\ndef show(e): return e.state.rank\ndef on_kill(e):\n    change(1)\n    show(e.attacker)\n"}, Options{})
+	if len(own.PageErrors)+len(own.Warnings) != 0 {
+		t.Fatal(own.PageErrors, own.Warnings)
+	}
+	const other = "def on_kill(e): ui.float_text(e.target, 'x')\n"
+	const base = "def on_training(e): pass\n"
+	for _, c := range []struct {
+		source    string
+		providers int
+		warned    bool
+	}{
+		{"load('events.star', 'on_kill')\n" + base, 1, true},
+		{"load('events.star', _on_kill='on_kill')\non_kill = _on_kill\n" + base, 2, false},
+		{"load('events.star', 'on_kill')\ndef on_mission_won(e): on_kill(e)\n", 1, false},
+	} {
+		r := load(map[string]string{EntryName: c.source, "events.star": other}, Options{})
+		if len(r.Providers) != c.providers || len(r.PageErrors) != 0 || c.warned != (len(r.Warnings) == 1) ||
+			c.warned && !strings.Contains(r.Warnings[0], "practice/main.star:1:") || c.warned && !strings.Contains(r.Warnings[0], `: on_kill came by load and never runs. Write load("events.star", _on_kill="on_kill")`) {
+			t.Fatal(c.source, r.Providers, r.PageErrors, r.Warnings)
+		}
+	}
+	// The game says what the check says, and a skill word pays in an event.
+	var reports []string
+	var slots []int32
+	report := Options{Report: func(s string) { reports = append(reports, s) }}
+	paid := load(map[string]string{EntryName: kill("give_experience(e.attacker, 5, skill='fire')\n    give_experience(e.attacker, 5, skill=None)")}, report)
+	paid.Rules.Decision(rules.Kill).Decide(rules.Event{Hero: rules.Unit{ID: 1}, Give: func(_ rules.Recipient, _ int64, slot int32) []rules.Gain {
+		slots = append(slots, slot)
+		return nil
+	}}, false)
+	if len(reports) != 0 || !slices.Equal(slots, []int32{1, 0}) {
+		t.Fatal(slots, reports)
+	}
+	typo := load(map[string]string{EntryName: event("on_training")("return change('typo', 1, None)")}, report)
+	var change rules.Change
+	typo.Rules.Decision(rules.Training).Decide(rules.Event{Change: &change, Read: func(int32) int32 { return 0 }}, false)
+	if change.Set || len(reports) != 1 || !strings.Contains(reports[0], `"typo" is no setting with a scope`) {
+		t.Fatal(change, reports)
+	}
+	for line, want := range map[string]string{
+		"return change('share', 1, None)": "Here use ui.set", "ui.float_text(p.hero, 'x')": "ui.message",
+		"current_action(p)": awardInWindow, "ui.set('share', 10)": `"share" takes 0 to 9`,
+	} {
+		view := load(map[string]string{EntryName: panel(line)}, Options{}).Views
+		i := slices.IndexFunc(view, func(e modui.Entry) bool { return e.Press != nil })
+		row, err := view[i].Fill(modui.View{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = view[i].Press(modui.View{}, row.Children[0], -1, modui.Press{}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatal(line, err)
+		}
+	}
+}

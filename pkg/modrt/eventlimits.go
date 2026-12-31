@@ -230,7 +230,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		return err == nil
 	})
 	if err == nil {
-		err = l.draw.read(f)
+		err = l.draw.read(f, l.depth == 1)
 	}
 	return err
 }

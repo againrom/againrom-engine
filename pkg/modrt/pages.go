@@ -194,16 +194,18 @@ func attachPress(r *modui.Row, value starlark.Value) error {
 
 func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	name := b.Name()
-	if run, _ := t.Local("action").(*action); run != nil && run.event {
-		if refusal := eventRefusal(name); refusal != "" {
-			return nil, errors.New(refusal)
-		}
+	call := "ui." + name
+	if name == "tr" {
+		call = name
+	}
+	if err := callHere(t, call); err != nil {
+		return nil, err
 	}
 	// act stays nil for a call that draws: only an answer of the press is kept.
 	var act *action
 	var err error
-	if actingPageCall(name) {
-		act, err = acting(t, pageAction)
+	if callRules[call].acts == pageAction {
+		act, err = acting(t, call)
 		if err != nil {
 			return nil, err
 		}
@@ -228,9 +230,6 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		return s.addPage(fmt.Sprint(t.CallFrame(1).Pos), name, a, kw)
 	}
 	ctx, _ := t.Local("view").(*pageContext)
-	if ctx == nil && name != "tr" && name != "art" {
-		return nil, errors.New("UI call outside a view")
-	}
 	if err := charge(t, len(a), 192+len(a)*192); err != nil {
 		return nil, err
 	}
@@ -377,40 +376,34 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		r.Label, err = pageLabel(a[1], ctx.lang)
 	case "check", "slider", "set", "number", "select", "radio":
 		key, _ := starlark.AsString(a[0])
-		i := slices.IndexFunc(ctx.live, func(s boundSetting) bool { return s.Key == key })
-		if i < 0 {
-			return nil, fmt.Errorf("%s: %q is no setting with a scope", name, key)
+		s := settingNamed(ctx.live, key)
+		use := settingUse{key: key, labels: -1}
+		var list *starlark.List
+		switch name {
+		case "set":
+			use.value = a[1]
+		case "select", "radio":
+			if list, _ = a[1].(*starlark.List); list != nil {
+				use.labels = list.Len()
+			} else {
+				use.labels = 0
+			}
 		}
-		s := ctx.live[i]
-		if s.RuleOnly {
-			return nil, fmt.Errorf("%s: only rules change %q", name, key)
+		if fault := use.fault(call, s); fault != "" {
+			return nil, errors.New(fault)
 		}
 		if s.Hero && !ctx.hero {
-			return nil, fmt.Errorf("%s: %q needs an entry with hero", name, key)
+			return nil, fmt.Errorf("%s: %q needs an entry with hero", call, key)
 		}
 		r.ID = key
 		if name == "set" {
-			n, ok := s.value(a[1])
-			if !ok {
-				return nil, fmt.Errorf("set: a value %q does not take", key)
-			}
+			n, _ := s.value(a[1])
 			r.Value = int(n)
 			break
 		}
-		choice := name == "select" || name == "radio"
-		if len(s.Choices) > 0 != choice || s.Boolean != (name == "check") {
-			return nil, fmt.Errorf("%s: wrong type of %q", name, key)
-		}
 		r.Label, r.Value, r.Min, r.Max = s.Label, int(s.Default), int(s.Min), int(s.Max)
-		if !choice {
+		if list == nil {
 			break
-		}
-		list, ok := a[1].(*starlark.List)
-		if !ok || list.Len() != len(s.Choices) {
-			return nil, fmt.Errorf("%s: expected a list of %d labels", name, len(s.Choices))
-		}
-		if name == "radio" && len(s.Choices) > maxRadio {
-			return nil, fmt.Errorf("radio: at most %d choices, use select", maxRadio)
 		}
 		if err := charge(t, list.Len(), list.Len()*16); err != nil {
 			return nil, err
@@ -677,6 +670,11 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				steps = 2048
 			}
 			limitThread(t, steps)
+			place := inDrawing
+			if act != nil {
+				place = pressPlace(e.Place)
+			}
+			t.SetLocal("place", place)
 			t.SetLocal("view", &live)
 			if view.Units == nil && view.SampleItems != nil {
 				t.SetLocal("items", view.SampleItems)
@@ -697,6 +695,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			if v == starlark.None {
 				return &pageToken{row: modui.Row{Read: reads.Kept()}}, nil
+			}
+			if _, changed := v.(*changedAnswer); changed {
+				return nil, errors.New(callRules["change"].at[place].line("change"))
 			}
 			tok, ok := v.(*pageToken)
 			if !ok {

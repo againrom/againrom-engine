@@ -11,32 +11,7 @@ import (
 	"againrom/pkg/modui"
 )
 
-const outsideAction = "Drawing and loading change nothing. Call this from a function the game runs for an action, such as on_press."
-const needsAward = "current_action needs this on_experience event"
-const lateEntry = "register in the main file at load"
 const duplicateTip = "ui.tip and tip= on one element"
-
-func actingPageCall(name string) bool {
-	switch name {
-	case "message", "close", "open", "set", "reset", "swap", "take":
-		return true
-	}
-	return false
-}
-
-// eventRefusal says why an event refuses the interface call name, or "" for one
-// that works there.
-func eventRefusal(name string) string {
-	switch name {
-	case "float_text", "tr", "art":
-		return ""
-	case "entry", "hud":
-		return "ui." + name + ": " + lateEntry
-	}
-	return "ui." + name + ": a window does this, not an event. Show a line above a unit with ui.float_text."
-}
-
-const invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"
 
 func (a *action) result(returned *pageToken) (modui.Row, error) {
 	out := modui.Row{Messages: a.messages}
@@ -88,7 +63,7 @@ func (ctx *pageContext) picture(v starlark.Value) (*image.RGBA, error) {
 	}
 	img := ctx.pictures[art.row.ID]
 	if img == nil {
-		return nil, errors.New("unknown picture")
+		return nil, errors.New("no such picture, or it is over 1024 pixels a side or past 4,194,304 pixels in all")
 	}
 	return img, nil
 }
