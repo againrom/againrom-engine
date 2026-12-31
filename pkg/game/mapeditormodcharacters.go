@@ -474,6 +474,9 @@ func (s *mapInspectionEdits) characterNames(d *editorModDocument) (func(key stri
 	return d.textLookup(s.inspector.pageLanguage())
 }
 
+// modStrings reads a row's words from the strings of the mod as drafted.
+func modStrings(s *mapInspectionEdits) rowText { return s.characterNames }
+
 // gameCharacterName is the name the install gives the game character whose
 // definition row is target, in UTF-8: its npcnames line, else the row's name.
 func (s *mapInspectionEdits) gameCharacterName(target string) string {

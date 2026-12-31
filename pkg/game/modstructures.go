@@ -59,6 +59,7 @@ var structureClassKind = modClassKind[mod.Structure, *terrain.StructureClass]{
 			for i, s := range records {
 				set.Classes[placed[i]] = classes[i]
 				rows[placed[i]] = data.OverlayRow{Name: classes[i].Name, Params: modStructureEntry(s)}
+				f.showModBuildingName(placed[i], s.Word)
 			}
 			f.Structures = &set
 			f.Table.Buildings = data.NewRowOverlay(f.Table.Buildings, rows)
@@ -115,22 +116,6 @@ func modClassIDs(first, count int, noun string, behaviour bool) ([]int, error) {
 	return ids, nil
 }
 
-// modRowName is the name the row's name key has in the mod's strings, else
-// the row's own text.
-func modRowName(d mod.Data, a *Archives, nameKey string) string {
-	if a != nil {
-		if t, ok := d.Strings[string(a.Base.Profile.Language)][nameKey]; ok {
-			return t
-		}
-	}
-	for _, l := range slices.Sorted(maps.Keys(d.Strings)) {
-		if t, ok := d.Strings[l][nameKey]; ok {
-			return t
-		}
-	}
-	return nameKey
-}
-
 type modClassRow interface {
 	Errorf(field, format string, args ...any) error
 }
@@ -164,7 +149,7 @@ func setModClasses[R modClassRow, C any](f *FrontEnd, d mod.Data, kind modClassK
 	classes := make([]C, len(records))
 	for i, r := range records {
 		placed[i] = ids[ordinals[kind.key(r)]]
-		if classes[i], err = kind.build(placed[i], r, modRowName(d, f.Archives, kind.nameKey(r))); err != nil {
+		if classes[i], err = kind.build(placed[i], r, kind.nameKey(r)); err != nil {
 			return nil, err
 		}
 	}
@@ -304,4 +289,18 @@ func cellFrames(cells [][]color.NRGBA, width, height int) []*terrain.StaticFrame
 		out[i] = f
 	}
 	return out
+}
+
+// showModBuildingName gives structure class id the mod's word in the building
+// names every card reads, in place of the install's line of that number.
+func (f *FrontEnd) showModBuildingName(id int, word string) {
+	if word != "" && id < len(f.Words.BuildingNames) {
+		f.Words.BuildingNames[id] = EncodeModText(word, f.textSelector())
+		words := maps.Clone(f.Table.Mods.BuildingWords)
+		if words == nil {
+			words = map[int]string{}
+		}
+		words[id] = word
+		f.Table.Mods.BuildingWords = words
+	}
 }

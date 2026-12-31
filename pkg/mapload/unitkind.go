@@ -105,6 +105,8 @@ func CreatureGroups() (out []CreatureGroup) {
 type ModCreature struct {
 	Key, Kind string
 	Face      int32
+	// Word is the mod's word for the creature, empty when it has none.
+	Word string
 }
 
 // NewModCreature uses the declared kind, the imported family or the key.

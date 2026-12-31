@@ -86,6 +86,11 @@ func (x *MapInspector) gameUnitName(id int) string {
 // for it, else the game's name of its class with the table's name after it,
 // else the table's name.
 func (x *MapInspector) rowText(id mapload.Identity) string {
+	if id.Kind == mapload.UnitCreature {
+		if word := x.table.Mods.Creatures[id.Row].Word; word != "" {
+			return word
+		}
+	}
 	table := x.rowName(id)
 	if x.pageLanguage() == words.English {
 		return table
@@ -113,6 +118,10 @@ func (x *MapInspector) rowText(id mapload.Identity) string {
 // the install's own name of the kind with the table's name after it, or name
 // itself on an English page and where the install names none.
 func (x *MapInspector) buildingText(kind uint32, name string) string {
+	// A mod's class shows its own word; a search still takes the row's name.
+	if x.table != nil && x.table.Mods.BuildingWords[int(byte(kind))] != "" {
+		return x.table.Mods.BuildingWords[int(byte(kind))]
+	}
 	if x.pageLanguage() == words.English {
 		return name
 	}

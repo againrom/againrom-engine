@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"image"
 	"image/png"
@@ -48,7 +49,9 @@ var structurePictures = []structurePicture{
 }
 
 // structureRowName names a row where the page shows it.
-func structureRowName(r mod.Structure) string { return fmt.Sprintf("%s (%s)", r.Name, r.Key) }
+func structureRowName(r mod.Structure) string {
+	return fmt.Sprintf("%s (%s)", cmp.Or(r.Word, r.Name), r.Key)
+}
 
 type structureRowAt = recordAt[mod.Structure]
 
@@ -56,7 +59,7 @@ type structureRowAt = recordAt[mod.Structure]
 // classes, then each class. Its save gate refuses a class the game cannot
 // build, naming the row and what to do; it builds each class with the
 // loader's own builder.
-var structuresRows = pageRows{files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save", records: []pageRecords{
+var structuresRows = pageRows{text: modStrings, files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save", records: []pageRecords{
 	pageOwn("editor.structures.",
 		fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says},
 		fieldRow[mod.Data]{key: structuresAddKey, word: "add", show: (*pageAt).png, file: addStructure},

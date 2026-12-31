@@ -20,8 +20,11 @@ const (
 type Structure struct {
 	RowHead
 
-	Key  string
+	Key string
+	// Name is the text key of the display name; Word is that key's text in the
+	// game's language, empty when it has none.
 	Name string
+	Word string
 	// Picture is the class's PNG, Width x FullHeight cells of 32 pixels;
 	// Destroyed the same grid shown once the structure is destroyed;
 	// InfoPicture the figure of the info window. Each is relative to the
@@ -66,7 +69,7 @@ var structureKind = rowKind[string, Structure]{
 	rows:  func(d *Data) *[]Structure { return &d.Structures.Structures },
 	fields: []kindField[Structure]{
 		keyField(func(s *Structure) *string { return &s.Key }),
-		textField("name", func(s *Structure) *string { return &s.Name }),
+		structureNameField(),
 		textField("origin", func(s *Structure) *string { return &s.Origin }),
 		fileField("picture", StructurePicture, func(s *Structure) (*string, *[]byte) { return &s.Picture, &s.PictureBytes }),
 		fileField("destroyed", StructurePicture, func(s *Structure) (*string, *[]byte) { return &s.Destroyed, &s.DestroyedBytes }),
@@ -125,4 +128,12 @@ func NewStructure(key, name, picture string, width, height int) Structure {
 		s.SetField(f)
 	}
 	return s
+}
+
+// structureNameField is the name key; a later layer that states it takes its
+// word too.
+func structureNameField() kindField[Structure] {
+	f := textField("name", func(s *Structure) *string { return &s.Name })
+	f.lay = func(s *Structure, from Structure) { s.Name, s.Word = from.Name, from.Word }
+	return f
 }

@@ -245,7 +245,9 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 		f.Table.Spells = f.Table.BringSpells(d.Spells).Spells
 		d.Spells.Rows = slices.Clone(d.Spells.Rows)
 		for i, row := range d.Spells.Rows {
-			d.Spells.Rows[i].Name.Val = modRowName(d, f.Archives, row.Name.Val)
+			if row.Word != "" {
+				d.Spells.Rows[i].Name.Val = row.Word
+			}
 		}
 	}
 	for _, k := range mod.DataKinds() {

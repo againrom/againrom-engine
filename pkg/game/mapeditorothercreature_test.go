@@ -248,24 +248,6 @@ func TestPlacingAnOtherGamesCreatureWritesItsModRowAndTheModKeepsItWithoutThatGa
 		t.Fatal(err)
 	}
 
-	x := installedInspector(t)
-	e := x.Editor()
-	e.Layout(1280, 800)
-	if err := e.Open(newMapSource(32, 32)); err != nil {
-		t.Fatal(err)
-	}
-	s := openInW(t, e.Document().Edits.(*mapInspectionEdits), moved)
-	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
-	var value int64
-	for _, c := range step.Choices {
-		if id, ok := x.identityOf(c.Value); ok && id.Kind == mapload.UnitCreature && x.table.Units.EntryName(id.Row) == otherCreatureName {
-			value = c.Value
-		}
-	}
-	if value == 0 || s.NewRecordPreview(ui.KindUnit, "identity", value) == nil {
-		t.Fatalf("the mod opened without the second game lists no %s with its picture", otherCreatureName)
-	}
-
 	// The mod's word for the creature, which every card shows.
 	const word = "Probe Beast"
 	texts := filepath.Join(moved, "text", "en", "strings.toml")
@@ -278,6 +260,31 @@ func TestPlacingAnOtherGamesCreatureWritesItsModRowAndTheModKeepsItWithoutThatGa
 	}
 	if err := os.WriteFile(texts, fmt.Appendf(held, "\n%q = %q\n", otherCreatureName, word), 0o644); err != nil {
 		t.Fatal(err)
+	}
+
+	x := installedInspector(t)
+	e := x.Editor()
+	e.Layout(1280, 800)
+	if err := e.Open(newMapSource(32, 32)); err != nil {
+		t.Fatal(err)
+	}
+	s := openInW(t, e.Document().Edits.(*mapInspectionEdits), moved)
+	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
+	var value int64
+	for _, c := range step.Choices {
+		if id, ok := x.identityOf(c.Value); ok && id.Kind == mapload.UnitCreature && x.table.Units.EntryName(id.Row) == otherCreatureName {
+			value = c.Value
+			if !strings.Contains(c.Label, word) || !strings.Contains(c.Also, otherCreatureName) {
+				t.Errorf("the palette lists %q, found by %q, want the mod's word found by the key too", c.Label, c.Also)
+			}
+		}
+	}
+	rows, err2 := s.heldRows(nil, s.characterNames, mod.CreaturesFile)
+	if err2 != nil || len(rows.Creatures.Creatures) != 1 || !strings.HasPrefix(creatureHead(rows.Creatures.Creatures[0]), word+" (") {
+		t.Errorf("the mod's list of creatures: %+v, %v", rows.Creatures.Creatures, err2)
+	}
+	if value == 0 || s.NewRecordPreview(ui.KindUnit, "identity", value) == nil {
+		t.Fatalf("the mod opened without the second game lists no %s with its picture", otherCreatureName)
 	}
 
 	f := otherCreatureFront(t, moved)

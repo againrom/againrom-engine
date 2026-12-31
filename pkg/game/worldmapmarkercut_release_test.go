@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -39,14 +39,7 @@ func TestReleaseMovedMissionMarkerIsDrawnWithoutItsGround(t *testing.T) {
 		if dir == "" {
 			return
 		}
-		out, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer out.Close()
-		if err := png.Encode(out, img); err != nil {
-			t.Fatal(err)
-		}
+		witness.PNG(t, filepath.Join(dir, name), img)
 	}
 	far := func(p, q *image.RGBA, x, y int) int {
 		c, d := p.RGBAAt(x, y), q.RGBAAt(x, y)

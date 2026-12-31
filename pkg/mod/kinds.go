@@ -476,7 +476,7 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a class id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
-		read:   structureKind.read, write: structureKind.write,
+		read:   readStructures, write: structureKind.write,
 		order: func(d *Data) (bool, *Precedence) { return d.Structures.Empty(), &d.Structures.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: structureKind.drop,
 		summary: structureKind.summary,

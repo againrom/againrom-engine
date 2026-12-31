@@ -1748,6 +1748,9 @@ type ModContext struct {
 	// Creatures are the scripts' words of the creatures the mods bring, by
 	// their Units row.
 	Creatures map[int]ModCreature
+	// BuildingWords are the mods' words for the structure classes they add, by
+	// class id.
+	BuildingWords map[int]string
 	// Characters are the characters the mods edited, for the names the panels
 	// show.
 	Characters []ModCharacter

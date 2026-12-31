@@ -74,9 +74,11 @@ func cheatNoticeWant(t *testing.T, f *FrontEnd, code int) {
 
 func cheatEnable(t *testing.T, f *FrontEnd, a *ui.App) {
 	t.Helper()
-	cheatChat(t, a, "#Chicken")
+	// Each game has its own unlock line: the second game's is not Chicken.
+	line := f.live.chatGame().launchLine
+	cheatChat(t, a, line)
 	if f.live.cheats.privilege[sim.SelfSlot] != 255 {
-		t.Fatal("Chicken did not set the privilege byte to 255")
+		t.Fatalf("%s did not set the privilege byte to 255", line)
 	}
 	cheatNoticeWant(t, f, 5)
 }

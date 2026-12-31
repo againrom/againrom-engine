@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -41,12 +42,14 @@ var creatureFigures = []creatureFigure{
 // creatureUnset is a units cell that keeps the game's starting value.
 const creatureUnset = -1
 
-func creatureHead(r mod.Creature) string { return fmt.Sprintf("%s (%s)", r.Name, r.Key) }
+func creatureHead(r mod.Creature) string {
+	return fmt.Sprintf("%s (%s)", cmp.Or(r.Word, r.Name), r.Key)
+}
 
 // creaturesRows is the Creatures page: each creature the mod holds with its
 // name, its pictures and its figures. A creature comes into a mod from the
 // other game's palette, with the other game's set or by hand.
-var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.creatures.err.save", records: []pageRecords{
+var creaturesRows = pageRows{text: modStrings, files: heldFiles(mod.CreaturesFile), save: "editor.creatures.err.save", records: []pageRecords{
 	pageOwn("editor.creatures.",
 		fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says},
 		fieldRow[mod.Data]{key: "otherset.count", word: "set.count", show: showCreatureSetCount},

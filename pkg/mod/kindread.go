@@ -341,6 +341,9 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 			}
 		}
 	}
+	if err := takeWords(r, spells.Rows, func(row *SpellRow) (string, *string) { return row.Name.Val, &row.Word }); err != nil {
+		return err
+	}
 	d.Spells.Rows = append(d.Spells.Rows, spells.Rows...)
 	d.spellSettings = r.Settings
 	return nil

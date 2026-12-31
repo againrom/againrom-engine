@@ -122,9 +122,11 @@ type SpellRow struct {
 	// cells, and Effects the row's trailing text: with them the row brings a
 	// spell the game lacks. Name is the spell's name in the texts, and the
 	// sounds what its cast and its burst voice.
-	Table                 []int32
-	TableLine             int
-	Effects, Name         SpellChoice
+	Table         []int32
+	TableLine     int
+	Effects, Name SpellChoice
+	// Word is the text of Name when Name is a text key of the mod.
+	Word                  string
 	CastSound, BurstSound SpellPicture
 }
 
@@ -404,7 +406,7 @@ func (r *SpellRow) overlay(src SpellRow) {
 		r.Effects = src.Effects
 	}
 	if src.Name.Set {
-		r.Name = src.Name
+		r.Name, r.Word = src.Name, src.Word
 	}
 	pictures(&r.CastSound, nil, src.CastSound, nil)
 	pictures(&r.BurstSound, nil, src.BurstSound, nil)

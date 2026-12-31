@@ -320,21 +320,3 @@ func creatureNameField() kindField[Creature] {
 	f.lay = func(c *Creature, from Creature) { c.Name, c.Word = from.Name, from.Word }
 	return f
 }
-
-// readCreatures reads a creature table and takes each row's word from the
-// texts of the mod that declares it.
-func readCreatures(r DataReader, d *Data, rel string, src []byte) error {
-	at := len(d.Creatures.Creatures)
-	if err := creatureKind.read(r, d, rel, src); err != nil {
-		return err
-	}
-	look, err := r.text()
-	if err != nil {
-		return err
-	}
-	for i := at; i < len(d.Creatures.Creatures); i++ {
-		c := &d.Creatures.Creatures[i]
-		c.Word, _ = look(c.Name)
-	}
-	return nil
-}
