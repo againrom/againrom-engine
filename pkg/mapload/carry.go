@@ -127,7 +127,7 @@ func carryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present
 		if !ok || !present(e) {
 			continue
 		}
-		out[i].Positions = w.Positions(ids[i])
+		out[i].Positions, out[i].HandSets = w.Positions(ids[i]), w.HandMarks(ids[i])
 		c := Carry{SkillXP: e.SkillXP, Equipped: worn(w, ids[i]), EquippedItems: wornItems(w, ids[i])}
 		c.LiveLoad = e.CarriedActorLoad()
 		out[i].PackIndex, out[i].AutoSpells = carriedPackIndex(e), e.AutoSpells
@@ -244,16 +244,37 @@ func leaveWorld(out []PartyMember, w *sim.World, liveIDs []sim.EntityID) []Party
 // item a carried party holds, so the next world binds each item once. It
 // changes out in place and returns it.
 func DropObjectIDs(out []PartyMember) []PartyMember {
-	// A hand set ends with its map: its cells fold before the marks go.
-	for i := range out {
-		if c := out[i].Carry; c != nil && slices.ContainsFunc(c.OrderedStacks, func(s sim.ItemStack) bool { return s.Instance().HandMark() != 0 }) {
-			c.OrderedStacks = sim.ForgetHandMarks(c.OrderedStacks)
-		}
-	}
 	return MapCarriedItems(out, func(item sim.ItemInstance) sim.ItemInstance {
 		item.ObjectID = 0
-		return item.WithHandMark(0)
+		return item
 	})
+}
+
+// ForgetHandSets ends the weapon sets of a party that leaves its campaign or
+// goes to another map of a session: twins lie in one cell again. It changes
+// out in place and returns it.
+func ForgetHandSets(out []PartyMember) []PartyMember {
+	marked := func(item sim.ItemInstance) bool { return item.HandMark() != 0 }
+	for i := range out {
+		p := &out[i]
+		p.HandSets = sim.HandMarks{}
+		if c := p.Carry; c != nil && slices.ContainsFunc(c.OrderedStacks, func(s sim.ItemStack) bool { return marked(s.Instance()) }) {
+			c.OrderedStacks = sim.ForgetHandMarks(c.OrderedStacks)
+			c.ItemInstances, c.Items = c.ItemInstances[:0], c.Items[:0]
+			for _, s := range c.OrderedStacks {
+				for range s.Count {
+					c.ItemInstances, c.Items = append(c.ItemInstances, s.Instance()), append(c.Items, s.Code)
+				}
+			}
+		}
+		for k := range p.CarriedItems {
+			p.CarriedItems[k] = p.CarriedItems[k].WithHandMark(0)
+		}
+		for k := range p.WornItems {
+			p.WornItems[k] = p.WornItems[k].WithHandMark(0)
+		}
+	}
+	return MapCarriedItems(out, func(item sim.ItemInstance) sim.ItemInstance { return item.WithHandMark(0) })
 }
 
 // MapCarriedItems replaces each item the members of out carry or wear by what
@@ -334,7 +355,7 @@ func carryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 // carryActor is p, the record the map's actor id was minted from, holding what
 // that actor of w has, or ends the mission with when he leaves w.
 func carryActor(p PartyMember, w *sim.World, id sim.EntityID, leaves bool) PartyMember {
-	p.Positions = w.Positions(id)
+	p.Positions, p.HandSets = w.Positions(id), w.HandMarks(id)
 	c := Carry{Equipped: worn(w, id), EquippedItems: wornItems(w, id)}
 	if items, ok := w.Carried(id); ok {
 		c.Items = items

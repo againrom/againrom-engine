@@ -682,7 +682,7 @@ The next mod sees the first mod's changes.
 | on_walk_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
 | on_clear_path | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `fallen`, `ally` |
 | attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
-| on_weapon | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `casting`, `first`, `second` |
+| on_weapon | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `by_hand`, `casting`, `first`, `second` |
 | hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
 | view | `mission`, `time`, `state`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
 | press | `mission`, `time`, `state`, `party`, `hero`, `view`, `id`, `index` |
@@ -1420,9 +1420,14 @@ defines `on_weapon`: its rows, `ui.swap` and `ui.take` work only with that
 handler. It may return `None` every time and leave the choice to the player.
 
 A set names the things themselves. A second sword of the same kind does not
-stand in for the recorded one. A recorded thing that is sold, dropped, worn
-out or gone leaves its set empty. Sets last for one mission. A saved game and
-a player who joins keep them.
+stand in for the recorded one. A recorded thing that is sold, given to another
+member, dropped, worn out or gone leaves its own place empty; the other hand
+and the other set stay. A thing bought back is a new thing.
+
+The sets stay with the hero or companion: through the town, its saves and the
+next missions. A saved game and a player who joins keep them. A mission started
+without a mod that has `on_weapon` ends them, and so does a new map of a
+network game. An exported character takes none along.
 
 Put `ui.kit(1)` and `ui.kit(2)` in a window of an entry with `hero`, or in a
 `ui.row`. A mod window is too narrow for two of them side by side, so the row
@@ -1465,8 +1470,13 @@ order. A nearer enemy on the ground does not replace the flyer in the question.
 | `e.settings.name` | A setting of this mod |
 | `e.hero`, `e.enemy` | Each has the [unit fields](#fields-in-scripts) |
 | `e.distance` | Gap to that enemy in cells, `1` beside it |
+| `e.by_hand` | `1` while a fight goes on in which the player himself changed this hero's weapon or shield, else `0` |
 | `e.casting` | `1` if any visible enemy is casting, including one behind the target |
 | `e.current`, `e.first`, `e.second` | Hands now, set I and set II. Each has `ready`, `worn`, `weapon` and `shield` (item codes, `0` for none), `allowed` and `reach` |
+
+A set may hold a shield alone, after its weapon was sold or lost. It is still
+ready, and a hero who takes it fights with bare hands. Check that `weapon` is
+not `0`, as the example does.
 
 A recorded set is ready when both hands can be filled as recorded. Check
 `allowed` for whether that weapon can hit this enemy in this game. Compare
@@ -1479,7 +1489,17 @@ An order during a swing, Stone Curse, a cast or a scroll waits until the
 fighter can change weapons. Saving or joining keeps the queued enemy.
 A pass keeps the usual choice. If a set is missing or cannot hit the named
 enemy, the fighter keeps his weapon and the mod report gives the reason.
-A change by hand takes priority for that step. A later call can change it back.
+
+A change by hand takes priority for that step. A later call can change it back,
+so return `None` while `e.by_hand` is `1` to leave the player his choice. The
+example does so at the top. The game itself forbids nothing.
+Taking a set, the swap key, and putting on or taking off a weapon or shield
+count. Record, Clear, the arrows and an order that changed no hand do not.
+The fight ends after 16 quiet steps in a row, one second at the usual speed.
+A step is quiet when the hero attacks nobody, no enemy aims at him and he sees
+none. `e.by_hand` also ends with the mission, when the weapon is lost, dropped
+or sold, when the script changes the set and when both sets are cleared. A
+saved game and a player who joins keep it.
 
 Only standing fighters with sets are asked. A mage can still switch by hand.
 An automatic change that would bring the fighter down fails. The rule runs

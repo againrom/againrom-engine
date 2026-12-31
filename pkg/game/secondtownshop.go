@@ -207,6 +207,11 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIn
 		index = at[0]
 	}
 	for _, it := range items {
+		// The bag is the hero's, the party's first: no set of his names a
+		// thing another member laid on the table.
+		if slices.ContainsFunc(it.Owners, func(o shopOwnerQuantity) bool { return o.Member != 0 }) {
+			it.HandMark = 0
+		}
 		*bag = sim.AddToPack(*bag, index, rules.SpellGameSecond, stackUnits(it)...)
 	}
 }

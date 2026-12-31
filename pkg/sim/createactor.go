@@ -109,6 +109,14 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	if err != nil {
 		return 0, err
 	}
+	// A mark is a number of the World it was given in: a new actor's things
+	// have none.
+	for k := range held[0] {
+		held[0][k].kit = 0
+	}
+	for slot := range equipped[0] {
+		equipped[0][slot].kit = 0
+	}
 	n := w.sourceMutationCopy(0)
 	template.SourceBinding.RuntimeID = p.runtimeID
 	if p.runtimeID == 0 && (p.inherited || template.ActorLoad.Source.Class != 0) {

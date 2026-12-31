@@ -140,6 +140,8 @@ func stripCurrentPartyValues(a *currentActionData, w *sim.World, tables ...*mapl
 				p.Name = nil
 			}
 			p.Member, p.WeaponName, p.OriginalWeaponName = nil, nil, nil
+			// The World's own rows hold the sets of who stands in it.
+			p.HandSets = nil
 		}
 	}
 	return nil
@@ -357,7 +359,9 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		out.OriginalHuman = mapload.BindOriginalHuman(out, h)
 		out.OriginalHuman.Retired = human.Retired || state.Native
 	}
-	return mapload.CloneParty([]mapload.PartyMember{out})[0], nil
+	out = mapload.CloneParty([]mapload.PartyMember{out})[0]
+	seatMemberHandSets(&out, p.HandSets)
+	return out, nil
 }
 
 func restoreCurrentPartyMembers(ms *Mission, a *currentActionData, t *mapload.Table) error {

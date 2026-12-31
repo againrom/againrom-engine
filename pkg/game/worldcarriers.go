@@ -333,6 +333,8 @@ func worldCarrierSet() []worldCarrier {
 			seat: map[carrierSeatPoint]func(carrierSeat) error{
 				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) },
 				lineSeat:  func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) }}},
+		{home: "World weapon sets of the party, whose things carry their marks between missions",
+			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatPartyHandSets}},
 		{home: "Live mod settings and the values at campaign entry",
 			capture: func(live *sim.World, s *Snapshot) { s.liveFields = live.Rules().LiveFields() },
 			decode: map[carrierRecord]func(carrierDecode) error{

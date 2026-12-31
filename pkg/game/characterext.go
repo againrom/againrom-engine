@@ -293,7 +293,7 @@ func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte)
 // absentHero is member in the form an SAVX keeps a member who stands on no map
 // in. The place, pools and potion belong to the map he left.
 func absentHero(member mapload.PartyMember, t *mapload.Table) (currentPartyMember, error) {
-	party := mapload.DropObjectIDs(mapload.CloneParty([]mapload.PartyMember{member}))
+	party := mapload.DropObjectIDs(mapload.ForgetHandSets(mapload.CloneParty([]mapload.PartyMember{member})))
 	// The mod mark names the wearer of a layer.
 	mapload.NameParty(party)
 	member = party[0]

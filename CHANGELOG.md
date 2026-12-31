@@ -93,6 +93,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In a network game, a spell you cast at a unit whose player leaves is now cast at the spot where the unit stood. Your mage used to stop and drop the spell.
 - [ROM2] If you save while a hero is using a scroll, the scroll is no longer lost after loading: he casts the same spell at the same moment. A save where it was already lost can be saved again.
 - [ROM2] Loading a mission carried over from a save of the original game no longer forgets who fired a shot in flight, how soon a killed guard post returns, or your hero inside a map inn and his inn quests. Files saved by the last versions load whole too.
+- [BASE] The two weapon sets now stay with your hero or companion after a mission: in town, in town saves and in the next missions. A weapon you sell or lose empties only its own place in a set.
+- [BASE] With the example mod Two weapon sets, a weapon or shield you change yourself stays in your hero's hands until the fight ends.
 
 ### For map makers and modders
 
@@ -177,6 +179,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can now act when a mission starts and when it is won, for example to pay the party. The mod check also names window calls that do nothing in an event.
 - [BASE] A mod can bring the ground, buildings, objects, creatures, people, sacks, shots and spells of the map at two or four times the size, which the game shows when you zoom in or play in a large window (example sharp-ground).
 - [BASE] In a mod's document folder a text with line breaks and a PNG with a palette or transparency now show; a text the game cannot draw stops the launch and `-check` with the file and line.
+- [BASE] Weapon sets go on between missions, and a set that lost its weapon may hold a shield alone. In `on_weapon` check that `weapon` is not 0 before you choose a set (example hands).
+- [BASE] `on_weapon` has `e.by_hand`: the player himself changed this hero's weapon or shield in this fight. Return None to leave it to him (example hands).
 
 ## 0.183.0
 

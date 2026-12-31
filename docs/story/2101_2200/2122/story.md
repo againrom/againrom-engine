@@ -15,7 +15,7 @@ The player fills each set in a window of the mod. A saved game and a joining pla
 ## Rules
 
 1. A set names the exact weapon and shield. A twin never stands in.
-2. A recorded object sold, dropped or gone empties its set. A set lasts one map.
+2. A recorded object sold, dropped or gone empties its own place. The sets go on with the hero between missions.
 3. A take moves both hands in one tick or neither, through the weapon-swap plan and the usual wear checks.
 4. A two-handed weapon empties the shield cell.
 5. The rule asks a free living fighter with a set and a visible enemy, at most four in a tick by rotation.
@@ -26,7 +26,7 @@ The player fills each set in a window of the mod. A saved game and a joining pla
 10. Each row of the window records, chooses, clears and takes its set. A press can swap or take.
 11. The rule drops a change after which the hero would not stand, and the trace says why. A hand may make it.
 12. A Shop deal carries the marks between machines and sells the very unit the page shows.
-13. A set that ends leaves no mark: twins lie in one cell again, in the town too.
+13. A set that ends leaves no mark: twins lie in one cell again.
 
 ## Code
 

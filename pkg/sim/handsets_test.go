@@ -148,9 +148,121 @@ func wardedSwapAndForgetting(t *testing.T, w *World) {
 	if got := swords(); !slices.Equal(got, []uint32{2}) {
 		t.Fatal("a second Record left the twins apart", got, w.carried[2])
 	}
-	w.ForgetHandSets()
+	w.TakeHandSets(nil)
 	if len(w.handSets) != 0 || w.equipment[2][0].kit != 0 || slices.ContainsFunc(w.carried[2], func(s ItemStack) bool { return s.kit != 0 }) {
 		t.Fatal("the end of the sets left a mark", w.carried[2])
+	}
+	// Two heroes bring one number from different missions. Each takes his own
+	// thing, in the order they enter, and the place of a lost thing is empty.
+	w.equipment[2][0].kit, w.equipment[3][0].kit, w.carried[3][0].kit = 7, 7, 1
+	w.TakeHandSets([]HandSetOwner{{Actor: 4, Marks: HandMarks{{7, 9}, {1, 0}}}, {Actor: 3, Marks: HandMarks{{7, 1}}}})
+	if a, b := w.HandMarks(4), w.HandMarks(3); a != (HandMarks{{1, 0}, {2, 0}}) || b != (HandMarks{{3, 0}}) ||
+		w.equipment[3][0].kit != 1 || w.carried[3][0].kit != 2 || w.equipment[2][0].kit != 3 {
+		t.Fatal("two parties' numbers", a, b, w.equipment[3][0].kit, w.carried[3][0].kit, w.equipment[2][0].kit)
+	}
+}
+
+// The player's own change of hands holds while an enemy stands in sight and for
+// 16 quiet steps. The World's bytes and a save's rows carry the count.
+func TestAWeaponChangedByHandHoldsUntilTheFightEnds(t *testing.T) {
+	hero, foe := spEnt(1, 4, 5), spEnt(9, 6, 9)
+	hero.Owner, hero.ScanRange = SelfSlot, sightRings
+	foe.Owner, foe.HP, foe.MaxHP = 2, 30000, 30000
+	w := hlWorld(t, 5, acEnemies(t), nil, hero, foe)
+	var asked []bool
+	var answer int64
+	bind := func(w *World) {
+		w.SetMainHeroes([]EntityID{1})
+		w.SetWearRule(func(_ bool, item ItemInstance) WearItem {
+			return WearItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1, 4: 3}[item.Code], TwoHanded: item.Code == 3}
+		})
+		w.SetRules(w.Rules().WithDecision(ruleWeapon, RuleDecision{Calls: handRuleBatch, Decide: func(e RuleEvent, _ bool) int64 {
+			asked = append(asked, e.ByHand)
+			return answer
+		}}))
+	}
+	bind(w)
+	item := func(code uint16) ItemInstance { return ItemInstance{Code: code, Kind: 2} }
+	w.equipment[0][0], w.equipment[0][1] = item(1), item(2)
+	w.carried[0] = []ItemStack{StackItem(item(3), 1)}
+	order := func(action HandSetAction, set int) Command { return HandSetOrder(SelfSlot, 1, action, set, 0) }
+	hold := func() uint8 { return w.handMarks(1).hold }
+	for _, c := range []Command{order(HandSetRecord, 1), order(HandSetNext, 2), order(HandSetNext, 2), order(HandSetTake, 1)} {
+		Step(w, []Command{c})
+		if hold() != 0 {
+			t.Fatal("an order that changed no hand holds", c)
+		}
+	}
+	plain := hlBytes(t, w)
+	if plain[0] == handHoldFormVersion {
+		t.Fatal("a World with no hold writes the section")
+	}
+	asked = nil
+	Step(w, []Command{order(HandSetTake, 2)})
+	for range 2 * quietSteps {
+		Step(w, nil)
+	}
+	if hold() != quietSteps || len(asked) == 0 || slices.Contains(asked, false) {
+		t.Fatal("an enemy in sight ended the hold", hold(), asked)
+	}
+	// The enemy goes: 16 quiet steps, half of them after a LOAD.
+	w.entities[1].OffMap = true
+	for n := 0; n < 40 && hold() != quietSteps/2; n++ {
+		Step(w, nil)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(hlBytes(t, w)); err != nil || cold.Hash() != w.Hash() || cold.handMarks(1).hold != quietSteps/2 {
+		t.Fatal("the byte form lost the count", err, cold.handMarks(1).hold, hold())
+	}
+	rows := w.SavedHandSets()
+	if err := cold.SeatHandSets(rows); err != nil || len(rows) != 3 || rows[0].Hold != quietSteps/2 || cold.Hash() != w.Hash() {
+		t.Fatal("the rows of a save", err, rows)
+	}
+	rows[0].Hold = quietSteps + 1
+	if cold.SeatHandSets(rows) == nil {
+		t.Fatal("a count past the limit was seated")
+	}
+	bind(&cold)
+	w = &cold
+	for range quietSteps/2 - 1 {
+		Step(w, nil)
+	}
+	if hold() != 1 {
+		t.Fatal("before the last quiet step", hold())
+	}
+	Step(w, nil)
+	if hold() != 0 || hlBytes(t, w)[0] == handHoldFormVersion {
+		t.Fatal("after 16 quiet steps", hold())
+	}
+
+	// A change by the script ends the hold; so does the loss of the weapon.
+	w.entities[1].OffMap = false
+	Step(w, []Command{order(HandSetTake, 1)})
+	if hold() != quietSteps {
+		t.Fatal("take I", hold())
+	}
+	answer = 2
+	for n := 0; n < 4 && w.equipment[0][0].Code != 3; n++ {
+		Step(w, nil)
+	}
+	if w.equipment[0][0].Code != 3 || hold() != 0 {
+		t.Fatal("the script's change", w.equipment[0][0].Code, hold())
+	}
+	answer = 0
+	Step(w, []Command{order(HandSetSwap, 1)})
+	w.equipment[0][0] = ItemInstance{}
+	if hold() == 0 {
+		t.Fatal("swap by hand")
+	}
+	Step(w, nil)
+	if hold() != 0 {
+		t.Fatal("a lost weapon is held", hold())
+	}
+	// Taking the shield off is a change by hand, with the weapon hand empty.
+	Step(w, []Command{Unequip(1, 2)})
+	Step(w, nil)
+	if hold() != quietSteps|heldBare {
+		t.Fatal("take off", hold())
 	}
 }
 

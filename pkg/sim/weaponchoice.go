@@ -182,7 +182,7 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 	}
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), Enemy: ruleUnit(&w.entities[ti]),
 		Distance: int32(w.targetEdgeDistance(w.entities[i], w.entities[ti])), Casting: casting,
-		WeaponPhase: phase, Held: w.heldWeapon(i, ti)}
+		WeaponPhase: phase, Held: w.heldWeapon(i, ti), ByHand: w.handMarks(id).hold != 0}
 	offer := func() {
 		for k, o := range options {
 			o.set.Allowed = w.weaponAllowed(i, ti, o.item, o.set.Reach)
@@ -233,6 +233,9 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 			d.Reject(event, "the change would put the hero down")
 		}
 		if taken {
+			if !event.Sets[answer-1].Worn {
+				w.setHandHold(id, 0)
+			}
 			if named {
 				w.applyRuleChange(id, change)
 			}

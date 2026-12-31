@@ -129,6 +129,11 @@ type PartyMember struct {
 	// mission boundary before the simulation next needs the policy.
 	SuppressCorpseLoot bool
 
+	// HandSets are the marks of his two weapon sets, which his things carry too.
+	// A place whose thing he lost is empty: read it with the thing. A save
+	// names the things by their places instead.
+	HandSets sim.HandMarks `json:"-"`
+
 	// CompanionNPC is the scenario npc record that added this persistent
 	// companion. Zero is a character not created by AddHero.
 	CompanionNPC int

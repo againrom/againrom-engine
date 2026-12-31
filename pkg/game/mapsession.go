@@ -615,7 +615,9 @@ func sessionState(ms *Mission, slot uint32) sessionCarry {
 	if len(party) == 0 || party[0].Carry == nil || len(ids) == 0 {
 		return sessionCarry{}
 	}
-	c := sessionCarry{party: party}
+	// A hero goes to the next map of a session through his character file,
+	// which holds no set: the sets end on every machine alike.
+	c := sessionCarry{party: mapload.ForgetHandSets(party)}
 	c.purse, c.tally = ms.World.Balance(slot), ms.World.PlayerTally(slot)
 	c.grades = slices.Clone(ms.World.PlayerDiaryEntries(slot))
 	for _, score := range ms.World.PlayerScores() {

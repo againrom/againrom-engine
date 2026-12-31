@@ -73,6 +73,8 @@ func projectCurrentCityParty(doc *sav.DocumentData, party []mapload.PartyMember,
 func captureOrdinaryPartyMember(id sim.EntityID, member mapload.PartyMember, c sav.DocumentCharacter, table *mapload.Table) (currentPartyMember, error) {
 	p := captureCurrentParty(id, member)
 	p.ordinary = &c
+	// The records hold his pack by cells, and a LOAD reads it so.
+	p.HandSets = memberHandSets(member, stackedUnits(cityMemberStacks(member, table)))
 	p.Policy = capturePartyPolicy(member, c, table)
 	p.City = &currentCityPartyPolicy{ClassWire: c.Character.Basis.Human.TypeID, Class: member.Class,
 		SuppressCorpseLoot: member.SuppressCorpseLoot, BookMode: uint8(member.Book.State),

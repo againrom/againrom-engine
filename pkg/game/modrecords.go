@@ -270,12 +270,14 @@ func (r *recordCodes) member(p *currentPartyMember, marked bool) (layers []ui.Mo
 	}
 	m := p.Member
 	if m == nil {
+		p.HandSets = r.hands(p.HandSets, nil)
 		// The items of such a record are document objects, which list their
 		// own losses.
 		r.rows = r.rows[:listed]
 		r.template(p.Template, who)
 		return
 	}
+	p.HandSets = r.hands(p.HandSets, memberPackUnits(*m))
 	r.equipment(&m.WornItems, &m.Worn, who)
 	m.Carried = r.codes(m.Carried, m.CarriedItems, who, ui.ModMismatchItemPack)
 	m.CarriedItems = r.instances(m.CarriedItems, who)

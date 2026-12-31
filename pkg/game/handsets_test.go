@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -32,7 +33,9 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 	}
 	sword, shield, bow := shieldWearWeapon(eqSwordCode), shieldWearShield(), shieldWearWeapon(swLongbowCode)
 	front := func() *FrontEnd {
-		f := duelFront(t, 30000, 1, 1)
+		f := twoPracticeMaps(t, duelFront(t, 30000, 1, 1), duelMapBytes(), duelMapBytes())
+		c := Campaign{Main: []int{10, 20}, Offered: []int{10}, Auto: map[int]int{10: 20}, Chapters: map[int]Chapter{10: {Mission: 10}}}
+		f.Campaign, f.Town = resolved(c, nil), NewTown(c)
 		f.SetRandomLaunch(42, true, false)
 		items := shieldWearTable(t)
 		f.Table.Shapes, f.Table.Materials, f.Table.Weapons = items.Shapes, items.Materials, items.Weapons
@@ -186,6 +189,7 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 		t.Fatal("sets fit a plain SAV")
 	}
 	b = front()
+	setsBetweenMissions(t, front, start(), raw)
 	open, town, err := b.RestoreOriginal(raw)
 	if err != nil || town {
 		t.Fatal("LOAD", town, err)
@@ -197,6 +201,23 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 	order(sim.HandSetTake, 1, 0)
 	expect(a, "take I after LOAD", eqSwordCode, eqShieldCode)
 	expect(b, "take I after LOAD", eqSwordCode, eqShieldCode)
+	// letGo ends the hold of a change by hand, as the end of the fight does.
+	letGo := func() {
+		t.Helper()
+		for _, f := range []*FrontEnd{a, b} {
+			rows := f.live.world.SavedHandSets()
+			if len(rows) == 0 || rows[0].Hold == 0 {
+				t.Fatal("a change by hand is not held", rows)
+			}
+			for i := range rows {
+				rows[i].Hold = 0
+			}
+			if err := f.live.world.SeatHandSets(rows); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	letGo()
 
 	// The rule: a far enemy takes the bow, a near one the sword.
 	setting("distance", 1)
@@ -233,11 +254,20 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 	if !slices.ContainsFunc(traced, func(s string) bool { return strings.Contains(s, "on_weapon") && strings.HasSuffix(s, "-> set 2") }) {
 		t.Fatal("trace", traced)
 	}
+	// By his own hand he takes the bow beside the enemy, and the mod leaves it.
+	order(sim.HandSetTake, 2, 0)
+	for range 60 {
+		expect(a, "the bow by hand", swLongbowCode, 0)
+		tick()
+	}
+	letGo()
+	until("near again", eqSwordCode)
 	setting("distance", 0)
 	order(sim.HandSetTake, 2, 0)
 	expect(a, "take II", swLongbowCode, 0)
 
-	// A sale of the sword of set I empties it; the twin does not stand in.
+	// A sale of the sword of set I empties its place alone: the shield stays,
+	// and the twin does not stand in.
 	stacks, _ = a.live.world.CarriedStacks(id)
 	marked := sets(a)[0].Weapon
 	at := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.StackStateEqual(s, sim.StackItem(marked, 1)) })
@@ -250,19 +280,191 @@ func TestHandSetsSwitchSaveAndMatchOnTwoMachines(t *testing.T) {
 		}
 	}
 	tick()
-	if got := sets(a); got[0].Recorded || !got[1].Recorded {
+	if got := sets(a); !got[0].Weapon.Empty() || got[0].Shield.Code != eqShieldCode || !got[1].Recorded {
 		t.Fatalf("after the sale %+v", got)
 	}
 	order(sim.HandSetTake, 1, 0)
-	if w, _ := held(a); w != swLongbowCode {
-		t.Fatal("a twin stood in for the sold sword", w)
+	if w, s := held(a); w != 0 || s != eqShieldCode {
+		t.Fatalf("set I without its sword gave %#x/%#x", w, s)
 	}
-	// A dropped bow empties set II, and clearing leaves no mark: a plain SAV.
+	order(sim.HandSetTake, 2, 0)
+	holdsBow := func() {
+		if w, s := held(a); w != swLongbowCode || s != 0 {
+			t.Fatalf("the mod took the shield alone: %#x/%#x", w, s)
+		}
+	}
+	holdsBow()
+	letGo()
+	setting("distance", 1)
+	for range 60 {
+		tick()
+		holdsBow()
+	}
+	setting("distance", 0)
+	// A dropped bow empties set II, and Clear of set I leaves no mark.
 	h, _ := a.live.world.Entity(id)
 	tick(sim.DropWorn(id, 1, sim.CellPoint{X: h.X, Y: h.Y}))
 	tick()
-	if got := sets(a); got[1].Recorded || len(a.live.world.SavedHandSets()) != 0 {
+	if got := sets(a); got[1].Recorded || len(a.live.world.SavedHandSets()) != 1 {
 		t.Fatalf("after the drop %+v", got)
+	}
+	order(sim.HandSetClear, 1, 0)
+	if rows := a.live.world.SavedHandSets(); len(rows) != 0 {
+		t.Fatal("Clear left a mark", rows)
+	}
+	anotherMemberTakesIt(t)
+}
+
+// anotherMemberTakesIt: in a town one member lays his recorded weapon on the
+// table and another, who has a set with its twin, takes it.
+func anotherMemberTakesIt(t *testing.T) {
+	t.Helper()
+	f := shopSaveFixture(t, 1, 1)
+	for i, mark := range []uint32{7, 8} {
+		unit := cityMemberStacks(f.Carried[i], f.Table)[0].Instance()
+		cityShopSetTestPack(t, f, i, sim.StackItem(unit.WithHandMark(mark), 1))
+		f.Carried[i].HandSets[0][0] = mark
+	}
+	cityShopGraph(t, f)
+	s := f.TownScreen().(*townScreen)
+	shopSaveStage(t, s, 0, 0, true)
+	s.shopMember = 1
+	if action := s.shopOffTable(0, true); len(f.Shop.table) != 0 {
+		t.Fatal("the other member took nothing:", action.Msg)
+	}
+	for _, g := range []*FrontEnd{f, cityShopColdLoad(t, f)} {
+		var marks []uint32
+		for _, c := range cityMemberStacks(g.Carried[1], g.Table) {
+			marks = append(marks, c.Instance().HandMark())
+		}
+		slices.Sort(marks)
+		if len(cityMemberStacks(g.Carried[0], g.Table)) != 0 || !slices.Equal(marks, []uint32{0, 8}) || g.Carried[1].HandSets != (sim.HandMarks{{8, 0}}) {
+			t.Fatal("the taken weapon", marks, g.Carried[1].HandSets)
+		}
+		if g != f && g.Carried[0].HandSets != (sim.HandMarks{}) {
+			t.Fatal("the giver's set still names it", g.Carried[0].HandSets)
+		}
+	}
+}
+
+// packCell is one cell of a town pack: its thing, count and mark.
+type packCell struct {
+	code        uint16
+	count, mark uint32
+}
+
+func packCells(f *FrontEnd) (out []packCell) {
+	for _, s := range cityMemberStacks(f.Carried[0], f.Table) {
+		out = append(out, packCell{s.Code, s.Count, s.Instance().HandMark()})
+	}
+	return out
+}
+
+// setsBetweenMissions wins the mission of the save mission, where set I lies in
+// the pack beside a twin of its sword. The sets go through a town, its save and
+// load, into the next mission and its restart. A mission with no weapon decision
+// starts with none. A party with no set, plain, writes the SAV of before.
+func setsBetweenMissions(t *testing.T, front func() *FrontEnd, plain *FrontEnd, mission []byte) {
+	t.Helper()
+	win := func(f *FrontEnd) {
+		t.Helper()
+		ms := f.live.mission.state
+		if next, line := f.FinishMissionWithRoster(10, ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster); next != 20 {
+			t.Fatalf("the win answered %d: %s", next, line)
+		}
+		f.endLive()
+		f.Town.open = true
+	}
+	win(plain)
+	if raw := globalsSave(t, plain, false); exceedsSAV(raw) {
+		t.Fatal("a town with no set left the SAV bytes")
+	}
+	f := front()
+	open, town, err := f.RestoreOriginal(mission)
+	if err != nil || town {
+		t.Fatal("LOAD", town, err)
+	}
+	if err := f.App("Hands won").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	win(f)
+	marks, cells := f.Carried[0].HandSets, packCells(f)
+	twins := func(cells []packCell) (counts []uint32) {
+		for _, c := range cells {
+			if c.code == eqSwordCode {
+				counts = append(counts, c.count)
+			}
+		}
+		return counts
+	}
+	if marks[0][0] == 0 || marks[0][1] == 0 || marks[1][0] == 0 || marks[1][1] != 0 || !slices.Equal(twins(cells), []uint32{1, 1}) {
+		t.Fatal("the town lost a set", marks, cells)
+	}
+	raw := globalsSave(t, f, false)
+	if !exceedsSAV(raw) {
+		t.Fatal("sets in a town fit a plain SAV")
+	}
+	// The second LOAD reads what the first one wrote. The last mission starts
+	// under the mod with its weapon decision taken away.
+	for _, decides := range []bool{true, true, false} {
+		cold := front()
+		if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+			t.Fatal("town LOAD", town, err)
+		}
+		if got := packCells(cold); cold.Carried[0].HandSets != marks || !slices.Equal(got, cells) {
+			t.Fatalf("the town LOAD holds %v %v, want %v %v", cold.Carried[0].HandSets, got, marks, cells)
+		}
+		raw = globalsSave(t, cold, false)
+		if !decides {
+			cold.Table.Rules = cold.Table.Rules.WithDecision(rules.Weapon, rules.Decision{})
+		}
+		if err := cold.App("Hands next").OpenMission(cold.MissionOpener(20)); err != nil {
+			t.Fatal(err)
+		}
+		w, id := cold.live.world, cold.live.mission.ids[0]
+		stacks, _ := w.CarriedStacks(id)
+		var counts []uint32
+		for _, s := range stacks {
+			if s.Code == eqSwordCode {
+				counts = append(counts, s.Count)
+			}
+		}
+		if !decides {
+			if len(w.SavedHandSets()) != 0 || !slices.Equal(counts, []uint32{2}) {
+				t.Fatal("a mission with no weapon decision holds sets", w.SavedHandSets(), counts)
+			}
+			continue
+		}
+		entered := w.SavedHandSets()
+		if len(entered) != 3 || entered[0].Hold != 0 || !slices.Equal(counts, []uint32{1, 1}) {
+			t.Fatal("the next mission lost a set", entered, counts)
+		}
+		saved, _, _ := saveCurrentEffect(t, cold)
+		again := front()
+		open, town, err := again.RestoreOriginal(saved)
+		if err != nil || town {
+			t.Fatal("LOAD of the next mission", town, err)
+		}
+		if err := again.App("Hands next loaded").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		assertCurrentWorldEqual(t, w, again.live.world, "hands of the next mission")
+		// He clears a set and starts the mission anew with both.
+		cold.live.pending = append(cold.live.pending, sim.HandSetOrder(cold.live.localSlot, id, sim.HandSetClear, 2, 0))
+		cold.live.tickStep(nil, false)
+		if len(w.SavedHandSets()) != 2 {
+			t.Fatal("Clear", w.SavedHandSets())
+		}
+		dest, line, reopen := cold.continuity(20, cold.live.mission.state, cold.live.advanceNotice)(ui.NoticeRestart)
+		if dest != ui.NoticeToMission || reopen == nil {
+			t.Fatal("restart", dest, line)
+		}
+		if err := cold.App("Hands anew").OpenMission(reopen); err != nil {
+			t.Fatal(err)
+		}
+		if got := cold.live.world.SavedHandSets(); !slices.Equal(got, entered) {
+			t.Fatal("the restart holds", got, "want", entered)
+		}
 	}
 }
 
@@ -303,17 +505,24 @@ func dealThenLeave(t *testing.T, mw *mapWorld, id sim.EntityID) {
 		t.Fatal("the page sold", sold, "bought", bought, "spare", spare, "recorded", mine)
 	}
 
+	// The sets go home with the hero. A character who leaves the campaign takes
+	// no mark, and his twins lie together.
 	party := mapload.CarryRoster(mw.mission.party, mw.world, mw.mission.ids, nil)
-	var cells []uint32
-	for _, s := range party[0].Carry.OrderedStacks {
-		if s.Code == eqSwordCode {
-			cells = append(cells, s.Count)
+	swords := func() (cells, marks []uint32) {
+		for _, s := range party[0].Carry.OrderedStacks {
+			if s.Code == eqSwordCode {
+				cells, marks = append(cells, s.Count), append(marks, s.Instance().HandMark())
+			}
 		}
-		if s.Instance().HandMark() != 0 {
-			t.Fatal("a mark left the mission", s)
-		}
+		return cells, marks
 	}
-	if !slices.Equal(cells, []uint32{2}) {
-		t.Fatal("twins left the mission apart", cells)
+	cells, marks := swords()
+	if m := party[0].HandSets[0][0]; m == 0 || !slices.Equal(cells, []uint32{1, 1}) || !slices.Equal(marks, []uint32{0, m}) {
+		t.Fatal("the sword of set I left the mission as", cells, marks, party[0].HandSets)
+	}
+	units := len(party[0].Carry.ItemInstances)
+	mapload.ForgetHandSets(party)
+	if cells, marks = swords(); party[0].HandSets != (sim.HandMarks{}) || !slices.Equal(cells, []uint32{2}) || marks[0] != 0 || len(party[0].Carry.ItemInstances) != units {
+		t.Fatal("the export holds", cells, marks, party[0].HandSets)
 	}
 }

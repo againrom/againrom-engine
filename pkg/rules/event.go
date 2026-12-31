@@ -187,6 +187,8 @@ type Event struct {
 	Sets        [2]HandSet
 	Held        HandSet
 	WeaponPhase string
+	// ByHand: the player himself changed the hero's hands in this fight.
+	ByHand bool
 	// Attacks makes the attack offers when asked, false past the visit limit.
 	Attacks  func() ([]CastAttack, bool)
 	HealCost int32

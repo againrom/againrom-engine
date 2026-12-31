@@ -169,7 +169,7 @@ var nstPinned = []struct {
 		{"liveSettings", "[]sim.LiveSetting"},
 		// The slot of a session's host, which each peer binds anew.
 		{"liveHost", "uint32"},
-		// The heroes' hand sets; the HND1 form wrapper carries them.
+		// The heroes' hand sets; the HND1 and HHD1 form wrappers carry them.
 		{"handSets", "[]sim.handSet"},
 		// A mod's document registers; the DOC1 form wrapper carries them.
 		{"documents", "[]sim.DocumentRegister"},

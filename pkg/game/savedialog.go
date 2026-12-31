@@ -337,6 +337,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	city.Offered = n.Town.Chapter()
 	n.Offered = city.Offered
 	snapshotTown(n.Town, &city, n.campaign())
+	city.dropLostHands()
 	if city.CampaignState && fame.Known {
 		city.Campaign.MissionTime = fame.Time
 		city.Campaign.ScoreEvents, city.Campaign.ScoreEventsKnown = fame.Events, true

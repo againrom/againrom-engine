@@ -152,7 +152,7 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 		return true
 	}
 	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) ||
-		a.Session != nil && (a.Session.WideGold != nil || a.Session.WideBag || a.Session.Second.offCatalog()) {
+		a.Session != nil && (a.Session.WideGold != nil || a.Session.WideBag || a.Session.Second.offCatalog() || a.Session.Guest.keepsHandSets()) {
 		return true
 	}
 	human := map[sim.EntityID]bool{}
@@ -211,6 +211,9 @@ func (row currentOwnedObject) exceeds() bool {
 }
 
 func (p currentPartyMember) exceeds() bool {
+	if len(p.HandSets) != 0 {
+		return true
+	}
 	if p.Base != nil && slices.ContainsFunc(p.Base.Lifts, func(x currentPartyBaseLift) bool { return outsideWord(int64(int16(x.Wire)) + x.Lift) }) {
 		return true
 	}

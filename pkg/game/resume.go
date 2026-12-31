@@ -132,6 +132,7 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
 		s.shop = f.captureShop()
+		s.dropLostHands()
 		f.recordShortcuts(&s, false)
 		return s, fmt.Sprintf("town - gold %d", s.Gold), nil
 	}

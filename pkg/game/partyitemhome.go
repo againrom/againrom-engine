@@ -408,7 +408,11 @@ func (h partyItemHome) writeShopView(i int, items []sim.ItemInstance, refresh bo
 		}
 	}
 	for _, it := range items {
-		same := func(u sim.ItemInstance) bool { return sim.SameUnit(u, it, sim.UnitForm) }
+		// A recorded thing is itself alone: a twin neither takes its place nor
+		// gives it one.
+		same := func(u sim.ItemInstance) bool {
+			return sim.SameUnit(u, it, sim.UnitForm) && u.HandMark() == it.HandMark()
+		}
 		at := slices.IndexFunc(shown, func(u sim.ItemInstance) bool { return same(u) && u.LoadedWord.Coded() == it.LoadedWord.Coded() })
 		if at < 0 {
 			at = slices.IndexFunc(shown, same)

@@ -235,10 +235,11 @@ func init() {
 	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
 	worldMethods = append(worldMethods, "ChangeStat", "GiveExperience", "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
-	worldMethods = append(worldMethods, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
-	worldWriters = append(worldWriters, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "ForgetHandSets", "SeatHandSets")
+	worldMethods = append(worldMethods, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "TakeHandSets", "SettleHandSets", "HandMarks", "SavedHandSets", "SeatHandSets")
+	worldWriters = append(worldWriters, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "TakeHandSets", "SettleHandSets", "SeatHandSets")
 	worldArgReaders["AutoSpellsAfter"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(AutocastJoin(7, 6))}
 	worldArgReaders["HandSetFacts"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
+	worldArgReaders["HandMarks"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["HandSets"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["MayHandSet"] = []reflect.Value{reflect.ValueOf(HandSetOrder(SelfSlot, 7, HandSetTake, 1, 0))}
 	slices.Sort(worldMethods)

@@ -348,15 +348,6 @@ func normaliseHoldings(ents []Entity, in []Stock) ([][]ItemStack, [][EquipSlots]
 			return nil, nil, fmt.Errorf("sim: absent stock container carries items")
 		}
 	}
-	// A hand set lives for one map: a new holding carries no mark.
-	for i := range out {
-		for k := range out[i] {
-			out[i][k].kit = 0
-		}
-		for slot := range worn[i] {
-			worn[i][slot].kit = 0
-		}
-	}
 	return out, worn, nil
 }
 

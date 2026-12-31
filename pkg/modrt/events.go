@@ -413,7 +413,7 @@ func handSetFields(s rules.HandSet) *starlarkstruct.Struct {
 func weaponFields(e rules.Event) starlark.StringDict {
 	return starlark.StringDict{"hero": unitFields(e.Units, e.Hero), "enemy": unitFields(e.Units, e.Enemy), "distance": starlark.MakeInt64(int64(e.Distance)),
 		"phase": starlark.String(e.WeaponPhase), "current": handSetFields(e.Held),
-		"casting": flagValue(e.Casting), "first": handSetFields(e.Sets[0]), "second": handSetFields(e.Sets[1])}
+		"by_hand": flagValue(e.ByHand), "casting": flagValue(e.Casting), "first": handSetFields(e.Sets[0]), "second": handSetFields(e.Sets[1])}
 }
 
 func handSetNumber(v starlark.Value) (int64, error) {

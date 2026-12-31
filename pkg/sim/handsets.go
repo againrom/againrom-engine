@@ -45,11 +45,14 @@ func (w *World) SetWearRule(rule WearRule) { w.wearRule = rule }
 
 const handCount = 2
 
-// handSet is one hero's two sets: the mark of each hand's object, 0 for an
+// HandMarks are one hero's two sets: the mark of each hand's object, 0 for an
 // empty hand. A set of two empty hands is no set.
+type HandMarks [2][handCount]uint32
+
 type handSet struct {
 	actor EntityID
-	marks [2][handCount]uint32
+	marks HandMarks
+	hold  uint8
 }
 
 // HandSetView is a set as it stands now.
@@ -78,7 +81,7 @@ func (w *World) setHandMarks(row handSet) {
 	k, found := w.handRow(row.actor)
 	rows := slices.Clone(w.handSets)
 	switch {
-	case row.marks == [2][handCount]uint32{}:
+	case row.marks == HandMarks{}:
 		if found {
 			rows = slices.Delete(rows, k, k+1)
 		}
@@ -101,17 +104,24 @@ func (w *World) HandSetActors() []EntityID {
 
 // markedItem is the object with mark m in actor i's hands or pack.
 func (w *World) markedItem(i int, m uint32) (ItemInstance, bool) {
-	for hand := range handCount {
-		if v := w.equipment[i][hand]; v.kit == m {
-			return v, true
-		}
-	}
-	for _, s := range w.carried[i] {
-		if s.kit == m && s.Count != 0 {
-			return s.Instance(), true
-		}
+	if at := w.markedPlace(i, m); at != nil {
+		return *at, true
 	}
 	return ItemInstance{}, false
+}
+
+func (w *World) markedPlace(i int, m uint32) *ItemInstance {
+	for hand := range handCount {
+		if v := &w.equipment[i][hand]; v.kit == m {
+			return v
+		}
+	}
+	for k := range w.carried[i] {
+		if s := &w.carried[i][k]; s.kit == m && s.Count != 0 {
+			return &s.ItemInstance
+		}
+	}
+	return nil
 }
 
 func (w *World) handsHold(i int, marks [handCount]uint32) bool {
@@ -202,7 +212,7 @@ func (w *World) applyHandSet(c Command) {
 	if w.wearRule == nil || !w.MayHandSet(c) {
 		return
 	}
-	w.settleHandSets()
+	w.SettleHandSets()
 	i := indexOfEntity(w.entities, c.Entity)
 	set, hand := int(c.Y)-1, int(c.Spell)
 	row := w.handMarks(c.Entity)
@@ -464,12 +474,69 @@ func (w *World) dropStrayMarks() {
 	})
 }
 
-// ForgetHandSets ends every set, as the way out of a mission does: the marks
-// go and twins lie in one cell again.
-func (w *World) ForgetHandSets() {
-	if len(w.handSets) != 0 {
-		w.handSets = nil
-		w.dropStrayMarks()
+// HandMarks are the marks of unit id's two sets, for the way out of a mission.
+func (w *World) HandMarks(id EntityID) HandMarks { return w.handMarks(id).marks }
+
+// HandSetOwner is a unit that enters a mission and the sets he brings.
+type HandSetOwner struct {
+	Actor EntityID
+	Marks HandMarks
+}
+
+// TakeHandSets makes the sets of owners the World's only ones. Two owners may
+// bring the same number from different missions, so each thing gets a new one
+// in the order of owners. A place whose thing its owner does not hold is empty,
+// and a thing no set names joins its twins.
+func (w *World) TakeHandSets(owners []HandSetOwner) {
+	var last uint32
+	w.eachItemValue(func(_ itemPlace, item *ItemInstance) { last = max(last, item.kit) })
+	w.handSets = nil
+	if last == 0 {
+		return
+	}
+	owners = slices.Clone(owners)
+	// The first round numbers the things above every old number, a lost thing's
+	// too, and the second from one, so no two things share a number between them.
+	for _, o := range owners {
+		for _, set := range o.Marks {
+			last = max(last, set[0], set[1])
+		}
+	}
+	w.numberHandSets(owners, max(last, uint32(len(owners)*2*handCount)))
+	w.dropStrayMarks()
+	for i := range owners {
+		owners[i].Marks = w.handMarks(owners[i].Actor).marks
+	}
+	w.numberHandSets(owners, 0)
+}
+
+// numberHandSets marks each thing the sets of owners name with the next number
+// after last and seats the sets with those numbers.
+func (w *World) numberHandSets(owners []HandSetOwner, last uint32) {
+	for _, o := range owners {
+		i := indexOfEntity(w.entities, o.Actor)
+		if i < 0 {
+			continue
+		}
+		row, given := handSet{actor: o.Actor}, map[uint32]uint32{}
+		for set, marks := range o.Marks {
+			for hand, m := range marks {
+				if m == 0 {
+					continue
+				}
+				if given[m] == 0 {
+					at := w.markedPlace(i, m)
+					if at == nil {
+						continue
+					}
+					last++
+					given[m] = last
+					w.markObject(at, last)
+				}
+				row.marks[set][hand] = given[m]
+			}
+		}
+		w.setHandMarks(row)
 	}
 }
 
@@ -523,9 +590,10 @@ func carriedUnit(stacks []ItemStack, item ItemInstance) int {
 	return found
 }
 
-// settleHandSets empties each set that lost one of its objects: sold, dropped,
-// given away or used up. A twin never takes its place.
-func (w *World) settleHandSets() {
+// SettleHandSets empties each place whose object is gone: sold, dropped, given
+// away or used up. The other hand and the other set stay, and a twin never
+// takes the place.
+func (w *World) SettleHandSets() {
 	if len(w.handSets) == 0 {
 		return
 	}
@@ -534,13 +602,9 @@ func (w *World) settleHandSets() {
 		i := indexOfEntity(w.entities, row.actor)
 		changed := false
 		for set, marks := range row.marks {
-			for _, m := range marks {
-				held := false
-				if i >= 0 && m != 0 {
-					_, held = w.markedItem(i, m)
-				}
-				if m != 0 && !held {
-					row.marks[set], changed = [handCount]uint32{}, true
+			for hand, m := range marks {
+				if m != 0 && (i < 0 || w.markedPlace(i, m) == nil) {
+					row.marks[set][hand], changed = 0, true
 				}
 			}
 		}
@@ -676,9 +740,11 @@ func (w *World) stepHandRule(r *stepRun) {
 	if len(w.handSets) == 0 {
 		return
 	}
-	w.settleHandSets()
+	w.SettleHandSets()
 	d := w.rules.Decision(ruleWeapon)
-	if d.Decide == nil || w.wearRule == nil {
+	ruled := d.Decide != nil && w.wearRule != nil
+	w.ageHandHolds(ruled)
+	if !ruled {
 		return
 	}
 	var ids []EntityID
@@ -751,12 +817,14 @@ func (w *World) weaponSight(i, enemy int) (int, bool) {
 
 // SavedHandSet is one hand of one set as a save names it: the pack cell, or -1
 // for the hand itself, and the mark, which a LOAD keeps so both Worlds agree.
+// Hold is the actor's, the same in each of his rows.
 type SavedHandSet struct {
 	Actor     EntityID
 	Set, Hand uint8
 	Pack      int32
 	Code      uint16
 	Mark      uint32
+	Hold      uint8 `json:",omitempty"`
 }
 
 // SavedHandSets names each set's objects by where they are.
@@ -769,7 +837,7 @@ func (w *World) SavedHandSets() []SavedHandSet {
 				if i < 0 || m == 0 {
 					continue
 				}
-				at := SavedHandSet{Actor: row.actor, Set: uint8(set), Hand: uint8(hand), Pack: -1, Mark: m}
+				at := SavedHandSet{Actor: row.actor, Set: uint8(set), Hand: uint8(hand), Pack: -1, Mark: m, Hold: row.hold}
 				if v := w.equipment[i][hand]; v.kit == m {
 					at.Code = v.Code
 				} else if k := slices.IndexFunc(w.carried[i], func(s ItemStack) bool { return s.kit == m }); k >= 0 {
@@ -789,7 +857,7 @@ func (w *World) SavedHandSets() []SavedHandSet {
 func (w *World) SeatHandSets(rows []SavedHandSet) error {
 	for _, r := range rows {
 		i := indexOfEntity(w.entities, r.Actor)
-		if i < 0 || r.Set > 1 || r.Hand >= handCount || r.Pack < -1 || r.Mark == 0 {
+		if i < 0 || r.Set > 1 || r.Hand >= handCount || r.Pack < -1 || r.Mark == 0 || r.Hold != 0 && !validHold(r.Hold) {
 			return fmt.Errorf("invalid weapon set row")
 		}
 		var v *ItemInstance
@@ -806,7 +874,7 @@ func (w *World) SeatHandSets(rows []SavedHandSet) error {
 		}
 		w.markObject(v, r.Mark)
 		row := w.handMarks(r.Actor)
-		row.marks[r.Set][r.Hand] = v.kit
+		row.marks[r.Set][r.Hand], row.hold = v.kit, r.Hold
 		w.setHandMarks(row)
 	}
 	return nil
@@ -875,7 +943,7 @@ func (w *World) unmarshalHandSets(data []byte, proof formProof) error {
 		}
 		s = s[handRowLen:]
 		if indexOfEntity(next.entities, r.actor) < 0 || len(rows) != 0 && rows[len(rows)-1].actor >= r.actor ||
-			r.marks == [2][handCount]uint32{} {
+			r.marks == (HandMarks{}) {
 			return fail()
 		}
 		rows = append(rows, r)

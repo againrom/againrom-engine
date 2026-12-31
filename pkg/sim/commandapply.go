@@ -52,10 +52,16 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			}
 			w.applyHandSet(c)
 			if a := HandSetAction(c.X); i >= 0 && (a == HandSetTake || a == HandSetSwap) {
+				changed := false
 				for hand := range held {
-					if w.equipment[i][hand].kit != held[hand].kit {
+					now := &w.equipment[i][hand]
+					if now.kit != held[hand].kit {
 						rearm(c.Entity, hand+1)
 					}
+					changed = changed || now.kit != held[hand].kit || now.Code != held[hand].Code
+				}
+				if changed {
+					w.holdHands(c.Entity)
 				}
 			}
 			continue
@@ -340,6 +346,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				if !w.equipment[i][0].Empty() {
 					w.spendStartingWeapon(c.Entity)
 				}
+				if slot == 1 || slot == 2 {
+					w.holdHands(c.Entity)
+				}
 			}
 			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
@@ -350,10 +359,14 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// precedent (D-3): the refusal of an out-of-range or
 			// already-empty slot is that function's, not a guard written
 			// out again here.
+			hand := (c.X == 1 || c.X == 2) && !bareHand(w.equipment[i][c.X-1])
 			if c.Spell != 0 {
 				w.addingAt(i, uint32(c.Y), func() { w.unequip(i, int(c.X)) })
 			} else {
 				w.unequip(i, int(c.X))
+			}
+			if hand && bareHand(w.equipment[i][c.X-1]) {
+				w.holdHands(c.Entity)
 			}
 			w.reclassAfterEquipment(i, false)
 		case KindAutocast:

@@ -75,6 +75,25 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 	if !sets()[0].Worn || h.Reach != 1 {
 		t.Fatalf("sword reach %d sets %+v", h.Reach, sets())
 	}
+	// letGo ends the hold of a change by hand, as the end of the fight does.
+	letGo := func() {
+		t.Helper()
+		rows := w.SavedHandSets()
+		if len(rows) == 0 || rows[0].Hold == 0 {
+			t.Fatal("a change by hand is not held", rows)
+		}
+		for i := range rows {
+			rows[i].Hold = 0
+		}
+		if err := w.SeatHandSets(rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The hero may have held this sword before the order, which then changed
+	// nothing and holds nothing.
+	if rows := w.SavedHandSets(); len(rows) != 0 && rows[0].Hold != 0 {
+		letGo()
+	}
 	var owner uint32
 	relations := w.Relations()
 	for _, e := range w.Entities() {
@@ -178,7 +197,9 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 		if got := releaseEntity(t, loaded, id); !got.HasPendingAttackTarget || got.PendingAttackTarget != target {
 			t.Fatalf("LOAD lost queued flyer %d", target)
 		}
-		assertCurrentWorldEqual(t, w, loaded.world, "pending flyer")
+		if a, b := w.Hash(), loaded.world.Hash(); a != b {
+			t.Fatalf("LOAD changed the World with the queued flyer: %x / %x", a, b)
+		}
 	} else if !h.HasAttackTarget || h.AttackTarget != target || !sets()[1].Worn {
 		t.Fatalf("click lost flyer %d: target %d, sets %+v", target, h.AttackTarget, sets())
 	}
@@ -217,6 +238,26 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 						t.Fatalf("expected sword and shield, got %#x and %#x", items[0].Code, items[1].Code)
 					}
 				}
+				return
+			}
+			// By his own hand he takes the sword in the fight. A flyer that the
+			// sword cannot reach leaves it there until the hold ends.
+			next := summon(sim.DomainAir, 3).ID
+			step(sim.HandSetOrder(mw.localSlot, id, sim.HandSetTake, 1, 0))
+			step(sim.Attack(id, next))
+			for n := range 40 {
+				if !sets()[0].Worn {
+					t.Fatalf("the mod took the sword %d steps after the hand", n)
+				}
+				step()
+			}
+			letGo()
+			step(sim.Attack(id, next))
+			for n := 0; n < 240 && !sets()[1].Worn; n++ {
+				step()
+			}
+			if !sets()[1].Worn {
+				t.Fatal("the mod chose no bow after the hold", trace)
 			}
 			return
 		}

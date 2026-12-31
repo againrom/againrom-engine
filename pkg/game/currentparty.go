@@ -19,6 +19,7 @@ type currentPartyMember struct {
 	Weapon                                   *currentPartyWeapon     `json:",omitempty"`
 	City                                     *currentCityPartyPolicy `json:",omitempty"`
 	Template                                 *currentPartyTemplate   `json:",omitempty"`
+	HandSets                                 []sim.SavedHandSet      `json:",omitempty"`
 	ordinary                                 *sav.DocumentCharacter
 }
 
@@ -28,7 +29,7 @@ type currentPartyHuman struct {
 
 func captureCurrentParty(id sim.EntityID, p mapload.PartyMember) currentPartyMember {
 	p = mapload.CloneParty([]mapload.PartyMember{p})[0]
-	out := currentPartyMember{Entity: id, Member: &p, ID: []byte(p.ID), Name: []byte(p.Name)}
+	out := currentPartyMember{Entity: id, Member: &p, ID: []byte(p.ID), Name: []byte(p.Name), HandSets: memberHandSets(p, memberPackUnits(p))}
 	out.Member.ID, out.Member.Name = "", ""
 	if out.Member.Weapon != nil {
 		out.WeaponName = []byte(out.Member.Weapon.Name)
@@ -54,6 +55,9 @@ func (p currentPartyMember) restore() mapload.PartyMember {
 	}
 	if out.OriginalHuman != nil && out.OriginalHuman.Weapon != nil {
 		out.OriginalHuman.Weapon.Name = string(p.OriginalWeaponName)
+	}
+	if p.Member != nil {
+		seatMemberHandSets(&out, p.HandSets)
 	}
 	return out
 }

@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // The commands a Shop or Inn page issues, and the take of the sack underfoot.
 //
 // A Command is a plain value, so a deal's lists do not ride in it: the command
@@ -173,6 +175,13 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 				result.OK = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.WearCarried(c.Entity, d.Bought, d.Steps) && n.layPack(c.Entity, d.Layout)
 				})
+				if result.OK && slices.ContainsFunc(d.Steps, func(s WearStep) bool { return s.Slot == 1 || s.Slot == 2 }) {
+					w.holdHands(c.Entity)
+					// A weapon sold out of the hand leaves nothing to hold.
+					if w.handMarks(c.Entity).hold&heldBare != 0 {
+						w.setHandHold(c.Entity, 0)
+					}
+				}
 				if result.OK && w.startingWeapon != nil {
 					for _, step := range d.Steps {
 						if step.Slot == 1 && !step.Off {

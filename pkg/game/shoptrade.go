@@ -194,6 +194,9 @@ func (t *shopController) takeTable(index int, whole bool) (ShopPlace, error) {
 	if err != nil {
 		return ShopPlace{}, err
 	}
+	if place.Mine {
+		item = t.ownHands(item)
+	}
 	shop.table[index].ShopItem = item
 	if !whole && item.Count > 1 {
 		taken, rest, err := t.goods().split(item, 1)
@@ -266,7 +269,7 @@ func (t *shopController) tableDrop(to ui.ShopControl) []int {
 func (t *shopController) shopLotJoins(place, lot ShopPlace) bool {
 	held, item := place.ShopItem, lot.ShopItem
 	if !place.sameSource(lot, t.deal().profile().joinShelves) || item.CityID != 0 && held.CityID == item.CityID ||
-		!sim.SameUnit(held.Instance(), item.Instance(), sim.UnitPriced) {
+		held.HandMark != item.HandMark || !sim.SameUnit(held.Instance(), item.Instance(), sim.UnitPriced) {
 		return false
 	}
 	return lot.Mine || t.deal().profile().lotJoin(held, item)
@@ -390,6 +393,8 @@ func (t *shopController) sellPlaces() (ui.TownAction, error) {
 		if r.unshelved(place.ShopItem) {
 			return nil
 		}
+		// The thing leaves its set; bought back, it is a new thing.
+		place.ShopItem.HandMark = 0
 		return t.goods().putShelf(r.shelve(place.ShopItem), place.ShopItem)
 	})
 	if err != nil {
