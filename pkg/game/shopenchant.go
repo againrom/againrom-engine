@@ -30,13 +30,14 @@ var shopCastSpells = [2][]uint16{{1, 13, 14, 20, 11}, {20, 11}}
 // shopEnchantRules are the first game's enchant rules over t: the Magic and
 // Spells tables, its cast spells, a weighted cast's budget of a hundred times
 // the price on a mage's item and ten times on a fighter's (SHOP-156), the
-// price of the summed effect points, the price cap 9,999,999 and the
-// effect-repeat rule repeat.
+// price of the summed effect points, the price cap 9,999,999, a cast made at
+// a greatest power of 0 (SHOP-546) and the effect-repeat rule repeat.
 func shopEnchantRules(t *mapload.Table, repeat shopstock.Repeat) shopstock.Enchant {
 	e := shopstock.Enchant{
 		CastSpells:     shopCastSpells,
 		CastPriceTimes: [2]int64{100, 10},
 		Row:            shopstock.FirstItemPrice,
+		CastAtZero:     true,
 		Repeat:         repeat,
 	}
 	if t != nil {

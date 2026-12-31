@@ -116,6 +116,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] After you load a save of the original game and create a unit with the `#summon` command on your own unit, your next save opens again and holds the new unit in full. Such a save could refuse to open. The same holds for a flying unit a mod creates above your unit.
 - [BASE] The game no longer stops for a moment when it saves by itself or on F2 in a large mission. The file is written while you play on, and the word that the game is saved comes when the file is there.
 - [BASE] `againrom -help` lists the command-line flags. An unknown flag is named with the nearest known one, and from a console no window opens.
+- [ROM1] The shop's shelf of magic things holds more pieces, most of all in a rich shop: it is filled until 20 pieces stand or 201 tries have failed, where successful tries used to count against that limit.
+- [ROM1] The shop can now offer a magic thing with a spell of power 1 where its price limit only just reaches that spell; it used to drop such a thing.
 
 ### For map makers and modders
 

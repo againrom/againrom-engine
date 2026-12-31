@@ -194,6 +194,23 @@ func TestMagicShelfUsesTheFullTwoHundredAndOneFailureAttempts(t *testing.T) {
 	if want := 10*target + 1; attempts != want {
 		t.Fatalf("Magic shelf made %d attempts, want %d", attempts, want)
 	}
+	// A made piece is no failure (SHOP-546). With one piece after every ten
+	// failed tries the 20th stands after 220 tries; after every eleven the
+	// 201st failure ends the shelf at 18 pieces, on try 219.
+	for _, c := range []struct{ every, pieces, attempts int }{{11, 20, 220}, {12, 18, 219}} {
+		tries, made := 0, 0
+		magic.Make = func(shopStockCandidate, shopstock.Source) (ShopItem, bool) {
+			tries++
+			if tries%c.every != 0 {
+				return ShopItem{}, false
+			}
+			made++
+			return ShopItem{Code: data.ItemCode(0x0100 + made), Price: int32(made), Count: 1}, true
+		}
+		if got := len(shopstock.Generate(profile, src)[ShelfMagic]); got != c.pieces || tries != c.attempts {
+			t.Fatalf("one piece in %d tries: %d pieces after %d tries, want %d after %d", c.every, got, tries, c.pieces, c.attempts)
+		}
+	}
 }
 
 func TestShopCellsKeepDistinctEffectsAndCloneAcrossEveryModelTransfer(t *testing.T) {

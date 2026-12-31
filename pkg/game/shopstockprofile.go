@@ -48,10 +48,11 @@ func shopFixedBound(n int) shopstock.Bound {
 // shop's ceiling. Weapons and armour draw 100 plain units each from their
 // filtered pools. Each pick draws a discarded count. The shelf then draws by
 // joined shape (plainArmsCounts). Magic Items draws 20 enchanted units
-// from both unfiltered pools within 201 attempts. The books shelf
-// draws 1..8 picks from the books and scrolls, then takes the
-// guaranteed books (DIV-1025) and the potions. Each shelf is stacked and
-// sorted. The mods' stocked items join the armour shelf without a draw
+// from both unfiltered pools; the 201st failed try ends it, and a made piece
+// is no failure (SHOP-546). The books shelf draws 1..8 picks from the books
+// and scrolls, then takes the guaranteed books (DIV-1025) and the potions.
+// Each shelf is stacked and sorted. The mods' stocked items join the armour
+// shelf without a draw
 // (DIV-1862). The stock multiplier (DIV-3960) and scroll quantities
 // (DIV-4870) draw on their own generators. A nil draw source omits books.
 func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profile[shopStockCandidate, ShopItem] {
@@ -70,13 +71,13 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 		return shopstock.Insert(make([]ShopItem, 0, len(items)), stack, items...)
 	}
 	finish := func(items []ShopItem, _ shopstock.Source) []ShopItem { return order(items) }
-	shelf := func(pool []data.ShopCandidate, n, attempts, again int, mk func(shopStockCandidate, shopstock.Source) (ShopItem, bool)) shopstock.Category[shopStockCandidate, ShopItem] {
+	shelf := func(pool []data.ShopCandidate, n int, bound, again shopstock.Bound, mk func(shopStockCandidate, shopstock.Source) (ShopItem, bool)) shopstock.Category[shopStockCandidate, ShopItem] {
 		cands := shopRowCandidates(pool)
 		return shopstock.Category[shopStockCandidate, ShopItem]{
 			Candidates: func(shopstock.Source) []shopStockCandidate { return cands },
 			Count:      func(shopstock.Source) int { return n },
-			Bound:      shopFixedBound(attempts),
-			Again:      shopFixedBound(again),
+			Bound:      bound,
+			Again:      again,
 			Make:       mk,
 			Finish:     finish,
 		}
@@ -91,10 +92,12 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 		return shopEnchant(c.row, ceiling, t, src, p.Repeat)
 	}
 	plainDraws, magicDraws := int(record[ShelfArmour].Draws), int(record[ShelfMagic].Draws)
+	weaponDraws := int(record[ShelfWeapons].Draws)
+	magicBound := shopstock.Bound{Failures: func(n int) int { return 10 * n }}
 	p.Categories = []shopstock.Category[shopStockCandidate, ShopItem]{
-		ShelfArmour:  shelf(armour, plainDraws, plainDraws, plainDraws, plain),
-		ShelfWeapons: shelf(weapons, int(record[ShelfWeapons].Draws), int(record[ShelfWeapons].Draws), int(record[ShelfWeapons].Draws), plain),
-		ShelfMagic:   shelf(magic, magicDraws, 10*magicDraws+1, 100*(10*magicDraws+1), enchanted),
+		ShelfArmour:  shelf(armour, plainDraws, shopFixedBound(plainDraws), shopFixedBound(plainDraws), plain),
+		ShelfWeapons: shelf(weapons, weaponDraws, shopFixedBound(weaponDraws), shopFixedBound(weaponDraws), plain),
+		ShelfMagic:   shelf(magic, magicDraws, magicBound, shopFixedBound(100*(10*magicDraws+1)), enchanted),
 	}
 	if r != nil {
 		var books []ShopItem

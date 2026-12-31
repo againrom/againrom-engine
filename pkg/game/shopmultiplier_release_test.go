@@ -29,7 +29,7 @@ func TestReleaseShopStockMultiplierDefaultMatchesMain(t *testing.T) {
 		}
 	}
 	// One stream serves each plain pick and its first count, then the joined counts (SHOP-525).
-	const mainDigest = "55b71183df71fe77ffb277d13028dc73f0eb9416b10902d7080cf1b0cdaeac32"
+	const mainDigest = "7fc052004629bfe5f7bb77cc4398f641b7c0cbc2dcf0bd3f1e681a5b38f8a16a"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != mainDigest {
 		t.Fatalf("default stock digest %s, want main %s", got, mainDigest)
 	}

@@ -42,6 +42,8 @@ const (
 // multiple of the price a weighted cast takes as its budget. Row is the
 // game's effect-price row, by which EffectsPrice prices the item the budget
 // is drawn from. CastInCapacity keeps a cast's power within the item's capacity left.
+// CastAtZero makes a cast whose greatest power comes to 0: it takes one draw
+// and has power 1. Without it such a cast is refused.
 // Repeat joins an effect of a kind the item holds.
 type Enchant struct {
 	Effects, Spells Params
@@ -49,6 +51,7 @@ type Enchant struct {
 	CastPriceTimes  [2]int64
 	Row             ItemPriceRow
 	CastInCapacity  bool
+	CastAtZero      bool
 	Repeat          Repeat
 }
 
@@ -309,7 +312,8 @@ func (e Enchant) Ordinary(kind uint8, budget int64, capacity int32, src Source) 
 
 // Cast is a castspell effect within budget: a spell drawn from the mage's or
 // the fighter's list, at a power of 1..trunc(30*(1.2^log2(budget/(10*base))
-// − 1)), at most 100 and, under CastInCapacity, at most capacity. Its price is
+// − 1)), at most 100 and, under CastInCapacity, at most capacity. A greatest
+// power of 0 is as CastAtZero says. Its price is
 // trunc(10*base*2^(ln(1+power/30)/ln 1.2)).
 func (e Enchant) Cast(fighter bool, budget int64, capacity int32, src Source) (EffectDraw, bool) {
 	ids := e.CastSpells[0]
@@ -337,10 +341,18 @@ func (e Enchant) Cast(fighter bool, budget int64, capacity int32, src Source) (E
 	if e.CastInCapacity {
 		powerMax = min(powerMax, capacity)
 	}
-	if powerMax <= 0 {
+	if powerMax < 0 || powerMax == 0 && !e.CastAtZero {
 		return EffectDraw{}, false
 	}
-	power, _ := Inclusive(src, 1, int(powerMax))
+	var power int
+	if powerMax == 0 {
+		// The draw is taken over two choices, for a source may take none
+		// over one.
+		Inclusive(src, 0, 1)
+		power = 1
+	} else {
+		power, _ = Inclusive(src, 1, int(powerMax))
+	}
 	cast := int32(SpellPrice(scalar, int32(power)))
 	return EffectDraw{Effect: Effect{Kind: castSpell,
 		Operand: PackCast(uint16(id), int32(power))}, Cast: cast}, true
