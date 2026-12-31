@@ -36,6 +36,26 @@ type secondInnPatronKey struct {
 	npc  int
 }
 
+// innGuest is the person an inn seats under number npc: the campaign actor,
+// or the carried member of his controlled identity. The card, the seat and
+// the dialogue ask it (R2-ENGINE-1229, R2-ENGINE-5070). A person outside the
+// controlled identities is no hero, so no hero backdrop stands behind him.
+func (t *townScreen) innGuest(npc int) (member mapload.PartyMember, carried, ok bool) {
+	if npc <= 0 || t.in == nil || t.in.Table == nil {
+		return member, false, false
+	}
+	if member, ok = t.campaignActor(npc); !ok {
+		return member, false, false
+	}
+	if m, has := t.carriedPatron(npc); has {
+		return m, true, true
+	}
+	if _, controlled := tableEdition(t.in.Table).PartyIdentity(npc); !controlled {
+		member.PlayerCharacter = false
+	}
+	return member, false, true
+}
+
 // innPatron projects the resolved campaign actor through the shared card,
 // seat art and member portrait composers (R2-SESSION-203, R2-SESSION-213).
 func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *secondInnPatron {
@@ -53,13 +73,9 @@ func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *
 	if tbl == nil {
 		return p
 	}
-	member, ok := t.campaignActor(npc)
+	member, carried, ok := t.innGuest(npc)
 	if !ok {
 		return p
-	}
-	carried := false
-	if m, ok := t.carriedPatron(npc); ok {
-		member, carried = m, true
 	}
 	d := t.townDescription()
 	if d != nil && seats.Patron != "" {

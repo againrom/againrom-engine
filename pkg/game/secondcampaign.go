@@ -358,14 +358,14 @@ func (t *townScreen) townSpeakers() speakerResolver {
 	return r
 }
 
-// seatActor gives r the campaign figure of the person seated with word, who is
-// a member's identity or a hire.
+// seatActor gives r the figure of the person seated with word. A talker a mod
+// gave a picture of his own keeps that picture.
 func (t *townScreen) seatActor(r speakerResolver, word innOffer) {
 	_, controlled := tableEdition(t.in.Table).PartyIdentity(word.npc)
-	if !controlled && word.kind != 1 && word.kind != 2 {
+	if word.speaker() && !controlled && t.in.NPCFaces[int32(word.npc)].Kind == data.NPCModPicture {
 		return
 	}
-	if p, ok := t.campaignActor(word.npc); ok {
+	if p, _, ok := t.innGuest(word.npc); ok {
 		r.campaignActors[word.npc] = p
 	}
 }

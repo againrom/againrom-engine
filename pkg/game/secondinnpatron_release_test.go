@@ -1,9 +1,11 @@
 package game
 
 import (
+	"bytes"
 	"image"
 	"strings"
 	"testing"
+	"time"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -163,5 +165,47 @@ func TestReleaseSecondInnPatrons(t *testing.T) {
 	if o := c.speakers()[1]; secondTalkKey(o.npc, o.topic) != "npc2108talk8" {
 		key := secondTalkKey(o.npc, o.topic)
 		t.Errorf("seat 1 talk key %s", key)
+	}
+
+	secondDruidsInnOrcTalk(t)
+}
+
+// In the Druids' inn at stage 70 with bank 774 set the third guest, NPC 5, is
+// the orc of his card. His first Talk has two pages of NPC 22 and NPC 21 and
+// two of his own, and only his show the orc (R2-ENGINE-5070).
+func secondDruidsInnOrcTalk(t *testing.T) {
+	t.Helper()
+	f := secondGameFront(t)
+	now := time.Unix(100, 0)
+	f.TownAnimationNow = func() time.Time { return now }
+	app := f.App("second druids inn")
+	app.Layout(640, 480)
+	s := f.TownScreen().(*townScreen)
+	app.SetTown(s)
+	secondLaterChoose(t, app, "new game")
+	c := f.Town.second
+	c.current, c.available, c.room = partyPlace{}, []partyPlace{{2, 3}}, secondTownSquare
+	c.bank[768], c.bank[774] = 70, 1
+	secondLaterChoose(t, app, "town 3")
+	s.TownSquareActive(true)
+	secondLaterChoose(t, app, "TAVERN")
+	s.TownSquareActive(true)
+	actorWitnessSelect(t, app, s, 5)
+	orc := actorWitnessPatron(t, s, 5).figure
+	if orc == nil {
+		t.Fatal("the card of NPC 5 has no figure")
+	}
+	secondLaterChoose(t, app, "TALK 5")
+	for page, speaker := range []int{22, 21, 5, 5} {
+		if page > 0 {
+			secondLaterChoose(t, app, "notice")
+		}
+		face := s.dialogue.face
+		if s.dialogue.speaker != speaker || face == nil {
+			t.Fatalf("page %d: speaker %d with face %v, want speaker %d", page+1, s.dialogue.speaker, face != nil, speaker)
+		}
+		if shown := bytes.Equal(face.Pix, orc.Pix); shown != (speaker == 5) {
+			t.Errorf("page %d of NPC %d shows the orc: %v", page+1, speaker, shown)
+		}
 	}
 }
