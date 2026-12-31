@@ -62,7 +62,13 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 		{"inn floor and stages", "[[inn]]\ntopic = 7\nnpc = 520\nfrom = 20\nstages = [31]\n", "states both stages and from"},
 		{"shop row twice", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\n[[shop]]\ntown = 1\nfrom = 30\nmission = 31\n",
 			"data/towns.toml:5: town 1 chapter 30 mission 31 is named again; its first table is at line 1"},
-		{"unknown table", "[[gate]]\ntown = 1\n", `unknown table "gate" (this file holds [[town]], [[tavern]], [[shop]], [[school]], [[inn]])`},
+		{"unknown table", "[[gate]]\ntown = 1\n", `unknown table "gate" (this file holds [[town]], [[tavern]], [[shop]], [[school]], [[inn]], [[hire]])`},
+		{"hire without a number", "[[hire]]\nprice = 5\n", "data/towns.toml:1: [[hire]] has no hire; hire name the row"},
+		{"hire without a price", "[[hire]]\nhire = 1\nfrom = 40\n", "data/towns.toml:1: [[hire]] hire 1 from 40 changes nothing"},
+		{"negative price", "[[hire]]\nhire = 1\nprice = -1\n", "data/towns.toml:3: price is -1; use 0 to 1048576"},
+		{"price past every purse", "[[hire]]\nhire = 1\nprice = 1000000\n", "data/towns.toml:3: price is 1000000; use 0 to 999999"},
+		{"hire off with a price", "[[hire]]\nhire = 1\nprice = 5\noff = true\n", "off = true stands alone"},
+		{"hire twice", "[[hire]]\nhire = 1\nprice = 5\n[[hire]]\nhire = 1\nprice = 6\n", "data/towns.toml:4: hire 1 is named again; its first table is at line 1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, _, err := ParseTowns("m", TownsFile, []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {

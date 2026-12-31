@@ -12,8 +12,9 @@ import (
 
 // innOffer is one option of an inn's or tavern's offer list: kind, topic and
 // NPC key, and the high bit the hire state sets (R2-ENGINE-216,
-// R2-ENGINE-221). Kinds 0 and 3 are talks, 1 and 2 hires. A squad hire
-// also carries its size, capacity and price and whether the purse affords it.
+// R2-ENGINE-221). Kinds 0 and 3 are talks, 1 and 2 hires. A hire with a
+// price carries it and whether the purse affords it, a squad also its size
+// and capacity.
 type innOffer struct {
 	live             *town.OfferRow
 	kind, topic, npc int
@@ -25,6 +26,10 @@ type innOffer struct {
 	affordable             bool
 }
 
+// payable reports whether a purse of gold leaves the hire's button on: he is
+// hired, and Fire costs nothing, or his price is there.
+func (o innOffer) payable(gold int) bool { return o.high || o.price <= gold }
+
 func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == town.OfferMission }
 
 func (o innOffer) checksLiveConditions() bool { return o.live != nil }
@@ -33,8 +38,8 @@ func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 // the party stands in (every admits the rows of every town), the stage, the
 // bank the rows' gates read, nil reading zero, and the hire the hire
 // options come from, absent when hire is nil, read over the bank, the
-// town's pools in home and the actor table. won answers whether a mission
-// is won; nil admits every row whatever is won, which is the census of a
+// town's pools and purse in home, the mods' prices and the actor table. won
+// answers whether a mission is won; nil admits every row whatever is won, which is the census of a
 // stage's rows. globals reads a row's global condition; nil admits it, as
 // won does. heard answers whether a once row has played; nil admits every one.
 // handed answers whether an inn's mission is won or was taken before the visit.
@@ -53,6 +58,7 @@ type innState struct {
 	bank     *[innBankSlots]int32
 	hire     *hireProfile
 	home     *Town
+	prices   hirePrices
 	table    *mapload.Table
 }
 
@@ -208,7 +214,7 @@ func innOffers(rows []town.OfferRow, s innState) []innOffer {
 		}
 	}
 	if s.hire != nil {
-		out = append(out, hireOffers(s.hire, hireState{town: s.home, bank: s.bank, here: s.town, table: s.table})...)
+		out = append(out, hireOffers(s.hire, hireState{town: s.home, bank: s.bank, here: s.town, prices: s.prices, table: s.table})...)
 	}
 	return out
 }

@@ -1,0 +1,10 @@
+# The crossbowman of town 2. The campaign offers him from stage 30 on.
+[[hire]]
+hire  = 1
+price = 100
+
+# From stage 40 he asks for more.
+[[hire]]
+hire  = 1
+from  = 40
+price = 1000

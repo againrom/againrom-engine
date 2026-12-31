@@ -23,12 +23,21 @@ func (c *secondCampaign) innOptions() []innOffer {
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
 	at := innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
-		globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero, campaign: c.campaign}}
+		globals: &c.globals, bank: &c.bank, home: c.home(), prices: c.prices, audience: &offerAudience{hero: hero, campaign: c.campaign}}
 	at.handed = func(n int) bool { return c.handedOut(n) && !slices.Contains(c.innTaken, n) }
-	if c.campaign != nil && c.campaign.Town != nil {
-		at.heard = c.campaign.Town.heardIn(town.InnTable)
+	if home := c.home(); home != nil {
+		at.heard = home.heardIn(town.InnTable)
 	}
 	return at
+}
+
+// home is the campaign's Town, whose purse pays a hire; nil before the
+// screen binds the campaign.
+func (c *secondCampaign) home() *Town {
+	if c.campaign == nil {
+		return nil
+	}
+	return c.campaign.Town
 }
 
 // handedOut reports that mission n is on the map or won.
@@ -36,12 +45,12 @@ func (c *secondCampaign) handedOut(n int) bool {
 	return c.has(secondMission(n)) || secondMissionWon(&c.bank, n)
 }
 
-// bindRows takes the inn rows of layered book b; the shipped book's are the
-// default.
+// bindRows takes the inn rows and the hires' prices of layered book b; the
+// shipped book's are the default, which prices nobody.
 func (c *secondCampaign) bindRows(b *townBook) {
-	c.offers = nil
+	c.offers, c.prices = nil, nil
 	if b != nil && b.catalog != secondBook().catalog {
-		c.offers = b.offerRows()
+		c.offers, c.prices = b.offerRows(), b.hires
 	}
 }
 
@@ -105,11 +114,16 @@ func boolInt32(b bool) int32 {
 }
 
 // hires is the inn's hire actors: every option of kind 1 or 2, in option
-// order (R2-ENGINE-220).
+// order (R2-ENGINE-220). A priced one is affordable by the purse and the
+// page's hired mark of now, which a deal of the visit changes.
 func (c *secondCampaign) hires() []innOffer {
 	var out []innOffer
 	for _, o := range c.pageOptions() {
 		if o.kind == 1 || o.kind == 2 {
+			if o.price > 0 {
+				o.high = c.hired(o.npc)
+				o.affordable = o.payable(c.home().Gold())
+			}
 			out = append(out, o)
 		}
 	}
@@ -181,16 +195,27 @@ func (c *secondCampaign) hired(npc int) bool {
 // it and sends the word to TalkTo; otherwise Hire, which on a kind 1 word
 // answers the accept section, sets the high bit and sends the word to
 // TalkTo, and on any other word answers the reject section only. The
-// section key is "" for Fire.
+// section key is "" for Fire. A hire a mod prices is paid at Hire, a purse
+// too short answers "" and changes nothing, and Fire gives back the sum that
+// was paid (DIV-8047).
 func (c *secondCampaign) seatHire(npc int) string {
 	o, ok := c.innWord(npc)
 	if !ok {
 		return ""
 	}
-	d := hireDeal{fire: o.high, cost: bankHires.cost, talk: c, word: o, seat: &c.innBits, npc: npc,
+	d := hireDeal{fire: o.high, talk: c, word: o, seat: &c.innBits, npc: npc,
 		caption: fmt.Sprintf("npc%daccept%d", npc, c.bank[768])}
 	if o.kind != 1 {
+		// Only kind 1 moves the selection, so only it moves gold.
 		d.refusal = fmt.Sprintf("npc%dreject%d", npc, c.bank[768])
+	} else if home := c.home(); home != nil {
+		d.row, _ = bankHires.row(npc)
+		d.purse, d.sums, d.price = home, &home.hirePaid, o.price
+		if d.fire {
+			d.price = home.heldSums().of(npc)
+		}
+	} else if !d.fire {
+		d.price = o.price
 	}
 	caption, _, _ := d.run()
 	return caption

@@ -431,24 +431,28 @@ var dataKinds = []DataKind{
 	{
 		Format: "TOML subset; JSON; BMP; PNG; UTF-8 TXT", Language: "shared; name, description and talk texts per language", Found: "held file; description; mod: art; talk install path", State: true,
 		Paths: []string{"assets/towns/**/*.json", "assets/towns/**/*.bmp", "assets/towns/**/*.png"}, references: []Reference{TownDescription, TownPicture},
-		Name: "towns", Files: []string{TownsFile}, Key: "`id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`",
+		Name: "towns", Files: []string{TownsFile}, Key: "`id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a price by `hire` and `from`",
 		Class: CatalogData, Layer: LayerMerged, Dump: true,
 		Base:   "the install's town catalog; its tavern rows are the scenario's, its inn rows the catalog's",
-		Shared: mergedShared + "; `off` removes an extra chapter town, a tavern row or an inn row",
+		Shared: mergedShared + "; `off` removes an extra chapter town, a tavern row, an inn row or a price of an earlier mod",
 		read:   readTowns, text: true, write: writeTownRows,
 		order: func(d *Data) (bool, *Precedence) { return d.Towns.Empty(), &d.Towns.Order },
 		summary: func(d Data) string {
 			if d.Towns.Empty() {
 				return ""
 			}
-			tavern, inn := d.Towns.OfferRows(town.TavernTable), d.Towns.OfferRows(town.InnTable)
+			tavern, inn, hire := d.Towns.OfferRows(town.TavernTable), d.Towns.OfferRows(town.InnTable), d.Towns.OfferRows(town.HireTable)
+			s := fmt.Sprintf("town records=%d", len(d.Towns.Records))
+			if inn+tavern > 0 {
+				s += fmt.Sprintf(" tavern rows=%d", tavern)
+			}
 			if inn > 0 {
-				return fmt.Sprintf("town records=%d tavern rows=%d inn rows=%d", len(d.Towns.Records), tavern, inn)
+				s += fmt.Sprintf(" inn rows=%d", inn)
 			}
-			if tavern > 0 {
-				return fmt.Sprintf("town records=%d tavern rows=%d", len(d.Towns.Records), tavern)
+			if hire > 0 {
+				s += fmt.Sprintf(" hire rows=%d", hire)
 			}
-			return fmt.Sprintf("town records=%d", len(d.Towns.Records))
+			return s
 		},
 	},
 	// The speaker records apply after the characters: layer 0 of the

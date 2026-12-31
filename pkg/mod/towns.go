@@ -262,7 +262,8 @@ type TownDescriptionFile struct {
 	Drafts map[string][]byte
 }
 
-// OfferRecord is one [[tavern]], [[shop]], [[school]] or [[inn]] table: the
+// OfferRecord is one [[tavern]], [[shop]], [[school]], [[inn]] or [[hire]]
+// table: the
 // offer table it is written in, the row key it names and the row fields it
 // sets. Row holds the key and the values of the fields named in Fields.
 type OfferRecord struct {
@@ -764,6 +765,27 @@ var offerThings = offerKey{name: "things",
 	},
 	has: func(r town.OfferRow) bool { return len(r.Things) > 0 }}
 
+// offerHireFrom is the first stage a hire's price holds at, a key part the
+// row may leave out for a price from the start.
+var offerHireFrom = func() offerKey {
+	k := offerInt("from", true, 1, func(r *town.OfferRow) *int { return &r.From })
+	k.optional, k.has = true, func(r town.OfferRow) bool { return r.From != 0 }
+	return k
+}()
+
+// offerHirePrice is the gold a hire takes.
+var offerHirePrice = func() offerKey {
+	k := offerInt("price", false, 0, func(r *town.OfferRow) *int { return &r.Price })
+	k.read = func(file string, p tomlPair, r *town.OfferRow) (err error) {
+		if p.val.kind == tomlInt && p.val.num > MaxHirePrice {
+			return badAt(file, p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 0, MaxHirePrice)
+		}
+		r.Price, err = townInt(file, p, 0)
+		return err
+	}
+	return k
+}()
+
 // The condition keys every offer table reads, in their dump order.
 var (
 	offerWon      = offerCondition(town.FormWon)
@@ -786,7 +808,8 @@ func offerTable(keys ...offerKey) []offerKey {
 // them. A tavern table's chapter is the row's one stage and its mission the
 // topic, which also gives the kind; a shop and a school table are a tavern
 // catalog's rows with no NPC record; an inn table names every other field,
-// and its mission stands for topic and kind.
+// and its mission stands for topic and kind; a hire table prices a hire and
+// takes no condition (DIV-8047).
 var offerTables = map[town.OfferTable][]offerKey{
 	town.TavernTable: append(offerTable(
 		offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
@@ -815,6 +838,11 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
+	town.HireTable: {
+		offerInt("hire", true, 1, func(r *town.OfferRow) *int { return &r.Hire }),
+		offerHireFrom,
+		offerHirePrice,
+	},
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of
@@ -896,10 +924,10 @@ func (d TownData) OfferRows(table town.OfferTable) int {
 func ModDescriptionName(id, path string) string { return id + ":" + path }
 
 // ParseTowns reads data/towns.toml of the mod id: its [[town]] tables and
-// its offer rows, [[tavern]] and [[inn]] tables. A refusal names the file
+// its offer rows, [[tavern]], [[inn]] and [[hire]] tables. A refusal names the file
 // and the line. A description that names a file is not read here.
 func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, error) {
-	tables, err := rowTables(file, data, "[[town]]", "[[tavern]]", "[[shop]]", "[[school]]", "[[inn]]")
+	tables, err := rowTables(file, data, "[[town]]", "[[tavern]]", "[[shop]]", "[[school]]", "[[inn]]", "[[hire]]")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1103,6 +1131,10 @@ func townString(file string, p tomlPair) (string, error) {
 	}
 	return p.val.str, nil
 }
+
+// MaxHirePrice is the highest price of a hire: a seat of the inn has room for
+// six digits.
+const MaxHirePrice = 999_999
 
 // townInt reads an integer value from min to 1<<20.
 func townInt(file string, p tomlPair, min int64) (int, error) {
@@ -1320,6 +1352,10 @@ func OfferRecordOf(table town.OfferTable, row town.OfferRow, off bool) OfferReco
 	if off {
 		r.Row = town.ChapterOffer(row.Town, row.Chapter(), row.NPC, row.Topic)
 		r.Row.Place, r.Row.Order = row.Place, table.Key(row).Order
+		if table == town.HireTable {
+			r.Row = town.OfferRow{}
+			r.Row.Hire, r.Row.From = row.Hire, row.From
+		}
 		r.Fields = []PatchField{{Name: OffField}}
 		return r
 	}

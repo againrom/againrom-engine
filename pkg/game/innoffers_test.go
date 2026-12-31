@@ -326,6 +326,9 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 		{"rom2-en", "[[inn]]\ntopic = 40\nnpc = 22\ntown = 9\n", "town 9 is not a town of the catalog"},
 		{"rom2-en", "[[tavern]]\ntown = 2\nchapter = 30\nnpc = 22\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[tavern]] ones"},
 		{"rom2-en", "[[shop]]\ntown = 2\nchapter = 30\nmission = 31\n", "catalog rom2 takes [[inn]] offer rows, not [[shop]] ones"},
+		{"rom2-en", "[[hire]]\nhire = 21\nprice = 5\n", "data/towns.toml:1: [[hire]] hire 21: the game has no hire 21; its hires are 1 to 20"},
+		{"rom2-en", "[[hire]]\nhire = 1\nfrom = 35\nprice = 5\n", "data/towns.toml:1: [[hire]] hire 1 from 35: no inn is visited at stage 35"},
+		{"rom2-en", "[[hire]]\nhire = 1\noff = true\n", "hire 1 is switched off, but no layer holds it"},
 	} {
 		d := t.TempDir()
 		writeInnMod(t, d, "bad", bad.towns)
@@ -334,7 +337,36 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 			t.Errorf("%q: %v, want %q", bad.towns, err, bad.want)
 		}
 	}
+	// The later mod's price wins and is listed; a price under a number nobody
+	// has, and one that a later row covers at every stage, are warned of.
+	prices := t.TempDir()
+	writeInnMod(t, prices, "a", "[[hire]]\nhire = 1\nprice = 5\n[[hire]]\nhire = 2\nprice = 7\n[[hire]]\nhire = 7\nprice = 1\n[[hire]]\nhire = 7\nfrom = 110\nprice = 2\n[[hire]]\nhire = 9\nprice = 3\n")
+	writeInnMod(t, prices, "b", "[[hire]]\nhire = 1\nprice = 6\n[[hire]]\nhire = 1\nfrom = 40\nprice = 0\n[[hire]]\nhire = 2\noff = true\n")
+	priced := runTownModsFor(t, "rom2-en", prices, "a", "b").Towns
+	if _, _, err := layerTownBook(townBooks["rom2"], priced, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "load-after") {
+		t.Fatalf("two mods without an order: %v", err)
+	}
+	priced.Order = mod.Precedence{"b": {"a"}}
+	var warned []string
+	book, overrides, err = layerTownBook(townBooks["rom2"], priced, Campaign{}, nil, nil, modTownInstall{Warn: func(err error) {
+		var w *mod.WordRefusal
+		if errors.As(err, &w) {
+			warned = append(warned, w.ID)
+		}
+	}})
+	if err != nil || len(overrides) != 1 || !reflect.DeepEqual(warned, []string{"editor.mod.warn.hireunseen", "editor.mod.warn.hirenever"}) {
+		t.Fatalf("the prices: %v, overrides %v, warnings %v", err, overrides, warned)
+	}
+	for _, p := range [][3]int{{1, 30, 6}, {1, 40, 0}, {2, 30, 0}, {7, 110, 2}, {3, 60, 0}} {
+		if got := book.hires.at(p[0], p[1]); got != p[2] {
+			t.Errorf("hire %d at stage %d costs %d, want %d", p[0], p[1], got, p[2])
+		}
+	}
 	d := t.TempDir()
+	writeInnMod(t, d, "price", hirePriceRows)
+	if _, _, err := layerTownBook(townBooks["rom1"], runTownModsFor(t, "rom1-en", d, "price").Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "data/towns.toml:1: this game takes no [[hire]] table") {
+		t.Fatalf("the first game took a price: %v", err)
+	}
 	writeInnMod(t, d, "first", innRowsFixture)
 	res = runTownModsFor(t, "rom1-en", d, "first")
 	if _, _, err := layerTownBook(townBooks["rom1"], res.Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "catalog rom1 takes [[tavern]] offer rows, not [[inn]] ones") {

@@ -292,7 +292,7 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 // another town holds the type or the pool is empty. fire dismisses it.
 func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
 	row, ok := tavernHires.row(typ)
-	d := hireDeal{fire: fire, cost: tavernHires.cost, price: price, row: row}
+	d := hireDeal{fire: fire, price: price, row: row}
 	if t == nil || !ok || typ >= len(t.mercPool) {
 		return d
 	}

@@ -382,6 +382,11 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreRegistryDead,
 				townWinRefused:  restoreRegistryDead,
 				townWin:         carryRegistryDead}},
+		{home: "what the party paid for the hires its bank holds selected, on the town alone; a waiting party's comes with its bank (DIV-8048)",
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: carryHireSums,
+				townRestore: restoreHireSums,
+				townMarked:  restoreHireSums}},
 		{home: "what the save keeps of mods that are off, on the town alone",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatKeptPart, lineSeat: seatKeptPart},
 			town: map[carrierTownPoint]func(carrierTown) error{

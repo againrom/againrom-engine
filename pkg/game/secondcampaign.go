@@ -62,6 +62,8 @@ type secondCampaign struct {
 	// offers are the inn rows of the mods' layered book (bindRows), nil for
 	// the shipped book's; they are not saved.
 	offers []town.OfferRow
+	// prices are the mods' prices of the hires, bound and dropped with offers.
+	prices hirePrices
 	// The screen binds the global and companion readers with the rows.
 	globals  globalReader
 	campaign *CampaignSession

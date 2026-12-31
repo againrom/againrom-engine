@@ -9,15 +9,21 @@ import (
 
 // hireRow is one hire of a game's hire rows: the identity a hired member
 // carries, as its tavern type when tavern holds and as its campaign hire
-// number otherwise, the row arm its actor resolves through, and the bank
-// slots of its selection, availability, town and stage. A tavern row reads
-// the town's chapter stock and holds the slots 0.
+// number otherwise, the row arm its actor resolves through, the bank slots
+// of its selection, availability, town and stage, and where the campaign
+// itself offers him. A tavern row reads the town's chapter stock and holds
+// the slots and the offer 0.
 type hireRow struct {
 	identity                             int
 	tavern                               bool
 	arm                                  mapload.CampaignActorProfile
 	selection, availability, town, stage int
+	campaign                             hireOffered
 }
+
+// hireOffered is the town and the first stage the campaign offers a hire at;
+// zero for a number it never offers.
+type hireOffered struct{ town, since int }
 
 func (r hireRow) key() string {
 	if r.tavern {
@@ -44,25 +50,16 @@ const (
 	hireAtEntry
 )
 
-// hireCost is what a hire is paid with.
-type hireCost int
-
-const (
-	// hireGold charges a price from the purse and refunds it at dismissal.
-	hireGold hireCost = iota
-	// hireBankBit is the row's selection word, which the word's TalkTo toggles.
-	hireBankBit
-)
-
 // hireState is the campaign state hire rows are read over: the town whose
-// pools, flags and chapter the first game's rows read, the hire bank the
-// second game's rows read and the town the party stands in, and the actor
-// table.
+// purse pays and whose pools, flags and chapter the first game's rows read,
+// the hire bank the second game's rows read and the town the party stands
+// in, the prices the mods state, and the actor table.
 type hireState struct {
-	town  *Town
-	bank  *[innBankSlots]int32
-	here  int
-	table *mapload.Table
+	town   *Town
+	bank   *[innBankSlots]int32
+	here   int
+	prices hirePrices
+	table  *mapload.Table
 }
 
 func (c *secondCampaign) hireState() hireState {
@@ -70,15 +67,15 @@ func (c *secondCampaign) hireState() hireState {
 }
 
 // hireProfile is one game's hire as data: its rows, the moment the producer
-// builds a member, the cost source, whether a member wears its joined
-// spells, and the order the offers take. What offers a row, what selects
-// it, which rows march at mission entry and the stage a row's arm reads are
-// the row's own values over the hire state; a gold hire offers the row's
-// whole pool as one squad at the squad price.
+// builds a member, whether the mods' [[hire]] tables price its rows, whether
+// a member wears its joined spells, and the order the offers take. What
+// offers a row, what selects it, which rows march at mission entry and the
+// stage a row's arm reads are the row's own values over the hire state; a
+// tavern row offers its whole pool as one squad at the squad price.
 type hireProfile struct {
 	rows       []hireRow
 	moment     hireMoment
-	cost       hireCost
+	modPrices  bool
 	wornSpells bool
 	order      hireOrder
 }
@@ -189,7 +186,7 @@ var tavernHires = hireProfile{
 		}
 		return rows
 	}(),
-	moment: hireAtOffer, cost: hireGold, wornSpells: true, order: hireStockOrder,
+	moment: hireAtOffer, modPrices: false, wornSpells: true, order: hireStockOrder,
 }
 
 // The hire bank: hire h (1..20) has selection slot 511+h, availability slot
@@ -202,6 +199,14 @@ const (
 	secondHireTown         = 552
 	secondHireStage        = 768
 )
+
+// campaignHires are the offers of hires 1 to 7: the wins of missions 20, 50,
+// 60, 70 and 100, the talk of NPC 22 at stage 30 and that of NPC 5 past
+// stage 60 (R2-ENGINE-380). The campaign offers no later number.
+var campaignHires = []hireOffered{
+	{town: 2, since: 30}, {town: 2, since: 30}, {town: 3, since: 60}, {town: 3, since: 70},
+	{town: 3, since: 70}, {town: 2, since: 60}, {town: 2, since: 110},
+}
 
 var bankActor = mapload.CampaignActorProfile{ServerBase: 10000, ServerStride: 10, StageDivisor: 10, StageBias: -2}
 
@@ -217,10 +222,13 @@ var bankHires = hireProfile{
 		for i := range rows {
 			rows[i] = hireRow{identity: i + 1, selection: secondHireSelection + i, availability: secondHireAvailability + i, town: secondHireTown + i, stage: secondHireStage,
 				arm: arm}
+			if i < len(campaignHires) {
+				rows[i].campaign = campaignHires[i]
+			}
 		}
 		return rows
 	}(),
-	moment: hireAtEntry, cost: hireBankBit, wornSpells: false, order: hireRowOrder,
+	moment: hireAtEntry, modPrices: true, wornSpells: false, order: hireRowOrder,
 }
 
 // hireMembers is the one hire producer: count members of profile p's row
@@ -250,8 +258,10 @@ func hireMembers(p *hireProfile, s hireState, id, count int) ([]mapload.PartyMem
 
 // hireOffers is the hire options of the one offer list: each row p offers
 // over s, in p's walk, as an option of the kind the row offers with its
-// identity as NPC key and its selection as the high bit; a gold hire's option
-// carries its size, capacity, price and whether the purse affords it.
+// identity as NPC key and its selection as the high bit. An option with a
+// price carries it and whether the purse affords it: a squad always, with its
+// size and capacity, another hire when a mod prices him at the row's stage and
+// he can be hired. A price of 0 is a hire without one.
 func hireOffers(p *hireProfile, s hireState) []innOffer {
 	var out []innOffer
 	for _, r := range p.walk(s) {
@@ -260,13 +270,17 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 			continue
 		}
 		o := innOffer{kind: kind, npc: r.identity, high: r.selected(s)}
-		if p.cost == hireGold {
+		if r.tavern {
 			var ok bool
 			o.count, o.capacity, o.price, ok = r.squad(s)
 			if !ok {
 				continue
 			}
-			o.affordable = o.high || o.price <= s.town.Gold()
+		} else if kind == 1 {
+			o.price = s.prices.at(r.identity, r.stageOf(s))
+		}
+		if r.tavern || o.price > 0 {
+			o.affordable = o.payable(s.town.Gold())
 		}
 		out = append(out, o)
 	}
@@ -351,17 +365,18 @@ func departHires(bank *[innBankSlots]int32, fallen []int) {
 	}
 }
 
-// hireDeal is one hire or dismissal of either game. Its cost source is a
-// gold price from purse, or the bank bit word's TalkTo on talk toggles; held
-// is the pool's hired flag; party is the list a hire adds members to and a
-// dismissal returns row's members from; seat is the page's copy of the
-// word's high bit by low ID npc. A hire answers caption, or refusal and no
-// change when refusal is set.
+// hireDeal is one hire or dismissal of either game. purse pays price for a
+// hire and gets it back at a dismissal; sums, when set, keeps what a hire was
+// paid by the row's identity until then; the bank bit is word's TalkTo on
+// talk, beside a price or alone; held is the pool's hired flag; party is the
+// list a hire adds members to and a dismissal returns row's members from;
+// seat is the page's copy of the word's high bit by low ID npc. A hire
+// answers caption, or refusal and no change when refusal is set.
 type hireDeal struct {
 	fire    bool
-	cost    hireCost
 	purse   *Town
 	price   int
+	sums    *hireSums
 	talk    *secondCampaign
 	word    innOffer
 	held    *bool
@@ -377,8 +392,8 @@ type hireDeal struct {
 // run is the one hire and dismissal transaction. It answers the caption,
 // whether the deal ran, and the IDs of the members a dismissal returned. A
 // deal holding a flag runs only when the flag stands opposite the deal and,
-// for a dismissal, the party holds the row's members; a gold hire only when
-// the purse holds the price.
+// for a dismissal, the party holds the row's members; a hire with a price,
+// and any deal without a talk, only when the purse holds the price.
 func (d hireDeal) run() (string, bool, []string) {
 	if d.seat != nil && *d.seat == nil {
 		*d.seat = map[int]bool{}
@@ -386,7 +401,7 @@ func (d hireDeal) run() (string, bool, []string) {
 	if !d.fire && d.refusal != "" {
 		return d.refusal, false, nil
 	}
-	if d.cost == hireGold && (d.purse == nil || !d.fire && (d.price < 0 || d.purse.Gold() < d.price)) {
+	if (d.price != 0 || d.talk == nil) && (d.purse == nil || !d.fire && (d.price < 0 || d.purse.Gold() < d.price)) {
 		return "", false, nil
 	}
 	if d.held != nil && *d.held != d.fire {
@@ -414,12 +429,20 @@ func (d hireDeal) run() (string, bool, []string) {
 		d.word.high = !d.fire
 		(*d.seat)[d.npc] = !d.fire
 	}
+	paid := d.price
+	if d.fire {
+		paid = 0
+	}
+	if d.sums != nil {
+		*d.sums = d.sums.with(d.row.identity, paid)
+	}
 	switch {
-	case d.cost == hireGold && d.fire:
+	case d.price != 0 && d.fire:
 		d.purse.credit(int64(d.price))
-	case d.cost == hireGold:
+	case d.price != 0:
 		d.purse.credit(-int64(d.price))
-	case d.talk != nil:
+	}
+	if d.talk != nil {
 		d.talk.talkTo(d.word)
 	}
 	if d.party != nil && !d.fire {

@@ -75,6 +75,20 @@ func TestTownsWriterRoundTripsATownATavernRowAndAnInnRow(t *testing.T) {
 	if rows[0].Row.Topic != 35 || rows[1].Table != town.InnTable || rows[1].Row.NPC != 521 {
 		t.Fatalf("the rows read back as %+v", rows)
 	}
+	// A price of a hire is kept beside a changed row and written as it reads.
+	priced := townWriteSource + "\n[[hire]]\nhire    = 1 # the crossbowman\nfrom    = 40\nprice   = 0\n"
+	_, held, err := ParseTowns("m", TownsFile, []byte(priced))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := append([]OfferRecord(nil), held...)
+	next[0].Row.Topic = 35
+	next = append(next, OfferRecordOf(town.HireTable, town.OfferRow{Hire: 2, Price: 250}, false))
+	out, err := WriteOfferRows([]byte(priced), held, next)
+	if err != nil || !strings.Contains(string(out), "hire    = 1 # the crossbowman\nfrom    = 40\nprice   = 0\n") ||
+		!strings.Contains(string(out), "[[hire]]\nhire    = 2\nprice   = 250") {
+		t.Fatalf("the prices are written as %v:\n%s", err, out)
+	}
 	gone := write(TownData{Records: records[:0], Offers: offers[:1]})
 	if strings.Contains(gone, "[[town]]") || strings.Contains(gone, "[[inn]]") || !strings.Contains(gone, "[[tavern]]") {
 		t.Fatalf("a record after lacks stayed:\n%s", gone)

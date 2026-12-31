@@ -185,7 +185,7 @@ the other mod mandatory.
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/story/1901_2000/1941/story.md` |
 | dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/story/1901_2000/1996/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; the last mod in load order gives a mission's `map-point`, with or without `load-after`; `off` switches a mission off; one guest mission plays after one win | Missions, Moving a mission on the world map, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `docs/story/2101_2200/2164/story.md`, `DIV-4001`, `DIV-8043` |
-| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row or an inn row | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
+| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a price by `hire` and `from` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row, an inn row or a price of an earlier mod | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/story/1601_1700/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/story/1901_2000/1985/story.md` |
 | objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
@@ -7138,7 +7138,8 @@ and 110), the town 3 talks of NPC records 5 and 675 after stage 60, and the
 town 2 mission talks of NPC records 2022 and 22 (R2-ENGINE-161,
 R2-ENGINE-215 to R2-ENGINE-228). The inn shows, in row order, every row the
 party's town, the stage (bank slot 768) and the bank admit, then the hire
-actors of the hire bank, which no row states. The four-way mission talks of
+actors of the hire bank. No row offers a hire; a `[[hire]]` table gives one a
+price (see Prices of hires). The four-way mission talks of
 NPC record 2022 (topics 74 to 77, 84 to 87 and 93 to 96) and topics 81 and
 82 of layer 0 also name the starting hero they show for, hero conditions of
 their `when` list, read in the bank slots the catalog's `hero-slots` names
@@ -7272,9 +7273,73 @@ npc   = 2110
 off   = true
 ```
 
+### Prices of hires
+
+In the second game a hired person costs nothing. A `[[hire]]` table of
+`data/towns.toml` gives him a price in gold:
+
+```toml
+[[hire]]
+hire  = 1
+price = 100
+
+[[hire]]
+hire  = 1
+from  = 40
+price = 1000
+```
+
+| key | value |
+|---|---|
+| `hire` | the hire's number, 1 to 20 |
+| `from` | the first stage the price holds at, 10 or 30 to 110 in tens; without it the price holds from the start |
+| `price` | gold, 0 to 999999; 0 makes him free, as in the game |
+| `off` | `true` alone removes the price an earlier mod gives under the same `hire` and `from` |
+
+`hire` and `from` name the row. Of the rows of one hire the one with the
+highest `from` that is not above the stage holds. When two mods set one price,
+`load-after` must order them, and the check names the override.
+
+The money goes this way:
+
+- The price stands at the lower left of his seat in the inn. Hire takes it from
+  the party's purse. With too little gold the Hire button is off, a double
+  click on the seat plays the refusal, and nobody comes.
+- Fire before the march gives back what was paid, also after the price changed
+  or the mod was switched off, and he can be hired again. Someone hired without
+  a price gives nothing back.
+- The march spends the sum when the mission is won. A mission restarted or left
+  without a win keeps the hire and the sum. If he fell and is lost, so is the sum.
+- A hire who rests after a mission refuses as before and shows no price.
+
+The campaign offers these hires. The game names all of them Mercenary, in Russian
+Наемник (hire 7: Катапульта), so the table gives the name of the kind.
+
+| hire | English | Russian | where | from stage |
+|---|---|---|---|---|
+| 1 | Crossbowman | Арбалетчик | town 2 | 30, after mission 20 |
+| 2 | Swordsman | Воин с мечом | town 2 | 30, after the talk with NPC 22 about mission 30 |
+| 3 | Druid | Друид | town 3 | 60, after mission 50 |
+| 4 | Troll | Тролль | town 3 | 70, after mission 70 |
+| 5 | Orc | Наемный Орк | town 3 | 70, after his own talk |
+| 6 | Mage | Маг | town 2 | 60, after mission 60 |
+| 7 | Catapult | Катапульта | town 2 | 110, after mission 100 |
+| 8 to 20 | none | none | not offered | unknown |
+
+Numbers 8 to 20 have a place in the campaign's memory, but the installed game holds
+no person and no talk for them. Whether anything offers them is unknown.
+
+`againrom -check` refuses, with the file and the line, a number the game has no
+hire for, a price outside the range and a stage no inn is visited at. It warns of
+a hire the campaign never offers and of a price that no stage can show. The first
+game refuses the table: its mercenaries keep the game's own prices.
+
+Copy [Hire price](examples/hire-price/) to `mods/hire-price/` for the prices above.
+The editor keeps `[[hire]]` tables and has no page for them.
+
 ### Offer rows that wait on a global
 
-Every offer table, `[[tavern]]`, `[[shop]]`, `[[school]]` and `[[inn]]`,
+Each of the tables `[[tavern]]`, `[[shop]]`, `[[school]]` and `[[inn]]`
 reads the same condition keys into the row's one list of conditions, which
 must all hold: `won`, `global`, `class` (`"fighter"` or `"mage"`, as
 `{ hero = "warrior" }` or `{ hero = "mage" }`), `sex` (`"male"` or

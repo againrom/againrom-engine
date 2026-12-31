@@ -109,6 +109,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] A mod can now set the price of a hire in the inn, by stage, with `[[hire]]` in `data/towns.toml`. His seat shows the price, Hire takes the gold, and Fire before the march gives back what was paid.
 - [BASE] The mod check now names, with file and line, a script call with too many or too few arguments, for script commands and for the mod's own functions. Before, it showed up only when the handler ran in play.
 - [BASE] A mod can now draw a small button with the picture of an item or its own 32x32 picture (`ui.icon`), with several states, bound to a setting if you like. Any button of a mod can also be switched off with a reason in its hint.
 - [BASE] A mod can now put one such button in the top right corner of the character pane in a mission, with a shortcut. When several mods want the corner, a right click shows the next one.

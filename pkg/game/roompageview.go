@@ -58,6 +58,9 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 			captions := appearance.Captions
 			if len(captions) == 0 {
 				captions = []town.SeatCaption{{Value: "hired"}}
+				if row.price != "" {
+					captions = append(captions, town.SeatCaption{Value: "price", Place: int(ui.RoomCaptionBottomLeft)})
+				}
 			}
 			for _, caption := range captions {
 				value := map[string]string{"price": row.price, "detail": row.detail}[caption.Value]

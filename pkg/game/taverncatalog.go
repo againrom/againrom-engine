@@ -481,6 +481,11 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		return nil, err
 	}
 	d.Offers = offers
+	offers, priced, err := layerHires(book, d, in)
+	if err != nil {
+		return nil, err
+	}
+	d.Offers = offers
 	for _, r := range d.Offers {
 		if r.Table.Catalog() != table {
 			return nil, r.Errorf("catalog %s takes [[%s]] offer rows, not [[%s]] ones", book.catalog.Catalog, table, r.Table)
@@ -568,7 +573,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 			possible := slices.ContainsFunc(visits, func(v innState) bool {
 				return (r.Town == 0 || v.town == r.Town) && r.StandsAt(v.stage, mainMissionStride)
 			})
-			if !possible && (known || r.Town == 0) && (in.CustomInnStages == nil || !in.CustomInnStages()) {
+			if !possible && (known || r.Town == 0) && !in.customStages() {
 				err := l.Named[k].Errorf("inn mission %d, NPC %d: no visit to the inn at stages %v", r.Topic, r.NPC, r.Stages)
 				in.Warn(mod.Refuse("editor.mod.warn.innstages", err, r.Topic, r.NPC, r.Stages))
 			}
@@ -582,7 +587,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 			in.Warn(mod.Refuse("editor.mod.warn.handout", err, r.Place, r.Topic, path))
 		}
 	}
-	return l.Overrides, nil
+	return append(l.Overrides, priced...), nil
 }
 
 // checkJoinTalk refuses mod modID's records when they drop the talk that

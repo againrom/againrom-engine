@@ -329,6 +329,8 @@ func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 	town.second.bindRows(f.Campaign.Value().Towns)
 	// The output reads the bank before the case stores (R2-ENGINE-148).
 	output := town.second.complete(in.w, in.party, in.ids, exits...)
+	// The departure cleared every selection: the march spent the sums.
+	town.hirePaid = town.heldSums()
 	f.CampaignSession.leftLocation(f.townInstall(), true)
 	if live := f.live; live != nil && live.view != nil {
 		movie := ""

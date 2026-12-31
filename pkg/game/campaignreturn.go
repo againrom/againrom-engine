@@ -382,6 +382,7 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 			s.Town.settleCityGroups(s.Carried)
 		} else if c := s.partyItems(in.table).departure(); c != nil {
 			loseHires(&c.bank, fallen)
+			s.Town.hirePaid = s.Town.heldSums()
 		}
 		// A mission SAV's session holds no merchant stock; the town's one stock
 		// builder stocks it. A game with a departure record keeps none here.

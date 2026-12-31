@@ -2942,6 +2942,8 @@
 "editor.mod.warn.road" = "Mission \"%v\": %s does nothing in this game, where a mission opens with no road, scroll or text screen before it. Write the text for its map card in briefing instead."
 "editor.mod.warn.innfigure" = "Inn talk with NPC %d: the seat shows this NPC. The figure of speaker %d (%s) is not used in this game. For another figure choose another NPC."
 "editor.mod.warn.handout" = "The [[%s]] line for mission %d is never handed out because its talk file %s is missing."
+"editor.mod.warn.hirenever" = "Price of hire %d: the campaign offers nobody under this number, and the game has no person for it. The price shows only when a script offers him."
+"editor.mod.warn.hireunseen" = "Hire %d never costs %d. The campaign offers him from stage %d on, and there a later price holds."
 "editor.mod.warn.innstages" = "Mission %d from NPC %d cannot be offered. The party cannot visit this inn at any of the listed stages %v."
 "editor.mod.warn.townartsize" = "Mod %s, town description %s. Picture %s is %dx%d pixels. It must be %dx%d."
 "editor.mod.warn.townartmax" = "Mod %s, town description %s. Picture %s is %dx%d pixels. The maximum size is %dx%d."

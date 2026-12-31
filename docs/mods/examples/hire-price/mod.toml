@@ -1,0 +1,6 @@
+id = "hire-price"
+title = "Hire price"
+version = "1.0"
+author = "Againrom"
+description = "The crossbowman of the second town takes 100 gold, and 1000 once the campaign goes on."
+applies-to = ["rom2"]

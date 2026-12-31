@@ -45,6 +45,9 @@ type modMark struct {
 	Documents map[string][]modMarkRegister `json:"documents,omitempty"`
 	// Reports are the campaign's reports of won mod missions by mod.
 	Reports modReportStore `json:"reports,omitempty"`
+	// Hires are the sums paid for the hires the bank holds selected,
+	// ascending by hire.
+	Hires hireSums `json:"hires,omitempty"`
 	// Dead are the registry keys dead in the registry, sorted; absent from
 	// an older save, which reads as none.
 	Dead []string `json:"dead,omitempty"`
@@ -407,7 +410,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkPosition, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, campaign ...*Snapshot) error {
 	holds := len(globals)+len(documents)+len(reports) != 0
 	for _, s := range campaign {
-		holds = holds || len(s.liveEntry)+len(s.dead) != 0 || !s.kept.empty()
+		holds = holds || len(s.liveEntry)+len(s.dead)+len(s.hirePaid) != 0 || !s.kept.empty()
 	}
 	if set.Empty() && !holds {
 		return nil
@@ -427,6 +430,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 	if len(campaign) != 0 {
 		mark.Mission = campaign[0].modNames.used(doc)
 		mark.Dead = slices.Clone(campaign[0].dead)
+		mark.Hires = campaign[0].hirePaid
 		if k := campaign[0].kept; !k.empty() {
 			mark.Kept = k
 		}
@@ -668,6 +672,9 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 	}, func(v modReport) ui.ModMismatchRow {
 		return ui.ModMismatchRow{Kind: ui.ModMismatchReport, What: fmt.Sprint(v.Mission)}
 	})
+	if load.hirePaid, err = markedHireSums(mark.Hires); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if load.dead, err = markedDead(mark.Dead); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
@@ -837,6 +844,8 @@ type modMarkLoad struct {
 	documents modRegisterStore
 	// reports are the campaign's mission reports the mark holds.
 	reports modReportStore
+	// hirePaid are the sums paid for hires the mark holds.
+	hirePaid hireSums
 	// dead are the registry keys dead in the registry the mark holds.
 	dead []string
 	// locations are the party members' world-map places the mark holds.
