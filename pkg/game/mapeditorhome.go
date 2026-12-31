@@ -178,10 +178,9 @@ func (s *mapInspectionEdits) textParts(d, was *editorModDocument, name string) (
 				return nil, err
 			}
 		}
-		if src == nil {
-			return mod.Strings{}, nil
-		}
-		return mod.ParseStrings(name, src)
+		one := &editorModDocument{Files: map[string][]byte{name: src}}
+		rows, err := s.heldRows(one, nil, name)
+		return rows.Strings[path.Base(path.Dir(namefold.ModTree(name)))], err
 	}
 	before, errBefore := read(was)
 	now, errNow := read(d)
