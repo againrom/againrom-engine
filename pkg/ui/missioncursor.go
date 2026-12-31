@@ -41,7 +41,7 @@ func missionEdgeBands(x, y, w, h, margin int) (left, right, top, bottom bool) {
 // world's edge the arrow still shows, as AI-CURSOR-190's routine tests the
 // screen edge and nothing about the camera's limits.
 func (v *Viewer) edgeScrollBands(primaryDown bool) (left, right, top, bottom bool) {
-	if primaryDown || !v.hasWinCursor {
+	if primaryDown || !v.hasWinCursor || v.onModCorner(v.winCursorX, v.winCursorY) {
 		return false, false, false, false
 	}
 	win := v.place.WindowSize()

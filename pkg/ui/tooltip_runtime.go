@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"strings"
 	"time"
 
 	"againrom/pkg/render/text"
@@ -130,6 +131,10 @@ func (a *App) tooltipPresent(bounds image.Rectangle) (*image.RGBA, image.Point, 
 	}
 	if !ok {
 		return nil, image.Point{}, false
+	}
+	// The box stands above the small button of the pane, not over it.
+	if v := a.flow.viewer; v != nil && strings.HasPrefix(target.id, cornerTipID) {
+		point.Y = min(point.Y, modCornerRect(v, 0).Min.Y)
 	}
 	return a.tooltip.styled(target, point, bounds, a.hoverStyle())
 }

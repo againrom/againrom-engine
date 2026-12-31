@@ -662,7 +662,7 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		if len(r.Faces) > 0 {
 			b := a.smallButton(r, rect.Min, f.pageOption, waits, press)
 			c.kind, c.rect, c.push, c.label, c.hint = settingsPush, b.push.Rect, &b.push, b.label, b.hint
-			c.commit, c.disabled = b.act, b.act == nil
+			c.commit, c.disabled, c.small = b.act, b.act == nil, true
 			break
 		}
 		if waits {

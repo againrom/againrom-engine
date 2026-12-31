@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"againrom/pkg/modui"
 )
@@ -108,6 +109,24 @@ func TestTheCornerOfThePaneTakesASmallButton(t *testing.T) {
 		t.Error("a waiting change does not hold the button down", tip())
 	}
 	waits = false
+
+	// Two quick presses are two, and nothing scrolls under the pointer.
+	atTapPoint(a, mid.X, mid.Y)
+	atTapPoint(a, mid.X, mid.Y)
+	if far != 1 {
+		t.Error("a quick second press is swallowed", far)
+	}
+	right := atFrame(rect.Max.X-1, mid.Y)
+	a.tooltip.baseFont = gameMenuTestFont()
+	a.step(right, atAt)
+	if l, r, u, d := v.edgeScrollBands(false); l || r || u || d || rect.Max.X <= v.frameW-v.edgeMargin() {
+		t.Error("the map scrolls under the button", l, r, u, d, rect)
+	}
+	a.step(right, atAt.Add(time.Second))
+	pic, at, ok := a.tooltipPresent(image.Rect(0, 0, v.frameW, v.frameH))
+	if !ok || pic.Bounds().Sub(pic.Bounds().Min).Add(at).Overlaps(rect) {
+		t.Error("the hint is absent or covers the button", ok, at, rect)
+	}
 
 	off, kills = "No bow", 2
 	a.updateModLines(v)

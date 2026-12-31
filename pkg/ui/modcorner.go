@@ -8,6 +8,20 @@ import (
 	"againrom/pkg/modui"
 )
 
+// cornerTipID starts the id of the hint of a mod's small button on the pane.
+const cornerTipID = "corner/"
+
+// onModCorner reports a window position on the small button of a mod. The
+// outer part of that button lies in the edge-scroll strip.
+func (v *Viewer) onModCorner(x, y int) bool {
+	o := v.modOverlay
+	if o == nil || o.viewer != v {
+		return false
+	}
+	line, _ := o.cornerLine()
+	return line != nil && image.Pt(v.windowToFrame(x, y)).In(modCornerRect(v, 0))
+}
+
 // modCornerRect is where a mod's small button stands on the character pane:
 // the place of the eye, on a frame that neither draws the eye nor takes its
 // press. It is empty on every other frame.
@@ -178,5 +192,5 @@ func (a *App) cornerTip() tooltipTarget {
 	if next != nil {
 		hint = captionHint(hint, a.flow.menuText(fmt.Sprintf(a.flow.word("mods.corner.next"), next.entry.Caption)))
 	}
-	return tooltipTarget{tooltipText, "corner/" + line.entry.Mod + "/" + line.entry.Name, tooltipLines(hint), a.tooltip.baseFont}
+	return tooltipTarget{tooltipText, cornerTipID + line.entry.Mod + "/" + line.entry.Name, tooltipLines(hint), a.tooltip.baseFont}
 }

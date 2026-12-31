@@ -129,6 +129,9 @@ const settingsBarInset = 10
 // are built with menuText or menuWord. literal is no part of this: it only
 // turns off the accelerator mark.
 type settingsControl struct {
+	// small is a mod's small button, which counts every press of a double
+	// click.
+	small                        bool
 	surface                      TownSurfaceControl
 	progress                     *modui.Row
 	tabHints                     []string
@@ -874,7 +877,7 @@ func (a *App) settingsWindow(p settingsPage) windowSpec {
 func (a *App) formWindow(m settingsForm) windowSpec {
 	s := windowSpec{Sound: a.controlClick}
 	for i, c := range m.controls {
-		row := controlSpec{ID: i, Disabled: c.kind < settingsCheck || c.disabled, Field: c.kind == settingsList && !c.openOnRelease || c.kind == settingsField}
+		row := controlSpec{ID: i, Double: c.small, Disabled: c.kind < settingsCheck || c.disabled, Field: c.kind == settingsList && !c.openOnRelease || c.kind == settingsField}
 		if !row.Disabled {
 			row.Rect = c.area(c.hit())
 		}

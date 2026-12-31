@@ -193,7 +193,7 @@ func (a *App) modButtons(v *Viewer) windowSpec {
 		}
 		rect := place.rect(v, view.Max.Y)
 		if !rect.Empty() && clearIn(view, rect, taken) {
-			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
+			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect, Double: place.small})
 		}
 	}
 	return w

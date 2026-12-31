@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] The small button of a mod now counts every quick press and its hint no longer covers it. The map no longer scrolls while the pointer rests on the button in the corner of the character pane.
 - [ROM2] After a LOAD the inn on a map and an Outpost again know the role and level of a unit that has died. A load forgot them.
 - [ROM2] When you create a character outside the campaign and go back from the character sheet, the name field is now empty, as in the original. The clan line stays.
 - [BASE] A mage you order to attack your own or an allied unit now uses his marked attack spell on it, as he would against an enemy. He never picks your own units by himself.
