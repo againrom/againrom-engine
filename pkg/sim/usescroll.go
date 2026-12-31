@@ -37,6 +37,13 @@ type ScrollCast struct {
 	Reservation uint64
 }
 
+// unbound is c with its item by value, outside the object registry.
+func (c ScrollCast) unbound() ScrollCast {
+	c.Item, c.Reservation = c.Item.Clone(), 0
+	c.Item.ObjectID = 0
+	return c
+}
+
 func (w *World) ScrollCasts() []ScrollCast {
 	out := append([]ScrollCast(nil), w.scrollCasts...)
 	for i := range out {

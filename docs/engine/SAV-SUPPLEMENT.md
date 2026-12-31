@@ -175,7 +175,7 @@ value:
 | `Unclocked` | the units whose action clock has not begun |
 | `RuntimeOrphans` | the runtime ids no object carries |
 | `Motions` | the turn, step, walk, pursuit, post, group speed and command Group of a unit in the middle of them (`pkg/game/missionmotions.go`, `pkg/sim/missionmotion.go`) |
-| `Actions` | `Units`: the order, the attack, the cast, the escort and the patrol of each unit that has one, in the sequence of the World's list of orders; `Casters`: who cast the lasting effects (`pkg/game/missionactions.go`, `pkg/sim/missionaction.go`) |
+| `Actions` | `Units`: the order, the attack, the cast, the escort and the patrol of each unit that has one, in the sequence of the World's list of orders, and in its `Scrolls` the scroll he uses and the one that waits behind it, each with its whole item; `Casters`: who cast the lasting effects; `Scripts`: the casts of the map's script and of buildings that wait for the next step (`pkg/game/missionactions.go`, `pkg/sim/missionaction.go`) |
 | `Spells` | the lying areas and the flying spells the mission cast itself, by the keys of their records: the caster, the power, the phase and the birth tick; `Form`: whether the World keeps a graph and a table of loaded effects (`pkg/game/missionspells.go`) |
 | `Form` | for a mission no LOAD began, that the World has no cell planes: whether it holds a roster of structures and imported motion, and the cells of its slot table (`pkg/sim/nativeform.go`). A loaded mission has the row too when the file it came from gave no planes; `Scenery` says that its block plane marks the scenery and the border, which close a cell to a ghost, and LOAD then keeps the plane it built |
 | `Order` | the members of a party of three or more in the party's own order, by the keys of their records |
@@ -216,6 +216,12 @@ those that differ from the command of the unit's record. A unit whose order
 names a unit without a record is left out, and his Group gives him a new order.
 A summoned creature whose caster has no record stays a summoned one of nobody,
 and each such caster keeps a limit of his own.
+
+A scroll in use has left the pack and lies in no record, so its row is the only
+place of the item. After LOAD the item has no number, like every thing of a
+mission read from its records (DIV-7969), and it enters the pack again where the
+cast is called off. A file of an earlier build has no such row: the scroll is
+gone, the order that waits for it ends on LOAD, and the mission saves again.
 An effect whose caster is a body names the body; where nobody has the key, the
 effect has no caster.
 

@@ -456,3 +456,30 @@ func TestMissionRowsStateTheSummonerAndTheWithdrawnStandDown(t *testing.T) {
 		t.Errorf("the creatures count against %d, %d and %d, want the first and the last against one", a, b, c)
 	}
 }
+
+// Each part of the unfinished actions stands in the rows of a mission of the
+// second game, whose LOAD reads the records and the rows alone, or needs none.
+func TestMissionRowsNameEveryUnfinishedAction(t *testing.T) {
+	stands := map[string]string{
+		"SessionVersion": "none: the version of this form",
+		"ActorTraversal": "MissionContinuation.Traversal",
+		"Actors":         "MissionActions.Units and MissionContinuation.Motions",
+		"Books":          "MissionAction.Book and Flight",
+		"Scrolls":        "MissionAction.Scrolls",
+		"Scripts":        "MissionActions.Scripts",
+		"Reservations":   "none: a scroll of the rows holds its item itself",
+		"Healing":        "none: the Player's record and the row NoHealing",
+		"EffectCasters":  "MissionActions.Casters",
+		"StructureUses":  "MissionAction.Use",
+		"AutoCast":       "none: the Player's record",
+	}
+	for _, f := range reflect.VisibleFields(reflect.TypeFor[ActionContinuations]()) {
+		if stands[f.Name] == "" {
+			t.Errorf("ActionContinuations.%s: a mission saved with it loses it on LOAD; give it a row and name it here", f.Name)
+		}
+		delete(stands, f.Name)
+	}
+	for name := range stands {
+		t.Errorf("ActionContinuations has no field %s", name)
+	}
+}

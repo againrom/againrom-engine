@@ -62,6 +62,14 @@ func (w *World) encodeScrolls(b []byte, off int) int {
 	return off
 }
 
+// scrollsFault is what the byte form refuses in the scroll casts of w.
+func (w *World) scrollsFault() error {
+	buf := make([]byte, w.scrollSectionLen())
+	w.encodeScrolls(buf, 0)
+	_, _, err := decodeScrolls(buf, w.entities, w.bounds, w.spells, itemCastSpell)
+	return err
+}
+
 func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRule, spellOf func(ItemInstance) (uint16, ScrollPower, bool)) ([]ScrollCast, int, error) {
 	if len(b) < 4 {
 		return nil, 0, fmt.Errorf("sim: truncated scroll count")

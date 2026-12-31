@@ -17,6 +17,9 @@ type MissionActions struct {
 	// Casters are the lasting effects of each spell somebody cast at a unit, or
 	// that name a caster who is none.
 	Casters []AttachedEffectCaster
+	// Scripts are the casts of the map's script and of buildings that wait for
+	// the next step. No record holds one.
+	Scripts []ScriptCast
 }
 
 // MissionAction is what one actor does: of Actor the attack, the queued
@@ -29,6 +32,10 @@ type MissionAction struct {
 	Book   *BookContinuation
 	Flight *ActorCast
 	Use    *StructureID
+	// Scrolls are the scroll he uses and the one that waits behind it. Such a
+	// scroll has left the pack and lies in no record, so the row is its only
+	// place and holds the whole item, without the number of the World saved.
+	Scrolls []ScrollCast
 	// Ring is the patrol ring where the record's is not the order's, Subject
 	// the unit an escort order of a loaded save names.
 	Ring    []uint16
@@ -60,13 +67,17 @@ func (w *World) MissionActions(recorded func(EntityID) SavedActorOrder) *Mission
 	for i := range all.StructureUses {
 		uses[all.StructureUses[i].Entity] = &all.StructureUses[i].Structure
 	}
-	out := &MissionActions{}
+	scrolls := map[EntityID][]ScrollCast{}
+	for _, c := range all.Scrolls {
+		scrolls[c.Caster] = append(scrolls[c.Caster], c.unbound())
+	}
+	out := &MissionActions{Scripts: all.Scripts}
 	for _, v := range all.Actors {
 		m := w.missionAction(v, recorded)
 		if m.Book = books[v.Entity]; m.Book != nil {
 			m.Flight = m.Book.Flight
 		}
-		m.Use = uses[v.Entity]
+		m.Use, m.Scrolls = uses[v.Entity], scrolls[v.Entity]
 		if !reflect.DeepEqual(m, MissionAction{Actor: ActorContinuation{Entity: v.Entity, ActorState: v.ActorState}}) {
 			out.Units = append(out.Units, m)
 		}
@@ -176,6 +187,11 @@ func (a MissionActions) Remapped(ref func(id EntityID, structure bool) (EntityID
 		}
 		out.Casters = append(out.Casters, c)
 	}
+	for _, c := range a.Scripts {
+		if one := (ActionContinuations{Scripts: []ScriptCast{c}}); one.RemapActors(ref) == nil {
+			out.Scripts = append(out.Scripts, one.Scripts...)
+		}
+	}
 	return out
 }
 
@@ -187,7 +203,7 @@ const goneSummoner = EntityID(math.MaxUint32 - 1)
 func (m MissionAction) remapped(ref func(id EntityID, structure bool) (EntityID, error), gone map[EntityID]EntityID) (MissionAction, error) {
 	summoner := m.Actor.Summoner
 	m.Actor.Summoner = nil
-	one := ActionContinuations{Actors: []ActorContinuation{m.Actor}}
+	one := ActionContinuations{Actors: []ActorContinuation{m.Actor}, Scrolls: slices.Clone(m.Scrolls)}
 	if m.Book != nil {
 		book := *m.Book
 		book.Flight = m.Flight
@@ -199,7 +215,7 @@ func (m MissionAction) remapped(ref func(id EntityID, structure bool) (EntityID,
 	if err := one.RemapActors(ref); err != nil {
 		return m, err
 	}
-	m.Actor = one.Actors[0]
+	m.Actor, m.Scrolls = one.Actors[0], one.Scrolls
 	if m.Book != nil {
 		m.Book = &one.Books[0]
 		m.Flight, m.Book.Flight = m.Book.Flight, nil
@@ -301,6 +317,9 @@ func (w *World) restoreMissionActions(a *MissionActions, recorded func(EntityID)
 		if m.Use != nil {
 			uses = append(uses, StructureUse{Entity: id, Structure: *m.Use})
 		}
+		if err := w.restoreMissionScrolls(id, m.Scrolls); err != nil {
+			return missionRowFault{id, err}
+		}
 	}
 	if err := savedGroupsFault(w.savedGroups, w.entities, w.originalDead); err != nil {
 		return err
@@ -324,6 +343,44 @@ func (w *World) restoreMissionActions(a *MissionActions, recorded func(EntityID)
 		}
 	}
 	return nil
+}
+
+// restoreMissionScrolls gives actor id the scrolls of his row. LOAD by the
+// records gives no thing of a mission a number (DIV-7969), so a scroll in use
+// has none either; one that goes back to the pack enters it as any other thing.
+func (w *World) restoreMissionScrolls(id EntityID, casts []ScrollCast) error {
+	if len(casts) == 0 {
+		return nil
+	}
+	one := *w
+	one.scrollCasts = nil
+	for _, c := range casts {
+		if c.Caster != id {
+			return fmt.Errorf("sim: the scroll of another actor")
+		}
+		one.scrollCasts = append(one.scrollCasts, c.unbound())
+	}
+	slices.SortStableFunc(one.scrollCasts, scrollOrder)
+	if err := one.scrollsFault(); err != nil {
+		return err
+	}
+	w.scrollCasts = slices.DeleteFunc(slices.Clone(w.scrollCasts), func(c ScrollCast) bool { return c.Caster == id })
+	for _, c := range one.scrollCasts {
+		w.insertScroll(c)
+	}
+	return nil
+}
+
+// endScrollOrders ends the order of each actor who waits for a scroll that is
+// not there, as the end of a scroll cast does. An earlier build wrote such files.
+func (w *World) endScrollOrders() {
+	for i := range w.entities {
+		if s := w.orderStateAt(i); w.entities[i].PendingOrder.Kind == PendingScroll && (!s.scrollPending() || s.scrollBegun()) {
+			w.savedMotion = cloneActorMotions(w.savedMotion)
+			w.clearOrder(i)
+			w.entities[i].PendingOrder = PendingOrder{}
+		}
+	}
 }
 
 // faultOfOne finds the row that restore refuses alone; all is the fault of the

@@ -218,6 +218,13 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 		if err := next.restoreMissionActions(c.Actions, c.Recorded); err != nil {
 			return err
 		}
+		for _, row := range c.Actions.Scripts {
+			if err := next.restoreScriptCast(row); err != nil {
+				if err := leftOut(err); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	next.routes = slices.Clone(w.routes)
 	for _, m := range c.Motions {
@@ -225,6 +232,7 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 			return missionRowFault{m.Actor.Entity, err}
 		}
 	}
+	next.endScrollOrders()
 	for _, row := range c.Marks {
 		if err := next.restoreMissionMark(row); err != nil {
 			if err := leftOut(err); err != nil {

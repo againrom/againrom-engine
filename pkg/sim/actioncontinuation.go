@@ -633,10 +633,9 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n.casts = nil
 	for _, c := range a.Scripts {
-		if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 || c.Announced && !c.AtUnit {
-			return fmt.Errorf("sim: invalid pending script cast")
+		if err := n.restoreScriptCast(c); err != nil {
+			return err
 		}
-		n.casts = append(n.casts, scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced})
 	}
 	if err := n.restoreActionReservations(&a, objects); err != nil {
 		return err
@@ -646,9 +645,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	if err := n.restoreStructureUses(a.StructureUses); err != nil {
 		return err
 	}
-	buf := make([]byte, n.scrollSectionLen())
-	n.encodeScrolls(buf, 0)
-	if _, _, err := decodeScrolls(buf, n.entities, n.bounds, n.spells, itemCastSpell); err != nil {
+	if err := n.scrollsFault(); err != nil {
 		return err
 	}
 	if a.ActorTraversal != nil {
@@ -681,6 +678,15 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		return fmt.Errorf("sim: restored current actions: %w", err)
 	}
 	*w = n
+	return nil
+}
+
+// restoreScriptCast puts c at the end of the script casts that wait.
+func (w *World) restoreScriptCast(c ScriptCast) error {
+	if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 || c.Announced && !c.AtUnit {
+		return fmt.Errorf("sim: invalid pending script cast")
+	}
+	w.casts = append(slices.Clone(w.casts), scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced})
 	return nil
 }
 
