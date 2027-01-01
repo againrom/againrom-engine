@@ -130,7 +130,7 @@ var kindNames = map[string]string{
 // resultKinds are the calls of the game whose result has one kind; a call of ui
 // that answers with a row is told by rowResult.
 var resultKinds = map[string]string{
-	"tr": "translated", "len": "number", "range": "list", "sorted": "list", "get_players": "list",
+	"tr": "translated", "len": "number", "range": "list", "sorted": "list", "get_players": "list", "get_units": "list",
 	"enchant_choices": "list", "item_rows": "list", "item_tiers": "list", "item_materials": "list",
 }
 
@@ -151,6 +151,7 @@ var (
 	wantNumber = wanted{"a number", "number"}
 	wantOwner  = wanted{"a number", "number none"}
 	wantName   = wanted{"a name in quotes", "text"}
+	wantNear   = wanted{"a unit or a cell (x, y)", "tuple none"}
 	// A unit comes from the event or the view, never from writing.
 	wantUnit = wanted{"a unit", "none"}
 )
@@ -173,6 +174,9 @@ var argKinds = map[string]struct {
 	"refuse":        {places: []wanted{wantText}},
 	"fail":          {places: []wanted{wantText}},
 	"spawn_unit":    {places: []wanted{wantName, wantNumber, wantNumber, wantOwner, wantOwner}},
+	"get_units":     {places: []wanted{wantNear, wantOwner, wantOwner}},
+	"give_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
+	"take_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
 	"chance":        {places: []wanted{wantNumber}},
 	"pay":           {places: []wanted{wantNumber}},
 }
@@ -296,6 +300,7 @@ var callShapes = func() map[string]callShape {
 		"cell":            {"x y who?", ""},
 		"get_players":     {"", ""},
 		"get_relation":    {"a b", ""},
+		"get_units":       {"near? reach? owner?", ""},
 		"set_relation":    {"a b relation", ""},
 		"get_hires":       {"", ""},
 		"set_hire":        {"id open? level?", ""},
@@ -312,7 +317,8 @@ var callShapes = func() map[string]callShape {
 		"modify_hp":       {"unit amount", ""},
 		"modify_mana":     {"unit amount", ""},
 		"modify_gold":     {"unit amount", ""},
-		"give_item":       {"unit name", ""},
+		"give_item":       {"unit name count?", ""},
+		"take_item":       {"unit name count?", ""},
 		"refuse":          {"reason", ""},
 		"give_experience": {"to amount skill?", ""},
 		"enchant_item":    {"unit item effect amount replace?", ""},

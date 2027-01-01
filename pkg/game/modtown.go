@@ -431,7 +431,53 @@ func (a townAct) EnchantItem(unit rules.Target, ref rules.ItemRef, seen rules.Un
 	return done.Info
 }
 
-func (a townAct) GiveItem(unit rules.Target, name string) (bool, error) {
+func (a townAct) GiveItem(unit rules.Target, name string, count uint32) (bool, error) {
+	return a.changePack(unit, name, func(n *shopController, item sim.ItemInstance) error {
+		if home := n.sess.partyItems(n.in.Table); home.profile.kept != nil {
+			var ok bool
+			if item, ok = home.profile.keptForm(item, n.in.Table); !ok {
+				return shopRefusal("the town cannot keep the item")
+			}
+		}
+		for _, stack := range sim.NewStacks(item, count, mapload.SpellGameOf(n.in.Table)) {
+			if err := n.goods().putPack(shopItemFromInstance(stack.Instance(), int32(stack.Count)), true); err != nil {
+				return err
+			}
+		}
+		return n.checkPackSize()
+	})
+}
+
+// TakeItem takes the lowest stack first, as a mission does.
+func (a townAct) TakeItem(unit rules.Target, name string, count uint32) (bool, error) {
+	words := (&memberUnits{town: a.screen, in: a.screen.in}).itemWords()
+	return a.changePack(unit, name, func(n *shopController, item sim.ItemInstance) error {
+		for k := 0; count != 0; {
+			stacks := n.shopPackStacks()
+			if k >= len(stacks) {
+				return shopRefusal("the pack holds too few")
+			}
+			if !words.Same(&stacks[k].ItemInstance, &item) {
+				k++
+				continue
+			}
+			whole := stacks[k].Count <= count
+			if _, err := n.goods().takePack(k, whole, true); err != nil {
+				return err
+			}
+			if whole {
+				count -= stacks[k].Count
+			} else {
+				count--
+			}
+		}
+		return nil
+	})
+}
+
+// changePack lets change put things called name into the pack of a standing
+// member or take them out of it, whole or not at all.
+func (a townAct) changePack(unit rules.Target, name string, change func(*shopController, sim.ItemInstance) error) (bool, error) {
 	t := a.screen
 	item, ok := mapload.ItemByWord(name, t.in.Table)
 	if !ok {
@@ -446,20 +492,10 @@ func (a townAct) GiveItem(unit rules.Target, name string) (bool, error) {
 		return false, nil
 	}
 	shop := t.memberShop(i)
-	home := t.sess.partyItems(t.in.Table)
-	if home.profile.kept != nil {
-		item, ok = home.profile.keptForm(item, t.in.Table)
-		if !ok {
-			return false, nil
-		}
-	}
 	kept := m.Kept != nil && m.Kept.HealthMax > 0
 	done := shop.goods().act(func(n *shopController) (ui.TownAction, error) {
 		n.sess.Carried[i].MaterializeHuman()
-		if err := n.goods().putPack(shopItemFromInstance(item, 1), true); err != nil {
-			return ui.TownAction{}, err
-		}
-		if err := n.checkPackSize(); err != nil {
+		if err := change(n, item); err != nil {
 			return ui.TownAction{}, err
 		}
 		return ui.TownAction{Info: true}, nil

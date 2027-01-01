@@ -1,0 +1,6 @@
+# The bone a skeleton leaves.
+[[treasure]]
+key    = "bone"
+name   = "item.bone"
+price  = 4
+sprite = "assets/items/bone.png"

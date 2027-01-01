@@ -3,6 +3,8 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/rules"
 )
 
 func (w *World) CheatGod(id EntityID) bool {
@@ -156,19 +158,42 @@ func (w *World) CheatAddItem(hero EntityID, stack ItemStack) bool {
 	return i >= 0 && w.giveCarried(i, stack)
 }
 
-// packTakes reports that the pack of entity i takes a new stack.
-func (w *World) packTakes(i int, stack ItemStack) bool {
-	return stack.ObjectID == 0 && stack.Code != 0 && stack.Count != 0 && stack.Count <= 65535 && len(stack.Effects) <= 4096 && w.hasActorContainer(i) && w.sourceMutationReady(i) && w.cheatHoldingCapacity([]ItemStack{stack}, nil, false) && stack.Instance().ValidateWeight() == nil
+// packTakes reports that the pack of entity i takes new stacks.
+func (w *World) packTakes(i int, stacks ...ItemStack) bool {
+	for _, stack := range stacks {
+		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.ItemInstance.ValidateWeight() != nil {
+			return false
+		}
+	}
+	return w.hasActorContainer(i) && w.sourceMutationReady(i) && w.cheatHoldingCapacity(stacks, nil, false)
 }
 
-// giveCarried puts a new stack into the pack of entity i, whole or not at all.
-func (w *World) giveCarried(i int, stack ItemStack) bool {
-	if !w.packTakes(i, stack) {
+// NewStacks are count units of item as they enter a pack: one stack, or a
+// stack each when the game does not join two such things.
+func NewStacks(item ItemInstance, count uint32, game rules.SpellGame) []ItemStack {
+	if count <= 1 || CanMergeItemValues(item, item, game) {
+		return []ItemStack{StackItem(item, count)}
+	}
+	out := make([]ItemStack, count)
+	for i := range out {
+		out[i] = StackItem(item, 1)
+	}
+	return out
+}
+
+// giveCarried puts new stacks into the pack of entity i, all or none.
+func (w *World) giveCarried(i int, stacks ...ItemStack) bool {
+	if !w.packTakes(i, stacks...) {
 		return false
 	}
 	n := w.sourceMutationCopy(i)
 	before := n.beginLoadMutation(i)
-	if !n.addCarried(i, stack) || !n.finishLoadMutation(i, before) || !n.savedMutationValid() {
+	for _, stack := range stacks {
+		if !n.addCarried(i, stack) {
+			return false
+		}
+	}
+	if !n.finishLoadMutation(i, before) || !n.savedMutationValid() {
 		return false
 	}
 	n.publishHumanActorItems(i, false)

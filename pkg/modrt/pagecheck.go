@@ -126,7 +126,7 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				issues = append(issues, fmt.Sprintf("%s: %s: %v", item.source, field, err))
 			}
 			continue
-		case "count_item", "has_room", "give_item", "find_item", "icon":
+		case "count_item", "has_room", "give_item", "take_item", "find_item", "icon":
 			field = "item"
 		}
 		if book != nil && (item.field == "give_item" || item.field == "find_item" || item.field == "icon") {
@@ -146,7 +146,7 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 			continue
 		}
 		message := fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name)
-		if item.field == "give_item" || item.field == "icon" {
+		if item.field == "give_item" || item.field == "take_item" || item.field == "icon" {
 			issues = append(issues, message)
 		} else {
 			warnings = append(warnings, message)
@@ -282,6 +282,20 @@ func (d *drawChecks) unitLiteral(target drawName, name, tier syntax.Expr, known 
 		who = value
 	}
 	d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(name), id: word, pair: &literalPair{unit: who}})
+}
+
+const numberFault = "number"
+
+// numberLiteral notes a number the call does not take, from 1 to most.
+func (d *drawChecks) numberLiteral(target drawName, x *syntax.CallExpr, name string, at int, most int64, known map[string]starlark.Value) {
+	arg := elementArgument(x, name, at)
+	n, ok := writeLiteral(arg, known).(starlark.Int)
+	if !ok {
+		return
+	}
+	if v, fits := n.Int64(); !fits || v < 1 || v > most {
+		d.words = append(d.words, drawCall{name: numberFault, handler: target.file, written: target.name, pos: syntax.Start(arg), id: outOfRange(target.name, name, 1, most).Error()})
+	}
 }
 
 type wordSources map[string]string
@@ -624,8 +638,13 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 						word = elementArgument(x, "effect", at)
 						d.literal(target.name, elementArgument(x, "replace", at+2))
-					case "give_item", "count_item", "has_room":
+					case "give_item", "take_item", "count_item", "has_room":
 						word = elementArgument(x, "name", 1)
+						if target.name == "give_item" || target.name == "take_item" {
+							d.numberLiteral(target, x, "count", 2, mostItems, known)
+						}
+					case "get_units":
+						d.numberLiteral(target, x, "reach", 1, farthest, known)
 					}
 					d.literal(target.name, word)
 					if arg := elementArgument(x, "on_press", -1); arg != nil {
@@ -894,6 +913,10 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 			} else {
 				err = errors.New(word.id)
 			}
+		case numberFault:
+			if _, own := d.handlers[drawName{word.handler, word.written}]; !own {
+				faults = append(faults, fmt.Sprintf("%s/%s: %s", modID, word.pos, word.id))
+			}
 		case "set_relation":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				_, err = relationWord(word.id)
@@ -902,7 +925,7 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				err = errors.New("set_hire: level: " + hireLevel)
 			}
-		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "has_room", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
+		case "enchant_choices", "enchanted", "enchant_item", "give_item", "take_item", "count_item", "has_room", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 		default:
 			_, err = skillField(word.id)

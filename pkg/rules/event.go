@@ -20,6 +20,7 @@ const (
 	MissionStarted
 	MissionWon
 	Pressing
+	MissionSecond
 	// BetweenMissions is told by the campaign after a won mission, in no World.
 	BetweenMissions
 	eventCount
@@ -152,7 +153,11 @@ type Act interface {
 	Spend(int) (int64, bool)
 	Modify(unit Target, field Field, amount int64) (int64, bool)
 	EnchantItem(unit Target, ref ItemRef, seen UnitSource) bool
-	GiveItem(unit Target, name string) (bool, error)
+	// GiveItem puts count things into the unit's pack, and TakeItem destroys
+	// count things of the pack: all of them, or false and none. What the unit
+	// wears is not in his pack. An error is a name nothing has.
+	GiveItem(unit Target, name string, count uint32) (bool, error)
+	TakeItem(unit Target, name string, count uint32) (bool, error)
 	// SpawnUnit puts a unit on the cell. It returns the unit's id, or the plain
 	// word of the refusal; an error is a name nothing has.
 	SpawnUnit(name UnitName, x, y int32, owner UnitOwnerChoice) (id uint32, refused string, err error)

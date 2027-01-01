@@ -138,6 +138,7 @@ func reloadOperations(t *testing.T, w *World) *World {
 
 func TestSavedItemOperations1115MoveEquipDropConsumeAndContinuation(t *testing.T) {
 	w := operationsPack1115(t)
+	part, whole := reloadOperations(t, w), reloadOperations(t, w)
 	if err := w.MoveCarried(7, 8, 0x204, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +167,19 @@ func TestSavedItemOperations1115MoveEquipDropConsumeAndContinuation(t *testing.T
 		t.Fatal("consumption did not split and retire")
 	}
 	reloadOperations1115(t, w)
+	// Several units go at once: a part of a stack, more than it holds, the rest.
+	fits := func(_ int, item *ItemInstance) bool { return item.Code == 0x204 }
+	if !part.consumeCarried(0, 2, fits) || part.carried[0][0].Count != 1 || part.savedObjects.item(10).Value.Count != 1 {
+		t.Fatal("a part of a stack", part.carried[0])
+	}
+	part = reloadOperations(t, part)
+	if before := mustMarshal(t, part); part.consumeCarried(0, 2, fits) || !bytes.Equal(before, mustMarshal(t, part)) {
+		t.Fatal("more than the pack holds changed it")
+	}
+	if !whole.consumeCarried(0, 3, fits) || len(whole.carried[0]) != 0 {
+		t.Fatal("a whole stack", whole.carried[0])
+	}
+	reloadOperations(t, whole)
 }
 
 func TestSavedItemOperations1115ScrollReserveRefundRelease(t *testing.T) {

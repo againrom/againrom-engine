@@ -141,3 +141,102 @@ func cellCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw [
 	out.Freeze()
 	return out, nil
 }
+
+const (
+	// unitsSteps is what get_units costs beside one step for each unit it gives.
+	unitsSteps = 64
+	farthest   = 255
+)
+
+// outOfRange is the fault of a number the call does not take, for the check and
+// the game alike.
+func outOfRange(call, name string, low, high int64) error {
+	return fmt.Errorf("%s: %s takes %d to %d", call, name, low, high)
+}
+
+// unitsCall is get_units: the units near a unit or a cell, or all, as they are
+// now. The one who presses a button finds only those he is shown.
+func unitsCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	call := b.Name()
+	if err := callHere(t, call); err != nil {
+		return nil, err
+	}
+	var near, reach, owner starlark.Value = starlark.None, starlark.None, starlark.None
+	if err := starlark.UnpackArgs(call, args, kw, "near?", &near, "reach?", &reach, "owner?", &owner); err != nil {
+		return nil, err
+	}
+	ask, err := unitsAsk(call, near, reach, owner)
+	if err != nil {
+		return nil, err
+	}
+	if err := charge(t, unitsSteps, 0); err != nil {
+		return nil, err
+	}
+	source, _ := t.Local("items").(rules.UnitSource)
+	var ids []uint32
+	if source == nil || callRules[call].at[callPlaceOf(t)].kind == declined {
+		err = rules.ErrNoMap
+	} else {
+		ids, err = source.UnitsNear(ask)
+	}
+	if err != nil {
+		if a, _ := t.Local("action").(*action); a != nil {
+			return nil, a.mapRefusal(call, "", err)
+		}
+		return nil, fmt.Errorf("%s: %w", call, err)
+	}
+	if err := charge(t, len(ids), 80*len(ids)); err != nil {
+		return nil, err
+	}
+	from, _ := t.Local("from").(rules.UnitSource)
+	if from == nil {
+		from = source
+	}
+	page, _ := source.(modui.Units)
+	out := make(starlark.Tuple, len(ids))
+	for i, id := range ids {
+		u := unitFields(from, rules.Unit{ID: id})
+		u.page = page
+		out[i] = u
+	}
+	return out, nil
+}
+
+func unitsAsk(call string, near, reach, owner starlark.Value) (ask rules.UnitsAsk, err error) {
+	switch v := near.(type) {
+	case starlark.NoneType:
+	case *unitRecord:
+		ask.From, ask.Unit = rules.NearUnit, v.unit.ID
+	case starlark.Tuple:
+		if len(v) != 2 {
+			return ask, fmt.Errorf("%s: near is a unit or a cell (x, y)", call)
+		}
+		var at [2]int64
+		for i := range at {
+			if at[i], err = wholeNumber(call, "a cell of near", v[i]); err != nil {
+				return ask, err
+			}
+		}
+		ask.From, ask.X, ask.Y = rules.NearCell, lattice(at[0]), lattice(at[1])
+	default:
+		return ask, fmt.Errorf("%s: near is a unit or a cell (x, y)", call)
+	}
+	ask.Reach = farthest
+	if reach != starlark.None {
+		n, err := wholeNumber(call, "reach", reach)
+		switch {
+		case err != nil:
+			return ask, err
+		case n < 1 || n > farthest:
+			return ask, outOfRange(call, "reach", 1, farthest)
+		case ask.From == rules.NearNothing:
+			return ask, fmt.Errorf("%s: reach needs near", call)
+		}
+		ask.Reach = uint8(n)
+	}
+	if owner != starlark.None {
+		ask.Owned = true
+		ask.Owner, err = wholeNumber(call, "owner", owner)
+	}
+	return ask, err
+}

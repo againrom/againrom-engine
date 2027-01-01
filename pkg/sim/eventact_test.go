@@ -11,6 +11,8 @@ type eventWords struct{ ScriptWords }
 
 func (eventWords) Named(word string) (ItemInstance, bool) { return PlainItem(0x0101), word == "axe" }
 
+func (eventWords) Same(item, named *ItemInstance) bool { return item.Code == named.Code }
+
 func (eventWords) ItemDetails(*ItemInstance, *itemFacts) {}
 
 func (eventWords) Enchant(item ItemInstance, wish enchantment) (ItemInstance, []enchantChoice) {
@@ -100,11 +102,32 @@ func TestEventActInEveryEventAtBothBounds(t *testing.T) {
 		if _, ok := act.Modify(hero, eventField{Kind: "skill", Slot: 1, Mage: true}, 1); ok {
 			t.Fatal("skill of the other class")
 		}
-		if given, err := act.GiveItem(hero, "axe"); !given || err != nil || len(w.carried[0]) != 1 || held != &w.entities[0] {
+		if given, err := act.GiveItem(hero, "axe", 1); !given || err != nil || len(w.carried[0]) != 1 || held != &w.entities[0] {
 			t.Fatal("item", given, err, w.carried[0])
 		}
-		if given, err := act.GiveItem(hero, "absent"); given || err == nil {
+		if given, err := act.GiveItem(hero, "absent", 1); given || err == nil {
 			t.Fatal("unknown item", given, err)
+		}
+		if _, err := act.TakeItem(hero, "absent", 1); err == nil {
+			t.Fatal("an unknown item was taken")
+		}
+		for _, tc := range []struct {
+			give, take uint32
+			done       bool
+			left       uint32
+		}{{4, 0, true, 5}, {0, 6, false, 5}, {0, 3, true, 2}, {0, 2, true, 0}, {0, 1, false, 0}, {1, 0, true, 1}} {
+			move, count := act.GiveItem, tc.give
+			if tc.take != 0 {
+				move, count = act.TakeItem, tc.take
+			}
+			done, err := move(hero, "axe", count)
+			var left uint32
+			for _, s := range w.carried[0] {
+				left += s.Count
+			}
+			if done != tc.done || err != nil || left != tc.left || held != &w.entities[0] {
+				t.Fatalf("give %d, take %d: %v %v, %d left, want %v and %d", tc.give, tc.take, done, err, left, tc.done, tc.left)
+			}
 		}
 		if gains := e.Give(hero.Recipient, 1, 2); len(gains) != 1 || gains[0].Amount != 1 || held.SkillXP[2] != 1 {
 			t.Fatal("experience", gains, held.SkillXP)
@@ -128,7 +151,7 @@ func TestEventActInEveryEventAtBothBounds(t *testing.T) {
 			spoil(&w.entities[1])
 			_, health := act.Modify(foe, eventField{Kind: "hp"}, 1)
 			_, gold := act.Modify(foe, eventField{Kind: "gold"}, 1)
-			if given, _ := act.GiveItem(foe, "axe"); health || gold || given || w.Balance(3) != 0 {
+			if given, _ := act.GiveItem(foe, "axe", 1); health || gold || given || w.Balance(3) != 0 {
 				t.Fatal("a fallen or absent unit was changed")
 			}
 			w.entities[1] = was
@@ -163,7 +186,7 @@ func TestEventActInEveryEventAtBothBounds(t *testing.T) {
 	}
 	eachGame(t, func(t *testing.T, second bool) {
 		for _, saved := range []bool{false, true} {
-			for kind := RuleTraining; kind <= ruleMissionWon; kind++ {
+			for kind := RuleTraining; kind <= ruleMissionSecond; kind++ {
 				w := eventActWorld(t, second, saved)
 				w.scripted.inStep = true
 				asked := false

@@ -16,6 +16,14 @@ type cellProbe struct {
 	asked    rules.CellAsk
 	players  []rules.Player
 	relation rules.Relation
+	near     []uint32
+	nearAsk  rules.UnitsAsk
+}
+
+func (*cellProbe) Unit(id uint32) (rules.Unit, bool) { return rules.Unit{ID: id, HP: int32(id)}, true }
+func (p *cellProbe) UnitsNear(ask rules.UnitsAsk) ([]uint32, error) {
+	p.nearAsk = ask
+	return p.near, nil
 }
 
 func (p *cellProbe) Players() ([]rules.Player, error)              { return p.players, nil }
@@ -129,5 +137,55 @@ ui.hud(line)
 		if change(); !row.Read.Changed(probe) {
 			t.Fatal("the line keeps old players")
 		}
+	}
+
+	// A list of units is one question: a line with it is made anew when the list
+	// changes. An event asks with the same words and has them checked.
+	source := func(body string) map[string]map[string]string {
+		return map[string]map[string]string{"practice": {"mod.toml": practiceManifest, "main.star": body}}
+	}
+	run, err = Load(makeMods(t, source(`def line(v):
+    found = get_units(near=(3, 4), reach=5, owner=2)
+    return ui.value("near", sorted([u.hp for u in found])[0] if found else len(found))
+ui.hud(line)
+`)), "rom1-en", nil, Options{})
+	if err != nil || len(run.PageErrors) != 0 || len(run.Views) != 1 {
+		t.Fatal(err, run.PageErrors)
+	}
+	for _, near := range [][]uint32{nil, {70, 60, 80}} {
+		probe.near = near
+		row, err := run.Views[0].Fill(view)
+		if text := fmt.Sprintf("%+v", row); err != nil || len(near) != 0 && !strings.Contains(text, "60") || row.Read == nil || row.Read.Changed(probe) {
+			t.Fatal("the units of a line", text, err)
+		}
+		if probe.near = []uint32{9}; !row.Read.Changed(probe) {
+			t.Fatal("the line keeps old units")
+		}
+	}
+	if want := (rules.UnitsAsk{From: rules.NearCell, X: 3, Y: 4, Reach: 5, Owned: true, Owner: 2}); probe.nearAsk != want {
+		t.Fatalf("asked %+v, want %+v", probe.nearAsk, want)
+	}
+	for call, want := range map[string]string{
+		"get_units(e.attacker)":           "",
+		"get_units(near=(1, 2), reach=0)": "get_units: reach takes 1 to 255",
+		"get_units(reach=3)":              "get_units: reach needs near",
+		"get_units(near=e.time)":          "near is a unit or a cell (x, y)",
+		"get_units(near=(1, 2), reach=e)": "reach needs a whole number",
+		"get_units()[0].id + get_units()": "arithmetic needs integers",
+		"get_units()[3]":                  "out of range",
+	} {
+		var reports []string
+		run, err := Load(makeMods(t, source("def on_kill(e):\n    x = "+call+"\n")), "rom1-en", nil, Options{Report: func(s string) { reports = append(reports, s) }})
+		if err != nil {
+			t.Fatal(call, err)
+		}
+		probe.near = []uint32{5}
+		run.Rules.Decision(rules.Kill).Decide(rules.Event{Units: probe, Hero: rules.Unit{ID: 7}}, false)
+		if said := strings.Join(reports, " "); (said == "") != (want == "") || !strings.Contains(said, want) {
+			t.Errorf("%s: %q, want %q", call, said, want)
+		}
+	}
+	if want := (rules.UnitsAsk{}); probe.nearAsk == want {
+		t.Fatal("no event asked")
 	}
 }

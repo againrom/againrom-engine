@@ -2,6 +2,7 @@ package game
 
 import (
 	"image/color"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,8 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
+	"againrom/pkg/modui"
 )
 
 // treasureMagicItems is a carried item table of 28 rows, the last a scroll,
@@ -27,7 +30,8 @@ func testTreasure(t *testing.T, modID, key string, price int32) (mod.ItemRow, ma
 // A treasure takes the first free carried row past the documents row, with
 // its name, its price and its picture; it is no equipment and no usable
 // item, a shop pays half its price rounded up and shelves it nowhere, and a
-// full table is refused naming the mod, the file and the line.
+// full table is refused naming the mod, the file and the line. The example
+// bones gives a ring for five of its treasure and nothing for four.
 func TestATreasureIsSoldForHalfAndNeverWornOrShelved(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	tab.MagicItems = treasureMagicItems()
@@ -83,5 +87,43 @@ func TestATreasureIsSoldForHalfAndNeverWornOrShelved(t *testing.T) {
 	err := itemFrontWithIcons(t, full).SetModItems(mod.ItemData{Rows: []mod.ItemRow{row}, Pictures: pictures})
 	if want := `mod "m": data/items.toml:30: no free row`; err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Fatalf("a full carried table: %v", err)
+	}
+
+	bones, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"bones"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"rom1-en", "rom2-en"} {
+		run, err := modrt.Load(bones, base, nil, modrt.Options{Report: func(s string) { t.Error(s) }})
+		if err != nil || len(run.PageErrors) != 0 || len(run.Views) != 1 {
+			t.Fatal(base, err, run.PageErrors)
+		}
+		for _, n := range []int{4, 5} {
+			f, town := shopRoom(t, slices.Repeat([]uint16{uint16(code)}, n))
+			tab := forgeTable()
+			tab.Shapes.(fixtureScale).names[1], tab.Materials.(fixtureScale).names[2] = "Uncommon", "Silver"
+			tab.Weapons.(*fixtureCollection).names[1] = "Ring"
+			tab.MagicItems = treasureMagicItems()
+			f.Table, f.Archives = tab, itemFrontWithIcons(t, tab).Archives
+			if err := f.SetModItems(run.Items); err != nil {
+				t.Fatal(base, err)
+			}
+			if _, err := f.CheckModPages(run); err != nil {
+				t.Fatal(base, err)
+			}
+			townPotionMember(&f.Carried[0], tab)
+			view := modui.View{Snapshot: town.memberValues(f.Carried[0], 0).Snapshot}
+			page, err := run.Views[0].Fill(view)
+			if err != nil {
+				t.Fatal(base, err)
+			}
+			answer, err := run.Views[0].Press(view, roomControls(page)["trade"], -1, modui.Press{State: town.ModAct(), Word: func(key string) string { return key }})
+			left, _ := town.memberUnits().CountItem(1, "bone")
+			rings, _ := town.memberUnits().CountItem(1, "Uncommon Silver Ring")
+			if err != nil || n == 4 && (left != 4 || rings != 0 || strings.Join(answer.Messages, "") != "mods.act.pack") ||
+				n == 5 && (left != 0 || rings != 1 || len(answer.Messages) != 0) {
+				t.Fatal(base, n, "bones, left", left, "rings", rings, answer.Messages, err)
+			}
+		}
 	}
 }

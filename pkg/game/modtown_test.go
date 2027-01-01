@@ -81,11 +81,14 @@ refuse("full")`, "full", ""},
 		{"gold", "modify_gold(hero, 2147483647)", "limit mapdebug.gold", ""},
 		{"item", `if has_room(hero, "axe"): fail("room")
 give_item(hero, "axe")`, "mods.act.item", ""},
+		{"pack", `take_item(hero, "axe")`, "mods.act.pack", ""},
+		{"count", `give_item(hero, "axe", pay(0) * 3)`, "", "give_item: count takes 1 to 1000"},
 		{"room", `if not has_room(hero, "axe"): fail("no room")
 refuse("room")`, "room", ""},
 		{"room word", `has_room(hero, "missing")`, "", "no item is called"},
 		{"spawn", `spawn_unit("orc_sword", 1, 1)`, "mods.act.map", ""},
 		{"cell", "cell(1, 1)", "", "there is no map here"},
+		{"units", "get_units()", "mods.act.map", ""},
 		{"relation", `set_relation(1, 2, "ally")`, "mods.act.map", ""},
 		{"chance", `if not chance(100) or chance(0): fail("chance")
 refuse("drawn")`, "drawn", ""},
@@ -228,7 +231,8 @@ gains = give_experience(friend, 1, "water")
 late = gains[0].unit
 if late.id != 2 or late.kind != "human" or late.hp != had + 1 or late.skills[0].level != level or late.stats[0].value != body or late.mage != True:
     fail("a gain shows the new values")
-give_item(friend, "axe")
+give_item(friend, "axe", 4)
+take_item(friend, "axe", count=3)
 if count_item(friend, "axe") != 0 or len(friend.pack) != 0:
     fail("the pack moved")
 give_item(friend, "Shown")`)

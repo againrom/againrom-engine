@@ -778,7 +778,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			} else {
 				t.SetLocal("items", units)
 			}
+			t.SetLocal("from", input.from)
 			if act != nil {
+				t.SetLocal("from", input.pressView.from)
 				t.SetLocal("action", act)
 				t.SetLocal("eventTexts", &act.texts)
 				t.SetLocal("experience", act.experience(t, input.pressView.from))

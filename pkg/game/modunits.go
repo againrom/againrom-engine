@@ -524,6 +524,8 @@ func (*memberUnits) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{}, rules.ErrNoMap
 }
 
+func (*memberUnits) UnitsNear(rules.UnitsAsk) ([]uint32, error) { return nil, rules.ErrNoMap }
+
 func (*memberUnits) Players() ([]rules.Player, error) { return nil, rules.ErrNoMap }
 
 func (*memberUnits) Relation(int64, int64) (rules.Relation, error) { return 0, rules.ErrNoMap }

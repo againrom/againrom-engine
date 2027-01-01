@@ -186,22 +186,20 @@ func (w *World) cellTakes(holds []cellHold, domain Domain, side uint8, x, y int3
 	return w.terrainOpenSize(domain, side, x, y), !taken
 }
 
-// cellPicture is what one run of a function has read of the cells; a step or a
-// new unit ends it.
+// cellPicture is what one run of a function has read of the cells.
 type cellPicture struct {
-	tick   uint64
-	units  int
-	viewer uint32
-	holds  []cellHold
-	seen   []byte
+	pictureKey
+	holds []cellHold
+	seen  []byte
 }
 
 func (u *ScriptUnits) cellPicture() *cellPicture {
 	w := u.w
-	if p := u.cells; p != nil && p.tick == w.tick && p.units == len(w.entities) && p.viewer == u.viewer {
+	key := u.pictureKey()
+	if p := u.cells; p != nil && p.pictureKey == key {
 		return p
 	}
-	u.cells = &cellPicture{tick: w.tick, units: len(w.entities), viewer: u.viewer, holds: w.cellHolds(u.viewer)}
+	u.cells = &cellPicture{pictureKey: key, holds: w.cellHolds(u.viewer)}
 	if u.viewer != 0 {
 		u.cells.seen = w.Sight(u.viewer)
 		if words := w.scripted.words; words != nil {

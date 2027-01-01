@@ -118,23 +118,8 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return starlark.MakeInt64(gold), nil
 	case "enchant_item":
 		return enchant(t, b.Name(), args, kw, a)
-	case "give_item":
-		var unit starlark.Value
-		var name string
-		if err := starlark.UnpackArgs(b.Name(), args, kw, "unit", &unit, "name", &name); err != nil {
-			return nil, err
-		}
-		u, ok := unitFromValue(unit)
-		if ok {
-			given, err := a.State.GiveItem(a.target(u.ID), name)
-			if err != nil {
-				return nil, err
-			}
-			if given {
-				return starlark.None, nil
-			}
-		}
-		return nil, a.decline("item", rules.Refusal{Word: "mods.act.item"})
+	case "give_item", "take_item":
+		return a.changePack(b.Name(), args, kw)
 	case "spawn_unit":
 		return a.spawnUnit(t, b.Name(), args, kw)
 	case "set_relation":
@@ -167,6 +152,36 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return nil, a.stop(text)
 	}
 	return a.modify(b.Name(), args, kw)
+}
+
+// mostItems is how many things one give_item or take_item moves.
+const mostItems = 1000
+
+// changePack is give_item and take_item: all the things asked for, or none.
+func (a *action) changePack(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var unit starlark.Value
+	var name string
+	var many starlark.Value = starlark.MakeInt(1)
+	if err := starlark.UnpackArgs(call, args, kw, "unit", &unit, "name", &name, "count?", &many); err != nil {
+		return nil, err
+	}
+	count, err := wholeNumber(call, "count", many)
+	if err != nil {
+		return nil, err
+	}
+	if count < 1 || count > mostItems {
+		return nil, outOfRange(call, "count", 1, mostItems)
+	}
+	change, refusal := a.State.GiveItem, rules.Refusal{Word: "mods.act.item"}
+	if call == "take_item" {
+		change, refusal = a.State.TakeItem, rules.Refusal{Word: "mods.act.pack"}
+	}
+	if u, ok := unitFromValue(unit); ok {
+		if done, err := change(a.target(u.ID), name, uint32(count)); err != nil || done {
+			return starlark.None, err
+		}
+	}
+	return nil, a.decline("item", refusal)
 }
 
 func (a *action) experience(t *starlark.Thread, start rules.UnitSource) *experienceCall {

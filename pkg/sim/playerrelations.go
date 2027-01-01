@@ -11,6 +11,7 @@ import (
 type (
 	scriptPlayer   = rules.Player
 	scriptRelation = rules.Relation
+	unitsAsk       = rules.UnitsAsk
 )
 
 const (
@@ -18,6 +19,10 @@ const (
 	scriptNeutral = rules.RelationNeutral
 	scriptHostile = rules.RelationHostile
 	unitsUntold   = rules.UnitsUntold
+	nearNothing   = rules.NearNothing
+	nearUnit      = rules.NearUnit
+	nearCell      = rules.NearCell
+	unitsNearest  = rules.UnitsNearest
 )
 
 // mapPlayers are the players the map has, by number, those who left it too. A
@@ -117,7 +122,7 @@ func (a eventAct) SetRelation(from, to int64, relation scriptRelation) (string, 
 	// What a player sees may follow from his relations.
 	open, _ := w.scripted.pictures.(*ScriptUnits)
 	for ; open != nil; open = open.outer {
-		open.cells = nil
+		open.cells, open.places = nil, nil
 	}
 	return "", nil
 }

@@ -106,5 +106,61 @@ func TestMissionFactsReachEachPlayerOnce(t *testing.T) {
 		if l.Outcome() != OutcomeLost || len(lost) != 2 {
 			t.Fatalf("outcome %v, told %q", l.Outcome(), lost)
 		}
+
+		// A second is told once for the whole map. One person's purse pays, and
+		// nobody's with two. A World saved on a second tells it after the LOAD.
+		for _, people := range [][]uint32{{SelfSlot}, {SelfSlot, 2, 5}} {
+			clock := func(told *[]string) *World {
+				c := build(told)
+				c.humanSlots = [len(c.humanSlots)]uint8{}
+				for _, slot := range people {
+					c.SeatHuman(slot)
+				}
+				c.SetRules(c.Rules().WithDecision(ruleMissionStarted, RuleDecision{}).WithDecision(ruleMissionSecond, RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) int64 {
+					var ids []uint32
+					for _, u := range e.Party {
+						ids = append(ids, u.ID)
+					}
+					_, paid := e.Act.Spend(0)
+					*told = append(*told, fmt.Sprint(e.Tick, " ", ids, " ", paid, " ", e.Party != nil))
+					return 0
+				}}))
+				return c
+			}
+			var here, loaded []string
+			c := clock(&here)
+			for range 32 {
+				Step(c, nil)
+			}
+			saved := mustMarshal(t, c)
+			cold := clock(&loaded)
+			if err := cold.RestoreSession(saved, c.SessionWords()); err != nil {
+				t.Fatal(err)
+			}
+			cold.SetMainHeroes([]EntityID{3, 1, 2, 4})
+			for range 17 {
+				Step(c, nil)
+				Step(cold, nil)
+				if c.Hash() != cold.Hash() {
+					t.Fatal("the loaded World differs at", c.Tick())
+				}
+			}
+			tail := " [3 1] true true"
+			if len(people) > 1 {
+				tail = " [3 1 2] false true"
+			}
+			if want := []string{"16" + tail, "32" + tail, "48" + tail}; !slices.Equal(here, want) || !slices.Equal(loaded, want[1:]) {
+				t.Fatalf("seconds told %q and after the LOAD %q, want %q", here, loaded, want)
+			}
+			for i := range c.entities {
+				c.entities[i].OffMap = true
+			}
+			here = nil
+			c.scripted.began, c.scripted.inStep = 64, true
+			c.tellSecond()
+			if want := []string{"64 [] false true"}; !slices.Equal(here, want) {
+				t.Fatalf("with nobody on the map told %q", here)
+			}
+		}
 	})
 }

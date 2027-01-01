@@ -787,16 +787,7 @@ func (r *SavedObjects) TakeOneAt(id SavedObjectID, from SavedItemLocation, expec
 			clone.Spell = child.ID
 			n.Spells = append(n.Spells, child)
 		}
-		// Count belongs to the node. Every container occurrence observes the
-		// same decrement; only the addressed cursor records the take.
-		for _, at := range n.Locations(id) {
-			if at != from {
-				if c := n.container(at.Owner); c != nil {
-					c.weight(row.Value, 1, false)
-				}
-			}
-		}
-		row.Value.Count--
+		n.spend(row, from, 1)
 		n.Items = append(n.Items, clone)
 		result = clone.ID
 		return nil
@@ -805,6 +796,36 @@ func (r *SavedObjects) TakeOneAt(id SavedObjectID, from SavedItemLocation, expec
 		return 0, err
 	}
 	return result, nil
+}
+
+// spend lowers the count of row after detach took count units at from. Count
+// belongs to the node. Every container occurrence observes the same decrement;
+// only the addressed cursor records the take.
+func (r *SavedObjects) spend(row *SavedItemObject, from SavedItemLocation, count uint32) {
+	for _, at := range r.Locations(row.ID) {
+		if at != from {
+			if c := r.container(at.Owner); c != nil {
+				c.weight(row.Value, count, false)
+			}
+		}
+	}
+	row.Value.Count -= count
+}
+
+// SpendAt destroys count units of a stack that keeps at least one. Nothing is
+// in flight afterwards, so it mints no object for what it destroys.
+func (r *SavedObjects) SpendAt(id SavedObjectID, from SavedItemLocation, expected ItemStack, count uint32) error {
+	return r.mutate(func(n *SavedObjects) error {
+		row := n.item(id)
+		if row == nil || row.Retired || count == 0 || count >= row.Value.Count || !n.HasLocation(id, from) || !StackStateEqual(row.Value, expected) {
+			return fmt.Errorf("sim: stale saved item spend")
+		}
+		if err := n.detach(row, from, count, false); err != nil {
+			return err
+		}
+		n.spend(row, from, count)
+		return nil
+	})
 }
 
 func savedOriginalMerge(a, b ItemStack, rule UnitRule) bool {

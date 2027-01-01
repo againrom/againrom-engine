@@ -108,6 +108,8 @@ func TestBetweenMissionsIsToldOnceAWin(t *testing.T) {
     if e.mission == 20:
         if not has_room(e.party[0], "Potion") or chance(0) or not chance(100):
             fail("the calls of a town")
+        give_item(e.party[0], "Potion", 3)
+        take_item(e.party[0], "Potion", 3)
         print("men", modify_hire(14, -4))
 `), "rom1-en", nil, modrt.Options{Report: func(s string) { t.Error(s) }, Trace: func(s string) { told = append(told, s) },
 				Print: func(_, line string) { printed = append(printed, line) }})
@@ -137,7 +139,7 @@ func TestBetweenMissionsIsToldOnceAWin(t *testing.T) {
 			play(10, 20, "mission 10 next 20 ")
 			luck := f.randomService().Session()
 			play(20, 25, c.told[0])
-			if f.randomService().Session() == luck || !slices.Equal(printed, []string{"main.star:5: men 3"}) {
+			if f.randomService().Session() == luck || !slices.Equal(printed, []string{"main.star:7: men 3"}) {
 				t.Fatalf("the chance left nothing for a save, or printed %q", printed)
 			}
 			play(25, 26, c.told[1])

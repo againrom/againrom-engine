@@ -478,6 +478,7 @@ def draw(hero):
     modify_mana(hero, 1)
     modify_gold(hero, 1)
     give_item(hero, "Axe")
+    take_item(hero, "Axe", 2)
     give_experience(hero, 1)
     refuse("stop")
 def on_press(press):
@@ -485,6 +486,7 @@ def on_press(press):
     modify_stat(press.hero, stat="wit", amount=1)
     give_experience(press.hero, 1, skill="rain")
     give_item(press.hero, name="Missing")
+    take_item(press.hero, "Absent")
 `}
 		run, err := Load(makeMods(t, map[string]map[string]string{"practice": files}), "rom1-en", nil, Options{})
 		if err != nil {
@@ -496,13 +498,13 @@ def on_press(press):
 		}
 		issues := append(run.PageErrors, items...)
 		want := []string{"mist", "wit", "rain", "pay", "modify_skill", "modify_stat", "modify_hp",
-			"modify_mana", "modify_gold", "give_item", "give_experience", "refuse", "Missing"}
+			"modify_mana", "modify_gold", "give_item", "take_item", "give_experience", "refuse", "Missing", "Absent"}
 		if len(issues) != len(want) {
 			t.Fatal(issues)
 		}
 		for i, word := range want {
 			if !strings.Contains(issues[i], "practice/main.star:") || !strings.Contains(issues[i], word) ||
-				i >= 3 && i < 12 && !strings.Contains(issues[i], outsideAction) {
+				i >= 3 && i < 13 && !strings.Contains(issues[i], outsideAction) {
 				t.Fatal(word, issues)
 			}
 		}

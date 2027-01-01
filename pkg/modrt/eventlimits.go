@@ -329,7 +329,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "set_hire", "modify_hire", "remove_hire", "chance", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "take_item", "enchant_item", "spawn_unit", "set_relation", "set_hire", "modify_hire", "remove_hire", "chance", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
@@ -353,6 +353,7 @@ var eventEnv = func() starlark.StringDict {
 		env[name] = starlark.NewBuiltin(name, packCall)
 	}
 	env["cell"] = starlark.NewBuiltin("cell", cellCall)
+	env["get_units"] = starlark.NewBuiltin("get_units", unitsCall)
 	for _, name := range []string{"get_players", "get_relation"} {
 		env[name] = starlark.NewBuiltin(name, playerCall)
 	}

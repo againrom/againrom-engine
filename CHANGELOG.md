@@ -132,6 +132,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod script can act once in each second of a mission with `on_second`, in both games and in network play. The example `thorn-ring` hurts who wears a silver ring.
+- [BASE] A script finds the units near a unit or a cell with `get_units`, the nearest first. A button and a window see only those the player sees.
+- [BASE] A script takes things out of a pack with `take_item`, all or none, and `give_item` can give several at once. The example `bones` changes five bones for a ring.
 - [BASE] The guide of mods now names the columns of a creature's figures and the layout of its sheet, and tells how a run with no window presses a portrait button.
 - [BASE] A button of a mod's window on the map can now call a unit, change a relation and write above a unit, as an event does. Every machine of a network game gets the same unit.
 - [BASE] `enchant_item` now works in a mission, in events and in a button on the map. It worked only in town.

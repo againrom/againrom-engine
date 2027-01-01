@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"maps"
+	"slices"
 	"testing"
 )
 
@@ -62,7 +63,7 @@ func spawnAt(t *testing.T, w *World, name string, at cell, owner int64) (id Enti
 func spawnAlways(w *World, made map[ruleEventKind]int, row int32) {
 	w.scripted.words = spawnWords{}
 	r := w.Rules()
-	for kind := RuleTraining; kind <= ruleMissionWon; kind++ {
+	for kind := RuleTraining; kind <= ruleMissionSecond; kind++ {
 		r = r.WithDecision(kind, RuleDecision{Calls: 60, Decide: func(e RuleEvent, over bool) int64 {
 			if made[kind] < 2 && !over && e.Act != nil {
 			search:
@@ -219,7 +220,7 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 			mages = []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting}}, {"healer", spawnHealer, 14, []ruleEventKind{ruleCasting, RuleSpellHit}}}
 		}
 		for _, tc := range append(mages, []scene{
-			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleDamage, RuleKill, ruleMissionStarted, ruleMissionWon}},
+			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleDamage, RuleKill, ruleMissionStarted, ruleMissionWon, ruleMissionSecond}},
 			{"lane", spawnLane, 14, []ruleEventKind{ruleClearPath}},
 			{"archer", spawnArcher, 9, []ruleEventKind{ruleWeapon}},
 		}...) {
@@ -321,6 +322,18 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 				t.Fatalf("viewer %d reads the cell of an invisible unit as %+v %v", viewer, s, err)
 			}
 		}
+		for viewer, want := range map[uint32][]uint32{0: {1, 2}, SelfSlot: {1}, asSide: {2}} {
+			seen.SetViewer(viewer)
+			if viewer == asSide {
+				field.entities[0].X = 50
+			}
+			got, err := seen.UnitsNear(unitsAsk{Reach: 255})
+			if field.entities[0].X = 20; err != nil || !slices.Equal(got, want) {
+				t.Fatalf("viewer %d is shown units %v %v, want %v", viewer, got, err, want)
+			}
+			seen.places = nil
+		}
+		nearUnits(t, second)
 
 		// The hostile side guards and fights, a person's unit is hired.
 		w.castObservation = &castObs{}
@@ -376,6 +389,56 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 		if why != "" || entityAt(t, bare, id).Owner != 5 {
 			t.Fatalf("a declared player with no unit, asked %d, answered %q", owner, why)
 		}
+	}
+}
+
+// nearUnits asks for units by place: the nearest first, one distance by id, the
+// distance from edge to edge, and never a body, a unit off the map or himself.
+func nearUnits(t *testing.T, second bool) {
+	t.Helper()
+	big := asFoe(6, 26, 20)
+	big.TokenSize = 2
+	w := asWorld(t, second, asFighter(1, SelfSlot, 20, 20), asFoe(2, 23, 20), asFoe(3, 21, 21), asFighter(4, SelfSlot, 20, 23),
+		asFoe(5, 19, 20), big, asFoe(7, 20, 19), asFoe(8, 21, 20))
+	w.entities[6].OffMap, w.entities[7].HP = true, 0
+	w.scripted.words = spawnWords{}
+	near := func(u interface {
+		UnitsNear(unitsAsk) ([]uint32, error)
+	}, ask unitsAsk, want ...uint32) {
+		t.Helper()
+		if got, err := u.UnitsNear(ask); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("%+v gives %v %v, want %v", ask, got, err, want)
+		}
+	}
+	inEvent(t, w, func(e RuleEvent) {
+		u := e.Units.Open()
+		defer u.Close()
+		near(u, unitsAsk{Reach: 255}, 1, 2, 3, 4, 5, 6)
+		near(u, unitsAsk{From: nearUnit, Unit: 1, Reach: 255}, 3, 5, 2, 4, 6)
+		near(u, unitsAsk{From: nearUnit, Unit: 1, Reach: 1}, 3, 5)
+		near(u, unitsAsk{From: nearUnit, Unit: 1, Reach: 6, Owned: true, Owner: int64(asSide)}, 3, 5, 2, 6)
+		near(u, unitsAsk{From: nearUnit, Unit: 1, Reach: 5, Owned: true, Owner: int64(asSide)}, 3, 5, 2)
+		near(u, unitsAsk{From: nearCell, X: 27, Y: 23, Reach: 2}, 6)
+		near(u, unitsAsk{From: nearCell, X: -1, Y: 20, Reach: 255})
+		near(u, unitsAsk{From: nearUnit, Unit: 7, Reach: 255})
+		for _, n := range []int64{-1, 0, 9} {
+			if _, err := u.UnitsNear(unitsAsk{Reach: 255, Owned: true, Owner: n}); err == nil {
+				t.Fatal("units of no player", n)
+			}
+		}
+		id, why, err := e.Act.SpawnUnit(unitName{Name: "walker"}, 20, 21, unitOwnerChoice{})
+		if why != "" || err != nil {
+			t.Fatal(why, err)
+		}
+		near(u, unitsAsk{From: nearUnit, Unit: 1, Reach: 1}, 3, 5, id)
+	})
+	var crowd []Entity
+	for i := range int32(200) {
+		crowd = append(crowd, gmUnit(EntityID(i+1), i%64, i/64))
+	}
+	full := &ScriptUnits{w: gmWorld(t, second, crowd...)}
+	if got, err := full.UnitsNear(unitsAsk{From: nearCell, X: 0, Y: 0, Reach: 255}); err != nil || len(got) != unitsNearest || !slices.Equal(got[:5], []uint32{1, 2, 65, 66, 3}) {
+		t.Fatal("the nearest of a crowd", got, err)
 	}
 }
 

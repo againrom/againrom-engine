@@ -156,6 +156,29 @@ type CellAsk struct {
 // it now, so the rest is not told.
 type CellState struct{ Passable, Free, Hidden bool }
 
+// UnitsNearest is the most units one question by place answers with.
+const UnitsNearest = 64
+
+// NearWhat is what the units asked for stand near.
+type NearWhat uint8
+
+const (
+	NearNothing NearWhat = iota
+	NearUnit
+	NearCell
+)
+
+// UnitsAsk asks for the units within Reach cells of Unit, himself left out, or
+// of the cell (X, Y), or for all of them. Owned asks for those of one player.
+type UnitsAsk struct {
+	From  NearWhat
+	Unit  uint32
+	X, Y  int32
+	Reach uint8
+	Owned bool
+	Owner int64
+}
+
 // Player is a player of the map by his number, which a unit has as its owner.
 // Units are his living units on the map, UnitsUntold where that is hidden.
 type Player struct {
@@ -209,6 +232,11 @@ type UnitSource interface {
 	HasRoom(id uint32, word string) (fits, known bool)
 	// Cell is a cell as it is now, with the units made by the run itself.
 	Cell(CellAsk) (CellState, error)
+	// UnitsNear are the ids of the living units on the map that fit the ask, at
+	// most UnitsNearest: the nearest first, those of one distance by id. The
+	// units the run itself made are among them. An error is a number no player
+	// has.
+	UnitsNear(UnitsAsk) ([]uint32, error)
 	// Players are the players the map has, by number, and Relation is how from
 	// treats to; an error is a number no player has.
 	Players() ([]Player, error)

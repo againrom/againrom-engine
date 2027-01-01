@@ -181,6 +181,8 @@ func TestCallArguments(t *testing.T) {
 		{"def c():\n    return ui.value(\"a\", get_players())\n", "here a list"},
 		{"def c():\n    return ui.text(5)\n", "ui.text: argument 1 must be a text, here a number"},
 		{"def c():\n    spawn_unit(name=\"orc\", x=\"1\", y=1)\n", "spawn_unit: argument x must be a number, here a text"},
+		{"def c(u):\n    get_units(near=u, reach=3, owner=None)\n    get_units((1, 2))\n    get_units()\n", ""},
+		{"def c():\n    get_units(\"orc\", 3)\n", "get_units: argument 1 must be a unit or a cell (x, y), here a text"},
 		{"def c():\n    spawn_unit(tr(\"a\", \"b\"), 1, 1)\n", "argument 1 must be a name in quotes, here a tr text"},
 		{"def c():\n    pay(\"5\")\n", "pay: argument 1 must be a number, here a text"},
 	} {

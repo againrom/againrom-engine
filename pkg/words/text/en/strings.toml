@@ -147,6 +147,7 @@
 "mods.act.state" = "The mod cannot store that value."
 "mods.act.setting" = "The mod cannot change that setting."
 "mods.act.item" = "There is no room for it."
+"mods.act.pack" = "It is not in the pack."
 "mods.act.unavailable" = "This action is only available in town and on a map."
 "mods.act.visit" = "This action is not available in a building of a map."
 "mods.act.handler" = "This button cannot do that on a map: the mod does not name its function."

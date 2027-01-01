@@ -105,6 +105,7 @@ const (
 	sidesInEvent  = "only an event of a mission or a press on a map changes a relation"
 	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
+	nearInHarm    = "this event is asked too often for it. Ask in on_damage or on_second"
 	chanceNowhere = "needs a town or a running mission. Call it in an event, or in a window of a town or of the map"
 	eventAnswers  = "only an event answers with a change. "
 	harmOnly      = "the harm is not dealt yet. Do this in on_damage or on_attack_finished"
@@ -136,6 +137,7 @@ var callRules = func() map[string]callRule {
 	noAward, noUnit := no(awardInWindow), warn(eventText+". Tell the player with ui.message")
 	noMap, noRelation := soft(unitInEvent), soft(sidesInEvent)
 	noUnitHere, noSidesHere := noMap, noRelation
+	noNear := soft(cellInTown)
 	noUnitHere.word, noSidesHere.word = "mods.act.map", "mods.act.map"
 	harm, unseen := no(harmOnly), no(noScreen)
 	noChance := soft(chanceNowhere)
@@ -163,7 +165,7 @@ var callRules = func() map[string]callRule {
 		"ui.float_text")
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: ok},
-		"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "give_experience")
+		"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "take_item", "give_experience")
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: answer, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: ok},
 		"refuse")
@@ -189,6 +191,9 @@ var callRules = func() map[string]callRule {
 	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok, inBetween: no(mapOver)},
 		"cell", "get_players", "get_relation")
+	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: noNear, inMapPress: ok, inMenuPress: noNear,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: no(nearInHarm), inBetween: no(mapOver)},
+		"get_units")
 	add(liveAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok, inBetween: ok},
 		"set_state", "modify_state")

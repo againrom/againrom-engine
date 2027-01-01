@@ -46,6 +46,7 @@ var events = []eventSpec{
 	{"on_clear_path", rules.ClearingPath, 8, 1024, clearPathFields, clearPathAnswer, false, clearPathTrace, clearPathAnswerTrace},
 	{"on_mission_started", rules.MissionStarted, 64, 4096, partyFields, nil, false, partyTrace, nil},
 	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
+	{"on_second", rules.MissionSecond, 1, 16384, partyFields, nil, false, partyTrace, nil},
 	{"on_between_missions", rules.BetweenMissions, 1, 4096, betweenFields, nil, false, betweenTrace, nil},
 }
 

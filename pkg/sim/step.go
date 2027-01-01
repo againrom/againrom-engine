@@ -556,6 +556,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.keepRoom()
 	w.tellStart()
+	w.tellSecond()
 	for _, p := range stepOrder {
 		w.keepRoom()
 		w.runStepPass(p, r)

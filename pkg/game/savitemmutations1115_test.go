@@ -58,6 +58,20 @@ func itemMutationOpen1115(t *testing.T, defensive int32, shared bool) (*FrontEnd
 func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *ui.App) {
 	t.Helper()
 	f := itemMutationFront1115(t, defensive)
+	open, town, err := f.RestoreOriginal(itemMutationFile(t, f, shared))
+	if err != nil || town {
+		t.Fatal("literal equipped Weapon original LOAD", town, err)
+	}
+	app := f.App("synthetic owned Spell mutation")
+	if err := app.OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	return f, app
+}
+
+// itemMutationFile is an original file of the first game over f's map.
+func itemMutationFile(t *testing.T, f *FrontEnd, shared bool) []byte {
+	t.Helper()
 	doc := sackObjectsLiteral1115(t, f)
 	appendRecord := func(r sav.DocumentRecordData) archiveIndex {
 		doc.Objects = append(doc.Objects, r)
@@ -97,15 +111,7 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, town, err := f.RestoreOriginal(raw)
-	if err != nil || town {
-		t.Fatal("literal equipped Weapon original LOAD", town, err)
-	}
-	app := f.App("synthetic owned Spell mutation")
-	if err := app.OpenMission(open); err != nil {
-		t.Fatal(err)
-	}
-	return f, app
+	return raw
 }
 
 func itemMutationSame1115(t *testing.T, want, got Snapshot) {

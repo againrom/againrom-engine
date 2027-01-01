@@ -630,6 +630,7 @@ With several mods the later one in the load order is asked first and one answer 
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
 | `on_mission_won` | Fact | `party` | Nothing | Keep the win |
+| `on_second` | Fact | `party` | Nothing | The mission goes on |
 | `on_between_missions` | Fact | `party` | Nothing | The campaign goes on |
 | `on_experience` | Fact | `hero`, `enemy`, `party` | Nothing | Only `current_action(e)` passes the award on |
 | `on_training` | Question | `hero`, `enemy` | 0 to 100 percent | No extra experience |
@@ -699,6 +700,7 @@ The next mod sees the first mod's changes.
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
+| on_second | `mission`, `time`, `state`, `settings`, `party` |
 | on_between_missions | `mission`, `time`, `state`, `settings`, `party`, `next` |
 | on_experience | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
@@ -1378,7 +1380,7 @@ A loss, a restart, a mission left, the last mission of the campaign and a networ
 The commands of a [town button](#change-something-in-a-town) work here with the same bounds, `enchant_item` too, and so do `set_state`,
 `modify_state` and `set_setting`. What they change stands in the next save. `give_experience` to the party
 divides the amount among its living heroes. `has_room`, `print` and [`chance`](#act-by-chance) work as in a town. There is no
-map and no screen: `cell`, `get_players`, `get_relation`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
+map and no screen: `cell`, `get_players`, `get_relation`, `get_units`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
 stop the function, and `-check` names the line. Every mod is told, in load order.
 
 The hires of the campaign can be changed here and nowhere else:
@@ -1410,6 +1412,43 @@ def on_between_missions(e):
     if e.mission == 20:
         modify_gold(e.party[0], 500)
 ```
+
+### Act each second
+
+`on_second(e)` runs once in each second of a running mission, in both games and in network play.
+It is one call for the whole map, whoever plays, and every mod gets it in load order.
+
+| Question | Answer |
+|---|---|
+| What is in `e.party` | The living permanent heroes on the map of all persons, by player number, each main hero first. It may be empty |
+| What is `e.time` | The seconds of the mission. It grows by exactly 1 with each call, and the first call has 1 |
+| Does a LOAD lose a second | No. It neither loses nor repeats one |
+| Which seconds are these | Those of the game, 16 ticks each. At a fast speed they pass sooner. A pause, a menu and the town have none |
+| Who pays with `pay` | The one person who plays, while a hero of his lives. With several persons, or without a hero, it stops the function with the reason `gold`. `modify_gold(unit, sum)` works always |
+| Whose settings are read | A setting of one hero is that of `e.party[0]` when one person plays, and `None` with several |
+
+Copy [thorn-ring](examples/thorn-ring/) to `mods/thorn-ring/`. Each five seconds a plain silver ring hurts the hero who wears it.
+
+```python
+HARM = 2
+
+
+def on_second(e):
+    if e.time % 5 != 0:
+        return
+    for u in e.party:
+        rings = [i for i in u.worn if i.word == "Uncommon Silver Ring"]
+        if len(rings) > 0 and u.hp > HARM:
+            modify_hp(u, -HARM)
+            ui.float_text(u, "-", HARM)
+```
+
+Mistakes to avoid:
+
+- `e.party[0]` with an empty party is an error. Ask `if e.party:` first, or go through the party with a loop.
+- `e.time == 300` is true once. For each fifth second ask `e.time % 5 == 0`. A setting of 0 in place of the 5 is a
+  division by zero, so give the setting `min = 1`.
+- A thing a hero wears is in `u.worn`. `count_item` counts the pack too.
 
 ### Rising text with `ui.float_text`
 
@@ -1964,6 +2003,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 | `on_before_damage` | 4,096 questions per tick for all mods together, 512 steps per mod in each. Past them the game's own harm stands, reported once |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
+| `on_second` | One call per second of a mission, 16,384 steps each |
 | `on_between_missions` | One call per win, 4,096 steps |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
@@ -2462,7 +2502,8 @@ A later refusal leaves earlier payments in place.
 | `ui.message`, `ui.open`, `ui.close`, `ui.set` | no | no | yes | yes | yes | yes | no | no | no |
 | `ui.float_text` | no | no | no | yes | no | no | yes | yes | no |
 | `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes | no |
-| `pay`, `modify_...`, `give_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
+| `get_units` | no | on a map | no | yes | no | no | yes | no | no |
+| `pay`, `modify_...`, `give_item`, `take_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
 | `spawn_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
 | `get_hires`, `set_hire`, `modify_hire`, `remove_hire` | no | no | no | no | no | no | no | no | yes |
 | `chance` | no | no | yes | yes | no | no | yes | yes | yes |
@@ -2492,11 +2533,40 @@ see [Change something in an event](#change-something-in-an-event).
 | `modify_mana(unit, amount)` | Adds to current mana, from 0. More than the unit can hold stops at `unit.max_mana`. Returns the mana it has then. | Would go below zero. |
 | `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
 | `enchant_item(unit, item, effect, amount, replace=None)` | Changes the worn piece in place and returns `None`. Takes no gold. | The hero, place or piece changed, or the effect does not fit. |
-| `give_item(unit, name)` | Puts one item in the pack. Pass its `word`. The shown `name` depends on language. Returns `None`. | The pack cannot take it. |
+| `give_item(unit, name, count=1)` | Puts 1 to 1,000 things in the pack. Pass their `word`. The shown `name` depends on language. Returns `None`. | The pack cannot take them all. Then it gets none. |
+| `take_item(unit, name, count=1)` | Takes 1 to 1,000 things out of the pack, all or none. What the unit wears stays. Returns `None`. | The pack holds fewer: "It is not in the pack." |
 | `give_experience(to, amount, skill=None)` | 0 to 2147483647 for a unit. Returns a list of gains with `unit` and `amount`. | Caps reduce the award. An empty list is a valid result. |
 | `refuse(reason)` | Text or `tr`, 1 to 256 characters. | Always stops and shows the reason. |
 
 Pass `press.hero` or one hero from `press.party` at a time. Changes need a living unit.
+
+`count_item` counts worn things and `take_item` does not take them, so a count of 5 does not promise five in the pack.
+Take before you give: if the pack holds too few, the handler stops and the reward stays with you.
+`has_room` asks about one more thing only. A quest thing can be taken too, and a mission that asks for it can then not be won.
+Copy [bones](examples/bones/) to `mods/bones/`. The killer of a skeleton gets a bone, and a button beside the hero's card changes five for a ring:
+
+```python
+# A skeleton leaves a bone to its killer. Five bones buy a ring.
+def on_kill(e):
+    if e.attacker and e.target.kind == "skeleton":
+        give_item(e.attacker, "bone")
+
+
+def page(v):
+    return ui.window(tr("Five bones", "Пять костей"),
+                     ui.value(tr("Bones", "Кости"), count_item(v.hero, "bone")),
+                     ui.button("trade", tr("Take a ring", "Взять кольцо"), on_press=trade))
+
+
+def trade(p):
+    # The bones go first: without five of them the press stops here.
+    take_item(p.hero, "bone", 5)
+    give_item(p.hero, "Uncommon Silver Ring")
+
+
+ui.entry("hero", tr("Bones", "Кости"), page, hero="any")
+```
+
 Use signed whole numbers for `modify_*`. Zero does nothing and is no refusal.
 A higher maximum leaves current health or mana alone. A lower one cuts it to fit.
 
@@ -2624,7 +2694,7 @@ def on_kill(e):
 | Question | Answer |
 |---|---|
 | Whom | Any living unit on the map that the event gives you. A fallen one stops the function |
-| Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops. At the start and the win of a mission, the player whose party it is pays |
+| Whose gold does `pay` take | That of the player of `attacker` or `hero`. If no person plays that unit, that of the player of `target` or `enemy`. If no person plays either, the function stops. At the start and the win of a mission, the player whose party it is pays. For [`on_second`](#act-each-second) it is the one person who plays |
 | Whose gold does `modify_gold` change | That of the player who owns the unit |
 | Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
 | How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it |
@@ -2706,6 +2776,36 @@ all living units of a player, or looks for the player's unit nearest to a cell. 
 Copy [avenger](examples/avenger/) to `mods/avenger/`. Another orc of the same kind and
 tier comes for the killer of an orc, to the first free cell round them. A new one is
 avenged as well, so a setting limits their number in a mission, and [mod memory](#mod-memory) counts them.
+
+### Find the units near a place
+
+```python
+def on_second(e):
+    for hero in e.party:
+        for u in get_units(near=hero, reach=3):
+            if get_relation(u.owner, hero.owner) == "hostile":
+                ui.float_text(hero, "!")
+                break
+```
+
+`get_units(near=None, reach=None, owner=None)` gives the living units on the map as they are now, without bodies and buildings.
+Each has all the fields of `e.target`. The call changes nothing.
+
+| Argument | Meaning |
+|---|---|
+| `near` | A unit, which is not in the list itself, or a cell `(x, y)`. The nearest unit comes first, and of two equally near the one with the lower `id`. Without it the list goes by `id` |
+| `reach` | 1 to 255 cells from `near`, counted edge to edge as for a weapon: a neighbour is at 1. Only together with `near` |
+| `owner` | A player number, as in `unit.owner`. A number no player has is an error |
+
+The list holds up to 64 units, the nearest ones. It costs 64 steps and one more for each unit in it.
+A full list takes 5 KiB of the 256 KiB of temporary data of a call, so one function can make about 50 of them.
+Ask once and keep the list, not once for each unit of a list.
+An event sees every unit. A window, a map line and a press see only those the player is shown.
+A cell off the map has nobody near it. A unit that `spawn_unit` has made in the same function is in the list.
+In a town there is no map: a press stops with "This action is only available on a map", and in a window the call is an error.
+
+Mistakes to avoid: `get_units()[0]` when nobody is there, and taking every unit near for an enemy. The party and its
+friends are in the list too, so ask `get_relation`.
 
 ### Players and diplomacy
 
@@ -2974,6 +3074,10 @@ The fifth pays 500 gold on the spot with `modify_gold(e.attacker, 500)`, and
 the line then shows the hunts won in this campaign. Gold comes before the
 count, so after a refusal the next orc pays.
 Use a setting for a player option. Use memory for a count or a reward the game owes.
+
+A unit can be remembered by its `id`. 0 is the `id` of a real unit, so let "nobody" be -1: `min = -1` and `default = -1`.
+A LOAD keeps the `id` of every unit. It is not kept for a creature of your mod that left the map while the mod was off
+and came back with it, and it means nothing in the next mission.
 
 ## Settings that change in play
 

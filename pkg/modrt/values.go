@@ -618,6 +618,7 @@ func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect              { retu
 func (noUnits) CountItem(uint32, string) (int64, bool)                    { return 0, true }
 func (noUnits) HasRoom(uint32, string) (fits, known bool)                 { return false, true }
 func (noUnits) Cell(rules.CellAsk) (rules.CellState, error)               { return rules.CellState{}, rules.ErrNoMap }
+func (noUnits) UnitsNear(rules.UnitsAsk) ([]uint32, error)                { return nil, rules.ErrNoMap }
 func (noUnits) Players() ([]rules.Player, error)                          { return nil, rules.ErrNoMap }
 func (noUnits) Relation(int64, int64) (rules.Relation, error)             { return 0, rules.ErrNoMap }
 func (noUnits) EnchantChoices(rules.ItemRef, uint8) []rules.EnchantChoice { return nil }
@@ -662,6 +663,9 @@ func (p sampleUnits) Unit(id uint32) (rules.Unit, bool) {
 func (p sampleUnits) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{Hidden: true}, nil
 }
+
+// UnitsNear is nobody: the editor shows a page without its map.
+func (p sampleUnits) UnitsNear(rules.UnitsAsk) ([]uint32, error) { return nil, nil }
 
 // Players is the one player of a page shown without its map, by the number its
 // hero has as owner.

@@ -51,6 +51,7 @@ const (
 	readPlayers
 	readPlayerName
 	readRelation
+	readUnitsNear
 )
 
 // readKey is one question to a Units.
@@ -60,6 +61,7 @@ type readKey struct {
 	n    int
 	word string
 	cell rules.CellAsk
+	near rules.UnitsAsk
 	pair [2]int64
 }
 
@@ -84,6 +86,10 @@ type (
 	playersAnswer struct {
 		rows []rules.Player
 		err  error
+	}
+	nearAnswer struct {
+		ids []uint32
+		err error
 	}
 	relationAnswer struct {
 		relation rules.Relation
@@ -142,6 +148,9 @@ func (k readKey) ask(u Units) any {
 	case readPlayers:
 		rows, err := u.Players()
 		return playersAnswer{rows, err}
+	case readUnitsNear:
+		ids, err := u.UnitsNear(k.near)
+		return nearAnswer{ids, err}
 	case readPlayerName:
 		return u.PlayerName(id)
 	case readRelation:
@@ -169,6 +178,9 @@ func sameAnswer(a, b any) bool {
 	case playersAnswer:
 		now := b.(playersAnswer)
 		return slices.Equal(a.rows, now.rows) && (a.err == nil) == (now.err == nil)
+	case nearAnswer:
+		now := b.(nearAnswer)
+		return slices.Equal(a.ids, now.ids) && (a.err == nil) == (now.err == nil)
 	case relationAnswer:
 		now := b.(relationAnswer)
 		return a.relation == now.relation && (a.err == nil) == (now.err == nil)
@@ -341,6 +353,11 @@ func (r *Reads) HasRoom(id uint32, word string) (fits, known bool) {
 func (r *Reads) Cell(ask rules.CellAsk) (rules.CellState, error) {
 	a := readOf[cellAnswer](r, readKey{kind: readCell, cell: ask})
 	return a.state, a.err
+}
+
+func (r *Reads) UnitsNear(ask rules.UnitsAsk) ([]uint32, error) {
+	a := readOf[nearAnswer](r, readKey{kind: readUnitsNear, near: ask})
+	return a.ids, a.err
 }
 
 func (r *Reads) Players() ([]rules.Player, error) {

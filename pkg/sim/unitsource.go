@@ -120,6 +120,7 @@ type ScriptUnits struct {
 	// viewer is the player a window or a press answers, zero in an event.
 	viewer uint32
 	cells  *cellPicture
+	places *unitPlaces
 	// player is who pressed a button of a page, zero outside a press: his
 	// hired people show him what his heroes do.
 	player uint32

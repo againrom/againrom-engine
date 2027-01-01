@@ -388,25 +388,67 @@ func potionPool(current, maximum, amount int32) int32 {
 	return int32(v)
 }
 
+// consumeCarriedUnit destroys one unit of stack index of entity i's pack.
 func (w *World) consumeCarriedUnit(i, index int) bool {
+	return w.consumeCarried(i, 1, func(at int, _ *ItemInstance) bool { return at == index })
+}
+
+// consumeCarried is the one end of things in a pack: it destroys count units
+// of the stacks of entity i that fits names, the lowest stack first, all of
+// them or none. While a script runs, a pass may hold the pack as it was, so
+// the change is made on a copy.
+func (w *World) consumeCarried(i int, count uint32, fits func(at int, item *ItemInstance) bool) bool {
+	var held uint64
+	for k := range w.carried[i] {
+		if s := &w.carried[i][k]; s.Code != 0 && fits(k, &s.ItemInstance) {
+			held += uint64(s.Count)
+		}
+	}
+	if count == 0 || held < uint64(count) {
+		return false
+	}
 	live := w
-	if w.savedObjects != nil || w.entities[i].ActorLoad.Source.Class != 0 {
+	if w.savedObjects != nil || w.entities[i].ActorLoad.Source.Class != 0 || w.scripted.pictures != nil {
 		n := w.sourceMutationCopy(i)
 		w = &n
 	}
 	before := w.beginLoadMutation(i)
-	item, ok := w.takeCarriedObject(i, index, false)
-	if !ok {
-		return false
-	}
-	if item.ObjectID != 0 && w.savedObjects.Dispose(item.ObjectID) != nil {
-		return false
+	for at, k := 0, 0; count != 0; at++ {
+		s := &w.carried[i][k]
+		if s.Code == 0 || s.Count == 0 || !fits(at, &s.ItemInstance) {
+			k++
+			continue
+		}
+		n, rest := min(s.Count, count), s.Count > count
+		if !w.destroyCarried(i, k, n) {
+			return false
+		}
+		if count -= n; rest {
+			k++
+		}
 	}
 	if !w.finishLoadMutation(i, before) || !w.savedMutationValid() {
 		return false
 	}
 	if w != live {
-		*live = *w
+		live.keepUnitView(i)
+		live.publishHeld(*w)
 	}
 	return true
+}
+
+// destroyCarried destroys count units of stack index, or the whole stack. The
+// caller owns the candidate and applies the actor's load once.
+func (w *World) destroyCarried(i, index int, count uint32) bool {
+	old := w.carried[i][index]
+	if count == 1 || count == old.Count {
+		item, ok := w.takeCarriedObject(i, index, count > 1)
+		return ok && (item.ObjectID == 0 || w.savedObjects.Dispose(item.ObjectID) == nil)
+	}
+	if old.ObjectID == 0 {
+		w.carried[i][index].Count -= count
+		return true
+	}
+	from := SavedItemLocation{w.savedPackOwner(i), uint32(index)}
+	return w.savedObjects != nil && w.savedObjects.SpendAt(old.ObjectID, from, old, count) == nil && w.syncSavedItemViews(old.ObjectID, old, i)
 }

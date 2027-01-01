@@ -254,21 +254,39 @@ func gainedCell(was, now []ItemStack) int {
 	return slices.IndexFunc(now, func(s ItemStack) bool { return units(now, &s) > units(was, &s) })
 }
 
-func (a eventAct) GiveItem(to eventTarget, name string) (bool, error) {
+// packOf is the unit and the thing of a call for a pack, -1 for a unit or a
+// thing that refuses it.
+func (a eventAct) packOf(to eventTarget, name string) (int, ItemInstance, error) {
 	words := a.w.scripted.words
 	if words == nil {
-		return false, nil
+		return -1, ItemInstance{}, nil
 	}
 	item, ok := words.Named(name)
 	if !ok {
-		return false, fmt.Errorf("unknown item %q", name)
+		return -1, item, fmt.Errorf("unknown item %q", name)
 	}
-	i := a.standing(to)
-	if i < 0 || item.Empty() {
-		return false, nil
+	if item.Empty() {
+		return -1, item, nil
+	}
+	return a.standing(to), item, nil
+}
+
+func (a eventAct) GiveItem(to eventTarget, name string, count uint32) (bool, error) {
+	i, item, err := a.packOf(to, name)
+	if i < 0 {
+		return false, err
 	}
 	a.begin()
-	return a.w.giveCarried(i, StackItem(item, 1)), nil
+	return a.w.giveCarried(i, NewStacks(item, count, a.w.SpellGame())...), nil
+}
+
+func (a eventAct) TakeItem(to eventTarget, name string, count uint32) (bool, error) {
+	i, item, err := a.packOf(to, name)
+	if i < 0 || i >= len(a.w.carried) || !a.w.sourceMutationReady(i) {
+		return false, err
+	}
+	a.begin()
+	return a.w.consumeCarried(i, count, func(_ int, held *ItemInstance) bool { return a.w.scripted.words.Same(held, &item) }), nil
 }
 
 func (a eventAct) GiveExperience(to eventTarget, amount int64, slot int32) ([]rules.Gain, error) {
