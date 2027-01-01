@@ -484,6 +484,7 @@ def on_before_damage(e):
 def on_kill(e): pass
 def on_mission_started(e): pass
 def on_mission_won(e): pass
+def on_between_missions(e): pass
 def on_training(e):
     if e.mission: return e.mission - 1
 def on_weapon(e): return 2
@@ -528,6 +529,7 @@ def on_clear_path(e):
 		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
 		{rules.MissionStarted, 0, "on_mission_started party [3 4] -> steps 2"},
 		{rules.MissionWon, 0, "on_mission_won party [3 4] -> steps 2"},
+		{rules.BetweenMissions, 20, "on_between_missions mission 20 next 0 party [3 4] -> steps 2"},
 		{rules.Training, 0, "on_training hero 3 enemy 9 miss 1 amount 7 -> pass, XP 0"},
 		{rules.Training, 1, "on_training hero 3 enemy 9 miss 1 amount 7 -> 0%, XP 0"},
 		{rules.Training, 51, "on_training hero 3 enemy 9 miss 1 amount 7 -> 50%, XP 12"},

@@ -64,6 +64,7 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		return 0, fmt.Errorf("sim: actor creation identity space exhausted")
 	}
 	template.ID = id
+	person := template.SourceBinding.TokenRow
 	template.victimKinds, template.deadRank, template.AreaHitCount = victimKindList{}, 0, 0
 	template.CellMoveWord, template.blessPrepared, template.teleportPrepared, template.HandedOver = 0, 0, 0, false
 	if p.suppressRewards {
@@ -129,6 +130,9 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	// A reused id keeps the unit's place in id order.
 	i, _ := slices.BinarySearchFunc(n.entities, id, func(e Entity, id EntityID) int { return cmp.Compare(e.ID, id) })
 	n.entities = slices.Insert(n.entities, i, template)
+	if template.Humanoid && template.MapUnitID == 0 && person != 0 {
+		n.SetPersonRows(map[EntityID]uint16{id: person})
+	}
 	if !p.inherited {
 		n.constructFacing(&n.entities[i])
 	}

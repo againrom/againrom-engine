@@ -33,6 +33,9 @@ type winInput struct {
 	won    bool
 	// waiver is what the player goes on without; nil where no panel asks him.
 	waiver *winWaiver
+	// played is that the player took the win of a mission he played: only then
+	// the scripts hear of it (tellBetween).
+	played bool
 	before *sim.World
 }
 
@@ -97,6 +100,8 @@ type winState struct {
 	home    *Town
 	city    *originalCitySaveState
 	waitErr error
+	// told is that the scripts have heard of the win.
+	told bool
 }
 
 // winWrite is one write of a row; a non-empty answer is the refusal.
@@ -139,7 +144,7 @@ type winRowSet struct {
 func winRowSets() []winRowSet {
 	return []winRowSet{
 		{guard: bankWin, bank: true,
-			rows:  []winRow{{record: []winWrite{bankFinish}, settle: []winWrite{bankGuest, bankComplete}, exits: []winExit{{place: bankPlace}}}},
+			rows:  []winRow{{record: []winWrite{bankFinish}, settle: []winWrite{bankGuest, bankComplete, bankBetween}, exits: []winExit{{place: bankPlace}}}},
 			route: bankRoute, home: bankHome, travel: directTravel},
 		{
 			rows: []winRow{
@@ -355,6 +360,13 @@ func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 	return ""
 }
 
+// bankBetween tells the scripts of the win once the bank, the purse and the
+// party have taken it.
+func bankBetween(f *FrontEnd, in winInput, s *winState) string {
+	f.tellBetween(in, s, f.Town.second.destination(s.link))
+	return ""
+}
+
 func bankPlace(f *FrontEnd, _ winInput, s *winState) (int, string) {
 	return f.Town.second.destination(s.link), ""
 }
@@ -468,6 +480,8 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 			s.waitErr = err
 			return -1, ""
 		}
+		// The next link writes the campaign that waits into its save at once.
+		f.tellBetween(in, s, next.Number)
 		start := f.startAfterWin
 		if g.main() {
 			start = func(n int, w *sim.World) (int, string) { return f.startGuestMission(n, w, nil, nil, nil) }
@@ -510,6 +524,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 		f.Town.guest = g.previous
 		install := f.townInstall()
 		f.retainReturnCity(install, in.n, in.w)
+		f.tellBetween(in, s, 0)
 		f.CampaignSession.enterTown(townArrival{arrive: f.arriveInTown, welcome: f.addChapterCompanions},
 			landingTown(install.campaign, tableMissions(f.Table), g.mission))
 		return 0, fmt.Sprintf("mission %d won - the party goes on to the town", in.n)
@@ -542,6 +557,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 			if g.direct {
 				f.Town.Arrive()
 			}
+			f.tellBetween(in, s, 0)
 			f.CampaignSession.enterTown(townArrival{arrive: f.arriveInTown, welcome: f.addChapterCompanions}, f.Town.currentMain())
 		}
 	}
@@ -553,6 +569,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 		s.install = f.townInstall()
 		return chapterPlace(f, in, s)
 	}
+	f.tellBetween(in, s, 0)
 	if npc := g.mission.Companion(); npc != 0 {
 		if m, ok := (campaignHeroes{party: s.members}).lookup(companionKey(npc)); ok {
 			return 0, fmt.Sprintf("mission %d won - %s returns; the party goes on to the town", in.n, m.Name)
@@ -582,7 +599,21 @@ func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 	w := in.w
 	return f.CampaignSession.finishMission(s.install, in.n, in.party, w, in.ids, in.roster,
 		townArrival{carried: true, arrive: f.arriveInTown, welcome: f.addChapterCompanions,
+			between: func(next int, town bool) {
+				if town {
+					next = f.missionAfterWin(in.n)
+				}
+				f.tellBetween(in, s, next)
+			},
 			guest: func(won int) (int, string) { return f.startAfterWin(won, w) }})
+}
+
+// missionAfterWin is the mod mission startAfterWin opens, 0 for none.
+func (f *FrontEnd) missionAfterWin(n int) int {
+	if m, ok := tableMissions(f.Table).AfterWin(n, campaignHero(nil, f.Carried)); ok {
+		return m.Number
+	}
+	return 0
 }
 
 // startAfterWin opens the mod mission that follows won mission n once the

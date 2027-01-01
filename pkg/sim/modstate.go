@@ -15,9 +15,12 @@ func (u *ScriptUnits) Live(id uint32, field int32) (int32, bool) {
 			return 0, false
 		}
 	}
-	rows := u.w.liveSettings
+	rows, globals := u.w.liveSettings, u.w.globals
 	if u.picture {
-		rows = u.live
+		rows, globals = u.live, u.globals
+	}
+	if f.Global != 0 {
+		return u.w.globalField(globals, f, field), true
 	}
 	return liveValue(rows, f, EntityID(id), field), true
 }
@@ -45,6 +48,13 @@ func (w *World) writeLive(actor EntityID, field, value int32, stateOnly bool) bo
 	f := fields[field]
 	if stateOnly && !f.State || value < f.Min || value > f.Max || f.Hero && !w.stateHero(actor) || !f.Hero && actor != 0 {
 		return false
+	}
+	if f.Global != 0 {
+		if !w.holdsGlobal(f) {
+			return false
+		}
+		w.setGlobal(f.Global, value)
+		return true
 	}
 	w.setLive(actor, field, value)
 	return true

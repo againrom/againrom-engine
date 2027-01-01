@@ -46,6 +46,7 @@ var events = []eventSpec{
 	{"on_clear_path", rules.ClearingPath, 8, 1024, clearPathFields, clearPathAnswer, false, clearPathTrace, clearPathAnswerTrace},
 	{"on_mission_started", rules.MissionStarted, 64, 4096, partyFields, nil, false, partyTrace, nil},
 	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
+	{"on_between_missions", rules.BetweenMissions, 1, 4096, betweenFields, nil, false, betweenTrace, nil},
 }
 
 // chained reports that every mod's function runs, in load order. The others
@@ -120,6 +121,15 @@ func partyFields(e rules.Event) starlark.StringDict {
 		units[i] = unitFields(e.Units, u)
 	}
 	return starlark.StringDict{"party": starlark.NewList(units)}
+}
+
+func betweenFields(e rules.Event) starlark.StringDict {
+	f := partyFields(e)
+	f["next"] = starlark.None
+	if e.Next != 0 {
+		f["next"] = starlark.MakeInt64(int64(e.Next))
+	}
+	return f
 }
 
 func participants(e rules.Event, hero, enemy string) starlark.StringDict {
@@ -724,6 +734,10 @@ func partyTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("party %d -> %s", ids, outcome)
 }
 
+func betweenTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("mission %d next %d %s", e.Mission, e.Next, partyTrace(e, outcome, 0))
+}
+
 func clearPathAnswerTrace(answer int64) string { return starlark.Bool(answer == 1).String() }
 
 func castTrace(e rules.Event, outcome string, _ int32) string {
@@ -804,6 +818,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		if p.answer == nil && len(settings.AttrNames()) == 0 {
 			values = starlark.None
 		}
+		members, _ := seen.Units.(modui.Units)
 		seen.Units = withMemory(seen.Units, p.memory)
 		fields := p.input(seen, values)
 		event := record(fields)
@@ -830,6 +845,17 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		call.event, call.now, call.page, call.give = input, e.Units, nil, nil
 		if e.Give != nil {
 			call.give = func(to rules.Recipient, n int64, slot int32) ([]rules.Gain, error) { return e.Give(to, n, slot), nil }
+		}
+		if p.kind == rules.BetweenMissions {
+			// The town changes a member it finds by his name.
+			act.units = members
+			call.give = func(to rules.Recipient, n int64, slot int32) ([]rules.Gain, error) {
+				target := act.target(to.ID)
+				target.Party = to.Party
+				gains, err := e.Act.GiveExperience(target, n, slot)
+				call.now = e.Act.Units()
+				return gains, err
+			}
 		}
 		call.trace = func(gains []rules.Gain, asked int64) {
 			if opt.Trace != nil {

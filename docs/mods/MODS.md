@@ -263,6 +263,12 @@ refusal names the users. The trigger wizard and the Dialog window's replies
 offer "A global compared", "Set a global" and "Add to a global" by name, with
 a choice that adds a global and puts it in the slot.
 
+Scripts of the same mod read a global as `e.state.mill_coins`, `v.state.mill_coins` or `p.state.mill_coins` and write
+it with `set_state` and `modify_state`, as they do [mod memory](#mod-memory): in an event, in a press of a town and in
+[`on_between_missions`](#between-two-missions). On a map of the mod the script and the triggers share one value. On the map of
+the game or of another mod a script reads the campaign's value, and a write stops the function. A result beyond the
+int32 range is refused, where the action of a map wraps. In a network game a global reads its starting value.
+
 A town's offer row can also wait on a global: see "Offer rows that wait on a
 global" under Towns.
 
@@ -624,6 +630,7 @@ With several mods the later one in the load order is asked first and one answer 
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
 | `on_mission_won` | Fact | `party` | Nothing | Keep the win |
+| `on_between_missions` | Fact | `party` | Nothing | The campaign goes on |
 | `on_experience` | Fact | `hero`, `enemy`, `party` | Nothing | Only `current_action(e)` passes the award on |
 | `on_training` | Question | `hero`, `enemy` | 0 to 100 percent | No extra experience |
 | `on_cast` | Question | `hero` | `(spell_id, target_id)` or `x.pick` | Allow ordinary support |
@@ -677,6 +684,7 @@ The next mod sees the first mod's changes.
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
 | choice | `word`, `name` |
 | cell | `passable`, `free` |
+| hire | `id`, `count`, `full`, `open`, `rest`, `removed` |
 | player | `id`, `name`, `human`, `playing`, `units` |
 | unit effect | `word`, `seconds` |
 | enchantment | `word`, `name`, `value`, `minimum`, `limit` |
@@ -691,6 +699,7 @@ The next mod sees the first mod's changes.
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
 | on_mission_won | `mission`, `time`, `state`, `settings`, `party` |
+| on_between_missions | `mission`, `time`, `state`, `settings`, `party`, `next` |
 | on_experience | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `party`, `skill`, `cause`, `amount`, `value`, `worth` |
 | on_training | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `amount`, `miss` |
 | on_cast | `mission`, `time`, `state`, `settings`, `hero`, `spells`, `attacks`, `heal_cost`, `walking` |
@@ -699,10 +708,12 @@ The next mod sees the first mod's changes.
 | attack offer | `spell`, `target`, `lead`, `pick`, `cost`, `level`, `hp`, `damage`, `friends`, `overlap` |
 | on_weapon | `mission`, `time`, `state`, `settings`, `hero`, `enemy`, `distance`, `phase`, `current`, `by_hand`, `casting`, `first`, `second` |
 | hand set | `weapon`, `shield`, `ready`, `worn`, `allowed`, `reach` |
-| view | `mission`, `time`, `state`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `local`, `place` |
+| view | `mission`, `time`, `state`, `party`, `hero`, `items`, `book`, `settings`, `gold`, `kills`, `stage`, `next`, `local`, `place` |
 | press | `mission`, `time`, `state`, `party`, `hero`, `view`, `id`, `index` |
 
-`mission` is the mission number, zero in town and in network play. In a window or press,
+`mission` is the mission number, zero in town and in network play. `v.stage` is the stage of the campaign and
+`v.next` the list of the missions the party can go to, such as `[20, 21]`. The first game counts the stage by its current
+main mission. Both are for a page of a town: elsewhere the stage is 0 and the list is empty. In a window or press,
 `party` lists the player's permanent heroes, leader first. `p.party` and `p.view.party` share that list.
 Unit flags are 1 or 0 in events and `True` or `False` in windows and presses.
 For `state`, `time` and the two forms of a boolean see [Mod memory](#mod-memory).
@@ -800,7 +811,9 @@ def on_kill(e):
 
 For `Orc_Bow.3`, `kind` is `"orc"`, `type` is `"orc_bow"` and `tier` is 3.
 Use the lower-case part before the dot for the type. The tier defaults to 1.
-Outside this table the kind equals the type. A person has kind `human`, type `None` and tier 0.
+Outside this table the kind equals the type. A person has kind `human` and tier 0. His type is his row of Humans in lower case: a
+mace guard of the tavern, `NPC14_1`, reads as `npc14_1`. The player's own heroes read `None` in a network game.
+So does, in every game, a party member whom no row names: a `[[character]]` with a `key` of its own, or an `npc` that only speaks.
 A mod creature takes its type and tier from `key` and `face`. Enter `forest` under Kind in scripts
 on the Creatures page or add `kind = "forest"` to a `[[creature]]` row of `data/creatures.toml`.
 Use 1 to 32 characters (a-z, 0-9, _) starting with a letter. Omit the field for
@@ -1347,6 +1360,55 @@ def on_mission_started(e):
 
 def on_mission_won(e):
     reward(e.party[0], WIN)
+```
+
+#### Between two missions
+
+`on_between_missions(e)` is called once for each win, when the party is home, the reward is paid and the
+hired men have recovered, and before the next map or the town opens. It is the place to change the campaign.
+A loss, a restart, a mission left, the last mission of the campaign and a network game give no call.
+
+| Read | Meaning |
+|---|---|
+| `e.mission` | The mission just won |
+| `e.next` | The mission that opens at once, `None` when the party goes to its town or to the map |
+| `e.party` | The party as it came home, main hero first. The fallen the game brings back are among them |
+| `e.state` | [Mod memory](#mod-memory). Names of scope `mission` still hold what the won mission left, to read only |
+
+The commands of a [town button](#change-something-in-a-town) work here with the same bounds, `enchant_item` too, and so do `set_state`,
+`modify_state` and `set_setting`. What they change stands in the next save. `give_experience` to the party
+divides the amount among its living heroes. `has_room`, `print` and [`chance`](#act-by-chance) work as in a town. There is no
+map and no screen: `cell`, `get_players`, `get_relation`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
+stop the function, and `-check` names the line. Every mod is told, in load order.
+
+The hires of the campaign can be changed here and nowhere else:
+
+| Call | Result |
+|---|---|
+| `get_hires()` | All hires of the game by number, from 1. Each has `id`, `count` of the men who can be hired, the `full` number, `open` (1 while the town can offer him), `rest` (missions he still rests) and `removed` |
+| `modify_hire(id, amount)` | Adds men, or takes them away with a negative amount, within none and the full number. Returns how many there are now. At none the tavern does not offer them |
+| `set_hire(id, open=False)` | Closes a hire until a script calls `set_hire(id, open=True)`. The game keeps counting his men and his rest. Returns `None` |
+| `remove_hire(id)` | Removes him from this campaign for good: no tavern offers him again and he does not recover. The other calls on him stop the function |
+
+In the first game a hire is a squad: numbers 1 and 2 are the Catapult and the Ballista, 3 to 15 the rows `NPC03` to
+`NPC15`, and 14 are the mace guards. Men taken away come back as the fallen do, one after each later win. `open=True` also puts a
+squad on the campaign's list before its time. He is then offered in each chapter whose own list has him.
+
+In the second game a hire is one man, numbers 1 to 20. His `full` is always 1, and `count` is 1 while he can be
+hired and 0 while he is closed or lost. `modify_hire(id, -1)` closes him and `modify_hire(id, 1)` opens him, also after he
+fell, and no win brings him back by itself. A number the game holds no man for is refused.
+
+A script sets no level: the chapter or the stage of the campaign gives it. `set_hire(id, level=...)` is an error.
+What a script closed or removed stands in the save and stays there when the mod is off. A refusal reads `hire` in `-trace-rules`.
+
+Copy [guards](examples/guards/) to `mods/guards/`. The three mace guards of mission 20 of the first game are the men the
+tavern hires out as number 14. Each who dies there is missing from that squad in the town, and with all three dead the tavern
+offers no mace guards. Later wins give them back one at a time.
+
+```python
+def on_between_missions(e):
+    if e.mission == 20:
+        modify_gold(e.party[0], 500)
 ```
 
 ### Rising text with `ui.float_text`
@@ -1902,6 +1964,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 | `on_before_damage` | 4,096 questions per tick for all mods together, 512 steps per mod in each. Past them the game's own harm stands, reported once |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
+| `on_between_missions` | One call per win, 4,096 steps |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
 | `on_walk_cast` | Up to 8 calls per tick in unit order, 8,192 steps and 16,384 extra unit or cell visits per call |
@@ -2392,19 +2455,20 @@ A later refusal leaves earlier payments in place.
 
 ### Which call runs where
 
-| Call | Loading | Drawing, map line | Press in a town | Press on a map | Press in a shop or an inn on a map | Press in the main menu or Game Options | Event of a mission | `on_before_damage` |
-|---|---|---|---|---|---|---|---|---|
-| `tr`, `print`, `fail`, `count_item`, `has_room`, `find_item`, `enchant_choices`, `enchanted` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `ui.window` and all that draws | no | yes | no | no | no | no | no | no |
-| `ui.message`, `ui.open`, `ui.close`, `ui.set` | no | no | yes | yes | yes | yes | no | no |
-| `ui.float_text` | no | no | no | yes | no | no | yes | yes |
-| `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes |
-| `pay`, `modify_...`, `give_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no |
-| `spawn_unit`, `set_relation` | no | no | no | yes | no | no | yes | no |
-| `chance` | no | no | yes | yes | no | no | yes | yes |
-| `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes |
-| `set_setting` | no | no | yes | yes | no | no | yes | no |
-| `change` | no | no | no | no | no | no | `on_training`, `on_cast`, `on_walk_cast`, `on_weapon` | no |
+| Call | Loading | Drawing, map line | Press in a town | Press on a map | Press in a shop or an inn on a map | Press in the main menu or Game Options | Event of a mission | `on_before_damage` | Between missions |
+|---|---|---|---|---|---|---|---|---|---|
+| `tr`, `print`, `fail`, `count_item`, `has_room`, `find_item`, `enchant_choices`, `enchanted` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `ui.window` and all that draws | no | yes | no | no | no | no | no | no | no |
+| `ui.message`, `ui.open`, `ui.close`, `ui.set` | no | no | yes | yes | yes | yes | no | no | no |
+| `ui.float_text` | no | no | no | yes | no | no | yes | yes | no |
+| `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes | no |
+| `pay`, `modify_...`, `give_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
+| `spawn_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
+| `get_hires`, `set_hire`, `modify_hire`, `remove_hire` | no | no | no | no | no | no | no | no | yes |
+| `chance` | no | no | yes | yes | no | no | yes | yes | yes |
+| `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes | yes |
+| `set_setting` | no | no | yes | yes | no | no | yes | no | yes |
+| `change` | no | no | no | no | no | no | `on_training`, `on_cast`, `on_walk_cast`, `on_weapon` | no | no |
 
 A shop or an inn on a map trades with its own copy of the packs and the purse until its deal goes back to the
 game. A command beside it would be lost or done twice, so its pages only show things. Put the button on a page of the map.
@@ -2736,10 +2800,10 @@ def on_kill(e):
 | Question | Answer |
 |---|---|
 | What does it take | A whole number from 0 to 100. Anything else is an error of the script |
-| Where does it work | In every event of a mission, in facts and in questions, and in a press in a town or in a window of the map. A press on a map [goes on as an order](#change-something-on-a-map), and the number is drawn at its step |
+| Where does it work | In every event of a mission, in facts and in questions, in `on_between_missions`, and in a press in a town or in a window of the map. A press on a map [goes on as an order](#change-something-on-a-map), and the number is drawn at its step |
 | Where does it not | Loading, a drawing function and a map line: an error, and `-check` names the file and the line. A page of a shop or an inn on a map, of the main menu or of Game Options: the handler stops, the player reads why, and `-check` warns |
 | Does it change the game's own luck | No. Its numbers are apart. If your mod does nothing with the answer, the fight goes as it does without the mod |
-| Network play and LOAD | Every machine gets the same answers. After a LOAD of one save the answers are the same as long as the fight goes the same way, and in a town too. With the original generator of random numbers a LOAD in a town may change them |
+| Network play and LOAD | Every machine gets the same answers. After a LOAD of one save the answers are the same as long as the fight goes the same way, and in a town and between missions too. With the original generator of random numbers a LOAD in a town may change them |
 | Two calls | Each call is a new number. To use one answer twice, keep it in a name |
 
 `on_cast`, `on_walk_cast`, `on_clear_path` and `on_weapon` are asked again and again, and
@@ -2868,7 +2932,7 @@ default = 0
 
 Give each of up to 64 names a scope. Use the same keys, types, defaults and bounds
 as [settings](#settings-and-scripts). Omit `label` and `editable`. A name can also
-be a setting of this mod. Keep it out of `data/globals.toml`.
+be a setting of this mod. Keep it out of `data/globals.toml`: a [global](#global-variables) is read through `state` too.
 
 | When | `mission` | `campaign` | `hero` |
 |---|---|---|---|

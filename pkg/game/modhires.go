@@ -151,6 +151,55 @@ func (s hireSums) keep(holds func(id int) bool) hireSums {
 	return out
 }
 
+// hireMark is what a script made of a hire: closed until a script opens him,
+// or removed for good. The game's own cells of him stay as the game writes
+// them (hireRow.stand).
+type hireMark struct {
+	Hire    int  `json:"hire"`
+	Removed bool `json:"removed,omitempty"`
+}
+
+// hireMarks are ascending by hire. They are replaced whole and never edited in
+// place, so a copied Town keeps its own.
+type hireMarks []hireMark
+
+func (m hireMarks) of(id int) (hireMark, bool) {
+	i := slices.IndexFunc(m, func(h hireMark) bool { return h.Hire == id })
+	if i < 0 {
+		return hireMark{}, false
+	}
+	return m[i], true
+}
+
+func (m hireMarks) without(id int) hireMarks {
+	var out hireMarks
+	for _, h := range m {
+		if h.Hire != id {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+func (m hireMarks) with(mark hireMark) hireMarks {
+	out := append(m.without(mark.Hire), mark)
+	slices.SortFunc(out, func(a, b hireMark) int { return cmp.Compare(a.Hire, b.Hire) })
+	return out
+}
+
+// markedHires reads the mod mark's closed and removed hires; numbers out of
+// ascending order are refused.
+func markedHires(m hireMarks) (hireMarks, error) {
+	prior := 0
+	for _, h := range m {
+		if h.Hire <= prior {
+			return nil, fmt.Errorf("the mod mark's hire %d is below 1 or out of order", h.Hire)
+		}
+		prior = h.Hire
+	}
+	return m, nil
+}
+
 // heldSums are the sums of the hires the town's hire state holds selected: a
 // selection that was cleared took its sum with it.
 func (t *Town) heldSums() hireSums {

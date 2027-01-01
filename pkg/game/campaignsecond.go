@@ -274,3 +274,25 @@ func (t *Town) campaignStage() int32 {
 	}
 	return t.second.bank[768]
 }
+
+// pageCampaign is what a page of the town shows of the campaign: its stage,
+// which the first game counts by its main missions, and the missions the party
+// can go to now.
+func (t *Town) pageCampaign() (stage int32, next []int32) {
+	if t == nil {
+		return 0, nil
+	}
+	if t.second == nil {
+		for _, n := range t.Available() {
+			next = append(next, int32(n))
+		}
+		return int32(t.currentMain()), next
+	}
+	for _, at := range t.second.available {
+		if at.kind == placeMission {
+			next = append(next, int32(at.id))
+		}
+	}
+	slices.Sort(next)
+	return t.campaignStage(), next
+}

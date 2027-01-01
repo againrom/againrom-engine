@@ -253,6 +253,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod script can now act on every loss of health by a blow, a spell or poison with `on_damage`, and learns who did it, how much, by what and whether it felled the target. The example vampire heals a hero by a share of the harm he does.
 - [ROM1] The check of a mod now measures a mission title in the font of the world map card. It warned about some titles that fit and missed some Russian titles that are cut.
 - [BASE] The map editor imports a picture for a small button of a mod. It refuses a picture that is not 32x32 and says the size.
+- [BASE] A mod script can now act between two missions with `on_between_missions`: once after each win, when the party is home and before the next map or the town opens. It may pay, enchant, give things and change the memory of the mod, and the next save holds it.
+- [BASE] A mod script now reads the `type` of a person: his row of the Humans table in small letters, `npc14_1` for a mace guard. It read `None` for every person.
+- [BASE] A mod script now reads and changes the global variables of its own maps as `e.state.name`, on the map, in a town and between missions. A page or room of a town also reads the stage of the campaign as `v.stage` and the missions open next as `v.next`.
+- [BASE] Between two missions a mod script can now count the hires of the campaign, take men from them or give them back, close and open them, and remove one for good. The next save holds it.
+- [ROM1] The example mod Three guards: a mace guard who dies in mission 20 is missing from the squad the tavern offers after it.
 - [BASE] A headless `capture` now prints the words of a mod's page: its texts, values, list rows and buttons. It printed only that a mod's screen was open.
 - [BASE] A headless run can choose a row of a mod's list, by its text or by the list's name and the row's number. Only the key `down` moved the choice.
 - [BASE] A headless `capture` now gives a worn finished thing of a mod the name and lines the player sees. It showed the name and lines of its base item.

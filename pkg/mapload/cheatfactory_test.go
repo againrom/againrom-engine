@@ -47,15 +47,22 @@ func TestCheatItemKeepsFactoryEffectsAndExactInstalledNames(t *testing.T) {
 	if kind, typ, tier := unitFamily(&Table{Units: ghostResistanceCollection{{}, {name: "Orc_Shaman.3"}, {name: "Odd_One"}}}, 1); kind != "orc" || typ != "orc_shaman" || tier != 3 {
 		t.Errorf("Orc_Shaman.3 is %q %q %d", kind, typ, tier)
 	}
-	families := &Table{Units: ghostResistanceCollection{{}, {name: "Odd_One"}, {name: "Wolf.1"}}}
+	families := &Table{Units: ghostResistanceCollection{{}, {name: "Odd_One"}, {name: "Wolf.1"}},
+		Humans: ghostResistanceCollection{{}, {name: "NPC14_1"}}}
 	families.Mods.Creatures = map[int]ModCreature{2: NewModCreature("white", "Wolf.1", "other", "hound", 3)}
 	if kind, typ, tier := unitFamily(families, 2); kind != "hound" || typ != "white" || tier != 3 ||
 		NewModCreature("white", "Wolf.1", "other", "", 3).Kind != "wolf" || NewModCreature("white", "Wolf.1", "", "", 3).Kind != "white" {
 		t.Fatal(kind, typ, tier)
 	}
-	for _, pair := range [][2]string{{"kind", "hound"}, {"type", "white"}, {"kind", "odd_one"}, {"kind", "druid"}, {"type", "druid_male3"}} {
+	for _, pair := range [][2]string{{"kind", "hound"}, {"type", "white"}, {"kind", "odd_one"}, {"kind", "druid"}, {"type", "druid_male3"}, {"type", "npc14_1"}} {
 		if !KnownUnitWord(families, pair[0], pair[1]) || KnownUnitWord(families, pair[0], pair[1]+"_typo") {
 			t.Error(pair)
+		}
+	}
+	people := scriptWords{table: families}
+	for row, want := range []string{"", "npc14_1", ""} {
+		if kind, typ, tier := people.Family(row, true); kind != "human" || typ != want || tier != 0 {
+			t.Error("person", row, kind, typ, tier)
 		}
 	}
 	potion, ok := CheatItem("Potion Custom", table)

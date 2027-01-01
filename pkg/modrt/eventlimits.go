@@ -33,13 +33,13 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range pageCalls {
 		fields[name] = true
 	}
-	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "gold", "seconds", "passable", "free"} {
+	for _, name := range []string{"unit", "kills", "stage", "place", "view", "index", "local", "get", "items", "book", "gold", "seconds", "passable", "free"} {
 		fields[name] = true
 	}
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
-	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, playerNames, (&enchantValue{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()} {
+	for _, names := range [][]string{unitNames, itemNames, spellNames, statNames, skillNames, playerNames, hireNames, (&enchantValue{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()} {
 		for _, name := range names {
 			fields[name] = true
 		}
@@ -329,7 +329,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "chance", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "enchant_item", "spawn_unit", "set_relation", "set_hire", "modify_hire", "remove_hire", "chance", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
@@ -356,6 +356,7 @@ var eventEnv = func() starlark.StringDict {
 	for _, name := range []string{"get_players", "get_relation"} {
 		env[name] = starlark.NewBuiltin(name, playerCall)
 	}
+	env["get_hires"] = starlark.NewBuiltin("get_hires", getHires)
 	env["print"] = starlark.NewBuiltin("print", printCall)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {

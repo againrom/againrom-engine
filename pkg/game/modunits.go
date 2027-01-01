@@ -224,17 +224,23 @@ type memberUnits struct {
 	town  *townScreen
 	held  map[uint32]sim.Holdings
 	entry modStore[partySetting]
+	// globals are the campaign's globals; the store is replaced whole, so a
+	// picture keeps the one it was opened on.
+	globals modGlobalStore
+	// won is the World of the mission just won, whose memory
+	// on_between_missions still reads; nil anywhere else.
+	won *sim.World
 }
 
 func (t *townScreen) PageItems() modui.Units { return &memberUnits{town: t, in: t.in} }
 
 func (t *townScreen) memberUnits() *memberUnits {
-	return &memberUnits{town: t, in: t.in, party: t.sess.Carried, entry: liveKind.storeOf(t.sess.Town)}
+	return &memberUnits{town: t, in: t.in, party: t.sess.Carried, entry: liveKind.storeOf(t.sess.Town), globals: t.sess.Town.modGlobals(), won: t.won}
 }
 
 // Open is a copy of the party that the calls of a press do not reach.
 func (u *memberUnits) Open() rules.UnitSource {
-	p := &memberUnits{town: u.town, entry: u.entry, in: u.in, party: mapload.CloneParty(u.party), packs: make(map[int][]sim.ItemStack)}
+	p := &memberUnits{town: u.town, entry: u.entry, globals: u.globals, won: u.won, in: u.in, party: mapload.CloneParty(u.party), packs: make(map[int][]sim.ItemStack)}
 	for i := range p.party {
 		p.packs[i] = slices.Clone(u.pack(i))
 	}
@@ -347,7 +353,10 @@ func (u *memberUnits) Family(id uint32) (kind, typ string) {
 }
 
 func (u *memberUnits) family(m *mapload.PartyMember) (string, string, int32) {
-	return u.itemWords().Family(mapload.MemberUnitRow(*m, u.in.Table), !m.UnitMember())
+	if m.UnitMember() {
+		return u.itemWords().Family(mapload.MemberUnitRow(*m, u.in.Table), false)
+	}
+	return u.itemWords().Family(mapload.PartyPersonRow(*m, mapload.StartingHero(u.party), u.in.Table), true)
 }
 
 func (u *memberUnits) itemWords() sim.ScriptWords {

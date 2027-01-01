@@ -20,6 +20,8 @@ const (
 	MissionStarted
 	MissionWon
 	Pressing
+	// BetweenMissions is told by the campaign after a won mission, in no World.
+	BetweenMissions
 	eventCount
 )
 
@@ -34,6 +36,9 @@ type LiveField struct {
 	State, Mission          bool
 	Choices, ChoiceLabels   []string
 	Min, Max, Default       int32
+	// Global is the number of the mod's global variable the field stands for,
+	// 0 for none: its value is the global's and no live setting holds it.
+	Global int32
 }
 
 func (r Rules) WithLiveFields(fields []LiveField, digest string) Rules {
@@ -218,7 +223,10 @@ type Event struct {
 	// outside a World.
 	Units UnitSource
 	// Mission is the number of the mission, 0 in a network game.
-	Mission             int32
+	Mission int32
+	// Next, of BetweenMissions, is the mission that opens without a town, 0 for
+	// none.
+	Next                int32
 	Hero, Enemy, Fallen Unit
 	Ally                bool
 	Miss                bool
@@ -258,11 +266,11 @@ func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
 
 func (r *Rules) Listens(kind EventKind) bool { return r.events[kind].Decide != nil }
 
-// Listening reports that some event or press of a page has a function: each may
-// put a unit on the map.
+// Listening reports that some event of a World or press of a page has a
+// function: each may put a unit on the map. Between missions there is no map.
 func (r *Rules) Listening() bool {
 	for i := range r.events {
-		if r.events[i].Decide != nil {
+		if EventKind(i) != BetweenMissions && r.events[i].Decide != nil {
 			return true
 		}
 	}

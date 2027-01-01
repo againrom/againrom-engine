@@ -213,6 +213,7 @@ func TestScriptFieldsMatchGuide(t *testing.T) {
 			}
 			check("player", players.(starlark.Tuple)[0], false)
 			check("player", &playerValue{}, true)
+			check("hire", &hireValue{}, true)
 			check("view", v, false)
 			check("press", p, false)
 			first := func(obj starlark.Value, name string) starlark.Value { return read(obj, name).(starlark.Tuple)[0] }

@@ -68,7 +68,7 @@ func entryField(r sim.Rules, id string, v partySetting) (int32, int32, bool) {
 
 func recordField(r sim.Rules, id string, v mod.SettingRecord, state, hero, mission bool) (int32, int32, bool) {
 	for i, f := range r.LiveFields() {
-		if f.Mod != id || f.Key != v.Key || f.State != state || f.Hero != hero || f.Mission != mission {
+		if f.Mod != id || f.Key != v.Key || f.Global != 0 || f.State != state || f.Hero != hero || f.Mission != mission {
 			continue
 		}
 		val, err := v.Parse()
@@ -211,7 +211,7 @@ func carryLiveEntry(c carrierTown) error {
 	store := modStore[partySetting]{}
 	for id, rows := range c.t.liveEntry {
 		// The World holds no value of a mod that is off.
-		off := !slices.ContainsFunc(fields, func(f rules.LiveField) bool { return f.Mod == id })
+		off := !slices.ContainsFunc(fields, func(f rules.LiveField) bool { return f.Mod == id && f.Global == 0 })
 		for _, v := range rows {
 			if off || v.state && !active[v.Member] || !v.state && !present[v.Member] {
 				store[id] = append(store[id], v)

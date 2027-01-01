@@ -50,6 +50,10 @@ type diaryRuntime struct {
 	// cards the counted rows of a row's look, where not the row alone.
 	counted map[uint16]uint16
 	cards   map[uint16][]uint16
+	// persons is the Humans row of each person whom no placement names: the
+	// party at the mission's start, those made in the mission and, after LOAD,
+	// whom the file binds to one. It is replaced, never edited.
+	persons map[EntityID]uint16
 }
 
 // countedRow is the Units row the Diary counts a kill of u under.
@@ -64,7 +68,7 @@ func (d *diaryRuntime) countedRow(u DiaryUnit) int {
 // A world with no rows records no kill.
 func (w *World) SetDiaryUnits(rows int, units map[uint16]DiaryUnit) {
 	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), types: w.diary.types,
-		counted: w.diary.counted, cards: w.diary.cards}
+		counted: w.diary.counted, cards: w.diary.cards, persons: w.diary.persons}
 	w.constructPlayerDiary()
 }
 
@@ -205,7 +209,7 @@ func (w *World) DiaryRows() int { return w.diary.rows }
 func (w *World) CopyDiaryUnits(src *World) {
 	if src != nil {
 		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), types: maps.Clone(src.diary.types),
-			counted: maps.Clone(src.diary.counted), cards: maps.Clone(src.diary.cards)}
+			counted: maps.Clone(src.diary.counted), cards: maps.Clone(src.diary.cards), persons: src.diary.persons}
 		w.constructPlayerDiary()
 	}
 }
@@ -226,6 +230,61 @@ func (w *World) UnitsRow(e Entity) int {
 	}
 	u, _ := w.diaryUnitOf(e)
 	return int(u.Row)
+}
+
+// SetPersonRows adds the Humans rows of persons no placement names.
+func (w *World) SetPersonRows(rows map[EntityID]uint16) {
+	all := maps.Clone(w.diary.persons)
+	if all == nil {
+		all = map[EntityID]uint16{}
+	}
+	maps.Copy(all, rows)
+	w.diary.persons = all
+}
+
+// boundPersonRow is the Humans row a file or a builder bound e to, 0 for none.
+func boundPersonRow(e *Entity) uint16 {
+	if class := e.SourceBinding.ActorClass(); class == 2 || class == 3 {
+		return e.SourceBinding.TokenRow
+	}
+	return 0
+}
+
+// SettlePersonRows makes the rows those of the persons who stand in w and no
+// placement names: the row installed for each, else what he is bound to. So a
+// loaded World holds the rows the played one does, whoever is of the party.
+func (w *World) SettlePersonRows() {
+	rows := map[EntityID]uint16{}
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.MapUnitID != 0 {
+			continue
+		}
+		row := w.diary.persons[e.ID]
+		if row == 0 {
+			row = boundPersonRow(e)
+		}
+		if row != 0 {
+			rows[e.ID] = row
+		}
+	}
+	w.diary.persons = rows
+}
+
+// personRow is the Humans row e was built from, 0 when none is held. The row of
+// a person no placement names is known to the machine that started the mission
+// alone, so a network game has none.
+func (w *World) personRow(e *Entity) int {
+	if row := boundPersonRow(e); row != 0 {
+		return int(row)
+	}
+	if e.MapUnitID != 0 {
+		return int(w.diary.units[e.MapUnitID].Row)
+	}
+	if w.networkSession {
+		return 0
+	}
+	return int(w.diary.persons[e.ID])
 }
 
 // diaryUnitOf is the row and face an entity's Diary scope names. A source

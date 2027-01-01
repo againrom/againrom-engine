@@ -45,7 +45,7 @@ func NewScriptWords(t *Table) sim.ScriptWords { return &scriptWords{table: t, di
 
 func (s *scriptWords) Family(row int, person bool) (kind, typ string, tier int32) {
 	if person {
-		return personKind, "", 0
+		return personKind, personType(s.table, row), 0
 	}
 	return unitFamily(s.table, row)
 }

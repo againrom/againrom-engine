@@ -352,6 +352,22 @@ func TestTownModPlacesReadCampaignHero(t *testing.T) {
 		if got := inTown.Party(); !slices.Equal(got, []uint32{3, 1}) {
 			t.Fatal("town order", got)
 		}
+		// A page of a town reads the stage and the missions the party can go to.
+		bank := newSecondCampaign()
+		bank.bank[768], bank.available = 30, []partyPlace{{placeMission, 12}, {placeTown, 1}, {placeMission, 11}}
+		for _, c := range []struct {
+			town  *Town
+			stage int32
+			next  []int32
+		}{
+			{&Town{main: 20, available: map[int]bool{20: true, 21: true, 22: true}, won: map[int]bool{21: true}}, 20, []int32{20, 22}},
+			{&Town{second: bank}, 30, []int32{11, 12}},
+			{nil, 0, nil},
+		} {
+			if stage, next := c.town.pageCampaign(); stage != c.stage || !slices.Equal(next, c.next) {
+				t.Fatal("stage and missions of a town page", stage, next, c.stage, c.next)
+			}
+		}
 		if inTown.Number(2, rules.UnitMaxMana) != 12 {
 			t.Fatal("hire's mana")
 		}

@@ -131,7 +131,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		marked.locations = marked.locations.inTown(decoded.town, decoded.stands)
 	}
 	if decoded.town != nil {
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
 	}
 	if marked.changed {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)

@@ -74,7 +74,10 @@ type Snapshot struct {
 	// hirePaid is what the party paid for its selected hires at capture; the
 	// mod mark writes it.
 	hirePaid hireSums
-	kept     *keptPart
+	// hireMarks are the hires a script closed or removed, at capture; the mod
+	// mark writes them.
+	hireMarks hireMarks
+	kept      *keptPart
 	// dead is the town's registry dead at capture; the mod mark writes it.
 	dead []string
 	// locations are the party members' world-map places at capture; the mod

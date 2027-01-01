@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -54,12 +55,15 @@ func (t *townScreen) campaignValues(member mapload.PartyMember) []int32 {
 	r := mapload.TableRules(t.in.Table)
 	values := make([]int32, len(r.LiveFields()))
 	for i, f := range r.LiveFields() {
-		values[i] = campaignValue(r, t.sess.Town.liveEntry, member, f)
+		values[i] = campaignValue(r, t.sess.Town.liveEntry, t.sess.Town.globals, member, f)
 	}
 	return values
 }
 
-func campaignValue(r rules.Rules, entry modStore[partySetting], member mapload.PartyMember, f rules.LiveField) int32 {
+func campaignValue(r rules.Rules, entry modStore[partySetting], globals modGlobalStore, member mapload.PartyMember, f rules.LiveField) int32 {
+	if f.Global != 0 {
+		return globalOf(globals, f.Mod, mod.Global{ID: f.Global, Initial: f.Default})
+	}
 	key := partySetting{state: f.State}
 	key.Key = f.Key
 	if f.Hero {
@@ -91,7 +95,9 @@ func (t *townScreen) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
 	}
 	i, _ := t.modMember()
 	if !hero || i < 0 {
-		return 0, modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues(mapload.PartyMember{}), Units: t.memberUnits()}
+		snap := modui.Snapshot{Gold: int64(t.sess.Town.Gold()), Live: t.campaignValues(mapload.PartyMember{}), Units: t.memberUnits()}
+		snap.Stage, snap.Next = t.sess.Town.pageCampaign()
+		return 0, snap
 	}
 	snap, _ := t.memberSnapshot(i)
 	return 0, snap
@@ -140,8 +146,10 @@ func (t *townScreen) memberValues(m mapload.PartyMember, i int) memberValues {
 	units.party[i] = m
 	id := uint32(i + 1)
 	unit, _ := units.Unit(id)
+	stage, next := t.sess.Town.pageCampaign()
 	return memberValues{Ratings: units.Ratings(id), MaxMana: int32(units.Number(id, rules.UnitMaxMana)), units: units,
-		Snapshot: modui.Snapshot{Member: m.ID, Gold: int64(t.sess.Town.Gold()), Hero: unit, HasHero: true, Mage: m.Mage, Units: units}}
+		Snapshot: modui.Snapshot{Member: m.ID, Gold: int64(t.sess.Town.Gold()), Hero: unit, HasHero: true, Mage: m.Mage, Units: units,
+			Stage: stage, Next: next}}
 }
 
 func (t *townScreen) TownModOptions(hero bool, actor uint32) []ui.LiveOption {
@@ -189,6 +197,10 @@ func (t *Town) setCampaignValue(p mapload.PartyMember, s rules.LiveField, n int3
 	if s.Mission || s.Hero != (member != "") || n < s.Min || n > s.Max {
 		return false
 	}
+	if s.Global != 0 {
+		t.setGlobal(s.Mod, s.Global, n)
+		return true
+	}
 	row := partySetting{state: s.State, Member: member, SettingRecord: liveRecord(s, n)}
 	rows := slices.Clone(t.liveEntry[s.Mod])
 	i, found := slices.BinarySearchFunc(rows, row, compareEntry)
@@ -228,6 +240,10 @@ type townAct struct {
 	screen *townScreen
 }
 
+// betweenAct is townAct for on_between_missions, which gives the party
+// experience as an event of a mission does.
+type betweenAct struct{ townAct }
+
 func (t *townScreen) ModAct() rules.Act {
 	if t == nil || t.visit != nil || t.sess == nil || t.sess.Town == nil || t.in == nil {
 		return nil
@@ -252,7 +268,7 @@ func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) boo
 	return true, nil
 }
 
-// Chance is the chance of a press in the town.
+// Chance is the chance of a press in the town and of on_between_missions.
 func (a townAct) Chance(percent int32) (hit, ok bool) { return a.screen.draws.chance(percent) }
 
 func (a townAct) Units() rules.UnitSource { return a.screen.memberUnits().Open() }

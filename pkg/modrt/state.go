@@ -2,10 +2,12 @@ package modrt
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"go.starlark.net/starlark"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/rules"
 )
 
@@ -23,6 +25,12 @@ func withMemory(from rules.UnitSource, fields []boundSetting) rules.UnitSource {
 		from = noUnits{}
 	}
 	return stateSource{from, from, fields}
+}
+
+// globalField is the field of e.state that global g is to the scripts of its
+// mod. It takes every value the actions of a map can give it.
+func globalField(g mod.Global) rules.LiveField {
+	return rules.LiveField{Mod: g.Mod, Key: g.Name, State: true, Global: g.ID, Min: math.MinInt32, Max: math.MaxInt32, Default: g.Initial}
 }
 
 type eventState struct {
@@ -111,7 +119,7 @@ func (a *action) noteSetting(key, call string) error {
 	return nil
 }
 
-func (a *action) writeValue(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+func (a *action) writeValue(place callPlace, call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	fields, reason, word := a.memory, "state", "mods.act.state"
 	if call == "set_setting" {
 		fields, reason, word = a.live, "setting", "mods.act.setting"
@@ -133,6 +141,9 @@ func (a *action) writeValue(call string, args starlark.Tuple, kw []starlark.Tupl
 	f := fields[i]
 	if !f.Hero && hero != starlark.None {
 		return nil, fmt.Errorf("%s: %q takes no hero", call, key)
+	}
+	if f.Mission && place == inBetween {
+		return nil, fmt.Errorf("%s: %q: %s", call, key, memoryOver)
 	}
 	if call == "set_setting" {
 		if err := a.noteSetting(key, call); err != nil {

@@ -949,6 +949,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			return nil, nil, err
 		}
 	}
+	mapload.SettlePersonRows(ms.World, ms.Party, ms.Start.IDs, table)
 	// Every party member's saved or newly assembled body must exist before
 	// openMission takes its tick-zero art snapshot. Startup used to preload
 	// only the process's default hero in NewFrontEnd. A restored hero with a

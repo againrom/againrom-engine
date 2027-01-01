@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 )
 
@@ -58,6 +59,38 @@ func (w *World) SeatScriptGlobals(list []ScriptGlobal) error {
 
 // ScriptGlobals is a copy of the globals w holds, by id.
 func (w *World) ScriptGlobals() []ScriptGlobal { return slices.Clone(w.globals) }
+
+// campaignGlobals is what the scripts of the mods read of globals beside those
+// the World holds: the mod whose map this is, and the campaign's value of each
+// field of another mod's global. It is installed with the globals.
+type campaignGlobals struct {
+	mod    string
+	values map[int32]int32
+}
+
+// SetCampaignGlobals installs the mod whose globals w holds and the campaign's
+// values of the others by their live field.
+func (w *World) SetCampaignGlobals(mod string, values map[int32]int32) {
+	w.scripted.campaign = campaignGlobals{mod, values}
+}
+
+// holdsGlobal reports that global field f is one of the globals w holds. The
+// machines of a network game know no campaign alike, so there none is.
+func (w *World) holdsGlobal(f rules.LiveField) bool {
+	return !w.networkSession && f.Mod == w.scripted.campaign.mod && w.globalIndex(f.Global) >= 0
+}
+
+// globalField is what a script reads of global field f, number field, over
+// held, the globals of w at the moment the script reads.
+func (w *World) globalField(held []ScriptGlobal, f rules.LiveField, field int32) int32 {
+	if w.holdsGlobal(f) {
+		return held[w.globalIndex(f.Global)].Value
+	}
+	if v, ok := w.scripted.campaign.values[field]; ok && !w.networkSession {
+		return v
+	}
+	return f.Default
+}
 
 // globalIndex is the index of global id in w's list, or -1.
 func (w *World) globalIndex(id int32) int {

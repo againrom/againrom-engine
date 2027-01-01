@@ -18,8 +18,8 @@ type ScriptWords interface {
 	rules.ItemCatalogue
 	Enchant(ItemInstance, rules.Enchantment) (ItemInstance, []rules.EnchantChoice)
 	ItemDetails(*ItemInstance, *rules.ItemFacts)
-	// Family is the kind, type and tier of the creature of a Units row, or of a
-	// person.
+	// Family is the kind, type and tier of the creature of a Units row, or of
+	// the person of a Humans row; 0 is no row.
 	Family(row int, person bool) (kind, typ string, tier int32)
 	ItemWord(item *ItemInstance) string
 	ItemKind(item *ItemInstance) (kind string, twoHanded bool)
@@ -38,6 +38,7 @@ type ScriptWords interface {
 type scriptInputs struct {
 	words    ScriptWords
 	mission  int32
+	campaign campaignGlobals
 	pictures unitPictures
 	inStep   bool
 	// acted tells that the last function asked has changed a unit.
@@ -114,6 +115,7 @@ type ScriptUnits struct {
 	outer   *ScriptUnits
 	old     []unitView
 	live    []LiveSetting
+	globals []ScriptGlobal
 	start   func(EntityID) *ItemInstance
 	// viewer is the player a window or a press answers, zero in an event.
 	viewer uint32
@@ -138,7 +140,7 @@ func (u *ScriptUnits) Mission() int32 { return u.w.scriptMission() }
 
 func (u *ScriptUnits) Open() rules.UnitSource {
 	outer, _ := u.w.scripted.pictures.(*ScriptUnits)
-	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, outer: outer, start: u.start, viewer: u.viewer, player: u.player}
+	p := &ScriptUnits{w: u.w, picture: true, live: u.w.liveSettings, globals: u.w.globals, outer: outer, start: u.start, viewer: u.viewer, player: u.player}
 	u.w.scripted.pictures = p
 	return p
 }
@@ -269,7 +271,9 @@ func (u *ScriptUnits) family(e *Entity) (kind, typ string, tier int32) {
 	class := e.SourceBinding.ActorClass()
 	person := e.Humanoid || class == 2 || class == 3
 	row := 0
-	if !person {
+	if person {
+		row = u.w.personRow(e)
+	} else {
 		row = u.w.UnitsRow(*e)
 	}
 	return u.w.scripted.words.Family(row, person)

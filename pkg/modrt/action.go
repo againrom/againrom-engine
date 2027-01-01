@@ -99,7 +99,7 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return nil, err
 	}
 	if callRules[b.Name()].acts == liveAction {
-		return a.writeValue(b.Name(), args, kw)
+		return a.writeValue(callPlaceOf(t), b.Name(), args, kw)
 	}
 	switch b.Name() {
 	case "pay":
@@ -139,6 +139,8 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return a.spawnUnit(t, b.Name(), args, kw)
 	case "set_relation":
 		return a.setRelation(b.Name(), args, kw)
+	case "set_hire", "modify_hire", "remove_hire":
+		return a.hire(b.Name(), args, kw)
 	case "chance":
 		var value starlark.Value
 		if err := starlark.UnpackArgs(b.Name(), args, kw, "percent", &value); err != nil {

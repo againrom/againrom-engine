@@ -13,8 +13,28 @@ import (
 // is no row. The SAV writer stores this row and the mission start reads the
 // member's dying time from it (DAT-SCHEMA-007).
 func PartyHumanRow(member, hero PartyMember, t *Table) int {
+	if row, settled := namedHumanRow(member, hero, t); settled {
+		return row
+	}
+	return classHumanRow(member, t)
+}
+
+// PartyPersonRow is the Humans row that says who a party member is, the type a
+// script reads: PartyHumanRow without its last resort. The class of a member
+// who is no hire is the body his equipment gives him, and it names nobody.
+func PartyPersonRow(member, hero PartyMember, t *Table) int {
+	row, settled := namedHumanRow(member, hero, t)
+	if !settled && member.Hired() {
+		return classHumanRow(member, t)
+	}
+	return row
+}
+
+// namedHumanRow is the row the member's kind names; settled is false where it
+// names none and his class may.
+func namedHumanRow(member, hero PartyMember, t *Table) (row int, settled bool) {
 	if t == nil || t.Humans == nil {
-		return 0
+		return 0, true
 	}
 	if member.StartingHero {
 		fig := data.FigureDir(member.FigureDir)
@@ -23,34 +43,39 @@ func PartyHumanRow(member, hero PartyMember, t *Table) int {
 			// A hero carrying a party identity is built from a Start_
 			// template (R2-ENGINE-105), not a chargen row.
 			if _, identified := PartyIdentity(member, t); identified {
-				return templateHeroRow(member, t)
+				return templateHeroRow(member, t), true
 			}
-			return 0
+			return 0, true
 		}
-		return row
+		return row, true
 	}
 	if member.Membership().Is(CampaignMember) {
-		return int(member.DefinitionRow)
+		return int(member.DefinitionRow), true
 	}
 	if row, ok := identityRow(member, t); ok {
-		return row
+		return row, true
 	}
 	if member.Membership().Is(CompanionMember) {
 		k := StartingHeroKind(HeroHold{Party: []PartyMember{hero}})
 		if serverID, ok := t.NPC.CampaignServerID(int32(member.CompanionID()), 0, k.Mage(), k.Female()); ok {
 			if row := data.FindHumanByServerID(t.Humans, serverID); row > 0 && row <= maxTokenRow {
-				return row
+				return row, true
 			}
 		}
 	}
 	if member.Membership().Is(TavernMember) && !member.UnitMember() {
 		if row := int(member.DefinitionRow); row > 0 && row < t.Humans.Len() {
-			return row
+			return row, true
 		}
 		if row := data.FindHumanByName(t.Humans, member.Name); row > 0 && row <= maxTokenRow {
-			return row
+			return row, true
 		}
 	}
+	return 0, false
+}
+
+// classHumanRow is the first row of the member's TypeID, zero for none.
+func classHumanRow(member PartyMember, t *Table) int {
 	row := data.FindHumanByType(t.Humans, member.Class)
 	if row <= 0 || row > maxTokenRow {
 		return 0
@@ -200,6 +225,29 @@ func identityRow(member PartyMember, t *Table) (int, bool) {
 	p, _ := t.Edition.PartyIdentity(id)
 	row := data.FindHumanByServerID(t.Humans, p.ServerID)
 	return row, row > 0 && row <= maxTokenRow
+}
+
+// partyPersonRows are the PartyPersonRow of the persons of party by their ids
+// in the World.
+func partyPersonRows(party []PartyMember, ids []sim.EntityID, t *Table) map[sim.EntityID]uint16 {
+	out, hero := map[sim.EntityID]uint16{}, StartingHero(party)
+	for i, p := range party {
+		if p.UnitMember() || i >= len(ids) {
+			continue
+		}
+		if row := PartyPersonRow(p, hero, t); row > 0 {
+			out[ids[i]] = uint16(row)
+		}
+	}
+	return out
+}
+
+// SettlePersonRows gives w, a mission started or loaded to the end, the rows of
+// its persons. A LOAD may start with the hero alone and bring the rest of party
+// after that, and a member's actor has no binding to read a row from.
+func SettlePersonRows(w *sim.World, party []PartyMember, ids []sim.EntityID, t *Table) {
+	w.SetPersonRows(partyPersonRows(party, ids, t))
+	w.SettlePersonRows()
 }
 
 // partyDyingTime is the dying time SourceActorSeed reads for the binding the

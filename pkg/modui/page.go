@@ -41,6 +41,10 @@ type Snapshot struct {
 	Member  string
 	Gold    int64
 	Mission int32
+	// Stage is the stage of the campaign and Next the missions open to the
+	// party, both in a town alone.
+	Stage int32
+	Next  []int32
 	// Units answers for every unit a page reads, when it reads it. It is no
 	// part of Equal: the page keeps what it read in Row.Read.
 	Units       Units
@@ -78,7 +82,7 @@ type Cell struct {
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Member == t.Member && s.Gold == t.Gold && s.Mission == t.Mission && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
+	return s.Member == t.Member && s.Gold == t.Gold && s.Mission == t.Mission && s.Stage == t.Stage && slices.Equal(s.Next, t.Next) && s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {

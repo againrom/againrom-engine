@@ -1,0 +1,6 @@
+[guards_lost]
+scope = "mission"
+type = "int"
+min = 0
+max = 3
+default = 0

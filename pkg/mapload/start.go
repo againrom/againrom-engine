@@ -931,6 +931,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	out.SetScriptMission(int32(mission))
 	BindFlightInputs(out, t)
 	out.CopyDiaryUnits(base)
+	out.SetPersonRows(partyPersonRows(party, st.IDs, t))
 	if err := out.DeclareCellTails(CapCellTails(m, out, base.CellTails())); err != nil {
 		return nil, Start{}, err
 	}

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -29,6 +30,10 @@ type hireRow struct {
 // zero for a number it never offers.
 type hireOffered struct{ town, since int }
 
+// single reports a hire who is one man: his count says whether he can be
+// hired.
+func (r hireRow) single() bool { return r.member == mapload.CampaignMember }
+
 func (r hireRow) key() string {
 	return mapload.Membership{Kind: r.member, Identity: r.identity}.ID(0)
 }
@@ -51,7 +56,7 @@ type hireState struct {
 }
 
 func (c *secondCampaign) hireState() hireState {
-	return hireState{bank: &c.bank, here: c.current.id}
+	return hireState{town: c.home(), bank: &c.bank, here: c.current.id}
 }
 
 // hireStand is how one hire stands: open to be hired at all, offered in the
@@ -87,15 +92,21 @@ func (townCells) read(s hireState, id int) hireStand {
 
 // change replaces the map of the other towns: a copied Town shares it.
 func (townCells) change(s hireState, id int, to func(hireStand) hireStand) {
+	enabled := s.town.MercenaryEnabled(id)
+	open := enabled
 	edit := func(c *townState) {
-		h := to(hireStand{men: c.mercPool[id], full: c.mercCapacity[id], mark: int(boolInt32(c.mercHired[id]))})
+		h := to(hireStand{open: enabled, men: c.mercPool[id], full: c.mercCapacity[id], mark: int(boolInt32(c.mercHired[id]))})
 		c.mercPool[id], c.mercHired[id] = h.men, h.mark != 0
+		open = open || h.open
 	}
 	edit(&s.town.townState)
 	s.town.others = maps.Clone(s.town.others)
 	for at, c := range s.town.others {
 		edit(&c)
 		s.town.others[at] = c
+	}
+	if open && !enabled {
+		s.town.openMercenary(id)
 	}
 }
 
@@ -125,9 +136,14 @@ func (bankCells) read(s hireState, id int) hireStand {
 }
 
 func (b bankCells) change(s hireState, id int, to func(hireStand) hireStand) {
-	h, word := to(b.read(s, id)), 0
+	was := b.read(s, id)
+	h, word := to(was), 0
 	if h.open {
 		word = h.rest + 1
+	}
+	// One opened with no town of his own takes the campaign's.
+	if at := int64(secondHireTown - 1 + id); h.open && !was.open && s.bank[at] == 0 && id <= len(campaignHires) {
+		sim.SetScenario(s.bank, at, int32(campaignHires[id-1].town))
 	}
 	sim.SetScenario(s.bank, int64(secondHireAvailability-1+id), int32(word))
 	sim.SetScenario(s.bank, int64(secondHireSelection-1+id), int32(h.mark))
@@ -236,9 +252,17 @@ func (p *hireProfile) walk(s hireState) []hireRow {
 func (r hireRow) stageOf(s hireState) int { return r.level(s) }
 
 // stand is how r stands over s, the one answer his offer, his hired mark and
-// his march read. A hire a mod removes for good is to be answered here as not
-// open, before the game's cells, which stay as the game writes them.
-func (r hireRow) stand(s hireState) hireStand { return r.cells.read(s, r.identity) }
+// his march read. A hire a script closed or removed is not open, whatever the
+// game's cells say, which stay as the game writes them.
+func (r hireRow) stand(s hireState) hireStand {
+	h := r.cells.read(s, r.identity)
+	if s.town != nil {
+		if _, marked := s.town.hireMarks.of(r.identity); marked {
+			h.open = false
+		}
+	}
+	return h
+}
 
 // offered is the offer kind of a hire of r who stands at h: 1 a hire, 2 a
 // refusal while he rests, 0 no offer. A bank word that states more rest than
@@ -441,7 +465,7 @@ func (p *hireProfile) count(party []mapload.PartyMember, ids []sim.EntityID, w *
 //  3. A hire who marched has his living men left and rests.
 //  4. One left at home gets men back up to the full squad and rests one
 //     mission less.
-//  5. Nobody stays hired.
+//  5. Nobody stays hired. One a script removed for good only stops being it.
 //
 // Each game settles at its own moment, once. A mission left stops after the
 // second step where the hires are not settled yet; a restart undoes the walk
@@ -451,17 +475,24 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 		return
 	}
 	for _, r := range p.rows {
-		n := count[r.identity]
+		n, removed := count[r.identity], false
+		if s.town != nil {
+			mark, _ := s.town.hireMarks.of(r.identity)
+			removed = mark.Removed
+		}
 		r.cells.change(s, r.identity, func(h hireStand) hireStand {
 			if r.lost && n.fallen > 0 {
 				h.open, h.mark = false, 0
 			}
-			if at == hiresLeft {
+			switch {
+			case at == hiresLeft:
 				return h
-			}
-			if h.mark != 0 {
+			case removed:
+				h.mark = 0
+				return h
+			case h.mark != 0:
 				h.men, h.rest = n.living, r.rest
-			} else {
+			default:
 				h.men = max(h.men, min(h.men+r.back, h.full))
 				h.rest = max(min(h.rest, r.rest)-1, 0)
 			}
@@ -469,6 +500,81 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 			return h
 		})
 	}
+}
+
+// told is every hire of p as a script reads him.
+func (p *hireProfile) told(s hireState) []rules.Hire {
+	out := make([]rules.Hire, len(p.rows))
+	for i, r := range p.rows {
+		h := r.stand(s)
+		mark, _ := s.town.hireMarks.of(r.identity)
+		if r.single() {
+			h.men = int(boolInt32(h.open))
+		}
+		out[i] = rules.Hire{ID: int32(r.identity), Men: int32(h.men), Full: int32(h.full), Rest: int32(max(h.rest, 0)), Open: h.open, Removed: mark.Removed}
+	}
+	return out
+}
+
+// setOpen closes hire id until a script opens him, or opens him; false for a
+// removed one and for one the game has nobody or no town for. An opened squad
+// is offered where the chapter's own list has it.
+func (p *hireProfile) setOpen(s hireState, id int, open bool) bool {
+	r, ok := p.row(id)
+	if mark, _ := s.town.hireMarks.of(id); !ok || mark.Removed {
+		return false
+	}
+	if !open {
+		s.town.hireMarks = s.town.hireMarks.with(hireMark{Hire: id})
+		return true
+	}
+	if r.single() {
+		_, known := hireMembers(p, s, id, 1)
+		if !known || s.bank[secondHireTown-1+id] == 0 && r.campaign.town == 0 {
+			return false
+		}
+	}
+	s.town.hireMarks = s.town.hireMarks.without(id)
+	r.cells.change(s, id, func(h hireStand) hireStand {
+		h.open, h.rest = true, max(h.rest, 0)
+		return h
+	})
+	return true
+}
+
+// modify adds amount to the men of hire id, within none and the full number,
+// in each town that keeps a squad of its own, and answers how many there are.
+// One who is a single man is opened or closed by it.
+func (p *hireProfile) modify(s hireState, id int, amount int64) (int, bool) {
+	r, ok := p.row(id)
+	if mark, _ := s.town.hireMarks.of(id); !ok || mark.Removed {
+		return 0, false
+	}
+	add := func(men, full int) int {
+		full = max(full, men)
+		return men + int(max(min(amount, int64(full-men)), -int64(men)))
+	}
+	if r.single() {
+		was := int(boolInt32(r.stand(s).open))
+		if n := add(was, 1); n != was {
+			return n, p.setOpen(s, id, n != 0)
+		}
+		return was, true
+	}
+	r.cells.change(s, id, func(h hireStand) hireStand {
+		h.men = add(h.men, h.full)
+		return h
+	})
+	return r.stand(s).men, true
+}
+
+// remove takes hire id out of the campaign for good.
+func (p *hireProfile) remove(s hireState, id int) bool {
+	if _, ok := p.row(id); !ok {
+		return false
+	}
+	s.town.hireMarks = s.town.hireMarks.with(hireMark{Hire: id, Removed: true})
+	return true
 }
 
 // hires is the hire of the game whose campaign t stands in.

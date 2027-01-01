@@ -716,7 +716,11 @@ func newView(view *modui.View, units modui.Units, place string, settings, local 
 		v.unit, v.gear = view.Hero.ID, view.Gear
 		hero = &unitRecord{unit: view.Hero, from: v.from, page: units}
 	}
-	v.fields = record(starlark.StringDict{"state": starlark.None, "time": starlark.None, "gold": starlark.MakeInt64(view.Gold), "place": starlark.String(place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
+	next := make(starlark.Tuple, len(view.Next))
+	for i, n := range view.Next {
+		next[i] = starlark.MakeInt64(int64(n))
+	}
+	v.fields = record(starlark.StringDict{"stage": starlark.MakeInt64(int64(view.Stage)), "next": next, "state": starlark.None, "time": starlark.None, "gold": starlark.MakeInt64(view.Gold), "place": starlark.String(place), "hero": hero, "mission": starlark.MakeInt64(int64(view.Mission)),
 		"kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "party": noList, "items": noList, "book": noList})
 	v.fields.Freeze()
 	return v

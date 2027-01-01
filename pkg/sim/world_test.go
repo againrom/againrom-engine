@@ -80,8 +80,8 @@ func init() {
 	worldArgReaders["StructureRuntimeID"] = []reflect.Value{reflect.ValueOf(StructureID(1))}
 	worldArgReaders["InnTimeRuns"] = []reflect.Value{reflect.ValueOf(uint64(1))}
 	// A mission's entry seats its mod's global variables.
-	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
-	worldWriters = append(worldWriters, "SeatScriptGlobals")
+	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals", "SetCampaignGlobals")
+	worldWriters = append(worldWriters, "SeatScriptGlobals", "SetCampaignGlobals")
 	// A mission's entry seats its mod's document registers.
 	worldMethods = append(worldMethods, "DocumentRegisters", "DocumentRegisterOf", "SeatDocumentRegisters")
 	worldWriters = append(worldWriters, "SeatDocumentRegisters")
@@ -238,8 +238,8 @@ func init() {
 	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
 	worldMethods = append(worldMethods, "ChangeStat", "GiveExperience", "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
-	worldMethods = append(worldMethods, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "TakeHandSets", "SettleHandSets", "HandMarks", "SavedHandSets", "SeatHandSets")
-	worldWriters = append(worldWriters, "SetWearRule", "SetScriptWords", "SetScriptMission", "SetHandCombat", "TakeHandSets", "SettleHandSets", "SeatHandSets")
+	worldMethods = append(worldMethods, "SetWearRule", "SetScriptWords", "SetPersonRows", "SettlePersonRows", "SetScriptMission", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "TakeHandSets", "SettleHandSets", "HandMarks", "SavedHandSets", "SeatHandSets")
+	worldWriters = append(worldWriters, "SetWearRule", "SetScriptWords", "SetPersonRows", "SettlePersonRows", "SetScriptMission", "SetHandCombat", "TakeHandSets", "SettleHandSets", "SeatHandSets")
 	worldArgReaders["AutoSpellsAfter"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(AutocastJoin(7, 6))}
 	worldArgReaders["HandSetFacts"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["HandMarks"] = []reflect.Value{reflect.ValueOf(EntityID(7))}

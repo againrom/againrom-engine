@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"maps"
+	"testing"
+)
 
 func diaryHero(id EntityID) Entity {
 	e := spEnt(id, 0, 0)
@@ -158,6 +161,42 @@ func TestKnowledgeLevelIsZeroOutsideTheTable(t *testing.T) {
 }
 
 func TestDiaryRoundTripsThroughTheByteForm(t *testing.T) {
+	// The Humans row of a person: his saved row, his placement's, or the one
+	// installed for him, which a network game lacks.
+	people := diaryWorld(t, map[uint16]DiaryUnit{2: {Row: 41}}, diaryHero(1))
+	people.SetPersonRows(map[EntityID]uint16{1: 28})
+	people.SetPersonRows(map[EntityID]uint16{3: 29})
+	for _, c := range []struct {
+		person  Entity
+		network bool
+		row     int
+	}{
+		{Entity{ID: 1}, false, 28}, {Entity{ID: 3}, false, 29}, {Entity{ID: 4}, false, 0}, {Entity{ID: 1}, true, 0},
+		{Entity{ID: 1, MapUnitID: 2}, true, 41},
+		{Entity{ID: 1, MapUnitID: 2, SourceBinding: SourceBinding{Class: 2, TokenRow: 300}}, true, 300},
+	} {
+		if people.networkSession = c.network; people.personRow(&c.person) != c.row {
+			t.Errorf("person %+v: row %d, want %d", c.person.SourceBinding, people.personRow(&c.person), c.row)
+		}
+	}
+	// A World LOAD made names the ally the party left out by what the file binds
+	// him to; one whom a placement names or who is gone has no row there.
+	hero, ally, placed := diaryHero(1), diaryHero(2), diaryHero(3)
+	ally.SourceBinding, placed.MapUnitID = SourceBinding{Class: 5, TokenRow: 30, Identity: 16}, 9
+	loaded := diaryWorld(t, nil, hero)
+	loaded.entities = []Entity{hero, ally, placed}
+	loaded.SetPersonRows(map[EntityID]uint16{1: 28, 3: 31, 4: 29})
+	loaded.SettlePersonRows()
+	if want := map[EntityID]uint16{1: 28, 2: 30}; !maps.Equal(loaded.diary.persons, want) {
+		t.Errorf("the rows after LOAD are %v, want %v", loaded.diary.persons, want)
+	}
+	before := loaded.diary.persons
+	forgetLeavingPersons(loaded, &unitLeave{requested: []EntityID{2}})
+	loaded.entities = loaded.entities[:1]
+	forgetLeavingPersons(loaded, &unitLeave{requested: []EntityID{2}})
+	if want := map[EntityID]uint16{1: 28}; !maps.Equal(loaded.diary.persons, want) || len(before) != 2 {
+		t.Errorf("the rows after a person is gone are %v, want %v", loaded.diary.persons, want)
+	}
 	w := diaryWorld(t, nil, diaryHero(1))
 	w.addDiaryKill(SelfSlot, 70)
 	b, err := w.MarshalBinary()

@@ -195,6 +195,8 @@ func TestPaidHireSumsSurviveSaveAndLoad(t *testing.T) {
 	c.current, c.available, c.room = partyPlace{placeTown, 2}, []partyPlace{{placeTown, 2}}, secondTownSquare
 	c.bank[512], c.bank[532], c.bank[552], c.bank[768] = 1, 1, 2, 30
 	f.Town.hirePaid = hireSums{{Hire: 1, Paid: 120}, {Hire: 3, Paid: 50}}
+	marks := hireMarks{{Hire: 3}, {Hire: 4, Removed: true}}
+	f.Town.hireMarks = marks
 	raw := save(f)
 	if m, _ := mark(raw); !reflect.DeepEqual(m.Hires, want) {
 		t.Fatalf("the mark holds %v", m.Hires)
@@ -204,7 +206,13 @@ func TestPaidHireSumsSurviveSaveAndLoad(t *testing.T) {
 		if !reflect.DeepEqual(f.Town.hirePaid, want) || f.Town.second.bank[512] != 1 {
 			t.Fatalf("mod on %v: the loaded town holds %v, selection %d", on, f.Town.hirePaid, f.Town.second.bank[512])
 		}
+		if !reflect.DeepEqual(f.Town.hireMarks, marks) {
+			t.Fatalf("mod on %v: the loaded town holds the closed and removed hires %v", on, f.Town.hireMarks)
+		}
 		raw = save(f)
+	}
+	if _, err := markedHires(hireMarks{{Hire: 4}, {Hire: 3}}); err == nil {
+		t.Fatal("closed hires out of order pass")
 	}
 	screen, gold := f.TownScreen().(*townScreen), f.Town.Gold()
 	screen.state().enterInn()

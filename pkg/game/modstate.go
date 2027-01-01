@@ -41,7 +41,11 @@ func (u *memberUnits) Live(id uint32, field int32) (int32, bool) {
 		return 0, false
 	}
 	r := mapload.TableRules(u.in.Table)
-	return campaignValue(r, u.entry, m, r.LiveFields()[field]), true
+	f := r.LiveFields()[field]
+	if f.Mission && u.won != nil && int(field) < len(u.won.Rules().LiveFields()) {
+		return u.won.LiveValue(0, field), true
+	}
+	return campaignValue(r, u.entry, u.globals, m, f), true
 }
 
 func (a townAct) Live(id uint32, field int32) (int32, bool) {

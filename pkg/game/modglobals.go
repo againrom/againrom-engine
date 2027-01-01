@@ -63,12 +63,17 @@ func (t *Town) changeGlobal(b *townBook, modID string, c mod.DialogueGlobal) {
 	if c.Add {
 		v += b.globalsOver(t.globals).value(modID, c.ID)
 	}
+	t.setGlobal(modID, c.ID, v)
+}
+
+// setGlobal keeps v as the campaign's value of global id of mod modID.
+func (t *Town) setGlobal(modID string, id, v int32) {
 	list := slices.Clone(t.globals[modID])
-	i, held := slices.BinarySearchFunc(list, c.ID, func(g sim.ScriptGlobal, id int32) int { return int(g.ID - id) })
+	i, held := slices.BinarySearchFunc(list, id, func(g sim.ScriptGlobal, id int32) int { return int(g.ID - id) })
 	if held {
 		list[i].Value = v
 	} else {
-		list = slices.Insert(list, i, sim.ScriptGlobal{ID: c.ID, Value: v})
+		list = slices.Insert(list, i, sim.ScriptGlobal{ID: id, Value: v})
 	}
 	globalKind.keepOn(t, modID, list)
 }

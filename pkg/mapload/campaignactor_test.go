@@ -1,8 +1,10 @@
 package mapload_test
 
 import (
-	"againrom/pkg/mapload"
 	"testing"
+
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 )
 
 func TestCampaignActorUsesTheLastUnitsStageRowAndKeepsItsClass(t *testing.T) {
@@ -79,6 +81,35 @@ func TestCampaignHireKeepsItsOwnHumansRow(t *testing.T) {
 		}
 		if got := mapload.PartyHumanRow(p, mapload.PartyMember{}, tbl); got != int(tc.row) {
 			t.Fatalf("hire %d: party row %d, want %d", tc.identity, got, tc.row)
+		}
+	}
+
+	// A script's type says who a member is. The class of one who is no hire is
+	// the body he is dressed as: it names nobody, and the SAVE still writes it.
+	humans[100] = defEntry{name: "companion", params: keyed(900, 24)}
+	tbl.NPC = data.LoadNPCDefs(npcRegistry(t, map[int32]int32{51: 900}))
+	for _, c := range []struct {
+		name                string
+		member              mapload.PartyMember
+		asBowman, asSoldier int
+	}{
+		{"no kind", mapload.PartyMember{PlayerCharacter: true}, 0, 0},
+		{"a companion without a row", mapload.PartyMember{PlayerCharacter: true, CompanionNPC: 52}, 0, 0},
+		{"a companion", mapload.PartyMember{PlayerCharacter: true, CompanionNPC: 51}, 100, 100},
+		{"a campaign hire", mapload.PartyMember{Temporary: true, CampaignHire: 1, DefinitionRow: 264}, 264, 264},
+		{"a tavern hire", mapload.PartyMember{Temporary: true, MercenaryType: 3, DefinitionRow: 200}, 200, 200},
+		{"a tavern hire known by his class", mapload.PartyMember{Temporary: true, MercenaryType: 3}, 5, 8},
+	} {
+		for class, want := range map[int32]int{15: c.asBowman, 3: c.asSoldier} {
+			c.member.Class = class
+			saved := want
+			if saved == 0 {
+				saved = map[int32]int{15: 5, 3: 8}[class]
+			}
+			person, written := mapload.PartyPersonRow(c.member, mapload.PartyMember{}, tbl), mapload.PartyHumanRow(c.member, mapload.PartyMember{}, tbl)
+			if person != want || written != saved {
+				t.Errorf("%s of class %d: type row %d, saved row %d, want %d and %d", c.name, class, person, written, want, saved)
+			}
 		}
 	}
 }

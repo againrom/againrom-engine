@@ -65,7 +65,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	}
 	line := func(line string) string { return "def row(v):\n    " + line + "\nui.hud(row)\n" }
 	kill, panel, town, options := event("on_kill"), press("panel"), press("town"), press("settings")
-	harm := event("on_before_damage")
+	harm, between := event("on_before_damage"), event("on_between_missions")
 	for _, c := range []struct {
 		in                   func(string) string
 		line, fault, warning string
@@ -114,6 +114,24 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{harm, "spawn_unit('orc', 1, 1)", "spawn_unit: " + harmOnly, ""},
 		{harm, "set_relation(3, 1, 'ally')", "set_relation: " + harmOnly, ""},
 		{harm, "set_setting('share', 1)", "set_setting: " + harmOnly, ""},
+		{between, "pay(1)", "", ""},
+		{between, "enchant_item(e.party[0], e.party[0].worn[0], 'body', 1)", "", ""},
+		{between, "set_state('rank', 1, hero=e.party[0])", "", ""},
+		{between, "x = e.state.n + (e.next or 0)", "", ""},
+		{between, "set_state('n', 1)", memoryOver, ""},
+		{between, "modify_state('n', 1)", memoryOver, ""},
+		{between, "chance(50)", "", ""},
+		{between, "x = has_room(e.party[0], 'axe')", "", ""},
+		{between, "print(tr('men', 'люди'), e.mission)", "", ""},
+		{between, "ui.float_text(e.party[0], 'x')", "ui.float_text: " + noScreen, ""},
+		{between, "cell(1, 1)", "cell: " + mapOver, ""},
+		{between, "spawn_unit('orc', 1, 1)", "spawn_unit: " + unitInEvent, ""},
+		{between, "ui.message('x')", "ui.message: " + noScreen, ""},
+		{between, "set_hire(3, open=False)", "", ""},
+		{between, "x = get_hires()[0].count + modify_hire(14, -1)", "", ""},
+		{between, "set_hire(3, level=2)", "set_hire: level: " + hireLevel, ""},
+		{kill, "x = get_hires()", "get_hires: " + hiresBetween, ""},
+		{town, "remove_hire(3)", "remove_hire: " + hiresBetween, ""},
 		{panel, "chance(50)", "", ""},
 		{fill, "chance(50)", "chance: " + outsideAction, ""},
 		{line, "chance(50)", "chance: " + outsideAction, ""},
@@ -165,6 +183,17 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 	own := load(map[string]string{EntryName: "def change(a): pass\ndef show(e): return e.state.rank\ndef on_kill(e):\n    change(1)\n    show(e.attacker)\n"}, Options{})
 	if len(own.PageErrors)+len(own.Warnings) != 0 {
 		t.Fatal(own.PageErrors, own.Warnings)
+	}
+	// A global of the maps is a name of e.state, and a name no file declares is none.
+	for name, fault := range map[string]string{"coins": "", "coin": `unknown state "coin"`} {
+		r := load(map[string]string{mod.GlobalsFile: "[[global]]\nid = 1\nname = \"coins\"\ninitial = 3\n",
+			EntryName: "def on_kill(e):\n    modify_state('" + name + "', e.state.coins + e.state.n)\n"}, Options{})
+		if fields := r.Rules.LiveFields(); fields[len(fields)-1].Global != 1 || fields[len(fields)-1].Default != 3 {
+			t.Fatal("the global is not the last field", fields)
+		}
+		if len(r.PageErrors) > 1 || (fault == "") != (len(r.PageErrors) == 0) || fault != "" && !strings.Contains(r.PageErrors[0], fault) {
+			t.Fatal(name, r.PageErrors)
+		}
 	}
 	const other = "def on_kill(e): ui.float_text(e.target, 'x')\n"
 	const base = "def on_training(e): pass\n"

@@ -15,14 +15,18 @@ import (
 
 // The purse example pays at the start and at the script's win of a mission,
 // once each, through SAVE, LOAD and Continue, and the next town has the gold.
+// Between that win and what follows it a script of both games pays the party
+// again: before the town in the first game, before mission 20, which mission
+// 10 opens at once, in the second. There it also writes a global of the map on
+// the map and between.
 // In a network game a player who enters is paid once and not on his return.
 func TestMissionStartAndWinPayOnce(t *testing.T) {
-	const start, win = 100, 1000
+	const start, win, between = 100, 1000, 10
 	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "examples", "purse", "main.star"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	purse := string(raw)
+	purse := string(raw) + "\n\ndef on_between_missions(e):\n    if e.next == None:\n        modify_gold(e.party[0], 10)\n"
 	alone := strings.Replace(purse, "len(e.party) - 1", "len(e.party)", 1)
 	if alone == purse {
 		t.Fatal("the example counts the party another way")
@@ -64,6 +68,7 @@ func TestMissionStartAndWinPayOnce(t *testing.T) {
 		if next, line := (frontTransitions{f}).finishWon(f.liveMission, f.live.mission.state); next < 0 {
 			t.Fatal(line)
 		}
+		want += between
 		if int64(f.Town.Gold()) != want {
 			t.Fatalf("the town has %d gold, want %d", f.Town.Gold(), want)
 		}
@@ -119,7 +124,9 @@ func TestMissionStartAndWinPayOnce(t *testing.T) {
 			alm.ScriptTrigger{Name: "Finish", Once: 1, Acts: []uint32{51}})
 		files := secondGlobalsFiles(t, mill, nil)
 		files["mod.toml"] = []byte(strings.Replace(string(files["mod.toml"]), "api = 1", "api = 2", 1))
-		files["main.star"] = append(files["main.star"], purse...)
+		globals := strings.NewReplacer("if e.next == None:", "if e.next == 20:", "reward(e.party[0], WIN)", "reward(e.party[0], WIN)\n    set_state(\"goblins_driven\", 1)",
+			"modify_gold(e.party[0], 10)", "modify_gold(e.party[0], 10)\n        modify_state(\"mill_coins\", e.state.goblins_driven + 2)")
+		files["main.star"] = append(files["main.star"], globals.Replace(purse)...)
 		dir := secondGlobalsDir(t, files)
 		front := func(t *testing.T) (*FrontEnd, *ui.App, *townScreen) {
 			f, app, screen := secondGlobalsFront(t, dir)
@@ -151,14 +158,18 @@ func TestMissionStartAndWinPayOnce(t *testing.T) {
 		}
 		f.live.tick()
 		f, gold := play(t, f, before, reload)
-		c := f.Town.second
-		c.available = append(c.available, partyPlace{kind: placeMission, id: 20})
+		if next := f.Town.second.enteredWithoutMap(); next != 20 {
+			t.Fatalf("the win opens mission %d at once, want 20", next)
+		}
 		at := screen.enterLocation(partyPlace{kind: placeMission, id: 20})
 		if at.Open == nil {
 			t.Fatal("the map opened no mission", at.Msg)
 		}
 		if err := app.OpenMission(at.Open); err != nil || f.live == nil {
 			t.Fatal(err, app.HeadlessMessage())
+		}
+		if got := f.live.world.ScriptGlobals(); len(got) != 3 || got[0].Value != 1 || got[1].Value != 8 {
+			t.Fatalf("the next mission starts with the globals %v, want 1 and 8", got)
 		}
 		f.live.tick()
 		if got := f.live.world.Balance(f.live.localSlot); got != gold+start {

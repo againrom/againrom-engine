@@ -1,6 +1,9 @@
 package sim
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 func removePresence(w *World, x *unitLeave) {
 	w.releaseFelledStep(x.i)
@@ -153,6 +156,24 @@ func poolLeavingPlayers(w *World, x *unitLeave) {
 			w.joinReuseList(id, x.humanoids[i])
 		} else {
 			w.takePooledDead(id)
+		}
+	}
+}
+
+// forgetLeavingPersons drops the rows of the persons who are gone: a LOAD has
+// none for them, and the reuse list gives an id to others.
+func forgetLeavingPersons(w *World, x *unitLeave) {
+	gone := func(id EntityID) bool {
+		_, held := w.diary.persons[id]
+		return held && indexOfEntity(w.entities, id) < 0
+	}
+	if !slices.ContainsFunc(x.requested, gone) {
+		return
+	}
+	w.diary.persons = maps.Clone(w.diary.persons)
+	for _, id := range x.requested {
+		if gone(id) {
+			delete(w.diary.persons, id)
 		}
 	}
 }

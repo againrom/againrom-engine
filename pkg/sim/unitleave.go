@@ -190,6 +190,7 @@ var unitLeaveRules = []leaveRule{
 	{"entities[].Pursuit.Victim", actorRequired, anyRemoval, survivor, forgetLeavingSearch},
 	{"attached[].Target", absentAllowed, recordDecayed, finishRemoval, expireLeavingBodies},
 	{"reuse[].id", identityKept, playerLeaves, finishRemoval, poolLeavingPlayers},
+	{"diary.persons{key}", outsideForm, anyRemoval &^ (heroReturns | outpostReturns), finishRemoval, forgetLeavingPersons},
 	{"reuse[].id", identityKept, heroReturns | outpostReturns, finishRemoval, unpoolReturningActor},
 	{"deadBodies[].ID", identityKept, loadPlacement | loadUnbound | classGone, finishRemoval, discardPlacementBodies},
 	{"positions{key}", actorRequired, heroReturns, afterReturn, restoreLeavingHero},

@@ -122,7 +122,7 @@ func (t frontTransitions) leave(n int, ms *Mission, action ui.NoticeAction) (ui.
 // back, so Victory stays open to the player whatever the cause.
 func (t frontTransitions) finishWon(n int, ms *Mission) (int, string) {
 	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs, roster: ms.Start.Roster,
-		seam: true, won: t.won(n, ms)}
+		seam: true, won: t.won(n, ms), played: true}
 	live := t.f.live
 	if live == nil || live.world != ms.World || live.mission == nil {
 		return t.f.finishWin(in)

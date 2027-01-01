@@ -68,7 +68,9 @@ type townScreen struct {
 	wordsForPages sim.ScriptWords
 	// note is what the last win could not bring here, told in the town's box
 	// until the player closes it.
-	note       winLoss
+	note winLoss
+	// won is the mission just won, while on_between_missions reads it.
+	won        *sim.World
 	adapter    townCampaignAdapter
 	defaults   *town.Description
 	composed   *townSceneState
@@ -230,7 +232,7 @@ func (t *townScreen) resetForNewGame() {
 	}
 	t.hiresPending = false
 	t.dropMissionShop()
-	t.packPlaces, t.note = nil, "" // after the visit gave back the screen it stood over
+	t.packPlaces, t.note, t.won = nil, "", nil // after the visit gave back the screen it stood over
 	t.destroyRoomAudio()
 	t.atSquare()
 	t.dialogueBuilding, t.mercenaryTalk, t.talkDiagnostic = TownTavern, 0, ""

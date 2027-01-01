@@ -70,6 +70,7 @@ func nonZeroTownScreen() *townScreen {
 	ts.worldMapAt = &secondMapOpening{from: partyPlace{kind: placeTown, id: 1}}
 	ts.start = func() error { return nil }
 	ts.leaving = func() {}
+	ts.won = &sim.World{}
 	ts.tags = firstEventTags
 	ts.tip = roomTip{of: &secondCampaign{}, room: "inn", text: "old", closed: true, revision: 1, away: true, second: true}
 	ts.talkHost = ts

@@ -611,6 +611,10 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						if id, ok := starlark.AsString(writeLiteral(arg, known)); ok {
 							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
 						}
+					case "set_hire":
+						if arg := elementArgument(x, "level", 2); arg != nil {
+							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: "level"})
+						}
 					case "enchant_choices":
 						word = elementArgument(x, "replace", 1)
 					case "enchanted", "enchant_item":
@@ -812,7 +816,10 @@ func readScope(place callPlace, input starlark.StringDict, from string) (hero, k
 	return true, field == "hero" || place != inDrawing && field == "view.hero"
 }
 
-func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) string {
+// check says why the write cannot stand; seen has a bit for each place its
+// function is reached in.
+func (w liveWrite) check(call string, fields []rules.LiveField, seen uint32) string {
+	const between = 1 << inBetween
 	state := call != "set_setting"
 	i := slices.IndexFunc(fields, func(f rules.LiveField) bool { return f.State == state && f.Key == w.name })
 	if i < 0 {
@@ -828,8 +835,10 @@ func (w liveWrite) check(call string, fields []rules.LiveField, townOnly bool) s
 		return fmt.Sprintf("%q needs hero=", w.name)
 	case !f.Hero && w.hero:
 		return fmt.Sprintf("%q takes no hero", w.name)
-	case f.Mission && townOnly:
+	case f.Mission && seen == 1<<inTownPress:
 		return fmt.Sprintf("cannot write mission state %q in town", w.name)
+	case f.Mission && seen&between != 0 && seen&^(between|1<<inTownPress) == 0:
+		return fmt.Sprintf("%q: %s", w.name, memoryOver)
 	case call == "modify_state":
 		if f.Boolean || len(f.Choices) != 0 {
 			return fmt.Sprintf("%q needs integer state", w.name)
@@ -888,6 +897,10 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 		case "set_relation":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				_, err = relationWord(word.id)
+			}
+		case "set_hire":
+			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
+				err = errors.New("set_hire: level: " + hireLevel)
 			}
 		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "has_room", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
@@ -1029,7 +1042,7 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 			if c.write == nil || seen[key]&(1<<inDrawing) != 0 {
 				continue
 			}
-			if fault := c.write.check(target.name, fields, seen[key] == 1<<inTownPress); fault != "" {
+			if fault := c.write.check(target.name, fields, seen[key]); fault != "" {
 				faults = append(faults, fmt.Sprintf("%s/%s: %s: %s", modID, c.pos, target.name, fault))
 			}
 		}

@@ -121,6 +121,9 @@ func (in *InstallResources) namesOfMission(ms *Mission) *missionNames {
 		}
 	}
 	for _, f := range mapload.TableRules(t).LiveFields() {
+		if f.Global != 0 {
+			continue // the globals stand last and have a record of their own
+		}
 		n.Fields = append(n.Fields, savedField{Mod: f.Mod, Key: f.Key, Kind: liveRecord(f, f.Default).Kind,
 			Choices: f.Choices, Hero: f.Hero, State: f.State, Mission: f.Mission})
 	}

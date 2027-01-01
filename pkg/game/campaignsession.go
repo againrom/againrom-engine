@@ -160,12 +160,16 @@ func (s *CampaignSession) nextParty(fallback func() []mapload.PartyMember) []map
 // is the economic arrival that stocks the merchant, and welcome grants the
 // companions a chapter's town hands out. guest, when set, starts the mod
 // mission that plays after won mission n before the town: it answers the
-// mission to open, or zero and why it could not start.
+// mission to open, or zero and why it could not start. between, when set, tells
+// the scripts of the win once it is recorded and before what follows begins:
+// next is the mission that opens now, 0 for none; town is that the party goes
+// on to its town, where guest may start.
 type townArrival struct {
 	carried bool
 	arrive  func()
 	welcome func(chapter int)
 	guest   func(n int) (next int, refused string)
+	between func(next int, town bool)
 }
 
 // recordWin is what winning mission n does to the campaign: the town's record
@@ -176,6 +180,15 @@ type townArrival struct {
 func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.PartyMember,
 	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember,
 	arrival townArrival) (next int, message string) {
+	tell := func(next int, town bool) {
+		if arrival.between == nil {
+			return
+		}
+		if _, opens := MissionMap(next); !opens {
+			next = 0
+		}
+		arrival.between(next, town)
+	}
 	// SAV-1329: a loaded AutoGetMission other than -1 and not above the
 	// current main mission sends the party to that main mission's map object.
 	// Nothing is completed or paid and the town is not reached (DIV-3799).
@@ -183,6 +196,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	// declared LastMission rather than the carried word (DIV-3800).
 	if opens, ok := s.Town.missionEndTravel(n, campaign.TerminalMission(n, s.Town.campaignStage())); ok {
 		s.Offered = 0
+		tell(opens, false)
 		main := s.Town.currentMain()
 		if _, addressable := MissionMap(opens); addressable {
 			return opens, fmt.Sprintf("mission %d won - the party goes back to mission %d's map point; mission %d opens again", campaign.shown(n), main, opens)
@@ -215,18 +229,21 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	}
 	if s.Town.restoredCampaign() {
 		if !restoredAccepted {
+			tell(0, false)
 			s.Offered = s.Town.selectedMission()
 			return 0, fmt.Sprintf("mission %d is below restored main progress %d", n, s.Town.Chapter())
 		}
 		if restoredSide && !a.follow {
 			s.Offered = s.Town.selectedMission()
 			if s.Town.Open() {
+				tell(0, false)
 				if s.Town.progress != nil {
 					s.Town.progress.firstMapPoint = true
 				}
 				arrival.arrive()
 				return 0, completed(fmt.Sprintf("your party carries over; restored main mission %d remains current", s.Town.Chapter()))
 			}
+			tell(s.Offered, false)
 			if _, addressable := MissionMap(s.Offered); addressable {
 				return s.Offered, completed(fmt.Sprintf("your party carries over; restored main mission %d follows and opens now", s.Offered))
 			}
@@ -235,6 +252,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	}
 
 	if v := a.successor; a.declared {
+		tell(v, false)
 		if _, addressable := MissionMap(v); addressable {
 			s.Offered = 0
 			return v, completed(fmt.Sprintf("your party carries over; mission %d follows and opens now", campaign.shown(v)))
@@ -247,6 +265,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	if a.town {
 		offer, ok = Offer{Mission: s.Town.currentMain(), Town: true}, true
 	}
+	tell(0, ok && offer.Town)
 	if !ok {
 		s.Offered = 0
 		if len(campaign.Main) == 0 {

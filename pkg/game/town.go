@@ -97,7 +97,10 @@ type Town struct {
 	// hirePaid is what the party paid for the hires the bank holds selected
 	// (hireSums); nil when nobody was paid.
 	hirePaid hireSums
-	kept     *keptPart
+	// hireMarks are the hires a script closed or removed (hireMarks); nil
+	// for none.
+	hireMarks hireMarks
+	kept      *keptPart
 	// dead are the registry keys of the characters dead in the registry
 	// (carryRegistryDead), sorted; nil at a new campaign.
 	dead []string
@@ -628,6 +631,25 @@ func (t *Town) addPermanentMercenaries(types []int) {
 		return
 	}
 	t.mercPermanent = appendMercenaries(t.mercPermanent, types)
+}
+
+// openMercenary puts type typ on the permanent list. An empty list takes the
+// types of the campaign's automatic prologue first, as a SAVE would give it
+// (impliedMercenaryUnlocks). A copied Town shares the progress, so the
+// progress is replaced.
+func (t *Town) openMercenary(typ int) {
+	if t.progress != nil {
+		p := *t.progress
+		t.progress = &p
+	}
+	if len(t.permanentMercenaries()) == 0 {
+		for _, mission := range impliedMercenaryUnlocks(t.camp, t.currentMain()) {
+			t.applyMercenaryUnlocks(mission)
+		}
+	}
+	if !t.MercenaryEnabled(typ) {
+		t.addPermanentMercenaries([]int{typ})
+	}
 }
 
 // appendMercenaries is the one append to a permanent mercenary list: each

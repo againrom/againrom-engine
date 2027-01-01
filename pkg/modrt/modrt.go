@@ -138,7 +138,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	sh := &shared{params: rules.Defaults(), lang: LanguageFor(base)}
 	set := mod.Set{Base: base}
-	var live []rules.LiveField
+	var live, globals []rules.LiveField
 	var warnings, pageErrors []string
 	var pageItems []pageItem
 	for _, m := range ordered {
@@ -191,7 +191,10 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		var script *scriptLimits
 		if m.Manifest.API >= 2 {
-			script = &scriptLimits{decl: decl, memory: memory, draw: drawChecks{texts: textsOf(m.Dir)}}
+			script = &scriptLimits{decl: decl, memory: slices.Clone(memory), draw: drawChecks{texts: textsOf(m.Dir)}}
+			for _, g := range sh.data.Globals.Of(id) {
+				script.memory = append(script.memory, mod.Setting{Key: g.Name})
+			}
 		}
 		state, err := runMod(m, values, sh, opt, data, script)
 		if err != nil {
@@ -242,7 +245,14 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			Rest: rest, Materials: materials}
 		if script != nil {
 			entry.IncludeScripts(script.files)
-			faults, notes := script.draw.errors(id, script.pages, live[start:], &pageItems)
+			own := slices.Clone(live[start:])
+			if len(script.files) != 0 {
+				for _, g := range sh.data.Globals.Of(id) {
+					own = append(own, globalField(g))
+				}
+				globals = append(globals, own[len(live)-start:]...)
+			}
+			faults, notes := script.draw.errors(id, script.pages, own, &pageItems)
 			pageErrors, warnings = append(pageErrors, faults...), append(warnings, notes...)
 			pageItems = append(pageItems, script.pressNames(id)...)
 		}
@@ -258,7 +268,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	if len(sh.listeners) > 0 || len(sh.questions) > 0 || len(live) > 0 || len(sh.presses) > 0 {
 		digest = set.Marked().Digest()
 	}
-	if len(live) > 0 {
+	if len(live)+len(globals) > 0 {
 		slices.SortFunc(live, func(a, b rules.LiveField) int {
 			if a.State != b.State {
 				if a.State {
@@ -271,6 +281,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			}
 			return strings.Compare(a.Key, b.Key)
 		})
+		// The globals come last: the number of every other field is the one a
+		// save knows it by.
+		live = append(live, globals...)
 		r = r.WithLiveFields(live, digest)
 		shared, hero := false, false
 		for i, s := range live {

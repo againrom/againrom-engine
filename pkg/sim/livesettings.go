@@ -57,7 +57,11 @@ func (w *World) MaySetLive(c Command) bool {
 func (w *World) LiveSettings() []LiveSetting { return slices.Clone(w.liveSettings) }
 
 func (w *World) LiveValue(actor EntityID, field int32) int32 {
-	return liveValue(w.liveSettings, w.rules.LiveFields()[field], actor, field)
+	f := w.rules.LiveFields()[field]
+	if f.Global != 0 {
+		return w.globalField(w.globals, f, field)
+	}
+	return liveValue(w.liveSettings, f, actor, field)
 }
 
 func liveValue(rows []LiveSetting, f rules.LiveField, actor EntityID, field int32) int32 {
@@ -181,7 +185,7 @@ func (w *World) validLive(rows []LiveSetting, requireSchema bool) bool {
 			return false
 		}
 		f := fields[r.Field]
-		if r.Value < f.Min || r.Value > f.Max || r.Value == f.Default {
+		if f.Global != 0 || r.Value < f.Min || r.Value > f.Max || r.Value == f.Default {
 			return false
 		}
 		if f.Hero {

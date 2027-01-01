@@ -137,6 +137,13 @@ func KnownUnitWord(t *Table, field, word string) bool {
 			}
 		}
 	}
+	if t != nil && t.Humans != nil {
+		for row := 1; row < t.Humans.Len(); row++ {
+			if matches(personKind, personType(t, row)) {
+				return true
+			}
+		}
+	}
 	return false
 }
 
@@ -144,6 +151,15 @@ func KnownUnitWord(t *Table, field, word string) bool {
 func rowFamily(name string) string {
 	family, _, _ := strings.Cut(strings.TrimSpace(name), ".")
 	return family
+}
+
+// personType is the type scripts read of a person: the name of his Humans row
+// in small letters, empty for a row t does not hold.
+func personType(t *Table, row int) string {
+	if t == nil || t.Humans == nil || row <= 0 || row >= t.Humans.Len() {
+		return ""
+	}
+	return namefold.Archive(strings.TrimSpace(t.Humans.EntryName(row)))
 }
 
 // unitFamily is the kind, type and tier of Units row row, nothing for a row t

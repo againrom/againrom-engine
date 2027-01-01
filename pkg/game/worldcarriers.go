@@ -397,6 +397,11 @@ func worldCarrierSet() []worldCarrier {
 				townCapture: carryHireSums,
 				townRestore: restoreHireSums,
 				townMarked:  restoreHireSums}},
+		{home: "the hires a script closed or removed, on the town alone; a waiting party's come with its town",
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: func(c carrierTown) error { c.s.hireMarks = c.t.hireMarks; return nil },
+				townRestore: func(c carrierTown) error { c.t.hireMarks = c.s.hireMarks; return nil },
+				townMarked:  func(c carrierTown) error { c.t.hireMarks = c.s.hireMarks; return nil }}},
 		{home: "what the save keeps of mods that are off, on the town alone",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatKeptPart, lineSeat: seatKeptPart},
 			town: map[carrierTownPoint]func(carrierTown) error{
@@ -576,10 +581,21 @@ func seatModGlobals(c carrierSeat) error {
 		return nil
 	}
 	m := c.r.town.missionIdentity(c.r.n, tableMissions(c.table)).mapMission()
+	stored := c.r.town.modGlobals()
+	plays, values := "", map[int32]int32{}
+	if m != nil {
+		plays = m.Mod
+	}
+	for i, f := range mapload.TableRules(c.table).LiveFields() {
+		if f.Global != 0 && f.Mod != plays {
+			values[int32(i)] = campaignValue(sim.Rules{}, nil, stored, mapload.PartyMember{}, f)
+		}
+	}
+	c.ms.World.SetCampaignGlobals(plays, values)
 	if m == nil {
 		return nil
 	}
-	held, stored := c.ms.World.ScriptGlobals(), c.r.town.modGlobals()
+	held := c.ms.World.ScriptGlobals()
 	var list []sim.ScriptGlobal
 	for _, g := range c.table.Mods.Globals.Of(m.Mod) {
 		v := globalOf(stored, m.Mod, g)
