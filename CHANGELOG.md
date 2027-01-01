@@ -37,6 +37,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Play now plays after Stop once the music has faded out. The track stopped at once, and so did the music of every later screen.
 - [BASE] In a network game, an order to a cell far off the map, which only a spoiled message can bring, no longer stops every game of the session.
 - [BASE] A hire of a mod now belongs to his mod. With that mod off and another on whose hire has the same number, the men you hired became the other mod's, or his man went along unpaid. Now he waits for his own mod, and the other mod's hire is offered anew at his own price.
+- [ROM1] A hired Catapult or Ballista adds nothing to the tavern's stock after a won mission, as in the original. The tavern gets it back after the next mission you win without it.
+- [ROM1] After a won mission the tavern never has more men of a squad than the full squad. A save that the original wrote over an older one could hold a squad twice, and both came back.
 
 ### For map makers and modders
 

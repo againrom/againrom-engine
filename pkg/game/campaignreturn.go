@@ -191,7 +191,7 @@ func (s *CampaignSession) finishMission(in townInstall, n int, party []mapload.P
 		}
 	}()
 	if !arrival.carried {
-		if refused := s.carryMissionHome(in, n, party, w, ids, roster); refused != "" {
+		if refused := s.carryHome(hiresWon, in, n, party, w, ids, roster); refused != "" {
 			return -1, refused
 		}
 	} else if address, ok := MissionMap(n); ok && s.Town != nil {
@@ -206,6 +206,12 @@ func (s *CampaignSession) finishMission(in townInstall, n int, party []mapload.P
 // result is the refusal. placed are the actors outside the party whose records
 // take what they ended with; they are kept as the survivors are.
 func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []mapload.PartyMember,
+	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, placed ...sim.EntityID) string {
+	return s.carryHome(hiresHome, in, n, party, w, ids, roster, placed...)
+}
+
+// carryHome is carryMissionHome at the moment at of the hires.
+func (s *CampaignSession) carryHome(at hireEnd, in townInstall, n int, party []mapload.PartyMember,
 	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, placed ...sim.EntityID) string {
 	// The hires are counted before the cull resets a fallen body, so a hired
 	// body the cull raises still leaves the pool (MERC-DEATH-006).
@@ -239,7 +245,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// no World nobody can be counted, so nothing is settled: the callers that
 	// pass none are the tools that open a town without playing a mission.
 	if w != nil && s.Town != nil {
-		s.Town.hires().endMission(hireState{town: s.Town}, hiresHome, men)
+		s.Town.hires().endMission(hireState{town: s.Town}, at, men)
 	}
 	// PARTY-ENDCULL-026 expires attached effects before restoring the pools.
 	// Keep the real actor mapping until current-source return admission ends.
@@ -290,7 +296,7 @@ func (s *CampaignSession) carryEntryHome(n int, party []mapload.PartyMember, w *
 	}
 	s.Town.cityObjects = nil
 	if w != nil {
-		s.Town.hires().endMission(hireState{town: s.Town}, hiresHome, s.Town.hires().count(party, ids, w))
+		s.Town.hires().endMission(hireState{town: s.Town}, hiresWon, s.Town.hires().count(party, ids, w))
 		s.Town.gold = int(w.Balance(s.localSlot()))
 	}
 	if address, ok := MissionMap(n); ok {

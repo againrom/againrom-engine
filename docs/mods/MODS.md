@@ -8195,6 +8195,9 @@ How the values work:
 - A larger `full` counts at once for a squad that is whole. One with losses gets
   one man back after each mission it stays at home. When `full` goes down or the
   mod is switched off, men a squad with losses still has stay until they fall.
+- In the first game a won mission ends the squad of the Catapult or the Ballista,
+  numbers 1 and 2, also of those that stand. One comes back after each mission it
+  stays at home.
 - `town` and `open` decide who is offered. Someone already hired stays hired.
 - A script's word goes before a row: `set_hire` and `remove_hire` hold whatever
   the row says.

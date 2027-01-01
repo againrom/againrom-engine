@@ -19,8 +19,10 @@ import (
 // are lost for good, where the campaign itself offers him, where the game
 // keeps his state, and what the mods state of him, the latest row first.
 type hireRow struct {
-	identity   int
-	member     mapload.MembershipKind
+	identity int
+	member   mapload.MembershipKind
+	// untallied: a won mission's tally leaves him out (MERC-DEATH-006).
+	untallied  bool
 	actor      mapload.CampaignActorSpec
 	level      func(s hireState) int
 	levels     hireLevels
@@ -392,9 +394,11 @@ const (
 type hireEnd int
 
 const (
-	// hiresHome is the carry of the party home, of a won mission and of one
-	// left, or of the copy a city SAVE from a mission writes.
+	// hiresHome is the carry of the party home out of a mission that is not
+	// won, or of the copy a city SAVE from a mission writes.
 	hiresHome hireEnd = iota
+	// hiresWon is that carry of a won mission.
+	hiresWon
 	// hiresDeparted is a won mission's departure over the bank it left.
 	hiresDeparted
 	// hiresLeft is a mission left for the town, after the carry. It closes
@@ -646,7 +650,7 @@ var tavernHires = hireProfile{
 			if profile.TavernUnit(typ) {
 				arm = mapload.CampaignActorProfile{UnitName: siegeHireName(typ), Temporary: true}
 			}
-			rows[i] = hireRow{identity: typ, member: mapload.TavernMember, cells: townCells{},
+			rows[i] = hireRow{identity: typ, member: mapload.TavernMember, cells: townCells{}, untallied: profile.TavernUnit(typ),
 				actor: mapload.CampaignActorSpec{Profile: arm, Identity: typ, MercenaryType: uint8(typ)},
 				level: func(s hireState) int { return mercenaryLevel(s.chapter()) },
 				back:  1, rest: 0, lost: false}
@@ -913,7 +917,7 @@ func (p *hireProfile) count(party []mapload.PartyMember, ids []sim.EntityID, w *
 //  1. count is taken first: before the carry raises a fallen body, or after
 //     it where the game counts such a body as alive either way.
 //  2. A fallen hire of a row that loses its dead is closed and not hired.
-//  3. A hire who marched has his living men left and rests.
+//  3. A squad that marched has its living men left and rests.
 //  4. One left at home gets men back up to the full squad and rests one
 //     mission less.
 //  5. Nobody stays hired. One a script removed for good only stops being it.
@@ -922,7 +926,7 @@ func (p *hireProfile) count(party []mapload.PartyMember, ids []sim.EntityID, w *
 // second step where the hires are not settled yet; a restart undoes the walk
 // (keepHires). The march spent the sums of the squads.
 func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCount) {
-	if at != p.settles && at != hiresLeft {
+	if home := at == hiresWon && p.settles == hiresHome; at != p.settles && at != hiresLeft && !home {
 		return
 	}
 	rows := p.rows
@@ -959,8 +963,10 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 				case removed:
 					h.mark = 0
 					return h
+				case h.mark != 0 && r.untallied && at == hiresWon:
+					h.men = 0
 				case h.mark != 0:
-					h.men, h.rest = n.living, r.rest
+					h.men, h.rest = min(n.living, max(h.men, h.full)), r.rest
 				default:
 					h.men = max(h.men, min(h.men+r.back, h.full))
 					h.rest = max(min(h.rest, r.rest)-1, 0)

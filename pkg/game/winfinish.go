@@ -271,7 +271,7 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 		s.source = f.missionObjectSource(in.w)
 		s.moved = keptMotions(in.w, s.source)
 	}
-	refused := f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
+	refused := f.CampaignSession.carryHome(hiresWon, s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
 	if refused != "" {
 		if !in.leaves(lossParty, refused) {
 			return refused

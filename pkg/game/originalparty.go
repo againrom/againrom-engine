@@ -450,15 +450,10 @@ func ordinaryActorName(member mapload.PartyMember, table *mapload.Table) string 
 }
 
 // mercenaryHireTypeFromName recognizes a hired mercenary's own actor record
-// by name (SAV-616: class Human, classKey 58, typeWord 0x000a, worn 6, three
-// per file, health 120 at hire; SAV-617: one new group under the Player).
-// Neither claim reads the Name field itself, so this is not a wire-format
-// fact -- it is this tree's own read-side counterpart of the exact template
-// string hireMembers (hire.go) already writes at hire time,
-// fmt.Sprintf("NPC%02d_%d", typ, level), reused verbatim rather than
-// re-derived by a second parser. The full round-trip equality (not just a
-// prefix or a partial Sscanf count) rejects a name that merely starts the
-// same way, including one with no zero-padded type digit.
+// by name (SAV-616, SAV-617). Neither claim reads the Name field: this is the
+// read side of the template string hireMembers writes at hire time,
+// "NPC%02d_%d". The full round-trip equality rejects a name that merely starts
+// the same way.
 func mercenaryHireTypeFromName(name string) (int, bool) {
 	typ, _, ok := mercenaryRowFromName(name)
 	return typ, ok

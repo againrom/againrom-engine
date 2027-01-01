@@ -11,7 +11,8 @@ import (
 // hire's two cells, the pool and the hired flag of a tavern type or the
 // availability and the selection of a bank hire, before and after a mission
 // won and after one left for the town. The men of the party stand, lie
-// restorable, are dead for good or have left the World.
+// restorable, are dead for good or have left the World. The first two tavern
+// types are siege engines, whom a won mission's tally leaves out.
 func TestHiresEndAMissionByOneWalk(t *testing.T) {
 	s, err := sim.NewScript(missionChecks(), nil, nil)
 	if err != nil {
@@ -59,6 +60,7 @@ func TestHiresEndAMissionByOneWalk(t *testing.T) {
 				{"hired and not in the party", nil, cells{2, 1}, cells{0, 0}, cells{2, 1}},
 				{"left at home", nil, cells{1, 0}, cells{2, 0}, cells{1, 0}},
 				{"a full pool at home", nil, cells{4, 0}, cells{4, 0}, cells{4, 0}},
+				{"more men than the squad has", []sim.EntityID{stands, stands, stands, stands, stands}, cells{4, 1}, cells{4, 0}, cells{4, 1}},
 			}},
 		{"rom2", bank.hireProfile(), bank.hireState(), hiresDeparted,
 			func(id int) mapload.PartyMember {
@@ -89,7 +91,7 @@ func TestHiresEndAMissionByOneWalk(t *testing.T) {
 			}
 		}
 		count := g.hires.count(party, ids, w)
-		for _, end := range []hireEnd{hiresHome, hiresDeparted, hiresLeft} {
+		for _, end := range []hireEnd{hiresHome, hiresWon, hiresDeparted, hiresLeft} {
 			for i, c := range g.cases {
 				at, store := g.cells(i + 1)
 				*at = c.before
@@ -98,10 +100,12 @@ func TestHiresEndAMissionByOneWalk(t *testing.T) {
 			g.hires.endMission(g.state, end, count)
 			for i, c := range g.cases {
 				want := c.before
-				switch end {
-				case g.settles:
+				switch {
+				case end == hiresWon && g.settles == hiresHome && c.before[1] != 0 && tavern.hires().rows[i].untallied:
+					want = cells{0, 0}
+				case end == g.settles, end == hiresWon && g.settles == hiresHome:
 					want = c.won
-				case hiresLeft:
+				case end == hiresLeft:
 					want = c.left
 				}
 				if at, _ := g.cells(i + 1); *at != want {

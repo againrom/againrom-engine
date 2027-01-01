@@ -151,9 +151,9 @@ func cityGroupsEqual(a, b []cityLiveGroup) bool {
 // continues on the live World's hashes.
 func TestReleaseCityGroupsRepeatedHireCyclesF2SAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	plans := [][]int{{14, 1, 14, 6}, {14, 6, 10, 6, 1}, {6, 2, 14}}
+	plans := [][]int{{14, 1, 14, 6}, {14, 6, 10, 6}, {6, 2, 14}}
 	// A refunded squad removes its hire group; a mission loss empties its own.
-	hired := [][]int{{1, 6}, {14, 10, 1}, {6, 2, 14}}
+	hired := [][]int{{1, 6}, {14, 10}, {6, 2, 14}}
 	lineage := releaseFront(t)
 	reachabilityWalkArrive(t, lineage, "Group Cycles")
 	// Each cycle's town is a LOADed one: its SAVE drops a lost squad's
