@@ -123,6 +123,9 @@ func (t *townScreen) withCityBookMutation(action func(*townScreen) ui.TownAction
 	return cityBookMutation(t, func(c *townScreen) **CampaignSession { return &c.sess }, t.in, action)
 }
 
+// bookRefused leads the line of a lesson or purchase the city's book refused.
+const bookRefused = "cannot update city book: "
+
 // cityBookMutation runs action on a copy of t whose session is a candidate,
 // then publishes the candidate with the graph's book changes.
 func cityBookMutation[T any](t *T, sess func(*T) **CampaignSession, in *InstallResources, action func(*T) ui.TownAction) ui.TownAction {
@@ -131,14 +134,17 @@ func cityBookMutation[T any](t *T, sess func(*T) **CampaignSession, in *InstallR
 		return action(t)
 	}
 	candidate, err := s.beginCityBookMutation()
+	if err == nil {
+		err = candidate.coverCityParty(in.Table)
+	}
 	if err != nil {
-		return ui.TownAction{Msg: err.Error()}
+		return ui.TownAction{Msg: bookRefused + err.Error()}
 	}
 	n := *t
 	*sess(&n) = candidate
 	result := action(&n)
 	if err := s.adoptCityBookMutation(*sess(&n), in.Table); err != nil {
-		return ui.TownAction{Msg: "cannot update city book: " + err.Error()}
+		return ui.TownAction{Msg: bookRefused + err.Error()}
 	}
 	*sess(&n) = s
 	*t = n
@@ -152,6 +158,20 @@ func (s *CampaignSession) beginCityBookMutation() (*CampaignSession, error) {
 		}
 	}
 	return s.cityBookCandidate(), nil
+}
+
+// coverCityParty builds the city objects for the party as it stands, as the
+// shop does before a trade: a squad hired or rebuilt since they were made has
+// none yet.
+func (s *CampaignSession) coverCityParty(table *mapload.Table) error {
+	if s.Town.cityObjects == nil {
+		return nil
+	}
+	projection, err := newCityObjectProjection(s.Town.cityObjects, s.Carried, table)
+	if err == nil {
+		s.Town.cityObjects = projection.graph
+	}
+	return err
 }
 
 func (s *CampaignSession) adoptCityBookMutation(c *CampaignSession, table *mapload.Table) error {

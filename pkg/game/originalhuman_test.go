@@ -17,6 +17,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func city1099Fixture(t *testing.T) []byte {
@@ -663,8 +664,9 @@ func TestTrainingPostedLineShowsFaultsAndHidesPlayerRefusals(t *testing.T) {
 		"SAV training requires unchanged items and character state": "SAV training requires unchanged items and character state",
 		"training costs 500":                                        "",
 		"cannot train that skill":                                   "",
+		bookRefused + "stale party root":                            "Could not train the skill.",
 	} {
-		if got := trainingPostedLine(msg); got != want {
+		if got := trainingPostedLine(words.Book{}, msg); got != want {
 			t.Errorf("trainingPostedLine(%q) = %q, want %q", msg, got, want)
 		}
 	}

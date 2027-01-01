@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"againrom/pkg/audio"
@@ -13,6 +14,7 @@ import (
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // chapterPane is the pane spec of the first game's room named room. A room
@@ -467,7 +469,7 @@ func (t *townScreen) townSurfaceButton(i int) ui.TownAction {
 			if t.sess.Town.Gold() < gold {
 				t.speakSchoolTraining(slot, level)
 			}
-			return ui.TownAction{Msg: trainingPostedLine(msg), Info: true}
+			return ui.TownAction{Msg: trainingPostedLine(t.in.Words.Engine, msg), Info: true}
 		case 1:
 			t.Back()
 		}
@@ -491,7 +493,11 @@ func (t *townScreen) townSurfaceButton(i int) ui.TownAction {
 }
 
 // trainingPostedLine keeps training and SAV fault lines; player refusals post none (TAVERN-LINES-022).
-func trainingPostedLine(msg string) string {
+func trainingPostedLine(book words.Book, msg string) string {
+	if strings.HasPrefix(msg, bookRefused) {
+		fmt.Fprintln(os.Stderr, "againrom:", msg)
+		return book.Text("town.train.failed")
+	}
 	for _, prefix := range []string{"trained ", "SAV training", "training requires", "training produced", "training price"} {
 		if strings.HasPrefix(msg, prefix) {
 			return msg

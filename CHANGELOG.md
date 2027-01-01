@@ -134,6 +134,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Russian letter yo in a mod's words is now drawn as ye. It came out as another letter.
 - [BASE] The hint of a mod's small button on the character pane now stands above the button during a mission. It still lay over it.
 - [BASE] A button that is off in a room or a window of a mod is drawn darker. Room buttons and carved plates looked as if they could be pressed.
+- [BASE] When the school cannot train your hero because of a fault, it now says so instead of doing nothing.
+- [ROM1] After you hire men in the tavern, or load a city or restart a mission that brings them back, the school trains your hero at once. Before, Train did nothing and said nothing until you bought or sold something in the shop.
 
 ### For map makers and modders
 

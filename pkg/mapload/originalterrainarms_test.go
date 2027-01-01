@@ -28,7 +28,7 @@ func TestOriginalTerrainPlaneMatchesCellArms(t *testing.T) {
 		if err != nil {
 			return nil
 		}
-		m, err := alm.Open(raw)
+		m, err := alm.OpenFormat(raw, alm.FormatOf(raw))
 		if err != nil {
 			return nil
 		}

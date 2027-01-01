@@ -254,6 +254,9 @@ func (t *townScreen) ModAct() rules.Act {
 func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) bool) (bool, error) {
 	parent := a.screen.sess
 	c, err := parent.beginCityBookMutation()
+	if err == nil {
+		err = c.coverCityParty(a.screen.in.Table)
+	}
 	if err != nil {
 		return false, err
 	}
