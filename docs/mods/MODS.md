@@ -773,11 +773,11 @@ An unknown gift still stops the check.
 A window or press can read `lines`, one string per hint line below the name, without the leading `#`.
 Each line costs one extra step. `ui.item(item)` shows a found item with its hint and no count.
 
-`count_item(unit, word)` sums `count` for matching worn and packed items.
-It returns zero if the unit has none. An unknown word raises an error.
-It works while drawing, changes nothing and costs 16 steps even for a full pack.
-`has_room(unit, word)` has the same form and tells whether the pack takes one such item. It asks about the pack as it is
-now, also after what this function has given. Ask it before `pay`: `if not has_room(p.hero, "axe"): refuse("No room")`.
+| Call | Answer |
+|---|---|
+| `count_item(unit, word)` | The sum of `count` over the matching worn and packed items, 0 if the unit has none. It works while drawing, changes nothing and costs 16 steps even for a full pack. An unknown word raises an error |
+| `has_room(unit, word)` | Whether the pack takes one such item now, also after what this function has given. Ask it before `pay`: `if not has_room(p.hero, "Potion Big Mana"): refuse("No room")` |
+
 A loop costs about 17 steps per item. Allow about 58 items in 1024 steps or 28 in 512.
 
 Put either example in `main.star`. The first marks an attack on an orc.
@@ -942,7 +942,7 @@ give several events in one tick. Poison hurts it once at a time.
 | `cause` | `"blow"`, `"spell"` or `"poison"` |
 | `spell` | The word of the spell, as in `on_cast`, or `None` for a blow |
 | `skill` | The skill this loss trains in the attacker, 1 to 5, or 0 for none |
-| `felled` | 1 when this very loss made a standing target fall, otherwise 0 |
+| `felled` | 1 when this very loss made a standing target fall, otherwise 0. A fallen unit may get up and fall again; count the dead in `on_kill`, which comes once, at final death |
 
 The events of a tick come together, after all units have acted. `hp` of both
 units shows that end, so an attacker may already be dead. Test
@@ -1940,12 +1940,16 @@ and to resume a mission.
 
 ### Try it
 
-`print("left", e.target, n)` writes a line with the mod, the file and the line of the script to the error output:
-`againrom: hunt/main.star:12: left <unit 7> 3`. You see it with `-check`, with `-trace-rules` and in a
-[headless run](#headless-runs). In play nothing is written, and the script does the same. It works everywhere, takes any values and costs 4 steps
-and one for each value. A mod prints up to 64 lines in one step of the game, one load, one drawing or one press. It is told once that there were more.
-A window drawn again prints only what has changed. A press that acts on a map prints at its step, on every machine that shows such lines.
-To show a value in play use `ui.float_text` in an event or `ui.message` in a handler.
+| Call | What it does |
+|---|---|
+| `print("left", e.target, n)` | Writes a line with the mod, the file and the line of the script to the error output: `againrom: hunt/main.star:12: left <unit 7> 3` |
+
+You see the line with `-check`, with `-trace-rules` and in a [headless run](#headless-runs). In play
+nothing is written, and the script does the same. `print` works everywhere, takes any values and
+costs 4 steps and one for each value. A mod prints up to 64 lines in one step of the game, one
+load, one drawing or one press. It is told once that there were more. A window drawn again prints
+only what has changed. A press that acts on a map prints at its step, on every machine that shows
+such lines. To show a value in play use `ui.float_text` in an event or `ui.message` in a handler.
 
 `-check` runs the top level of the scripts. It names syntax errors, unknown names,
 event fields, settings and memory. It checks literal writes and follows calls
@@ -2023,7 +2027,7 @@ A label holds 1 to 256 characters in each language, the numbers included.
 | Call at the top level of the main file | Effect |
 |---|---|
 | `ui.entry(place, caption, fill, hero=None, key=False, tip=None)` | Offer a window. The name of the fill function identifies the entry. |
-| `ui.hud(fill)` | Offer one line on the map. Return `ui.text`, `ui.value`, a progress bar, a string or `tr` text alone, or `None` to leave it blank. |
+| `ui.hud(fill)` | Offer one line on the map. Return `ui.text`, `ui.value`, a progress bar, a string or `tr` text alone, or `None` to leave it blank. The game writes the mod's id before the line. |
 
 | Place | Button |
 |---|---|
@@ -2543,10 +2547,12 @@ Every command of the table above works in every [event](#rules-in-scripts) of a 
 questions, in both games and in network play. Bounds and results are the same.
 Only [`on_before_damage`](#change-harm-with-on_before_damagee) takes `chance`, `set_state` and `modify_state` alone.
 For something that happens now and then see [`chance`](#act-by-chance).
+`modify_gold` and the other changes of a unit need a living one: a fallen unit stops the handler,
+so test `hp > 0` first.
 
 ```python
 def on_kill(e):
-    if e.party and e.target.kind == "orc":
+    if e.party and e.target.kind == "orc" and e.attacker != None and e.attacker.hp > 0:
         modify_gold(e.attacker, 10)
         modify_hp(e.attacker, min(5, e.attacker.max_hp - e.attacker.hp))
 ```
@@ -2609,6 +2615,8 @@ stands on the cell, steps into it or is about to. `who` is a unit or a name and 
 the way of moving. Without it the question is about a walker of one cell. A large unit is asked about all of its
 cells, and `x`, `y` is the upper left one. A unit asked about also takes its own cells, and a fresh body
 takes the cell it lies on. The end of someone's order is free. Off the map both are `False`.
+No call gives the size of the map, and a `cell` off the map costs its 16 steps too: search near a
+unit, and split a long search over several events (see [Limits](#limits)).
 In a window, map line or press both are `None` when the player does not see one of the cells now.
 An event counts invisible units in `free`. A window, map line or press counts only those its player is shown. In a town `cell` stops the function.
 
@@ -3012,7 +3020,8 @@ action is added by one mod only.
 
 Both base games offer Abandon mission over an undecided mission entered from
 a town. Choosing it returns the party, money and items held at entry; it records
-no victory or payment, and the mission stays offered. The first game's loaded
+no victory or payment, and the mission stays offered. The row is not in the first list of the
+game menu but on the page that ends the mission (`End Quest` in the second game). The first game's loaded
 mission uses its current party as DIV-1907 states. A loaded second-game mission
 has no retained entry town and shows no abandon entry.
 
@@ -3137,7 +3146,7 @@ Each of the two folders holds six 32 × 32 drawings, from `frame_000.png` to
 `frame_005.png`. The sack grows at values 10, 100, 1,000, 10,000 and 100,000.
 
 To edit a sheet, export it into an empty folder outside the install. For example,
-these commands use the paths inside `graphics.res`.
+these commands use the paths inside `graphics.res`. The tools are [not in the download](#the-sheet-tools).
 
 ```
 sprtool png graphics.res backpack/sprites.256 sprites.256
@@ -3170,6 +3179,11 @@ takes any number of colours (see "Sharper pictures of the map").
   also need their original indices.
 - In a mod with `picture-density` 2 or 4 a folder may bring a building sheet.
   Each frame is then 2 or 4 times as wide and as high.
+
+#### The sheet tools
+
+`sprtool` and `png2spr256` do not come with the game. Build them with Go from a copy of the
+source: `go build -o tools/ ./cmd/sprtool ./cmd/png2spr256`.
 
 **Native sheets**
 
@@ -8210,8 +8224,8 @@ sheet = "assets/creatures/wolf_5/sprites.256"   # the unit sheet: every frame of
 info_picture = "assets/creatures/wolf_5/info.bmp"  # optional: the info window's portrait
 sounds = ["assets/creatures/wolf_5/sound1.wav", "", "", "", ""]  # optional: up to 5 WAV slots
 face = 1                                        # 1 to 4: the tier; its colour table must lie beside the sheet
-class = { Width = 128, Height = 128, MovePhases = 8, MoveAnimTime = [2, 2, 2, 2, 2, 2, 2, 2] }  # units.reg keys
-stats = [20, 40, 10]                            # the Units row's columns, 1 to 64 ints
+class = { Width = 64, Height = 64, MovePhases = 2, MoveAnimTime = [4, 4], MoveAnimFrame = [0, 1], AttackPhases = 2, AttackAnimTime = [4, 4], AttackAnimFrame = [0, 1], DyingPhases = 1 }
+stats = [20, 40, 10, 10, 60, 100]               # the Units row by position, 1 to 64 ints
 weapon = "Uncommon Wood Short Bow"              # optional: what it fights with, a weapon cell (see Item names)
 spells = ["Fire_Arrow", "Heal"]                 # optional: the spells of its book, up to 31 (see Spell names)
 skills = [20, 20, 20, 20, 20]                   # optional: fire, water, air, earth, astral, each 0 to 100
@@ -8222,18 +8236,47 @@ off = false                                     # switches a row off and keeps i
 Beside the sheet the loader reads `spritesb.256` (the outline sheet, optional) and
 the colour tables `palette.pal`, `palette2.pal`, `palette3.pal`, `palette4.pal`, one a
 tier, stopping at the first absent one; `face` must name one it found. `class`
-states the units.reg keys the sheet needs (size, centre, selection box, phases and
-animation tables); the engine sets `ID`, `File`, `DescText`, `Sound`, `InfoPicture`,
-`Parent`, `Palette`, `Dying`, `InMapEditor` and `Index` itself and refuses them in
-the row. A sheet with fewer frames than the class's animation tables address is
-refused. `stats` is the Units row from its first column; a column left out keeps the
-game's default, and the engine writes the type id and face into the row. A dead creature leaves itself as its corpse.
+states the units.reg keys [the sheet needs](#the-sheet-of-a-creature); the engine sets `ID`, `File`,
+`DescText`, `Sound`, `InfoPicture`, `Parent`, `Palette`, `Dying`, `InMapEditor` and `Index` itself
+and refuses them in the row. A sheet with fewer frames than the class's animation tables address is
+refused. A dead creature leaves itself as its corpse.
 
-The fifth number of `stats` is health. A number below 0 is refused with the file and
-line; -1 keeps the game's default. A creature of health 0 is never harmed by a blow
-and no row of either game has it; scripts still count it among its player's units.
-A save that already holds a creature of negative health opens, its maximum health 0. The 34th number, the
-dying time, may be at most 127: a save keeps no longer one.
+`stats` is the Units row, read by position counted from 1. A column left out or written as -1
+keeps the game's default, shown in brackets. The engine writes the type id and face itself.
+
+| Columns | What they hold |
+|---|---|
+| 1 to 4 | body (30), reaction (30), mind (20), spirit (20) |
+| 5, 6 | health (30), health recovery period (100) |
+| 7, 8 | mana (0), mana recovery period (50) |
+| 9, 10, 11 | speed (10), turning speed (8), sight (5) |
+| 12, 13, 14 | least damage, most damage, kind of damage: leave -1; 3 always hits; 2 is refused |
+| 15, 16, 17 | chance to hit, defence, absorption |
+| 18, 19 | attack charge time (8), attack relax time (4) |
+| 20 to 24 | protection from fire, water, air, earth, astral |
+| 25 to 29 | resistance to blade, axe, bludgeon, pike, shooting |
+| 30, 31 | type id, face |
+| 32 | side in cells (1) |
+| 33 | way of moving (1): 1 walks, 2 ghost, 3 flies |
+| 34 | dying time (8), at most 127: a save keeps no longer one |
+| 35, 36 | withdraw and wimpy: health thresholds |
+| 37 | radius in which it sees the invisible |
+| 38 | experience for killing it |
+| 39, 40, 41 | death gold: chance in percent, least sum, random span above it |
+| 42 to 45 | death item: chance, lowest and highest price, kinds (the first game does not read them) |
+| 46 to 48 | not read |
+| 49 to 54 | three pairs of spell number and chance |
+
+Column 6 also decides healing. With 0 there the creature never recovers health and a Heal spell
+restores nothing (`healed 0`). `modify_hp` in a script heals it all the same.
+
+A creature that flies is never chosen as a target by a melee unit of its own accord; a ranged one
+does choose it. In the second game a person who is no mage and holds no bow or crossbow does a
+flyer no harm. Nothing in `-check` warns of it.
+
+A health below 0 is refused with the file and line. A creature of health 0 is never harmed by a
+blow and no row of either game has it; scripts and a goal of the map that count a player's units
+still count it. A save that already holds a creature of negative health opens, its maximum health 0.
 
 `spawn_unit` with a row's `key` makes that row, also when another row has the same
 `name`.
@@ -8244,13 +8287,40 @@ It lies in the creature's weapon slot and drops from the fallen as the game's ow
 creatures drop theirs; Sonic Beam, Flame Thrower and Boulder Thrower never drop.
 `spells` fill the creature's book, from which it casts as the game's Dragon does;
 `skills` are the power of its spells by school. A creature with mana pays for them.
-The three spell and chance pairs of `stats` (columns 48 to 53) stay the game's own
+The three spell and chance pairs of `stats` stay the game's own
 way to give a creature without mana a spell; they hold spell numbers of the game the
 mod runs on. A weapon or a spell the game lacks is refused. The Creatures page edits
 all three.
 
 The creature plays by the first game's unit rules: its stats row, its class's
 animation and its sounds; a placed creature saves and loads as any unit of the mod.
+
+### The sheet of a creature
+
+A unit sheet is a `.256` file: draw one PNG per frame and pack them in order with
+[`png2spr256`](#the-sheet-tools). Give all frames one 256-colour palette, clear pixels fully
+transparent. `palette.pal` is an 8-bit BMP saved with that same palette: the game reads 256
+colours from it, and a pixel of the sheet takes the colour of its own number there.
+
+The directions of a frame run clockwise from north. The frames follow one another in this order:
+
+| Block | Frames | Directions |
+|---|---|---|
+| standing | 16, one a facing | north, then each 22.5 degrees |
+| move | for each direction `MoveBeginPhases` + `MovePhases` | 8: north, north-east and on |
+| attack | for each direction `AttackPhases` | 8 |
+| dying | for each direction `DyingPhases` | 8 |
+| bones or idle | for each direction `BonePhases` or `IdlePhases`, one block for both | 8 |
+
+With `Flip = 1` only the right half is drawn and the rest is mirrored: 9 standing frames (north to
+south) and 5 directions in every other block.
+
+The keys of `class` are `Width`, `Height`, `CenterX`, `CenterY`, `SelectionX1`, `SelectionX2`,
+`SelectionY1`, `SelectionY2`, the phase numbers above, `Flip`, `TileSize`, `Z`, `Projectile`,
+`ShootDelay`, `ShootOffset` and the pairs `MoveAnimTime` with `MoveAnimFrame`, `AttackAnimTime`
+with `AttackAnimFrame`, `IdleAnimTime` with `IdleAnimFrame`. A pair states an animation: entry `i`
+shows frame `AnimFrame[i]` of the direction's block for `AnimTime[i]` ticks. With one of the two
+absent the creature does not animate that action.
 
 ### Creatures of the other game
 
@@ -8518,7 +8588,12 @@ to `ctrl-f8`, `help`, `readout`, `fps`, `alt-enter`, `alt-backspace`,
 `doll`, `j`, and `alt-` followed by a letter `a` to `z`. The refusal of
 another name lists them. In a mission, `readout` (`f11`) and `ctrl-shift-f4`
 act only while the cheats are unlocked. From version 11 an arrow key moves the
-view as in the window: 12 map pixels a tick, a cell being 32.
+view as in the window: 12 map pixels a tick, a cell being 32. No command puts a key on a row of
+the Keys page, so a run cannot give a mod's button its shortcut.
+
+After a won mission the party may still be on its way over the world map, and `activate` answers
+`town world map has no such control` with `available missions: []`. Hold an arrow to let it travel:
+`{"command":"key","key":"right","ticks":900}`.
 
 `action` of `pointer`: `hover`, `press`, `move`, `release`, `right-press`,
 `right-move`, `right-release`, `middle-press`, `middle-move`,
@@ -8545,6 +8620,19 @@ two is refused with this list.
 | `world_map_miss` | a place on the world map that is no card and no region |
 | `document` | `left`, `right` or `ok` of the documents panel |
 | `tip_close` | the Close button of the tip panel a town opens with |
+
+`activate` has no name for a button of the map screen, a mod's portrait button included (`map has
+no such active control`). Press it with the pointer. Give the scenario a `window` and take a `frame`
+to see where the button stands. No button shows under a dialogue, and a portrait button may need a
+selected hero. In a window of 1024 by 768 these steps press the portrait button in mission 10:
+
+```json
+{"command":"wait_until","until":{"notice":true},"ticks":2000},
+{"command":"activate","target":"notice"},
+{"command":"select_member","id":"hero"},
+{"command":"pointer","action":"press","at":{"ground":true,"offset_x":996,"offset_y":248}},
+{"command":"pointer","action":"release","at":{"ground":true,"offset_x":996,"offset_y":248}}
+```
 
 `until` of `wait_until` names exactly one of `screen` (`menu`, `picker`,
 `map`, `chargen`, `town`, `gamemenu`, `load`, `documents`, `ending`),

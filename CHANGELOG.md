@@ -124,6 +124,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] The guide of mods now names the columns of a creature's figures and the layout of its sheet, and tells how a run with no window presses a portrait button.
 - [BASE] A button of a mod's window on the map can now call a unit, change a relation and write above a unit, as an event does. Every machine of a network game gets the same unit.
 - [BASE] `enchant_item` now works in a mission, in events and in a button on the map. It worked only in town.
 - [BASE] `chance` now works in a button in a town, and a LOAD does not change its answer.
