@@ -176,32 +176,6 @@ func secondCheatStateOf(t *testing.T, f *FrontEnd, summoned []sim.EntityID) seco
 	return s
 }
 
-// secondCheatActorsEqual compares every actor of want and got field by field.
-// A summoned actor's source spellbook flag is excepted: the SAV writer gives
-// every actor an empty present book, so the flag reads back set (story debt;
-// the first game's summon has the same continuation).
-func secondCheatActorsEqual(t *testing.T, want, got *sim.World, summoned []sim.EntityID) {
-	t.Helper()
-	if len(want.Entities()) != len(got.Entities()) {
-		t.Fatalf("cold LOAD has %d actors, want %d", len(got.Entities()), len(want.Entities()))
-	}
-	for _, a := range want.Entities() {
-		b, ok := got.Entity(a.ID)
-		if !ok {
-			t.Fatalf("cold LOAD lost actor %d", a.ID)
-		}
-		if slices.Contains(summoned, a.ID) {
-			a.ActorLoad.Source.HasSpellbook = b.ActorLoad.Source.HasSpellbook
-		}
-		x, y := reflect.ValueOf(a), reflect.ValueOf(b)
-		for i := 0; i < x.NumField(); i++ {
-			if x.Field(i).CanInterface() && !reflect.DeepEqual(x.Field(i).Interface(), y.Field(i).Interface()) {
-				t.Fatalf("cold LOAD actor %d %s: %v / %v", a.ID, x.Type().Field(i).Name, x.Field(i).Interface(), y.Field(i).Interface())
-			}
-		}
-	}
-}
-
 // TestReleaseSecondCampaignCheatCommands drives every second-game chat
 // command and debug letter through App input in campaign mission 10:
 // R2-ENGINE-295 to R2-ENGINE-304. It then saves and cold-loads the mission
@@ -391,7 +365,7 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 	if got := secondCheatStateOf(t, cold, summoned); !reflect.DeepEqual(got, want) {
 		t.Fatalf("cold LOAD state %+v, want %+v", got, want)
 	}
-	secondCheatActorsEqual(t, f.live.world, cold.live.world, summoned)
+	assertMissionActorsEqual(t, f.live.world, cold.live.world, "cold LOAD")
 	if cold.live.cheats.privilege[sim.SelfSlot] != 0 || cold.live.view.FogRevealed() {
 		t.Fatal("cold LOAD with the flag off is not locked")
 	}

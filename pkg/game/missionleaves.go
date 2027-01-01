@@ -44,6 +44,9 @@ type currentMissionRows struct {
 	Numbers []currentMissionNumbers `json:",omitempty"`
 	// Apart are the members of the party the records do not name as such.
 	Apart []currentMissionMember `json:",omitempty"`
+	// Beside are the units of the party's Player who are no members and whom a
+	// LOAD of the records alone takes for some, by the keys of their records.
+	Beside []uint32 `json:",omitempty"`
 	// EntityIDFloor is the lowest number a new actor may take, absent where it
 	// is the one after the last actor and body.
 	EntityIDFloor uint64 `json:",omitempty"`
@@ -288,6 +291,7 @@ func writeMissionRows(s Snapshot, w *sim.World, table *mapload.Table, doc, out *
 		return ok && e.MapUnitID == 0 && !member(id)
 	})
 	rows.stateApart(s, w, table, held, keys)
+	rows.stateBeside(s, table, out, keys)
 	rows.Costs = slices.Clone(held.CellCosts)
 	for _, r := range held.CellPlaneResidue {
 		if r.Fields&currentPlaneCost != 0 {
@@ -585,6 +589,7 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 		return id, ok
 	})
 	party, ids := slices.Clone(l.ms.Party), slices.Clone(l.ms.Start.IDs)
+	roster := rows.rosterBeside(units, &world, l.ms.Start.Roster)
 	if len(rows.Kinds) == 0 {
 		if party, ids = l.seatApart(rows.Apart, units, records, &world, party, ids); len(ids) != len(l.ms.Start.IDs) {
 			l.ms.Party, l.ms.Start.IDs = party, ids
@@ -593,12 +598,11 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 		if len(ids) == 0 && rows.namesParty() {
 			return errNoMember
 		}
-		*l.ms.World, l.ms.savedDocument, l.ms.waiting, l.ms.screen = world, effects, waiting, screen
+		*l.ms.World, l.ms.Start.Roster, l.ms.savedDocument, l.ms.waiting, l.ms.screen = world, roster, effects, waiting, screen
 		return nil
 	}
 	draft := *l.ms
 	draft.World = &world
-	roster := maps.Clone(l.ms.Start.Roster)
 	if roster == nil {
 		roster = map[sim.EntityID]mapload.PartyMember{}
 	}

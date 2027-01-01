@@ -382,3 +382,144 @@ func TestTheRowsNameAMemberOfAnotherPlayer(t *testing.T) {
 		t.Errorf("the numbers are %+v", numbers)
 	}
 }
+
+// A Catapult summoned in the second game is no hire: it stands beside the party
+// after a LOAD by the records too. What lowered its statistics for good is kept,
+// and a permanent potion gives it what it gives in the game played on.
+func TestASummonedCatapultIsNoMemberAfterALoad(t *testing.T) {
+	content := secondSlotCreatureMission()
+	content.terrain, content.costs = true, true
+	row := content.creatures[2]
+	row.name, row.params[4] = siegeHireName(1), 50
+	content.creatures[2] = row
+	f, app, screen, _ := secondBagFrontOf(t, nil, content)
+	secondBagEnter(t, f, app, screen)
+	w, party := f.live.world, slices.Clone(f.live.mission.ids)
+	hero, _ := w.Entity(party[0])
+	c, err := mapload.CheatCreature(row.name, false, f.Table, mapload.DifficultyNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Actor.Owner, c.Actor.ActorLoad.Source.HasOwner = hero.Owner, true
+	id, err := w.ChatSummon(c.Actor, c.Pack, c.Worn, hero.X, hero.Y, c.Positions...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.live.rememberCreatedActor(id, c.Name)
+	if !w.ChangeStat(id, 1, -3) || !w.ChangeStat(id, 2, -4) {
+		t.Fatal("no statistic is lowered")
+	}
+	if e, _ := w.Entity(id); e.PotionStats != [4]int32{0, -3, -4} || e.PotionHeadroom != [4]int32{0, 3, 4} {
+		t.Fatalf("the creature has the gains %v and the room %v", e.PotionStats, e.PotionHeadroom)
+	}
+	back := secondMissionLoadBytesOf(t, content, withoutEngineLeaf(t, savedMission(t, f)))
+	summoned := func(f *FrontEnd) sim.EntityID {
+		var ids []sim.EntityID
+		for _, e := range f.live.world.Entities() {
+			if e.Owner == hero.Owner && e.Class == secondCatapultClass {
+				ids = append(ids, e.ID)
+			}
+		}
+		if len(ids) != 1 {
+			t.Fatalf("the creatures of the hero's Player are %v, want one", ids)
+		}
+		if e, _ := f.live.world.Entity(ids[0]); e.ActorLoad.Source.Class != 1 {
+			t.Fatalf("the summoned creature is of source class %d, want 1", e.ActorLoad.Source.Class)
+		}
+		return ids[0]
+	}
+	if ids := back.live.mission.ids; len(ids) != len(party) || slices.Contains(ids, summoned(back)) {
+		t.Errorf("the party of %d has the numbers %v after the LOAD, the summoned creature is %d", len(party), ids, summoned(back))
+	}
+	for _, potion := range []int32{0, 5} {
+		var got [2][2][4]int32
+		for i, f := range []*FrontEnd{f, back} {
+			id := summoned(f)
+			for slot := range 4 {
+				if potion != 0 && !f.live.world.ChangeStat(id, slot, potion) {
+					t.Fatalf("no change of statistic %d", slot)
+				}
+			}
+			e, _ := f.live.world.Entity(id)
+			got[i] = [2][4]int32{e.PotionStats, e.PotionHeadroom}
+		}
+		if got[0] != got[1] {
+			t.Errorf("after potions of %d the creature has the gains and the room %v, after the LOAD %v", potion, got[0], got[1])
+		}
+	}
+}
+
+// A person brought into the mission for the hero's Player is no member of the
+// party, whatever his row's name says, and a LOAD by the records does not make
+// him one: not at once and not by the next step, which takes the heroes of the
+// Roster. The members keep their numbers and their order.
+func TestAPersonBroughtIntoTheMissionIsNoMemberAfterALoad(t *testing.T) {
+	content := secondHiresContent()
+	content.terrain, content.costs = true, true
+	names := []string{"PC_Stranger", "NPC10_1"}
+	for i, typ := range []int32{sim.HeroTypeID(false, false), 9} {
+		p := humansParams(40, 0, 2)
+		p[16], p[18], p[24] = typ, 0, []int32{7302, 10}[i]
+		content.humans[259+i] = dbEntry{name: names[i], params: p}
+	}
+	f, app, screen, _ := secondBagFrontOf(t, nil, content)
+	hireSecondHires(f)
+	secondBagEnter(t, f, app, screen)
+	w, m := f.live.world, f.live.mission
+	hero, _ := w.Entity(m.ids[0])
+	// beside is the row Beside of a file, and keys those of the persons' records.
+	beside := func(raw []byte) (stated, keys []uint32) {
+		doc, err := sav.DecodeDocumentData(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range doc.Objects {
+			r := &doc.Objects[i]
+			if row, _ := savedStructureValue(r, "T0C"); r.Class == "Human" && (row == 259 || row == 260) {
+				key, _ := savedStructureValue(r, "Identity")
+				keys = append(keys, key)
+			}
+		}
+		editMissionRows(t, raw, func(r *currentMissionRows) { stated = slices.Clone(r.Beside) })
+		slices.Sort(stated)
+		slices.Sort(keys)
+		return stated, keys
+	}
+	if stated, keys := beside(savedMission(t, f)); len(stated) != 0 || len(keys) != 0 {
+		t.Fatalf("a mission with its party alone names %#x beside it and has the records %#x", stated, keys)
+	}
+	var brought []sim.EntityID
+	for _, name := range names {
+		c, err := mapload.CheatCreature(name, false, f.Table, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Actor.Owner, c.Actor.ActorLoad.Source.HasOwner = hero.Owner, true
+		id, err := w.ChatSummon(c.Actor, c.Pack, c.Worn, hero.X, hero.Y, c.Positions...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.live.rememberCreatedActor(id, name)
+		brought = append(brought, id)
+	}
+	f.live.tick()
+	if len(m.ids) != 4 {
+		t.Fatalf("the party in play has the numbers %v, want 4", m.ids)
+	}
+	raw := savedMission(t, f)
+	if stated, keys := beside(raw); len(keys) != len(names) || !slices.Equal(stated, keys) {
+		t.Errorf("the file names %#x beside the party, want the two persons %#x", stated, keys)
+	}
+	back := secondMissionLoadBytesOf(t, content, withoutEngineLeaf(t, raw)).live
+	for range 2 {
+		if got := back.mission; !slices.Equal(got.ids, m.ids) || !slices.EqualFunc(got.party, m.party, func(a, b mapload.PartyMember) bool { return a.ID == b.ID }) {
+			t.Fatalf("the party after the LOAD has the numbers %v, want %v", got.ids, m.ids)
+		}
+		for i, id := range brought {
+			if e, stands := back.world.Entity(id); !stands || e.Owner != hero.Owner || !e.Humanoid {
+				t.Errorf("%s does not stand beside the party: %t, Player %d", names[i], stands, e.Owner)
+			}
+		}
+		back.tick()
+	}
+}

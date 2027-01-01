@@ -23,6 +23,7 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For players
 
 - [ROM2] A mission you saved now opens as you left it also when the second copy of it inside the file is damaged. In that case a ghost could walk another way and a wall of fire could let units through. The bodies on the ground no longer fall once more, and a hire who fell is still counted as fallen.
+- [ROM2] A catapult or a person that you or a mod brought into a mission no longer joins your party after a LOAD. A creature whose stats were lowered for good also keeps them so.
 - [BASE] A mod's Russian words above a unit are now drawn as letters. They came out unreadable.
 - [BASE] A save that holds a mod's creature of negative health opens again. It never loaded, with the mod on or off.
 - [ROM1] A spell you pick in the book that C or the Cast button opened stays ready for that one cast. The pick used to drop it.

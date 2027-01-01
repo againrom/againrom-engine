@@ -55,13 +55,12 @@ func TestReleaseSecondMissionPersonsDrawTheirOwnLook(t *testing.T) {
 			fresh := secondPersonLooks(t, f, f.live, m)
 			secondPersonsCompare(t, "fresh", want, fresh)
 			for _, step := range []string{"loaded", "loaded again"} {
-				hash := f.live.world.Hash()
-				t.Logf("%s: saved World hash %#x", step, hash)
+				saved := f.live.world
 				out := t.TempDir()
 				secondPersonsSaved(t, step, secondMissionNamedSave(t, f, app, out, "Persons"), want)
 				f, app = secondMissionColdAt(t, out, secondSaveFile(t, out, "Persons"), mission)
-				if f.live.world.Hash() != hash {
-					t.Fatal(step, "differs from the saved World")
+				if lines := loadedWorldDifferences(t, saved, f.live.world); len(lines) != 0 {
+					t.Fatalf("%s differs from the saved World:\n%s", step, strings.Join(lines, "\n"))
 				}
 				secondPersonsCompare(t, step, want, secondPersonLooks(t, f, f.live, m))
 			}

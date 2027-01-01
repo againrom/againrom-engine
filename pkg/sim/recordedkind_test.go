@@ -67,6 +67,7 @@ func kindWorlds(t *testing.T) (played, loaded *World) {
 	joined, retired := &played.entities[2], &played.entities[3]
 	joined.SourceBinding, joined.CurrentProfileBasis = SourceBinding{RuntimeID: 7}, ProfileNative
 	retired.CurrentProfileBasis = ProfileNativeRetired
+	retired.PotionStats, retired.PotionHeadroom = [4]int32{0, -3, -4}, [4]int32{0, 3, 4}
 	return played, loaded
 }
 
@@ -126,9 +127,9 @@ func TestRecordedActorsTakeTheKindsTheyWerePlayedWith(t *testing.T) {
 		if got.Class != want.Class {
 			t.Errorf("actor %d: class %d, want %d", want.ID, got.Class, want.Class)
 		}
-		if got.SkillXP != want.SkillXP || got.PotionHeadroom != want.PotionHeadroom || got.PackIndex != want.PackIndex ||
+		if got.SkillXP != want.SkillXP || got.PotionStats != want.PotionStats || got.PotionHeadroom != want.PotionHeadroom || got.PackIndex != want.PackIndex ||
 			got.KindWord != want.KindWord || got.Book != want.Book || got.KnownSpells != want.KnownSpells {
-			t.Errorf("actor %d: experience %v room %v pack %d kind %d book %d spells %#x", want.ID, got.SkillXP, got.PotionHeadroom,
+			t.Errorf("actor %d: experience %v gains %v room %v pack %d kind %d book %d spells %#x", want.ID, got.SkillXP, got.PotionStats, got.PotionHeadroom,
 				got.PackIndex, got.KindWord, got.Book.State, got.KnownSpells)
 		}
 	}

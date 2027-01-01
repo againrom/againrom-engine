@@ -185,7 +185,7 @@ func withdrawSavedPartyPlacements(m *alm.Map, party []mapload.PartyMember) int {
 // Fallback so an empty, unplayable party is not silently substituted.
 func RestoreParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList,
 	t *mapload.Table) ([]mapload.PartyMember, RestoredParty) {
-	return restoreFileParty(sf, fresh, bodies, t, nil)
+	return restoreFileParty(sf, fresh, bodies, t, nil, nil)
 }
 
 type partyRecords struct {
@@ -193,15 +193,20 @@ type partyRecords struct {
 	hires         map[int]mapload.PartyMember
 }
 
-func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList, t *mapload.Table, town *Town) ([]mapload.PartyMember, RestoredParty) {
-	chars, err := sf.Party()
+// restoreFileParty is the party of sf: a mission's with the town and the rows of
+// the file, which may be nil.
+func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList, t *mapload.Table, town *Town, rows *currentMissionRows) ([]mapload.PartyMember, RestoredParty) {
+	all, err := sf.Party()
+	chars := rows.withoutBeside(slices.Clone(all))
 	kind := townRecord
 	if town != nil {
 		kind = missionRecord
 	}
 	read := recordRulesFor(base.Game(sf.EnvelopeGame()).Edition(), kind)
 	records := partyRecords{modifiedStats: read.modifiedStats, hires: missionHireRecords(chars, read.hires, fileCampaign(sf).hires(town, t))}
-	return restorePartyCharacters(chars, err, fresh, bodies, t, records)
+	party, report := restorePartyCharacters(chars, err, fresh, bodies, t, records)
+	report.Temporary += len(all) - len(chars)
+	return party, report
 }
 
 // missionHireRecords matches the selected bank rows to unique actors in the
@@ -389,12 +394,14 @@ func originalPartyIdentity(c sav.Character, t *mapload.Table) (int, bool) {
 // originalSiegeHire names the hired siege engine a saved Unit actor is: the
 // Catapult or Ballista row of the Units table (MERC-LEVEL-005). A legacy Human
 // actor with definition row 0 is not one and stays dropped; the hire flag and
-// the working pool rebuild it.
+// the working pool rebuild it. A game without these tavern types has none: its
+// hired Catapult is known by the campaign's hire number (missionHireRecords),
+// and any other is a summoned or a map creature beside the party.
 func originalSiegeHire(c sav.Character, t *mapload.Table) (int, bool) {
 	if c.Hero || c.Class != "Unit" || t == nil || t.Units == nil || c.DefRow == 0 || int(c.DefRow) >= t.Units.Len() {
 		return 0, false
 	}
-	profile := mapload.TableEdition(nil)
+	profile := mapload.TableEdition(t)
 	for _, typ := range profile.TavernTypes() {
 		if profile.TavernUnit(typ) && t.Units.EntryName(int(c.DefRow)) == siegeHireName(typ) {
 			return typ, true

@@ -551,7 +551,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	if src.graph.CurrentPopulation || src.mission.namesParty() {
 		fresh = nil
 	}
-	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown)
+	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown, src.mission)
 	src.mission.seatParty(restored, report.SourceOffsets, src.graph)
 	if src.missingLocations != nil {
 		restoredTown.locations = src.missingLocations(restored)

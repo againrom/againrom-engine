@@ -168,7 +168,7 @@ value:
 
 | Row | Content |
 | --- | --- |
-| `Kinds`, `Party`, `Roster` | the kind of each unit, and the members and constructed persons of the engine's own. `Pieces` of a kind are the things a unit wears and carries that are not as its kind has them: those of an own unit leave their weight and operands to the item table, another's state them (`pkg/sim/plainpieces.go`) |
+| `Kinds`, `Party`, `Roster` | the kind of each unit, and the members and constructed persons of the engine's own. `Pieces` of a kind are the things a unit wears and carries that are not as its kind has them: those of an own unit leave their weight and operands to the item table, another's state them (`pkg/sim/plainpieces.go`). The gains and the room of permanent changes of the statistics (`PotionStats`, `PotionHeadroom`) stand for every own unit, and for another only where it has gains |
 | `Groups` | the registry of AI Groups: how it was built, its order, numbers and Groups of a player's order |
 | `Traversal` | the order the units act in, by their Token Identity keys |
 | `Unlisted` | the Groups whose records are marked and which the World does not list |
@@ -180,6 +180,7 @@ value:
 | `EntityIDFloor` | the lowest number a new actor may take. Without the row it is the one after the last unit and body of the World |
 | `Numbers` | the numbers of the units and bodies in the World, by the keys of their records: `First` and the `Units` that follow one another from it. No record has such a number, and LOAD counts the units it finds, so after one that left the field each unit would take the number of the one before (`pkg/game/missionnumbers.go`). It stands in every file of a mission with units: the numbers of LOAD follow from the map, the party and the order of the records, which SAVE does not count. Where all numbers are equal already LOAD does nothing |
 | `Apart` | the members of the party whom no record gives to it (`pkg/game/missionmembers.go`): one who fell, whether his body lies on the field or has left it, whole with the `Template` of what he entered the mission with, and one who serves another Player. `At` is his place in the party, `Unit` the key of his record, 0 without one, and `Member.Entity` his number, which no new actor takes. A file without the row leaves him out of the party, as earlier builds did. With the row LOAD starts no new hero where every member is dead |
+| `Beside` | the units of the party's Player who are no members of the party and whom LOAD would take for some by the names and numbers of their rows, or take along at the mission's end as heroes: a person or a creature a command, a mod or a script brought into the mission. By the keys of their records. Most files have no such row; without it the records decide, as in earlier builds (`stateBeside`) |
 | `Steps` | the last step of units that stand, by the keys of their records: the direction, the rate, and the length where no rate gives it (`sim.LastStep`). The next order of a unit goes on from it |
 | `Random` | the state of the World's stream, of the session in `AgainromSeed` |
 | `Unclocked` | the units whose action clock has not begun |

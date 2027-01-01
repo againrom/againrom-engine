@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"againrom/pkg/formats/sav"
@@ -56,6 +57,87 @@ func (r *currentMissionRows) stateApart(s Snapshot, w *sim.World, table *mapload
 // namesParty reports that the rows know the party where the records name none
 // of it: a LOAD of a file whose members are all dead starts no fresh one.
 func (r *currentMissionRows) namesParty() bool { return r != nil && len(r.Apart) != 0 }
+
+// stateBeside puts in r the units who are no members of the party and whom the
+// tables' rule takes for members, or whom the mission's end would take along as
+// heroes. It asks the units in the Groups of file's first Player, the list LOAD
+// chooses the party from, each once. That a unit has no row in Party does not
+// say it: a member out of a save of the original has none, nor has one who
+// joined in play, whom the Roster holds.
+func (r *currentMissionRows) stateBeside(s Snapshot, table *mapload.Table, file *sav.DocumentData, keys map[sim.EntityID]uint32) {
+	first := slices.IndexFunc(file.Players, func(p archiveIndex) bool { return p != 0 })
+	if first < 0 || len(s.CurrentPartyIDs) == 0 {
+		return
+	}
+	member, held := map[uint32]bool{0: true}, map[uint32]bool{}
+	for _, id := range s.CurrentPartyIDs {
+		member[keys[id]] = true
+	}
+	for id := range s.CurrentRoster {
+		held[keys[id]] = true
+	}
+	player := &file.Objects[file.Players[first]-1]
+	if hero, err := savedStructureValue(player, "Hero"); err == nil {
+		member[hero] = true
+	}
+	hires := recordRulesFor(tableEdition(table), missionRecord).hires
+	var actors []archiveIndex
+	for i := range player.Groups {
+		of, _ := savedObjectRefs(&player.Groups[i], "Actors")
+		actors = append(actors, of...)
+	}
+	for _, a := range actors {
+		if a == 0 || int(a) > len(file.Objects) {
+			continue
+		}
+		c := recordedCharacter(&file.Objects[a-1])
+		leaves := c.Class == "Human" && sim.InPersistBand(int32(c.TypeWord))
+		if member[c.Key] || leaves && held[c.Key] {
+			continue
+		}
+		hired := false
+		if hires != nil {
+			_, hired = hires.row(int(mapload.RecordKindWord(c.DisplayBacking)))
+		}
+		if leaves || hired || persistentOriginalCharacter(c, table) {
+			member[c.Key], r.Beside = true, append(r.Beside, c.Key)
+		}
+	}
+}
+
+// recordedCharacter is what the rules of a party's members ask of the record r.
+func recordedCharacter(r *sav.DocumentRecordData) sav.Character {
+	value := func(name string) uint32 {
+		v, _ := savedStructureValue(r, name)
+		return v
+	}
+	c := sav.Character{Class: r.Class, Key: value("Identity"), DefRow: uint16(value("T0C")), TypeWord: uint16(value("T0E")), DisplayBacking: value("U148")}
+	if at := slices.IndexFunc(r.Texts, func(v sav.DocumentTextData) bool { return v.Name == "Name" }); at >= 0 {
+		c.Name = r.Texts[at].Value
+	}
+	return c
+}
+
+// withoutBeside is chars without those r names as no members. The hero is one.
+func (r *currentMissionRows) withoutBeside(chars []sav.Character) []sav.Character {
+	if r == nil || len(r.Beside) == 0 {
+		return chars
+	}
+	return slices.DeleteFunc(chars, func(c sav.Character) bool { return !c.Hero && slices.Contains(r.Beside, c.Key) })
+}
+
+// rosterBeside is roster without the heroes r names as no members: LOAD makes an
+// entry for every Human of the records, and one with it joins the party.
+func (r *currentMissionRows) rosterBeside(units missionUnits, w *sim.World, roster map[sim.EntityID]mapload.PartyMember) map[sim.EntityID]mapload.PartyMember {
+	out := maps.Clone(roster)
+	for _, key := range r.Beside {
+		id, ok := units.unit(key)
+		if e, stands := w.Entity(id); ok && stands && sim.InPersistBand(e.TypeID) {
+			delete(out, id)
+		}
+	}
+	return out
+}
 
 // seatOwn puts in party and ids, which it changes, the living members of the
 // rows that LOAD took for no member, because the tables do not know the record

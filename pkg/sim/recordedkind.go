@@ -14,7 +14,8 @@ import (
 // World's own whom the record holds whole.
 type ActorKind struct {
 	// Values are the presence flags of a bound or a joined actor, and the
-	// operands of an own one that no record holds.
+	// operands of an own one that no record holds. The gains and the room of
+	// permanent changes are those of any actor who has gains.
 	Values  ActorValues
 	Profile CurrentProfileBasis
 	// Basis is nil for the basis recordBasis states. The bytes it knows and
@@ -84,7 +85,11 @@ func (w *World) actorKind(i int) ActorKindRow {
 	}
 	k.Pieces = w.oddPieces(i, k.Own())
 	if !k.Own() {
-		return ActorKindRow{ID: e.ID, Kind: k, Recorded: now.SourceBound && now.LoadPresent && now.MovementPresent &&
+		changed := now.PotionStats != [4]int32{}
+		if changed {
+			k.Values.PotionStats, k.Values.PotionHeadroom = now.PotionStats, now.PotionHeadroom
+		}
+		return ActorKindRow{ID: e.ID, Kind: k, Recorded: !changed && now.SourceBound && now.LoadPresent && now.MovementPresent &&
 			now.EquipmentRuntimePresent && k.Profile == ProfileOriginalCurrent && k.Damage == nil && k.Class == nil && k.Pieces == nil}
 	}
 	v := &k.Values
@@ -220,6 +225,9 @@ func (e *Entity) restoreActorKind(k ActorKind) error {
 	if err := e.restoreKind(v); err != nil {
 		return err
 	}
+	if k.Own() || v.PotionStats != [4]int32{} {
+		e.PotionStats, e.PotionHeadroom = v.PotionStats, v.PotionHeadroom
+	}
 	e.CurrentProfileBasis = k.Profile
 	if k.Own() {
 		if err := e.restoreOwnValues(k, &source); err != nil {
@@ -258,7 +266,6 @@ func (e *Entity) restoreOwnValues(k ActorKind, source *SourceActor) (err error) 
 			}
 		}
 	}
-	e.PotionStats, e.PotionHeadroom = k.Values.PotionStats, k.Values.PotionHeadroom
 	switch {
 	case k.Book == nil && e.Book.State == BookAbsent, k.Book != nil && *k.Book == BookLegacy:
 		e.Book = Spellbook{}
