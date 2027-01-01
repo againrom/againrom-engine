@@ -99,5 +99,6 @@ func (w *World) readBook(i, cindex int) {
 		// The use is an equip of the pack element (UNIT-362).
 		w.storeInsertIndex(i, uint32(cindex))
 		*live = *w
+		live.noteItemUsed(i, &item, 0)
 	}
 }

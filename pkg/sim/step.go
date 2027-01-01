@@ -513,11 +513,13 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	clear(w.ruleCalls[:])
 	w.scripted.inStep, w.scripted.listens, w.scripted.spawned, w.scripted.cast, w.scripted.felled = true, w.rules.Listening(), 0, 0, 0
+	w.scripted.orders = nil
 	w.scripted.chances, w.scripted.began = 0, w.tick
 	defer func() {
 		w.scripted.inStep, w.scripted.facts, w.scripted.leaving = false, stepFacts{}, nil
 		w.scripted.chances, w.scripted.began = 0, 0
 		w.scripted.spawned, w.scripted.cast, w.scripted.felled = 0, 0, 0
+		w.scripted.orders = nil
 		clear(w.ruleCalls[:])
 	}()
 	if len(w.handSets) != 0 && w.wearRule != nil && w.rules.Listens(ruleWeapon) {
@@ -537,6 +539,12 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			w.damageObservation = nil
 		}()
 	}
+	w.stepPasses(cmds, tr, obs, withdrawals)
+	w.takeScriptOrders()
+	w.takeLeaving()
+}
+
+func (w *World) stepPasses(cmds []Command, tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs) {
 	// A raw native decode is readable without a loader. It is not executable
 	// until its source arithmetic rule is rebound: even timer expiry may call
 	// derive. Refuse before advancing time or modifying attachments.
@@ -556,6 +564,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		tr.Tick = w.tick
 	}
 	w.keepRoom()
+	w.keepGear()
 	w.tellStart()
 	w.tellSecond()
 	for _, p := range stepOrder {
@@ -563,7 +572,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		w.runStepPass(p, r)
 		obs.endPart(partOfPass(p, r.phase == scriptPassPhase))
 	}
-	w.takeLeaving()
 }
 
 // walkUnit advances unit i's movement over scratch, whose planes stand as the

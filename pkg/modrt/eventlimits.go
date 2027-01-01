@@ -27,6 +27,10 @@ type scriptLimits struct {
 
 const collectionLimit = 2048
 
+// noneFieldNames are the names of an event field that is none in a source check
+// but holds an object in play.
+var noneFieldNames = map[string][]string{"item": itemNames}
+
 func (l *scriptLimits) check(f *syntax.File) error {
 	l.writes = map[*syntax.DotExpr]bool{}
 	fields := map[string]bool{"data": true, "rules": true, "add": true, "settings": true}
@@ -183,12 +187,15 @@ func (l *scriptLimits) check(f *syntax.File) error {
 				bad("unknown field " + name)
 			}
 			if handler != nil && field != "" && field != "state" {
-				obj, ok := input[field].(starlark.HasAttrs)
+				names := noneFieldNames[field]
+				if obj, ok := input[field].(starlark.HasAttrs); ok {
+					names = obj.AttrNames()
+				}
 				if field == "settings" {
 					if !setting {
 						bad("unknown setting " + name)
 					}
-				} else if !ok || !slices.Contains(obj.AttrNames(), name) {
+				} else if !slices.Contains(names, name) {
 					bad("unknown field " + name)
 				}
 			}
@@ -329,7 +336,7 @@ func scalar(v starlark.Value) bool {
 	return false
 }
 
-var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "take_item", "enchant_item", "spawn_unit", "remove_unit", "deal_damage", "cast_spell", "set_relation", "set_hire", "modify_hire", "remove_hire", "chance", "refuse", "set_state", "modify_state", "set_setting"}
+var actionCalls = []string{"pay", "modify_skill", "modify_stat", "modify_hp", "modify_mana", "modify_gold", "give_item", "take_item", "enchant_item", "spawn_unit", "remove_unit", "deal_damage", "cast_spell", "order_unit", "set_relation", "set_hire", "modify_hire", "remove_hire", "chance", "refuse", "set_state", "modify_state", "set_setting"}
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}

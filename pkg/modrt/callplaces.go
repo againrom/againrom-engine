@@ -105,6 +105,7 @@ const (
 	unitOutEvent  = "only an event of a mission or a press on a map takes a unit off the map"
 	unitHurtIn    = "only an event of a mission or a press on a map hurts a unit"
 	spellCastIn   = "only an event of a mission or a press on a map casts a spell"
+	orderInEvent  = "only an event of a mission or a press on a map gives an order"
 	sidesInEvent  = "only an event of a mission or a press on a map changes a relation"
 	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
@@ -146,9 +147,12 @@ var callRules = func() map[string]callRule {
 	noHarmHere := noHarm
 	noSpell := soft(spellCastIn)
 	noSpellHere := noSpell
+	noOrder := soft(orderInEvent)
+	noOrderHere := noOrder
 	noNear := soft(cellInTown)
 	noUnitHere.word, noSidesHere.word, noneOutHere.word, noHarmHere.word = "mods.act.map", "mods.act.map", "mods.act.map", "mods.act.map"
 	noSpellHere.word = "mods.act.map"
+	noOrderHere.word = "mods.act.map"
 	harm, unseen := no(harmOnly), no(noScreen)
 	noChance := soft(chanceNowhere)
 	noChance.word = "mods.act.chance"
@@ -194,6 +198,9 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noSpell, inMapPress: ok, inMenuPress: noSpellHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(spellCastIn)},
 		"cast_spell")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noOrder, inMapPress: ok, inMenuPress: noOrderHere,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(orderInEvent)},
+		"order_unit")
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: ok, inMenuPress: noSidesHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(sidesInEvent)},
 		"set_relation")

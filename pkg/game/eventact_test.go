@@ -94,6 +94,11 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		{"cast_spell(e.attacker, 'Fire_Ball', e.target.hp)", "", "target is a unit or a cell (x, y)", nil},
 		{"for word in ['Summon']: cast_spell(e.attacker, word, e.target)", "", "spawn_unit puts units on the map", nil},
 		{"cast_spell(e.attacker, 'Blizzard', e.target)", "", `this game has no spell "Blizzard"`, nil},
+		{"order_unit(e.target, 'guard')", "", "", nil},
+		{"order_unit(e.attacker, 'guard')", "owner", "", nil},
+		{"remove_unit(e.target); order_unit(e.target, 'guard')", "unit", "", nil},
+		{"order_unit(e.target, 'attack', e.target)", "target", "", nil},
+		{"order_unit(e.target, 'move', (16, 4))", "cell", "", nil},
 		{"set_relation(3, 9, 'ally')", "owner", "", nil},
 		{"set_relation(1, 1, 'ally')", "owner", "", nil},
 		{"for word in ['friend']: set_relation(1, 3, word)", "", "unknown relation", nil},
@@ -214,4 +219,128 @@ def on_kill(e): act(e.attacker, 100001)
 	if got, want := w.ScriptCasts(), (sim.ScriptCast{FromX: 5, FromY: 4, ToX: 5, ToY: 4, Spell: 2, Power: 99, Script: true}); len(got) != 1 || got[0] != want {
 		t.Fatalf("the orc bursts with %+v, want %+v", got, want)
 	}
+}
+
+// issueWords names a potion and a sword for what the item and gear events tell.
+type issueWords struct{ unitWordsFake }
+
+func issuePotion() sim.ItemInstance {
+	item := countedThing.Clone()
+	item.Code, item.Kind = 0x0e07, 3
+	item.Effects = []sim.ItemEffect{{Kind: 6, Operand: 20}}
+	return item
+}
+
+func (w issueWords) ItemWord(item *sim.ItemInstance) string {
+	switch {
+	case item.Kind == 3:
+		return "potion"
+	case item.Code == 0x0101:
+		return "sword"
+	}
+	return w.unitWordsFake.ItemWord(item)
+}
+
+func (w issueWords) ItemKind(item *sim.ItemInstance) (string, bool) {
+	if item.Kind == 3 {
+		return "potion", false
+	}
+	return w.unitWordsFake.ItemKind(item)
+}
+
+func (w issueWords) Named(word string) (sim.ItemInstance, bool) {
+	switch word {
+	case "potion":
+		return issuePotion(), true
+	case "sword":
+		return sim.ItemInstance{Code: 0x0101, Kind: 2}, true
+	}
+	return w.unitWordsFake.Named(word)
+}
+
+// A drunk potion is told with its word and the health it gave, and an equipped
+// piece is told with what went on and what came off.
+func TestItemUseAndGearChangeReachTheWorld(t *testing.T) {
+	var printed []string
+	set := unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }, Print: func(_, line string) {
+		printed = append(printed, line)
+	}}, `def on_item_used(e):
+    print(e.unit.id, e.item.word, e.item.kind, e.healed)
+def on_gear_changed(e):
+    print(e.unit.id, [t.word for t in e.put_on], [t.word for t in e.taken_off])
+`)
+	t.Run("potion", func(t *testing.T) {
+		printed = nil
+		w, _ := unitBlow(t, 2)
+		w.SetRules(set)
+		w.SetScriptWords(issueWords{})
+		potion := issuePotion()
+		if !w.ReceiveStockItem(1, potion, 0, 0, false) {
+			t.Fatal("the potion did not join the pack")
+		}
+		sim.Step(w, []sim.Command{sim.Damage(1, 20)})
+		items, _ := w.CarriedStacks(1)
+		at := -1
+		for i, item := range items {
+			if item.Kind == 3 {
+				at = i
+			}
+		}
+		if at < 0 {
+			t.Fatalf("no potion in %v", items)
+		}
+		printed = nil
+		sim.Step(w, []sim.Command{sim.UsePotion(1, sim.ItemSlot(at))})
+		if len(printed) != 1 || printed[0] != `main.star:2: 1 potion potion 20` {
+			t.Fatalf("printed %q", printed)
+		}
+	})
+	t.Run("gear", func(t *testing.T) {
+		printed = nil
+		w, _ := unitBlow(t, 2)
+		w.SetRules(set)
+		w.SetScriptWords(issueWords{})
+		sim.Step(w, []sim.Command{sim.Equip(1, 0, 1)})
+		if len(printed) != 1 || printed[0] != `main.star:4: 1 ["thing"] ["sword"]` {
+			t.Fatalf("printed %q", printed)
+		}
+	})
+	t.Run("no event", func(t *testing.T) {
+		printed = nil
+		w, _ := unitBlow(t, 2)
+		w.SetRules(set)
+		w.SetScriptWords(issueWords{})
+		sim.Step(w, nil)
+		if len(printed) != 0 {
+			t.Fatalf("printed %q without a use or a change", printed)
+		}
+	})
+	t.Run("order", func(t *testing.T) {
+		hero := sim.Entity{ID: 1, Owner: sim.SelfSlot, TypeID: sim.HumanTypeID, Humanoid: true, HP: 100, MaxHP: 100, X: 4, Y: 4,
+			AttackCharge: 3, AttackRelax: 1, DamageBase: 5, Reach: 1, AlwaysHits: true}
+		foe := sim.Entity{ID: 2, Owner: 3, TypeID: 70, HP: 100, MaxHP: 100, X: 5, Y: 4, Speed: 10}
+		w, err := sim.NewStockedWorld(33, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, sim.Terrain{}, []sim.Entity{hero, foe}, nil, sim.Relations{}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		near := func(e sim.Entity) int32 { return max(e.X-12, 12-e.X) + max(e.Y-4, 4-e.Y) }
+		e, _ := w.Entity(2)
+		before := near(e)
+		set := unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }}, `def on_attack_finished(e):
+    order_unit(e.target, "move", (12, 4))
+`)
+		w.SetRules(set)
+		cmds := []sim.Command{sim.Attack(1, 2)}
+		for i := 0; i < 256; i++ {
+			sim.Step(w, cmds)
+			cmds = nil
+			if e, ok := w.Entity(2); !ok || near(e) < before {
+				break
+			}
+		}
+		e, ok := w.Entity(2)
+		if !ok || near(e) >= before {
+			t.Fatalf("unit 2 stands at %d,%d: %d from 12,4, was %d", e.X, e.Y, near(e), before)
+		}
+	})
 }

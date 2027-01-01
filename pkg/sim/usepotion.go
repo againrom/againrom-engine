@@ -26,6 +26,7 @@ func (w *World) usePotion(i, index int) bool {
 	if !w.sourceMutationReady(i) {
 		return false
 	}
+	hp := w.entities[i].HP
 	if w.savedObjects != nil || w.entities[i].ActorLoad.Source.Class == 2 {
 		n := w.sourceMutationCopy(i)
 		if !n.applyPotion(i, index, item) || !n.savedMutationValid() {
@@ -37,6 +38,7 @@ func (w *World) usePotion(i, index int) bool {
 	}
 	// The use is an equip of the pack element (UNIT-362).
 	w.storeInsertIndex(i, uint32(index))
+	w.noteItemUsed(i, &item, max(int64(w.entities[i].HP)-int64(hp), 0))
 	w.clearFelled(i)
 	return true
 }

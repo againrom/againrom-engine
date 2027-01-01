@@ -704,6 +704,22 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 								d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
 							}
 						}
+					case "order_unit":
+						arg := elementArgument(x, "order", 1)
+						at := elementArgument(x, "target", 2)
+						aimed := at != nil
+						if p, ok := at.(*syntax.ParenExpr); ok {
+							at = p.X
+						}
+						if aimed && pageCallee(at) == "None" {
+							aimed = false
+						}
+						if id, ok := starlark.AsString(writeLiteral(arg, nil)); ok {
+							_, cell := at.(*syntax.TupleExpr)
+							if fault := orderFault(target.name, id, aimed, cell); fault != "" {
+								d.words = append(d.words, drawCall{name: numberFault, handler: target.file, written: target.name, pos: syntax.Start(arg), id: fault})
+							}
+						}
 					case "get_units":
 						d.numberLiteral(target, x, "reach", 1, farthest)
 					}

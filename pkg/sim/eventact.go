@@ -51,10 +51,18 @@ func (a eventAct) begin() {
 	a.w.scripted.acted = true
 }
 
-// standing is the index of a living unit on the map, or -1.
+func (w *World) standingOnMap(id EntityID) int {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 || w.entities[i].OffMap || !w.entities[i].InLife(LifeStanding) || w.removedNow(id) {
+		return -1
+	}
+	return i
+}
+
+// A press may change only the player's own standing units.
 func (a eventAct) standing(to eventTarget) int {
-	i := indexOfEntity(a.w.entities, EntityID(to.ID))
-	if i < 0 || to.Party || a.w.entities[i].OffMap || !a.w.entities[i].InLife(LifeStanding) || a.player != 0 && a.w.entities[i].Owner != a.player {
+	i := a.w.standingOnMap(EntityID(to.ID))
+	if i < 0 || to.Party || a.player != 0 && a.w.entities[i].Owner != a.player {
 		return -1
 	}
 	return i
@@ -234,6 +242,7 @@ func (a eventAct) EnchantItem(to eventTarget, ref rules.ItemRef, seen rules.Unit
 	w.publishHeld(n)
 	w.castObservation.recordScriptEquipment(before)
 	w.reclassAfterEquipment(i, true)
+	w.renewGear(i, slot, &was)
 	return true
 }
 

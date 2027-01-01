@@ -44,6 +44,8 @@ var events = []eventSpec{
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber, true, weaponTrace, setTrace},
 	{"on_walk_cast", rules.WalkCasting, 8, 8192, castFields(true), walkCastPair, true, castTrace, spellTrace},
 	{"on_clear_path", rules.ClearingPath, 8, 1024, clearPathFields, clearPathAnswer, false, clearPathTrace, clearPathAnswerTrace},
+	{"on_item_used", rules.ItemUsed, 64, 512, itemUsedFields, nil, false, itemUsedTrace, nil},
+	{"on_gear_changed", rules.GearChanged, 64, 2048, gearChangedFields, nil, false, gearChangedTrace, nil},
 	{"on_mission_started", rules.MissionStarted, 64, 4096, partyFields, nil, false, partyTrace, nil},
 	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
 	{"on_second", rules.MissionSecond, 1, 16384, partyFields, nil, false, partyTrace, nil},
@@ -216,6 +218,37 @@ func spellHitFields(e rules.Event) starlark.StringDict {
 	f["healed"] = starlark.MakeInt64(e.Healed)
 	f["effect"] = textValue(e.Effect)
 	return f
+}
+
+// itemUsedFields tells the thing the unit spent and the health it gave.
+func itemUsedFields(e rules.Event) starlark.StringDict {
+	return starlark.StringDict{"unit": unitFields(e.Units, e.Hero), "item": itemUsedValue(e), "healed": starlark.MakeInt64(e.Healed)}
+}
+
+func itemUsedValue(e rules.Event) starlark.Value {
+	return eventItem(e.Units, e.Item)
+}
+
+// eventItem is the thing a word names, or None for the empty word.
+func eventItem(from rules.UnitSource, word string) starlark.Value {
+	if word == "" {
+		return starlark.None
+	}
+	page, _ := from.(modui.Units)
+	return &itemValue{from: from, page: page, ref: rules.ItemRef{Word: word}}
+}
+
+// gearChangedFields tells the pieces the unit put on and took off.
+func gearChangedFields(e rules.Event) starlark.StringDict {
+	return starlark.StringDict{"unit": unitFields(e.Units, e.Hero), "put_on": eventItems(e.Units, e.PutOn), "taken_off": eventItems(e.Units, e.TakenOff)}
+}
+
+func eventItems(from rules.UnitSource, words []string) starlark.Tuple {
+	out := make(starlark.Tuple, len(words))
+	for i, word := range words {
+		out[i] = eventItem(from, word)
+	}
+	return out
 }
 
 func experienceFields(e rules.Event) starlark.StringDict {
@@ -681,6 +714,14 @@ func traceWord(word string) string {
 func spellHitTrace(e rules.Event, outcome string, _ int32) string {
 	return fmt.Sprintf("attacker %s target %s skill %d spell %s damage %d healed %d effect %s -> %s",
 		traceUnit(e.Hero, e.NoHero), traceUnit(e.Enemy, e.NoEnemy), e.Skill, traceWord(e.Spell), e.Damage, e.Healed, traceWord(e.Effect), outcome)
+}
+
+func itemUsedTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("unit %d item %s healed %d -> %s", e.Hero.ID, traceWord(e.Item), e.Healed, outcome)
+}
+
+func gearChangedTrace(e rules.Event, outcome string, _ int32) string {
+	return fmt.Sprintf("unit %d put_on %v taken_off %v -> %s", e.Hero.ID, e.PutOn, e.TakenOff, outcome)
 }
 
 func damageTrace(e rules.Event, outcome string, _ int32) string {

@@ -477,6 +477,8 @@ def on_attack_started(e): pass
 def on_attack_finished(e): pass
 def on_damage(e): pass
 def on_spell_hit(e): pass
+def on_item_used(e): pass
+def on_gear_changed(e): pass
 def on_before_damage(e):
     if e.mission == 1: return e.damage + e.rolled
     if e.mission == 2: return "miss"
@@ -528,6 +530,8 @@ def on_clear_path(e):
 		{rules.BeforeDamage, 2, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> miss"},
 		{rules.BeforeDamage, 3, "on_before_damage attacker 3 target 9 damage 5 rolled 8 cause kill spell Haste -> 0"},
 		{rules.Kill, 0, "on_kill attacker None target 9 skill 4 value 6 -> steps 2"},
+		{rules.ItemUsed, 0, "on_item_used unit 3 item Potion healed 12 -> steps 2"},
+		{rules.GearChanged, 0, "on_gear_changed unit 3 put_on [Sword] taken_off [Shield] -> steps 2"},
 		{rules.MissionStarted, 0, "on_mission_started party [3 4] -> steps 2"},
 		{rules.MissionWon, 0, "on_mission_won party [3 4] -> steps 2"},
 		{rules.MissionSecond, 0, "on_second party [3 4] -> steps 2"},
@@ -547,7 +551,8 @@ def on_clear_path(e):
 		event := rules.Event{Tick: 10, Mission: tc.mission, Hero: rules.Unit{ID: 3}, Enemy: rules.Unit{ID: 9},
 			NoHero: tc.kind == rules.Kill || tc.kind == rules.ClearingPath, SkillAtLimit: tc.kind == rules.Experience, Cause: "kill",
 			Fallen: rules.Unit{ID: 5}, Ally: true, Party: []rules.Unit{{ID: 3}, {ID: 4}},
-			Skill: 4, Spell: "Haste", Healed: 12, Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, Rolled: 8, HitWorth: 11, Miss: true, Distance: 2,
+			Skill: 4, Spell: "Haste", Healed: 12, Item: "Potion", PutOn: []string{"Sword"}, TakenOff: []string{"Shield"},
+			Amount: 7, Worth: 8, Value: 6, Hit: true, Damage: 5, Rolled: 8, HitWorth: 11, Miss: true, Distance: 2,
 			HealCost: 5, Spells: []rules.CastSpell{{ID: 6}}, Attacks: func() ([]rules.CastAttack, bool) {
 				if tc.kind != rules.Casting {
 					t.Fatal("unexpected attack forecast", tc.kind)
@@ -847,5 +852,63 @@ ui.hud(line)
 		if (n == 30) != (last == "30") || !slices.Equal(kept, []int32{0, 1, 1, 2, 2, 3}) {
 			t.Fatal("the changes of the mods that passed", n, kept)
 		}
+	}
+}
+
+type wordProbe struct{ *pageProbe }
+
+func (w wordProbe) Open() rules.UnitSource          { return w }
+func (wordProbe) ItemWord(ref rules.ItemRef) string { return ref.Word }
+
+func TestItemUsedAndGearChangedFields(t *testing.T) {
+	var reports []string
+	load := func(script string) Result {
+		t.Helper()
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": {
+			mod.ManifestName: practiceManifest,
+			EntryName:        script,
+		}}), "rom1-en", nil, Options{Report: func(s string) { reports = append(reports, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	units := wordProbe{&pageProbe{pack: 1, size: 1}}
+	reports = nil
+	run := load(`def on_item_used(e):
+    if e.unit.id != 3 or e.healed != 20 or e.mission != 4: fail("numbers")
+    if e.item.word != "rock" or e.item.kind != "weapon": fail("item")
+def on_gear_changed(e):
+    if e.unit.id != 3: fail("gear id")
+    if len(e.put_on) != 2: fail("put_on length")
+    if e.put_on[1].word != "Shield": fail("put_on word")
+    if e.put_on[1].kind != "weapon": fail("put_on kind")
+    if len(e.taken_off) != 1 or e.taken_off[0].word != "Ring": fail("taken_off")
+    for thing in e.put_on:
+        if thing.word != "Sword" and thing.word != "Shield": fail("thing word")
+        if thing.kind != "weapon": fail("thing kind")
+`)
+	run.Rules.Decision(rules.ItemUsed).Decide(rules.Event{Units: units, Hero: rules.Unit{ID: 3}, NoEnemy: true, Item: "rock", Healed: 20, Mission: 4}, false)
+	run.Rules.Decision(rules.GearChanged).Decide(rules.Event{Units: units, Hero: rules.Unit{ID: 3}, NoEnemy: true,
+		PutOn: []string{"Sword", "Shield"}, TakenOff: []string{"Ring"}}, false)
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	reports = nil
+	empty := load(`def on_item_used(e):
+    if e.item != None: fail("empty item")
+`)
+	empty.Rules.Decision(rules.ItemUsed).Decide(rules.Event{Units: units, Hero: rules.Unit{ID: 3}, NoEnemy: true}, false)
+	if len(reports) != 0 {
+		t.Fatal(reports)
+	}
+	if _, err := Load(makeMods(t, map[string]map[string]string{"practice": {
+		mod.ManifestName: practiceManifest,
+		EntryName: `def on_gear_changed(e):
+    for thing in e.put_on:
+        return thing.nosuch
+`,
+	}}), "rom1-en", nil, Options{}); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatal("unknown attribute of a thing", err)
 	}
 }

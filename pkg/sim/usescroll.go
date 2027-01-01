@@ -185,7 +185,9 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		return false
 	}
 	if len(item.Effects) == 0 || item.Effects[0].Kind != ItemEffectCast {
-		w.consumeCarriedUnit(ci, index)
+		if w.consumeCarriedUnit(ci, index) {
+			w.noteItemUsed(ci, &item, 0)
+		}
 		return false
 	}
 	id, _, ok := itemCastSpell(item)
@@ -214,7 +216,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		}
 		x, y = w.entities[ti].X, w.entities[ti].Y
 	}
-	live := w
+	live, spent := w, item
 	if w.savedObjects != nil {
 		n := w.sourceMutationCopy(ci)
 		w = &n
@@ -269,6 +271,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if w != live {
 		*live = *w
 	}
+	live.noteItemUsed(ci, &spent, 0)
 	return true
 }
 

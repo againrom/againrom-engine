@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"go.starlark.net/starlark"
 
@@ -182,6 +183,72 @@ func (a *action) castSpell(call string, args starlark.Tuple, kw []starlark.Tuple
 	refused, err := a.State.CastSpell(c)
 	if err == nil && refused != "" {
 		return nil, a.decline(refused, rules.Refusal{Word: castWords[refused]})
+	}
+	if err := a.mapRefusal(call, refused, err); err != nil {
+		return nil, err
+	}
+	return starlark.None, nil
+}
+
+// orderWords are the texts of a refused order_unit.
+var orderWords = map[string]string{"unit": "mods.act.unit", "owner": "mods.act.order_owner",
+	"mission": "mods.act.order_mission", "target": "mods.act.order_target", "cell": "mods.act.aim"}
+
+// orderFault names the fault of an order call: an unknown word, or a target
+// missing or not one the order takes. aimed says the call names a target and
+// cell says that target is a cell. It is empty when the call fits.
+func orderFault(call, word string, aimed, cell bool) string {
+	takesUnit, takesCell, ok := rules.OrderTarget(word)
+	switch {
+	case !ok:
+		return fmt.Sprintf("%s: unknown order %q; the orders are %s", call, word, strings.Join(rules.OrderWords(), ", "))
+	case !aimed && (takesUnit || takesCell):
+		need := "a unit or a cell"
+		if !takesCell {
+			need = "a unit"
+		}
+		return fmt.Sprintf("%s: %s needs %s as its target", call, word, need)
+	case aimed && !takesUnit && !takesCell:
+		return fmt.Sprintf("%s: %s takes no target", call, word)
+	case aimed && cell && !takesCell:
+		return fmt.Sprintf("%s: %s needs a unit as its target", call, word)
+	}
+	return ""
+}
+
+// orderUnit is order_unit.
+func (a *action) orderUnit(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var unit starlark.Value
+	var target starlark.Value = starlark.None
+	var word string
+	if err := starlark.UnpackArgs(call, args, kw, "unit", &unit, "order", &word, "target?", &target); err != nil {
+		return nil, err
+	}
+	o := rules.UnitOrder{Word: word, Aimed: target != starlark.None}
+	cell := false
+	if o.Aimed {
+		if u, ok := unitFromValue(target); ok {
+			o.At = rules.SpellPlace{Unit: a.target(u.ID), OnUnit: true}
+		} else {
+			_, cell = target.(starlark.Tuple)
+		}
+	}
+	if fault := orderFault(call, word, o.Aimed, cell); fault != "" {
+		return nil, errors.New(fault)
+	}
+	if o.Aimed && !o.At.OnUnit {
+		at, err := cellOf(call, "target", target)
+		if err != nil {
+			return nil, err
+		}
+		o.At = rules.SpellPlace{X: at[0], Y: at[1]}
+	}
+	refused, err := "unit", error(nil)
+	if u, ok := unitFromValue(unit); ok {
+		refused, err = a.State.OrderUnit(a.target(u.ID), o)
+	}
+	if err == nil && refused != "" {
+		return nil, a.decline(refused, rules.Refusal{Word: orderWords[refused]})
 	}
 	if err := a.mapRefusal(call, refused, err); err != nil {
 		return nil, err

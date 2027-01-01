@@ -1,0 +1,6 @@
+[drunk]
+scope = "hero"
+type = "int"
+min = 0
+max = 2147483647
+default = 0

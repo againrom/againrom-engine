@@ -7,6 +7,11 @@ import (
 	"againrom/pkg/rules"
 )
 
+const (
+	ruleItemUsed    = rules.ItemUsed
+	ruleGearChanged = rules.GearChanged
+)
+
 // lossCause is what took health. lossEffect is a spell that lowers it with an
 // effect of its own, for which the game pays no award. lossScript is a call of a
 // script, and the word for its spell: the scripts are asked about it and told nothing.
@@ -112,14 +117,147 @@ type stepFact struct {
 // stepFacts are the facts of the running step in the order they happened, as
 // many of each kind as its event has calls. The over words tell of more.
 type stepFacts struct {
-	list                 []stepFact
-	losses, hits         int
-	lossesOver, hitsOver bool
+	list                           []stepFact
+	used                           []itemUse
+	gear                           []heroGear
+	losses, hits                   int
+	lossesOver, hitsOver, usedOver bool
 	// area is the mode of the area pass that runs, 0 for none. Its hits stand
 	// from tail on, behind all its losses.
 	area    uint8
 	tail    int
 	running spellRun
+}
+
+// itemUse records what a unit spent and how much health it gained.
+type itemUse struct {
+	unit   EntityID
+	word   string
+	healed int64
+}
+
+func (w *World) noteItemUsed(i int, item *ItemInstance, healed int64) {
+	if !w.scripted.inStep || w.scripted.words == nil || !w.rules.Listens(ruleItemUsed) {
+		return
+	}
+	f := &w.scripted.facts
+	if len(f.used) >= int(w.rules.Decision(ruleItemUsed).Calls) {
+		f.usedOver = true
+		return
+	}
+	spent := *item
+	f.used = append(f.used, itemUse{w.entities[i].ID, w.scripted.words.ItemWord(&spent), healed})
+}
+
+// heroGear holds a hero's worn pieces in slot order at the start of the step.
+type heroGear struct {
+	id     EntityID
+	pieces []gearPiece
+}
+
+type gearPiece struct {
+	slot    int
+	word    string
+	effects []ItemEffect
+}
+
+func (p gearPiece) same(other gearPiece) bool {
+	return p.word == other.word && itemEffectsEqual(p.effects, other.effects)
+}
+
+func (w *World) gearPiece(slot int, item *ItemInstance) gearPiece {
+	return gearPiece{slot, w.scripted.words.ItemWord(item), item.Effects}
+}
+
+func (w *World) gearAt(i, slot int) gearPiece {
+	item := w.wornItem(i, slot)
+	return w.gearPiece(slot, &item)
+}
+
+func (w *World) wornGear(i int) (pieces []gearPiece) {
+	v := w.viewOf(i)
+	for place, item := range Worn(v.worn, v.places...) {
+		if !bareHand(item) {
+			pieces = append(pieces, w.gearAt(i, place+1))
+		}
+	}
+	return pieces
+}
+
+func (w *World) keepGear() {
+	if !w.rules.Listens(ruleGearChanged) || w.scripted.words == nil {
+		return
+	}
+	f := &w.scripted.facts
+	for _, id := range w.liveMainHeroes() {
+		if i := w.standingOnMap(id); i >= 0 {
+			f.gear = append(f.gear, heroGear{id, w.wornGear(i)})
+		}
+	}
+}
+
+// Update the original piece where it began the step. A newly equipped
+// replacement still counts as a change even if a script enchants it.
+func (w *World) renewGear(i, slot int, was *ItemInstance) {
+	for k := range w.scripted.facts.gear {
+		g := &w.scripted.facts.gear[k]
+		if g.id != w.entities[i].ID {
+			continue
+		}
+		old := w.gearPiece(slot, was)
+		at := -1
+		for j, p := range g.pieces {
+			if !p.same(old) {
+				continue
+			}
+			if p.slot == slot {
+				at = j
+				break
+			}
+			if at < 0 {
+				at = j
+			}
+		}
+		if at >= 0 {
+			item := w.wornItem(i, slot)
+			g.pieces[at] = w.gearPiece(g.pieces[at].slot, &item)
+		}
+		return
+	}
+}
+
+// Pair equal pieces in place first, then pair moves one for one. The
+// remaining pieces on either side are still in place order.
+func gearChanges(before, now []gearPiece) (putOn, takenOff []string) {
+	var stayed, moved [lastWornSlot + 1]bool
+	j := 0
+	for _, old := range before {
+		for j < len(now) && now[j].slot < old.slot {
+			j++
+		}
+		if j < len(now) && now[j].slot == old.slot {
+			stayed[old.slot] = old.same(now[j])
+		}
+	}
+	for _, old := range before {
+		if stayed[old.slot] {
+			continue
+		}
+		at := slices.IndexFunc(now, func(p gearPiece) bool {
+			return !stayed[p.slot] && !moved[p.slot] && old.same(p)
+		})
+		if at < 0 {
+			takenOff = append(takenOff, old.word)
+		} else {
+			moved[now[at].slot] = true
+		}
+	}
+	for _, p := range now {
+		if !stayed[p.slot] && !moved[p.slot] {
+			putOn = append(putOn, p.word)
+		}
+	}
+	return putOn, takenOff
 }
 
 // spellRun is the one application of a spell that runs, kept for on_spell_hit.
@@ -267,11 +405,11 @@ func (w *World) endSpell(applied bool) {
 // tellFacts tells the scripts the facts of the step, once no unit acts any
 // more. A script changes health without a note, so it adds none.
 func (w *World) tellFacts() {
-	if len(w.scripted.facts.list) == 0 {
+	told := w.scripted.facts
+	if len(told.list)+len(told.used)+len(told.gear) == 0 && !told.lossesOver && !told.hitsOver && !told.usedOver {
 		return
 	}
-	told := w.scripted.facts
-	w.scripted.facts = stepFacts{}
+	w.scripted.facts = stepFacts{gear: told.gear}
 	damage, hit := w.rules.Decision(rules.Damage), w.rules.Decision(rules.SpellHit)
 	for i := range told.list {
 		if l := &told.list[i]; w.removedNow(l.target) {
@@ -287,6 +425,43 @@ func (w *World) tellFacts() {
 	}
 	if told.hitsOver {
 		hit.Decide(rules.Event{Tick: w.tick}, true)
+	}
+	used := w.rules.Decision(ruleItemUsed)
+	for _, u := range told.used {
+		i := indexOfEntity(w.entities, u.unit)
+		if i < 0 || w.entities[i].OffMap || w.removedNow(u.unit) {
+			continue
+		}
+		e := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), NoEnemy: true, Item: u.word, Healed: u.healed}
+		w.askRule(ruleItemUsed, used, e, nil)
+	}
+	if told.usedOver {
+		used.Decide(rules.Event{Tick: w.tick}, true)
+	}
+	w.tellGear()
+	w.scripted.facts = stepFacts{}
+}
+
+func (w *World) tellGear() {
+	f := &w.scripted.facts
+	gear := w.rules.Decision(ruleGearChanged)
+	for len(f.gear) != 0 {
+		g := f.gear[0]
+		f.gear = f.gear[1:]
+		i := w.standingOnMap(g.id)
+		if i < 0 || !w.permanentHero(&w.entities[i]) {
+			continue
+		}
+		putOn, takenOff := gearChanges(g.pieces, w.wornGear(i))
+		if len(putOn)+len(takenOff) == 0 {
+			continue
+		}
+		if w.ruleCalls[ruleGearChanged] >= gear.Calls {
+			gear.Decide(rules.Event{Tick: w.tick}, true)
+			break
+		}
+		e := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), NoEnemy: true, PutOn: putOn, TakenOff: takenOff}
+		w.askRule(ruleGearChanged, gear, e, nil)
 	}
 }
 

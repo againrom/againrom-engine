@@ -528,6 +528,8 @@ func (townAct) DealDamage(rules.Target, rules.Harm) (int64, string, error) {
 // CastSpell refuses: a town has no map.
 func (townAct) CastSpell(rules.SpellCast) (string, error) { return "", rules.ErrNoMap }
 
+func (townAct) OrderUnit(rules.Target, rules.UnitOrder) (string, error) { return "", rules.ErrNoMap }
+
 func (townAct) SetRelation(int64, int64, rules.Relation) (string, error) { return "", rules.ErrNoMap }
 
 func (a townAct) GiveExperience(to rules.Target, amount int64, slot int32) ([]rules.Gain, error) {

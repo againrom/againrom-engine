@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
@@ -187,5 +188,30 @@ ui.hud(line)
 	}
 	if want := (rules.UnitsAsk{}); probe.nearAsk == want {
 		t.Fatal("no event asked")
+	}
+}
+
+// targetRefused is a state that refuses an order for its target.
+type targetRefused struct{ modui.Act }
+
+func (targetRefused) OrderUnit(rules.Target, rules.UnitOrder) (string, error) { return "target", nil }
+
+func TestARefusedOrderTargetNamesTheOrder(t *testing.T) {
+	loaded, err := Load(makeMods(t, map[string]map[string]string{"practice": {mod.ManifestName: practiceManifest,
+		EntryName: "def act(p):\n    order_unit(p.hero, 'attack', p.hero)\ndef page(v):\n    return ui.window('W', ui.button('b', 'B', on_press=act))\nui.entry('game', 'W', page)\n"}}),
+		"rom1-en", nil, Options{})
+	if err != nil || len(loaded.Views) != 1 {
+		t.Fatal(err, loaded.PageErrors)
+	}
+	view := modui.View{Snapshot: modui.Snapshot{HasHero: true, Hero: rules.Unit{ID: 1, HP: 5}}}
+	page, err := loaded.Views[0].Fill(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := loaded.Views[0].Press(view, page.Children[0], -1, modui.Press{State: targetRefused{}, Word: func(s string) string {
+		return "word " + s
+	}})
+	if said := strings.Join(got.Messages, " "); err != nil || said != "word mods.act.order_target" {
+		t.Fatal(said, err)
 	}
 }

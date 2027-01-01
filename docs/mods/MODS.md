@@ -626,6 +626,8 @@ With several mods the later one in the load order is asked first and one answer 
 | `on_attack_finished` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_damage` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_spell_hit` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
+| `on_item_used` | Fact | `unit` | Nothing | Keep the result |
+| `on_gear_changed` | Fact | `unit` | Nothing | Keep the result |
 | `on_before_damage` | Question | `attacker`, `target`, `party` | The harm as a number, or `"miss"` | The harm stands |
 | `on_kill` | Fact | `attacker`, `target`, `party` | Nothing | Keep the result |
 | `on_mission_started` | Fact | `party` | Nothing | Begin the mission |
@@ -696,6 +698,8 @@ The next mod sees the first mod's changes.
 | on_attack_finished | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` |
 | on_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `cause`, `spell`, `felled` |
 | on_spell_hit | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `spell`, `damage`, `healed`, `effect` |
+| on_item_used | `mission`, `time`, `state`, `settings`, `unit`, `item`, `healed` |
+| on_gear_changed | `mission`, `time`, `state`, `settings`, `unit`, `put_on`, `taken_off` |
 | on_before_damage | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `damage`, `rolled`, `cause`, `spell` |
 | on_kill | `mission`, `time`, `state`, `settings`, `attacker`, `target`, `party`, `skill`, `value` |
 | on_mission_started | `mission`, `time`, `state`, `settings`, `party` |
@@ -727,7 +731,9 @@ have things in `worn` and `pack`. Missing values give 0, `None` or an empty list
 
 `name` depends on language. Only windows and presses can read it. In events use
 `id` for stats, skills and players and `word` for items and spells. Use the item word from
-the mod files. An item without a word gives `None`. Spell words are in the
+the mod files. An item without a word gives `None`. An item in an event, as `e.item` or a
+thing in `e.put_on` and `e.taken_off`, is the value `find_item` gives; read its `word` and
+`kind`. Spell words are in the
 [table](#spell-names), for example `Fire_Arrow`. Spell `range` counts cells.
 A unit effect rounds `seconds` up (16 ticks per second). A potion effect has
 `word` equal to `"Potion"`. An item effect gives a number, spell word or range as text in `value`.
@@ -897,6 +903,8 @@ without needing `load-after`. Return nothing. An answer, including
 | `on_attack_finished(e)` | After the blow, its weapon spell and ordinary awards | `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` | 128 | 512 |
 | `on_damage(e)` | For each loss of health, after all units have acted | `skill`, `damage`, `cause`, `spell`, `felled` | 240 | 512 |
 | `on_spell_hit(e)` | For each unit a spell reached, after all units have acted | `skill`, `spell`, `damage`, `healed`, `effect` | 128 | 512 |
+| `on_item_used(e)` | For each potion, scroll or book a unit has spent, after all units have acted | `unit`, `item`, `healed` | 64 | 512 |
+| `on_gear_changed(e)` | Once a tick for a permanent hero whose worn things changed, after all units have acted | `unit`, `put_on`, `taken_off` | 64 | 2048 |
 | `on_kill(e)` | At final death, after gold, counts and quest credit | `skill`, `value` | 240 | 1024 |
 
 Casts, including attacks that start as weapon spells, have no swing facts.
@@ -913,7 +921,7 @@ def on_attack_started(e):
         ui.float_text(e.attacker, "Finish him")
 ```
 
-All of them have `attacker`, `target`, `party`, `mission`, `time`, `state` and this mod's `settings`.
+The combat facts have `attacker`, `target`, `party`, `mission`, `time`, `state` and this mod's `settings`.
 If the mod has no settings, `settings` is `None`.
 A missing unit is `None`, including an uncredited killer. See [unit fields](#fields-in-scripts).
 The party lists the player's living
@@ -1106,6 +1114,54 @@ def page(v):
 
 ui.entry("book", NAME, page, hero="mage", key=True)
 ```
+
+#### A thing is used
+
+```python
+def on_item_used(e):
+    if e.item and e.item.kind == "potion" and e.healed > 0:
+        ui.float_text(e.unit, "+", e.healed)
+```
+
+`on_item_used(e)` is told once for each potion, scroll or book a unit has spent,
+after all units have acted. A refused use, `take_item`, a trade and a drop give no call.
+A scroll counts when it leaves the pack, before its spell is cast. One that comes back
+because another order took its place has been told already.
+
+| Field | Value |
+|---|---|
+| `unit` | The unit that spent it |
+| `item` | The thing, as `find_item` gives it. Read `e.item.word` and `e.item.kind`; `name` differs by language and is not for events. `None` when it has no word |
+| `healed` | Health it gave at once, or 0 |
+
+At most 64 calls a tick, 512 steps each.
+
+Copy [potion-diary](examples/potion-diary/) to `mods/potion-diary/`. It counts each hero's potions in memory of scope `hero` and floats the word and the count over him.
+
+#### What a hero wears changes
+
+```python
+def on_gear_changed(e):
+    for thing in e.put_on:
+        if thing and thing.kind == "weapon":
+            ui.float_text(e.unit, thing.word)
+```
+
+`on_gear_changed(e)` is told once a tick for a permanent hero whose worn things
+differ from those at the start of the tick, whatever moves he made in it.
+It comes after all units have acted and after `on_item_used`.
+It is not told at a LOAD, when a hero arrives, falls or leaves in the tick,
+for `enchant_item`, or for a change `on_weapon` makes.
+
+| Field | Value |
+|---|---|
+| `unit` | The hero whose things changed |
+| `put_on` | The things he put on, in slot order |
+| `taken_off` | The things he took off, in slot order |
+
+Each thing in these lists is the value `find_item` gives: read `thing.word` and
+`thing.kind`. A thing without a word is `None` here. A thing that only moved to another place is in neither list.
+At most 64 calls a tick, 2,048 steps each.
 
 #### Change harm with `on_before_damage(e)`
 
@@ -1382,7 +1438,7 @@ A loss, a restart, a mission left, the last mission of the campaign and a networ
 The commands of a [town button](#change-something-in-a-town) work here with the same bounds, `enchant_item` too, and so do `set_state`,
 `modify_state` and `set_setting`. What they change stands in the next save. `give_experience` to the party
 divides the amount among its living heroes. `has_room`, `print` and [`chance`](#act-by-chance) work as in a town. There is no
-map and no screen: `cast_spell`, `cell`, `deal_damage`, `get_players`, `get_relation`, `get_units`, `remove_unit`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
+map and no screen: `cast_spell`, `cell`, `deal_damage`, `get_players`, `get_relation`, `get_units`, `order_unit`, `remove_unit`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
 stop the function, and `-check` names the line. Every mod is told, in load order.
 
 The hires of the campaign can be changed here and nowhere else:
@@ -1461,7 +1517,7 @@ Mistakes to avoid:
 
 ### Rising text with `ui.float_text`
 
-Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
+Use `ui.float_text(unit, part, ...)` in a fact, `on_item_used`, `on_gear_changed`, `on_experience`,
 `on_training`, `on_before_damage`, `on_cast`, `on_walk_cast`, `on_clear_path`, `on_weapon` or their helpers. A page, HUD,
 `init` or top-level code cannot call it. It returns `None`.
 
@@ -2010,6 +2066,8 @@ The one source of randomness is [`chance`](#act-by-chance).
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
 | `on_damage` | 240 calls per tick, 512 steps each |
 | `on_spell_hit` | 128 calls per tick, 512 steps each |
+| `on_item_used` | 64 calls per tick, 512 steps each |
+| `on_gear_changed` | 64 calls per tick, 2,048 steps each |
 | `on_before_damage` | 4,096 questions per tick for all mods together, 512 steps per mod in each. Past them the game's own harm stands, reported once |
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | `on_mission_started`, `on_mission_won` | 64 calls per tick, 4,096 steps each |
@@ -2543,7 +2601,7 @@ A later refusal leaves earlier payments in place.
 | `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes | no |
 | `get_units` | no | on a map | no | yes | no | no | yes | no | no |
 | `pay`, `modify_...`, `give_item`, `take_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
-| `spawn_unit`, `remove_unit`, `deal_damage`, `cast_spell`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
+| `spawn_unit`, `remove_unit`, `deal_damage`, `cast_spell`, `order_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
 | `get_hires`, `set_hire`, `modify_hire`, `remove_hire` | no | no | no | no | no | no | no | no | yes |
 | `chance` | no | no | yes | yes | no | no | yes | yes | yes |
 | `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes | yes |
@@ -2703,8 +2761,8 @@ button with his `id` in its name and look for that `id` in `p.party`.
 
 | Question | Answer |
 |---|---|
-| Whom | Living units on the map that belong to the player who pressed, and only his gold. [`deal_damage`](#hurt-a-unit) also hurts the units of computer players he sees, and [`cast_spell`](#cast-a-spell) is cast at them. An area spell harms whoever stands there |
-| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`remove_unit`](#take-a-unit-off-the-map), [`deal_damage`](#hurt-a-unit), [`cast_spell`](#cast-a-spell), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Whom | Living units on the map that belong to the player who pressed, and only his gold. [`deal_damage`](#hurt-a-unit) also hurts the units of computer players he sees, [`cast_spell`](#cast-a-spell) is cast at them, and [`order_unit`](#give-a-unit-an-order) gives orders to them. An area spell harms whoever stands there |
+| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`remove_unit`](#take-a-unit-off-the-map), [`deal_damage`](#hurt-a-unit), [`cast_spell`](#cast-a-spell), [`order_unit`](#give-a-unit-an-order), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
 | Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
 | What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
 | Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
@@ -2959,6 +3017,64 @@ def on_kill(e):
         place = (e.target.x, e.target.y)
         cast_spell(place, "Fire_Ball", place)
 ```
+
+### Give a unit an order
+
+```python
+def on_kill(e):
+    if e.target.kind == "orc" and e.attacker:
+        for u in get_units(near=e.target, reach=3):
+            if u.kind == "orc" and u.owner == e.target.owner:
+                order_unit(u, "attack", e.attacker)
+```
+
+`order_unit(unit, order, target)` gives a map order to one unit of a computer player.
+It runs in any event of a mission except `on_before_damage`, and in a press on a map,
+in both games and in network play. It returns nothing.
+Give an order when something changes, not every second: the same order called again starts its work anew.
+
+| Order | Target | What it does |
+|---|---|---|
+| `none` | None | Stops the unit and clears its order |
+| `guard` | None | Guards the cell it stands on. It notices an enemy as far as its sight reaches, at least 8 cells, or the guard range of the install when that is higher |
+| `stand` | None | Stands ground on its cell |
+| `roam` | None | Roams around its cell |
+| `move` | A unit or a cell | Walks to the cell. A unit means the cell it stands on at the call |
+| `attack_move` | A unit or a cell | Walks to the cell and fights what it meets. A unit means the cell it stands on at the call |
+| `patrol` | A unit or a cell | Patrols around the cell. A unit means the cell it stands on at the call |
+| `attack` | A unit | Attacks that unit |
+| `defend` | A unit | Stays within 3 cells of that unit and fights what comes near it |
+| `follow` | A unit | Follows that unit, staying within 3 cells of it |
+
+`order` must be one of these words. A wrong word, a missing target or a target the order
+does not take stops the function with an error.
+
+The order waits until the end of the tick, after the units have acted. Orders of one
+tick run in the order of the calls, and hold from the end of the tick. A refusal changes
+nothing and stops the function.
+
+The unit gets a Group of its own, so the map's later orders to his old Group miss him.
+If a check of the mission's script names his Group, the call is refused with `mission`.
+
+| `order_unit` refuses | Reason in `-trace-rules` |
+|---|---|
+| The unit is not on the map: it has fallen, has been removed or is off the map. In a press: one the player does not see | `unit` |
+| The unit belongs to a person, hired or summoned | `owner` |
+| A check of the mission names the unit's Group | `mission` |
+| The target is not on the map, is the unit itself, or in a press is not seen now | `target` |
+| The cell is off the map, or in a press is not seen now | `cell` |
+| There is no map, as in a town | `map` |
+
+| Question | Answer |
+|---|---|
+| Who takes orders | Units of computer players only. A unit of a person is refused with `owner`, a hired or summoned one too |
+| When does it act | At the end of the tick, after the units have acted. The order holds from then |
+| Why not each second | The same order called again starts its work anew. Give it when something changes |
+| A target that falls or leaves | The order is dropped at the end of the tick when the unit or its target has fallen, left the map or, for the unit, gone to a person |
+| A save | It keeps the orders the units have. After a LOAD a unit goes on with his |
+| How many | Each is one of the 64 commands of a call |
+
+Copy [watch](examples/watch/) to `mods/watch/`. Two orcs of a computer side stand beside its first unit, patrol a cell six cells away, and attack a person's unit that comes within five cells.
 
 ### Find the units near a place
 

@@ -60,6 +60,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The command-line check of a mission now opens the map the game opens when a mod replaces it for one class or sex. The guide no longer says in one place that such a row is refused.
 - [BASE] In the map editor, units keep the colours of their player on sharper unit pictures.
 - [BASE] The check of a mod now says plainly when two mods bring a hire under one number. The two examples of the guide no longer share a number.
+- [BASE] A mod script can give a unit of a computer player an order with `order_unit`: move, attack, patrol, guard, defend, follow and the rest. The check names a wrong order or a target the order does not take.
+- [BASE] `on_item_used` tells a mod when a unit spends a potion, a scroll or a book, and how much health it gave.
+- [BASE] `on_gear_changed` tells a mod when a hero changes what he wears, with the things he put on and the things he took off.
 
 ## 0.184.0
 

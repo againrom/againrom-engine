@@ -21,6 +21,8 @@ const (
 	MissionWon
 	Pressing
 	MissionSecond
+	ItemUsed
+	GearChanged
 	// BetweenMissions is told by the campaign after a won mission, in no World.
 	BetweenMissions
 	eventCount
@@ -144,9 +146,8 @@ type LiveStore interface {
 	WriteLive(id uint32, field, value int32) bool
 }
 
-// Act is what a script changes in a town or in a running mission. Each
-// successful call takes effect before the next call, a refused one changes
-// nothing.
+// Act is what a script changes in a town or in a running mission.
+// A refused call changes nothing. Orders wait until the end of the step.
 type Act interface {
 	// Units is a picture of the units after the calls so far.
 	Units() UnitSource
@@ -170,6 +171,8 @@ type Act interface {
 	// CastSpell casts a spell without mana, book and turn. It returns the plain
 	// word of the refusal, empty for none; an error is a spell no script casts.
 	CastSpell(c SpellCast) (refused string, err error)
+	// OrderUnit acts at the end of the step or refuses with unit, owner, mission, target or cell.
+	OrderUnit(unit Target, o UnitOrder) (refused string, err error)
 	// SetRelation changes how player from treats player to. It returns the plain
 	// word of the refusal, empty for none.
 	SetRelation(from, to int64, relation Relation) (refused string, err error)
@@ -186,6 +189,48 @@ type SpellPlace struct {
 	Unit   Target
 	OnUnit bool
 	X, Y   int32
+}
+
+// UnitOrder names a map order for one computer-controlled unit.
+type UnitOrder struct {
+	Word  string
+	At    SpellPlace
+	Aimed bool // False means the order has no target.
+}
+
+var orderTargets = [...]struct {
+	word       string
+	unit, cell bool
+}{
+	{"none", false, false},
+	{"guard", false, false},
+	{"stand", false, false},
+	{"roam", false, false},
+	{"move", true, true},
+	{"attack_move", true, true},
+	{"patrol", true, true},
+	{"attack", true, false},
+	{"defend", true, false},
+	{"follow", true, false},
+}
+
+// OrderTarget reports the targets an order takes. A known order with
+// neither target takes no aim.
+func OrderTarget(word string) (unit, cell, ok bool) {
+	for _, row := range orderTargets {
+		if row.word == word {
+			return row.unit, row.cell, true
+		}
+	}
+	return false, false, false
+}
+
+func OrderWords() []string {
+	words := make([]string, len(orderTargets))
+	for i, row := range orderTargets {
+		words[i] = row.word
+	}
+	return words
 }
 
 // SpellCast is a spell of a script, which flies from From to At. Power 0 is the
@@ -230,10 +275,12 @@ type Event struct {
 	// Act is nil outside a step.
 	Act   Act
 	Cause string
-	// Spell is the word of the spell that acted, empty for a blow; Effect is
-	// that of the effect it left on Enemy, and Healed the health it gave.
+	// Spell and Effect name the spell and the effect it left on Enemy.
+	// Healed is the health the spell or the spent item gave.
 	Spell, Effect                  string
 	Healed                         int64
+	Item                           string
+	PutOn, TakenOff                []string
 	Skill                          int32
 	Worth, Value, Damage, HitWorth int64
 	// Rolled is the harm of BeforeDamage before armour and every resistance.

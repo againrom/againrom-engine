@@ -54,6 +54,8 @@ type scriptInputs struct {
 	quiet bool
 	// leaving lists the units scripts took off the map in the running step.
 	leaving []EntityID
+	// Orders run in call order after all units have acted.
+	orders []pendingUnitOrder
 	// chances counts the calls of chance in the step that began at began. Both
 	// stand only inside a step.
 	chances uint32

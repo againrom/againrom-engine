@@ -1,0 +1,26 @@
+[owner]
+scope = "mission"
+type = "int"
+min = 0
+max = 255
+default = 0
+[first]
+scope = "mission"
+type = "int"
+min = -1
+max = 2147483647
+default = -1
+[second]
+scope = "mission"
+type = "int"
+min = -1
+max = 2147483647
+default = -1
+[first_attacks]
+scope = "mission"
+type = "bool"
+default = false
+[second_attacks]
+scope = "mission"
+type = "bool"
+default = false
