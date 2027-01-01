@@ -1,0 +1,6 @@
+id = "lantern"
+title = "Lantern"
+version = "1.0"
+author = "Againrom"
+description = "A fourth town for the second game, open after mission 20."
+applies-to = ["rom2"]

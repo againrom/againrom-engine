@@ -472,17 +472,22 @@ func (b *townBook) baseOffers(c Campaign) []town.OfferRow {
 	return scenarioTavern(c, b.chapterTowns())
 }
 
-func innVisits() []innState {
+// innVisits are the inns the campaign over book b can visit, by stage. before
+// is where it stands when a mission plays (modTownInstall.Before).
+func innVisits(b *townBook, before func(n int) int) []innState {
 	var visits []innState
-	for c := newSecondCampaign(); !c.ended(); {
+	c := newSecondCampaign()
+	c.bindRows(b)
+	for !c.ended() {
 		stage := int(c.bank[768])
-		for _, p := range c.available {
+		for _, p := range c.destinations() {
 			if p.kind == placeTown {
-				visits = append(visits, innState{town: p.id, stage: stage})
+				visits = append(visits, b.innAt(p.id, stage))
 			}
 		}
 		next := stage + mainMissionStride
 		c = secondCampaignAt(next, next)
+		c.openAdded(b, next, before)
 	}
 	return visits
 }
@@ -591,18 +596,24 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		} else if prior.Equal(r) {
 			continue
 		}
-		if r.Kind != town.OfferMission || in.Warn == nil {
+		if r.Kind != town.OfferMission && !book.addsTown(r.Town) || in.Warn == nil {
 			continue
 		}
 		if table == town.InnTable && len(r.Stages) != 0 {
 			if visits == nil {
-				visits = innVisits()
+				visits = innVisits(book, in.Before)
 			}
-			_, known := secondBook().catalog.Town(r.Town)
+			_, known := book.catalog.Town(r.Town)
 			possible := slices.ContainsFunc(visits, func(v innState) bool {
 				return (r.Town == 0 || v.town == r.Town) && r.StandsAt(v.stage, mainMissionStride)
 			})
-			if !possible && (known || r.Town == 0) && !in.customStages() {
+			switch {
+			case possible || !known && r.Town != 0 || in.customStages():
+			case r.Kind != town.OfferMission:
+				after, _ := book.catalog.Town(r.Town)
+				err := l.Named[k].Errorf("inn talk, NPC %d: the party is never in town %d at stages %v; the town opens after mission %d", r.NPC, r.Town, r.Stages, after.OpensAfter)
+				in.Warn(mod.Refuse("editor.mod.warn.townstages", err, r.NPC, r.Town, r.Stages, after.OpensAfter))
+			default:
 				err := l.Named[k].Errorf("inn mission %d, NPC %d: no visit to the inn at stages %v", r.Topic, r.NPC, r.Stages)
 				in.Warn(mod.Refuse("editor.mod.warn.innstages", err, r.Topic, r.NPC, r.Stages))
 			}

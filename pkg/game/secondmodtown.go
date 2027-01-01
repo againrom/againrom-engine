@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -28,6 +30,91 @@ type currentModTown struct {
 // offCatalogTown reports a town the game's catalogue does not hold, a mod's.
 func offCatalogTown(l currentSecondLocation) bool {
 	return l.Kind == placeTown && secondCatalogAt(l) < 0
+}
+
+// openAdded binds c, which stands on mission n, to book b and marks as won the
+// missions that open the towns b adds and that the campaign has passed by then:
+// those before where n plays, and that place itself. before is where the
+// campaign stands when a mission plays, nil each at its own number.
+func (c *secondCampaign) openAdded(b *townBook, n int, before func(n int) int) {
+	c.bindRows(b)
+	if before == nil {
+		before = func(n int) int { return n }
+	}
+	at := before(n)
+	for _, e := range b.addedTowns() {
+		if opens := e.OpensAfter; opens != n && (opens == at || before(opens) < at) {
+			sim.SetScenario(&c.bank, int64(896+opens), 1)
+		}
+	}
+}
+
+// addedTownWarnings warns of each town a mod adds that the party may miss or
+// find empty: one on the point of another place of the map, where the party
+// enters the first of the two, and one with no row and no button of any mod.
+func (f *FrontEnd) addedTownWarnings(d mod.TownData, views []modui.Entry) (warnings mod.Warnings) {
+	book := f.Campaign.Value().Towns
+	for _, e := range book.addedTowns() {
+		src := d.First()
+		for _, r := range d.Records {
+			if r.Entry.ID == e.ID && r.Mod == book.added[e.ID] {
+				src = r.Source
+				src.Line = r.LineOf("map-point")
+				break
+			}
+		}
+		for _, other := range f.placesAt(e) {
+			name, id := secondLocationName(other), "editor.mod.warn.townpoint"
+			if other.kind == placeTown {
+				id = "editor.mod.warn.townontown"
+			}
+			log := src.Errorf("town %d stands on the point of %s. Where both are on the map the party enters one of them alone. Move map-point.", e.ID, name)
+			warnings = append(warnings, mod.Refuse(id, log, e.ID, other.id))
+		}
+		here := func(r town.OfferRow) bool { return r.Town == e.ID || r.Town == 0 && !book.gameRow(r) }
+		if slices.ContainsFunc(book.catalog.Offers, here) || slices.ContainsFunc(book.goods, here) ||
+			slices.ContainsFunc(book.hireRows(), func(r town.OfferRow) bool { return r.Terms.Town.N == e.ID }) ||
+			slices.ContainsFunc(views, func(v modui.Entry) bool { return v.Place == "town" && (v.Town == "" || v.Town == e.Key) }) {
+			continue
+		}
+		log := src.Errorf("town %d is empty: no [[inn]], [[shop]] or [[hire]] row and no ui.entry of a mod is in it", e.ID)
+		warnings = append(warnings, mod.Refuse("editor.mod.warn.townempty", log, e.ID))
+	}
+	return warnings
+}
+
+// placesAt are the other places of the world map at the point of the mod's
+// town e: the game's, as the mods move them, and the mods' own.
+func (f *FrontEnd) placesAt(e town.Entry) (out []partyPlace) {
+	b, own := worldMapEntryBuilder{assets: &worldMapAssets{desc: secondWorldMap()}, in: &f.InstallResources}, secondTown(e.ID)
+	var places []partyPlace
+	add := func(p partyPlace) {
+		if p != own && !slices.Contains(places, p) {
+			places = append(places, p)
+		}
+	}
+	for _, r := range secondCatalog() {
+		add(partyPlace{r.Kind, r.ID})
+	}
+	for _, t := range f.Campaign.Value().Towns.addedTowns() {
+		add(secondTown(t.ID))
+	}
+	for _, m := range tableMissions(f.Table).Missions {
+		if !m.Off {
+			add(secondMission(m.Number))
+		}
+	}
+	from := b.placePoint(own).Anchor
+	for _, p := range places {
+		at := b.placePoint(p)
+		if p.kind == placeMission {
+			at = b.record(worldMapEntry{place: p, point: "catalog"})
+		}
+		if at.Enabled && at.Anchor == from {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // standIn is the town of the game that stands for m: Near, and Kaarg where
@@ -172,8 +259,9 @@ func (c *secondCampaign) settlePlaces(b *townBook, missions mod.MissionData, cha
 }
 
 // nameStandIn gives the rows of a mod's town that is gone the world map's name
-// of the town the party stands in now, in place of its number. A town whose
-// name the install does not hold keeps the number.
+// of the town the party stands in now, in place of its number and without the
+// full stop the map's text ends with. A town whose name the install does not
+// hold keeps the number.
 func (src *originalSource) nameStandIn(in originalInstall) {
 	if src.campaign.town.bankCampaign() == nil || in.archives == nil {
 		return
@@ -186,6 +274,6 @@ func (src *originalSource) nameStandIn(in originalInstall) {
 		}
 		a := &worldMapAssets{desc: WorldMapDescriptionFor(install.profile()), reads: map[string]int{}}
 		name, _ := a.worldMapRecordText(install, strconv.Itoa(placeTown), id)
-		src.mods.dropped[i].Current = cmp.Or(strings.TrimSpace(asciiLabel([]byte(name), in.selector)), row.Current)
+		src.mods.dropped[i].Current = cmp.Or(strings.TrimRight(strings.TrimSpace(asciiLabel([]byte(name), in.selector)), "."), row.Current)
 	}
 }

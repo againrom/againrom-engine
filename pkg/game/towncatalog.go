@@ -106,6 +106,20 @@ func (b *townBook) addedTowns() []town.Entry {
 // addsTown reports a town of added.
 func (b *townBook) addsTown(id int) bool { return b != nil && b.added[id] != "" }
 
+// gameRow reports an inn row of the shipped book, which no mod added.
+func (b *townBook) gameRow(r town.OfferRow) bool {
+	return r.Place == "" && !b.addedOffers[town.InnTable.Key(r)]
+}
+
+// innAt is the inn of town id at stage, whatever is won.
+func (b *townBook) innAt(id, stage int) innState {
+	s := innState{town: id, stage: stage}
+	if b.addsTown(id) {
+		s.own = b
+	}
+	return s
+}
+
 // addedTown is the ID the town m names has among the towns of added.
 func (b *townBook) addedTown(m *currentModTown) (int, bool) {
 	for _, e := range b.addedTowns() {
@@ -236,7 +250,8 @@ func checkTownCatalog(c *town.Catalog, data map[string][]byte, decoded map[strin
 			return town.EntryErrorf(e.ID, "town catalog %s: town %d has no usable description: offers %s compose under hook set %s, not %s",
 				c.Catalog, e.ID, e.Offers, want, e.Hooks)
 		}
-		if e.Offers == townOffersScenarioBank && (e.OpensAfter != 0 || len(e.Missions) != 0) {
+		own := offCatalogTown(currentSecondLocation{placeTown, e.ID})
+		if e.Offers == townOffersScenarioBank && (e.OpensAfter != 0 && !own || len(e.Missions) != 0) {
 			return town.EntryErrorf(e.ID, "town catalog %s: town %d takes its opening and missions from the scenario bank", c.Catalog, e.ID)
 		}
 		chapters = chapters || e.Offers == townOffersChapterKeys

@@ -748,7 +748,7 @@ func secondEngineReachFrom(c *secondCampaign) map[int]bool {
 	reach := map[int]bool{}
 	for progressed := true; progressed; {
 		progressed = false
-		for _, l := range slices.Clone(c.available) {
+		for _, l := range slices.Clone(c.destinations()) {
 			if l.kind != placeTown {
 				continue
 			}
@@ -816,7 +816,7 @@ func secondEngineDeparture(n int, bank [1024]int32) ([]string, string) {
 	c.available = []partyPlace{c.current}
 	output := c.completeBank(bank)
 	var out []string
-	for _, l := range c.available {
+	for _, l := range c.destinations() {
 		out = append(out, secondLocationName(l))
 	}
 	movie := ""

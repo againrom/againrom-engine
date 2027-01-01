@@ -41,7 +41,7 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 			return nil, nil, r.Errorf("[[hire]] %v: nobody answers Hire in the tavern of this game; leave accept and reject out", r.Key())
 		}
 		if stages == nil {
-			stages = p.visited(c)
+			stages = p.visited(c, book, in.Before)
 		}
 		if from := r.Row.From; !r.Off && from != 0 && len(stages) != 0 && !slices.Contains(stages, from) && !in.customStages() {
 			if p.price == hireLadder {
@@ -166,11 +166,11 @@ func checkWho(rows []town.OfferRow, named map[town.OfferKey]mod.Source) error {
 
 // visited are the chapters of campaign c, or the stages the shipped campaign
 // visits an inn at, ascending.
-func (p *hireProfile) visited(c Campaign) []int {
+func (p *hireProfile) visited(c Campaign, b *townBook, before func(n int) int) []int {
 	if p.price == hireLadder {
 		return slices.Sorted(slices.Values(c.Main))
 	}
-	return visitedStages()
+	return visitedStages(b, before)
 }
 
 // takes is why the game has no room for what v states of the hire of r, nil
@@ -258,11 +258,11 @@ func (in modTownInstall) customStages() bool {
 	return in.CustomInnStages != nil && in.CustomInnStages()
 }
 
-// visitedStages are the stages the shipped campaign visits an inn at,
-// ascending.
-func visitedStages() []int {
+// visitedStages are the stages the shipped campaign visits an inn of book b
+// at, ascending.
+func visitedStages(b *townBook, before func(n int) int) []int {
 	var out []int
-	for _, v := range innVisits() {
+	for _, v := range innVisits(b, before) {
 		out = append(out, v.stage)
 	}
 	slices.Sort(out)

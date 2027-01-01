@@ -26,6 +26,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When a mod goes off during a chain of guest missions, a companion who waited and plays the next one no longer carries plain things in place of the mod's.
 - [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
 - [ROM2] A town saved while a mission of a mod is open on the map now keeps everything also when the second copy of it inside the file is damaged. The file could name the wrong place of the party.
+- [ROM2] Mods can now bring new towns to the second game. A save made in such a town does not open in an older 1.x build. Without the mod it opens in the nearest town of the game.
 
 ### For map makers and modders
 
@@ -36,6 +37,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] A double click on the map editor button now opens one editor. It used to open two.
 - [BASE] The check of a mod no longer calls a right script broken over a count, a reach or a hire level held in a name, such as a count of 0 behind an `if` or one that grows in a loop. A wrong number written in the call itself is still named.
 - [BASE] A mod script can take a unit off the map with `remove_unit`: no body, no loot, no experience. Heroes and the people a mission needs stay. In the example `familiar` a squirrel keeps the hero company for thirty seconds.
+- [ROM2] A mod can now add a town to the second game: a `[[town]]` with a new `id` and `key` in `data/towns.toml`. After the win of the mission in `opens-after` it stands on the world map. It has a square, music, an inn for the rows of mods and a shop, and `stock` says which town of the game the goods follow. The example `lantern` is such a town. No mod can close a town yet.
 
 ## 0.184.0
 

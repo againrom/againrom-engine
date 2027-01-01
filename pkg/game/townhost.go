@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -175,7 +176,11 @@ func (t *townScreen) TownMusicTrack() (string, bool) {
 	}
 	if t.hostRules().TrackSource == town.TrackCampaign {
 		if c := t.state(); c != nil && c.current.kind == placeTown {
-			return GameMusic(t.in.profile()).TownTrack(c.current.id)
+			if track, ok := GameMusic(t.in.profile()).TownTrack(c.current.id); ok || !c.towns.addsTown(c.current.id) {
+				return track, ok
+			}
+			d := t.townDescription()
+			return d.Music.Track, d.Music.Track != ""
 		}
 		return "", false
 	}
@@ -394,11 +399,18 @@ func (t *townScreen) Header() string {
 
 func (t *townScreen) Footer() []string {
 	if t.hostRules().Footer == town.FooterServices {
-		var out []string
-		for s, id := t.state(), 2; s != nil && id <= 3; id++ {
-			if p := secondTown(id); s.current == p || s.has(p) {
-				out = append(out, fmt.Sprintf("Town %d services are unavailable.", id))
+		var ids []int
+		if s := t.state(); s != nil {
+			for _, p := range slices.Concat(s.destinations(), []partyPlace{s.current}) {
+				if p.kind == placeTown && p.id != 1 {
+					ids = append(ids, p.id)
+				}
 			}
+		}
+		slices.Sort(ids)
+		var out []string
+		for _, id := range slices.Compact(ids) {
+			out = append(out, fmt.Sprintf("Town %d services are unavailable.", id))
 		}
 		return out
 	}

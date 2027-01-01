@@ -72,6 +72,25 @@ type Entry struct {
 	// offers every mission no other entry lists.
 	Missions []int    `json:"missions,omitempty"`
 	Cite     []string `json:"cite"`
+	// Stock is the town of the game whose assortment the shop of a mod's town
+	// in the second game draws, 0 for none; nil states none (StockTown).
+	Stock *int `json:"-"`
+}
+
+const (
+	// DefaultStock is the town a mod's town without a stock draws by.
+	DefaultStock = 2
+	// LastStock is the highest town a stock names.
+	LastStock = 3
+)
+
+// StockTown is the town whose assortment the shop of a mod's town draws, 0 for
+// none.
+func (e Entry) StockTown() int {
+	if e.Stock == nil {
+		return DefaultStock
+	}
+	return *e.Stock
 }
 
 // MapPoint says where a town's world-map point is read from: exactly one of

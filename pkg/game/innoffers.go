@@ -46,7 +46,10 @@ func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 // won does. heard answers whether a once row has played; nil admits every one.
 // handed answers whether an inn's mission is won or was taken before the visit.
 type innState struct {
-	town    int
+	town int
+	// own is the mods' book where town is one of its added towns: a row of the
+	// game that names no town stands in the towns of the game alone.
+	own     *townBook
 	every   bool
 	stage   int
 	won     func(mission int) bool
@@ -147,7 +150,7 @@ func (s innState) slot(i int) int32 {
 }
 
 func (s innState) standsHere(r town.OfferRow) bool {
-	if r.Town != 0 && !s.every && r.Town != s.town ||
+	if r.Town != 0 && !s.every && r.Town != s.town || r.Town == 0 && s.own != nil && s.own.gameRow(r) ||
 		!r.StandsAt(s.stage, mainMissionStride) || r.After > 0 && s.stage <= r.After {
 		return false
 	}

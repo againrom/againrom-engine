@@ -189,6 +189,8 @@ type Layered[K comparable, R any] struct {
 	Named map[K]Source
 	// Off are the keys switched off, each with the record that did.
 	Off map[K]Source
+	// Added is the mod that added each key layer 0 lacks.
+	Added map[K]string
 }
 
 // Merge applies patches, in load order, over base, layer 0, whose records
@@ -212,7 +214,7 @@ func Merge[K comparable, R any](kind string, base []R, key func(R) K, patches []
 		keys = append(keys, k)
 		slots[k] = &slot{rec: r, owner: map[string]string{}}
 	}
-	l := &Layered[K, R]{Named: map[K]Source{}, Off: map[K]Source{}}
+	l := &Layered[K, R]{Named: map[K]Source{}, Off: map[K]Source{}, Added: map[K]string{}}
 	view := func() {
 		l.Records = l.Records[:0]
 		for _, k := range keys {
@@ -229,6 +231,7 @@ func Merge[K comparable, R any](kind string, base []R, key func(R) K, patches []
 		case !ok:
 			var zero R
 			s = &slot{rec: zero, added: p.Mod, owner: map[string]string{}}
+			l.Added[p.Key] = p.Mod
 			slots[p.Key] = s
 			keys = append(keys, p.Key)
 		case s.added != "" && s.added != p.Mod && !order.After(p.Mod, s.added):

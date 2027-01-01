@@ -534,3 +534,81 @@ Payment = 37
 		t.Fatalf("the win: %s, gained %d", line, cold.Town.Gold()-before)
 	}
 }
+
+// The example lantern adds a fourth town to the installed second game: the win
+// of mission 20 puts it on the world map, the party travels there and back, its
+// shop draws by record 1, its talk is heard once, and a save made on its square
+// opens there again, or in Kaarg without the mod.
+func TestReleaseSecondLanternTown(t *testing.T) {
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, filepath.Join("..", "..", "docs", "mods", "examples", "lantern"), f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := secondGameFront(t)
+	prepare(f)
+	if line, err := f.AdvanceLine(20); err != nil || !strings.Contains(line, "opens the world map: ") || !strings.HasSuffix(line, ", town 4") {
+		t.Fatalf("the check of mission 20 says %q (%v)", line, err)
+	}
+	f = secondGameFront(t)
+	prepare(f)
+	_, app, s, _ := secondTownTwoOf(t, f)
+	c, lantern := f.Town.second, secondTown(4)
+	c.current, c.available, c.bank[768] = secondMission(20), []partyPlace{secondMission(20), secondTown(2)}, 20
+	w := secondGameScriptWorld(t, nil, nil)
+	w.SetROM2ScenarioState(c.bank)
+	if line := bankComplete(f, winInput{n: 20, w: w}, &winState{}); line != "" || c.has(lantern) {
+		t.Fatalf("the win of mission 20: %q, the list %v", line, c.available)
+	}
+	at := slices.IndexFunc(s.WorldMapView().Missions, func(m ui.WorldMapMission) bool { return m.Kind == placeTown && m.Number == 4 })
+	if at < 0 || s.WorldMapView().Missions[at].Anchor != image.Pt(333, 267) {
+		t.Fatalf("the map after the win shows %+v", s.WorldMapView().Missions)
+	}
+	secondLaterChoose(t, app, "town 4")
+	if c.current != lantern || !s.AtTownSquare() || c.shop.location != 1 || !slices.ContainsFunc(c.shop.shelves[:], func(shelf []ShopItem) bool { return len(shelf) != 0 }) {
+		t.Fatalf("the party is at %v, the shop draws by record %d", c.current, c.shop.location)
+	}
+	if track, ok := s.TownMusicTrack(); !ok || track != "b16.wav" {
+		t.Fatalf("the square plays %q", track)
+	}
+	secondLaterChoose(t, app, "TAVERN")
+	s.TownSquareActive(true)
+	if rows := secondTopics(s, 2110); !slices.Equal(rows, []int{120}) {
+		t.Fatalf("npc 2110 speaks of %v", rows)
+	}
+	secondTopicTalk(t, app, s, 2110, 120)
+	if rows := secondTopics(s, 2110); len(rows) != 0 {
+		t.Fatalf("the talk is offered again: %v", rows)
+	}
+	secondLaterChoose(t, app, "EXIT", "GATES", "town 2")
+	if c.current != secondTown(2) {
+		t.Fatalf("the way back ends at %v", c.current)
+	}
+	secondLaterChoose(t, app, "GATES", "town 4")
+	out := t.TempDir()
+	raw := secondTownNamedSave(t, f, app, out, "Lantern")
+
+	cold, loaded := secondTownCold(t, out, secondSaveFile(t, out, "Lantern"), prepare)
+	again := cold.TownScreen().(*townScreen)
+	loaded.SetTown(again)
+	if at := cold.Town.second.current; at != lantern || cold.Town.second.has(lantern) {
+		t.Fatalf("the save opens at %v of %v", at, cold.Town.second.available)
+	}
+	secondLaterChoose(t, loaded, "TAVERN")
+	again.TownSquareActive(true)
+	if rows := secondTopics(again, 2110); len(rows) != 0 {
+		t.Fatalf("after LOAD the talk is offered again: %v", rows)
+	}
+
+	bare := secondGameFront(t)
+	_, town, err := bare.RestoreOriginal(raw)
+	if !town {
+		t.Fatal("LOAD without the mod", err)
+	}
+	name, _ := bare.worldMapAssets().worldMapRecordText(&bare.InstallResources, "2", 2)
+	want := ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: "lantern", Current: strings.TrimRight(strings.TrimSpace(asciiLabel([]byte(name), bare.textSelector())), ".")}
+	if rows := movedTowns(t, err); !slices.Equal(rows, []ui.ModMismatchRow{want}) || bare.Town.second.current != secondTown(2) {
+		t.Fatalf("without the mod the party is at %v, the window says %+v, want %+v", bare.Town.second.current, rows, want)
+	}
+}

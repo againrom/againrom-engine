@@ -143,6 +143,21 @@ var townKeys = []townKey{
 		write: func(e town.Entry) (string, bool, error) { return strconv.Itoa(e.OpensAfter), e.OpensAfter >= 0, nil },
 	},
 	{
+		name: "stock",
+		read: func(file string, p tomlPair, e *town.Entry) error {
+			n, err := townInt(file, p, 0)
+			e.Stock = &n
+			return err
+		},
+		copy: func(dst *town.Entry, src town.Entry) { dst.Stock = src.Stock },
+		write: func(e town.Entry) (string, bool, error) {
+			if e.Stock == nil {
+				return "", false, nil
+			}
+			return strconv.Itoa(*e.Stock), true, nil
+		},
+	},
+	{
 		name: "missions",
 		read: func(file string, p tomlPair, e *town.Entry) (err error) {
 			e.Missions, err = intList(file, p, 1)
@@ -1271,6 +1286,8 @@ func townRecordFrom(id, file string, t tomlTable) (TownRecord, error) {
 				err = bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
 			}
 			r.Off = p.val.flag
+		case p.key == "closes-after":
+			err = bad(p.line, "townclose", "closes-after does not work yet: no mod can close a town after a mission. Leave it out")
 		case ok:
 			err = k.read(file, p, &r.Entry)
 		default:

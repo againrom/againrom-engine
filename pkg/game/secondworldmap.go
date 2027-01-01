@@ -36,15 +36,11 @@ func (c *secondCampaign) openMap(from partyPlace) {
 // first available record when no town is available and the stage is below
 // the credits (R2-ENGINE-422 step 5); zero when the map opens.
 func (c *secondCampaign) enteredWithoutMap() int {
-	if c.ended() || len(c.available) == 0 || c.available[0].kind != placeMission {
+	places := c.destinations()
+	if c.ended() || len(places) == 0 || slices.ContainsFunc(places, func(l partyPlace) bool { return l.kind == placeTown }) || places[0].kind != placeMission {
 		return 0
 	}
-	for _, l := range c.available {
-		if l.kind == placeTown {
-			return 0
-		}
-	}
-	return c.available[0].id
+	return places[0].id
 }
 
 // creditsStage is the stage after the last main mission (R2-ENGINE-422 step 4).
@@ -131,9 +127,9 @@ func (c *secondCampaign) placesLine(n int) string {
 	case c.ended():
 		return fmt.Sprintf("againrom: winning mission %d ends the campaign", n)
 	}
-	places := make([]string, len(c.available))
-	for i, l := range c.available {
-		places[i] = secondLocationName(l)
+	var places []string
+	for _, l := range c.destinations() {
+		places = append(places, secondLocationName(l))
 	}
 	return fmt.Sprintf("againrom: winning mission %d opens the world map: %s", n, strings.Join(places, ", "))
 }
@@ -203,8 +199,8 @@ func (p *worldMapPage) worldMapNow() *worldMapState {
 		// A LOAD at the map keeps no opening: the map opens in select mode
 		// with the party at the first available record.
 		from := partyPlace{}
-		if len(c.available) > 0 {
-			from = c.available[0]
+		if places := c.destinations(); len(places) > 0 {
+			from = places[0]
 		}
 		c.mapOpen = &secondMapOpening{from: from}
 	}
@@ -247,7 +243,7 @@ func (p *worldMapPage) records() []worldMapEntry {
 				records = append(records, worldMapEntry{place: partyPlace{placeTown, e.ID}, label: e.Name, town: e, region: true, text: "town-label", admission: "town"})
 			}
 		case "destinations":
-			for _, l := range t.state().available {
+			for _, l := range t.state().destinations() {
 				records = append(records, p.entry(l))
 			}
 		}
@@ -486,9 +482,6 @@ func (p *worldMapPage) arriveWorldMap() ui.TownAction {
 		return ui.TownAction{}
 	}
 	if row.Snap {
-		if i >= len(t.state().available) {
-			return ui.TownAction{}
-		}
 		s.current = s.missions[i].Anchor
 		for k, m := range s.missions {
 			if m.Enabled && m.Anchor == s.current {
@@ -506,10 +499,6 @@ func (p *worldMapPage) arriveWorldMap() ui.TownAction {
 	}
 	if !m.Enabled {
 		return ui.TownAction{Msg: m.Problem}
-	}
-	if row.Snap {
-		l := t.state().available[i]
-		m.Kind, m.Number = l.kind, l.id
 	}
 	return worldMapLocationEntries[entry](t, m)
 }

@@ -276,8 +276,17 @@ func (c *secondCampaign) refillShop(a shopArrival) bool {
 	if c.current.kind != placeTown || c.shop.policy == nil {
 		return false
 	}
-	a.location = c.current.id
+	a.location = c.shopRecord()
 	return c.shop.refill(a)
+}
+
+// shopRecord is the number of the record the shop of the party's town draws
+// by: the town's own, and for a mod's town the one it names as its stock.
+func (c *secondCampaign) shopRecord() int {
+	if e, ok := c.towns.entries().Town(c.current.id); ok && c.towns.addsTown(e.ID) {
+		return e.StockTown()
+	}
+	return c.current.id
 }
 
 // currentSecondShop is the shop as the SAV writes it: the records. The

@@ -192,7 +192,13 @@ var modDataAppliers = map[string]modDataKind{
 		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 			overrides, err := f.setModTowns(d.Towns, func(w error) { r.offerWarnings = append(r.offerWarnings, w) })
 			r.override(overrides)
-			return err
+			if err != nil {
+				return err
+			}
+			for _, e := range f.Campaign.Value().Towns.addedTowns() {
+				r.Applied = append(r.Applied, fmt.Sprintf("town %d %s: opens after %d, closes never", e.ID, e.Key, e.OpensAfter))
+			}
+			return nil
 		},
 		// The offer rows stand now, with a companion's talk among them.
 		check: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error {
@@ -279,6 +285,7 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 	}
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.warnings = append(r.warnings, r.offerWarnings...)
+	r.warnings = append(r.warnings, f.addedTownWarnings(d.Towns, views)...)
 	r.warnings = append(r.warnings, itemNameWarnings(f.Table, d)...)
 	r.warnings = append(r.warnings, thingPairWarnings(f.Table, d.Items)...)
 	r.warnings = append(r.warnings, f.idleWarnings(d, r.modMissions, views)...)

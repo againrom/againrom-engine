@@ -67,7 +67,11 @@ func (t *townScreen) restockTownShop() bool {
 	if shop.profile().rawStream {
 		shop.stockMultiplier = t.switches.townInstall(t.in).stockMultiplier
 	}
-	return shop.restock(restockInput{table: t.in.Table, town: t.sess.Town, location: t.campaignTown().townID(), draws: t.draws})
+	location := t.campaignTown().townID()
+	if c := t.state(); c != nil {
+		location = c.shopRecord()
+	}
+	return shop.restock(restockInput{table: t.in.Table, town: t.sess.Town, location: location, draws: t.draws})
 }
 
 // restock draws the stock anew for the party's town when the shop holds

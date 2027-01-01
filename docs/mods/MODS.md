@@ -5309,8 +5309,10 @@ classes); a new start of the mission gets the translated numbers.
 
 In the second game, use these forms instead.
 
-- To change a town, keep its ID and edit its map text, point, picture or
-  rooms. Only the first game can add or remove a town.
+- To change a town of the game, keep its ID and edit its map text, point,
+  picture or rooms. Only the first game can switch off a town, and only there
+  a town lists `missions`. Both games take a new town (see
+  [A new town in the second game](#a-new-town-in-the-second-game)).
 - Use `[[inn]]` in place of `[[tavern]]`, with `mission`, `once`, `order` and
   `lasts` as there; `stages` stands for `chapter` (see "Inn rows").
   Only the first game takes shop and school jobs.
@@ -5500,9 +5502,9 @@ such a place. The rows hold with these differences:
 - `number` is 1 to 127. The game keeps a win for no higher number.
 - `after` names any mission of the campaign, or another mission with `after`.
   The win of that mission puts the added mission on the world map beside the
-  places the game opens itself. Where the win opens no town, as after mission
-  10, the added mission opens at once and the game's own next mission follows
-  its win.
+  places the game opens itself. Where no town is open after the win, as after
+  mission 10, the added mission opens at once and the game's own next mission
+  follows its win. An open town of a mod counts as a town here.
 - `AutoGetMission` opens its target at once, also where the win opens a town.
   The places the game opens itself stay on the map. `-1` leaves the game's
   own places as they are.
@@ -7250,8 +7252,9 @@ Both games read `[[town]]` by `id` in load order. Each mod changes the
 fields it names. Two mods that set the same field of one town need
 `load-after` or `requires`.
 
-In the second game use 1 (`plagat`), 2 (`kaarg`) or 3 (`druids`). The
-Towns page edits the world map name and description in both languages.
+The second game has the towns 1 (`plagat`), 2 (`kaarg`) and 3 (`druids`).
+Another `id` adds a town (see below). The Towns page edits the world map
+name and description in both languages.
 Use `name`, `name-key`, `brief` and `brief-key` as below. The map uses the
 install's text for each missing value. It shows a description only with
 a name. Town 1 has no stock text. Renaming a town keeps its square heading.
@@ -7280,16 +7283,70 @@ The Towns page also edits these fields for the three destinations.
   and `fluger` in `rom2-town1`, `woman` and `man` in `rom2-town3`, and in each
   town the shop and inn pictures shown under the pointer.
 
-Keep the original `key`, `hooks = "destinations"`, `offers = "scenario-bank"`
-and `off = false` or leave them out. Other fields are refused. Remove
-the table to undo a change. Use `off = true` on an `[[inn]]` row to
+In these three towns keep the original `key`, `hooks = "destinations"`,
+`offers = "scenario-bank"` and `off = false` or leave them out. Other fields
+are refused. Remove the table to undo a change. Use `off = true` on an `[[inn]]` row to
 remove a talk. The save keeps the mod mark and the original location record.
 The map reads the point and text from the active catalog on load.
 
 With `applies-to = ["rom1", "rom2"]`, a table with `id = 1` and `name`
 renames the first game's home and the second game's first destination.
+
+#### A new town in the second game
+
+Give the town a free `id` from 4, a `key`, a name, a point on the map, a
+`description` and the mission that opens it. The
+[example lantern](examples/lantern/) is such a town.
+
+```toml
+[[town]]
+id = 4
+key = "lantern"
+name-key = "town.name"
+brief-key = "town.brief"
+map-point = { point = [333, 267], rect = [317, 251, 32, 32] }
+picture = "assets/towns/lantern.png"
+description = "rom2-town2"
+opens-after = 20
+stock = 1
+```
+
+| key | value |
+|---|---|
+| `key` | required; a free word. A save, a `ui.entry` and a script know the town by it, so keep it in later versions; no other mod can change it |
+| `name` or `name-key` | required; the name on the world map |
+| `map-point` | required; `point` and `rect` inside the map. A new town has no record of the game to stand on |
+| `description` | required; `"rom2-town1"`, `"rom2-town2"`, `"rom2-town3"` for the square and rooms of that town, or a `.json` file of the mod |
+| `opens-after` | required; the mission whose win opens the town, 1 to 127: one of the game or a `[[mission]]` of a mod |
+| `stock` | 0 to 3, 2 when left out; the town of the game whose goods the shop draws by. With 0 it sells only your `[[shop]]` rows of `things`; they lie on its last shelf |
+
+After the win the town is on the world map beside the other places, and the
+party can go there and come back as often as it likes. While a town is open
+the map opens after each win. Without a mod, mission 20 starts at once after
+mission 10; with a town that `opens-after = 10` the map opens there, and the
+party chooses between the town and mission 20.
+
+The inn shows the rows of mods alone. A row of the game without a `town`
+stands in the game's own towns; your row without a `town` stands in every town.
+A `[[hire]]` row with `town = 4` moves a hire there. The square plays the
+music of its `description`. A town where a mod puts nothing gives a warning in
+the check, and so does a town on the point of another place. The check
+prints one line for each town: `town 4 lantern: opens after 20, closes never`.
+
+`closes-after` and `off = true` do not work yet for a town of the second game
+and are refused. The editor does not show a new town of the second game on its Towns
+page; write it in `data/towns.toml`. The page shows the offers that name the
+town.
+
+A save made in the town names it. Without the mod the save opens in the
+nearest open town of the game, and the LOAD window says so. With the mod on
+again, a save made in the town opens in the town. An older build of
+Againrom 1.x refuses a save made in such a town.
+
+#### Fields of the first game
+
 The first game also takes new towns and can switch off a town other
-than the starting town. Its full field list follows.
+than the starting town. Its full field list follows. It has no `stock`.
 
 | key | value |
 |---|---|
@@ -7773,7 +7830,7 @@ same visit. A `take` reply grants the mission before its own `set` changes.
 | `mission` | the mission the row makes available, by the key of a mission row of the same mod or by its number. It gives the row its `topic` and `kind = 3`, so the row states neither, and a mission with a new number keeps its row |
 | `npc` | part of the key; the NPC record that speaks, from 1 |
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
-| `town` | the town whose inn shows the row; 0 or absent shows it in every town |
+| `town` | the town whose inn shows the row; 0 or absent shows it in every town. A row of the game without one stays out of the towns mods add |
 | `stages` | the stages the row shows at, each from 1. Omit for every stage. The stage is the number of the next main mission, 30, 40 and so on. A job gets a warning if none allows a visit to that inn |
 | `order` | -64 to 64; absent, 0, as every row of the game. Once a row of an `npc` in an inn states an order, the talks of that `npc` there take turns (see below) |
 | `lasts` | the row's lifetime in main missions from the one number in its `stages`; `0` until its mission is won (see below) |
@@ -8775,7 +8832,7 @@ To make a mod from the dump:
    delete the others: each key a table names counts as set by your mod, and
    two mods that set one key of one town need `load-after` or `requires`.
    Keep a `[[tavern]]` table you change with `town`, `chapter` and `npc`.
-3. Change the values. Only the first game accepts additional towns.
+3. Change the values.
 4. Run `againrom.exe -check -mods <name> -mods-dir <folder holding it>`; a
    refusal names the file and the line.
 

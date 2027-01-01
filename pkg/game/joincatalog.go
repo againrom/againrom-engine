@@ -309,7 +309,12 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	}
 	s.Carried = mapload.OwnParty(append(s.Carried, member))
 	if s.Town != nil {
-		s.Town.locations.place([]string{key}, partyPlace{kind: placeTown, id: s.Town.townID()})
+		// The second game places everybody by town 1, except in a mod's town.
+		at := secondTown(s.Town.townID())
+		if c := s.Town.second; c != nil && offCatalogTown(currentSecondLocation{c.current.kind, c.current.id}) {
+			at = c.current
+		}
+		s.Town.locations.place([]string{key}, at)
 	}
 	return true
 }

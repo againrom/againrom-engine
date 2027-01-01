@@ -93,7 +93,7 @@ func TestSecondSaveInAModsTown(t *testing.T) {
 	}
 
 	front := func(book *townBook) *FrontEnd {
-		f, _, _ := secondCampaignFixtureFiles(t, false, synth.File{Path: "text/globalmap.txt", Data: []byte("#town2\r\nKaarg\r\n#town3\r\nDruids\r\n#end\r\n")})
+		f, _, _ := secondCampaignFixtureFiles(t, false, synth.File{Path: "text/globalmap.txt", Data: []byte("#town2\r\nKaarg\r\n#town3\r\nDruids.\r\n#end\r\n")})
 		f.Table = secondDollTable()
 		if book != nil {
 			f.Table.Mods.Set = mod.Set{Mods: []mod.SetEntry{{ID: "isles", Version: "1", Digest: "e"}}}

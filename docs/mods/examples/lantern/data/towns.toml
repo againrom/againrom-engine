@@ -1,0 +1,21 @@
+[[town]]
+id = 4
+key = "lantern"
+name-key = "town.name"
+brief-key = "town.brief"
+map-point = { point = [333, 267], rect = [317, 251, 32, 32] }
+picture = "assets/towns/lantern.png"
+description = "rom2-town2"
+opens-after = 20
+stock = 1
+
+[[shop]]
+town = 4
+things = ["Wood Staff {castSpell=Fire_Arrow:60}"]
+
+[[inn]]
+topic = 120
+npc = 2110
+talk = "harbour"
+once = true
+town = 4

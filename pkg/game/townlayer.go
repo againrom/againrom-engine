@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"image"
@@ -114,6 +115,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 			}
 			return false
 		})
+		in.Before = f.missionBefore
 		in.Mission = func(n int) bool {
 			_, ok := desc.point(placeMission, n)
 			return ok || newMissionIdentity(n, nil, tableMissions(f.Table)).row() != nil
@@ -180,10 +182,10 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	firstOf := map[string]mod.Source{}
 	patches := make([]mod.Patch[int, town.Entry], 0, len(d.Records))
 	pictures := map[string]image.Image{}
-	keys := map[string]int{}
+	keys, keyOf := map[string]int{}, map[int]string{}
 	for _, r := range d.Records {
 		if !chapters {
-			if err := checkDestinationTown(base.catalog, r); err != nil {
+			if err := checkDestinationTown(base.catalog, r, in); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -191,16 +193,21 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		for _, field := range r.Fields {
 			at := mod.Source{Mod: r.Mod, File: r.File, Line: field.Line}
 			switch {
-			case chapters && field.Name == "key":
+			case chapters && field.Name == "stock":
+				return nil, nil, at.Errorf("town %d: stock is of the second game. Leave it out", r.Entry.ID)
+			case field.Name == "key":
 				key := r.Entry.Key
 				original, shipped := base.catalog.Town(r.Entry.ID)
 				if !mod.ValidTownKey(key) || shipped && original.Key != key || !shipped && shippedTownKey(key) {
 					return nil, nil, at.Errorf("town %d cannot take key %q", r.Entry.ID, key)
 				}
+				if held := keyOf[r.Entry.ID]; !chapters && held != "" && held != key {
+					return nil, nil, at.Errorf("town %d: key cannot change. Omit it or use %q.", r.Entry.ID, held)
+				}
 				if id, taken := keys[key]; taken && id != r.Entry.ID {
 					return nil, nil, at.Errorf("town key %q already belongs to town %d", key, id)
 				}
-				keys[key] = r.Entry.ID
+				keys[key], keyOf[r.Entry.ID] = r.Entry.ID, key
 			case chapters && field.Name == "hooks" && r.Entry.Hooks != townHooksChapters:
 				return nil, nil, at.Errorf("town %d takes hooks %q; a first-game town takes hooks = %q", r.Entry.ID, r.Entry.Hooks, townHooksChapters)
 			case chapters && field.Name == "offers" && r.Entry.Offers != townOffersChapterKeys:
@@ -238,7 +245,14 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if _, ok := firstOf[r.Mod]; !ok {
 			firstOf[r.Mod] = r.Source
 		}
-		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: mod.OneName(r.Fields, map[string]string{"name-key": "name", "brief-key": "brief"}), Off: r.Off, Apply: r.Apply})
+		apply := r.Apply
+		if !chapters {
+			apply = func(e *town.Entry) {
+				r.Apply(e)
+				e.Hooks, e.Offers = cmp.Or(e.Hooks, townHooksDestinations), cmp.Or(e.Offers, townOffersScenarioBank)
+			}
+		}
+		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: mod.OneName(r.Fields, map[string]string{"name-key": "name", "brief-key": "brief"}), Off: r.Off, Apply: apply})
 	}
 	decoded := maps.Clone(base.descriptions)
 	hooks := shippedTownHooks()
@@ -279,9 +293,19 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 					return mod.Refuse("editor.towns.err.description",
 						src.Errorf("description: %v. Start with this town's JSON from assets/towns in the base dump.", err), name, err.Error())
 				}
+				if ee != nil && l.Added[ee.Town] != "" {
+					return src.Errorf("map-point: %v. Use a point and rect inside the map.", err)
+				}
 				return src.Errorf("map-point: %v. Use { record = true } or a point and rect inside the map.", err)
 			}
 			return src.Errorf("%v", err)
+		}
+		if !chapters {
+			for _, e := range l.Records {
+				if lacks := newTownLacks(e); l.Added[e.ID] != "" && lacks != "" {
+					return blame(town.EntryErrorf(e.ID, "town %d: a new town needs %s", e.ID, lacks), "")
+				}
+			}
 		}
 		cat := catalogOf(l.Records)
 		if err := cat.Check(townCatalogVocabulary); err != nil {
@@ -315,6 +339,9 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		return nil, nil, err
 	}
 	book := &townBook{catalog: catalogOf(l.Records), descriptions: map[string]*town.Description{}, pictures: pictures}
+	if !chapters && len(l.Added) != 0 {
+		book.added = l.Added
+	}
 	var warned map[[2]string]bool
 	for _, e := range book.catalog.Towns {
 		desc := decoded[e.Description]
@@ -377,7 +404,29 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	return book, overrides, nil
 }
 
-func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
+// newTownLacks is what the merged entry e of a mod's own town in the second
+// game still has to state, empty for nothing.
+func newTownLacks(e town.Entry) string {
+	switch {
+	case e.Key == "":
+		return "key, a word of its own by which a save and ui.entry know it"
+	case e.Name == "":
+		return "name, or name-key with a text in text/<language>/strings.toml, for the world map"
+	case e.MapPoint.Point == nil || e.MapPoint.Rect == nil:
+		return "map-point = { point = [x, y], rect = [x, y, width, height] }"
+	case e.Description == "":
+		return `description, "rom2-town2" for the square and rooms of Kaarg or a .json file of the mod`
+	case e.OpensAfter == 0:
+		return "opens-after, the mission whose win opens it"
+	}
+	return ""
+}
+
+// checkDestinationTown judges record r against catalog c of the second game: a
+// town of c keeps its key, its opening and its place in the campaign, and any
+// other record is of a new town of a mod, which the merged catalog judges
+// whole (newTownLacks).
+func checkDestinationTown(c *town.Catalog, r mod.TownRecord, in modTownInstall) error {
 	bad := func(key, reason string, args ...any) error {
 		src := r.Source
 		src.Line = r.LineOf(key)
@@ -385,7 +434,10 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
 	}
 	base, ok := c.Town(r.Entry.ID)
 	if !ok {
-		return bad("id", "must name an existing town. Use one of %v.", c.IDs())
+		base = town.Entry{Key: r.Entry.Key, Description: "rom2-town2", Hooks: townHooksDestinations, Offers: townOffersScenarioBank}
+		if r.Entry.ID > maxTownID {
+			return bad("id", "must be at most %d", maxTownID)
+		}
 	}
 	for _, f := range r.Fields {
 		switch f.Name {
@@ -396,7 +448,10 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
 					bad(f.Name, "must name a destination description. Use %q or a .json file of the mod.", base.Description), r.Entry.Description)
 			}
 		case "map-point":
-			if r.Entry.MapPoint.Object != 0 {
+			switch p := r.Entry.MapPoint; {
+			case !ok && (p.Object != 0 || p.Record):
+				return bad(f.Name, "of a new town is no record of the map. Write point and rect.")
+			case p.Object != 0:
 				return bad(f.Name, "has no object registry here. Use { record = true } or point and rect.")
 			}
 		case "key":
@@ -413,10 +468,22 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord) error {
 			}
 		case mod.OffField:
 			if r.Off {
-				return bad(f.Name, "cannot remove a destination. Remove the patch to restore the town. Use off on [[inn]] to remove a talk.")
+				return bad(f.Name, "does not work yet: no mod can close a destination. Remove the patch to restore the town. Use off on [[inn]] to remove a talk.")
 			}
 		case "opens-after":
-			return bad(f.Name, "cannot open a destination. Use stages or won on [[inn]] to gate a talk.")
+			switch n := r.Entry.OpensAfter; {
+			case ok:
+				return bad(f.Name, "cannot open a destination. Use stages or won on [[inn]] to gate a talk.")
+			case !secondContinues(n) || in.Mission != nil && !in.Mission(n):
+				return bad(f.Name, "names no mission %d. Use one of the game or a [[mission]] number of a mod, 1 to 127.", n)
+			}
+		case "stock":
+			switch {
+			case ok:
+				return bad(f.Name, "cannot change. Use [[shop]] things to put goods on sale.")
+			case r.Entry.StockTown() > town.LastStock:
+				return bad(f.Name, "must be 0 to %d: the town whose assortment the shop draws, or 0 for your [[shop]] things alone.", town.LastStock)
+			}
 		case "missions":
 			return bad(f.Name, "cannot assign jobs. Use [[inn]] with town, npc, kind = 3 and topic.")
 		default:
@@ -582,6 +649,9 @@ type modTownInstall struct {
 	NPC func(npc int) bool
 	// Mission reports whether the world map holds a mission record.
 	Mission func(n int) bool
+	// Before is where the second campaign stands when mission n plays
+	// (missionBefore); nil takes each mission at its own number.
+	Before func(n int) int
 	// Talk reports whether the install's or a loaded mod's town text holds
 	// a talk section.
 	Talk func(key string) bool

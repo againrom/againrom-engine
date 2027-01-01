@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"image"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -222,10 +223,129 @@ brief-key = "port.story"`)
 			t.Errorf("%s: %v", field, err)
 		}
 	}
-	if _, err := f.SetModTowns(parse("bad", "id = 4\nname = \"Bay\"")); err == nil || !strings.Contains(err.Error(), "data/towns.toml:1: town 4: id") {
+	if _, err := f.SetModTowns(parse("bad", "id = 4\nname = \"Bay\"")); err == nil || !strings.Contains(err.Error(), "data/towns.toml:1: town 4: a new town needs key") {
 		t.Errorf("new destination: %v", err)
 	}
 	if _, err := f.SetModTowns(parse("bad", "id = 2\nname = \"Port Ω\"")); err == nil || !strings.Contains(err.Error(), "cannot be drawn") {
 		t.Errorf("unrepresentable name: %v", err)
+	}
+}
+
+// A mod adds a town to the second game whole or is refused at the line to mend.
+// The town opens by a win and is never in the campaign's own list. Its inn
+// shows the rows of mods alone, its shop draws by the record it names, and a
+// mission left returns there.
+func TestSecondGameTakesATownOfAMod(t *testing.T) {
+	const whole = `[[town]]
+id = 4
+key = "lantern"
+name = "Lantern"
+map-point = { point = [150, 120], rect = [140, 110, 30, 30] }
+description = "rom2-town2"
+opens-after = 20
+`
+	var warned []string
+	in := modTownInstall{Mission: func(n int) bool { return n <= 110 }, Warn: func(err error) { warned = append(warned, err.Error()) }}
+	apply := func(text string) (*townBook, error) {
+		t.Helper()
+		var d mod.TownData
+		for i, part := range strings.Split(text, "---\n") {
+			rows, offers, err := mod.ParseTowns([]string{"isles", "later"}[i], mod.TownsFile, []byte(part))
+			if err != nil {
+				return nil, err
+			}
+			d.Records, d.Offers = append(d.Records, rows...), append(d.Offers, offers...)
+		}
+		book, _, err := layerTownBook(secondBook(), d, Campaign{},
+			func() (image.Rectangle, bool) { return image.Rect(0, 0, 320, 240), true }, func(s string) (string, error) { return s, nil }, in)
+		return book, err
+	}
+	for _, c := range []struct{ old, new, want string }{
+		{`key = "lantern"`, "", "1: town 4: a new town needs key"},
+		{`key = "lantern"`, `key = "kaarg"`, `3: town 4 cannot take key "kaarg"`},
+		{`name = "Lantern"`, "", "1: town 4: a new town needs name"},
+		{"map-point = { point = [150, 120], rect = [140, 110, 30, 30] }", "", "1: town 4: a new town needs map-point"},
+		{"{ point = [150, 120], rect = [140, 110, 30, 30] }", "{ record = true }", "5: town 4: map-point of a new town"},
+		{"point = [150, 120]", "point = [350, 120]", "5: map-point: "},
+		{`description = "rom2-town2"`, "", "1: town 4: a new town needs description"},
+		{"rom2-town2", "rom1", "6: town 4: description must name"},
+		{"opens-after = 20", "", "1: town 4: a new town needs opens-after"},
+		{"opens-after = 20", "opens-after = 0", "7: town 4: opens-after names no mission 0"},
+		{"opens-after = 20", "opens-after = 120", "7: town 4: opens-after names no mission 120"},
+		{"opens-after = 20", "stock = 4", "7: town 4: stock must be 0 to 3"},
+		{"opens-after = 20", "closes-after = 30", "7: closes-after does not work yet"},
+		{"opens-after = 20", "missions = [31]", "7: town 4: missions cannot assign jobs"},
+		{"opens-after = 20", `hooks = "chapters"`, "7: town 4: hooks cannot change"},
+		{"id = 4", "id = 65536", "1: town 65536: id must be at most 65535"},
+		{whole, "[[town]]\nid = 4\noff = true\n", "3: town 4: off does not work yet"},
+		{whole, "[[town]]\nid = 3\nstock = 1\n", "3: town 3: stock cannot change"},
+		{whole, whole + "---\n[[town]]\nid = 4\nkey = \"other\"\n", `3: town 4: key cannot change. Omit it or use "lantern"`},
+	} {
+		if _, err := apply(strings.Replace(whole, c.old, c.new, 1)); err == nil || !strings.Contains(err.Error(), "data/towns.toml:"+c.want) {
+			t.Errorf("%s for %s: %v, want %q", c.new, c.old, err, c.want)
+		}
+	}
+
+	book, err := apply(whole + `stock = 1
+
+[[inn]]
+topic = 120
+npc = 2110
+town = 4
+stages = [30]
+
+[[inn]]
+topic = 121
+npc = 2110
+stages = [30]
+
+[[inn]]
+topic = 122
+npc = 2110
+town = 4
+stages = [20]
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warned) != 1 || !strings.Contains(warned[0], "never in town 4 at stages [20]; the town opens after mission 20") {
+		t.Errorf("warnings %q", warned)
+	}
+	c, lantern := newSecondCampaign(), secondTown(4)
+	c.bindRows(book)
+	c.current, c.available, c.bank[768] = partyPlace{}, []partyPlace{secondMission(30)}, 30
+	if n := c.enteredWithoutMap(); n != 30 {
+		t.Errorf("before the win the map is passed for %d, want 30", n)
+	}
+	c.bank[896+20] = 1
+	if n := c.enteredWithoutMap(); n != 0 || !slices.Equal(c.destinations(), []partyPlace{secondMission(30), lantern}) || c.has(lantern) {
+		t.Errorf("after the win: mission %d opens, destinations %v of %v", n, c.destinations(), c.available)
+	}
+	topics := func(id int) (out []int) {
+		c.current = secondTown(id)
+		for _, o := range innOffers(c.offerRows(), c.offerState()) {
+			if o.npc == 2110 || id == 4 {
+				out = append(out, o.topic)
+			}
+		}
+		return out
+	}
+	if here, there := topics(4), topics(3); !slices.Equal(here, []int{120, 121}) || !slices.Contains(there, 121) || slices.Contains(there, 120) {
+		t.Errorf("the inn of the new town says %v, of town 3 %v", here, there)
+	}
+	for id, want := range map[int]int{2: 2, 3: 3, 4: 1} {
+		if c.current = secondTown(id); c.shopRecord() != want {
+			t.Errorf("the shop of town %d draws by record %d, want %d", id, c.shopRecord(), want)
+		}
+	}
+	c.current = lantern
+	if !c.leaveTown() || c.current != (partyPlace{}) || !c.returnFrom(30, false) || c.current != lantern || c.has(lantern) {
+		t.Errorf("a mission left puts the party at %v, the list is %v", c.current, c.available)
+	}
+	for n, open := range map[int]bool{20: false, 30: true} {
+		at := secondCampaignAt(n, n)
+		if at.openAdded(book, n, nil); slices.Contains(at.destinations(), lantern) != open {
+			t.Errorf("before the win of mission %d the town is open: %v, want %v", n, !open, open)
+		}
 	}
 }

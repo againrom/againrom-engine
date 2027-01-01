@@ -436,8 +436,9 @@ func (f *FrontEnd) crowdedRooms() (warnings mod.Warnings) {
 		if room == 0 {
 			continue
 		}
-		for _, stage := range p.visited(c) {
-			at := innState{town: e.ID, stage: stage, deferLive: true}
+		for _, stage := range p.visited(c, book, f.missionBefore) {
+			at := book.innAt(e.ID, stage)
+			at.deferLive = true
 			seated := map[int]bool{}
 			for _, o := range offers {
 				if o.Place == "" && o.NPC != 0 && at.standsHere(o) {

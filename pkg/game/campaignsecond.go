@@ -253,7 +253,7 @@ func (t *Town) SecondState() (SecondCampaignState, bool) {
 	}
 	c := t.second
 	out := SecondCampaignState{Kind: c.current.kind, ID: c.current.id, Room: int(c.room)}
-	for _, l := range c.available {
+	for _, l := range c.destinations() {
 		out.Available = append(out.Available, [2]int{l.kind, l.id})
 	}
 	if len(c.party) != 0 {

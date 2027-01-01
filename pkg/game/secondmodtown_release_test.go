@@ -58,7 +58,7 @@ func TestReleaseSecondTownTailHoldsThePlacesOfTheGame(t *testing.T) {
 		t.Fatal("LOAD without the mod", err)
 	}
 	name, _ := g.worldMapAssets().worldMapRecordText(&g.InstallResources, "2", 3)
-	want := ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: "lantern", Current: strings.TrimSpace(asciiLabel([]byte(name), g.textSelector()))}
+	want := ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: "lantern", Current: strings.TrimRight(strings.TrimSpace(asciiLabel([]byte(name), g.textSelector())), ".")}
 	if rows := movedTowns(t, err); want.Current == "" || !slices.Equal(rows, []ui.ModMismatchRow{want}) || g.Town.second.current != secondTown(3) {
 		t.Errorf("without the mod the party stands at %v and the window says %+v, want %+v", g.Town.second.current, rows, want)
 	}

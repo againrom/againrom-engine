@@ -1174,6 +1174,7 @@ pkg/game.TestReleaseSecondKaargTalkJoinsIglez
 pkg/game.TestReleaseSecondKaargIglezKeepsThroughTownSave touched
 pkg/game.TestReleaseSecondKaargMod
 pkg/game.TestReleaseSecondKaargPlace
+pkg/game.TestReleaseSecondLanternTown
 pkg/game.TestReleaseSecondInnTalkPlaysOnceAndGivesAMissionByKey
 pkg/game.TestReleaseSecondInnJobsTakeTurnsAndTheFirstLeavesTheMap
 pkg/game.TestReleaseSecondIglezJoinsOnlyWhenAsked

@@ -170,7 +170,7 @@ func addHire(at *pageAt) error {
 		if err != nil {
 			return err
 		}
-		stages := flow.campaign.Towns.hireProfile().visited(flow.campaign)
+		stages := flow.campaign.Towns.hireProfile().visited(flow.campaign, flow.campaign.Towns, nil)
 		i := slices.IndexFunc(stages, func(stage int) bool { return stage > held[len(held)-1].Row.From })
 		if i < 0 {
 			return wordErr("editor.towns.hire.err.last")

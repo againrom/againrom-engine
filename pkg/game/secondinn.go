@@ -22,8 +22,9 @@ func (c *secondCampaign) innOptions() []innOffer {
 
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	at := innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
-		globals: &c.globals, bank: &c.bank, home: c.home(), audience: &offerAudience{hero: hero, campaign: c.campaign}}
+	at := c.towns.innAt(c.current.id, int(c.bank[768]))
+	at.won = func(n int) bool { return secondMissionWon(&c.bank, n) }
+	at.globals, at.bank, at.home, at.audience = &c.globals, &c.bank, c.home(), &offerAudience{hero: hero, campaign: c.campaign}
 	at.handed = func(n int) bool { return c.handedOut(n) && !slices.Contains(c.innTaken, n) }
 	if home := c.home(); home != nil {
 		at.heard = home.heardIn(town.InnTable)

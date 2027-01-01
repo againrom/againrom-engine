@@ -243,13 +243,13 @@ func (w *missionWalk) bank(c Campaign, k herokind.Kind, named map[int]bool) {
 			continue
 		}
 		b := secondCampaignAt(n, c.missionBefore(n, w.rows))
-		b.bindRows(c.Towns)
+		b.openAdded(c.Towns, n, func(n int) int { return c.missionBefore(n, w.rows) })
 		link, exits := c.modExits(n, w.rows, k)
 		b.depart(b.bank, exits, nil)
 		r := missionResult{number: n, next: b.destination(link), ending: b.ended()}
 		if !r.ending {
 			var places []string
-			for _, p := range b.available {
+			for _, p := range b.destinations() {
 				id := "editor.mod.chain.mission"
 				if p.kind == placeTown {
 					id = "editor.mod.chain.home"

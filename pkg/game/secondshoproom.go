@@ -47,7 +47,7 @@ func secondShopOpen(t *townScreen, _ string) {
 			c.shop.goods[i] = shelf
 		}
 	}
-	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag(), c.heroMember().PackAt())
+	c.shop.enter(tables, c.shopRecord(), stream.Raw, c.heroBag(), c.heroMember().PackAt())
 	c.shop.shelveGoods()
 	t.shopChosen, t.shopShelf = c.shop.category, ShopShelf(c.shop.category)
 	t.shelfBase, t.tableBase, t.shopMember = 0, 0, 0
