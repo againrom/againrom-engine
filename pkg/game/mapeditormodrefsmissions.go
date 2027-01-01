@@ -91,6 +91,9 @@ func (refs *modRefs) moveMission(old, number int) error {
 		if err := change(mod.TownsFile+" / opens-after", &e.OpensAfter); err != nil {
 			return err
 		}
+		if err := change(mod.TownsFile+" / closes-after", &e.ClosesAfter); err != nil {
+			return err
+		}
 		if err := list(mod.TownsFile+" / missions", e.Missions); err != nil {
 			return err
 		}

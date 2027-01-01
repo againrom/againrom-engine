@@ -32,19 +32,21 @@ func offCatalogTown(l currentSecondLocation) bool {
 	return l.Kind == placeTown && secondCatalogAt(l) < 0
 }
 
-// openAdded binds c, which stands on mission n, to book b and marks as won the
-// missions that open the towns b adds and that the campaign has passed by then:
-// those before where n plays, and that place itself. before is where the
+// passTowns binds c, which stands on mission n, to book b and marks as won the
+// missions that open and close towns in b and that the campaign has passed by
+// then: those before where n plays, and that place itself. before is where the
 // campaign stands when a mission plays, nil each at its own number.
-func (c *secondCampaign) openAdded(b *townBook, n int, before func(n int) int) {
+func (c *secondCampaign) passTowns(b *townBook, n int, before func(n int) int) {
 	c.bindRows(b)
 	if before == nil {
 		before = func(n int) int { return n }
 	}
 	at := before(n)
-	for _, e := range b.addedTowns() {
-		if opens := e.OpensAfter; opens != n && (opens == at || before(opens) < at) {
-			sim.SetScenario(&c.bank, int64(896+opens), 1)
+	for _, e := range c.towns.entries().All() {
+		for _, won := range []int{e.OpensAfter, e.ClosesAfter} {
+			if won != 0 && won != n && (won == at || before(won) < at) {
+				sim.SetScenario(&c.bank, int64(896+won), 1)
+			}
 		}
 	}
 }
@@ -55,6 +57,9 @@ func (c *secondCampaign) openAdded(b *townBook, n int, before func(n int) int) {
 func (f *FrontEnd) addedTownWarnings(d mod.TownData, views []modui.Entry) (warnings mod.Warnings) {
 	book := f.Campaign.Value().Towns
 	for _, e := range book.addedTowns() {
+		if e.Closed {
+			continue
+		}
 		src := d.First()
 		for _, r := range d.Records {
 			if r.Entry.ID == e.ID && r.Mod == book.added[e.ID] {
@@ -104,8 +109,11 @@ func (f *FrontEnd) placesAt(e town.Entry) (out []partyPlace) {
 			add(secondMission(m.Number))
 		}
 	}
-	from := b.placePoint(own).Anchor
+	from, books := b.placePoint(own).Anchor, f.Campaign.Value().Towns.entries()
 	for _, p := range places {
+		if other, ok := books.Town(p.id); ok && p.kind == placeTown && neverTogether(e, other) {
+			continue
+		}
 		at := b.placePoint(p)
 		if p.kind == placeMission {
 			at = b.record(worldMapEntry{place: p, point: "catalog"})
@@ -115,6 +123,13 @@ func (f *FrontEnd) placesAt(e town.Entry) (out []partyPlace) {
 		}
 	}
 	return out
+}
+
+// neverTogether reports two towns the map never shows at once: one is closed
+// from the start, or closes with the win that opens the other.
+func neverTogether(a, b town.Entry) bool {
+	follows := func(a, b town.Entry) bool { return a.ClosesAfter != 0 && a.ClosesAfter == townOpener(b) }
+	return a.Closed || b.Closed || follows(a, b) || follows(b, a)
 }
 
 // standIn is the town of the game that stands for m: Near, and Kaarg where
@@ -258,22 +273,40 @@ func (c *secondCampaign) settlePlaces(b *townBook, missions mod.MissionData, cha
 	return dropped, moved, settled
 }
 
-// nameStandIn gives the rows of a mod's town that is gone the world map's name
-// of the town the party stands in now, in place of its number and without the
-// full stop the map's text ends with. A town whose name the install does not
-// hold keeps the number.
+// nameStandIn gives the rows of a town that is gone the name of the town the
+// party stands in now, in place of its number and without the full stop a name
+// may end with: the world map's name in the second game, the catalogue's in the
+// first, both in the install's alphabet. A town without a name keeps the number.
 func (src *originalSource) nameStandIn(in originalInstall) {
-	if src.campaign.town.bankCampaign() == nil || in.archives == nil {
+	t := src.campaign.town
+	if t == nil {
 		return
 	}
-	install := &InstallResources{Archives: in.archives, Campaign: resolved(src.campaign.town.camp, nil)}
+	nameOf := func(id int) string {
+		for _, e := range t.camp.Towns.chapterTowns() {
+			if e.ID == id {
+				return e.Name
+			}
+		}
+		return ""
+	}
+	if t.bankCampaign() != nil {
+		if in.archives == nil {
+			return
+		}
+		install := &InstallResources{Archives: in.archives, Campaign: resolved(t.camp, nil)}
+		nameOf = func(id int) string {
+			a := &worldMapAssets{desc: WorldMapDescriptionFor(install.profile()), reads: map[string]int{}}
+			name, _ := a.worldMapRecordText(install, strconv.Itoa(placeTown), id)
+			return name
+		}
+	}
 	for i, row := range src.mods.dropped {
 		id, err := strconv.Atoi(row.Current)
 		if row.Kind != ui.ModMismatchTownMoved || err != nil {
 			continue
 		}
-		a := &worldMapAssets{desc: WorldMapDescriptionFor(install.profile()), reads: map[string]int{}}
-		name, _ := a.worldMapRecordText(install, strconv.Itoa(placeTown), id)
-		src.mods.dropped[i].Current = cmp.Or(strings.TrimRight(strings.TrimSpace(asciiLabel([]byte(name), in.selector)), "."), row.Current)
+		name := strings.TrimSpace(asciiLabel([]byte(nameOf(id)), in.selector))
+		src.mods.dropped[i].Current = cmp.Or(strings.TrimRight(name, "."), row.Current)
 	}
 }

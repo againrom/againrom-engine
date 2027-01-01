@@ -296,7 +296,7 @@ func TestSecondEngineReachTakesEachCharacterChoice(t *testing.T) {
 	walk := func(mage, female int32) map[int]bool {
 		c := newSecondCampaign()
 		c.bank[g.MageSlot], c.bank[g.FemaleSlot] = mage, female
-		return secondEngineReachFrom(c)
+		return secondEngineReachFrom(c, nil, false)
 	}
 	plain := walk(0, 0)
 	for _, n := range []int{74, 84, 93} {

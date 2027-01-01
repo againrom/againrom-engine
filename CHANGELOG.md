@@ -29,6 +29,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Mods can now bring new towns to the second game. A save made in such a town does not open in an older 1.x build. Without the mod it opens in the nearest town of the game.
 - [BASE] If your game files differ, the connection window now lists the files to check before you play. Previously the game could break off during a mission.
 - [ROM1] A thing of a mod stays one thing when the mod goes off and on during missions that guests play, and it follows the one who had it, whether he waits or plays. A hero could come home with two of it, lose it for good, or see it go to another.
+- [ROM2] A mod can now close a town of the second game. The party can always leave such a town, but cannot come back to it.
+- [ROM1] The LOAD window now names the town your party stands in after the mod of its own town is off with readable letters and one full stop. A Russian name came out unreadable.
 
 ### For map makers and modders
 
@@ -39,7 +41,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] A double click on the map editor button now opens one editor. It used to open two.
 - [BASE] The check of a mod no longer calls a right script broken over a count, a reach or a hire level held in a name, such as a count of 0 behind an `if` or one that grows in a loop. A wrong number written in the call itself is still named.
 - [BASE] A mod script can take a unit off the map with `remove_unit`: no body, no loot, no experience. Heroes and the people a mission needs stay. In the example `familiar` a squirrel keeps the hero company for thirty seconds.
-- [ROM2] A mod can now add a town to the second game: a `[[town]]` with a new `id` and `key` in `data/towns.toml`. After the win of the mission in `opens-after` it stands on the world map. It has a square, music, an inn for the rows of mods and a shop, and `stock` says which town of the game the goods follow. The example `lantern` is such a town. No mod can close a town yet.
+- [ROM2] A mod can now add a town to the second game: a `[[town]]` with a new `id` and `key` in `data/towns.toml`. After the win of the mission in `opens-after` it stands on the world map. It has a square, music, an inn for the rows of mods and a shop, and `stock` says which town of the game the goods follow. The example `lantern` is such a town.
+- [ROM2] `closes-after` in a `[[town]]` row takes a town of the second game off the world map after the win of a mission, and `off = true` takes it off from the start. It works on Kaarg, the town of the druids and a town of a mod. If a main mission is given only in the closed town, the check refuses the mod and says which row to write. The example `kaarg-burnt` shows it.
 
 ## 0.184.0
 

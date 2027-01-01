@@ -487,7 +487,7 @@ func innVisits(b *townBook, before func(n int) int) []innState {
 		}
 		next := stage + mainMissionStride
 		c = secondCampaignAt(next, next)
-		c.openAdded(b, next, before)
+		c.passTowns(b, next, before)
 	}
 	return visits
 }
@@ -596,23 +596,26 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		} else if prior.Equal(r) {
 			continue
 		}
-		if r.Kind != town.OfferMission && !book.addsTown(r.Town) || in.Warn == nil {
+		shuts := book.closes(r.Town)
+		if r.Kind != town.OfferMission && !book.addsTown(r.Town) && !shuts || in.Warn == nil {
 			continue
 		}
-		if table == town.InnTable && len(r.Stages) != 0 {
+		if table == town.InnTable && (len(r.Stages) != 0 || shuts) {
 			if visits == nil {
 				visits = innVisits(book, in.Before)
 			}
-			_, known := book.catalog.Town(r.Town)
+			at, known := book.catalog.Town(r.Town)
 			possible := slices.ContainsFunc(visits, func(v innState) bool {
 				return (r.Town == 0 || v.town == r.Town) && r.StandsAt(v.stage, mainMissionStride)
 			})
 			switch {
 			case possible || !known && r.Town != 0 || in.customStages():
+			case shuts && !slices.ContainsFunc(r.Stages, func(s int) bool { return !at.Closed && s <= at.ClosesAfter }):
+				err := l.Named[k].Errorf("inn row, NPC %d, topic %d: nobody sees it, town %d is closed by then", r.NPC, r.Topic, r.Town)
+				in.Warn(mod.Refuse("editor.mod.warn.townclosed", err, r.NPC, r.Topic, r.Town))
 			case r.Kind != town.OfferMission:
-				after, _ := book.catalog.Town(r.Town)
-				err := l.Named[k].Errorf("inn talk, NPC %d: the party is never in town %d at stages %v; the town opens after mission %d", r.NPC, r.Town, r.Stages, after.OpensAfter)
-				in.Warn(mod.Refuse("editor.mod.warn.townstages", err, r.NPC, r.Town, r.Stages, after.OpensAfter))
+				err := l.Named[k].Errorf("inn talk, NPC %d: the party is never in town %d at stages %v; the town opens after mission %d", r.NPC, r.Town, r.Stages, townOpener(at))
+				in.Warn(mod.Refuse("editor.mod.warn.townstages", err, r.NPC, r.Town, r.Stages, townOpener(at)))
 			default:
 				err := l.Named[k].Errorf("inn mission %d, NPC %d: no visit to the inn at stages %v", r.Topic, r.NPC, r.Stages)
 				in.Warn(mod.Refuse("editor.mod.warn.innstages", err, r.Topic, r.NPC, r.Stages))

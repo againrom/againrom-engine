@@ -30,7 +30,7 @@ func TestAModsOwnHireLivesInHisEntry(t *testing.T) {
 	is := func(n int) town.HireValue { return town.HireValue{Form: town.HireIs, N: n} }
 	rows := []town.OfferRow{{Hire: 101, Talk: town.TalkDialogue{Name: "life"}, Who: town.HireWho{Character: "archer", Figure: "HeroFighter"}, Terms: town.HireTerms{Full: is(3), Price: is(100)}}}
 	book.hires = tavernHires.over(rows)
-	book.ownHires = &ownHireLines{from: map[town.OfferKey]mod.Source{}, campaign: c, stages: []int{30}}
+	book.ownHires = &ownHireLines{from: map[town.OfferKey]mod.Source{}, campaign: c, stages: []int{30}, shut: func(int, int) bool { return false }}
 	if err := f.bindOwnHires(); err != nil {
 		t.Fatal(err)
 	}

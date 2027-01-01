@@ -1793,7 +1793,7 @@ func (f *FrontEnd) AdvanceLine(n int) (string, error) {
 	banked := bankMissions(f.campaign()) > 0 && f.Town != nil
 	if banked {
 		f.Town.second = secondCampaignAt(n, f.missionBefore(n))
-		f.Town.second.openAdded(f.Campaign.Value().Towns, n, f.missionBefore)
+		f.Town.second.passTowns(f.Campaign.Value().Towns, n, f.missionBefore)
 		f.bindAudience()
 	}
 	ms, err := f.startLineMission(n, diff)

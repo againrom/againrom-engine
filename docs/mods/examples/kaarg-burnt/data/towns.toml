@@ -1,0 +1,14 @@
+[[town]]
+id = 2
+closes-after = 90
+
+[[inn]]
+topic = 100
+npc = 2006
+town = 3
+
+[[inn]]
+topic = 110
+npc = 2006
+town = 3
+talk = "last"

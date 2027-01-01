@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 
 	"againrom/pkg/base"
 	"againrom/pkg/mod"
@@ -101,6 +102,41 @@ func (b *townBook) addedTowns() []town.Entry {
 		return nil
 	}
 	return slices.DeleteFunc(slices.Clone(b.catalog.Towns), func(e town.Entry) bool { return b.added[e.ID] == "" })
+}
+
+// closes reports that a mod closes town id, from the start or after a win.
+func (b *townBook) closes(id int) bool {
+	e, ok := b.entries().Town(id)
+	return ok && e.Closes()
+}
+
+// closesTowns reports that a mod closes a town.
+func (b *townBook) closesTowns() bool {
+	return slices.ContainsFunc(b.entries().All(), town.Entry.Closes)
+}
+
+// townLines are the lines of the check, one for each town the mods add to the
+// second game or close.
+func (b *townBook) townLines() (lines []string) {
+	for _, e := range b.entries().All() {
+		if !b.addsTown(e.ID) && !e.Closes() {
+			continue
+		}
+		var says []string
+		if b.addsTown(e.ID) {
+			says = append(says, fmt.Sprintf("opens after %d", e.OpensAfter))
+		}
+		switch {
+		case e.Closed:
+			says = append(says, "closed")
+		case e.ClosesAfter != 0:
+			says = append(says, fmt.Sprintf("closes after %d", e.ClosesAfter))
+		default:
+			says = append(says, "closes never")
+		}
+		lines = append(lines, fmt.Sprintf("town %d %s: %s", e.ID, e.Key, strings.Join(says, ", ")))
+	}
+	return lines
 }
 
 // addsTown reports a town of added.

@@ -65,8 +65,8 @@ type secondCampaign struct {
 	// hire is the game's hires as the mods' layered book states them, bound
 	// with offers and at a LOAD; nil before.
 	hire *hireProfile
-	// towns is the mods' layered book where it adds a town (bindRows), nil
-	// otherwise; it is not saved.
+	// towns is the mods' layered book where it adds or closes a town
+	// (bindRows), nil otherwise; it is not saved.
 	towns *townBook
 	// savedTown is the mod's town a loaded file names, until settlePlaces.
 	savedTown *currentModTown
@@ -90,16 +90,31 @@ func (c *secondCampaign) has(location partyPlace) bool {
 }
 
 // destinations are the places the party can travel to: the campaign's own list,
-// then each town a mod adds that is open, in the catalogue's order. Whether one
-// is open is worked out from the wins, so the list and the save never hold it.
+// then each town a mod adds that has opened, in the catalogue's order, without
+// the towns a mod has closed. With no other place left the closed towns stay,
+// so the map is never empty and the party can always go on. Whether a town is
+// open is worked out from the wins, so the list and the save never hold it.
 func (c *secondCampaign) destinations() []partyPlace {
-	out := c.available
+	all := c.available
 	for _, e := range c.towns.addedTowns() {
 		if secondMissionWon(&c.bank, e.OpensAfter) {
-			out = append(slices.Clip(out), secondTown(e.ID))
+			all = append(slices.Clip(all), secondTown(e.ID))
 		}
 	}
-	return out
+	if !slices.ContainsFunc(all, c.closed) {
+		return all
+	}
+	if open := slices.DeleteFunc(slices.Clone(all), c.closed); len(open) != 0 {
+		return open
+	}
+	return all
+}
+
+// closed reports that l is a town a mod closes from the start or has closed by
+// a win. A party inside keeps the town and its gates until it leaves.
+func (c *secondCampaign) closed(l partyPlace) bool {
+	e, ok := c.towns.entries().Town(l.id)
+	return ok && l.kind == placeTown && (e.Closed || secondMissionWon(&c.bank, e.ClosesAfter))
 }
 
 // mayLeaveTown is the town's leave test.

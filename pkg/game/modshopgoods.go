@@ -43,6 +43,10 @@ func layerGoods(book *townBook, records []mod.OfferRecord, rules offerRules, in 
 			row.When[i].Member, _ = conditionMember(row.When[i].Companion, rules.member)
 		}
 		book.goods = append(book.goods, row)
+		if book.closes(row.Town) && in.Warn != nil && !in.customStages() &&
+			!slices.ContainsFunc(innVisits(book, in.Before), func(v innState) bool { return v.town == row.Town && v.standsHere(row) }) {
+			in.Warn(mod.Refuse("editor.mod.warn.goodsclosed", r.Errorf("a [[shop]] row: its goods are never on sale, town %d is closed by then", row.Town), row.Town))
+		}
 	}
 	return offers, nil
 }

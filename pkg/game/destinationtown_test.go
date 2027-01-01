@@ -216,7 +216,7 @@ brief-key = "port.story"`)
 		t.Fatalf("unordered names: %v", err)
 	}
 	for _, field := range []string{`key = "new"`, `hooks = "chapters"`, `offers = "chapter-keys"`,
-		"off = true", "opens-after = 20", "missions = [31]", `cite = ["source"]`} {
+		"opens-after = 20", "missions = [31]", `cite = ["source"]`} {
 		key, _, _ := strings.Cut(field, " ")
 		_, err := f.SetModTowns(parse("bad", "id = 3\n"+field))
 		if err == nil || !strings.Contains(err.Error(), "data/towns.toml:3: town 3: "+key+" ") {
@@ -229,6 +229,23 @@ brief-key = "port.story"`)
 	if _, err := f.SetModTowns(parse("bad", "id = 2\nname = \"Port Ω\"")); err == nil || !strings.Contains(err.Error(), "cannot be drawn") {
 		t.Errorf("unrepresentable name: %v", err)
 	}
+}
+
+// layerSecondTowns is the second game's book under the town rows of text, in
+// which a line of three dashes begins the rows of a later mod.
+func layerSecondTowns(text string, warn func(error)) (*townBook, mod.TownData, error) {
+	d := mod.TownData{Order: mod.Precedence{"later": {"isles"}}}
+	for i, part := range strings.Split(text, "---\n") {
+		rows, offers, err := mod.ParseTowns([]string{"isles", "later"}[i], mod.TownsFile, []byte(part))
+		if err != nil {
+			return nil, d, err
+		}
+		d.Records, d.Offers = append(d.Records, rows...), append(d.Offers, offers...)
+	}
+	book, _, err := layerTownBook(secondBook(), d, Campaign{},
+		func() (image.Rectangle, bool) { return image.Rect(0, 0, 320, 240), true }, func(s string) (string, error) { return s, nil },
+		modTownInstall{Mission: func(n int) bool { return n <= 110 }, Warn: warn})
+	return book, d, err
 }
 
 // A mod adds a town to the second game whole or is refused at the line to mend.
@@ -245,19 +262,9 @@ description = "rom2-town2"
 opens-after = 20
 `
 	var warned []string
-	in := modTownInstall{Mission: func(n int) bool { return n <= 110 }, Warn: func(err error) { warned = append(warned, err.Error()) }}
 	apply := func(text string) (*townBook, error) {
 		t.Helper()
-		var d mod.TownData
-		for i, part := range strings.Split(text, "---\n") {
-			rows, offers, err := mod.ParseTowns([]string{"isles", "later"}[i], mod.TownsFile, []byte(part))
-			if err != nil {
-				return nil, err
-			}
-			d.Records, d.Offers = append(d.Records, rows...), append(d.Offers, offers...)
-		}
-		book, _, err := layerTownBook(secondBook(), d, Campaign{},
-			func() (image.Rectangle, bool) { return image.Rect(0, 0, 320, 240), true }, func(s string) (string, error) { return s, nil }, in)
+		book, _, err := layerSecondTowns(text, func(err error) { warned = append(warned, err.Error()) })
 		return book, err
 	}
 	for _, c := range []struct{ old, new, want string }{
@@ -273,11 +280,11 @@ opens-after = 20
 		{"opens-after = 20", "opens-after = 0", "7: town 4: opens-after names no mission 0"},
 		{"opens-after = 20", "opens-after = 120", "7: town 4: opens-after names no mission 120"},
 		{"opens-after = 20", "stock = 4", "7: town 4: stock must be 0 to 3"},
-		{"opens-after = 20", "closes-after = 30", "7: closes-after does not work yet"},
+		{"opens-after = 20", "opens-after = 20\ncloses-after = 20", "8: town 4: closes-after = 20 must name a mission won after mission 20"},
 		{"opens-after = 20", "missions = [31]", "7: town 4: missions cannot assign jobs"},
 		{"opens-after = 20", `hooks = "chapters"`, "7: town 4: hooks cannot change"},
 		{"id = 4", "id = 65536", "1: town 65536: id must be at most 65535"},
-		{whole, "[[town]]\nid = 4\noff = true\n", "3: town 4: off does not work yet"},
+		{whole, "[[town]]\nid = 4\noff = true\n", "1: town 4 is switched off, but no layer holds it"},
 		{whole, "[[town]]\nid = 3\nstock = 1\n", "3: town 3: stock cannot change"},
 		{whole, whole + "---\n[[town]]\nid = 4\nkey = \"other\"\n", `3: town 4: key cannot change. Omit it or use "lantern"`},
 	} {
@@ -344,7 +351,7 @@ stages = [20]
 	}
 	for n, open := range map[int]bool{20: false, 30: true} {
 		at := secondCampaignAt(n, n)
-		if at.openAdded(book, n, nil); slices.Contains(at.destinations(), lantern) != open {
+		if at.passTowns(book, n, nil); slices.Contains(at.destinations(), lantern) != open {
 			t.Errorf("before the win of mission %d the town is open: %v, want %v", n, !open, open)
 		}
 	}

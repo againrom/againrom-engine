@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -347,7 +346,7 @@ func (t *Town) heldTowns(r *currentTowns, won []int) (*currentTowns, []ui.ModMis
 		return out, rows
 	}
 	out.Town, out.moved = entries[i].ID, true
-	return out, append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: strconv.Itoa(r.Town), Current: cmp.Or(entries[i].Name, strconv.Itoa(out.Town))})
+	return out, append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchTownMoved, What: strconv.Itoa(r.Town), Current: strconv.Itoa(out.Town)})
 }
 
 func sameTownState(a, b townState) bool {

@@ -612,3 +612,57 @@ func TestReleaseSecondLanternTown(t *testing.T) {
 		t.Fatalf("without the mod the party is at %v, the window says %+v, want %+v", bare.Town.second.current, rows, want)
 	}
 }
+
+// The example kaarg-burnt closes Kaarg on the installed second game: a save
+// made there after mission 90 opens there, its inn works, the gates lead to a
+// map without the town, and the druids give missions 100 and 110. Without the
+// mod Kaarg is on the map again.
+func TestReleaseSecondBurntKaarg(t *testing.T) {
+	prepare := func(f *FrontEnd) {
+		t.Helper()
+		if _, err := launchModsOn(t, f, filepath.Join("..", "..", "docs", "mods", "examples", "kaarg-burnt"), f.Archives.BaseID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := secondGameFront(t)
+	prepare(f)
+	_, app, _, _ := secondTownTwoOf(t, f)
+	c, kaarg, druids := f.Town.second, secondTown(2), secondTown(3)
+	c.available, c.bank[768], c.bank[896+90] = []partyPlace{kaarg, druids}, 100, 1
+	out := t.TempDir()
+	raw := secondTownNamedSave(t, f, app, out, "Burnt")
+
+	cold, loaded := secondTownCold(t, out, secondSaveFile(t, out, "Burnt"), prepare)
+	s := cold.TownScreen().(*townScreen)
+	loaded.SetTown(s)
+	if c = cold.Town.second; c.current != kaarg {
+		t.Fatalf("the save opens at %v", c.current)
+	}
+	secondLaterChoose(t, loaded, "TAVERN", "EXIT", "GATES")
+	onMap := func(id int) bool {
+		return slices.ContainsFunc(s.WorldMapView().Missions, func(m ui.WorldMapMission) bool { return m.Kind == placeTown && m.Number == id })
+	}
+	if !s.AtWorldMap() || onMap(2) || !onMap(3) {
+		t.Fatalf("the map out of the closed town shows %+v", s.WorldMapView().Missions)
+	}
+	secondLaterChoose(t, loaded, "town 3", "TAVERN")
+	for _, n := range []int{100, 110} {
+		c.bank[768] = int32(n)
+		secondLaterChoose(t, loaded, "EXIT", "TAVERN")
+		s.TownSquareActive(true)
+		if rows := secondTopics(s, 2006); !slices.Equal(rows, []int{n}) {
+			t.Fatalf("at stage %d npc 2006 speaks of %v", n, rows)
+		}
+		if secondTopicTalk(t, loaded, s, 2006, n); !c.has(secondMission(n)) {
+			t.Fatalf("the talk about mission %d puts nothing on the map: %v", n, c.available)
+		}
+	}
+
+	bare := secondGameFront(t)
+	if _, town, _ := bare.RestoreOriginal(raw); !town {
+		t.Fatal("LOAD without the mod opens no town")
+	}
+	if at := bare.Town.second; at.current != kaarg || !slices.Contains(at.destinations(), kaarg) {
+		t.Fatalf("without the mod the party is at %v of %v", at.current, at.destinations())
+	}
+}

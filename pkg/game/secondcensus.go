@@ -718,60 +718,102 @@ func secondLocationName(l partyPlace) string {
 // generator commit can write (R2-ENGINE-283).
 func secondEngineReach() map[int]bool {
 	reach := map[int]bool{}
+	for _, c := range secondNewGames() {
+		maps.Copy(reach, secondEngineReachFrom(c, nil, false))
+	}
+	return reach
+}
+
+// secondNewGames are the new campaigns of the character choices the generator
+// commit can write.
+func secondNewGames() (out []*secondCampaign) {
 	for _, name := range slices.Sorted(maps.Keys(secondGeneratorCampaigns)) {
 		g := secondGeneratorCampaigns[name]
 		for _, choice := range [][2]int32{{0, 0}, {0, 1}, {1, 0}, {1, 1}} {
 			c := newSecondCampaign()
 			sim.SetScenario(&c.bank, int64(g.MageSlot), choice[0])
 			sim.SetScenario(&c.bank, int64(g.FemaleSlot), choice[1])
-			maps.Copy(reach, secondEngineReachFrom(c))
+			out = append(out, c)
 		}
 	}
-	return reach
+	return out
 }
 
-// secondEngineReachFrom walks the engine's own controller from new game c.
-// Each round visits every available town first, talks to each of its
-// speakers and leaves, then wins the first available mission not yet
+// secondEngineReachFrom plays the engine's own controller from new game c and answers the
+// missions it reached. Each round visits every open town first, talks to each
+// of its speakers and leaves, then wins the first available mission not yet
 // reached, with every departure gate satisfied, so every stage a departure
 // reaches gets its own town visits. The speakers are the talk seats of the
-// inn profile the second game's town host names.
-func secondEngineReachFrom(c *secondCampaign) map[int]bool {
+// inn profile the second game's town host names. exits are the missions the
+// mods open after a win, nil for none. worst is the order a player can lose a
+// job in: what closes a town is won first, and a main mission is asked for and
+// won only when nothing else is left.
+func secondEngineReachFrom(c *secondCampaign, exits func(n int) []partyPlace, worst bool) map[int]bool {
 	p := hostInnProfile(secondDefaultTownDescription().Host.Inn)
-	visit := func() {
+	visit := func(mains bool) {
 		for _, s := range innRoster(p, nil, c.innOptions()) {
-			c.talkTo(s.word)
+			if mains || s.word.kind != town.OfferMission || !mainMission(s.word.topic) {
+				c.talkTo(s.word)
+			}
 		}
 		c.leaveTown()
 	}
-	visit()
+	visit(true)
 	reach := map[int]bool{}
-	for progressed := true; progressed; {
-		progressed = false
+	round := func(mains bool) (grown bool) {
 		for _, l := range slices.Clone(c.destinations()) {
-			if l.kind != placeTown {
+			if l.kind != placeTown || worst && c.closed(l) {
 				continue
 			}
 			before := len(c.available)
 			c.current = l
-			visit()
-			progressed = progressed || len(c.available) != before
+			visit(mains)
+			grown = grown || len(c.available) != before
 		}
-		for _, l := range slices.Clone(c.available) {
-			if l.kind != placeMission || reach[l.id] || !c.canEnter(l.id) {
-				continue
-			}
-			reach[l.id], progressed = true, true
-			if !secondContinues(l.id) {
-				continue
-			}
-			c.current = l
-			bank := c.bank
-			sim.SetScenario(&bank, 772, 1)
-			sim.SetScenario(&bank, 780, 1)
-			c.completeBank(bank)
-			break
+		return grown
+	}
+	const last = 2
+	rank := func(n int) int {
+		switch {
+		case !worst || slices.ContainsFunc(c.towns.entries().All(), func(e town.Entry) bool { return e.ClosesAfter == n }):
+			return 0
+		case mainMission(n):
+			return last
 		}
+		return 1
+	}
+	next := func() int {
+		n, least := 0, last+1
+		for _, l := range c.available {
+			if l.kind == placeMission && !reach[l.id] && c.canEnter(l.id) && rank(l.id) < least {
+				n, least = l.id, rank(l.id)
+			}
+		}
+		return n
+	}
+	for progressed := true; progressed && !(worst && c.ended()); {
+		progressed = round(!worst)
+		n := next()
+		if worst && (n == 0 || rank(n) == last) {
+			progressed = round(true) || progressed
+			n = next()
+		}
+		for ; n != 0 && !secondContinues(n); n = next() {
+			reach[n], progressed = true, true
+		}
+		if n == 0 {
+			continue
+		}
+		reach[n], progressed = true, true
+		c.current = secondMission(n)
+		bank := c.bank
+		sim.SetScenario(&bank, 772, 1)
+		sim.SetScenario(&bank, 780, 1)
+		var opened []partyPlace
+		if exits != nil {
+			opened = exits(n)
+		}
+		c.depart(bank, opened, nil)
 	}
 	return reach
 }

@@ -437,6 +437,7 @@ func TestTownLayerRefusals(t *testing.T) {
 		{"[[town]]\nid = 2\nkey = \"harbor\"\n[[town]]\nid = 3\nkey = \"harbor\"\n", "already belongs to town 2"},
 		{"[[town]]\nid = 3\ndescription = \"rom1\"\nhooks = \"chapters\"\noffers = \"chapter-keys\"\nmap-point = { object = 3 }\nmissions = [31]\n",
 			`mod "bad": data/towns.toml:1: town catalog rom1: mission 31 is listed by towns 2 and 3`},
+		{"[[town]]\nid = 2\ncloses-after = 31\n", `mod "bad": data/towns.toml:3: town 2: closes-after is of the second game`},
 		{"[[town]]\nid = 2\nopens-after = 25\n", `mod "bad": data/towns.toml:1: town catalog: town 2 opens after mission 25`},
 		{"[[town]]\nid = 2\nmap-point = { point = [700, 20], rect = [690, 10, 20, 20] }\n", `mod "bad": data/towns.toml:1: town 2's map point (700,20)`},
 		{"[[town]]\nid = 2\nmap-point = { point = [7, 20] }\n", `mod "bad": data/towns.toml:1: town catalog rom1: town 2 map rect [] is not`},

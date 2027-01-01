@@ -287,6 +287,7 @@ type ownHireLines struct {
 	from     map[town.OfferKey]mod.Source
 	campaign Campaign
 	stages   []int
+	shut     func(id, stage int) bool
 	in       modTownInstall
 }
 
@@ -375,7 +376,7 @@ func (f *FrontEnd) bindOwnHires() error {
 			continue
 		}
 		for _, said := range slices.Backward(r.said) {
-			if err := p.seen(said, lines.campaign, lines.stages, lines.from[town.HireTable.Key(said)], lines.in); err != nil {
+			if err := p.seen(said, lines.campaign, lines.stages, lines.shut, lines.from[town.HireTable.Key(said)], lines.in); err != nil {
 				return err
 			}
 		}

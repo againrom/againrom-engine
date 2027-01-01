@@ -7285,8 +7285,9 @@ The Towns page also edits these fields for the three destinations.
   town the shop and inn pictures shown under the pointer.
 
 In these three towns keep the original `key`, `hooks = "destinations"`,
-`offers = "scenario-bank"` and `off = false` or leave them out. Other fields
-are refused. Remove the table to undo a change. Use `off = true` on an `[[inn]]` row to
+`offers = "scenario-bank"` or leave them out. `closes-after` and `off = true`
+close Kaarg or the druids' town (see [A closed town](#a-closed-town)). Other
+fields are refused. Remove the table to undo a change. Use `off = true` on an `[[inn]]` row to
 remove a talk. The save keeps the mod mark and the original location record.
 The map reads the point and text from the active catalog on load.
 
@@ -7319,6 +7320,7 @@ stock = 1
 | `map-point` | required; `point` and `rect` inside the map. A new town has no record of the game to stand on |
 | `description` | required; `"rom2-town1"`, `"rom2-town2"`, `"rom2-town3"` for the square and rooms of that town, or a `.json` file of the mod |
 | `opens-after` | required; the mission whose win opens the town, 1 to 127: one of the game or a `[[mission]]` of a mod |
+| `closes-after` | optional; the mission whose win closes the town, 1 to 127 and won after `opens-after` (see [A closed town](#a-closed-town)) |
 | `stock` | 0 to 3, 2 when left out; the town of the game whose goods the shop draws by. With 0 it sells only your `[[shop]]` rows of `things`; they lie on its last shelf |
 
 After the win the town is on the world map beside the other places, and the
@@ -7334,8 +7336,7 @@ music of its `description`. A town where a mod puts nothing gives a warning in
 the check, and so does a town on the point of another place. The check
 prints one line for each town: `town 4 lantern: opens after 20, closes never`.
 
-`closes-after` and `off = true` do not work yet for a town of the second game
-and are refused. The editor does not show a new town of the second game on its Towns
+The editor does not show a new town of the second game on its Towns
 page; write it in `data/towns.toml`. The page shows the offers that name the
 town.
 
@@ -7344,10 +7345,61 @@ nearest open town of the game, and the LOAD window says so. With the mod on
 again, a save made in the town opens in the town. An older build of
 Againrom 1.x refuses a save made in such a town.
 
+#### A closed town
+
+In the second game `closes-after` takes a town off the world map with the win
+of a mission. It works on Kaarg (2), the town of the druids (3) and a town of
+a mod. `off = true` stands alone in its table and closes the town from the
+start; a later mod may close a town another mod adds in this way, and
+`off = false` opens it again. Town 1 is where the campaign starts and cannot
+be closed. The [example kaarg-burnt](examples/kaarg-burnt/) closes Kaarg after
+mission 90:
+
+```toml
+[[town]]
+id = 2
+closes-after = 90
+
+[[inn]]
+topic = 100
+npc = 2006
+town = 3
+
+[[inn]]
+topic = 110
+npc = 2006
+town = 3
+talk = "last"
+```
+
+The two `[[inn]]` rows move the main missions 100 and 110 to the druids,
+because the same man gives them in Kaarg. Move every main mission that is
+given in the closed town after its end. The jobs, talks, goods and hires that
+stay in the closed town are lost to the party; `[[hire]]` with `town = 3`
+moves a hire.
+
+A party can still stand in a closed town: its save was made there before, or
+it gave up a mission it had entered from the town. The shop, the inn and the
+talks work and the gates are open. Once the party has left, the town is not on
+the map. If no other place is left on the map, the closed towns stay there, so
+the party can always go on. Closing is worked out from the wins and is not in
+the save: with the mod off the town is on the map again.
+
+When a row closes a town or moves a main mission, the check plays the campaign
+through without the maps, for each starting hero. It takes the worst order:
+the mission that closes a town is won before a main mission is asked for. If a
+main mission cannot be had, the mod is refused and the message says the row to
+write. It takes a `when` on a global or a companion as met. With a mission of a
+mod that moves the stage of the campaign it only warns. The check also warns of
+an `[[inn]]`, `[[shop]]` or `[[hire]]` row nobody sees because its town is
+closed by then, and its line for the town says `town 2 kaarg: closes after 90`
+or `closed`.
+
 #### Fields of the first game
 
 The first game also takes new towns and can switch off a town other
-than the starting town. Its full field list follows. It has no `stock`.
+than the starting town. Its full field list follows. It has no `stock` and no
+`closes-after`.
 
 | key | value |
 |---|---|

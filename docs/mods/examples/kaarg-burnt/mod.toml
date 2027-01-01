@@ -1,0 +1,6 @@
+id = "kaarg-burnt"
+title = "Kaarg Burnt"
+version = "1.0"
+author = "Againrom"
+description = "Kaarg is gone from the map after mission 90, and the druids give its last two main missions."
+applies-to = ["rom2"]

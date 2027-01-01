@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/base"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -53,9 +54,11 @@ func ModCheckLines(res modrt.Result) []string {
 		lines = append(lines, "warning: "+w)
 	}
 	lines = append(lines, unpricedShelf(res.Data.Items)...)
+	profile, _ := base.Find(res.Set.Base)
+	bank := townBookOf(profile).hasBank()
 	words := map[int]string{}
 	for _, r := range res.Towns.Records {
-		if r.Off {
+		if r.Off && !bank {
 			delete(words, r.Entry.ID)
 		} else if r.Entry.Key != "" {
 			words[r.Entry.ID] = r.Entry.Key

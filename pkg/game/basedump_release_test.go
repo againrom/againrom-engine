@@ -56,8 +56,8 @@ func releaseBaseDump(t *testing.T, f *FrontEnd, mods string) []byte {
 
 // The base dump of the install lists its town with every key the towns
 // decoder reads that the install's town has a value for; name-key, brief,
-// brief-key, picture and stock hold none there. The name is the home title
-// the world map draws, as UTF-8 that encodes back to the install's bytes:
+// brief-key, picture, stock and closes-after hold none there. The name is the
+// home title of the world map, as UTF-8 that encodes back to its bytes:
 // Cyrillic on the Russian install.
 func TestReleaseBaseDumpListsTheTownWithEveryKey(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -72,12 +72,12 @@ func TestReleaseBaseDumpListsTheTownWithEveryKey(t *testing.T) {
 	for _, field := range r.Fields {
 		have = append(have, field.Name)
 	}
-	// The install's town names no name-key, brief, brief-key, picture or
-	// stock, so the dump lists none of those five optional keys.
-	if r.Entry.NameKey != "" || r.Entry.Brief != "" || r.Entry.BriefKey != "" || r.Entry.Picture != "" || r.Entry.Stock != nil {
-		t.Fatalf("town %d holds name-key %q, brief %q, brief-key %q, picture %q, stock %v", r.Entry.ID, r.Entry.NameKey, r.Entry.Brief, r.Entry.BriefKey, r.Entry.Picture, r.Entry.Stock)
+	// The install's town names no name-key, brief, brief-key, picture,
+	// stock or closes-after, so the dump has none.
+	if r.Entry.NameKey != "" || r.Entry.Brief != "" || r.Entry.BriefKey != "" || r.Entry.Picture != "" || r.Entry.Stock != nil || r.Entry.ClosesAfter != 0 {
+		t.Fatalf("town %d holds name-key %q, brief %q, brief-key %q, picture %q, stock %v, closes-after %d", r.Entry.ID, r.Entry.NameKey, r.Entry.Brief, r.Entry.BriefKey, r.Entry.Picture, r.Entry.Stock, r.Entry.ClosesAfter)
 	}
-	optional := []string{"name-key", "brief", "brief-key", "picture", "stock"}
+	optional := []string{"name-key", "brief", "brief-key", "picture", "stock", "closes-after"}
 	if keys := slices.DeleteFunc(townLayerKeys(t), func(k string) bool { return slices.Contains(optional, k) }); !slices.Equal(have, keys) {
 		t.Fatalf("town %d holds the keys %v, want the decoder's %v without the optional %v", r.Entry.ID, have, keys, optional)
 	}

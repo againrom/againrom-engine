@@ -43,7 +43,7 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 		if stages == nil {
 			stages = p.visited(c, book, in.Before)
 		}
-		if from := r.Row.From; !r.Off && from != 0 && len(stages) != 0 && !slices.Contains(stages, from) && !in.customStages() {
+		if from := r.Row.From; !r.Off && from != 0 && len(stages) != 0 && !slices.Contains(stages, from) && !in.customStages() && !book.closesTowns() {
 			if p.price == hireLadder {
 				return nil, nil, r.Errorf("[[hire]] %v: the campaign has no chapter %d; use one of %v or leave from out", r.Key(), from, stages)
 			}
@@ -75,13 +75,14 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 		return nil, nil, err
 	}
 	book.hires = p.over(rows)
+	shut := book.shutAt(in.Before)
 	for _, r := range rows {
 		if mapload.OwnHire(r.Hire) {
-			book.ownHires = &ownHireLines{from: l.Named, campaign: c, stages: stages, in: in}
+			book.ownHires = &ownHireLines{from: l.Named, campaign: c, stages: stages, shut: shut, in: in}
 			continue
 		}
 		src := l.Named[town.HireTable.Key(r)]
-		if err := book.hires.seen(r, c, stages, src, in); err != nil {
+		if err := book.hires.seen(r, c, stages, shut, src, in); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -200,8 +201,8 @@ func (p *hireProfile) takes(r hireRow, v town.HireTerms, book *townBook, table *
 
 // seen refuses merged row r where the squad would cost more than a seat shows,
 // and warns where nobody can see it and where its step of the level ends at the
-// last level there is.
-func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.Source, in modTownInstall) error {
+// last level there is. shut answers whether a town is closed at a stage.
+func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, shut func(id, stage int) bool, src mod.Source, in modTownInstall) error {
 	row, _ := p.row(r.Hire)
 	key := town.HireTable.Key(r)
 	full := 1
@@ -211,7 +212,7 @@ func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.So
 			full = c.MercenaryCount[r.Hire-1]
 		}
 	}
-	shows, stopped := false, 0
+	shows, stopped, closed := false, 0, 0
 	for _, stage := range stages {
 		if stage < r.From {
 			continue
@@ -233,7 +234,15 @@ func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.So
 			}
 		}
 		states := !r.Terms.CoveredBy(over) || !r.Who.Equal(town.HireWho{}) || len(r.Talks()) != 0
-		shows = shows || stage >= row.campaign.since && states
+		at := row.campaign.town
+		if v.Town.Form != town.HireUnstated {
+			at = v.Town.N
+		}
+		if stands := stage >= row.campaign.since && states; !stands || !shut(at, stage) {
+			shows = shows || stands
+		} else {
+			closed = at
+		}
 		if v.Level.Form == town.HireStep && v.Level == r.Terms.Level && in.Table != nil && stopped == 0 {
 			if last := row.lastTier(in.Table); row.levels.of(row.level(s))+v.Level.N > last {
 				stopped = stage
@@ -244,6 +253,8 @@ func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.So
 	case in.Warn == nil:
 	case row.single() && row.campaign.since == 0:
 		in.Warn(mod.Refuse("editor.mod.warn.hirenever", src.Errorf("[[hire]] hire %d: the campaign offers nobody under this number, and the game holds no person for it; the row shows only when a script offers him", r.Hire), r.Hire))
+	case !shows && closed != 0 && !in.customStages():
+		in.Warn(mod.Refuse("editor.mod.warn.hireclosed", src.Errorf("[[hire]] %v: the row never shows; town %d, where he sits, is closed by then", key, closed), r.Hire, r.From, closed))
 	case !shows && len(stages) != 0 && !in.customStages():
 		in.Warn(mod.Refuse("editor.mod.warn.hireunseen", src.Errorf("[[hire]] %v: the row never shows; the campaign offers hire %d from %d on, where a later row holds", key, r.Hire, row.campaign.since), r.Hire, r.From, row.campaign.since))
 	case stopped != 0:

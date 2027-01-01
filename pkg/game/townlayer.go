@@ -90,31 +90,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 		}
 	}
 	if desc := WorldMapDescriptionFor(profile); desc != nil && desc.Records == "catalog" {
-		in.CustomInnStages = sync.OnceValue(func() bool {
-			open := MapOpener(f.Archives.Game())
-			for _, row := range tableMissions(f.Table).Missions {
-				if row.Kind != mod.MissionReplace && row.Number > 0 && row.Number%mainMissionStride == 0 {
-					return true
-				}
-				if len(row.MapBytes) == 0 {
-					continue
-				}
-				m, err := open(row.MapBytes)
-				if err != nil {
-					return true
-				}
-				sc, err := m.Script()
-				if err != nil {
-					return true
-				}
-				for _, a := range sc.Actions {
-					if int32(a.Opcode) == sim.ScriptInstantSetScenario && (!plainScriptID(a.Type[0]) || a.Value[0] == 768 || a.Value[0] == 775) {
-						return true
-					}
-				}
-			}
-			return false
-		})
+		in.CustomInnStages = sync.OnceValue(f.mapsMoveStages)
 		in.Before = f.missionBefore
 		in.Mission = func(n int) bool {
 			_, ok := desc.point(placeMission, n)
@@ -156,6 +132,35 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 	return list, nil
 }
 
+// mapsMoveStages reports whether a mission of the mods may move the stage of
+// the second campaign by itself: a main one they add, or a map whose script
+// stores the stage or the list of places, or cannot be read.
+func (f *FrontEnd) mapsMoveStages() bool {
+	open := MapOpener(f.Archives.Game())
+	for _, row := range tableMissions(f.Table).Missions {
+		if row.Kind != mod.MissionReplace && row.Number > 0 && row.Number%mainMissionStride == 0 {
+			return true
+		}
+		if len(row.MapBytes) == 0 {
+			continue
+		}
+		m, err := open(row.MapBytes)
+		if err != nil {
+			return true
+		}
+		sc, err := m.Script()
+		if err != nil {
+			return true
+		}
+		for _, a := range sc.Actions {
+			if int32(a.Opcode) == sim.ScriptInstantSetScenario && (!plainScriptID(a.Type[0]) || a.Value[0] == 768 || a.Value[0] == 775) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // layerTownBook is base, the install's book, with the mods' town layers
 // applied through the one layer step and judged after each mod. bounds
 // answers the world map's picture bounds for a stated point; encode turns a
@@ -183,6 +188,10 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	patches := make([]mod.Patch[int, town.Entry], 0, len(d.Records))
 	pictures := map[string]image.Image{}
 	keys, keyOf := map[string]int{}, map[int]string{}
+	held := map[int]bool{}
+	for _, e := range base.catalog.Towns {
+		held[e.ID] = true
+	}
 	for _, r := range d.Records {
 		if !chapters {
 			if err := checkDestinationTown(base.catalog, r, in); err != nil {
@@ -193,8 +202,8 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		for _, field := range r.Fields {
 			at := mod.Source{Mod: r.Mod, File: r.File, Line: field.Line}
 			switch {
-			case chapters && field.Name == "stock":
-				return nil, nil, at.Errorf("town %d: stock is of the second game. Leave it out", r.Entry.ID)
+			case chapters && (field.Name == "stock" || field.Name == "closes-after"):
+				return nil, nil, at.Errorf("town %d: %s is of the second game. Leave it out", r.Entry.ID, field.Name)
 			case field.Name == "key":
 				key := r.Entry.Key
 				original, shipped := base.catalog.Town(r.Entry.ID)
@@ -245,14 +254,21 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if _, ok := firstOf[r.Mod]; !ok {
 			firstOf[r.Mod] = r.Source
 		}
-		apply := r.Apply
+		apply, off := r.Apply, r.Off
 		if !chapters {
+			// A closed town of the second game stays in the book: a party
+			// inside has its square, its rooms and its way out.
 			apply = func(e *town.Entry) {
 				r.Apply(e)
 				e.Hooks, e.Offers = cmp.Or(e.Hooks, townHooksDestinations), cmp.Or(e.Offers, townOffersScenarioBank)
+				if slices.ContainsFunc(r.Fields, func(f mod.PatchField) bool { return f.Name == mod.OffField }) {
+					e.Closed = r.Off
+				}
 			}
+			off = r.Off && !held[r.Entry.ID]
+			held[r.Entry.ID] = true
 		}
-		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: mod.OneName(r.Fields, map[string]string{"name-key": "name", "brief-key": "brief"}), Off: r.Off, Apply: apply})
+		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: mod.OneName(r.Fields, map[string]string{"name-key": "name", "brief-key": "brief"}), Off: off, Apply: apply})
 	}
 	decoded := maps.Clone(base.descriptions)
 	hooks := shippedTownHooks()
@@ -304,6 +320,10 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 			for _, e := range l.Records {
 				if lacks := newTownLacks(e); l.Added[e.ID] != "" && lacks != "" {
 					return blame(town.EntryErrorf(e.ID, "town %d: a new town needs %s", e.ID, lacks), "")
+				}
+				if opens := townOpener(e); closesTooSoon(e, in.Before) {
+					return lineOfTown(d, modID, e.ID, l.Named[e.ID], "closes-after", "opens-after").
+						Errorf("town %d: closes-after = %d must name a mission won after mission %d, which opens the town", e.ID, e.ClosesAfter, opens)
 				}
 			}
 		}
@@ -433,6 +453,11 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord, in modTownInstall) 
 		return src.Errorf("town %d: %s %s", r.Entry.ID, key, fmt.Sprintf(reason, args...))
 	}
 	base, ok := c.Town(r.Entry.ID)
+	if r.Entry.ID == chapterTown && (r.Off || slices.ContainsFunc(r.Fields, func(f mod.PatchField) bool { return f.Name == "closes-after" })) {
+		src := r.Source
+		src.Line = max(r.LineOf("closes-after"), r.LineOf(mod.OffField))
+		return src.Errorf("town %d is where the campaign starts; it cannot be closed", chapterTown)
+	}
 	if !ok {
 		base = town.Entry{Key: r.Entry.Key, Description: "rom2-town2", Hooks: townHooksDestinations, Offers: townOffersScenarioBank}
 		if r.Entry.ID > maxTownID {
@@ -467,8 +492,9 @@ func checkDestinationTown(c *town.Catalog, r mod.TownRecord, in modTownInstall) 
 				return bad(f.Name, "cannot change. Omit it and write conversations in [[inn]].")
 			}
 		case mod.OffField:
-			if r.Off {
-				return bad(f.Name, "does not work yet: no mod can close a destination. Remove the patch to restore the town. Use off on [[inn]] to remove a talk.")
+		case "closes-after":
+			if n := r.Entry.ClosesAfter; !secondContinues(n) || in.Mission != nil && !in.Mission(n) {
+				return bad(f.Name, "names no mission %d. Use one of the game or a [[mission]] number of a mod, 1 to 127.", n)
 			}
 		case "opens-after":
 			switch n := r.Entry.OpensAfter; {

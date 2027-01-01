@@ -195,9 +195,7 @@ var modDataAppliers = map[string]modDataKind{
 			if err != nil {
 				return err
 			}
-			for _, e := range f.Campaign.Value().Towns.addedTowns() {
-				r.Applied = append(r.Applied, fmt.Sprintf("town %d %s: opens after %d, closes never", e.ID, e.Key, e.OpensAfter))
-			}
+			r.Applied = append(r.Applied, f.Campaign.Value().Towns.townLines()...)
 			return nil
 		},
 		// The offer rows stand now, with a companion's talk among them.
@@ -286,6 +284,11 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.warnings = append(r.warnings, r.offerWarnings...)
 	r.warnings = append(r.warnings, f.addedTownWarnings(d.Towns, views)...)
+	unfinished, err := f.checkCampaignEnds(d.Towns)
+	if err != nil {
+		return r, err
+	}
+	r.warnings = append(r.warnings, unfinished...)
 	r.warnings = append(r.warnings, itemNameWarnings(f.Table, d)...)
 	r.warnings = append(r.warnings, thingPairWarnings(f.Table, d.Items)...)
 	r.warnings = append(r.warnings, f.idleWarnings(d, r.modMissions, views)...)

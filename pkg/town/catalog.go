@@ -75,7 +75,14 @@ type Entry struct {
 	// Stock is the town of the game whose assortment the shop of a mod's town
 	// in the second game draws, 0 for none; nil states none (StockTown).
 	Stock *int `json:"-"`
+	// ClosesAfter is the mission whose win takes a town of the second game off
+	// the world map, zero for none. Closed takes it off from the start.
+	ClosesAfter int  `json:"-"`
+	Closed      bool `json:"-"`
 }
+
+// Closes reports that the town is closed or closes in the campaign.
+func (e Entry) Closes() bool { return e.Closed || e.ClosesAfter != 0 }
 
 const (
 	// DefaultStock is the town a mod's town without a stock draws by.
@@ -280,6 +287,14 @@ func (c *Catalog) Town(id int) (Entry, bool) {
 		}
 	}
 	return Entry{}, false
+}
+
+// All are the entries of the catalog, none of a nil one.
+func (c *Catalog) All() []Entry {
+	if c == nil {
+		return nil
+	}
+	return c.Towns
 }
 
 // IDs answers the catalog's town IDs in catalog order.

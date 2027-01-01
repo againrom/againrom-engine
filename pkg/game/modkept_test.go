@@ -1098,15 +1098,27 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 		if len(left.Main) != 1 || len(whole.Main) != 2 {
 			t.Fatalf("the fixture stands at main mission %d of %v", was, whole.Main)
 		}
-		f.Campaign = resolved(left, nil)
-		g := modTownFront(t, f, nil, mod.Set{}, rules.Default())
-		_, town, err := g.RestoreOriginal(raw)
-		want := []ui.ModMismatchRow{
-			{Kind: ui.ModMismatchMain, What: strconv.Itoa(was), Current: strconv.Itoa(left.Main[0])},
-			{Kind: ui.ModMismatchTownMoved, What: "2", Current: cmp.Or(chapterTownEntry.Name, "1")},
+		// The catalogue holds a name in the install's alphabet; the row reads
+		// it as letters and leaves out the full stop it ends with.
+		port, err := encodeSaveLabel("Порт.", f.textSelector())
+		if err != nil {
+			t.Fatal(err)
 		}
-		if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || g.Town.townID() != 1 || g.Town.Chapter() != left.Main[0] {
-			t.Fatalf("town %v, id %d, chapter %d, rows %+v, want %+v", town, g.Town.townID(), g.Town.Chapter(), rows, want)
+		home := travelBook(t, travelCatalog)
+		home.catalog.Towns = slices.Clone(home.catalog.Towns[:1])
+		home.catalog.Towns[0].Name = port
+		for name, book := range map[string]*townBook{"1": left.Towns, "Порт": home} {
+			left.Towns = book
+			f.Campaign = resolved(left, nil)
+			g := modTownFront(t, f, nil, mod.Set{}, rules.Default())
+			_, town, err := g.RestoreOriginal(raw)
+			want := []ui.ModMismatchRow{
+				{Kind: ui.ModMismatchMain, What: strconv.Itoa(was), Current: strconv.Itoa(left.Main[0])},
+				{Kind: ui.ModMismatchTownMoved, What: "2", Current: name},
+			}
+			if rows := modLoadRows(t, err); !town || !slices.Equal(rows, want) || g.Town.townID() != 1 || g.Town.Chapter() != left.Main[0] {
+				t.Fatalf("town %v, id %d, chapter %d, rows %+v, want %+v", town, g.Town.townID(), g.Town.Chapter(), rows, want)
+			}
 		}
 	})
 }

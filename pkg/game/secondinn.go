@@ -47,15 +47,15 @@ func (c *secondCampaign) handedOut(n int) bool {
 }
 
 // bindRows is the one binding of a campaign to layered book b: its inn rows,
-// its hires and its added towns. The shipped book's are the default, which
-// prices nobody and adds no town. Whatever makes or restores a campaign binds
+// its hires and the towns it adds and closes. The shipped book's are the
+// default, which prices nobody and changes no town. Whatever makes or restores a campaign binds
 // it, and its town screen and a won mission bind it again.
 func (c *secondCampaign) bindRows(b *townBook) {
 	if c == nil {
 		return
 	}
 	c.offers, c.towns, c.hire = nil, nil, b.hiresOver(nil)
-	if len(b.addedTowns()) != 0 {
+	if len(b.addedTowns()) != 0 || b.closesTowns() {
 		c.towns = b
 	}
 	if b != nil && b.catalog != secondBook().catalog {
