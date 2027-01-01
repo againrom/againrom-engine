@@ -617,3 +617,125 @@ func TestSecondGameInnTalkAuthoredOnTheTownsPagePlaysInTheInn(t *testing.T) {
 		t.Fatalf("TALK 4321 shows %q", body)
 	}
 }
+
+// The Towns page adds a town to the second game, closes and opens towns and
+// states the keys of a new town; the World map page moves its mark.
+func TestTownsPageAddsAndClosesATownOfTheSecondGame(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "inn", "# Inn rows.\n")
+	dir := filepath.Join(root, "inn")
+	s := innEditor(t, dir)
+	pathMask := image.NewPaletted(image.Rect(0, 0, 640, 480), worldMapPalette)
+	pathMask.SetColorIndex(300, 200, 2)
+	s.inspector.picturesFrom().Containers.Overlay("graphics/global.map/pathmap.bmp", func() ([]byte, error) { return synth.BMP8(pathMask), nil })
+	s.inspector.worldArt = nil
+	s.inspector.worldMapArt()
+	entry := func(id int) town.Entry {
+		t.Helper()
+		for _, r := range s.workspace.Project.TownRecords {
+			if r.Entry.ID == id {
+				return r.Entry
+			}
+		}
+		t.Fatalf("town records = %+v, want town %d", s.workspace.Project.TownRecords, id)
+		return town.Entry{}
+	}
+
+	setTowns(t, s, "addtown", "Old Lantern")
+	if got := len(s.workspace.Project.TownRecords); got != 1 {
+		t.Fatalf("added %d town records, want 1", got)
+	}
+	e := entry(4)
+	first, _, stated := e.MapPoint.Stated()
+	if e.Key != "old_lantern" || e.Description != "rom2-town2" || e.OpensAfter != 20 || !stated {
+		t.Fatalf("town 4 = %+v, want key old_lantern, square rom2-town2, opening after 20 and a map point", e)
+	}
+	for _, key := range []string{"key", "opens", "closes", "stock", "description"} {
+		townsField(t, s, "town.4."+key)
+	}
+	for _, f := range s.WorkspaceFields(ui.ModTownsScope) {
+		switch f.Key {
+		case "town.4.close", "town.1.close", "town.1.closes":
+			t.Fatalf("Towns shows %s, want it hidden", f.Key)
+		}
+	}
+
+	setTowns(t, s, "town.4.opens", "30")
+	setTowns(t, s, "town.4.closes", "90")
+	setTowns(t, s, "town.4.stock", "1")
+	e = entry(4)
+	if e.OpensAfter != 30 || e.ClosesAfter != 90 {
+		t.Fatalf("town 4 opens after %d and closes after %d, want 30 and 90", e.OpensAfter, e.ClosesAfter)
+	}
+	if e.Stock == nil {
+		t.Fatal("town 4 stock is unset, want 1")
+	}
+	if *e.Stock != 1 {
+		t.Fatalf("town 4 stock = %d, want 1", *e.Stock)
+	}
+	pageRefused(t, s, ui.ModTownsScope, "town.4.closes", "20", "closes-after")
+	setTowns(t, s, "addtown", "Second")
+	if p, _, ok := entry(5).MapPoint.Stated(); !ok || p == first {
+		t.Fatalf("town 5 point = %v (stated %t), want a point different from %v", p, ok, first)
+	}
+
+	fields := s.WorkspaceFields(ui.ModWorldMapScope)
+	offroad := false
+	for _, f := range fields {
+		if f.Key == "offroad.4" {
+			offroad = true
+		}
+	}
+	if !offroad {
+		t.Fatalf("World map fields = %+v, want an offroad.4 note for town 4 away from the roads", fields)
+	}
+	fixed := make(map[int]bool)
+	for _, f := range fields {
+		if f.Key == worldMapKey && f.WorldMap != nil {
+			for _, m := range f.WorldMap.Marks {
+				if m.Town != 0 {
+					fixed[m.Town] = m.Fixed
+				}
+			}
+		}
+	}
+	if held, ok := fixed[4]; !ok || held || !fixed[2] {
+		t.Fatalf("town marks fixed = %v, want town 4 movable and town 2 fixed", fixed)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModWorldMapScope, worldMapKey, "move town 4 300,200"); err != nil {
+		t.Fatalf("moving town 4 gave %v, want no error", err)
+	}
+	if p, _, ok := entry(4).MapPoint.Stated(); !ok || p != image.Pt(300, 200) {
+		t.Fatalf("town 4 point = %v (stated %t), want (300,200) stated", p, ok)
+	}
+	for _, f := range s.WorkspaceFields(ui.ModWorldMapScope) {
+		if f.Key == "offroad.4" {
+			t.Fatalf("World map still shows %s after town 4 moved onto the road node", f.Key)
+		}
+	}
+	pageRefused(t, s, ui.ModWorldMapScope, worldMapKey, "move town 2 300,200", "adds no town 2")
+	pageRefused(t, s, ui.ModTownsScope, "town.2.close", "", "given only there")
+
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	again := innEditor(t, dir)
+	if got := townsField(t, again, "town.4.closes").Value; got != 90 {
+		t.Fatalf("reopened town.4.closes = %d, want 90", got)
+	}
+	if got := townsField(t, again, "town.4.stock").Value; got != 1 {
+		t.Fatalf("reopened town.4.stock = %d, want 1", got)
+	}
+
+	writeInnMod(t, root, "burnt", "[[town]]\nid = 3\ncloses-after = 90\n")
+	burnt := innEditor(t, filepath.Join(root, "burnt"))
+	if got := townsField(t, burnt, "town.3.closes").Value; got != 90 {
+		t.Fatalf("town.3.closes = %d, want 90", got)
+	}
+	setTowns(t, burnt, "town.3.closes", "0")
+	for _, r := range burnt.workspace.Project.TownRecords {
+		if r.Entry.ID == 3 {
+			t.Fatalf("clearing town.3.closes left %+v, want no record for town 3", r)
+		}
+	}
+}

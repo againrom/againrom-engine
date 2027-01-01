@@ -84,10 +84,11 @@ func (e *MapEditor) worldMapStep() {
 	}
 }
 
-// WorldMapMark is a mark: its mission (0 for a town) and At, its point when
-// Placed. A Fixed mark takes no drag.
+// WorldMapMark is a mark: its mission, or its town where Number is 0, and At,
+// its point when Placed. A Fixed mark takes no drag.
 type WorldMapMark struct {
 	Number        int
+	Town          int
 	Label, Tip    string
 	At            image.Point
 	Placed, Fixed bool
@@ -329,8 +330,8 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 			w = body.Advance(label)
 		}
 		w, h := min(w+2*canvasBoxPad, size.X), line+2*canvasBoxPad
-		b := canvasBox{Lines: []string{label}, Tip: k.Tip, Fixed: k.Fixed, Inert: k.Number == 0}
-		if b.Inert {
+		b := canvasBox{Lines: []string{label}, Tip: k.Tip, Fixed: k.Fixed, Inert: k.Number == 0 && k.Fixed}
+		if k.Number == 0 {
 			b.Fill, b.Edge = editorPanel, editorGold
 		}
 		if k.Chosen {
@@ -488,7 +489,7 @@ func (e *MapEditor) worldMapPointer(p image.Point) {
 }
 
 // worldMapDrop sends field f the move of carry c's mark to the map point
-// under the pointer.
+// under the pointer; a town's mark says town.
 func (e *MapEditor) worldMapDrop(s popupSpec, f InspectionField, c popupCarry) {
 	if c.index < 0 || c.index >= len(f.WorldMap.Marks) {
 		return
@@ -496,7 +497,12 @@ func (e *MapEditor) worldMapDrop(s popupSpec, f InspectionField, c popupCarry) {
 	l := layoutPopup(s, e.font, e.bodyFont())
 	at := c.at.Sub(l.Canvas.Min.Sub(l.CanvasAt))
 	world := worldMapFrameOf(s, f).World(at)
-	_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", f.WorldMap.Marks[c.index].Number, world.X, world.Y))
+	k := f.WorldMap.Marks[c.index]
+	if k.Number == 0 {
+		_ = e.modAction(f.Key, fmt.Sprintf("move town %d %d,%d", k.Town, world.X, world.Y))
+		return
+	}
+	_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", k.Number, world.X, world.Y))
 }
 
 // PopupWorldMapPoint is the window point where the shown World map page draws

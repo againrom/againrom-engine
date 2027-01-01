@@ -7445,9 +7445,15 @@ music of its `description`. A town where a mod puts nothing gives a warning in
 the check, and so does a town on the point of another place. The check
 prints one line for each town: `town 4 lantern: opens after 20, closes never`.
 
-The editor does not show a new town of the second game on its Towns
-page; write it in `data/towns.toml`. The page shows the offers that name the
-town.
+The editor makes such a town too. On the Towns page type its name in New town:
+the town opens after mission 20 and stands beside Kaarg. Its fields say when it
+opens and closes, whose assortment its shop has and which square it shows.
+Close town and Open town again stand on the page of Kaarg, and a closing that
+would lose a main mission is refused with the row to write. Drag the mark of
+the town on the World map page to move it. The assistant does the same with
+the fields `addtown`, `town.4.opens`, `town.4.closes`, `town.4.stock`,
+`town.2.close` and `town.2.open` of the page `mod/towns`, and with
+`move town 4 X,Y` in the field `map` of the page `mod/worldmap`.
 
 A save made in the town names it. Without the mod the save opens in the
 nearest open town of the game, and the LOAD window says so. With the mod on

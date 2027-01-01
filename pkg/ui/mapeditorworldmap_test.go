@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"strings"
 	"testing"
 )
 
@@ -38,8 +39,11 @@ func TestWorldMapPageFillsItsView(t *testing.T) {
 	picture := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	world := &InspectionWorldMap{Picture: picture, Marks: []WorldMapMark{
 		{Number: 20, Label: "20", At: image.Pt(320, 240), Placed: true},
+		{Town: 4, Label: "Lantern", At: image.Pt(100, 100), Placed: true},
+		{Town: 2, Label: "Kaarg", At: image.Pt(500, 100), Placed: true, Fixed: true},
 	}}
-	e.doc.Edits = &worldMapFillHost{modesWorkspace: e.doc.Edits.(*modesWorkspace), world: world}
+	host := &worldMapFillHost{modesWorkspace: e.doc.Edits.(*modesWorkspace), world: world}
+	e.doc.Edits = host
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +63,16 @@ func TestWorldMapPageFillsItsView(t *testing.T) {
 		t.Fatalf("a press on the mark at %v was not taken", at)
 	}
 	e.windowPress(popObject, at, false)
+	if lantern, kaarg := s.carries(popupCanvasBox, 1), s.carries(popupCanvasBox, 2); !lantern || kaarg {
+		t.Fatalf("can drag Lantern %t and Kaarg %t, want true and false", lantern, kaarg)
+	}
+	before := len(host.calls.lines)
+	e.worldMapDrop(s, f, popupCarry{index: 1, at: at})
+	got := host.calls.lines[before:]
+	want := ` map "move town 4 `
+	if len(got) != 1 || !strings.Contains(got[0], want) {
+		t.Fatalf("drop logged %q, want one call holding %q", got, want)
+	}
 }
 
 // The map picture is scaled once for a size and reused by every later

@@ -39,6 +39,17 @@ func (x *MapInspector) townShown(e town.Entry) string {
 	return fmt.Sprintf(x.word("editor.towns.town"), e.ID)
 }
 
+// townNamer answers the name of a town of the draft d, a text key read in the editor's language.
+func (s *mapInspectionEdits) townNamer(d *editorModDocument) func(e town.Entry) string {
+	held, _ := s.heldRows(d, nil, textFiles()...)
+	return func(e town.Entry) string {
+		if e.NameKey != "" {
+			e.Name = cmp.Or(held.Strings[s.inspector.editorTextLanguage()][e.NameKey], e.Name)
+		}
+		return s.inspector.townShown(e)
+	}
+}
+
 // townValues is town id as the game has it, as the draft d makes it, and
 // the draft's record of it, nil for none.
 func townValues(book *townBook, d *editorModDocument, id int) (base, merged town.Entry, rec *mod.TownRecord, inGame bool) {
@@ -54,12 +65,9 @@ func townValues(book *townBook, d *editorModDocument, id int) (base, merged town
 	return base, merged, rec, inGame
 }
 
-// townIDs are the game's towns and the mod's own, in order.
+// townIDs are the game's towns and the mod's own, in order, in both games.
 func townIDs(book *townBook, d *editorModDocument) []int {
 	ids := book.catalog.IDs()
-	if !townCatalogTakesLayer(book.catalog) {
-		return ids
-	}
 	for _, r := range d.TownRecords {
 		if !slices.Contains(ids, r.Entry.ID) {
 			ids = append(ids, r.Entry.ID)
@@ -368,13 +376,14 @@ func (s *mapInspectionEdits) offerTowns(table town.OfferTable, r town.OfferRow) 
 	value := int64(r.Town)
 	var choices []ui.InspectionChoice
 	if book != nil {
+		nameOf := s.townNamer(d)
 		if offerRowOf(table).Quest {
 			_, dflt, _, _ := townValues(book, d, mod.TavernTownDefault)
-			choices = append(choices, x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), x.townShown(dflt))))
+			choices = append(choices, x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), nameOf(dflt))))
 		}
 		for _, id := range townIDs(book, d) {
 			_, entry, _, _ := townValues(book, d, id)
-			choices = append(choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
+			choices = append(choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", nameOf(entry), id)))
 		}
 	}
 	if offerRowOf(table).Quest && offerTownDefault(d, table, r) {
@@ -590,8 +599,7 @@ var townsRows = pageRows{files: heldFiles(), arrange: townsArranged,
 			return at.s.addOffer(at.k.w, npc, 0)
 		}},
 		{key: "addtown", show: func(at *pageAt) shown {
-			book := at.s.townsBook()
-			return at.only(book != nil && townCatalogTakesLayer(book.catalog), func() shown { return at.typed("") })
+			return at.only(at.s.townsBook() != nil, func() shown { return at.typed("") })
 		}, set: addTown},
 	}}, townRecords}}
 
@@ -684,7 +692,8 @@ func townsArranged(page *fieldAt, out shown) shown {
 
 // townRow is a town on the Towns page: as the game has it, as the draft makes
 // it, the mod's record of it, new while the mod has none, at place i (-1:
-// none), whether the game has the town and whether its catalog takes a mod's.
+// none), whether the game has the town, and whether its catalog takes a mod's
+// layer, true for the first game only.
 type townRow struct {
 	id          int
 	base, now   town.Entry
@@ -692,6 +701,12 @@ type townRow struct {
 	i           int
 	game, layer bool
 }
+
+// held reports that the town is in the game or the mod's file.
+func (r *townRow) held() bool { return r.game || r.i >= 0 }
+
+// bank reports that the town is a town of the second game.
+func (r *townRow) bank() bool { return !r.layer && r.held() }
 
 type townAt = recordAt[townRow]
 
@@ -778,7 +793,8 @@ func (at *fieldAt) townTexts() map[string]mod.Strings {
 // while the mod changes or switches it off.
 func (at *fieldAt) townLabel(id int) string {
 	x := at.x
-	_, now, rec, _ := townValues(at.s.townsBook(), at.project, id)
+	book := at.s.townsBook()
+	_, now, rec, _ := townValues(book, at.project, id)
 	if now.NameKey != "" {
 		now.Name = cmp.Or(at.townTexts()[x.editorTextLanguage()][now.NameKey], now.Name)
 	}
@@ -788,18 +804,44 @@ func (at *fieldAt) townLabel(id int) string {
 	}
 	switch {
 	case rec != nil && rec.Off:
-		label = fmt.Sprintf(x.word("editor.towns.isoff"), label)
+		key := "editor.towns.isclosed"
+		if townCatalogTakesLayer(book.catalog) {
+			key = "editor.towns.isoff"
+		}
+		label = fmt.Sprintf(x.word(key), label)
 	case rec != nil:
 		label = fmt.Sprintf(x.word("editor.towns.changed"), label)
 	}
 	return label
 }
 
-// townFieldRows are a town's fields: the Town part, for a catalog that takes a
-// mod's towns, then its table of talks.
+// townFieldRows are a town's fields in both games, as each game has them, and
+// its table of talks.
 func townFieldRows() []fieldRow[townRow] {
 	layer := func(r *townRow) bool { return r.layer }
 	heading := func(at *townAt) shown { return shown{at.s.headingLine(at.key, at.label())} }
+	closeTown := func(at *townAt) error {
+		if m, ok := at.s.townNeededBy(at.k.w, at.s.townsBook(), at.r.id); ok {
+			return at.s.neededError(at.x.word("editor.towns.err.townneeded"), m)
+		}
+		at.r.rec.Off, at.r.rec.Entry, at.r.rec.Fields = true, town.Entry{ID: at.r.id}, []mod.PatchField{{Name: mod.OffField}}
+		return at.r.put(at.project)
+	}
+	openShow := func(at *townAt) shown { return at.only(at.r.rec.Off, at.action) }
+	openTown := func(at *townAt) error {
+		d := at.project
+		if !at.r.rec.Off {
+			return nil
+		}
+		// The table the file held keeps every key its writer wrote; only a
+		// record the file did not hold leaves.
+		if j := slices.IndexFunc(d.TownRecordsOriginal, func(r mod.TownRecord) bool { return r.Entry.ID == at.r.id && !r.Off }); j >= 0 {
+			d.TownRecords[at.r.i] = cloneTownRecords(d.TownRecordsOriginal[j : j+1])[0]
+		} else {
+			d.TownRecords = slices.Delete(d.TownRecords, at.r.i, at.r.i+1)
+		}
+		return nil
+	}
 	part := []fieldRow[townRow]{
 		{key: "game", show: func(at *townAt) shown {
 			return at.only(at.r.i >= 0 && at.r.game, func() shown {
@@ -858,6 +900,35 @@ func townFieldRows() []fieldRow[townRow] {
 			at.r.states("opens-after", n != at.r.base.OpensAfter)
 			return at.r.put(at.project)
 		}},
+		{key: "closes", show: func(at *townAt) shown {
+			f := at.choice(int64(at.r.now.ClosesAfter), at.x.wordChoice(0, "editor.towns.closes.never"))
+			f[0].Choices = append(f[0].Choices, at.missionChoices()...)
+			return at.holds(f, func() string { return at.s.missionLabel(at.project, at.r.now.ClosesAfter) })
+		}, set: func(at *townAt) error {
+			n, err := at.whole(0, math.MaxInt, at.gone)
+			if err != nil {
+				return err
+			}
+			at.r.rec.Entry.ClosesAfter = n
+			at.r.states("closes-after", n != at.r.base.ClosesAfter)
+			return at.r.put(at.project)
+		}},
+		{key: "stock", show: func(at *townAt) shown {
+			f := at.choice(int64(at.r.now.StockTown()), at.x.wordChoice(0, "editor.towns.stock.none"))
+			for _, e := range at.s.townsBook().catalog.Towns {
+				f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(e.ID), at.x.townShown(e)))
+			}
+			return f
+		}, set: func(at *townAt) error {
+			towns := at.s.townsBook().catalog.Towns
+			n, err := at.whole(0, towns[len(towns)-1].ID, at.gone)
+			if err != nil {
+				return err
+			}
+			at.r.rec.Entry.Stock = &n
+			at.r.states("stock", true)
+			return at.r.put(at.project)
+		}},
 		townPoint("x", func(p *image.Point) *int { return &p.X }), townPoint("y", func(p *image.Point) *int { return &p.Y }),
 		{key: "kept", show: func(at *townAt) shown {
 			var kept []string
@@ -868,13 +939,8 @@ func townFieldRows() []fieldRow[townRow] {
 			}
 			return at.x.keptLines(at.prefix, kept...)
 		}},
-		{key: "off", word: "switchoff", show: (*townAt).action, set: func(at *townAt) error {
-			if m, ok := at.s.townNeededBy(at.k.w, at.s.townsBook(), at.r.id); ok {
-				return at.s.neededError(at.x.word("editor.towns.err.townneeded"), m)
-			}
-			at.r.rec.Off, at.r.rec.Entry, at.r.rec.Fields = true, town.Entry{ID: at.r.id}, []mod.PatchField{{Name: mod.OffField}}
-			return at.r.put(at.project)
-		}},
+		{key: "off", word: "switchoff", show: (*townAt).action, set: closeTown},
+		{key: "close", word: "close", show: (*townAt).action, set: closeTown},
 	}
 	for i := range part {
 		if show := part[i].show; show != nil {
@@ -883,20 +949,8 @@ func townFieldRows() []fieldRow[townRow] {
 	}
 	part = slices.Concat([]fieldRow[townRow]{
 		{key: "part", word: "part.town", show: heading},
-		{key: "on", word: "switchon", show: func(at *townAt) shown { return at.only(at.r.rec.Off, at.action) }, set: func(at *townAt) error {
-			d := at.project
-			if !at.r.rec.Off {
-				return nil
-			}
-			// The table the file held keeps every key its writer wrote; only a
-			// record the file did not hold leaves.
-			if j := slices.IndexFunc(d.TownRecordsOriginal, func(r mod.TownRecord) bool { return r.Entry.ID == at.r.id && !r.Off }); j >= 0 {
-				d.TownRecords[at.r.i] = cloneTownRecords(d.TownRecordsOriginal[j : j+1])[0]
-			} else {
-				d.TownRecords = slices.Delete(d.TownRecords, at.r.i, at.r.i+1)
-			}
-			return nil
-		}},
+		{key: "on", word: "switchon", show: openShow, set: openTown},
+		{key: "open", word: "open", show: openShow, set: openTown},
 	}, part, []fieldRow[townRow]{{key: "reset", show: func(at *townAt) shown { return at.only(at.r.i >= 0, at.action) }, set: func(at *townAt) error {
 		if at.r.i >= 0 {
 			at.project.TownRecords = slices.Delete(at.project.TownRecords, at.r.i, at.r.i+1)
@@ -906,10 +960,18 @@ func townFieldRows() []fieldRow[townRow] {
 	for i := range part {
 		part[i].when = layer
 		switch part[i].key {
-		case "key", "name", "name.", "brief.", "picture", "x", "y", "reset":
-			part[i].when = func(r *townRow) bool { return r.game || r.layer }
+		case "key", "name", "name.", "brief.", "picture", "x", "y", "reset", "part":
+			part[i].when = func(r *townRow) bool { return r.layer || r.held() }
 		case "description":
-			part[i].when = func(r *townRow) bool { return r.game && !r.layer }
+			part[i].when = func(r *townRow) bool { return r.bank() }
+		case "opens":
+			part[i].when = func(r *townRow) bool { return r.layer || r.bank() && !r.game }
+		case "closes", "open":
+			part[i].when = func(r *townRow) bool { return r.bank() && r.id != chapterTown }
+		case "close":
+			part[i].when = func(r *townRow) bool { return r.bank() && r.id != chapterTown && r.game }
+		case "stock":
+			part[i].when = func(r *townRow) bool { return r.bank() && !r.game }
 		}
 		if set := part[i].set; set != nil {
 			part[i].set = func(at *townAt) error {
@@ -1391,21 +1453,26 @@ func (s *mapInspectionEdits) neededError(format string, m mod.Mission) error {
 // maxTownBrief is the most characters a town's description text holds.
 const maxTownBrief = 400
 
-// addTown adds a town of the mod's own: it takes the first town's
-// description, hooks, offers and map point, and the name typed in the
-// editor's language; the name, description text and picture are edited after
-// as any town's.
+// The town the editor adds in the second game opens after mission
+// secondTownOpensAfter and stands secondTownPointShift map pixels left of
+// Kaarg's point.
+const (
+	secondTownOpensAfter = 20
+	secondTownPointShift = 30
+)
+
+// addTown adds a town of the mod's own: the first game's takes the first
+// town's description, hooks, offers and map point; the second game's takes
+// town 2's description and stands left of Kaarg, after mission 20. The name
+// typed is set in the editor's language, and the town is edited after as any
+// town's.
 func addTown(at *pageAt) error {
 	name, book := at.value, at.s.townsBook()
-	if book == nil || !townCatalogTakesLayer(book.catalog) {
+	if book == nil {
 		return at.gone
 	}
 	if name == "" {
 		return nil
-	}
-	first, ok := book.catalog.Town(chapterTown)
-	if !ok {
-		return wordErr("editor.towns.err.gone")
 	}
 	d := at.project
 	id := 0
@@ -1413,13 +1480,64 @@ func addTown(at *pageAt) error {
 		id = max(id, n)
 	}
 	id++
-	d.TownRecords = append(d.TownRecords, mod.TownRecord{
-		Source: mod.Source{Mod: at.k.w.Package.ID, File: mod.TownsFile},
-		Entry:  town.Entry{ID: id, Description: first.Description, Hooks: first.Hooks, Offers: first.Offers, MapPoint: first.MapPoint},
-		Fields: []mod.PatchField{{Name: "description"}, {Name: "hooks"}, {Name: "offers"}, {Name: "map-point"}},
-	})
+	var rec mod.TownRecord
+	if townCatalogTakesLayer(book.catalog) {
+		first, ok := book.catalog.Town(chapterTown)
+		if !ok {
+			return wordErr("editor.towns.err.gone")
+		}
+		rec = mod.TownRecord{
+			Source: mod.Source{Mod: at.k.w.Package.ID, File: mod.TownsFile},
+			Entry:  town.Entry{ID: id, Description: first.Description, Hooks: first.Hooks, Offers: first.Offers, MapPoint: first.MapPoint},
+			Fields: []mod.PatchField{{Name: "description"}, {Name: "hooks"}, {Name: "offers"}, {Name: "map-point"}},
+		}
+	} else {
+		rec = secondTownRecord(at, book, d, id, name)
+	}
+	d.TownRecords = append(d.TownRecords, rec)
 	added := townRecords.at(at.fieldAt, strconv.Itoa(id))
 	return added.sets("name." + at.x.editorTextLanguage())
+}
+
+// secondTownRecord is the record of a town the editor adds in the second game:
+// town 2's description, after mission 20, left of Kaarg's point.
+func secondTownRecord(at *pageAt, book *townBook, d *editorModDocument, id int, name string) mod.TownRecord {
+	stem := name
+	if !strings.ContainsFunc(name, func(r rune) bool { return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' }) {
+		stem = "town"
+	}
+	key := mod.RecordKey(stem, func(key string) bool {
+		return shippedTownKey(key) || slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool { return r.Entry.Key == key })
+	})
+	_, now, _, _ := townValues(book, d, 2)
+	b := worldMapEntryBuilder{assets: at.x.worldMapArt(), in: &InstallResources{Archives: at.x.archives, Table: at.x.table}}
+	m := b.record(worldMapEntry{place: partyPlace{placeTown, 2}, town: now})
+	pt := image.Pt(320, 240)
+	if m.Enabled {
+		pt = m.Anchor
+	}
+	low := typedPointSize.Div(2)
+	start := image.Pt(max(pt.X-secondTownPointShift, low.X), pt.Y)
+	pt = start
+	for slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool {
+		p, _, ok := r.Entry.MapPoint.Stated()
+		return ok && p == pt
+	}) {
+		if pt.X -= secondTownPointShift; pt.X < low.X {
+			pt = image.Pt(start.X, pt.Y+secondTownPointShift)
+		}
+	}
+	return mod.TownRecord{
+		Source: mod.Source{Mod: at.k.w.Package.ID, File: mod.TownsFile},
+		Entry: town.Entry{
+			ID:          id,
+			Key:         key,
+			Description: "rom2-town2",
+			OpensAfter:  secondTownOpensAfter,
+			MapPoint:    town.MapPoint{}.MovedTo(pt, typedPointSize),
+		},
+		Fields: []mod.PatchField{{Name: "key"}, {Name: "description"}, {Name: "opens-after"}, {Name: "map-point"}},
+	}
 }
 
 // addTownOffer adds an offer to town id, said by the first character of the
@@ -1517,6 +1635,14 @@ func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow
 		return nil
 	}
 	for _, l := range textLanguages() {
+		// The install's own talk needs no text.
+		if section != "" && l == x.pageLanguage() && x.archives != nil && x.archives.Containers != nil {
+			_, langHeld := talkFile(w.Project, l, path)
+			_, commonHeld := talkFile(w.Project, mod.CommonFiles, path)
+			if !langHeld && !commonHeld && installText(x.archives.Containers, townTextSource.at(), TextCode{}).section(section) != "" {
+				continue
+			}
+		}
 		src, available, err := s.talkSource(w.Project, l, path, section)
 		if err != nil {
 			return err

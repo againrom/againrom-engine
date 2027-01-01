@@ -121,7 +121,7 @@ func (e *MapEditor) modBookField() (InspectionField, bool) {
 // the book's, "choose" and the mark's mission for the map's.
 func (e *MapEditor) modCarryClick(s popupSpec, part popupPart, n int) {
 	if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
-		if n >= 0 && n < len(f.WorldMap.Marks) {
+		if n >= 0 && n < len(f.WorldMap.Marks) && f.WorldMap.Marks[n].Number > 0 {
 			_ = e.modAction(f.Key, "choose "+strconv.Itoa(f.WorldMap.Marks[n].Number))
 		}
 		return

@@ -18,7 +18,8 @@ import (
 // The World map page's keys: the chosen mission, its passage, its briefing
 // screen, the button that takes its point away, and the map, whose value
 // "choose N" chooses mission N, "move N X,Y" gives it a point (a click or a
-// drag), "clear N" takes it away and "press X,Y" presses the running preview.
+// drag), "move town N X,Y" moves a town of the mod, "clear N" takes it away
+// and "press X,Y" presses the running preview.
 const (
 	worldMapMissionKey  = "mission"
 	worldMapPassageKey  = "passage"
@@ -172,6 +173,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	if len(none) > 0 {
 		out = append(out, x.pageLine(ui.NoteWarning, "nopoint", "", fmt.Sprintf(x.word("editor.worldmap.nopoint"), strings.Join(none, ", "))))
 	}
+	out = append(out, s.townsOffRoad(b)...)
 	// The map's value reads each mark's point, "-" for none.
 	var points []string
 	for _, m := range marks {
@@ -194,6 +196,34 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	out = append(out, ui.InspectionField{Key: worldMapKey, Label: x.word("editor.worldmap.map"), Meaning: x.word("editor.worldmap.map.hint"),
 		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{
 			Picture: ui.ComposeWorldMap(view), Marks: marks, Playing: s.worldPlay != nil, Scrollable: scrollable}})
+	return out
+}
+
+// townsOffRoad are the notes of the mod's towns off the painted roads.
+func (s *mapInspectionEdits) townsOffRoad(b worldMapEntryBuilder) []ui.InspectionField {
+	x, book := s.inspector, s.townsBook()
+	if book == nil {
+		return nil
+	}
+	graph := b.assets.mode(0).graph
+	if graph == nil {
+		return nil
+	}
+	nameOf := s.townNamer(s.workspace.Project)
+	var out []ui.InspectionField
+	for _, id := range townIDs(book, s.workspace.Project) {
+		_, now, rec, inGame := townValues(book, s.workspace.Project, id)
+		if inGame || rec == nil || rec.Off {
+			continue
+		}
+		m := b.record(worldMapEntry{place: partyPlace{placeTown, id}, town: now})
+		if !m.Enabled {
+			continue
+		}
+		if d := m.Anchor.Sub(graph.nearestNode(m.Anchor)); d.X*d.X+d.Y*d.Y > 20*20 {
+			out = append(out, x.pageLine(ui.NoteInfo, "offroad."+strconv.Itoa(id), "", fmt.Sprintf(x.word("editor.worldmap.town.offroad"), nameOf(now))))
+		}
+	}
 	return out
 }
 
@@ -718,8 +748,8 @@ func (s *mapInspectionEdits) stepWorldPath(paints int) {
 }
 
 // worldMapMarks are each mission at the point the game reads for it, then
-// each town, which takes no drag. A mission's tip names the others that stand
-// on its point.
+// each town: a town of the mod takes a drag, a town of the game none. A
+// mission's tip names the others that stand on its point.
 func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int, chosen int, titles map[int]string) []ui.WorldMapMark {
 	x := s.inspector
 	var out []ui.WorldMapMark
@@ -750,11 +780,16 @@ func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int
 	if book == nil {
 		return out
 	}
+	nameOf := s.townNamer(s.workspace.Project)
 	for _, id := range townIDs(book, s.workspace.Project) {
-		_, now, _, _ := townValues(book, s.workspace.Project, id)
+		_, now, rec, inGame := townValues(book, s.workspace.Project, id)
 		if m := b.record(worldMapEntry{place: partyPlace{placeTown, id}, town: now}); m.Enabled {
-			name := x.townShown(now)
-			out = append(out, ui.WorldMapMark{Label: name, Tip: name, At: m.Anchor, Placed: true, Fixed: true})
+			name := nameOf(now)
+			k := ui.WorldMapMark{Town: id, Label: name, Tip: name, At: m.Anchor, Placed: true, Fixed: true}
+			if !inGame && rec != nil && !rec.Off {
+				k.Tip, k.Fixed = fmt.Sprintf(x.word("editor.worldmap.town.tip"), name), false
+			}
+			out = append(out, k)
 		}
 	}
 	return out
@@ -803,6 +838,7 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 	}
 	// Any other edit or choice ends a preview of the old road.
 	s.worldPlay = nil
+	townNumber := ""
 	switch key {
 	case worldMapMissionKey:
 		return nil, s.chooseWorldMission(v)
@@ -833,13 +869,22 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 			}
 			field, v = "map-point", ""
 		case "move":
-			var err error
-			if n, err = strconv.Atoi(number); err != nil {
-				return nil, wordErr("editor.worldmap.err.move", value)
-			}
-			field, v = "map-point", strings.TrimSpace(at)
-			if v == "" {
-				return nil, wordErr("editor.worldmap.err.point", value)
+			if number == "town" {
+				var point string
+				townNumber, point, _ = strings.Cut(strings.TrimSpace(at), " ")
+				field, v = "town-point", strings.TrimSpace(point)
+				if v == "" {
+					return nil, wordErr("editor.worldmap.err.point", value)
+				}
+			} else {
+				var err error
+				if n, err = strconv.Atoi(number); err != nil {
+					return nil, wordErr("editor.worldmap.err.move", value)
+				}
+				field, v = "map-point", strings.TrimSpace(at)
+				if v == "" {
+					return nil, wordErr("editor.worldmap.err.point", value)
+				}
 			}
 		default:
 			return nil, wordErr("editor.worldmap.err.move", value)
@@ -851,7 +896,11 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 		return nil, err
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if field == "map-point" {
+		if field == "town-point" {
+			if err := s.setTownPoint(w, townNumber, v); err != nil {
+				return err
+			}
+		} else if field == "map-point" {
 			if _, _, held := w.Project.data().Missions.PointOf(n); !held && !slices.Contains(numbers, n) {
 				return wordErr("editor.worldmap.err.mission", strconv.Itoa(n))
 			}
@@ -899,11 +948,28 @@ func (s *mapInspectionEdits) setMissionPoint(w *editorWorkspaceState, n int, val
 	case row >= 0 && d.Missions[row].MapPoint != nil:
 		now = *d.Missions[row].MapPoint
 	}
+	moved, err := movedWorldPoint(now, value)
+	if err != nil {
+		return err
+	}
+	switch {
+	case table >= 0:
+		d.Points[table].MapPoint = moved
+	case row >= 0:
+		d.Missions[row].MapPoint = &moved
+	default:
+		d.Points = append(d.Points, mod.MissionPoint{Mod: w.Package.ID, File: mod.MissionsFile, Number: n, MapPoint: moved})
+	}
+	return nil
+}
+
+// movedWorldPoint is now moved to the point "X,Y" of value, kept on the map.
+func movedWorldPoint(now town.MapPoint, value string) (town.MapPoint, error) {
 	xs, ys, _ := strings.Cut(value, ",")
 	px, errX := strconv.Atoi(strings.TrimSpace(xs))
 	py, errY := strconv.Atoi(strings.TrimSpace(ys))
 	if errX != nil || errY != nil {
-		return wordErr("editor.worldmap.err.point", value)
+		return town.MapPoint{}, wordErr("editor.worldmap.err.point", value)
 	}
 	// The point is clamped so its click rectangle lies inside the map's
 	// picture (ComposeWorldMap), which the reader needs.
@@ -913,14 +979,33 @@ func (s *mapInspectionEdits) setMissionPoint(w *editorWorkspaceState, n int, val
 	}
 	low := size.Div(2)
 	high := worldMapSize.Sub(size).Add(low)
-	moved := now.MovedTo(image.Pt(min(max(px, low.X), max(low.X, high.X)), min(max(py, low.Y), max(low.Y, high.Y))), size)
-	switch {
-	case table >= 0:
-		d.Points[table].MapPoint = moved
-	case row >= 0:
-		d.Missions[row].MapPoint = &moved
-	default:
-		d.Points = append(d.Points, mod.MissionPoint{Mod: w.Package.ID, File: mod.MissionsFile, Number: n, MapPoint: moved})
+	return now.MovedTo(image.Pt(min(max(px, low.X), max(low.X, high.X)), min(max(py, low.Y), max(low.Y, high.Y))), size), nil
+}
+
+// setTownPoint moves the mod's town number to the point "X,Y" of value.
+func (s *mapInspectionEdits) setTownPoint(w *editorWorkspaceState, number, value string) error {
+	n, err := strconv.Atoi(number)
+	if err != nil {
+		return wordErr("editor.worldmap.err.town", number)
+	}
+	i := slices.IndexFunc(w.Project.TownRecords, func(r mod.TownRecord) bool { return r.Entry.ID == n && !r.Off })
+	if i < 0 {
+		return wordErr("editor.worldmap.err.town", number)
+	}
+	book := s.townsBook()
+	if book == nil {
+		return wordErr("editor.worldmap.err.town", number)
+	}
+	if _, inGame := book.catalog.Town(n); inGame {
+		return wordErr("editor.worldmap.err.town", number)
+	}
+	moved, err := movedWorldPoint(w.Project.TownRecords[i].Entry.MapPoint, value)
+	if err != nil {
+		return err
+	}
+	w.Project.TownRecords[i].Entry.MapPoint = moved
+	if !slices.ContainsFunc(w.Project.TownRecords[i].Fields, func(f mod.PatchField) bool { return f.Name == "map-point" }) {
+		w.Project.TownRecords[i].Fields = append(slices.Clone(w.Project.TownRecords[i].Fields), mod.PatchField{Name: "map-point"})
 	}
 	return nil
 }
