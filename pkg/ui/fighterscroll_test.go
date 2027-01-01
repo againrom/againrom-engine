@@ -1,14 +1,114 @@
 package ui
 
 import (
+	"fmt"
 	"image"
+	"slices"
 	"testing"
 )
 
-// A scroll armed from the pack releases on a click at the caster's own figure
+// A scroll armed from the pack stays through every act on the book
+// (AI-1918, R2-ENGINE-7947). It releases on a click at the caster's own figure
 // for a fighter (no mana, every book cell unavailable) as for a mage, with the
 // book bar shut or open.
 func TestAFighterAimsAnArmedScrollAtHimselfByClick(t *testing.T) {
+	cellAt := func(v *Viewer, id uint32) (int, int) {
+		i := slices.IndexFunc(v.spellbook, func(e SpellEntry) bool { return e.ID == id })
+		return sbEntryPoint(t, v, v.spellbook, i)
+	}
+	setBook := func(v *Viewer, open bool) {
+		if v.hudShown(hudPanelBook) != open {
+			v.toggleHudPanel(hudPanelBook)
+		}
+	}
+	drag := func(v *Viewer, remove bool) {
+		setBook(v, true)
+		x, y := cellAt(v, castTarget)
+		v.command(appInput{PrimaryPressed: true, CursorX: x, CursorY: y})
+		x, y = cellAt(v, castArea)
+		in := appInput{CursorX: x, CursorY: y}
+		in.Viewer.PrimaryDown = true
+		v.command(in)
+		if v.selectedSpell != castArea {
+			t.Fatalf("setup: the drag lit spell %d", v.selectedSpell)
+		}
+		if remove {
+			in.Viewer.SecondaryDown = true
+			in.CursorX++
+			v.command(in)
+			if v.selectedSpell != 0 {
+				t.Fatalf("setup: the drag left spell %d lit", v.selectedSpell)
+			}
+		}
+		v.command(appInput{PrimaryReleased: true, CursorX: in.CursorX, CursorY: y})
+	}
+	hotKey := func(v *Viewer, open bool) {
+		setBook(v, open)
+		v.quickSpells = &ShortcutSlots{}
+		v.bindShortcut(0, Shortcut{Spell: castArea})
+		v.quickSpell(0, false, 0, 0)
+	}
+	for _, act := range []struct {
+		name string
+		do   func(v *Viewer)
+	}{
+		{"pick by click", func(v *Viewer) { setBook(v, true); chooseSpell(t, v, castArea) }},
+		{"pick removed by click", func(v *Viewer) {
+			setBook(v, true)
+			chooseSpell(t, v, castArea)
+			x, y := cellAt(v, castArea)
+			sbClick(v, x, y)
+		}},
+		{"pick by drag", func(v *Viewer) { drag(v, false) }},
+		{"pick removed by drag", func(v *Viewer) { drag(v, true) }},
+		{"hot key, book open", func(v *Viewer) { hotKey(v, true) }},
+		{"hot key, book shut", func(v *Viewer) { hotKey(v, false) }},
+		{"Cast after a pick, book shut", func(v *Viewer) {
+			setBook(v, true)
+			chooseSpell(t, v, castArea)
+			setBook(v, false)
+			v.castKey()
+		}},
+		{"Cast with no spell, book shut", func(v *Viewer) { setBook(v, false); v.castKey() }},
+		{"book opened and shut", func(v *Viewer) { setBook(v, true); setBook(v, false) }},
+	} {
+		for _, second := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/second=%v", act.name, second), func(t *testing.T) {
+				_, v := castCursorApp(t)
+				v.missionScreen.CastArmsUnpicked = second
+				v.missionScreen.Pointer.BookCastSelects = second
+				casts := 0
+				v.SetItemCastSink(func(uint32, int, string, uint32, int, int, bool) { casts++ })
+				x, y := cellPoint(v, castCells.ground[0], castCells.ground[1])
+				if !v.ArmItemCast(panelCasterID, 0, castTarget, "k") {
+					t.Fatal("not armed")
+				}
+				act.do(v)
+				if got := v.gestureCursorAt(x, y); v.itemCast == nil || got != "cast" {
+					t.Fatalf("scroll %+v, cursor %q; want the armed scroll and cast", v.itemCast, got)
+				}
+				byHand := act.name != "hot key, book shut" && act.name != "Cast after a pick, book shut" &&
+					act.name != "Cast with no spell, book shut" && v.hudShown(hudPanelBook)
+				if ords, _ := tapAt(v, x, y); len(ords) != 0 || casts != 1 || v.itemCast != nil {
+					t.Fatalf("the click: orders %+v, scroll casts %d, scroll %+v", ords, casts, v.itemCast)
+				}
+				if v.hudShown(hudPanelBook) != byHand {
+					t.Fatalf("book shown %v after the click, want %v", v.hudShown(hudPanelBook), byHand)
+				}
+
+				if !v.ArmItemCast(panelCasterID, 0, castTarget, "k") {
+					t.Fatal("not armed again")
+				}
+				act.do(v)
+				rightUpAt(v, x, y)
+				tapAt(v, x, y)
+				if v.itemCast != nil || casts != 1 {
+					t.Fatalf("after the right click: scroll %+v, casts %d", v.itemCast, casts)
+				}
+			})
+		}
+	}
+
 	for _, tc := range []struct {
 		name string
 		ent  MapEntity

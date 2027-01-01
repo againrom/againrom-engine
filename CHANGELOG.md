@@ -127,6 +127,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With the spell book open, the Cast button and C do nothing, as in the originals.
 - [ROM1] Drain Life no longer makes a neutral side your enemy.
 - [ROM2] With the book shut, the Cast button and C open it, and a spell you then pick there is cast on anyone.
+- [BASE] A scroll you took aim with from the pack stays aimed while you pick or drop a spell in the book or press a spell key, as in the originals, and the click casts the scroll.
 
 ### For map makers and modders
 

@@ -116,6 +116,7 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/campaign.md` |
 | `docs/divergences/accepted/rom1/saves.md` |
 | `docs/divergences/accepted/rom1/town.md` |
+| `docs/divergences/accepted/rom2/magic.md` |
 | `docs/divergences/accepted/rom2/town.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
 | `docs/divergences/owner-accepted/base/client-mission-screen.md` |

@@ -30,6 +30,16 @@ func (a *armedCast) clearArmedCast() {
 	a.itemCast = nil
 }
 
+// clearForBookPick keeps a scroll of the pack (AI-1918, R2-ENGINE-7947).
+func (a *armedCast) clearForBookPick() {
+	a.spellArmed = false
+	if a.itemCast != nil && a.itemCast.fromBook {
+		a.itemCast = nil
+	}
+}
+
+func (a *armedCast) packScrollArmed() bool { return a.itemCast != nil && !a.itemCast.fromBook }
+
 // scrollOutlasts: a scroll from the pack stays chosen through a change of the
 // selection, as a digit or E makes one (MAGIC-886).
 func (v *Viewer) scrollOutlasts() bool {

@@ -297,13 +297,13 @@ func (v *Viewer) bookDrag(in appInput) {
 	}
 	if left && ok && entered {
 		if e := v.spellbook[idx]; !e.Unavailable && e.ItemCast == nil && e.ID != v.selectedSpell {
-			v.clearArmedCast()
+			v.clearForBookPick()
 			v.selectedSpell = e.ID
 			v.armBookSpell()
 		}
 	}
 	if right && (entered || left && ok && moved) {
-		v.clearArmedCast()
+		v.clearForBookPick()
 		v.selectedSpell = 0
 	}
 }
@@ -597,10 +597,7 @@ func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rec
 }
 
 // SetSpellbook hands the viewer the SELECTED unit's own book, replacing
-// whatever it held before — pkg/game's own per-tick push, SetEntities' own
-// frequency, and SetInventorySubject's own shape one door over: a Viewer
-// method reached directly, not a ninth seam through MapOpener (plan T6's own
-// "one new read-only seam").
+// whatever it held before; pkg/game pushes it every tick.
 //
 // OWNER IS WHICH ENTITY THIS BOOK BELONGS TO. Entity id 0 is a real unit, so
 // "no owner" is ClearSpellbook and never a zero owner. It is the WHOLE of

@@ -112,6 +112,9 @@ func (v *Viewer) quickSpell(slot int, ctrl bool, x, y int) {
 	if id := v.quickSpells[slot].Spell; id != 0 && !ctrl {
 		for _, entry := range v.spellbook {
 			if entry.ID == id && entry.Unavailable && entry.ItemCast != nil {
+				if v.packScrollArmed() {
+					return
+				}
 				v.pressBookScroll(id, *entry.ItemCast, true)
 				return
 			}
@@ -123,7 +126,7 @@ func (v *Viewer) quickSpell(slot int, ctrl bool, x, y int) {
 		if v.castOnce && v.spellArmed {
 			return
 		}
-		v.clearArmedCast()
+		v.clearForBookPick()
 		v.armBookSpell()
 		return
 	}

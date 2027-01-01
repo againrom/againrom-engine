@@ -1364,10 +1364,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					if v.spellbook[idx].Unavailable {
 						return nil, false
 					}
-					// A SECOND CLICK ON THE SAME ONE CLEARS IT; any other press on the strip
-					// — a different row, or the first press since a unit change already
-					// cleared it — selects the row it named.
-					v.clearArmedCast()
+					// A second click on the lit spell clears it.
+					v.clearForBookPick()
 					if entry := v.spellbook[idx]; in.PrimaryDouble && entry.SelfCastable {
 						// A double-click casts a self-castable spell on each selected
 						// holder, through the order the cast cursor's press makes. A
@@ -1492,6 +1490,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	castMoved := g.tap && g.cursor == "move" && v.missionMode() == modeCast && !v.castSightAt(g.x, g.y)
 	if g.tap && v.itemCast != nil && g.cursor == "cast" {
 		v.releaseItemCast(g.x, g.y)
+		// A Cast of C or a hot key is spent too (AI-1918).
+		if v.itemCast == nil && v.castOnce && v.spellArmed {
+			v.endCastOnce()
+		}
 		return nil, false
 	}
 	// A click under any other cursor drops a scroll from the pack; one picked in
