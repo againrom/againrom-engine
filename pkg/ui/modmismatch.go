@@ -347,6 +347,9 @@ func (f *flow) modFateWord(r ModMismatchRow) string {
 	if r.Kind == ModMismatchHire && r.Fate == ModFateKept {
 		return f.word("load.mods.kept_hire")
 	}
+	if r.Kind == ModMismatchOwnHire {
+		return f.word("load.mods.own_hire")
+	}
 	if r.Kind == ModMismatchMaterial {
 		switch r.Fate {
 		case ModFateKept:

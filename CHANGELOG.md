@@ -28,6 +28,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A mission you saved now opens as you left it also when the second copy of it inside the file is damaged. In that case a ghost could walk another way and a wall of fire could let units through. The bodies on the ground no longer fall once more, and a hire who fell is still counted as fallen.
 - [ROM2] A catapult or a person that you or a mod brought into a mission no longer joins your party after a LOAD. A creature whose stats were lowered for good also keeps them so.
 - [BASE] A mod's Russian words above a unit are now drawn as letters. They came out unreadable.
+- [BASE] When a mod that brings a hire of its own is off, the LOAD window now says that he left the party with his gear. It showed a broken line about an item.
 - [BASE] A save that holds a mod's creature of negative health opens again. It never loaded, with the mod on or off.
 - [ROM1] A spell you pick in the book that C or the Cast button opened stays ready for that one cast. The pick used to drop it.
 - [BASE] An attack spell armed with the Cast button, C or a hot key while the book is shut can be cast at your own and allied units. In the second game Ice Missile, Diamond Dust and Drain Life picked in the open book no longer hit them.
@@ -284,6 +285,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `chance` now works in a button in a town. A LOAD does not change its answer, except in the original random mode, where a LOAD in town may change it.
 - [BASE] The mod check now warns of a creature that has walk times and no walk pictures, or the reverse: no walk is drawn.
 - [BASE] The mod check now warns of a finished thing whose base has no item of its tier and material, and names what there is.
+- [BASE] In the map editor, redoing a mission's title after writing a text on another open map now brings the text back too. A save after that used to write a mod the game refused to load.
 
 ## 0.183.0
 

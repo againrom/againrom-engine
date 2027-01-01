@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"againrom/pkg/words"
 )
 
 // fixtureMismatch is a refusal over the mods as a LOAD seam returns it.
@@ -245,6 +247,30 @@ func TestModMismatchRowSplitsTheBracketedRuns(t *testing.T) {
 	want := noticeRow{{"Mod m: saved ", false}, {"1", true}, {", now ", false}, {"2", true}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestTheWindowSaysAModsOwnHireLeftWithHisGear(t *testing.T) {
+	for lang, want := range map[string]string{
+		"":   "Wren left the party with his gear until the mod that brings him is on",
+		"ru": "Wren: покинул отряд со своим снаряжением, пока не включен мод, который его приносит",
+	} {
+		a := newTestApp(t, nil, nil)
+		table := AuthoredWords()
+		table.Engine = words.For(lang)
+		a.SetWords(table, solidFont15(), nil)
+		w := a.flow.modMismatchWindow(ModMismatch{Reason: ModMismatchSet, Rows: []ModMismatchRow{
+			{Kind: ModMismatchOwnHire, Fate: ModFateKept, What: "Wren"},
+		}})
+		var got strings.Builder
+		if len(w.Runs) == 1 {
+			for _, run := range w.Runs[0] {
+				got.WriteString(run.Text)
+			}
+		}
+		if got.String() != want {
+			t.Errorf("%q: %d rows, %q, want %q", lang, len(w.Runs), got.String(), want)
+		}
 	}
 }
 

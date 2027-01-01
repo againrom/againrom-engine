@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -202,6 +203,50 @@ func TestUndoNamedMissionAcrossTabs(t *testing.T) {
 	steps = len(a.undoWorkspace)
 	if _, err := a.Undo(); err == nil || len(a.undoWorkspace) != steps || a.workspace.Package.Title != "Two" {
 		t.Fatalf("an undo of a title another tab changed: %v, %d steps of %d, title %q", err, len(a.undoWorkspace), steps, a.workspace.Package.Title)
+	}
+}
+
+func TestRedoOfAMissionTitleAfterATextInAnotherTab(t *testing.T) {
+	f, e := workspaceFixture(t)
+	builtCampaign(t, f)
+	e.SetWords(words.For(""))
+	e.Layout(1280, 800)
+	dir := openMapsMod(t, e, 2)
+	if err := workspaceField(e, "package", 9, "2"); err != nil {
+		t.Fatal(err)
+	}
+	openMapsTab(t, e, 0)
+	a := formHost(e)
+	lang := a.inspector.editorTextLanguage()
+	title := func(value string) {
+		t.Helper()
+		if _, err := formHost(e).SetWorkspaceField("package", missionTitleKey+"."+lang, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	title("One")
+	if _, err := a.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	openMapsTab(t, e, 1)
+	title("Other")
+	openMapsTab(t, e, 0)
+	if _, err := a.Redo(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	d, _, err := mod.DescribeMissions(dir, "ambush", lang)
+	if err != nil {
+		t.Fatal("the saved missions file is refused:", err)
+	}
+	got := map[string]string{}
+	for _, m := range d.Missions {
+		got[m.Key] = m.Title
+	}
+	if got["m1"] != "One" || got["m2"] != "Other" {
+		t.Fatalf("saved titles %q, want One and Other", got)
 	}
 }
 

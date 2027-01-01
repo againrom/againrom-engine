@@ -411,6 +411,53 @@ func (p *editorModDocument) restoreMissions(step, left *editorModDocument) error
 	return nil
 }
 
+func (s *mapInspectionEdits) restoreCited(w *editorWorkspaceState, step, left *editorModDocument) error {
+	var keys []string
+	for _, r := range step.Missions {
+		for _, key := range []string{r.TitleKey, r.BriefKey} {
+			if key != "" {
+				keys = append(keys, key)
+			}
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	var held [3]mod.Data
+	for i, d := range []*editorModDocument{step, left, w.Project} {
+		var err error
+		if held[i], err = s.heldRows(d, nil, textFiles()...); err != nil {
+			return err
+		}
+	}
+	want, was, now := held[0].Strings, held[1].Strings, held[2].Strings
+	type text struct{ lang, key, value string }
+	var texts []text
+	for _, key := range keys {
+		for _, l := range textLanguages() {
+			v, old := want[l][key], was[l][key]
+			if v != old && now[l][key] == old {
+				texts = append(texts, text{l, key, v})
+			}
+		}
+	}
+	if len(texts) == 0 {
+		return nil
+	}
+	err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
+		for _, v := range texts {
+			if err := (keyText{sets: t.Strings, key: &v.key}).set(v.lang, v.value); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return w.Project.citedTexts(s.inspector.pageLanguage())
+}
+
 // carriedOver restores the step's map, pages and labels in the current project.
 func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (*editorWorkspaceState, error) {
 	now := s.project0()
@@ -467,6 +514,11 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (
 	}
 	s.keepOtherDrafts(p, now)
 	w.Project = p
+	if departed != nil && departed.Project != nil {
+		if err := s.restoreCited(w, step.Project, departed.Project); err != nil {
+			return nil, err
+		}
+	}
 	w.Package.ID, w.Package.Title, w.Package.Manifest = pack.ID, pack.Title, mod.CloneManifest(pack.Manifest)
 	if p.Selected >= 0 && p.Selected < len(p.Missions) {
 		w.Package = modPackageSpec(p.Missions[p.Selected], w.Package)
