@@ -168,6 +168,16 @@ func PrecedenceOf(ordered []Entry) Precedence {
 	return p
 }
 
+func OneName(fields []PatchField, same map[string]string) []PatchField {
+	out := slices.Clone(fields)
+	for i := range out {
+		if name, ok := same[out[i].Name]; ok {
+			out[i].Name = name
+		}
+	}
+	return out
+}
+
 // Layered is the result of a layer step.
 type Layered[K comparable, R any] struct {
 	// Records are the merged records that are not switched off: layer 0's

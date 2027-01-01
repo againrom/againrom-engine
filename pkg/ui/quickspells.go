@@ -134,6 +134,7 @@ func (v *Viewer) quickSpell(slot int, ctrl bool, x, y int) {
 	if id := v.quickSpells[slot].Spell; id != 0 && !v.hudShown(hudPanelBook) && v.bookOffers(id) &&
 		v.canArmAttack() && v.commandCastActive() {
 		// The same one-shot arm as C (AI-QUICKINVOKE-279).
+		v.clearForBookPick()
 		v.armSpell()
 		v.spellNeedsBook, v.castOnce = false, true
 	}

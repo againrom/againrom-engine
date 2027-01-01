@@ -52,6 +52,7 @@ func ModCheckLines(res modrt.Result) []string {
 	for _, w := range res.Warnings {
 		lines = append(lines, "warning: "+w)
 	}
+	lines = append(lines, unpricedShelf(res.Data.Items)...)
 	words := map[int]string{}
 	for _, r := range res.Towns.Records {
 		if r.Off {
@@ -131,4 +132,23 @@ func (f *FrontEnd) CheckModPages(run modrt.Result) ([]string, error) {
 		}
 	}
 	return warnings, nil
+}
+
+func unpricedShelf(d mod.ItemData) []string {
+	last := map[string]mod.ItemRow{}
+	for _, r := range d.Rows {
+		last[r.Key] = r
+	}
+	for _, c := range d.Changes {
+		if c.Off != nil && *c.Off {
+			delete(last, c.Item)
+		}
+	}
+	var lines []string
+	for _, r := range d.Rows {
+		if l, ok := last[r.Key]; ok && l.Mod == r.Mod && l.Line == r.Line && l.Stock && l.Price == 0 {
+			lines = append(lines, fmt.Sprintf("warning: %s/%s:%d: item %q has shop = true and no price: it stands in the shop and cannot be bought. State its price.", r.Mod, r.File, r.Line, r.Key))
+		}
+	}
+	return lines
 }

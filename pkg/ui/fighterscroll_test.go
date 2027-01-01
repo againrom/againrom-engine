@@ -145,3 +145,30 @@ func TestAFighterAimsAnArmedScrollAtHimselfByClick(t *testing.T) {
 		}
 	}
 }
+
+func TestASpellKeyDropsTheScrollArmOfTheKeyBefore(t *testing.T) {
+	const scrollSpell, known uint32 = 24, 3
+	_, v := panelCasterApp(t)
+	v.SetEntities([]MapEntity{
+		{ID: panelCasterID, Cell: image.Pt(3, 3), Life: LifeAlive, CastCapable: true, SpellStateKnown: true, KnownSpells: 1 << known, MaxMana: 100, Mana: 100},
+		{ID: panelVictimID, Cell: image.Pt(7, 3), Life: LifeAlive},
+	})
+	scrolls := 0
+	v.SetItemCastSink(func(uint32, int, string, uint32, int, int, bool) { scrolls++ })
+	v.SetSpellbook(panelCasterID, []SpellEntry{{ID: known, Name: "Known"},
+		{ID: scrollSpell, Name: "Scroll", Unavailable: true, ItemCast: &BookItemCast{Index: 2, Key: "scroll"}}})
+	v.SetQuickSpells(&ShortcutSlots{{Spell: scrollSpell}, {Spell: known}})
+	if v.hudShown(hudPanelBook) {
+		v.toggleHudPanel(hudPanelBook)
+	}
+	v.quickSpell(0, false, -1, -1)
+	if v.itemCast == nil {
+		t.Fatal("setup: the key of the scroll did not arm it")
+	}
+	v.quickSpell(1, false, -1, -1)
+	x, y := cellPoint(v, 7, 3)
+	orders, _ := tapAt(v, x, y)
+	if v.itemCast != nil || scrolls != 0 || len(orders) != 1 || v.selectedSpell != known {
+		t.Fatalf("the click: orders %+v, %d scrolls spent, scroll %+v, spell %d", orders, scrolls, v.itemCast, v.selectedSpell)
+	}
+}

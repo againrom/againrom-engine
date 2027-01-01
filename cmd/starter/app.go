@@ -250,6 +250,7 @@ type app struct {
 	versionProgram string
 	versionProbe   uint64
 	checkProbe     uint64
+	editorChecking bool
 
 	components []string // rows of the notices file, read by the About view
 	notices    string   // the folder that holds that file, "" when absent
@@ -1561,6 +1562,9 @@ func editorArgs(root, cwd string, list bool) ([]string, error) {
 // the way Play starts the game when the list passed, and otherwise shows the
 // editor's own error output, which a window started without a console loses.
 func (a *app) openMapEditor() {
+	if a.editorChecking {
+		return
+	}
 	exe, over, args, check, err := a.mapEditorPlan()
 	if err != nil {
 		a.fail(cCannotOpenEditor, err)
@@ -1568,6 +1572,7 @@ func (a *app) openMapEditor() {
 	}
 	a.ok(cCheckingEditor, filepath.Base(exe), over.Key)
 	a.printed(nil)
+	a.editorChecking = true
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, check)
 		a.results <- result{kind: "editor", output: out, err: err, launch: append([]string{exe}, args...)}
@@ -1576,6 +1581,7 @@ func (a *app) openMapEditor() {
 
 // startMapEditor takes in the map list check of openMapEditor.
 func (a *app) startMapEditor(r result) {
+	a.editorChecking = false
 	exe := r.launch[0]
 	if r.err != nil {
 		a.printed(outputOf(r))

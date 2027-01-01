@@ -133,6 +133,8 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{between, "x = get_hires()[0].count + modify_hire(14, -1)", "", ""},
 		{between, "set_hire(3, level=2)", "", ""},
 		{between, "set_hire(3, level=12)", "set_hire: level is 12. Write a whole number from 1 to 9", ""},
+		{between, "n = 0\n    for u in e.party:\n        if n > 0:\n            give_item(u, 'axe', n)\n        n = n + 1", "", ""},
+		{between, "n = 0\n    if n > 0:\n        give_item(e.party[0], 'axe', n)\n        set_hire(3, level=n)", "", ""},
 		{kill, "x = get_hires()", "get_hires: " + hiresBetween, ""},
 		{town, "remove_hire(3)", "remove_hire: " + hiresBetween, ""},
 		{panel, "chance(50)", "", ""},

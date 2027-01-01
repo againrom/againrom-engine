@@ -225,6 +225,15 @@ func TestTavernLayerTwoModsOnOneRow(t *testing.T) {
 	if ch := f.Campaign.Value().chapter(30); !slices.Equal(ch.Inn, []int{0, 0}) {
 		t.Fatalf("the later mod's mission does not stand: %v", ch.Inn)
 	}
+	writeTownMod(t, dir, "d", "[[tavern]]\ntown = 1\nfrom = 30\nnpc = 22\n")
+	writeTownMod(t, dir, "e", strings.ReplaceAll(row, "%d", "31"), "d")
+	f, _, err = tavernLayerFront(t, dir, leaves, "d", "e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(f.Campaign.Value().Towns.catalog.Offers, func(r town.OfferRow) bool { return r.NPC == 22 && r.From == 30 }) {
+		t.Fatal("a later record of chapter 30 took the floor of the row away")
+	}
 }
 
 // A row a mod adds to East shows in East's tavern alone; the rows of layer 0

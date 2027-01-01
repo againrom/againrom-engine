@@ -391,6 +391,15 @@ func TestTwoModsOnOneTown(t *testing.T) {
 		t.Fatal("loss control: the ordered pair with its order ignored is accepted")
 	}
 
+	for _, c := range [][2]string{{"name", "Alpha"}, {"brief", "About"}} {
+		writeTownMod(t, dir, "plain-"+c[0], "[[town]]\nid = 1\n"+c[0]+" = \""+c[1]+"\"\n")
+		writeTownMod(t, dir, "keyed-"+c[0], "[[town]]\nid = 1\n"+c[0]+"-key = \"town.home\"\n")
+		writeTestPlayInput(t, filepath.Join(dir, "keyed-"+c[0], mod.StringsFile("en")), []byte("\"town.home\" = \"Keyed\"\n"))
+		if _, _, err := layeredFront(t, dir, "plain-"+c[0], "keyed-"+c[0]); err == nil ||
+			!strings.Contains(err.Error(), `town 1 `+c[0]+` is set by mod`) {
+			t.Fatalf("%s and %s-key unordered: %v", c[0], c[0], err)
+		}
+	}
 	writeTownMod(t, dir, "gamma", "[[town]]\nid   = 1\nname = \"Gamma\"\n")
 	if _, _, err := layeredFront(t, dir, "alpha", "gamma"); err == nil ||
 		!strings.Contains(err.Error(), `town 1 name is set by mod "alpha" and by mod "gamma"`) {
@@ -644,5 +653,23 @@ func TestModTownThatCanNeverOpenIsRefused(t *testing.T) {
 	}
 	if ids := f.Campaign.Value().Towns.catalog.IDs(); !slices.Equal(ids, []int{1, 2, 3, 4}) {
 		t.Fatalf("the chain's catalog holds %v", ids)
+	}
+}
+
+func TestCheckNamesAShopItemWithoutAPrice(t *testing.T) {
+	item := func(key string, line, price int, stock bool) mod.ItemRow {
+		return mod.ItemRow{Mod: "m", File: mod.ItemsFile, Line: line, Key: key, Price: int32(price), Stock: stock}
+	}
+	res := modrt.Result{}
+	res.Data.Items.Rows = []mod.ItemRow{item("free", 1, 0, true), item("priced", 9, 5, true),
+		item("hidden", 17, 0, false), item("fixed", 25, 0, true), item("fixed", 33, 5, true)}
+	var warned []string
+	for _, line := range ModCheckLines(res) {
+		if strings.HasPrefix(line, "warning:") {
+			warned = append(warned, line)
+		}
+	}
+	if len(warned) != 1 || !strings.Contains(warned[0], `data/items.toml:1: item "free" has shop = true and no price`) {
+		t.Fatalf("warnings %q", warned)
 	}
 }

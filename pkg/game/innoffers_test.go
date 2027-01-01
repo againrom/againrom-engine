@@ -228,6 +228,18 @@ off   = true
 
 // Inn rows can change alongside a town's name.
 func TestSecondGameModEditsAnInnTalk(t *testing.T) {
+	t.Run("stages and from are one field", func(t *testing.T) {
+		f, _, _ := secondModFront(t, 2108)
+		f.Table = secondTestInspector(t).table
+		dir := t.TempDir()
+		row := "[[inn]]\ntopic = 31\nnpc = 2108\n"
+		writeInnMod(t, dir, "one", row+"stages = [30]\n")
+		writeInnMod(t, dir, "floor", row+"from = 30\n")
+		_, err := f.setModTowns(runTownModsFor(t, "rom2-en", dir, "one", "floor").Towns, func(error) {})
+		if err == nil || !strings.Contains(err.Error(), "stages is set by mod") {
+			t.Fatal(err)
+		}
+	})
 	t.Run("a map sets the stage", func(t *testing.T) {
 		f, _, _ := secondModFront(t, 2108)
 		f.Table = secondTestInspector(t).table

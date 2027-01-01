@@ -519,13 +519,17 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		return nil, err
 	}
 	key := table.Key
+	var same map[string]string
+	if table == town.InnTable {
+		same = map[string]string{"from": "stages"}
+	}
 	patches := make([]mod.Patch[town.OfferKey, town.OfferRow], 0, len(d.Offers))
 	for _, r := range d.Offers {
 		apply := func(row *town.OfferRow) {
 			replaceHeroGate(row, r)
 			r.Apply(row)
 		}
-		patches = append(patches, mod.Patch[town.OfferKey, town.OfferRow]{Source: r.Source, Key: r.Key(), Fields: r.Fields, Off: r.Off, Apply: apply})
+		patches = append(patches, mod.Patch[town.OfferKey, town.OfferRow]{Source: r.Source, Key: r.Key(), Fields: mod.OneName(r.Fields, same), Off: r.Off, Apply: apply})
 	}
 	layer0 := map[town.OfferKey]town.OfferRow{}
 	for _, r := range base {

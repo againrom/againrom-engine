@@ -238,7 +238,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		if _, ok := firstOf[r.Mod]; !ok {
 			firstOf[r.Mod] = r.Source
 		}
-		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: r.Fields, Off: r.Off, Apply: r.Apply})
+		patches = append(patches, mod.Patch[int, town.Entry]{Source: r.Source, Key: r.Entry.ID, Fields: mod.OneName(r.Fields, map[string]string{"name-key": "name", "brief-key": "brief"}), Off: r.Off, Apply: r.Apply})
 	}
 	decoded := maps.Clone(base.descriptions)
 	hooks := shippedTownHooks()

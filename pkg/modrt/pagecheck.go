@@ -302,9 +302,9 @@ func (d *drawChecks) unitLiteral(target drawName, name, tier syntax.Expr, known 
 const numberFault = "number"
 
 // numberLiteral notes a number the call does not take, from 1 to most.
-func (d *drawChecks) numberLiteral(target drawName, x *syntax.CallExpr, name string, at int, most int64, known map[string]starlark.Value) {
+func (d *drawChecks) numberLiteral(target drawName, x *syntax.CallExpr, name string, at int, most int64) {
 	arg := elementArgument(x, name, at)
-	n, ok := writeLiteral(arg, known).(starlark.Int)
+	n, ok := writeLiteral(arg, nil).(starlark.Int)
 	if !ok {
 		return
 	}
@@ -647,7 +647,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 						d.words = append(d.words, number)
 						arg := elementArgument(x, "level", 2)
-						if v := writeLiteral(arg, known); v != nil {
+						if v := writeLiteral(arg, nil); v != nil {
 							if _, err := hireLevel(v); err != nil {
 								d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: err.Error()})
 							}
@@ -664,10 +664,10 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 					case "give_item", "take_item", "count_item", "has_room":
 						word = elementArgument(x, "name", 1)
 						if target.name == "give_item" || target.name == "take_item" {
-							d.numberLiteral(target, x, "count", 2, mostItems, known)
+							d.numberLiteral(target, x, "count", 2, mostItems)
 						}
 					case "get_units":
-						d.numberLiteral(target, x, "reach", 1, farthest, known)
+						d.numberLiteral(target, x, "reach", 1, farthest)
 					}
 					d.literal(target.name, word)
 					if arg := elementArgument(x, "on_press", -1); arg != nil {

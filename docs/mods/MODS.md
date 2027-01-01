@@ -190,7 +190,7 @@ the other mod mandatory.
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/story/1901_2000/1941/story.md` |
 | dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/story/1901_2000/1996/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; the last mod in load order gives a mission's `map-point`, with or without `load-after`; `off` switches a mission off; one guest mission plays after one win | Missions, Moving a mission on the world map, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `docs/story/2101_2200/2164/story.md`, `DIV-4001`, `DIV-8043` |
-| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a hire by `hire` and `from` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row, an inn row or a hire's row of an earlier mod | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
+| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a hire by `hire` and `from` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row, an inn row or a hire's row of an earlier mod. `name` and `name-key` count as one field, as do `brief` and `brief-key`, and `stages` and `from` of an inn row | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/story/1601_1700/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/story/1901_2000/1985/story.md` |
 | objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
@@ -3958,7 +3958,8 @@ shop = true
   helmet. Its `slot` then only says which table holds its row. Without
   `position` the item is worn in `slot`.
 - `defence` and `absorption` take 0..1000000000, `weight` 0..1000000
-  and `price` 0..100000000. All four default to zero. `for` defaults
+  and `price` 0..100000000. All four default to zero; an item with `shop = true`
+  needs a `price` above zero, or nobody can buy it, and the check says so. `for` defaults
   to `"any"` and also accepts `"fighter"` or `"mage"`. `shop` defaults
   to `false`.
 - Across item tables, `sprite` is a PNG with each side 1 to 80 pixels
@@ -7322,7 +7323,7 @@ or switches the row off with `off = true`.
 |---|---|
 | `town` | part of the key; the town whose tavern shows the row; absent, town 1 of the first game's catalog, Plagat |
 | `chapter` | part of the key; the main mission whose chapter the row belongs to (30, 40, ...) |
-| `from` | written instead of `chapter`: the row stands in that chapter and every later one. It is not offered while its quest is taken, on the available list; it stops for good when its mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter |
+| `from` | written instead of `chapter`: the row stands in that chapter and every later one. It is not offered while its quest is taken, on the available list; it stops for good when its mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter. A later `chapter` record over such a row keeps the `from` |
 | `npc` | part of the key; the NPC record that speaks; a chapter names a record in one town, and a record of several rows there tells them apart by `order` |
 | `order` | part of the key when stated, -64 to 64; absent, 0, the scenario's own rows; a negative order stands before them. Rows of one record in a chapter have distinct orders |
 | `mission` | the mission the talk offers; 0 is a talk with nothing to give (REG-SCN-064). A heard mission is queued and registered on leaving the tavern (TAVERN-023, TAVERN-024) |

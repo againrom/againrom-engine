@@ -47,6 +47,19 @@ func TestMapEditorChecksTheBaseThenStartsBesideTheStarter(t *testing.T) {
 	if a.closing || len(r.fakes.started) != 2 {
 		t.Fatalf("closing=%v started %d", a.closing, len(r.fakes.started))
 	}
+	var pending []func()
+	async := a.deps.async
+	a.deps.async = func(f func()) { pending = append(pending, f) }
+	a.openMapEditor()
+	a.openMapEditor()
+	for _, f := range pending {
+		f()
+	}
+	a.poll()
+	if len(r.fakes.started) != 3 {
+		t.Fatalf("two clicks before the check answers started %d editors", len(r.fakes.started)-2)
+	}
+	a.deps.async = async
 	r.fakes.startErr = errors.New("boom")
 	a.openMapEditor()
 	a.poll()

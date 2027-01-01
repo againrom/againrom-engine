@@ -1034,6 +1034,9 @@ func OfferKeys(table town.OfferTable) []string { return offerKeyNames(table, fal
 func (r OfferRecord) Apply(row *town.OfferRow) {
 	row.Place = r.Table.Place()
 	for _, k := range offerTables[r.Table] {
+		if k.name == offerChapter.name && (len(row.Stages) > 0 || row.From > 0) {
+			continue
+		}
 		if k.key || slices.ContainsFunc(r.Fields, func(f PatchField) bool { return f.Name == k.name }) {
 			k.copy(row, r.Row)
 		}

@@ -24,11 +24,16 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] When a mod comes back during a mission that guests play, a thing of it that belongs to your waiting hero now waits for him. It went to the guest and could leave with her.
 - [BASE] When a mod goes off during a chain of guest missions, a companion who waited and plays the next one no longer carries plain things in place of the mod's.
+- [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
 
 ### For map makers and modders
 
 - [BASE] Redo of a town's name or of an added character now brings its name back in both languages after you typed a text in another tab. A town lost its name without a word, and a character showed the other language's name or could not be redone.
 - [BASE] A new title or briefing of a mission whose texts stand in page files now changes one language. The game in the other language showed the new text in place of its own page, and the editor showed one language's page under both.
+- [BASE] The check of a mod now names an item that is sold in shops and has no price. It stood on the shelf and could not be bought.
+- [BASE] Two mods that set one town's name or brief, one as text and one by a key, are now refused without a load order, as the guide says. The same holds for `stages` and `from` of an inn row, and a later tavern or shop row of one chapter keeps an earlier mod's `from`.
+- [Starter] A double click on the map editor button now opens one editor. It used to open two.
+- [BASE] The check of a mod no longer calls a right script broken over a count, a reach or a hire level held in a name, such as a count of 0 behind an `if` or one that grows in a loop. A wrong number written in the call itself is still named.
 
 ## 0.184.0
 
