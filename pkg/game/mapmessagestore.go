@@ -193,7 +193,9 @@ func (x *MapInspector) eventTextFile(a textAddress, source string) ([]byte, erro
 
 // installEventText is the install's own event text at a as a UTF-8 file: what
 // the game serves when no mod holds the file. The row is read under the
-// empty code, which keeps the stored bytes.
+// empty code, which keeps the stored bytes. The town text decodes also with a
+// byte a mod's text file cannot write back: the game serves the lines the
+// author left alone as installed. Every other text needs the round trip.
 func (x *MapInspector) installEventText(a textAddress) ([]byte, error) {
 	if x.archives == nil || x.archives.Containers == nil {
 		return nil, errNoTextArchive
@@ -204,7 +206,11 @@ func (x *MapInspector) installEventText(a textAddress) ([]byte, error) {
 		return nil, raw.err()
 	}
 	code := InstallTextCode(src, x.archives.Game().Edition())
-	text, ok := code.modTextOf(raw.bytes(), x.textSelector())
+	selector := x.textSelector()
+	text, ok := code.modTextOf(raw.bytes(), selector)
+	if !ok && mod.FoldAddress(a.path) == mod.FoldAddress(secondTownText) {
+		text, ok = code.modTextDecoded(raw.bytes(), selector)
+	}
 	if !ok {
 		return nil, errors.New(x.word("editor.text.codec"))
 	}

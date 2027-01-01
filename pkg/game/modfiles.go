@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -292,6 +293,7 @@ func modTextCheck(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 		err = fmt.Errorf("the install's alphabet has no %q (%U)", r, r)
 	}
 	body := c.code.modTextFile(modLineEnds(f.Bytes), c.selector)
+	body = c.modTextKeepInstalled(body)
 	for _, d := range worldMapDescriptions {
 		if d.Text != nil && mod.FoldAddress(d.Text.Source) == mod.FoldAddress(f.Address) {
 			merged, refused := withTextSections(string(c.installed), string(body))
@@ -299,6 +301,34 @@ func modTextCheck(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 		}
 	}
 	return body, err
+}
+
+// modTextKeepInstalled serves each line body shares with the installed file
+// in the bytes the install holds, since the mod text encoding loses some
+// (0x92 comes back as 0x27); an ambiguous line is left to the author's bytes.
+func (c modFileCheck) modTextKeepInstalled(body []byte) []byte {
+	installed := bytes.SplitAfter(c.installed, []byte("\n"))
+	kept := map[string][]byte{}
+	for _, line := range installed {
+		u, ok := c.code.modTextDecoded(line, c.selector)
+		asMod := c.code.modTextFile(modLineEnds(u), c.selector)
+		if ok && !bytes.Equal(asMod, line) {
+			kept[string(asMod)] = line
+		}
+	}
+	if len(kept) == 0 {
+		return body
+	}
+	for _, line := range installed {
+		delete(kept, string(line))
+	}
+	lines := bytes.SplitAfter(body, []byte("\n"))
+	for i, line := range lines {
+		if orig, ok := kept[string(line)]; ok {
+			lines[i] = orig
+		}
+	}
+	return bytes.Join(lines, nil)
 }
 
 // modStripCheck holds a new terrain strip to the tile loader's strip rule.

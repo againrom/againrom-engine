@@ -64,6 +64,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod script can give a unit of a computer player an order with `order_unit`: move, attack, patrol, guard, defend, follow and the rest. The check names a wrong order or a target the order does not take.
 - [BASE] `on_item_used` tells a mod when a unit spends a potion, a scroll or a book, and how much health it gave.
 - [BASE] `on_gear_changed` tells a mod when a hero changes what he wears, with the things he put on and the things he took off.
+- [BASE] The editor now takes a new text of a town talk on the English second game; it refused every one. A line of a game text that a mod leaves as it was stays byte for byte.
 
 ## 0.184.0
 

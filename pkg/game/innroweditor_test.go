@@ -739,3 +739,31 @@ func TestTownsPageAddsAndClosesATownOfTheSecondGame(t *testing.T) {
 		}
 	}
 }
+
+// A byte of the town text that a mod's text file cannot write back stays, and a new talk is accepted.
+func TestSecondGameTalkBesideALossyByteKeepsIt(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "inn", "# Inn rows.\n")
+	s := innEditor(t, filepath.Join(root, "inn"))
+	installed := "#npc2108talk31\r\n<part=1 npc=2108>\r\nOld words.\r\n#other\r\nKeep\x92s.\r\n"
+	s.inspector.archives.Containers.Overlay(secondTownText, func() ([]byte, error) {
+		return []byte(installed), nil
+	})
+	key := townsOfferName(town.OfferKey{Table: town.InnTable, NPC: 2108, Topic: 31})
+	setTowns(t, s, key+"talk.en", "New words.")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	res := runTownModsFor(t, "rom2-en", root, "inn")
+	own, err := serveModFiles(s.inspector.archives, res.Files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := own.Containers.ReadFile(secondTownText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(installed, "Old words.", "New words.", 1); string(got) != want {
+		t.Fatalf("town text is %q, want %q", string(got), want)
+	}
+}

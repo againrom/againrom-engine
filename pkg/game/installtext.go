@@ -1436,6 +1436,12 @@ func dosCyrillic(b []byte) bool {
 	return dos > windows
 }
 
+// modTextDecoded is b in a mod's UTF-8 without the round trip modTextOf
+// demands: false when a byte has no rune.
+func (c TextCode) modTextDecoded(b []byte, selector int) ([]byte, bool) {
+	return decodeFontText(c.Bytes(b), selector)
+}
+
 // modTextOf is modTextFile's inverse: an install text file as a mod's UTF-8
 // text file, and false when that file would not serve back as b.
 func (c TextCode) modTextOf(b []byte, selector int) ([]byte, bool) {
