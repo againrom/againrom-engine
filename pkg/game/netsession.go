@@ -367,7 +367,7 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id, host uint64) (u
 	return id, host
 }
 
-const netProtocol = "/6"
+const netProtocol = "/7"
 
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
@@ -386,6 +386,9 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 	opts.Values, opts.Present = values, present
 	self := SessionStart{Game: f.Base().Profile.ID, Build: f.runtime.build + netProtocol, Mods: f.modDigest(), Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
 		Options: opts, Launch: f.runtime.launchOptions()}
+	if f.Table != nil {
+		self.Data = f.Table.Installed
+	}
 	if !host {
 		self.Identity, self.LastHost = f.netIdentity(file, c.doc, 0, 0)
 	}
@@ -553,10 +556,6 @@ func (g *netGame) poll() {
 			// He counts the maps as the host does, who may have played some.
 			g.gen, g.self.Gen = st.Gen, st.Gen
 		}
-		if st.Game != g.self.Game {
-			g.part(g.f.Words.Engine.Text("connect.othergame"))
-			return
-		}
 		if line := g.unlike(st); line != "" {
 			g.part(line)
 			return
@@ -645,21 +644,50 @@ func (g *netGame) slot() uint32 {
 	return sessionSeats()[1]
 }
 
-// unlike names what keeps the other player out of this game: another program,
-// other mods, or a character of the same name (R2-SESSION-1092). It is empty
-// when nothing does.
 func (g *netGame) unlike(st SessionStart) string { return g.self.unlike(st, g.f.Words.Engine) }
 
+// unlike names the first difference in game and language, program, mods or
+// game files, then checks for the same character name (R2-SESSION-1092).
+// It returns an empty string when these checks pass.
 func (own SessionStart) unlike(st SessionStart, words interface{ Text(string) string }) string {
 	switch {
+	case st.Game != own.Game: // DIV-8075
+		return words.Text("connect.othergame")
 	case st.Build != own.Build:
 		return fmt.Sprintf(words.Text("connect.otherbuild"), cmp.Or(own.Build, "?"), cmp.Or(st.Build, "?"))
 	case st.Mods != own.Mods:
 		return words.Text("connect.othermods")
+	case st.Data != own.Data: // DIV-8076
+		return fmt.Sprintf(words.Text("connect.otherdata"), differentFiles(own.Data, st.Data))
 	case st.Name != "" && st.Name == own.Name:
 		return words.Text("connect.samename")
 	}
 	return ""
+}
+
+func differentFiles(a, b mapload.RuleDigest) string {
+	var parts []string
+	type file struct {
+		name string
+		a, b uint64
+	}
+	group := func(archive string, files ...file) {
+		var names []string
+		for _, file := range files {
+			if file.a != file.b {
+				names = append(names, file.name)
+			}
+		}
+		if len(names) != 0 {
+			parts = append(parts, archive+" ("+strings.Join(names, ", ")+")")
+		}
+	}
+	group("world.res", file{"data.bin", a.DataBin, b.DataBin}, file{"map.reg", a.Map, b.Map},
+		file{"ai.reg", a.Guard, b.Guard}, file{"itemname.pkt", a.Items, b.Items})
+	group("scenario.res", file{"npc.reg", a.NPC, b.NPC})
+	group("main.res", file{"heropicture.txt", a.Bodies, b.Bodies})
+	group("graphics.res", file{"projectiles.reg", a.Projectiles, b.Projectiles}, file{"units.reg", a.Units, b.Units})
+	return strings.Join(parts, ", ")
 }
 
 // modDigest names the active mods that change the World, with their files,

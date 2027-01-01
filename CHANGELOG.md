@@ -27,6 +27,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
 - [ROM2] A town saved while a mission of a mod is open on the map now keeps everything also when the second copy of it inside the file is damaged. The file could name the wrong place of the party.
 - [ROM2] Mods can now bring new towns to the second game. A save made in such a town does not open in an older 1.x build. Without the mod it opens in the nearest town of the game.
+- [BASE] If your game files differ, the connection window now lists the files to check before you play. Previously the game could break off during a mission.
 
 ### For map makers and modders
 

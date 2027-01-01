@@ -2044,7 +2044,8 @@ Its `None` passes the question back to the mod before it, and so does an error. 
 The first other answer stands, `False` and `0` too, and the rest are not asked. To be asked before another mod, name that mod in `load-after`.
 The facts and [`on_before_damage`](#change-harm-with-on_before_damagee) run in every mod and need no order.
 Use the same mods, files, order and starter values for network play
-and to resume a mission.
+and to resume a mission. Both network players also need the same version
+of AgainROM and the same game in the same language with unchanged game files.
 
 ### Try it
 

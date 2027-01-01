@@ -419,15 +419,6 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 			}
 		}
 	}
-	g := &netGame{f: s.f[0], self: SessionStart{Build: "1", Mods: "a"}}
-	for _, tc := range []struct {
-		peer SessionStart
-		want string
-	}{{SessionStart{Build: "1", Mods: "a"}, ""}, {SessionStart{Mods: "a"}, "?"}, {SessionStart{Build: "1"}, g.f.Words.Engine.Text("connect.othermods")}} {
-		if line := g.unlike(tc.peer); (line == "") != (tc.want == "") || !strings.Contains(line, tc.want) {
-			t.Fatalf("a peer of %+v gets %q", tc.peer, line)
-		}
-	}
 	if sold != 1 {
 		t.Fatalf("%d heroes bought the one unit", sold)
 	}

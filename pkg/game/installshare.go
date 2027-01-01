@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/installpath"
 	"againrom/pkg/mod"
@@ -28,6 +29,7 @@ type installShare struct {
 	structuresErr error
 	units         *terrain.UnitSet
 	unitsErr      error
+	unitClasses   *data.UnitClasses
 	unitSounds    map[int32]UnitSound
 	// Read on a front end's first town.
 	townSchool *lazyLoad[*ui.TownSchoolArt]
@@ -116,7 +118,7 @@ func readInstallShare(archives *Archives, units *terrain.UnitSet) *installShare 
 	s := &installShare{archives: archives}
 	s.statics, s.staticsErr = LoadStatics(archives.Containers)
 	s.structures, s.structuresErr = LoadStructures(archives.Containers)
-	s.units, s.unitSounds, s.unitsErr = loadUnitRegistry(archives.Containers, units)
+	s.units, s.unitSounds, s.unitClasses, s.unitsErr = loadUnitRegistry(archives.Containers, units)
 	square, src := TownDescription(archives.Base.Profile), archives.artSource()
 	art := newTownArtLoads(square, src)
 	s.townSchool, s.townTavern, s.townSquare = art.school, art.tavern, art.square

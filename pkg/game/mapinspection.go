@@ -117,10 +117,12 @@ func NewMapInspector(root string) (*MapInspector, error) {
 	if x.structures, err = LoadStructures(a.Containers); err != nil {
 		return nil, err
 	}
-	if x.units, err = LoadUnits(a.Containers); err != nil {
+	units, _, classes, err := loadUnitRegistry(a.Containers, nil)
+	if err != nil {
 		return nil, err
 	}
-	defs, err := LoadDefinitionsOf(a.Containers, a.Base.Profile)
+	x.units = units
+	defs, err := loadDefinitionsFor(a.Containers, a.Base.Profile, classes, nil)
 	if err != nil {
 		return nil, err
 	}

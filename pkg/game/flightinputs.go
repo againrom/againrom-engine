@@ -52,8 +52,15 @@ func flightInputsWith(src terrain.EntrySource, spells *data.SpellPresentation, p
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	in := buildFlightInputs(spells, profile.FlightProfile, profile.classRule(nil), installedPictureRows(pictures), installedClassRows(classes))
-	return &in, nil
+	return profile.registryInputs(spells, installedPictureRows(pictures), installedClassRows(classes)), nil
+}
+
+func (p flightProfile) registryInputs(spells *data.SpellPresentation, pictures []flightPictureRow, classes []flightClassRow) *sim.FlightInputs {
+	if !p.registryRows {
+		return nil
+	}
+	in := buildFlightInputs(spells, p.FlightProfile, p.classRule(nil), pictures, classes)
+	return &in
 }
 
 func flightPictures(spells *data.SpellPresentation) map[int32]sim.FlightPicture {

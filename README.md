@@ -248,10 +248,11 @@ same local network, the host's router must also pass that port on to his
 computer. For another port, both type it after the address, for example
 `0.0.0.0:7500`.
 
-Both players need the same game in the same language, the same version of
-AgainROM, and the same mods in the same versions, order and settings. If
-something differs, the connection window says what. If the other player lacks the
-host's map, he receives it from the host.
+Both players need the same game in the same language, the same unchanged
+game files, the same version of AgainROM, and the same mods in the same
+versions, order and settings. If something differs, the connection window
+says what. If the other player lacks the host's map, he receives it from
+the host.
 
 A player who leaves or loses the connection can join again with his character,
 and the host plays on meanwhile. When the host leaves, the game ends for both.

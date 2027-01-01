@@ -61,11 +61,8 @@ type Definitions struct {
 // and returns everything this package takes from it, plus the shipped body
 // list read straight off main.res and the build's straight Acid Stream rows.
 func LoadDefinitionsOf(fsys *vfs.FS, p base.Profile) (*Definitions, error) {
-	d, err := loadDefinitionsFor(fsys, p.GameOf())
-	if err == nil {
-		setProfileRules(&d.Table.Build, p)
-	}
-	return d, err
+	classes, err := loadUnitClasses(fsys)
+	return loadDefinitionsFor(fsys, p, classes, err)
 }
 
 // setProfileRules sets the build rules a profile names.
@@ -86,8 +83,9 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.AppendAreaTarget = p.AppendAreaTarget
 }
 
-// loadDefinitionsFor reads the table layout of g; the empty game is the first.
-func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
+// A front end already has the unit classes used for pictures and sounds.
+func loadDefinitionsFor(fsys *vfs.FS, p base.Profile, classes *data.UnitClasses, classErr error) (*Definitions, error) {
+	g := p.GameOf()
 	b, err := fsys.ReadFile(tableAddress)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", tableAddress, err)
@@ -146,14 +144,16 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 	// Not fatal, and reported by nothing beyond the field itself — see
 	// Definitions.Bodies.
 	d.Bodies, _ = ReadBodyList(fsys)
-	if filesOf(g).flight.registryRows {
-		if d.Table.Projectiles, err = loadProjectileRecordsOrAbsent(fsys); err != nil {
-			return nil, err
-		}
-		if d.Table.FlightInputs, err = flightInputsWith(fsys, data.SpellPresentationNamed(g.Edition().Spells), filesOf(g).flight, d.Table.Projectiles); err != nil {
-			return nil, err
-		}
+	profile := filesOf(g).flight
+	d.Table.Projectiles, err = loadProjectileRecordsOrAbsent(fsys)
+	if err != nil && profile.registryRows {
+		return nil, err
 	}
+	if classErr != nil && profile.registryRows && !errors.Is(classErr, fs.ErrNotExist) {
+		return nil, classErr
+	}
+	pictures, units := installedPictureRows(d.Table.Projectiles), installedClassRows(classes)
+	d.Table.FlightInputs = profile.registryInputs(data.SpellPresentationNamed(g.Edition().Spells), pictures, units)
 	// NOT FATAL, for the same reason: a missing item-name table narrows what
 	// itemName (world.go) can show a code by, it does not stop a mission
 	// from opening. Its lines are main.res text, not world.res, so it rides
@@ -180,6 +180,8 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 	if rows := LoadTextTable(fsys, npcNamesPath, InstallTextCode(fsys, g.Edition())); rows != nil {
 		d.Table.NPCNames = rows.lines
 	}
+	setProfileRules(&d.Table.Build, p)
+	d.Table.Installed = installedRules(d, f, pictures, units, classes)
 	return d, nil
 }
 

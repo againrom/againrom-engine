@@ -60,15 +60,15 @@ func LoadUnits(src terrain.EntrySource) (*terrain.UnitSet, error) {
 // loadUnitRegistry is the unit set and the per-class sound table, both from one
 // read and parse of units.reg. A set already read is kept as it is, so a caller
 // that holds one does not decode the sprites again.
-func loadUnitRegistry(src terrain.EntrySource, have *terrain.UnitSet) (*terrain.UnitSet, map[int32]UnitSound, error) {
+func loadUnitRegistry(src terrain.EntrySource, have *terrain.UnitSet) (*terrain.UnitSet, map[int32]UnitSound, *data.UnitClasses, error) {
 	classes, err := loadUnitClasses(src)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	if have != nil {
-		return have, unitSounds(classes), nil
+	if have == nil {
+		have = unitSet(src, classes)
 	}
-	return unitSet(src, classes), unitSounds(classes), nil
+	return have, unitSounds(classes), classes, nil
 }
 
 // loadUnitClasses reads and parses units.reg: the one parse an install's unit

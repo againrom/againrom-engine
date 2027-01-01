@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -51,6 +52,25 @@ func (d Difficulty) defined() bool {
 	return d == DifficultyEasy || d == DifficultyNormal || d == DifficultyHard
 }
 
+// RuleDigest holds the installed rules by source, before in-memory mod edits.
+type RuleDigest struct {
+	DataBin, Map       uint64
+	Guard              uint64 `json:"AI"`
+	Items              uint64
+	NPC, Bodies        uint64
+	Projectiles, Units uint64
+}
+
+// Even eight maximum uint64 values fit in 512 bytes with their field names.
+// Bound the object before the JSON decoder processes any supplied keys.
+func (d *RuleDigest) UnmarshalJSON(b []byte) error {
+	if len(b) > 512 {
+		return errors.New("installed rules too long")
+	}
+	type fields RuleDigest
+	return json.Unmarshal(b, (*fields)(d))
+}
+
 // Table is the definition table as a world builder consumes it: the three
 // collections a placement can resolve against, and nothing else of the eleven.
 //
@@ -60,6 +80,8 @@ func (d Difficulty) defined() bool {
 // map's fault. A nil Table, and a nil collection inside one, are both "no
 // table": every search over them reports no match.
 type Table struct {
+	Installed RuleDigest
+
 	Units  data.Collection
 	Humans data.Collection
 

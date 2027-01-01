@@ -12,13 +12,15 @@ import (
 // a World whose install states none (BuildRules.MinimalGuardRange).
 const minimalGuardRange = 8
 
-// guardFloor is the floor the World runs under (AI-450, R2-ENGINE-3007).
-func (w *World) guardFloor() int32 {
-	if w.build.MinimalGuardRange == nil {
+// GuardFloor is the group's effective notice floor (AI-450, R2-ENGINE-3007).
+func (b BuildRules) GuardFloor() int32 {
+	if b.MinimalGuardRange == nil {
 		return minimalGuardRange
 	}
-	return *w.build.MinimalGuardRange
+	return *b.MinimalGuardRange
 }
+
+func (w *World) guardFloor() int32 { return w.build.GuardFloor() }
 
 // raiseToGuardFloor compares the sum with the whole floor and stores the
 // floor's low byte (R2-ENGINE-3008).

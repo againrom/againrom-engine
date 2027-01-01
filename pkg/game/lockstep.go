@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -111,10 +112,10 @@ const (
 type SessionStart struct {
 	Gen  uint32 `json:",omitempty"`
 	Game string
-	// Build and Mods are the sender's program version and the digest of its
-	// active mods that change the World; both must be the same on both peers.
+	// Both peers check the program, active rules mods and installed data.
 	Build     string
 	Mods      string
+	Data      mapload.RuleDigest
 	Name      string
 	Character []byte
 	Identity  uint64 `json:",omitempty"`

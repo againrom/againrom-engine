@@ -170,7 +170,7 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 		g.start.Identity != 0 && g.start.Identity == n.entrant.Identity
 	switch {
 	case g.t.Err() != nil, late && !g.held,
-		g.start != nil && (g.start.Game != n.self.Game || n.self.unlike(*g.start, n.f.Words.Engine) != ""):
+		g.start != nil && n.self.unlike(*g.start, n.f.Words.Engine) != "":
 		// His own game tells an unlike player why.
 		_ = g.t.Close()
 		n.guest = nil

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"againrom/pkg/random"
+	"againrom/pkg/words"
 )
 
 func TestServerWaitsForCharacterChoiceAndShowsAddressFailure(t *testing.T) {
@@ -200,6 +201,38 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			if lay.List.Rows != 9 || len(lay.Wells) != 18 || lay.Wells[0].Rect.Dy() != lay.List.Pitch-1 {
 				t.Fatalf("lists of %d rows, %d row frames, want two lists of nine framed rows", lay.List.Rows, len(lay.Wells))
 			}
+			const parts = "world.res (data.bin, map.reg, ai.reg, itemname.pkt), scenario.res (npc.reg), main.res (heropicture.txt), graphics.res (projectiles.reg, units.reg)"
+			for _, lang := range []string{"english", "russian"} {
+				w := words.For(lang)
+				for _, line := range []string{w.Text("connect.othermods"), fmt.Sprintf(w.Text("connect.otherdata"), parts)} {
+					c := a.flow.loadUI.connect
+					c.showRefusal(a.flow.menuText(line))
+					font := a.flow.menuFont
+					layout := c.run.layout(font, a.flow.loadPage().Panel)
+					n := len(c.run.noticeLines(font, layout, connectDisplay))
+					if n < 1 || n > layout.List.Rows || layout.List.Rect.Max.Y > layout.Answers[0].Min.Y {
+						t.Fatalf("%s: %q needs %d lines in %v", lang, line, n, layout.List)
+					}
+				}
+			}
+			saved := a.flow.loadUI.connect
+			host := &testNetMapGame{lobby: NetLobby{Host: true, Map: "Arena", Players: []string{"Keeper"}}}
+			a.flow.hostGame(saved.character, host)
+			w := words.For("english")
+			for _, line := range []string{fmt.Sprintf(w.Text("connect.otherdata"), parts), w.Text("session.net.left"), ""} {
+				host.lobby.Said = line
+				a.flow.pollGame()
+				got := box("Create or Join Game")
+				rows := []string{host.lobby.Map}
+				if line != "" {
+					rows = append(rows, a.flow.menuText(line))
+				}
+				if !slices.Equal(got.Heads, games.Heads) || !slices.Equal(got.Rows, rows) || !slices.Equal(got.Players, host.lobby.Players) {
+					t.Fatalf("host lobby with %q: %+v", line, got)
+				}
+			}
+			a.flow.closeGame()
+			a.flow.loadUI.connect = saved
 			// The title and Players head grey, the Games head gold.
 			inks := map[string]color.RGBA{}
 			for _, ln := range lay.Lines {

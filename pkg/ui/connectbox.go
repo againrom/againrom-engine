@@ -209,6 +209,9 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		if c.lobby.Fetch != "" {
 			d.Runs = []noticeRow{{{Text: f.menuText(c.lobby.Fetch)}}}
 		}
+		if c.lobby.Said != "" {
+			d.Runs = append(d.Runs, noticeRow{{Text: f.menuText(c.lobby.Said)}})
+		}
 		var players []noticeRow
 		for _, name := range c.lobby.Players {
 			players = append(players, noticeRow{{Text: f.menuText(name)}})
@@ -335,6 +338,14 @@ func (f *flow) closeGame() {
 	c.game, c.lobby = nil, NetLobby{}
 }
 
+// Show the refusal across both columns. The page message underneath the
+// connection box can be hidden, including when it stands over the generator.
+func (c *connection) showRefusal(line string) {
+	c.run.Heads, c.run.Lists = nil, nil
+	c.run.Runs = []noticeRow{{{Text: line}}}
+	c.run.top = 0
+}
+
 // pollGame reads the lobby's game: a refusal closes the box with its line,
 // an opened map is entered, and the box shows the map and the players.
 func (f *flow) pollGame() {
@@ -349,6 +360,7 @@ func (f *flow) pollGame() {
 		f.closeGame()
 		f.showConnection(connectGames)
 		f.sayEngine(l.Refused)
+		c.showRefusal(f.msg)
 	case l.Open != nil:
 		character := c.character
 		c.game, c.lobby = nil, NetLobby{}
@@ -362,9 +374,9 @@ func (f *flow) pollGame() {
 	default:
 		if l.Said != c.lobby.Said {
 			f.sayEngine(l.Said)
-			c.lobby.Said = l.Said
+			c.run.top = 0
 		}
-		if !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready || l.Waiting != c.lobby.Waiting || l.Fetch != c.lobby.Fetch {
+		if l.Said != c.lobby.Said || !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready || l.Waiting != c.lobby.Waiting || l.Fetch != c.lobby.Fetch {
 			c.lobby = l
 			c.run.Dialog = f.connectionDialog(connectLobby)
 		}

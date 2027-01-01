@@ -89,7 +89,7 @@ var laterIDs = map[string]bool{
 	"options.autocast_hint": true, "options.autocast_hint_off": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
 	"session.net.waits": true,
-	"connect.local":     true, "connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.samename": true, "connect.nomap": true, "connect.full": true, "connect.refused": true, "connect.over": true, "session.net.nomap": true,
+	"connect.local":     true, "connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.otherdata": true, "connect.samename": true, "connect.nomap": true, "connect.full": true, "connect.refused": true, "connect.over": true, "session.net.nomap": true,
 	"dialogue.answers": true, "dialogue.answered": true, "spell.areaWait": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
 	"mapchoice.otherstrong": true, "mapchoice.otherweak": true,

@@ -88,13 +88,18 @@ func spellPicturesFront(t *testing.T, table *mapload.Table, fs *vfs.FS) *FrontEn
 		game = base.GameROM2
 	}
 	presentation := data.SpellPresentationNamed(game.Edition().Spells)
-	in, err := loadFlightInputs(fs, presentation, filesOf(game).flight)
+	records, err := loadProjectileRecordsOrAbsent(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t2.Projectiles = records
+	in, err := flightInputsWith(fs, presentation, filesOf(game).flight, records)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t2.FlightInputs = in
 	a := &Archives{Containers: fs, Base: base.Match{Profile: base.Profile{Game: game}}}
-	return &FrontEnd{InstallResources: InstallResources{Table: &t2, Archives: a, Projectiles: loadProjectilesOrNil(fs, presentation.Game)}}
+	return &FrontEnd{InstallResources: InstallResources{Table: &t2, Archives: a, Projectiles: projectileSet(fs, records, presentation.Game)}}
 }
 
 // spellPicturesMod is the spell rows of a mod folder holding files, read as

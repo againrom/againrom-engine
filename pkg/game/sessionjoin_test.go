@@ -252,14 +252,14 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 		if err := s.app[1].HeadlessConnectionAnswer(1); err != nil {
 			t.Fatal(err)
 		}
-		s.step(t, what, func() bool { return s.app[1].HeadlessMessage() == want })
+		s.step(t, what, func() bool { return s.app[1].HeadlessMessageText() == want })
 		if box, open := s.app[1].HeadlessConnection(); !open || len(box.Players) != 0 || s.f[1].live != nil {
 			t.Fatalf("%s: the refused player has box %+v (%v)", what, box, open)
 		}
 	}
 	build := s.f[1].runtime.build
 	s.f[1].runtime.build = "other"
-	refused("another build", (&netGame{f: s.f[1], self: SessionStart{Build: "other" + netProtocol}}).unlike(SessionStart{Build: build + netProtocol}))
+	refused("another build", fmt.Sprintf(s.f[1].Words.Engine.Text("connect.otherbuild"), "other"+netProtocol, build+netProtocol))
 	s.f[1].runtime.build = build
 	host := s.f[0].live
 	at := host.world.Tick()

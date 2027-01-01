@@ -601,7 +601,7 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 	}
 	archives := share.archives
 	// Before the map list is scanned, so a root with no table lists no map.
-	defs, err := LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	defs, err := loadDefinitionsFor(archives.Containers, archives.Base.Profile, share.unitClasses, share.unitsErr)
 	if err != nil {
 		return nil, err
 	}
@@ -849,7 +849,7 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 		// ground; a projectile sheet is what a cast looks like, and the font's
 		// rule applies — a mission does not fail to open over a cosmetic asset.
 		// An install with no projectile registry draws no spell art and starts.
-		Projectiles: withRuneFlags(loadProjectilesOrNil(archives.Containers, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
+		Projectiles: withRuneFlags(projectileSet(archives.Containers, table.Projectiles, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
 			archives.artSource(), screens),
 		// Off the CONTAINER FILESYSTEM's enumeration, filtered to the scenario
 		// identity, rather than off a scan of the scenario handle: the campaign

@@ -202,9 +202,6 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		if served, err = serveModFiles(served, result.Files, soundFiles); err != nil {
 			return nil, ModDataReport{}, err
 		}
-		if defs, err = LoadDefinitionsOf(served.Containers, served.Base.Profile); err != nil {
-			return nil, ModDataReport{}, err
-		}
 	}
 	if _, _, ok := modSource(served, ScenarioRegistry); ok {
 		if c, err = x.installCampaignFrom(served.Containers); err != nil {
@@ -214,7 +211,6 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	if err := checkModCampaignFrame(served, c); err != nil {
 		return nil, ModDataReport{}, err
 	}
-	defs.Bodies, _ = ReadBodyList(served.Containers)
 	// The editor's own map art and font stand in the fork while the mods
 	// replace no file; replaced files are decoded as the game decodes them.
 	art := editorArt{units: base.units, structures: base.structures, statics: base.statics}
@@ -225,6 +221,11 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		}
 	}
 	share := readInstallShare(served, art.units)
+	if result.Files.Empty() {
+		defs.Bodies, _ = ReadBodyList(served.Containers)
+	} else if defs, err = loadDefinitionsFor(served.Containers, served.Base.Profile, share.unitClasses, share.unitsErr); err != nil {
+		return nil, ModDataReport{}, err
+	}
 	if art.files == "" || art.units != nil {
 		share.units, share.unitsErr = art.units, nil
 		share.structures, share.structuresErr = art.structures, nil

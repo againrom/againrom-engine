@@ -225,6 +225,9 @@ func loadProjectileRecordsOrAbsent(src terrain.EntrySource) (*data.Projectiles, 
 }
 
 func projectileSet(src terrain.EntrySource, records *data.Projectiles, game rules.SpellGame) *terrain.EffectSet {
+	if records == nil {
+		return nil
+	}
 	set := &terrain.EffectSet{Sheets: make(map[int]*terrain.EffectSheet), Pictures: make(map[int]bool)}
 	// The sheets are memoised on their ADDRESS and the table they are drawn
 	// through, so two rows naming one file hold one slice of frames — pointer
@@ -327,22 +330,6 @@ func loadSmokeSheets(src terrain.EntrySource, set *terrain.EffectSet) {
 			CenterY:        frames[0].Height / 2,
 		}
 	}
-}
-
-// loadProjectilesOrNil is the front end's own call: the bundle, or nil for an
-// install whose projectile registry is absent or will not parse.
-//
-// IT SWALLOWS THE ERROR ON PURPOSE, unlike the object, unit and structure
-// loaders beside it, whose failure stops a window from opening. Those three are
-// the map's own furniture and a run without them is a run missing its ground. A
-// projectile sheet is what a cast looks like, and the font's rule holds: a
-// mission does not fail to open over a cosmetic asset.
-func loadProjectilesOrNil(src terrain.EntrySource, game rules.SpellGame) *terrain.EffectSet {
-	set, err := loadProjectilesFor(src, game)
-	if err != nil {
-		return nil
-	}
-	return set
 }
 
 // effectClock is which phase clock a picture runs in game: its update arm's
