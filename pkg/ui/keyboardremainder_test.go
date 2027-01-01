@@ -140,6 +140,7 @@ func TestAltLettersAreInertOnTheMap(t *testing.T) {
 		})
 		v.sel = selection{5}
 		v.selectedSpell = 1
+		v.SetSpellBookShown(false)
 		before, selBefore := v.hudHidden, append(selection(nil), v.sel...)
 		if err := a.HeadlessKey("alt-" + key); err != nil {
 			t.Fatal(err)

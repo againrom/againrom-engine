@@ -29,6 +29,8 @@ type spellRow struct {
 	// and the spell as the victim's killer (R2-ENGINE-1767); the kill route
 	// applies its own class, health and owner test.
 	drainCredits bool
+	// drainTurns: AI-1915.
+	drainTurns bool
 	// poisonDivisor scales Poison Cloud's point magnitude by power/divisor+1.
 	poisonDivisor int32
 	// armRows: the arm table's second-game rows apply.
@@ -53,6 +55,7 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		spanFloor:        0,
 		drainAstral:      false,
 		drainCredits:     false,
+		drainTurns:       false,
 		poisonDivisor:    30,
 		armRows:          false,
 		lightDerives:     false,
@@ -68,6 +71,7 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		spanFloor:        1,
 		drainAstral:      true,
 		drainCredits:     true,
+		drainTurns:       true,
 		poisonDivisor:    45,
 		armRows:          true,
 		lightDerives:     true,

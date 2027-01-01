@@ -217,6 +217,7 @@ func TestCastKeyFollowsTheSelection(t *testing.T) {
 		{ID: 7, Cell: image.Pt(5, 3), Life: LifeAlive, Owner: 2, SpellStateKnown: true, KnownSpells: 1 << 1, CastCapable: true},
 	})
 	v.selectedSpell = 0
+	v.SetSpellBookShown(false) // over an open book C arms nothing (AI-1918)
 
 	v.sel = nil
 	if v.castKey() || v.spellArmed {

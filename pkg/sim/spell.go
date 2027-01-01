@@ -111,7 +111,7 @@ type SpellRule struct {
 	EffectDuration  uint16
 
 	HealHostile bool     `json:",omitempty"`
-	SelfCast    bool     `json:",omitempty"`
+	SelfCast    bool     `json:",omitempty"` // without effect
 	AreaHits    AreaHits `json:",omitempty"`
 
 	// Rays is a mod's Prismatic Spray cap; zero keeps the power rule.
@@ -708,10 +708,10 @@ func castsAtCell(rule SpellRule) bool {
 }
 
 // SpellMayTargetCaster reports a row a commanded book cast may name its own
-// caster as victim: the row lands on an actor and is not a damage row without
-// the self-cast flag. The cast admission refuses the rest by the same terms.
+// caster as victim by a double click: the row lands on an actor and is not a
+// damage row. An order at the caster as a unit takes either (AI-1915).
 func SpellMayTargetCaster(rule SpellRule) bool {
-	return spellApplicable(rule) && castsAtActor(rule) && (!rule.Damaging || rule.SelfCast)
+	return spellApplicable(rule) && castsAtActor(rule) && !rule.Damaging
 }
 
 // normaliseSpells is the constructor's own act over a caller's spell table:
@@ -1129,7 +1129,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if vi < 0 || !rule.Restorative && !w.spellReleasesAt(w.entities[vi], rule) {
 		return false
 	}
-	if victim == caster.ID && w.refusesSelfAim(rule) {
+	if victim == caster.ID && rule.Damaging && rule.unbidden {
 		return false
 	}
 	target := &w.entities[vi]

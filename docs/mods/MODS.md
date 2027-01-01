@@ -4429,8 +4429,8 @@ between words (`Fire_Ball` and `Fire Ball` are one spell). The number is the
 spell's row in that game; a dash marks a spell the game lacks. On a custom
 spell table, `target` names a row by the table's own name. The rows of several
 mods for one spell combine into one row: a later row changes only the fields
-it names and keeps every other value an earlier row set, `self_cast` and
-`heal_hostile` included. The catalog is `pkg/rules/spellcatalog.go`. A number
+it names and keeps every other value an earlier row set, `heal_hostile`
+included. The catalog is `pkg/rules/spellcatalog.go`. A number
 with a star is the one a spell has when a mod brings it into that game.
 
 | name | first game | second game |
@@ -4480,7 +4480,8 @@ change. It can change the following fields in both games.
 | `duration`, `area_duration` | Base duration 0..4095 and area lifetime base 0..4000. A unit represents 16 ticks before the spell's own power calculation. |
 | `rays` | 1..100 for Prismatic Spray |
 | `area_hits` | `"all"`, `"not_own"` or `"hostile"` on an area spell |
-| `heal_hostile`, `self_cast` | Booleans for healing hostile units on a healing spell and targeting oneself on a damaging spell, respectively |
+| `heal_hostile` | Boolean for healing hostile units on a healing spell |
+| `self_cast` | Boolean on a damaging spell. Still accepted, but without effect: both games cast an attack spell ordered at the caster himself |
 | `effect` | Inline table changing one or more of `kind`, `mode`, `magnitude` (-32768..32767) and `duration` (0..4095) |
 
 Effect kinds are `none`, `health`, `speed`, `scanrange`, `absorption`,

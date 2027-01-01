@@ -199,7 +199,7 @@ func commandPanelSelected(v *Viewer) (commandPanelCell, bool) {
 // AI-SPELLCAP-288
 func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
 	// An item in the hand, both games (MENU-543, R2-ENGINE-1191).
-	if v.dragActive || cellOK && cell == commandCellCast && v.castShutByBook() {
+	if v.dragActive || cellOK && cell == commandCellCast && v.hudShown(hudPanelBook) {
 		return
 	}
 	enabled := cellOK && !v.commandCellEmpty(cell) && v.commandPanelActive()

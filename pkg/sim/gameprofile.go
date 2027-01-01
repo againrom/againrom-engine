@@ -156,8 +156,6 @@ type gameProfile struct {
 	// healArm: which units take the heal arm's reach condition and listed
 	// patient order (healArmTakers).
 	healArm healArmRule
-	// orderedSelfCast: DIV-2350, R2-ENGINE-7937.
-	orderedSelfCast bool
 	// castSight: what a book cast at a unit asks of an invisible target, and
 	// whether a computer mage's asks its own or its Group's sight (owner,
 	// DIV-3957). The spell's range alone bounds any other cast at a unit in
@@ -377,7 +375,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				churchSaves:                true,
 				keepsSuppressedAcquirer:    false,
 				healArm:                    healArmHumanUnits,
-				orderedSelfCast:            false,
 				castSight:                  castSightAsked,
 				choiceReach:                choiceByFootprint,
 				autoCastDefault:            autoCastDefaultTargets,
@@ -464,7 +461,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				churchSaves:                false,
 				keepsSuppressedAcquirer:    true,
 				healArm:                    healArmNoUnit,
-				orderedSelfCast:            true,
 				castSight:                  castSightUnasked,
 				choiceReach:                choiceByAnchor,
 				autoCastDefault:            autoCastDefaultFull,

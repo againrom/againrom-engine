@@ -67,6 +67,7 @@ func TestMissionLetterActionsKeepTheFirstGameAndGateControlInTheSecond(t *testin
 				t.Run(fmt.Sprintf("%s/%s/%v", profile, key, ctrl), func(t *testing.T) {
 					a, v, _ := quickSpellApp(t)
 					a.SetMissionKeys(profile)
+					v.SetSpellBookShown(false)
 					v.selectedSpell = 89
 					calls := 0
 					a.flow.stance = func(uint32, StanceOrder) { calls++ }

@@ -284,6 +284,7 @@ func TestThePanelCastCellNeedsAManaPool(t *testing.T) {
 	// (MENU-055), with the standing spell untouched.
 	v.selectedSpell = 3
 	v.spellArmed = true
+	v.SetSpellBookShown(false)
 
 	t.Run("no mana pool: the overlay clears, matching a disabled cell", func(t *testing.T) {
 		v.sel = selection{4}

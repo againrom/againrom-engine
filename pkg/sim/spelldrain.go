@@ -26,11 +26,13 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		amount, _ = w.dealt(ci, ti, harm{lossSpell, rule.ID, rolled, amount})
 		amount = w.drainHeld(ti, amount)
 	}
-	// Draining oneself: no net loss and no fall (R2-ENGINE-7937).
-	if amount <= 0 || ci == ti && w.game.orderedSelfCast {
+	// Draining oneself: no net loss and no fall (AI-826, R2-ENGINE-7937).
+	if amount <= 0 || ci == ti {
 		return
 	}
-	w.flipOnBlow(ci, ti, blowDirect)
+	if row.drainTurns {
+		w.flipOnBlow(ci, ti, blowDirect)
+	}
 	targetID := w.entities[ti].ID
 	var casterID EntityID
 	if ci >= 0 {

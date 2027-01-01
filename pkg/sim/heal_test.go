@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"bytes"
 	"testing"
 )
 
@@ -218,9 +217,8 @@ func TestAHealAtACorpseChargesManaAndHealsNothing(t *testing.T) {
 
 // ---------------------------------------------------------------- AC-4
 
-// TestAHealAtOneselfIsAppliedAndADamageCastAtOneselfIsNot is AC-4, both halves
-// on one fixture so the difference between them is the row alone.
-func TestAHealAtOneselfIsAppliedAndADamageCastAtOneselfIsNot(t *testing.T) {
+// TestAHealAndADamageCastAtOneselfAreBothApplied is AC-4 (AI-1915).
+func TestAHealAndADamageCastAtOneselfAreBothApplied(t *testing.T) {
 	t.Parallel()
 
 	table := []SpellRule{hlArrow(), hlHeal()}
@@ -246,16 +244,14 @@ func TestAHealAtOneselfIsAppliedAndADamageCastAtOneselfIsNot(t *testing.T) {
 	})
 
 	t.Run("a damage cast at oneself", func(t *testing.T) {
-		build := func() *World {
-			caster := spMage(1, 2, 2, 30, 50, 50, (1<<6)|(1<<1))
-			caster.HP = 40
-			return hlAtWar(t, 9, table, caster)
-		}
-		w, control := build(), build()
-		stepRead(w, []Command{spCast(1, 1, 1)})
-		Step(control, nil)
-		if !bytes.Equal(hlBytes(t, control), hlBytes(t, w)) {
-			t.Error("a damage cast aimed at its own caster changed the world past its header")
+		caster := spMage(1, 2, 2, 30, 50, 50, (1<<6)|(1<<1))
+		caster.HP = 40
+		w := hlAtWar(t, 9, table, caster)
+
+		spRunCast(w, spCast(1, 1, 1))
+
+		if e := spAt(t, w, 1); e.HP >= 40 || e.Mana != 47 {
+			t.Errorf("the caster holds %d health and %d mana, want harm and 47", e.HP, e.Mana)
 		}
 	})
 }

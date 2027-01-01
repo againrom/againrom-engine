@@ -24,8 +24,6 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] A mod's Russian words above a unit are now drawn as letters. They came out unreadable.
 - [BASE] A save that holds a mod's creature of negative health opens again. It never loaded, with the mod on or off.
-- [ROM2] An attack spell can be ordered at the caster himself, as in the original: it is cast at once and costs its mana. Draining yourself changes no health.
-- [ROM2] With the spell book open, the Cast button and C do nothing. With the book shut they open it, and a spell you then pick there is cast on anyone.
 - [ROM1] A spell you pick in the book that C or the Cast button opened stays ready for that one cast. The pick used to drop it.
 - [BASE] An attack spell armed with the Cast button, C or a hot key while the book is shut can be cast at your own and allied units. In the second game Ice Missile, Diamond Dust and Drain Life picked in the open book no longer hit them.
 - [Starter] The line "Load unmarked saves" is gone. It changed nothing: saves made without mods load.
@@ -121,6 +119,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The shop's shelf of magic things holds more pieces, most of all in a rich shop: it is filled until 20 pieces stand or 201 tries have failed, where successful tries used to count against that limit.
 - [ROM1] The shop can now offer a magic thing with a spell of power 1 where its price limit only just reaches that spell; it used to drop such a thing.
 - [BASE] Check in the map editor now gives an error for a map with more than 16 players. Such a map cannot be packaged or tried from the editor until the extra players are deleted. A mod that already holds one still loads, with a warning.
+- [BASE] An attack spell can be ordered at the caster himself, as in the originals: it is cast at once and costs its mana. Draining yourself changes no health.
+- [BASE] With the spell book open, the Cast button and C do nothing, as in the originals.
+- [ROM1] Drain Life no longer makes a neutral side your enemy.
+- [ROM2] With the book shut, the Cast button and C open it, and a spell you then pick there is cast on anyone.
 
 ### For map makers and modders
 
@@ -249,6 +251,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A headless `capture` now prints the words of a mod's page: its texts, values, list rows and buttons. It printed only that a mod's screen was open.
 - [BASE] A headless run can choose a row of a mod's list, by its text or by the list's name and the row's number. Only the key `down` moved the choice.
 - [BASE] A headless `capture` now gives a worn finished thing of a mod the name and lines the player sees. It showed the name and lines of its base item.
+- [BASE] `self_cast` of a spell no longer does anything and is still accepted: an attack spell ordered at the caster is cast without it.
 
 ## 0.183.0
 

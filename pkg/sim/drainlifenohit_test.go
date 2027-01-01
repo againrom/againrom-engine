@@ -4,8 +4,8 @@ import "testing"
 
 // A Drain Life roll that takes no health leaves its arm before the blow hook:
 // no remembered attacker cell and no relation change (AI-826 for the first
-// game, R2-ENGINE-1892 for the second). A roll that takes health still runs
-// the hook.
+// game, R2-ENGINE-1892 for the second). A roll that takes health runs the
+// hook in the second game alone (AI-1915).
 func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -57,8 +57,19 @@ func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 		if !open.ordinaryEffectPayload(0, 1, tc.control, 0) || open.entities[1].HP >= 100 {
 			t.Fatalf("%s: control Drain Life took no health", tc.name)
 		}
-		if n := open.attackNoticeAt(1); n.Cell != 0x0303 {
-			t.Errorf("%s: control remembered cell %#x, want the caster's 0x0303", tc.name, n.Cell)
+		want := uint16(0)
+		if tc.second {
+			want = 0x0303
+		}
+		if n := open.attackNoticeAt(1); n.Cell != want {
+			t.Errorf("%s: control remembered cell %#x, want %#x", tc.name, n.Cell, want)
+		}
+		turned := open.relations.Byte(1, 2) != forward || open.relations.Byte(2, 1) != backward
+		if turned != tc.second {
+			t.Errorf("%s: control relation turned %v, want %v", tc.name, turned, tc.second)
+		}
+		if open.entities[1].HasKillCredit != tc.second {
+			t.Errorf("%s: control kill credit %v, want %v", tc.name, open.entities[1].HasKillCredit, tc.second)
 		}
 	}
 }

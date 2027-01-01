@@ -10,9 +10,6 @@ import (
 type MissionScreen struct {
 	DirectionalRelief, ShiftStructures bool
 	ClearMessagesOnEntry               bool
-	// CastKeyNeedsClosedBook blocks C and the Cast cell while the book is open
-	// (R2-ENGINE-1179, R2-ENGINE-1191).
-	CastKeyNeedsClosedBook bool
 	// CastArmsUnpicked: Cast is raised with no spell chosen (R2-ENGINE-5941).
 	CastArmsUnpicked bool
 	// WaterNeedsLighting stops water animation with lighting off (R2-ENGINE-6416).

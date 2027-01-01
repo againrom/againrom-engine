@@ -221,16 +221,13 @@ func TestCastKeyBookOwnershipAndCancel(t *testing.T) {
 	a, v := panelCasterApp(t)
 	pressPanelKey(t, a, "space")
 	selectSpellEntry(t, v)
-	v.missionScreen.CastKeyNeedsClosedBook = true
 	pressPanelKey(t, a, "c")
 	if !v.castFromBook() || v.castOnce {
 		t.Fatal("C replaced the open book selection")
 	}
-	v.missionScreen.CastKeyNeedsClosedBook = false
-	pressPanelKey(t, a, "c")
 	x, y := cellPoint(v, 7, 3)
 	if ords, _ := tapAt(v, x, y); len(ords) != 1 || !v.hudShown(hudPanelBook) {
-		t.Fatalf("a hand-opened book closed after a C cast: %+v", ords)
+		t.Fatalf("a hand-opened book closed after a cast beside C: %+v", ords)
 	}
 	pressPanelKey(t, a, "space")
 	pressPanelKey(t, a, "c")

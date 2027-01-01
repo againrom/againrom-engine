@@ -54,7 +54,7 @@ func TestArmingWayDecidesAnAttackSpellOverAFriend(t *testing.T) {
 					mapAtScaleOne(a)
 					v := a.flow.viewer
 					v.missionScreen.Pointer.BookCastSelects = true
-					v.missionScreen.CastKeyNeedsClosedBook, v.missionScreen.CastArmsUnpicked = true, true
+					v.missionScreen.CastArmsUnpicked = true
 					v.SetLocalOwner(1)
 					var units []MapEntity
 					for _, unit := range []uint32{caster, friend, mage, foe} {

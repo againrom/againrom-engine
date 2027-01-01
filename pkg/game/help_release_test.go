@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
@@ -302,7 +303,7 @@ func TestReleaseCastKeyOnTheMap(t *testing.T) {
 		}
 	})
 
-	t.Run("a mage with no spell selected: C is a no-op", func(t *testing.T) {
+	t.Run("a mage with no spell selected", func(t *testing.T) {
 		f := releaseFront(t)
 		a := helpWitnessMap(t, f, true)
 		if err := a.HeadlessSelectEntity(uint32(f.live.mission.ids[0])); err != nil {
@@ -313,8 +314,8 @@ func TestReleaseCastKeyOnTheMap(t *testing.T) {
 		}
 		helpKeys(t, a, "c")
 		current, armed := castState(f)
-		if armed || current != 0 {
-			t.Fatalf("C over a mage with no spell: armed=%v current spell=%d, want no-op", armed, current)
+		if want := f.Archives.Game() != base.GameROM1; armed != want || current != 0 {
+			t.Fatalf("C over a mage with no spell: armed=%v current spell=%d, want armed=%v", armed, current, want)
 		}
 	})
 }

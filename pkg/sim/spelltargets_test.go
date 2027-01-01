@@ -142,60 +142,48 @@ func selfCastWorld(t *testing.T, allowed bool) *World {
 	return hlWorld(t, 5, relations, []SpellRule{arrow}, caster, spEnt(2, 3, 3))
 }
 
+// Both games cast an ordered attack at its caster, with the flag or without
+// (AI-1915, R2-ENGINE-7937), and a drain of himself leaves his health.
 func TestSelfCastLetsADamagingSpellNameItsCaster(t *testing.T) {
 	t.Parallel()
 
-	w := selfCastWorld(t, false)
-	if got := w.BookSpellRefusal(1, 1, 1); got != "damaging self target" {
-		t.Errorf("without the flag the refusal is %q", got)
-	}
-	Step(w, []Command{spCast(1, 1, 1)})
-	if spAt(t, w, 1).Mana != 50 || spAt(t, w, 1).HP != 100 {
-		t.Error("a refused self cast changed the caster")
-	}
-
-	w = selfCastWorld(t, true)
-	if got := w.BookSpellRefusal(1, 1, 1); got != "" {
-		t.Fatalf("with the flag the refusal is %q", got)
-	}
-	relations := w.Relations()
-	spRunCast(w, spCast(1, 1, 1))
-	for n := 0; n < 40; n++ {
-		Step(w, nil)
-	}
-	caster := spAt(t, w, 1)
-	if caster.Mana != 47 {
-		t.Errorf("the caster holds %d mana, want 47", caster.Mana)
-	}
-	if caster.HP >= 100 {
-		t.Errorf("the caster holds %d health, want damage from its own cast", caster.HP)
-	}
-	for _, pair := range [][2]uint32{{1, 1}, {1, 2}, {2, 1}} {
-		if relations.Byte(pair[0], pair[1]) != w.Relations().Byte(pair[0], pair[1]) {
-			t.Errorf("relation %v moved", pair)
-		}
-	}
-
-	w = selfCastWorld(t, false)
-	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	spRunCast(w, spCast(1, 1, 1))
-	for n := 0; n < 40; n++ {
-		Step(w, nil)
-	}
-	if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP >= 100 {
-		t.Errorf("second game: mana %d health %d, want 47 and harm", caster.Mana, caster.HP)
-	}
-	drainer := spMage(1, 2, 2, 30, 50, 50, 1<<11)
-	drainer.Owner, drainer.HP = 1, 2
 	drain := SpellRule{ID: 11, ManaCost: 3, School: 1, MaxRange: 3, DamageMin: 9, DamageMax: 9, TargetsUnit: true, Arm: 11}
-	w = hlWorld(t, 5, engRel(t, [3]uint32{1, 1, relationLocked}), []SpellRule{drain}, drainer)
-	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	spRunCast(w, spCast(1, 1, 11))
-	for n := 0; n < 40; n++ {
-		Step(w, nil)
-	}
-	if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP != 2 || !caster.Alive() {
-		t.Errorf("second game drain: mana %d health %d alive %v, want 47, 2, alive", caster.Mana, caster.HP, caster.Alive())
+	for _, second := range []bool{false, true} {
+		game := func(w *World) *World {
+			if second {
+				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			}
+			return w
+		}
+		for _, flag := range []bool{false, true} {
+			w := game(selfCastWorld(t, flag))
+			if got := w.BookSpellRefusal(1, 1, 1); got != "" {
+				t.Fatalf("second %v flag %v: refusal %q", second, flag, got)
+			}
+			relations := w.Relations()
+			spRunCast(w, spCast(1, 1, 1))
+			for n := 0; n < 40; n++ {
+				Step(w, nil)
+			}
+			if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP >= 100 {
+				t.Errorf("second %v flag %v: mana %d health %d, want 47 and harm", second, flag, caster.Mana, caster.HP)
+			}
+			for _, pair := range [][2]uint32{{1, 1}, {1, 2}, {2, 1}} {
+				if relations.Byte(pair[0], pair[1]) != w.Relations().Byte(pair[0], pair[1]) {
+					t.Errorf("second %v flag %v: relation %v moved", second, flag, pair)
+				}
+			}
+		}
+		drainer := spMage(1, 2, 2, 30, 50, 50, 1<<11)
+		drainer.Owner, drainer.HP = 1, 2
+		w := game(hlWorld(t, 5, engRel(t, [3]uint32{1, 1, relationLocked}), []SpellRule{drain}, drainer))
+		spRunCast(w, spCast(1, 1, 11))
+		for n := 0; n < 40; n++ {
+			Step(w, nil)
+		}
+		if caster := spAt(t, w, 1); caster.Mana != 47 || caster.HP != 2 || !caster.Alive() {
+			t.Errorf("second %v drain: mana %d health %d alive %v, want 47, 2, alive", second, caster.Mana, caster.HP, caster.Alive())
+		}
 	}
 }
 

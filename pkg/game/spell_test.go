@@ -180,7 +180,7 @@ func TestOnlyANonDamageUnitRowOffersTheDoubleClickCast(t *testing.T) {
 	}{
 		{"heal", sim.SpellRule{ID: 6, TargetsUnit: true, Restorative: true}, true},
 		{"damage", sim.SpellRule{ID: 1, TargetsUnit: true, Damaging: true}, false},
-		{"damage with self cast", sim.SpellRule{ID: 2, TargetsUnit: true, Damaging: true, SelfCast: true}, true},
+		{"damage with self cast", sim.SpellRule{ID: 2, TargetsUnit: true, Damaging: true, SelfCast: true}, false},
 		{"area on a cell", sim.SpellRule{ID: 3, Area: true, Restorative: true}, false},
 	} {
 		if got := spellBookSelfCastable(c.rule); got != c.want {

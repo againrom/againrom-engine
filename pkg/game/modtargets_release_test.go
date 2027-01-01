@@ -202,18 +202,18 @@ func TestReleaseModHealHostileAndSelfCastReachTheCastAndSurviveSaveAndLoad(t *te
 	plain := off.live
 	heal, _ := plain.world.Spell(healSpellID)
 	arrow, _ := plain.world.Spell(fireArrowID)
-	if heal.HealHostile || arrow.SelfCast || plain.world.BookSpellRefusal(casterID, casterID, fireArrowID) == "" {
+	if heal.HealHostile || arrow.SelfCast || plain.world.BookSpellRefusal(casterID, casterID, fireArrowID) != "" {
 		t.Errorf("without the mod the filters stand: heal %+v, fire arrow %+v", heal, arrow)
 	}
 }
 
-func TestReleaseWithoutTheFiltersAnEnemyHealAndASelfCastDoNothing(t *testing.T) {
+func TestReleaseWithoutTheFiltersAnEnemyHealDoesNothingAndASelfCastHarms(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := targetsModFront(t, nil)
 	casterID, allyID := targetsMission(t, f)
 	mw := f.live
-	if refusal := mw.world.BookSpellRefusal(casterID, casterID, fireArrowID); refusal == "" {
-		t.Error("the installed game admits a damaging self cast")
+	if refusal := mw.world.BookSpellRefusal(casterID, casterID, fireArrowID); refusal != "" {
+		t.Errorf("the installed game refuses a damaging self cast: %q", refusal)
 	}
 	caster, _ := mw.entity(casterID)
 	enemy := hostileNear(t, mw, []sim.EntityID{casterID, allyID}, caster.X+2, caster.Y)
@@ -235,6 +235,17 @@ func TestReleaseWithoutTheFiltersAnEnemyHealAndASelfCastDoNothing(t *testing.T) 
 	}
 	if !paid {
 		t.Error("the refused heal was not paid, as the installed game pays it")
+	}
+	before, _ := mw.entity(casterID)
+	mw.castAt(uint32(casterID), uint32(casterID), fireArrowID)
+	for tick := 0; hpOf(mw, casterID) >= before.HP; tick++ {
+		if tick > 300 {
+			t.Fatalf("the self cast never hurt the caster (hp %d)", hpOf(mw, casterID))
+		}
+		mw.tick()
+	}
+	if now, _ := mw.entity(casterID); now.Mana >= before.Mana {
+		t.Errorf("the self cast cost no mana (%d to %d)", before.Mana, now.Mana)
 	}
 }
 

@@ -166,8 +166,8 @@ func (v *Viewer) selectedHeld() bool {
 
 // castKey is C and the Cast cell (MENU-054, MENU-055) and reports whether the
 // key was taken. With no spell chosen only the second game raises the mode
-// (DIV-2265, R2-ENGINE-5941); over an open book it does nothing there
-// (R2-ENGINE-1191).
+// (DIV-2265, R2-ENGINE-5941). Over an open book it does nothing (AI-1918,
+// R2-ENGINE-1191).
 func (v *Viewer) castKey() bool {
 	if len(presentSelected(v.sel, v.entities)) == 0 {
 		return false
@@ -176,23 +176,17 @@ func (v *Viewer) castKey() bool {
 	if summary&selSummaryNeutral != 0 {
 		return false
 	}
-	if v.castShutByBook() {
+	if v.hudShown(hudPanelBook) {
 		return true
 	}
 	picked := v.selectedSpell != 0 && v.selectedHeld()
-	if summary&selSummarySpell != 0 && (picked || v.missionScreen.CastArmsUnpicked && !v.hudShown(hudPanelBook)) {
-		// A book that C itself opens belongs to this one cast; a book the
-		// player already had open is left as he opened it (DIV-2265).
-		once := v.castOnce || !v.hudShown(hudPanelBook)
+	if summary&selSummarySpell != 0 && (picked || v.missionScreen.CastArmsUnpicked) {
+		// The book C opens belongs to this one cast (DIV-2265).
 		v.armCast()
 		v.showSpellBar()
-		v.castOnce = once
+		v.castOnce = true
 	}
 	return true
-}
-
-func (v *Viewer) castShutByBook() bool {
-	return v.missionScreen.CastKeyNeedsClosedBook && v.hudShown(hudPanelBook)
 }
 
 // endCastOnce spends a C-armed cast: the armed hook drops to the book-chosen

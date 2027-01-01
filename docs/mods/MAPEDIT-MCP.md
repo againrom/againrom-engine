@@ -473,7 +473,7 @@ any other line or action, as `row "<key>" shows <field> (<value>), which the <pa
 a body, join or speaker that is `off`, a speaker's `bound`, and `kept`, the keys of the row's file no page
 writes (a spell's `rays`, `effect`, `heal_hostile`, `self_cast` or `area_hits`, an armour's `layer` or
 `figure`, a body's `selection`, a town's `description`, `hooks`, `offers`, `missions` or `cite`). `dry`
-refuses the same.
+refuses the same. A spell's `self_cast` is still read and kept, and has no effect.
 
 Calls at the addresses of [Window, mod and project](#window-mod-and-project), `renumber` and
 `set` on a mod page need no open map, run while a popup field holds
