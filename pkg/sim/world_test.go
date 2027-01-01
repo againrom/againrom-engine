@@ -28,7 +28,7 @@ func init() {
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
 	worldMethods = append(worldMethods, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
-	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing", "MissionBodies", "RestoreMissionBodies", "BodyClaims", "MissionMarks", "LoosePlanes")
+	worldMethods = append(worldMethods, "Actions", "RestoreActions", "ActorKinds", "RestoreActorKinds", "RestoreMissionContinuation", "MissionMotions", "MissionActions", "NativeForm", "BegunWithCellPlanes", "RestoreNativeForm", "EventCells", "ScriptNamesLeftOut", "SetScriptNamesLeftOut", "RestoreEventCells", "EffectForm", "RestoreEffectForm", "PlainSacks", "RestorePlainSacks", "PlainCodes", "RestorePlainCodes", "ForgetAutoHealing", "MissionBodies", "RestoreMissionBodies", "BodyClaims", "MissionMarks", "LoosePlanes")
 	worldMethods = append(worldMethods, "LooseCommand")
 	worldMethods = append(worldMethods, "ScriptChecksItem", "RenewLoadedBooks", "AwaitLoadedBooks", "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells",
 		"TakeLoadedUnits", "ReturnLoadedUnit", "TakeLoadedStructures", "ReturnLoadedStructure", "LendLoadedSpells", "EndLoadedSpells", "DropLoadedObject", "RemakeLoadedItems")
@@ -39,7 +39,7 @@ func init() {
 	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
 	worldArgReaders["LoosePlanes"] = []reflect.Value{reflect.ValueOf([]SavedActorBlock(nil))}
 	worldArgReaders["MissionActions"] = []reflect.Value{reflect.ValueOf(func(EntityID) SavedActorOrder { return SavedActorOrder{} })}
-	worldWriters = append(worldWriters, "RestoreActions", "RestoreActorKinds", "RestoreMissionContinuation", "RestoreNativeForm", "RestoreEffectForm", "RestorePlainSacks", "RestorePlainCodes", "ForgetAutoHealing", "RestoreMissionBodies")
+	worldWriters = append(worldWriters, "RestoreActions", "RestoreActorKinds", "RestoreMissionContinuation", "RestoreNativeForm", "SetScriptNamesLeftOut", "RestoreEventCells", "RestoreEffectForm", "RestorePlainSacks", "RestorePlainCodes", "ForgetAutoHealing", "RestoreMissionBodies")
 	worldMethods = append(worldMethods, "CurrentPolicy", "CurrentTerminalActors", "RestoreCurrentContinuation", "ReplaceCurrentObjects", "RestoreCurrentAreas", "RestoreCurrentSpellDeliveries", "RestoreCurrentPlayerSlots", "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
 	worldMethods = append(worldMethods, "RestoreCurrentSpellDurations")
 	worldWriters = append(worldWriters, "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")

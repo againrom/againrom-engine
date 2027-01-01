@@ -89,12 +89,12 @@ func ordersBy(orders []sim.Command, to func(sim.EntityID) (sim.EntityID, bool), 
 	return out
 }
 
-// by is m with the units of a LOAD in the place of their keys.
-func (m *missionWaiting) by(units missionUnits) *missionWaiting {
+// by is m with its units under the names unit gives, as a LOAD puts the units
+// in the place of their keys.
+func (m *missionWaiting) by(unit unitRename) *missionWaiting {
 	if m == nil {
 		return nil
 	}
-	unit := func(key sim.EntityID) (sim.EntityID, bool) { return units.unit(uint32(key)) }
 	out := missionWaiting{Orders: ordersBy(m.Orders, unit, noUnit), Notices: slices.Clone(m.Notices)}
 	for _, r := range m.Weapons {
 		if id, ok := unit(r.Unit); ok {

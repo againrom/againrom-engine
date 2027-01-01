@@ -73,7 +73,9 @@ func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.Terra
 }
 
 // heldPlanes reports the rows of a World with cell planes (sim.NativeForm).
-func (r *currentMissionRows) heldPlanes() bool { return r != nil && r.Form == nil }
+func (r *currentMissionRows) heldPlanes() bool {
+	return r != nil && (r.Form == nil || r.Form.Planes)
+}
 
 func readOriginalCellPlanes(m *alm.Map, source entrySource, groups *mod.TerrainData) (*sim.SavedCellPlanes, error) {
 	if source == nil {

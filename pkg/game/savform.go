@@ -39,8 +39,9 @@ type savedForm struct {
 	// none.
 	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[archiveIndex]sav.PlayerKeep, error)
 	// rows puts in out, the profile's document, what its records cannot hold
-	// of w; a town's rows come after its records are encoded. nil writes none.
-	rows func(w *sim.World, table *mapload.Table, doc, out *sav.DocumentData)
+	// of w and of s's party; a town's rows come after its records are encoded.
+	// nil writes none.
+	rows func(s Snapshot, w *sim.World, table *mapload.Table, doc, out *sav.DocumentData)
 	// leaf is that the engine's own document travels in the AgainromForm
 	// leaf, which a LOAD reads.
 	leaf bool
@@ -134,7 +135,10 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 		}
 	}
 	if form.rows != nil && w != nil {
-		form.rows(w, f.Table, &doc, &out)
+		// The records above are written without what the byte form leaves out.
+		w.SetIdleMarks(s.idleMarks)
+		w.SetScriptNamesLeftOut(s.scriptNames)
+		form.rows(s, w, f.Table, &doc, &out)
 	}
 	return out, form.leaf, nil
 }

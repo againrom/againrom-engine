@@ -192,6 +192,9 @@ func visitMissionClasses(doc *sav.DocumentData, a *currentActionData, rows *curr
 				person(&list[i].Member)
 			}
 		}
+		for i := range rows.Apart {
+			person(&rows.Apart[i].Member)
+		}
 	}
 	for v := range savedOrders(a, rows) {
 		order(v)

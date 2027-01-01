@@ -20,13 +20,18 @@ func (w *World) ReserveEntityIDs(ids []EntityID) {
 }
 
 func (w *World) reserveObservableEntityIDs() {
+	w.reserveStandingIDs()
+	w.reserveScriptEntityIDs()
+}
+
+// reserveStandingIDs keeps the numbers of the actors and of the bodies.
+func (w *World) reserveStandingIDs() {
 	for _, e := range w.entities {
 		w.entityIDFloor = max(w.entityIDFloor, uint64(e.ID)+1)
 	}
 	for _, d := range w.originalDead {
 		w.entityIDFloor = max(w.entityIDFloor, uint64(d.ID)+1)
 	}
-	w.reserveScriptEntityIDs()
 }
 
 func (w *World) reserveScriptEntityIDs() {

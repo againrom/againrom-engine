@@ -22,7 +22,13 @@ type MissionContinuation struct {
 	Activity []CurrentROM2GroupActivity
 	// Unlisted are the marked Group records the World's list has not.
 	Unlisted []CurrentROM2GroupActivity
-	// EntityIDFloor is the lowest number a new actor may take, 0 for LOAD's.
+	// Listed is the World's whole list of Groups with their marks, in the place
+	// of Activity and Unlisted; nil leaves the list to the records and those.
+	Listed []CurrentROM2GroupActivity
+	// ScriptNames are the units and Groups that records left out of the script name.
+	ScriptNames []ScriptNames
+	// EntityIDFloor is the lowest number a new actor may take, 0 for the one
+	// after the last actor and body.
 	EntityIDFloor uint64
 	// Unclocked are the actors whose action clock has not begun: their records
 	// hold the same 0 as one that ended at the World's start.
@@ -35,6 +41,8 @@ type MissionContinuation struct {
 	AutoSpells map[EntityID]AutoSpells
 	// Motions are the movements of actors whose records give another.
 	Motions []MissionMotion
+	// Steps are the last steps of the actors that stand: no record has them.
+	Steps []MissionStep
 	// Actions are the orders, the attacks and the casts of all actors, nil for
 	// those the records give, and Recorded the order an actor's record gives.
 	Actions  *MissionActions
@@ -147,6 +155,9 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 	}
 	next := *w
 	next.entityIDFloor = max(next.entityIDFloor, c.EntityIDFloor)
+	if c.EntityIDFloor == 0 {
+		next.reserveStandingIDs()
+	}
 	if len(c.Relations) != 0 {
 		next.relations = w.relations.materialised()
 	}
@@ -178,7 +189,21 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 	if next.sessionExtras.DiplomacyOwner == c.MadeOwner {
 		next.sessionExtras.DiplomacyOwner = 0
 	}
-	next.restoreGroupActivity(c.Activity, c.Unlisted)
+	listed := c.Listed != nil
+	if fault := groupActivityFault(c.Listed); fault != nil {
+		if err := leftOut(fault); err != nil {
+			return err
+		}
+		listed = false
+	}
+	if listed {
+		state := *next.rom2
+		state.Groups = slices.Clone(c.Listed)
+		next.rom2 = &state
+	} else {
+		next.restoreGroupActivity(c.Activity, c.Unlisted)
+	}
+	next.SetScriptNamesLeftOut(c.ScriptNames)
 	next.restoreItemTable(c.Weighed)
 	next.scorchedCells = slices.Clone(c.Scorched)
 	next.entities = slices.Clone(w.entities)
@@ -235,6 +260,13 @@ func (w *World) restoreMissionContinuation(c MissionContinuation) error {
 	for _, m := range c.Motions {
 		if err := next.restoreMissionMotion(m); err != nil {
 			return missionRowFault{m.Actor.Entity, err}
+		}
+	}
+	for _, row := range c.Steps {
+		if err := next.restoreMissionStep(row); err != nil {
+			if err := leftOut(err); err != nil {
+				return err
+			}
 		}
 	}
 	next.endScrollOrders()

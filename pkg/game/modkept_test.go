@@ -11,6 +11,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -743,6 +744,78 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			}
 			return globalsSave(t, g, true), listed
 		})
+	})
+	// The rows beside the records lose a gone spell and a gone unit as the
+	// engine document does, and keep the rest.
+	t.Run("mission rows", func(t *testing.T) {
+		const ice, foe, caster = 29, 6, 5
+		f := currentArchiveFixture(t)
+		hero := f.live.mission.ids[0]
+		f.live.castRun[hero], f.live.swing[hero] = castRun{span: 12, spell: ice}, 3
+		doc, err := sav.DecodeDocumentData(globalsSave(t, f, true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func(id sim.EntityID, spell uint16) SnapshotCastRun {
+			return SnapshotCastRun{Entity: id, Left: 9, Span: 12, Swing: 3, Spell: spell}
+		}
+		order := func(id sim.EntityID, spell sim.SpellID) sim.Command { return sim.Cast(id, caster, spell) }
+		scroll := sim.ItemInstance{Code: 0x0e02, Kind: 4, Price: 10, Effects: []sim.ItemEffect{{Kind: sim.ItemEffectCast, Operand: ice | 5<<16}}}
+		rows := &currentMissionRows{
+			Screen:  &missionScreen{Runs: []SnapshotCastRun{run(caster, ice), run(foe, 1)}, DeathAges: []currentDeathAge{{Entity: foe, Age: 4}, {Entity: 7, Age: 9}}},
+			Waiting: &missionWaiting{Orders: []sim.Command{order(caster, ice), sim.Autocast(foe, 1), order(foe, 1), order(caster, 1)}},
+			Actions: &sim.MissionActions{Units: []sim.MissionAction{{Scrolls: []sim.ScrollCast{{Caster: caster, Item: scroll}}}}},
+		}
+		src := &originalSource{campaign: &originalCampaignDecode{}, missionDocument: &SnapshotSAVDocument{Document: &doc}, mission: rows}
+		src.mods.loss.things = map[int]sim.ItemStack{}
+		if err := src.takeSavedSpells(&doc, townSpells{game: rules.SpellGameFirst, gone: 1 << ice}); err != nil {
+			t.Fatal(err)
+		}
+		a, err := readCurrentActions(&doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(a.Runs) != 1 || a.Runs[0].Spell != 0 || a.Runs[0].Swing != 3 {
+			t.Errorf("the engine document has the casts %+v", a.Runs)
+		}
+		if want := []SnapshotCastRun{run(caster, 0), run(foe, 1)}; !slices.Equal(rows.Screen.Runs, want) {
+			t.Errorf("the rows have the casts %+v, want %+v", rows.Screen.Runs, want)
+		}
+		if len(rows.Waiting.Orders) != 3 || src.mods.loss.ending != 1<<ice {
+			t.Errorf("%d orders wait, and the spells %#x end; want 3 and the scroll that is read", len(rows.Waiting.Orders), src.mods.loss.ending)
+		}
+		ms := &Mission{waiting: rows.Waiting, screen: rows.Screen}
+		ms.unbindTaken([]sim.EntityID{foe}, nil)
+		if s := ms.screen; len(s.Runs) != 1 || s.Runs[0].Entity != caster || len(s.DeathAges) != 1 || s.DeathAges[0].Age != 9 {
+			t.Errorf("without the unit the screen is %+v", s)
+		}
+		// An order that lists its units stands, and names nobody for the unit.
+		if o := ms.waiting.Orders; len(o) != 2 || o[0].Entity != noUnit || o[1].Entity != caster {
+			t.Errorf("without the unit the orders %+v wait", o)
+		}
+	})
+	// A member the rows alone hold goes by the classes and the item codes that
+	// the mods have now, and a thing no mod brings leaves him.
+	t.Run("a member of the rows alone", func(t *testing.T) {
+		const oldClass, newClass, newRow, oldCup, newCup, vase = 900, 901, 3, 0x0e71, 0x0e75, 0x0e72
+		m := &mapload.PartyMember{ID: "hire:4", Temporary: true, CampaignHire: 4, CampaignUnit: true, DefinitionRow: 2, Class: oldClass,
+			Carried: []uint16{oldCup, vase}, CarriedItems: []sim.ItemInstance{{Code: oldCup}, {Code: vase}}}
+		rows := &currentMissionRows{Apart: []currentMissionMember{{Member: currentPartyMember{Member: m}}}}
+		visitMissionClasses(nil, nil, rows, func(s classSite) {
+			if s.id == oldClass {
+				s.set(newClass, newRow)
+			}
+		})
+		if m.Class != newClass || m.DefinitionRow != newRow {
+			t.Errorf("the member is of the class %d and the row %d", m.Class, m.DefinitionRow)
+		}
+		load := &modMarkLoad{codes: &recordCodes{
+			names: map[uint16]modMarkName{oldCup: {Code: oldCup, Mod: "extra", Key: "cup"}, vase: {Code: vase, Mod: "extra", Key: "vase"}},
+			items: []mapload.ModItem{{Mod: "extra", Key: "cup", Code: newCup, StandInCode: 0x0e02}}}}
+		load.moveRowCodes(rows)
+		if len(m.CarriedItems) != 1 || m.CarriedItems[0].Code != newCup || !slices.Equal(m.Carried, []uint16{newCup}) {
+			t.Errorf("the member carries %+v and %#x, want the cup alone as %#x", m.CarriedItems, m.Carried, newCup)
+		}
 	})
 	t.Run("second game's town pack", func(t *testing.T) {
 		f, _, _ := secondCampaignFixtureFiles(t, false)

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -33,6 +34,16 @@ type currentMissionRows struct {
 	// Unlisted are the marked Group records that count for nothing in the
 	// World, which does not list their Groups.
 	Unlisted []sim.CurrentROM2GroupActivity `json:",omitempty"`
+	// Listed is the whole list of Groups of a mission of our own, in the place
+	// of Activity and Unlisted: it was made at the map's start, and LOAD makes
+	// one of the units that stand now. A file without the row states no list.
+	Listed *currentMissionList `json:",omitempty"`
+	// ScriptNames are what the records left out of the script name.
+	ScriptNames []currentMissionNames `json:"Names,omitempty"`
+	// Numbers are the numbers of the units in the World.
+	Numbers []currentMissionNumbers `json:",omitempty"`
+	// Apart are the members of the party the records do not name as such.
+	Apart []currentMissionMember `json:",omitempty"`
 	// EntityIDFloor is the lowest number a new actor may take, absent where it
 	// is the one after the last actor and body.
 	EntityIDFloor uint64 `json:",omitempty"`
@@ -45,13 +56,15 @@ type currentMissionRows struct {
 	// Motions are the turns, steps and walks the records give otherwise. An
 	// Entity in them is the key of the unit's record.
 	Motions []sim.MissionMotion `json:",omitempty"`
+	// Steps are the last steps of the units that stand.
+	Steps []currentMissionSteps `json:",omitempty"`
 	// Actions are the orders, the attacks and the casts of all units, by the
 	// keys of their records.
 	Actions *sim.MissionActions `json:",omitempty"`
 	// Spells are the effects the mission cast itself.
 	Spells *currentMissionSpells `json:",omitempty"`
-	// Form is the spatial form of a mission no LOAD began. The records of any
-	// save give a World cell planes.
+	// Form is the spatial form of a mission no LOAD began: the records of any
+	// save give a World cell planes and a roster of a save's buildings.
 	Form *sim.NativeForm `json:",omitempty"`
 	// Order is a party of three or more in its own order, by the keys of the
 	// members' records: the list of the records is the order of the file.
@@ -69,6 +82,12 @@ type currentMissionRows struct {
 	// Recordless are the cells with a trigger or slots and no record, which the
 	// file has one for.
 	Recordless []uint16 `json:",omitempty"`
+	// Slotless are the cells with a record and no slots, which the file has
+	// slots for, and those of Recordless without slots.
+	Slotless []uint16 `json:",omitempty"`
+	// Events are the cells whose record holds the trigger a script put there in
+	// play (sim.World.EventCells).
+	Events []uint16 `json:",omitempty"`
 	// Unpriced are the cells without a building which the file has a record for
 	// and a loaded mission without cell planes holds no price of.
 	Unpriced []uint16 `json:",omitempty"`
@@ -92,7 +111,7 @@ type currentMissionRows struct {
 	Kept *currentMissionKept `json:",omitempty"`
 	// Marks are the marks of spells on the units and their last book spells.
 	Marks []sim.MissionMark `json:",omitempty"`
-	// Claims are the claims the walks of the bodies left.
+	// Claims are the claims the walks of the bodies left, with their Groups.
 	Claims []sim.BodyClaim `json:",omitempty"`
 	// Planes are the cells whose block bytes a LOAD of the records changes.
 	Planes []sim.SavedActorBlock `json:",omitempty"`
@@ -122,6 +141,8 @@ type currentMissionRows struct {
 	SackGold []byte `json:",omitempty"`
 	// Waiting is what waits beside the World for time to go on.
 	Waiting *missionWaiting `json:",omitempty"`
+	// Screen is what the driver shows of the mission.
+	Screen *missionScreen `json:",omitempty"`
 	// Spare is the random session of a mission without the session leaf that
 	// LOAD reads by these rows when the engine document does not open.
 	Spare *sav.NativeSession `json:",omitempty"`
@@ -189,17 +210,17 @@ func leftOutMissionRow(err error) {
 
 // stateMissionRows writes the rows where they can be built; the engine document
 // states the mission in any case.
-func stateMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.DocumentData) {
-	if err := writeMissionRows(w, table, doc, out); err != nil {
+func stateMissionRows(s Snapshot, w *sim.World, table *mapload.Table, doc, out *sav.DocumentData) {
+	if err := writeMissionRows(s, w, table, doc, out); err != nil {
 		fmt.Fprintf(os.Stderr, "mission save: only the engine document states what the records cannot hold: %v\n", err)
 	}
 }
 
-// writeMissionRows puts in out, the file's records, what the World w holds
-// beside the records. doc is the engine's own document, which names each
+// writeMissionRows puts in out, the file's records, what the World w and the
+// party of s hold beside the records. doc is the engine's own document, which names each
 // actor's record. Every file gets the leaf: by it LOAD knows the file for one
 // of ours.
-func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.DocumentData) error {
+func writeMissionRows(s Snapshot, w *sim.World, table *mapload.Table, doc, out *sav.DocumentData) error {
 	held, err := readCurrentActions(doc)
 	if err != nil || held == nil {
 		return err
@@ -217,16 +238,24 @@ func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.Document
 	if err != nil {
 		return err
 	}
+	rows.Numbers, rows.Steps = missionNumbers(keys, records), missionStepRows(w, keys)
 	rows.stateMotions(w, out, records, keys)
 	rows.stateActions(w, out, records, keys)
-	rows.Waiting = missionWaitingOf(w, held, keys)
+	rows.Waiting, rows.Screen = missionWaitingOf(w, held, keys), missionScreenOf(held, keys)
 	if held.Policy != nil {
 		rows.Balances, rows.SackGold = held.Policy.WideBalances, held.Policy.WideSackGold
 	}
 	rows.Spells, rows.Form = missionSpells(w, doc, out, held, keys), w.NativeForm()
-	if rows.Form == nil {
+	if rows.Form != nil && !rows.Form.Imported && held.Policy != nil && held.Policy.ROM2 != nil {
+		rows.Activity, rows.Unlisted = nil, nil
+		rows.Listed = &currentMissionList{Rows: held.Policy.ROM2.Groups}
+	}
+	rows.ScriptNames = missionScriptNames(w, keys)
+	if rows.heldPlanes() {
 		rows.Unrecorded, rows.Untailed = unrecordedCells(held)
-		rows.Recordless = recordlessCells(held, rows.Unrecorded)
+		rows.Recordless = beyondUnrecorded(held.AbsentCellRecords, rows.Unrecorded)
+		rows.Slotless = beyondUnrecorded(held.AbsentMotionCells, rows.Unrecorded)
+		rows.Events = w.EventCells()
 	} else if rows.Form.Imported {
 		// The form of a mission of ours keeps the cells with a building alone.
 		for _, c := range absentStructureCells(out, w) {
@@ -258,6 +287,7 @@ func writeMissionRows(w *sim.World, table *mapload.Table, doc, out *sav.Document
 		e, ok := w.Entity(id)
 		return ok && e.MapUnitID == 0 && !member(id)
 	})
+	rows.stateApart(s, w, table, held, keys)
 	rows.Costs = slices.Clone(held.CellCosts)
 	for _, r := range held.CellPlaneResidue {
 		if r.Fields&currentPlaneCost != 0 {
@@ -304,8 +334,8 @@ func playersWithoutHealing(w *sim.World, file *sav.DocumentData) (out []uint32) 
 // rows can state. They cannot under a mod, whose mark names objects by their
 // numbers in the engine document, nor where a number of held is above its field
 // in the records and no row states it (exceedsSAV). In the session leaf it makes
-// LOAD read them; a mission of ours keeps the engine document first
-// (begunHere), for no row states its buildings and cell records yet.
+// LOAD read them, but for a mission that keeps the engine document first
+// (begunHere).
 func missionFileSession(doc *sav.DocumentData, held *currentActionData) (session sav.NativeSession, stated bool, err error) {
 	if _, marked, err := sav.NativeMods(doc.State); marked || err != nil {
 		return session, false, err
@@ -470,6 +500,9 @@ func (l originalLoad) restoreMissionRows() error {
 	return nil
 }
 
+// errNoMember: the records name no member of the party, and no row fits.
+var errNoMember = errors.New("the party has no member")
+
 func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 	records := l.src.populationDocument().bodyRecords()
 	if records == nil {
@@ -484,6 +517,7 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 		return err
 	}
 	c := rows.continuation(records, units)
+	c.ScriptNames = rows.namedByScript(l.ms.World, units)
 	rows.records(&c, units)
 	rows.Kept.by(units, &c)
 	world := *l.ms.World
@@ -526,22 +560,40 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 		}
 		restoreUnpriced(&world, rows.Unpriced)
 	}
-	if rows.Form == nil {
-		if err := restoreUnrecorded(&world, rows.Unrecorded, rows.Untailed, rows.Recordless); err != nil {
+	if rows.heldPlanes() {
+		if err := restoreUnrecorded(&world, rows.Unrecorded, rows.Untailed, rows.Recordless, rows.Slotless); err != nil {
 			leftOutMissionRow(err)
 		}
+		world.RestoreEventCells(rows.Events)
 	}
 	restoreMissionCosts(&world, rows.Costs)
 	if err := world.RestoreMissionContinuation(c); err != nil {
 		return err
 	}
+	effects = rows.generatedWords(effects, units)
 	if err := l.settleOrderWords(&world, records, units); err != nil {
 		leftOutMissionRow(err)
 	}
 	rows.restoreClocks(&world, l.src.leaves.random, l.src.currentRandom)
-	waiting := rows.Waiting.by(units)
+	unit := func(key sim.EntityID) (sim.EntityID, bool) { return units.unit(uint32(key)) }
+	waiting := rows.Waiting.by(unit)
+	screen := rows.Screen.by(func(key sim.EntityID) (sim.EntityID, bool) {
+		id, ok := unit(key)
+		if ok {
+			_, ok = world.Entity(id)
+		}
+		return id, ok
+	})
+	party, ids := slices.Clone(l.ms.Party), slices.Clone(l.ms.Start.IDs)
 	if len(rows.Kinds) == 0 {
-		*l.ms.World, l.ms.savedDocument, l.ms.waiting = world, effects, waiting
+		if party, ids = l.seatApart(rows.Apart, units, records, &world, party, ids); len(ids) != len(l.ms.Start.IDs) {
+			l.ms.Party, l.ms.Start.IDs = party, ids
+			setPartyWords(partyBuilt, &world, party, ids, false)
+		}
+		if len(ids) == 0 && rows.namesParty() {
+			return errNoMember
+		}
+		*l.ms.World, l.ms.savedDocument, l.ms.waiting, l.ms.screen = world, effects, waiting, screen
 		return nil
 	}
 	draft := *l.ms
@@ -559,7 +611,8 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 			roster[k.ID] = entry
 		}
 	}
-	members, persons := rows.persons(units, l.ms.Start.IDs)
+	party, ids = rows.seatOwn(units, &world, party, ids)
+	members, persons := rows.persons(units, ids)
 	var a currentActionData
 	if a.Party, err = units.people(&a, members); err != nil {
 		return err
@@ -580,9 +633,8 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 	if err := restoreCurrentPartyMembers(&draft, &a, l.in.table); err != nil {
 		return err
 	}
-	party := slices.Clone(l.ms.Party)
 	for i, p := range a.Party {
-		at := slices.Index(l.ms.Start.IDs, p.Entity)
+		at := slices.Index(ids, p.Entity)
 		if at < 0 || at >= len(party) {
 			return fmt.Errorf("actor %d is no member of the party", p.Entity)
 		}
@@ -591,16 +643,25 @@ func (l originalLoad) applyMissionRows(rows *currentMissionRows) error {
 	for _, p := range a.Roster {
 		roster[p.Entity] = draft.Start.Roster[p.Entity]
 	}
+	if party, ids = l.seatApart(rows.Apart, units, records, &world, party, ids); len(ids) == 0 && rows.namesParty() {
+		return errNoMember
+	}
+	for _, id := range ids {
+		if !slices.Contains(l.ms.Start.IDs, id) {
+			delete(roster, id)
+		}
+	}
 	// restoreCurrentPartyMembers saw the own members alone.
-	setPartyWords(partyBuilt, &world, party, l.ms.Start.IDs, false)
-	*l.ms.World, l.ms.Party, l.ms.Start.Roster, l.ms.savedDocument, l.ms.waiting = world, party, roster, effects, waiting
+	setPartyWords(partyBuilt, &world, party, ids, false)
+	*l.ms.World, l.ms.Party, l.ms.Start.IDs, l.ms.Start.Roster, l.ms.savedDocument = world, party, ids, roster, effects
+	l.ms.waiting, l.ms.screen = waiting, screen
 	return nil
 }
 
 // persons are the rows of the members by where their units are now: those of
 // the loaded party ids, and those of actors a script gave to another Player,
-// who stand beside the party as the constructed persons do. A dead one, whose
-// record is all the file keeps of him, is in neither.
+// who stand beside the party as the constructed persons do. A dead one is in
+// neither: Apart states him.
 func (r *currentMissionRows) persons(units missionUnits, ids []sim.EntityID) (members, others []currentMissionPerson) {
 	gone := func(p currentMissionPerson) bool {
 		_, actor := units.actors[p.Unit]
@@ -664,10 +725,10 @@ func unrecordedCells(held *currentActionData) (unrecorded, untailed []uint16) {
 }
 
 // restoreUnrecorded takes from w the records of cells that LOAD made of a
-// file's and the mission had none for, the empty triggers of untailed, and the
-// record alone of recordless.
-func restoreUnrecorded(w *sim.World, cells, untailed, recordless []uint16) error {
-	if _, planes := w.SavedCellPlanes(); len(cells)+len(untailed)+len(recordless) == 0 || !planes {
+// file's and the mission had none for, the empty triggers of untailed, the
+// record alone of recordless and the slots alone of slotless.
+func restoreUnrecorded(w *sim.World, cells, untailed, recordless, slotless []uint16) error {
+	if _, planes := w.SavedCellPlanes(); len(cells)+len(untailed)+len(recordless)+len(slotless) == 0 || !planes {
 		return nil
 	}
 	gone, bare := make(map[uint16]bool, len(cells)), make(map[uint16]bool, len(untailed))
@@ -691,6 +752,9 @@ func restoreUnrecorded(w *sim.World, cells, untailed, recordless []uint16) error
 		if gone[r.Cell] || bareRecords[r.Cell] {
 			records = append(records, r.Cell)
 		}
+	}
+	for _, c := range slotless {
+		gone[c] = true // the triggers and records of gone are listed above
 	}
 	_, motion, _, _ := w.SavedActorMotions()
 	for _, r := range motion {

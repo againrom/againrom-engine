@@ -315,14 +315,7 @@ func (w *World) restoreCarriers(p CurrentWorldPolicy) {
 	if dropPlanes {
 		w.savedCellPlanes = nil
 	}
-	// The magic wall bits are the native grid's own; a LOAD's planes carry
-	// none, so every restore marks the cells of each standing wall cloud.
-	w.grid = slices.Clone(w.grid)
-	for _, e := range w.effects {
-		if areaArmBlocks(w.spellArm(e.Spell)) && e.Mode == areaModeCloud {
-			w.setWallCells(e.Cells, true)
-		}
-	}
+	w.markStandingWalls()
 	if !p.StructureCarrier {
 		// The imported static plane keeps its structure bindings and source rows.
 		// A World with cell planes mirrors Static bit 2 (border, scenery and
@@ -340,6 +333,17 @@ func (w *World) restoreCarriers(p CurrentWorldPolicy) {
 		}
 	}
 	w.rebuildStructureSlots()
+}
+
+// markStandingWalls marks the cells of each standing wall cloud. The magic wall
+// bits are the native grid's own; a LOAD's planes carry none.
+func (w *World) markStandingWalls() {
+	w.grid = slices.Clone(w.grid)
+	for _, e := range w.effects {
+		if areaArmBlocks(w.spellArm(e.Spell)) && e.Mode == areaModeCloud {
+			w.setWallCells(e.Cells, true)
+		}
+	}
 }
 
 // restoreEffectCarriers takes from w the spell graph and the table of drivers

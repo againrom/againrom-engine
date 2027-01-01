@@ -96,7 +96,7 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 		if f.Town != town || f.live != live {
 			t.Fatal("malformed presentation adopted candidate")
 		}
-		secondAssertSample(t, unchanged, secondSaveSampleNow(t, f, app))
+		secondAssertUnchanged(t, unchanged, secondSaveSampleNow(t, f, app))
 	}
 	for _, invalid := range []struct{ name, field, value string }{
 		{"negative count", "Count", "-1"}, {"overflow count", "Count", "4294967296"},
@@ -145,8 +145,8 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 	}
 	clock, clockApp := secondMissionColdAt(t, out, "clock discriminator.sav", mission)
 	observed := secondSaveSampleNow(t, clock, clockApp)
-	if !bytes.Equal(captured.World, observed.World) || captured.Animation.Count+4 != observed.Animation.Count || captured.Animation.RemainderUS+1 != observed.Animation.RemainderUS || captured.Viewport == observed.Viewport {
-		t.Fatal("animation count/remainder discriminator was lost or changed World")
+	if lines := sampleWorldDifferences(captured.World, observed.World); len(lines) != 0 || captured.Animation.Count+4 != observed.Animation.Count || captured.Animation.RemainderUS+1 != observed.Animation.RemainderUS || captured.Viewport == observed.Viewport {
+		t.Fatal("animation count/remainder discriminator was lost or changed World", lines)
 	}
 	historical := secondChangeSave(t, raw, func(a *currentActionData) {
 		a.Session.View.Animation = nil
@@ -163,8 +163,8 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(captured.World, oldWorld) || old.live.view.SaveAnimation() != (ui.AnimationState{}) || len(old.live.walk) != 0 || len(old.live.prev) != 0 {
-		t.Fatal("absent presentation supplements changed historical constructor defaults or World")
+	if lines := sampleWorldDifferences(captured.World, oldWorld); len(lines) != 0 || old.live.view.SaveAnimation() != (ui.AnimationState{}) || len(old.live.walk) != 0 || len(old.live.prev) != 0 {
+		t.Fatal("absent presentation supplements changed historical constructor defaults or World", lines)
 	}
 	if err := os.WriteFile(filepath.Join(out, "phase discriminator.sav"), raw, 0600); err != nil {
 		t.Fatal(err)
@@ -173,8 +173,8 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 	secondAssertSample(t, captured, secondSaveSampleNow(t, phase, phaseApp))
 	phase.live.view.SetPhase(0, 0)
 	stale := secondSaveSampleNow(t, phase, phaseApp)
-	if !bytes.Equal(captured.World, stale.World) || captured.Viewport == stale.Viewport {
-		t.Fatal("zero-period coarse crossing discriminator was invisible or changed World")
+	if lines := sampleWorldDifferences(captured.World, stale.World); len(lines) != 0 || captured.Viewport == stale.Viewport {
+		t.Fatal("zero-period coarse crossing discriminator was invisible or changed World", lines)
 	}
 	phase.live.view.SetPhase(captured.Animation.PhaseUS, captured.Animation.PhasePeriodUS)
 	secondAssertSample(t, captured, secondSaveSampleNow(t, phase, phaseApp))
@@ -198,7 +198,7 @@ func secondMissionPresentationControls(t *testing.T, f *FrontEnd, app *ui.App, o
 		t.Fatal(err)
 	}
 	f.ConfigureSaveSeams(app, SaveStore{Dir: out}, OriginalStore{}, nil)
-	secondAssertSample(t, captured, secondSaveSampleNow(t, f, app))
+	secondAssertUnchanged(t, captured, secondSaveSampleNow(t, f, app))
 	t.Logf("M%d presentation: count/remainder, period0 and nonzero-phase first-frame discriminators, historical absence, malformed type/range/binding atomic refusals", mission)
 }
 

@@ -467,12 +467,15 @@ func (l originalLoad) takeGoneClasses() error {
 
 // unbindTaken takes the units and buildings off the map out of what the rest of
 // the LOAD, the first frame and the next SAVE read of the file: the records of
-// the units are retired, as the SAVE does with a unit that left in play.
+// the units are retired, as the SAVE does with a unit that left in play. What
+// waits or was on the screen loses their rows alone.
 func (ms *Mission) unbindTaken(units []sim.EntityID, buildings []sim.StructureID) {
 	rows := ms.savedDocument.actorRows()
 	for i := range rows {
 		rows[i].Retired = rows[i].Retired || slices.Contains(units, rows[i].EntityID)
 	}
+	stays := func(id sim.EntityID) (sim.EntityID, bool) { return id, !slices.Contains(units, id) }
+	ms.waiting, ms.screen = ms.waiting.by(stays), ms.screen.by(stays)
 	if app := ms.fileApplication; app != nil {
 		for _, id := range units {
 			delete(app.ids, uint32(id))

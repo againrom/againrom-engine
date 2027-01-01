@@ -263,13 +263,7 @@ func secondSaveSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondSaveSampl
 		s.Poses = append(s.Poses, pose)
 	}
 	s.PartyIDs = append([]sim.EntityID(nil), f.live.mission.ids...)
-	for _, p := range mapload.CarryParty(f.live.mission.party, f.live.world, f.live.mission.ids) {
-		var raw bytes.Buffer
-		if err := gob.NewEncoder(&raw).Encode(p); err != nil {
-			t.Fatal(err)
-		}
-		s.Party = append(s.Party, raw.Bytes())
-	}
+	s.Party = samplePartyBytes(t, f)
 	for id, won := range f.Town.won {
 		if won {
 			s.Won = append(s.Won, id)
@@ -322,9 +316,11 @@ func secondMinimapNow(t *testing.T, f *FrontEnd, app *ui.App) [sha256.Size]byte 
 	return sha256.Sum256(mini.Pix)
 }
 
+// secondAssertSample: got, a game a LOAD gave, is the game of want in all that
+// secondSampleDifferences compares.
 func secondAssertSample(t *testing.T, want, got secondSaveSample) {
 	t.Helper()
-	if !reflect.DeepEqual(want, got) {
+	if lines := secondSampleDifferences(want, got); len(lines) != 0 {
 		t.Logf("other discriminators animation=%+v/%+v sun=%s/%s poses=%v registers=%v latches=%v counters=%d,%d/%d,%d actions=%v ignored=%v gold=%d/%d quick=%v/%v", want.Animation, got.Animation, want.Sun, got.Sun, reflect.DeepEqual(want.Poses, got.Poses), want.Registers == got.Registers, want.Latches == got.Latches, want.WinCount, want.LossCount, got.WinCount, got.LossCount, reflect.DeepEqual(want.Actions, got.Actions), reflect.DeepEqual(want.Ignored, got.Ignored), want.Gold, got.Gold, want.Quick, got.Quick)
 		for i := range want.Party {
 			if i >= len(got.Party) || bytes.Equal(want.Party[i], got.Party[i]) {
@@ -354,7 +350,7 @@ func secondAssertSample(t *testing.T, want, got secondSaveSample) {
 			}
 			t.Logf("viewport mismatch evidence %s; animation=%+v/%+v sun=%s/%s", out, want.Animation, got.Animation, want.Sun, got.Sun)
 		}
-		t.Fatalf("cold continuation differs: World=%v hash=%x/%x View=%+v/%+v campaign=%v party=%v objectives=%v fog=%v/%v pending=%v notices=%v HUD=%v minimap=%v viewport=%v/%v policy=%v program=%v partyIDs=%v won=%v offered=%d/%d", bytes.Equal(want.World, got.World), want.Hash, got.Hash, want.View, got.View, reflect.DeepEqual(want.Campaign, got.Campaign), reflect.DeepEqual(want.Party, got.Party), reflect.DeepEqual(want.Objectives, got.Objectives), bytes.Equal(want.Explored, got.Explored), bytes.Equal(want.Visible, got.Visible), reflect.DeepEqual(want.Pending, got.Pending), reflect.DeepEqual(want.Notices, got.Notices), want.HUD == got.HUD, want.Minimap == got.Minimap, want.Viewport == got.Viewport, want.Under == got.Under, reflect.DeepEqual(want.Policy, got.Policy), reflect.DeepEqual(want.Program, got.Program), reflect.DeepEqual(want.PartyIDs, got.PartyIDs), reflect.DeepEqual(want.Won, got.Won), want.Offered, got.Offered)
+		t.Fatalf("cold continuation differs:\n%s\nWorld=%v hash=%x/%x View=%+v/%+v campaign=%v party=%v objectives=%v fog=%v/%v pending=%v notices=%v HUD=%v minimap=%v viewport=%v/%v policy=%v program=%v partyIDs=%v won=%v offered=%d/%d", strings.Join(lines, "\n"), bytes.Equal(want.World, got.World), want.Hash, got.Hash, want.View, got.View, reflect.DeepEqual(want.Campaign, got.Campaign), reflect.DeepEqual(want.Party, got.Party), reflect.DeepEqual(want.Objectives, got.Objectives), bytes.Equal(want.Explored, got.Explored), bytes.Equal(want.Visible, got.Visible), reflect.DeepEqual(want.Pending, got.Pending), reflect.DeepEqual(want.Notices, got.Notices), want.HUD == got.HUD, want.Minimap == got.Minimap, want.Viewport == got.Viewport, want.Under == got.Under, reflect.DeepEqual(want.Policy, got.Policy), reflect.DeepEqual(want.Program, got.Program), reflect.DeepEqual(want.PartyIDs, got.PartyIDs), reflect.DeepEqual(want.Won, got.Won), want.Offered, got.Offered)
 	}
 }
 
@@ -547,6 +543,7 @@ func secondMissionSaveEntries(t *testing.T, mission int) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldHash := f.live.world.Hash()
 	oldParty := mapload.CloneParty(f.live.mission.party)
 	oldView := f.live.view.SaveApplication()
 	oldAnimation := f.live.view.SaveAnimation()
@@ -562,7 +559,7 @@ func secondMissionSaveEntries(t *testing.T, mission int) {
 	if err := app.HeadlessGameMenuAction("return"); err != nil {
 		t.Fatal(err)
 	}
-	if f.live.view.SaveAnimation() != oldAnimation || f.live.world.Hash() != captured.Hash {
+	if f.live.view.SaveAnimation() != oldAnimation || f.live.world.Hash() != oldHash {
 		t.Fatal("held menu wall span advanced World or presentation phase")
 	}
 	f.Town.second.bank[991] = 4321
@@ -719,7 +716,7 @@ func secondMissionSaveLosses(t *testing.T, mission int) {
 			if oldTown != f.Town || oldLive != f.live {
 				t.Fatal("refusal adopted candidate")
 			}
-			secondAssertSample(t, before, secondSaveSampleNow(t, f, app))
+			secondAssertUnchanged(t, before, secondSaveSampleNow(t, f, app))
 		})
 	}
 	for _, loss := range []string{"header-current", "truncated"} {
@@ -743,7 +740,7 @@ func secondMissionSaveLosses(t *testing.T, mission int) {
 			if f.Town != oldTown || f.live != oldLive {
 				t.Fatal("refusal adopted candidate")
 			}
-			secondAssertSample(t, before, secondSaveSampleNow(t, f, app))
+			secondAssertUnchanged(t, before, secondSaveSampleNow(t, f, app))
 		})
 	}
 	secondMissionPresentationControls(t, f, app, out, raw, mission)

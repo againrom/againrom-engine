@@ -92,6 +92,9 @@ const (
 	// entryRecord is an original LOAD's mission document once the spell book
 	// walk resumes, before the restored Groups are counted.
 	entryRecord
+	// numbersRecord is a mission file's rows of numbers, once its units have
+	// the numbers they had.
+	numbersRecord
 )
 
 // carrierDecode is what a decode reads: the World it decodes onto and the
@@ -104,6 +107,8 @@ type carrierDecode struct {
 	report  *OriginalSaveResume
 	state   *SnapshotSAVDocument
 	actions *currentActionData
+	// ids are the numbers of numbersRecord by those LOAD gave first.
+	ids map[sim.EntityID]sim.EntityID
 	// terminal is the terminal actor rows of terminalRecord.
 	terminal []sim.CurrentTerminalActor
 	// table is the definition table an original LOAD reads the second game's
@@ -292,6 +297,10 @@ func worldCarrierSet() []worldCarrier {
 			capture: func(live *sim.World, s *Snapshot) { s.idleMarks = live.IdleMarks() },
 			decode: map[carrierRecord]func(carrierDecode) error{
 				snapshotRecord: func(c carrierDecode) error { c.w.SetIdleMarks(c.s.idleMarks); return nil }}},
+		{home: "World names of the records its script's compiler left out",
+			capture: func(live *sim.World, s *Snapshot) { s.scriptNames = live.ScriptNamesLeftOut() },
+			decode: map[carrierRecord]func(carrierDecode) error{
+				snapshotRecord: func(c carrierDecode) error { c.w.SetScriptNamesLeftOut(c.s.scriptNames); return nil }}},
 		{home: "World held book Spells, the active Spell word past a cast's recovery", stage: lateStage,
 			capture: func(live *sim.World, s *Snapshot) { s.heldSpells = live.HeldSpells() },
 			decode: map[carrierRecord]func(carrierDecode) error{
@@ -312,7 +321,8 @@ func worldCarrierSet() []worldCarrier {
 					}
 					remapDeadArt(c.ms, ids)
 					return nil
-				}}},
+				},
+				numbersRecord: func(c carrierDecode) error { remapDeadArt(c.ms, c.ids); return nil }}},
 		{home: "World kept bodies of dead actors (sim.DeadBody), once their terminal rows and identities are restored",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				identityRecord: func(c carrierDecode) error { return restoreDeadBodies(c.ms, c.actions, c.table) }}},
@@ -837,10 +847,11 @@ func settleLoadedApplication(c carrierSeat) error {
 		if err := mw.restoreOriginalActionView(); err != nil {
 			return err
 		}
+		mw.takeScreen(ms.screen)
 		mw.seedRestoredRuns()
 		mw.stampAfterLoad()
 		mw.takeWaiting(ms.waiting)
-		ms.waiting = nil
+		ms.waiting, ms.screen = nil, nil
 	}
 	if !r.fresh() && len(mw.world.ActiveEffects()) != 0 {
 		mw.syncEffectMarks(false)

@@ -149,16 +149,21 @@ above its field in the records that no row states (DIV-7020,
 `exceedsMissionRows`); money, waiting orders and the attack of a Unit have rows.
 
 A mission of the engine's own begun with cell planes (`BegunWithCellPlanes`),
-as every new one on an install with `data/map.reg` is, has no `AgainromSeed`
-either: no row states yet that its buildings and cell records are its own. The
-same holds for a mission an older build began there without planes: its program,
-its counts and its item table are those of that build (`begunHere`). The
-row `Spare` holds the random session, and where `AgainromForm` does not open
-LOAD reads the records and the rows (`sav.LoadRecords`, `spareMission`). A ghost's way, some cells
-beside buildings and a Group's script mark may then differ. No other file
-without `AgainromSeed` has the row; there a damaged `AgainromForm` refuses.
+as every new one on an install with `data/map.reg` is, has `AgainromSeed`; its
+rows `Form`, `Listed` and `Slotless` state that its buildings, slots and Groups
+are its own. Two kinds of its own have none (`begunHere`): a mission an older
+build began there without planes, whose program, counts and item table are those
+of that build, and one with a building whose words `Form` does not state. There
+the row `Spare` holds the random session, and where `AgainromForm` does not open
+LOAD reads the records and the rows (`sav.LoadRecords`, `spareMission`).
 
-A row but `Random`, `Actions`, `Weighed` and `Kept` stands only where the records give another
+An older build wrote each mission begun with cell planes so, without the three
+rows, and LOAD reads such a file as before: `AgainromForm` first. By the records
+a ghost's way, some cells beside buildings and a Group's script mark may differ.
+No other file without `AgainromSeed` has `Spare`; there a damaged `AgainromForm`
+refuses.
+
+A row but `Random`, `Actions`, `Weighed`, `Listed`, `Kept` and `Numbers` stands only where the records give another
 value:
 
 | Row | Content |
@@ -170,14 +175,19 @@ value:
 | `Relations` | the cells of the relation matrix the file states otherwise |
 | `MadeOwner` | the owner word of that matrix which SAVE made for a mission without one. LOAD leaves it out of the World; another word in the file stays (`restoreMissionContinuation`) |
 | `Activity` | the script marks of Groups whose records hold another |
-| `EntityIDFloor` | the lowest number a new actor may take |
+| `Listed` | in a mission of the engine's own, always and in the place of `Activity` and `Unlisted`: the World's whole list of Groups with their script marks. It was made at the map's start, and LOAD makes one of the units that stand. An empty row is an empty list, no row leaves the list to LOAD |
+| `Names` | the units and the Group that each record left out of the map's script names, a unit by the key of its record or, where it is gone, by its number: the return of an Outpost's Group asks whether the script names it |
+| `EntityIDFloor` | the lowest number a new actor may take. Without the row it is the one after the last unit and body of the World |
+| `Numbers` | the numbers of the units and bodies in the World, by the keys of their records: `First` and the `Units` that follow one another from it. No record has such a number, and LOAD counts the units it finds, so after one that left the field each unit would take the number of the one before (`pkg/game/missionnumbers.go`). It stands in every file of a mission with units: the numbers of LOAD follow from the map, the party and the order of the records, which SAVE does not count. Where all numbers are equal already LOAD does nothing |
+| `Apart` | the members of the party whom no record gives to it (`pkg/game/missionmembers.go`): one who fell, whether his body lies on the field or has left it, whole with the `Template` of what he entered the mission with, and one who serves another Player. `At` is his place in the party, `Unit` the key of his record, 0 without one, and `Member.Entity` his number, which no new actor takes. A file without the row leaves him out of the party, as earlier builds did. With the row LOAD starts no new hero where every member is dead |
+| `Steps` | the last step of units that stand, by the keys of their records: the direction, the rate, and the length where no rate gives it (`sim.LastStep`). The next order of a unit goes on from it |
 | `Random` | the state of the World's stream, of the session in `AgainromSeed` |
 | `Unclocked` | the units whose action clock has not begun |
 | `RuntimeOrphans` | the runtime ids no object carries |
 | `Motions` | the turn, step, walk, pursuit, post, group speed and command Group of a unit in the middle of them (`pkg/game/missionmotions.go`, `pkg/sim/missionmotion.go`) |
 | `Actions` | `Units`: the order, the attack, the cast, the escort and the patrol of each unit that has one, in the sequence of the World's list of orders, and in its `Scrolls` the scroll he uses and the one that waits behind it, each with its whole item; `Casters`: who cast the lasting effects; `Scripts`: the casts of the map's script and of buildings that wait for the next step (`pkg/game/missionactions.go`, `pkg/sim/missionaction.go`) |
 | `Spells` | the lying areas and the flying spells the mission cast itself, by the keys of their records: the caster, the power, the phase and the birth tick, and the cells of a cloud whose spell has no cell layer (`RingCells`), which no cell record names; `Form`: whether the World keeps a graph and a table of loaded effects (`pkg/game/missionspells.go`) |
-| `Form` | for a mission no LOAD began, that the World has no cell planes: whether it holds a roster of structures and imported motion, and the cells of its slot table (`pkg/sim/nativeform.go`). A loaded mission has the row too when the file it came from gave no planes; `Scenery` says that its block plane marks the scenery and the border, which close a cell to a ghost, and LOAD then keeps the plane it built |
+| `Form` | for a mission no LOAD began. `Planes`: it has cell planes of its own, its roster of structures is the one the start gives, its cell slots name its units without a key, and its standing walls of fire are marked in the block grid. Without `Planes` the World has no cell planes: whether it holds a roster of structures and imported motion, and the cells of its slot table (`pkg/sim/nativeform.go`). A loaded mission has the row too when the file it came from gave no planes; `Scenery` says that its block plane marks the scenery and the border, which close a cell to a ghost, and LOAD then keeps the plane it built |
 | `Order` | the members of a party of three or more in the party's own order, by the keys of their records |
 | `Costs` | the cells whose cost is not the one LOAD derives of the map and the cell records; the records have no plane of costs (`restoreMissionCosts`) |
 | `Sacks` | the things on the ground that leave their weight and operands to the item table, by the cell of their sack; `Kindless`, those of equipment without an item kind, for which SAVE builds a record with one |
@@ -189,19 +199,22 @@ value:
 | `Unrecorded` | the cells whose record SAVE made for the file and the mission had none for (`restoreUnrecorded`) |
 | `Untailed` | the cells whose record has an empty trigger in the file and none in the mission: a unit of several cells stops at a cell with one |
 | `Recordless` | the cells with a trigger or slots and no record, which the file has one for |
+| `Slotless` | the cells without slots which have a record or a trigger, and which the file has slots for |
+| `Events` | the cells whose record in the World holds the trigger a script put there in play (`sim.World.EventCells`) |
 | `Unpriced` | in a loaded mission without cell planes, the cells without a building that the file has a record for and the World no price of (`restoreUnpriced`) |
 | `Bodies` | the units that fell in the mission and lie there past their fall, by the keys of their records: the stage of decay, the state, the post, the thresholds and the sight. LOAD makes a whole unit of each such record; a body an original's save brought is joined to the map's unit (`pkg/game/missionrecordrows.go`, `sim.MissionBody`) |
-| `Words` | the mana floor, the definition row, the template word and the kind word of units whose records hold the value an original's save has there (`secondFormHolders`). The kind word stands only where SAVE made the low half of the template word; any other record gives the unit its own at LOAD |
+| `Words` | `Generated`: the unit was made in play, as a summoned creature is, and LOAD does not bind him to his record as a unit of the file. Beside it the mana floor, the definition row, the template word and the kind word of units whose records hold the value an original's save has there (`secondFormHolders`). The kind word stands only where SAVE made the low half of the template word; any other record gives the unit its own at LOAD |
 | `Weighed` | the codes of the item table of a World with cell planes, always: LOAD puts the things of all records in it |
 | `Scorched` | the burnt cells the map shows |
 | `Planes` | the cells whose block bytes LOAD would change: a layer taken where no unit stands, or a block the file has otherwise, and those behind the last block (`0xeded`) but for the rim (`sim.World.LoosePlanes`) |
 | `Owners` | the slots of the casters of the projectiles in flight, by the numbers of the projectiles, but for slot 0 (`sim.ProjectileOwner`). The engine document has the same list as `ProjectileOwners` |
 | `Kept` | in every file with `AgainromSeed`, what goes on and no record holds (`pkg/game/missionkept.go`): `Outposts`, the running flag and the remaining count of each Outpost by its owner and Group (DIV-5713); `Quests` and `Guests`, the quests of the map's Inns and the units inside them, by the keys of the units' records, 0 for a unit that is gone. A file without the row is one of a build that lost these: LOAD takes them and `Owners`, and nothing else, from `AgainromForm` where it reads (`takeCopied`) |
 | `Marks` | the marks of spells the map still draws, their ticks and spells, and the book spell a unit last admitted (`sim.MissionMark`) |
-| `Claims` | what the walks of the bodies left, by the keys of their records (`sim.BodyClaim`) |
+| `Claims` | what the bodies keep that LOAD gives the living alone, by the keys of their records (`sim.BodyClaim`): the claim of the walk; `CommandGroup`, the command Group a body fell in; `Class`, the drawn class of a body with a hero's type where it is another; `ClassFixed`, that its class does not follow its equipment, as a hire's |
 | `Tokens` | the Tokens of the loaded effects in their order, ended effects too: `Record`, the key of the effect, and `Value` where the record holds another. LOAD otherwise takes those of the records without the mission's own casts |
 | `Casters` | the casting buildings, where the owner of one has no Player's record or its power a cap (`unownedBuildingCasters`). Without the row the records' list stands; an empty one means that no casting building is left |
 | `Waiting` | what waits beside the World (`pkg/game/missionwaiting.go`): `Orders` given and not yet carried out, as in a pause, with units by their keys and things by their mark without a number; `Weapons`, each unit's pair before its last weapon swap; `Notices`, the events behind an open window |
+| `Screen` | what the driver shows (`pkg/game/missionscreen.go`), by the residue table of `pkg/game/residuecarrier.go`, with units by the keys of their records: `DeathAges`, how long each body lies; `Runs`, the casts under way, whose `Spell` is a spell number; `Animation`, the clocks of steps and strikes, where `Strike` is the wind-up that opened a run; `TargetMarks` and `Heals`, whose pictures are those of spells; `SpellSounds` that wait; `Sight`, the cells in sight, as `Cols`, `Rows` and the lengths of the `Runs`, the first out of sight. The explored cells are those of `/Fog/Data`, and no other cell is in sight. Without `Sight` LOAD counts it from where the units stand. A file without the row does not say which bodies are past their fall, and each falls once more |
 
 The same leaf has the `Town` rows of a town file for the campaign the mission
 belongs to (`missionTownRows`, `missionSession`): the session with the view, the

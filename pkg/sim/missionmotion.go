@@ -75,7 +75,7 @@ func stance(state uint32) uint8 {
 }
 
 // motionOf is the movement of e. The step behind a standing actor is left
-// out: only a walk reads it.
+// out: LastStep has it.
 func motionOf(e Entity, route []cell, claim walkClaim) MissionMotion {
 	v := ActorContinuation{Entity: e.ID, HasTarget: e.HasTarget, TargetX: e.TargetX, TargetY: e.TargetY, Stall: e.Stall,
 		GroupSpeed: e.GroupSpeed, Facing: e.Facing, DesiredFacing: e.DesiredFacing, TurnRemaining: e.TurnRemaining, TurnTotal: e.TurnTotal,

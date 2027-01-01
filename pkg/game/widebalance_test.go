@@ -184,7 +184,7 @@ func TestMissionCellWithoutARecordStaysWithoutOne(t *testing.T) {
 	if !recorded(w) || !stated(w) {
 		t.Fatalf("the hero's cell has slots %v and a record %v before the removal", recorded(w), stated(w))
 	}
-	if err := restoreUnrecorded(w, []uint16{key}, nil, nil); err != nil || recorded(w) || stated(w) {
+	if err := restoreUnrecorded(w, []uint16{key}, nil, nil, nil); err != nil || recorded(w) || stated(w) {
 		t.Fatal("the record stays:", err)
 	}
 	raw := savedMission(t, f)
@@ -202,11 +202,22 @@ func TestMissionCellWithoutARecordStaysWithoutOne(t *testing.T) {
 	// The same cell with its slots and without a record.
 	f, _, _ = secondMissionLoadFileOf(t, install, original)
 	w = f.live.world
-	if err := restoreUnrecorded(w, nil, nil, []uint16{key}); err != nil || stated(w) || !recorded(w) {
+	if err := restoreUnrecorded(w, nil, nil, []uint16{key}, nil); err != nil || stated(w) || !recorded(w) {
 		t.Fatal("the slots stay with a record or are gone:", err)
 	}
 	cold := secondMissionLoadBytesOf(t, install, withoutEngineLeaf(t, savedMission(t, f))).live.world
 	if stated(cold) || !recorded(cold) {
 		t.Errorf("the LOAD gives a record %v and slots %v, want slots alone", stated(cold), recorded(cold))
+	}
+
+	// The same cell with its record and without slots.
+	f, _, _ = secondMissionLoadFileOf(t, install, original)
+	w = f.live.world
+	if err := restoreUnrecorded(w, nil, nil, nil, []uint16{key}); err != nil || !stated(w) || recorded(w) {
+		t.Fatal("the record stays with slots or is gone:", err)
+	}
+	cold = secondMissionLoadBytesOf(t, install, withoutEngineLeaf(t, savedMission(t, f))).live.world
+	if !stated(cold) || recorded(cold) {
+		t.Errorf("the LOAD gives a record %v and slots %v, want a record alone", stated(cold), recorded(cold))
 	}
 }

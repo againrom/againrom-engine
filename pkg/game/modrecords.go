@@ -562,3 +562,37 @@ func recordsNamed(saved []byte) bool {
 	}
 	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && !a.Session.statesCampaign())
 }
+
+// moveRowCodes renames the item codes of the persons in rows. A person who
+// stands has his things in the records, which list what is lost of them; of a
+// member without a unit the row is the only holder.
+func (l *modMarkLoad) moveRowCodes(rows *currentMissionRows) {
+	r := l.codes
+	if r == nil || rows == nil {
+		return
+	}
+	listed := len(r.rows)
+	r.holder = nil
+	for _, list := range [][]currentMissionPerson{rows.Party, rows.Roster} {
+		for i := range list {
+			r.member(&list[i].Member, true)
+		}
+	}
+	r.rows, r.things = r.rows[:listed], nil
+	for i := range rows.Apart {
+		p := &rows.Apart[i].Member
+		if r.holder = nil; p.Template != nil {
+			r.holder = &keptHolder{Member: string(p.ID), who: p.heldName()}
+		}
+		if r.member(p, true); p.Template == nil {
+			r.rows = r.rows[:listed]
+		}
+		for _, row := range r.rows[listed:] {
+			if !slices.Contains(l.records, row) {
+				l.records = append(l.records, row)
+			}
+		}
+		listed = len(r.rows)
+	}
+	r.holder, l.loss.kept.Things = nil, keptUnion(l.loss.kept.Things, r.things)
+}

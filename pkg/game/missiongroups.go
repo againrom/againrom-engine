@@ -306,6 +306,7 @@ func (r *currentMissionRows) continuation(doc *sav.DocumentData, units missionUn
 		id, ok := units.actors[uint32(key)]
 		return id, ok
 	})
+	c.Steps = missionStepsBy(r.Steps, units)
 	if r.Actions != nil {
 		at := map[sim.EntityID]archiveIndex{}
 		for key, record := range units.records {

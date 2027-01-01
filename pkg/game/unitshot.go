@@ -67,6 +67,28 @@ func (s *unitShots) drop(id sim.EntityID) {
 	s.late[id] = true
 }
 
+// currentStrike is the wind-up that opened a unit's run, whether a turn or a
+// step took the run over, and whether a strike loaded inside it got none.
+type currentStrike struct {
+	Phase    sim.AttackPhase
+	Replaced bool `json:",omitempty"`
+	Late     bool `json:",omitempty"`
+}
+
+func (s *unitShots) strike(id sim.EntityID) currentStrike {
+	return currentStrike{Phase: s.run[id], Replaced: s.replaced[id], Late: s.late[id]}
+}
+
+func (s *unitShots) takeStrike(id sim.EntityID, k currentStrike) {
+	s.begin(id, k.Phase)
+	if k.Replaced {
+		s.replace(id)
+	}
+	if k.Late {
+		s.drop(id)
+	}
+}
+
 // pictureRuns reports that id's last strike or cast picture still runs on this
 // tick, so a strike loaded now is dropped (ANIM-RUN-004, R2-ENGINE-5776).
 func (mw *mapWorld) pictureRuns(id sim.EntityID) bool {

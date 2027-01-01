@@ -12,9 +12,11 @@ import (
 // currentMissionWords are the words of the unit with the key Unit whose record
 // holds the value a save of the original has there (secondFormHolders). KindWord
 // stands where SAVE made the low half of the record's template word: a record
-// with a word of its own gives the unit that one.
+// with a word of its own gives the unit that one. Generated is a unit made in
+// play, a summoned creature, whose binding no file gave.
 type currentMissionWords struct {
 	Unit      uint32
+	Generated bool    `json:",omitempty"`
 	ManaFloor *uint16 `json:",omitempty"`
 	TokenRow  *uint16 `json:",omitempty"`
 	Template  *uint32 `json:",omitempty"`
@@ -32,16 +34,81 @@ type currentMissionToken struct {
 // currentMissionTokens is the whole list of Tokens in its order.
 type currentMissionTokens struct{ Rows []currentMissionToken }
 
-// begunHere is whether w is a mission of ours that LOAD reads by the engine
-// document: one with cell planes of its own, or one an older build began
-// without them on an install that gives them now. Its program, its item table
-// and its counts are those of that build, and no row states them.
-func begunHere(w *sim.World, table *mapload.Table) bool {
-	if w.BegunWithCellPlanes() {
-		return true
+// currentMissionList is the World's list of Groups with their script marks.
+type currentMissionList struct {
+	Rows []sim.CurrentROM2GroupActivity
+}
+
+// currentMissionNames is what one record left out of the script names: the
+// return of an Outpost's Group asks whether the script names it.
+type currentMissionNames struct {
+	Unit  *currentMissionName `json:",omitempty"`
+	Unit2 *currentMissionName `json:",omitempty"`
+	Group *uint32             `json:",omitempty"`
+}
+
+// currentMissionName is a unit by the key of its record, or by its number in
+// the World where it is gone and no record holds it.
+type currentMissionName struct {
+	Key  uint32       `json:",omitempty"`
+	Gone sim.EntityID `json:",omitempty"`
+}
+
+func missionScriptNames(w *sim.World, keys map[sim.EntityID]uint32) (out []currentMissionNames) {
+	unit := func(id sim.EntityID, named bool) *currentMissionName {
+		if !named {
+			return nil
+		}
+		if key := keys[id]; key != 0 {
+			return &currentMissionName{Key: key}
+		}
+		return &currentMissionName{Gone: id}
 	}
+	for _, n := range w.ScriptNamesLeftOut() {
+		row := currentMissionNames{Unit: unit(n.Unit, n.HasUnit), Unit2: unit(n.Unit2, n.HasUnit2)}
+		if n.HasGroup {
+			row.Group = &n.Group
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// namedByScript are the names of r by the units of a LOAD. No unit takes the
+// number of a gone one again, so a number that a unit of w has names nobody.
+func (r *currentMissionRows) namedByScript(w *sim.World, units missionUnits) (out []sim.ScriptNames) {
+	unit := func(n *currentMissionName) (sim.EntityID, bool) {
+		if n == nil {
+			return 0, false
+		}
+		if n.Key != 0 {
+			return units.unit(n.Key)
+		}
+		_, taken := w.Entity(n.Gone)
+		return n.Gone, !taken
+	}
+	for _, row := range r.ScriptNames {
+		var n sim.ScriptNames
+		n.Unit, n.HasUnit = unit(row.Unit)
+		n.Unit2, n.HasUnit2 = unit(row.Unit2)
+		if row.Group != nil {
+			n.Group, n.HasGroup = *row.Group, true
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// begunHere is whether w is a mission of ours that LOAD reads by the engine
+// document: one with a building no row states, or one an older build began
+// without cell planes on an install that gives them now. The program, the item
+// table and the counts of that one are those of the older build.
+func begunHere(w *sim.World, table *mapload.Table) bool {
 	form := w.NativeForm()
-	return form != nil && !form.Imported && table != nil && table.TerrainCosts != nil
+	if form == nil {
+		return w.BegunWithCellPlanes()
+	}
+	return !form.Planes && !form.Imported && table != nil && table.TerrainCosts != nil
 }
 
 // stateRecords puts in r what the World holds otherwise than the records of
@@ -84,7 +151,7 @@ func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, 
 			}
 			return &now
 		}
-		row := currentMissionWords{Unit: keys[e.ID], TokenRow: other("T0C", e.SourceBinding.TokenRow)}
+		row := currentMissionWords{Unit: keys[e.ID], Generated: e.SourceBinding.Generated(), TokenRow: other("T0C", e.SourceBinding.TokenRow)}
 		if e.ActorLoad.Source.Class != 0 {
 			row.ManaFloor = other("UA0", e.ActorLoad.Source.ManaFloor)
 		}
@@ -101,7 +168,7 @@ func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, 
 			r.Words = append(r.Words, row)
 		}
 	}
-	if r.Form == nil {
+	if r.heldPlanes() {
 		for _, weight := range w.ItemWeights() {
 			r.Weighed = append(r.Weighed, weight.Code)
 		}
@@ -118,10 +185,10 @@ func (r *currentMissionRows) stateRecords(w *sim.World, file *sav.DocumentData, 
 	r.Tokens = missionTokens(w, file, r.Spells)
 }
 
-// recordlessCells are the cells the file has a record for and the World has
-// none, though it has their trigger or their slots.
-func recordlessCells(held *currentActionData, unrecorded []uint16) (out []uint16) {
-	for _, r := range held.AbsentCellRecords {
+// beyondUnrecorded are the cells of absent which are not in unrecorded: the
+// World has something else of them.
+func beyondUnrecorded(absent currentCellAbsence, unrecorded []uint16) (out []uint16) {
+	for _, r := range absent {
 		if !slices.Contains(unrecorded, r.Cell) {
 			out = append(out, r.Cell)
 		}
@@ -266,6 +333,9 @@ func restoreMissionTokens(w *sim.World, family *SnapshotSAVDocument, rows *curre
 // records puts in c what the rows state otherwise than the records.
 func (r *currentMissionRows) records(c *sim.MissionContinuation, units missionUnits) {
 	c.Unlisted, c.Weighed, c.Scorched, c.Planes = r.Unlisted, r.Weighed, r.Scorched, r.Planes
+	if r.Listed != nil {
+		c.Listed = append([]sim.CurrentROM2GroupActivity{}, r.Listed.Rows...)
+	}
 	for _, row := range r.Marks {
 		if id, ok := units.unit(uint32(row.Entity)); ok {
 			row.Entity = id
@@ -280,9 +350,33 @@ func (r *currentMissionRows) records(c *sim.MissionContinuation, units missionUn
 	}
 	for _, row := range r.Words {
 		if id, ok := units.actors[row.Unit]; ok {
-			c.Words = append(c.Words, sim.MissionWords{Actor: id, ManaFloor: row.ManaFloor, TokenRow: row.TokenRow, Template: row.Template, KindWord: row.KindWord})
+			c.Words = append(c.Words, sim.MissionWords{Actor: id, Generated: row.Generated, ManaFloor: row.ManaFloor, TokenRow: row.TokenRow, Template: row.Template, KindWord: row.KindWord})
 		}
 	}
+}
+
+// generatedWords is state, the document a LOAD keeps for the next SAVE, with
+// the words of r in the records of the units made in play: SAVE asks that the
+// record of such a unit says what the unit does.
+func (r *currentMissionRows) generatedWords(state *SnapshotSAVDocument, units missionUnits) *SnapshotSAVDocument {
+	for _, row := range r.Words {
+		id, ok := units.actors[row.Unit]
+		if !ok || !row.Generated || row.TokenRow == nil || state == nil {
+			continue
+		}
+		at := slices.IndexFunc(state.Actors, func(a SnapshotSAVActor) bool { return a.EntityID == id && !a.Retired })
+		if at < 0 {
+			continue
+		}
+		next, doc := *state, *state.Document
+		doc.Objects = slices.Clone(doc.Objects)
+		record := &doc.Objects[state.Actors[at].ObjectIndex-1]
+		record.Values = slices.Clone(record.Values)
+		mustSetValue(record, "T0C", uint32(*row.TokenRow))
+		next.Document = &doc
+		state = &next
+	}
+	return state
 }
 
 // bodyArchives are the archive numbers of the bodies in sf that the rows name:

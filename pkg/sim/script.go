@@ -620,8 +620,8 @@ type Script struct {
 	deferSlots   bool
 	pendingSlots []int32
 
-	// leftOut is the names of the records the binder left out. Only the
-	// mission start reads them; no form writes them.
+	// leftOut is the names of the records the binder left out. The mission
+	// start and the return of an Outpost's Group read them; no form writes them.
 	leftOut []ScriptNames
 }
 
@@ -674,6 +674,25 @@ func (s *Script) NameLeftOut(names []ScriptNames) {
 	if s != nil && len(names) != 0 {
 		s.leftOut = names
 	}
+}
+
+// ScriptNamesLeftOut are the names of the records the compiler of w's script
+// left out.
+func (w *World) ScriptNamesLeftOut() []ScriptNames {
+	if w.script == nil {
+		return nil
+	}
+	return slices.Clone(w.script.leftOut)
+}
+
+// SetScriptNamesLeftOut gives w's script those names back; none changes nothing.
+func (w *World) SetScriptNamesLeftOut(names []ScriptNames) {
+	if w.script == nil || len(names) == 0 {
+		return
+	}
+	named := *w.script
+	named.leftOut = slices.Clone(names)
+	w.script = &named
 }
 
 // withoutLeftOut is s as a byte form gives it back.

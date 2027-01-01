@@ -187,14 +187,15 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 			t.Fatal(err)
 		}
 		cold := autoCastColdLoad(t, raw, level)
-		if got := cold.live.world.AutoCast(sim.SelfSlot); got != want || cold.live.world.Hash() != f.live.world.Hash() || cold.gameOptionValues(true)[ui.GameOptionAutoCast] != level {
-			t.Fatalf("level %d: cold LOAD reads %#x, want %#x; hash equal %v", level, got, want, cold.live.world.Hash() == f.live.world.Hash())
+		lines := loadedWorldDifferences(t, f.live.world, cold.live.world)
+		if got := cold.live.world.AutoCast(sim.SelfSlot); got != want || len(lines) != 0 || cold.gameOptionValues(true)[ui.GameOptionAutoCast] != level {
+			t.Fatalf("level %d: cold LOAD reads %#x, want %#x; the World differs in %v", level, got, want, lines)
 		}
 		for i := range 32 {
 			f.live.tick()
 			cold.live.tick()
-			if f.live.world.Hash() != cold.live.world.Hash() {
-				t.Fatalf("level %d: tick %d after cold LOAD differs", level, i)
+			if lines := loadedWorldDifferences(t, f.live.world, cold.live.world); len(lines) != 0 {
+				t.Fatalf("level %d: tick %d after cold LOAD differs in %v", level, i, lines)
 			}
 		}
 		if !f.live.world.AutoCastStored(sim.SelfSlot) {

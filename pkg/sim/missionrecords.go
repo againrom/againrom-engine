@@ -7,9 +7,11 @@ import (
 
 // MissionWords are the words of an actor whose record in a mission file holds
 // the value a save of the original has there. Template is the template word of
-// the actor's binding.
+// the actor's binding. Generated is an actor made in play: LOAD binds him to
+// his record as it binds an actor of the save.
 type MissionWords struct {
 	Actor     EntityID
+	Generated bool
 	ManaFloor *uint16 `json:",omitempty"`
 	TokenRow  *uint16 `json:",omitempty"`
 	Template  *uint32 `json:",omitempty"`
@@ -22,6 +24,14 @@ func (w *World) restoreMissionWords(row MissionWords) error {
 		return fmt.Errorf("sim: actor %d has no words of a record", row.Actor)
 	}
 	e := &w.entities[i]
+	if b := &e.SourceBinding; row.Generated && !b.Generated() {
+		if b.Class > 2 || b.Identity == 0 {
+			return fmt.Errorf("sim: actor %d cannot be one made in play", row.Actor)
+		}
+		b.Class, b.ArchiveIndex = b.Class+3, 0
+		w.savedGroups = cloneSavedGroups(w.savedGroups)
+		w.savedGroups.forgetArchive(row.Actor)
+	}
 	if row.ManaFloor != nil {
 		e.ActorLoad.Source.ManaFloor = *row.ManaFloor
 	}
@@ -35,6 +45,21 @@ func (w *World) restoreMissionWords(row MissionWords) error {
 		e.KindWord = *row.KindWord
 	}
 	return nil
+}
+
+// forgetArchive takes the archive number of actor id from his Group: his
+// binding has none.
+func (s *savedGroupState) forgetArchive(id EntityID) {
+	if s == nil {
+		return
+	}
+	for i := range s.Groups {
+		for j := range s.Groups[i].Members {
+			if m := &s.Groups[i].Members[j]; m.Bound && m.Entity == id {
+				m.Archive = 0
+			}
+		}
+	}
 }
 
 // restoreItemTable takes from the item table the codes LOAD put into it beside
@@ -103,19 +128,31 @@ func (w *World) RestoreMissionBodies(rows []MissionBody) error {
 	return nil
 }
 
-// BodyClaim is the claim the walk of a body left (walkClaim): LOAD takes up the
-// movement of the living alone.
+// BodyClaim is what LOAD gives the living alone and a body keeps too: the claim
+// of his walk (walkClaim), the command Group he fell in and his look. Class is
+// the drawn class of one of the hero band, whose record holds his type alone,
+// where it is another; ClassFixed is Entity.ClientClassFixed.
 type BodyClaim struct {
-	Entity EntityID
-	Claim  walkClaim
+	Entity       EntityID
+	Claim        walkClaim
+	CommandGroup uint32 `json:",omitempty"`
+	Class        int32  `json:",omitempty"`
+	ClassFixed   bool   `json:",omitempty"`
 }
 
-// BodyClaims are the claims of the bodies of w, at any stage.
+// BodyClaims are the rows of the bodies of w, at any stage, that keep something.
 func (w *World) BodyClaims() (out []BodyClaim) {
 	for i := range w.entities {
 		e := &w.entities[i]
-		if c := w.walkClaimOf(e.ID); c != (walkClaim{}) && !e.Alive() && !e.HealthOnly() {
-			out = append(out, BodyClaim{Entity: e.ID, Claim: c})
+		if e.Alive() || e.HealthOnly() {
+			continue
+		}
+		row := BodyClaim{Entity: e.ID, Claim: w.walkClaimOf(e.ID), CommandGroup: e.CommandGroup, ClassFixed: e.ClientClassFixed}
+		if InPersistBand(e.TypeID) && e.Class != int32(uint8(e.TypeID)) {
+			row.Class = e.Class
+		}
+		if row != (BodyClaim{Entity: e.ID}) {
+			out = append(out, row)
 		}
 	}
 	return out
@@ -127,6 +164,15 @@ func (w *World) restoreBodyClaim(row BodyClaim) error {
 		return fmt.Errorf("sim: the claim of %d is of no body", row.Entity)
 	}
 	w.setWalkClaim(row.Entity, row.Claim)
+	if row.CommandGroup != 0 {
+		w.entities[i].CommandGroup = row.CommandGroup
+	}
+	if row.Class != 0 {
+		w.entities[i].Class = row.Class
+	}
+	if row.ClassFixed {
+		w.entities[i].ClientClassFixed = true
+	}
 	return nil
 }
 

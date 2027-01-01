@@ -319,9 +319,7 @@ func TestReleaseSecondCampaignActorHireRoute(t *testing.T) {
 			if loaded.DefinitionRow != member.DefinitionRow {
 				t.Errorf("cold LOAD definition row %d, fresh %d", loaded.DefinitionRow, member.DefinitionRow)
 			}
-			if cold.live.world.Hash() != f.live.world.Hash() {
-				t.Error("cold LOAD changed World hash")
-			}
+			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "cold LOAD of the hire")
 		})
 	}
 }

@@ -10,22 +10,10 @@ import (
 )
 
 func TestSecondMissionRecordsResumeCombatAndHires(t *testing.T) {
-	c := secondGuardMission()
-	c.humans[30] = identityTable().Humans.(dbCollection)[30]
-	for i, typ := range []int32{15, 7} {
-		p := mercenaryHumanRow(typ, 1, 0, 10)
-		p[0], p[1], p[2], p[3], p[4], p[5] = 25, 20, 15, 10, 100, 0
-		p[24] = 10010 + int32(10*i)
-		c.humans[257+i] = dbEntry{name: []string{"Bowman", "Swordsman"}[i], params: p}
-	}
+	c := secondHiresContent()
 	f, app, screen, _ := secondBagFrontOf(t, nil, c)
-	f.Carried[1].DefinitionRow = 30
-	bank := &f.Town.second.bank
-	bank[768] = 70
-	for i := range 2 {
-		bank[512+i], bank[532+i] = 1, 1
-	}
-	state := hireState{bank: bank, table: f.Table}
+	hireSecondHires(f)
+	state := hireState{bank: &f.Town.second.bank, table: f.Table}
 	for _, tc := range []struct {
 		name string
 		row  uint16

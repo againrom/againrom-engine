@@ -5,11 +5,15 @@ import (
 	"slices"
 )
 
-// NativeForm is the spatial form of a World that a mission of ours began: it
-// keeps no cell planes, and a save's records always give some. The planes
-// price the opened ground of a building and close cells to a ghost by other
-// bits than the map's own grid, so units walk otherwise under them.
+// NativeForm is the spatial form of a World that a mission of ours began. One
+// without cell planes gets some from a save's records: they price the opened
+// ground of a building and close cells to a ghost by other bits than the map's
+// own grid, so units walk otherwise under them. One with planes of its own
+// gets the roster and the slot keys of those records.
 type NativeForm struct {
+	// Planes is that the World holds cell planes from its start and a roster
+	// of its own. Structures alone stands beside it.
+	Planes bool `json:",omitempty"`
 	// Structures is that the World holds the roster of its structures, and
 	// Imported that the roster names a save's own records.
 	Structures bool `json:",omitempty"`
@@ -32,10 +36,14 @@ func (w *World) BegunWithCellPlanes() bool {
 	return w.savedCellPlanes != nil && !w.nativeStructurePlanes
 }
 
-// NativeForm is the form of w, nil for a World with cell planes.
+// NativeForm is the form of w, nil for a World with cell planes of a save, and
+// for one of its own with a building that RestoreNativeForm would not give.
 func (w *World) NativeForm() *NativeForm {
 	if w.savedCellPlanes != nil {
-		return nil
+		if !w.BegunWithCellPlanes() || slices.ContainsFunc(w.savedStructures, func(s SavedStructure) bool { return !s.begunHere() }) {
+			return nil
+		}
+		return &NativeForm{Planes: true, Structures: w.hasSavedStructures}
 	}
 	f := &NativeForm{Structures: w.hasSavedStructures, Imported: w.nativeStructurePlanes, Motions: w.savedMotion != nil,
 		Scenery: slices.ContainsFunc(w.grid, func(b byte) bool { return b&blockStaticObject != 0 })}
@@ -49,8 +57,11 @@ func (w *World) NativeForm() *NativeForm {
 
 // RestoreNativeForm gives a World a LOAD built from records the form f. grid
 // is the block plane the mission's map gives; a World whose plane marked the
-// scenery keeps the one this LOAD built.
+// scenery, or holds planes, keeps the one this LOAD built.
 func (w *World) RestoreNativeForm(f NativeForm, grid []byte) error {
+	if f.Planes {
+		return w.restoreOwnPlanes(f)
+	}
 	if len(grid) != len(w.grid) || !cellPlaneBodies[w.game.cellPlanes](w) {
 		return fmt.Errorf("sim: the World does not take a mission's own form")
 	}
@@ -78,12 +89,7 @@ func (w *World) RestoreNativeForm(f NativeForm, grid []byte) error {
 		w.cellTails = nil
 	}
 	if !f.Imported {
-		w.savedStructures = cloneSavedStructures(w.savedStructures)
-		for i := range w.savedStructures {
-			s := &w.savedStructures[i]
-			s.Class, s.ArchiveIndex, s.Pointer6C, s.Shop70, s.Tavern9C = GeneratedBuilding, 0, 0, 0, 0
-			s.OutpostWords, s.OutpostRecords = [4]uint32{}, nil
-		}
+		w.beginRoster()
 		w.savedStructureCells = slices.DeleteFunc(slices.Clone(w.savedStructureCells), func(c SavedStructureCell) bool { return !c.HasStructure })
 		w.rebuildStructureSlots()
 	}
@@ -91,6 +97,49 @@ func (w *World) RestoreNativeForm(f NativeForm, grid []byte) error {
 		w.adoptMovers(loaded)
 	}
 	return nil
+}
+
+// restoreOwnPlanes makes the roster, the slot keys and the walls of a World
+// whose planes a LOAD built those of a mission begun with planes.
+func (w *World) restoreOwnPlanes(f NativeForm) error {
+	if w.savedCellPlanes == nil {
+		return fmt.Errorf("sim: the World has no cell planes for a mission's own form")
+	}
+	if f.Structures {
+		w.beginRoster()
+	} else {
+		w.hasSavedStructures, w.savedStructures, w.savedStructureCells = false, nil, nil
+	}
+	w.rebuildStructureSlots()
+	w.cellRecords = slices.Clone(w.cellRecords)
+	w.savedCellRecords = slices.Clone(w.savedCellRecords)
+	w.nativeSlotForm()
+	for i := range w.savedCellRecords {
+		c := &w.savedCellRecords[i]
+		for _, slot := range []*SavedCellActorSlot{&c.Ground, &c.Air, &c.FootGround, &c.FootAir} {
+			if slot.Bound && w.nativeMover(slot.Entity) {
+				slot.Key = 0
+			}
+		}
+	}
+	w.markStandingWalls()
+	return nil
+}
+
+// beginRoster gives the roster the class and the words a mission's start does.
+func (w *World) beginRoster() {
+	w.savedStructures = cloneSavedStructures(w.savedStructures)
+	for i := range w.savedStructures {
+		s := &w.savedStructures[i]
+		s.Class, s.ArchiveIndex, s.Pointer6C, s.Shop70, s.Tavern9C = GeneratedBuilding, 0, 0, 0, 0
+		s.OutpostWords, s.OutpostRecords = [4]uint32{}, nil
+	}
+}
+
+// begunHere is whether s holds what beginRoster gives.
+func (s SavedStructure) begunHere() bool {
+	return s.Class == GeneratedBuilding && s.ArchiveIndex == 0 && s.Pointer6C == 0 && s.Shop70 == 0 && s.Tavern9C == 0 &&
+		s.OutpostWords == [4]uint32{} && len(s.OutpostRecords) == 0
 }
 
 // EffectForm is whether a World keeps a spell graph and a table of drivers,

@@ -99,7 +99,7 @@ func TestGroundContainerCorpusAudit1136(t *testing.T) {
 				// so the native export finds no live tail. The player's SAVE
 				// must write each Sack and its items as the LOAD repairs them.
 				uncarriedFiles++
-				repaired, err := repairLoadedEquipmentRows(raw, editionDialect(loaded.Base().Profile.Edition()).MapRuntimeIDs(), loaded.Table)
+				repaired, err := repairLoadedEquipmentRows(raw, editionDialect(loaded.Base().Profile.Edition()).MapRuntimeIDs(), loaded.Table, false)
 				if err != nil {
 					t.Fatalf("repair: %v", err)
 				}

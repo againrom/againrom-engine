@@ -234,6 +234,8 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 		c := &w.savedCellRecords[i]
 		optional(&c.Ground.Entity, c.Ground.Bound)
 		optional(&c.Air.Entity, c.Air.Bound)
+		optional(&c.FootGround.Entity, c.FootGround.Bound)
+		optional(&c.FootAir.Entity, c.FootAir.Bound)
 	}
 	if w.savedObjects != nil {
 		owner := func(o *SavedObjectOwner) {

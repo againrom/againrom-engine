@@ -209,7 +209,7 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 	if err != nil {
 		return err
 	}
-	loss.ending = spells.gone & castingSpells(doc, a, src.mission)
+	loss.ending = spells.gone & castingSpells(doc, a, src.mission, src.virtualCasters)
 	loss.spells, loss.books = spells, map[int]uint16{}
 	for i := range doc.Objects {
 		// The engine document alone says where each thing lies.
@@ -249,30 +249,43 @@ func (src *originalSource) takeSavedSpells(doc *sav.DocumentData, spells townSpe
 			}
 		}
 	}
+	// The cast motion plays on, without the sound of its spell.
+	mute := func(runs []SnapshotCastRun) {
+		for i := range runs {
+			if gone(uint32(runs[i].Spell)) {
+				run := runs[i]
+				runs[i] = SnapshotCastRun{Entity: run.Entity, Left: run.Left, Span: run.Span, Swing: run.Swing, Phase: run.Phase}
+			}
+		}
+	}
+	casts := func(c sim.Command) bool {
+		switch c.Kind {
+		case sim.KindCast:
+			return gone(uint32(c.Y))
+		case sim.KindCastAt:
+			return gone(uint32(c.Spell))
+		case sim.KindAutocast:
+			return gone(uint32(c.X))
+		}
+		return false
+	}
+	if rows := src.mission; rows != nil {
+		if rows.Screen != nil {
+			mute(rows.Screen.Runs)
+		}
+		if rows.Waiting != nil {
+			rows.Waiting.Orders = slices.DeleteFunc(rows.Waiting.Orders, casts)
+		}
+	}
 	if a == nil {
 		return nil
 	}
-	for i, run := range a.Runs {
-		// The cast motion plays on, without the sound of its spell.
-		if gone(uint32(run.Spell)) {
-			a.Runs[i] = SnapshotCastRun{Entity: run.Entity, Left: run.Left, Span: run.Span, Swing: run.Swing, Phase: run.Phase}
-		}
-	}
+	mute(a.Runs)
 	if s := a.Session; s != nil && s.View != nil && gone(s.View.PressedSpell) {
 		s.View.PressedSpell = 0
 	}
 	if a.Pending != nil {
-		a.Pending.Commands = slices.DeleteFunc(a.Pending.Commands, func(v currentPendingCommand) bool {
-			switch c := v.Command; c.Kind {
-			case sim.KindCast:
-				return gone(uint32(c.Y))
-			case sim.KindCastAt:
-				return gone(uint32(c.Spell))
-			case sim.KindAutocast:
-				return gone(uint32(c.X))
-			}
-			return false
-		})
+		a.Pending.Commands = slices.DeleteFunc(a.Pending.Commands, func(v currentPendingCommand) bool { return casts(v.Command) })
 	}
 	b, err := json.Marshal(a)
 	if err != nil {
@@ -308,8 +321,9 @@ func savedOrders(a *currentActionData, rows *currentMissionRows) iter.Seq[*sim.A
 }
 
 // castingSpells are the spells a mission save holds in flight, at work on a
-// unit or a cell, or under way in a unit's hands.
-func castingSpells(doc *sav.DocumentData, a *currentActionData, rows *currentMissionRows) (mask uint32) {
+// unit or a cell, or under way in a unit's hands, and those of its casting
+// buildings, which listed are in the records.
+func castingSpells(doc *sav.DocumentData, a *currentActionData, rows *currentMissionRows, listed []sav.VirtualCaster) (mask uint32) {
 	add := func(id uint32) { mask |= uint32(1) << id }
 	for i := range doc.Objects {
 		field := "T0C"
@@ -329,6 +343,27 @@ func castingSpells(doc *sav.DocumentData, a *currentActionData, rows *currentMis
 			add(uint32(c.HeldCastSpell))
 		}
 	}
+	for _, v := range listed {
+		add(uint32(v.Spell))
+	}
+	still := func(scripts []sim.ScriptCast, scrolls []sim.ScrollCast, effects []sim.AttachedEffectCaster, buildings []sim.BuildingCaster) {
+		for _, v := range scripts {
+			add(uint32(v.Spell))
+		}
+		for _, v := range scrolls {
+			id, _, _ := sim.ScrollSpell(v.Item)
+			add(uint32(id))
+		}
+		for _, v := range effects {
+			add(uint32(v.Spell))
+		}
+		for _, v := range buildings {
+			add(uint32(v.Spell))
+		}
+	}
+	if rows != nil {
+		still(nil, nil, nil, rows.Casters)
+	}
 	if rows != nil && rows.Actions != nil {
 		for _, v := range rows.Actions.Units {
 			if v.Book != nil {
@@ -337,10 +372,9 @@ func castingSpells(doc *sav.DocumentData, a *currentActionData, rows *currentMis
 			if v.Flight != nil {
 				add(uint32(v.Flight.Spell))
 			}
+			still(nil, v.Scrolls, nil, nil)
 		}
-		for _, v := range rows.Actions.Casters {
-			add(uint32(v.Spell))
-		}
+		still(rows.Actions.Scripts, nil, rows.Actions.Casters, nil)
 	}
 	if a == nil {
 		return mask
@@ -348,19 +382,7 @@ func castingSpells(doc *sav.DocumentData, a *currentActionData, rows *currentMis
 	for _, v := range a.Actions.Books {
 		add(uint32(v.Spell))
 	}
-	for _, v := range a.Actions.Scripts {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.Actions.Scrolls {
-		id, _, _ := sim.ScrollSpell(v.Item)
-		add(uint32(id))
-	}
-	for _, v := range a.Actions.EffectCasters {
-		add(uint32(v.Spell))
-	}
-	for _, v := range a.BuildingCasters {
-		add(uint32(v.Spell))
-	}
+	still(a.Actions.Scripts, a.Actions.Scrolls, a.Actions.EffectCasters, a.BuildingCasters)
 	return mask
 }
 

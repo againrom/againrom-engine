@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"encoding/binary"
 	"reflect"
 	"slices"
 	"testing"
@@ -32,6 +33,93 @@ func TestLoosePlanesStateTheCellsARecordLoses(t *testing.T) {
 	}
 	if *w.savedCellPlanes != planes {
 		t.Error("the rows do not give the planes back")
+	}
+}
+
+// A LOAD built the World of a save's records: its building is one of a save,
+// its slots hold record keys and its walls of fire are unmarked. The form of a
+// mission begun with cell planes gives back what the start gave. A World whose
+// building has a word no form states has no form.
+func TestAMissionBegunWithPlanesTakesItsFormBack(t *testing.T) {
+	const unit, wall = 0x0909, 0x0505
+	w := cellPlaneSlotWorld(t, []Entity{{ID: 1, X: 9, Y: 9, HP: 10, MaxHP: 10, Domain: DomainGround}}, nil)
+	w.effects = append(w.effects, cellEffect{Key: wall, Spell: 19, Remaining: 200, Mode: areaModeCloud, Cells: []uint16{wall}})
+	own := SavedCellActorSlot{Entity: 1, Bound: true}
+	loose := SavedCellActorSlot{Key: 9}
+	w.savedCellRecords = []SavedCellRecord{{Cell: unit, Ground: own, Air: loose, HasFootprints: true, FootGround: own}}
+	for _, buildings := range []int{0, 1} {
+		w.hasSavedStructures, w.savedStructures = buildings != 0, nil
+		for range buildings {
+			w.savedStructures = append(w.savedStructures, SavedStructure{ID: 1, Class: GeneratedBuilding, SourceKey: 21})
+		}
+		w.rebuildStructureSlots()
+		w.markStandingWalls()
+		form := w.NativeForm()
+		if want := (&NativeForm{Planes: true, Structures: buildings != 0}); !reflect.DeepEqual(form, want) {
+			t.Fatalf("%d buildings: the form is %+v, want %+v", buildings, form, want)
+		}
+		if c := w.motionCell(unit); c == nil || c.Ground != (SavedActorSlot{Entity: 1, Bound: true}) {
+			t.Fatalf("the cell of the unit is %+v", c)
+		}
+
+		loaded := *w
+		loaded.hasSavedStructures, loaded.savedStructures = true, cloneSavedStructures(w.savedStructures)
+		for i := range loaded.savedStructures {
+			loaded.savedStructures[i].Class, loaded.savedStructures[i].ArchiveIndex, loaded.savedStructures[i].Pointer6C = SavedPointer, 4, 3
+		}
+		loaded.rebuildStructureSlots()
+		loaded.cellRecords, loaded.savedCellRecords = slices.Clone(w.cellRecords), slices.Clone(w.savedCellRecords)
+		c := loaded.motionCell(unit)
+		c.Ground.Key = 77
+		binary.LittleEndian.PutUint32(c.Payload[4:], 77)
+		loaded.savedCellRecords[0].Ground.Key, loaded.savedCellRecords[0].FootGround.Key = 77, 77
+		loaded.grid = slices.Clone(w.grid)
+		loaded.setWallCells([]uint16{wall}, false)
+		if loaded.BegunWithCellPlanes() || loaded.NativeForm() != nil {
+			t.Fatal("a World of a save's records has the form of a mission of ours")
+		}
+		before := slices.Clone(loaded.savedCellRecords)
+		next := loaded
+		if err := next.RestoreNativeForm(*form, nil); err != nil {
+			t.Fatal(err)
+		}
+		if !next.BegunWithCellPlanes() || next.hasSavedStructures != w.hasSavedStructures || !reflect.DeepEqual(next.savedStructures, w.savedStructures) {
+			t.Errorf("%d buildings: the roster is %+v, want %+v", buildings, next.savedStructures, w.savedStructures)
+		}
+		if !reflect.DeepEqual(next.cellRecords, w.cellRecords) || !reflect.DeepEqual(next.savedCellRecords, w.savedCellRecords) {
+			t.Errorf("the slots are %+v and %+v, want %+v and %+v", next.cellRecords, next.savedCellRecords, w.cellRecords, w.savedCellRecords)
+		}
+		if !slices.Equal(next.grid, w.grid) || next.grid[5*16+5]&blockMagicWall == 0 {
+			t.Error("the standing wall is not marked in the grid")
+		}
+		if !reflect.DeepEqual(loaded.savedCellRecords, before) || loaded.grid[5*16+5]&blockMagicWall != 0 {
+			t.Error("the restore changes the World it was given a copy of")
+		}
+	}
+	// In the second game a trigger a script puts on a cell in play stands in the
+	// cell's record too, one of the map does not, and a LOAD of the records puts none there.
+	const trap = 0x0a0a
+	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	if issue := w.createSavedCell(trap); issue != "" {
+		t.Fatal(issue)
+	}
+	w.putCellTail(cellTail{Key: unit, Bytes: [cellTailLen]byte{23, 1, 9, 9, 9, 9}})
+	w.cellTails = append(w.cellTails, cellTail{Key: trap, Bytes: [cellTailLen]byte{5, 1, 10, 10, 10, 10}})
+	loaded := *w
+	loaded.cellRecords = slices.Clone(w.cellRecords)
+	clear(loaded.motionCell(unit).Payload[0x2c:0x32])
+	if cells := w.EventCells(); !slices.Equal(cells, []uint16{unit}) || len(loaded.EventCells()) != 0 {
+		t.Errorf("the triggers of play stand on %v, after the LOAD on %v", cells, loaded.EventCells())
+	}
+	next := loaded
+	next.RestoreEventCells(w.EventCells())
+	if !reflect.DeepEqual(next.cellRecords, w.cellRecords) || len(loaded.EventCells()) != 0 {
+		t.Errorf("the records are %+v, want %+v", next.cellRecords, w.cellRecords)
+	}
+
+	w.savedStructures[0].Pointer6C = 3
+	if !w.BegunWithCellPlanes() || w.NativeForm() != nil {
+		t.Error("a building with a word of its own has a form that loses it")
 	}
 }
 
@@ -72,7 +160,7 @@ func TestMissionRecordRowsGiveTheWorldItsWords(t *testing.T) {
 	if w.RestoreMissionBodies([]MissionBody{{Entity: 2, Stage: DecayBones}}) == nil {
 		t.Error("a living actor takes the state of a body")
 	}
-	claim := BodyClaim{Entity: 2, Claim: walkClaim{Target: 0x0606, Claim: 0x0505, Arrived: true}}
+	claim := BodyClaim{Entity: 2, Claim: walkClaim{Target: 0x0606, Claim: 0x0505, Arrived: true}, CommandGroup: 15, Class: 1, ClassFixed: true}
 	if w.restoreBodyClaim(claim) == nil {
 		t.Error("a living actor takes the claim of a body")
 	}
@@ -93,6 +181,10 @@ func TestMissionRecordRowsGiveTheWorldItsWords(t *testing.T) {
 	}
 	if w.RestoreMissionBodies(append(bodies, bodies...)) == nil {
 		t.Error("two rows of one body are taken")
+	}
+	w.entities[1].TypeID, w.entities[1].Class = PersistLow, PersistLow
+	if rows := w.BodyClaims(); len(rows) != 0 {
+		t.Errorf("a body that keeps nothing has the rows %+v", rows)
 	}
 	if err := w.restoreBodyClaim(claim); err != nil {
 		t.Fatal(err)

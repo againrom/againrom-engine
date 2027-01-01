@@ -118,6 +118,8 @@ type Snapshot struct {
 	heldSpells map[sim.EntityID]uint16
 	liveFields []rules.LiveField
 	idleMarks  sim.IdleMarks
+	// scriptNames are what the records left out of the script name.
+	scriptNames []sim.ScriptNames
 	// unprojected is what the save queue projects SavedDocument from; nil in
 	// any other snapshot.
 	unprojected *unprojectedDocument
@@ -293,6 +295,8 @@ type SnapshotResidue struct {
 	// mid-swing world restarts the run and re-fires its sound.
 	Swing map[uint32]int
 	Phase map[uint32]uint8
+	// Strikes are the wind-ups that opened the runs under way.
+	Strikes map[uint32]currentStrike
 
 	// GroupTag is the tag the NEXT group order will carry.
 	GroupTag uint32

@@ -78,6 +78,10 @@ var missionFields = []missionField{
 	{"Decision.Reject", bothBound, "a function of that program"},
 	{"Table.StartSlots", nil, "how a new mission builds its World; the item table behind the words of scripts keeps it, and only that building reads it"},
 	{"Table.DocumentCellPlanes", nil, "how a LOAD builds its World; as Table.StartSlots"},
+	{"scriptInputs.acted", nil, "whether the last function asked changed a unit; each question clears it before its answer is read"},
+	{"scriptInputs.listens", nil, "whether an event has a function; each step sets it at its start, and it gives the lists room alone"},
+	{"scriptWords.creatures", nil, "the creatures scripts have named, each built again from its row when it is absent"},
+	{"scriptWords.asked", nil, "the same creatures by the names asked"},
 	{"World.activityCache", nil, "counted again when it is absent"},
 	{"World.areaCostLive", nil, "whether areaCosts is counted; each step sets it before a walk"},
 	{"World.turnSteps", nil, "who has stepped in this part of the tick; its start empties it"},
@@ -85,9 +89,13 @@ var missionFields = []missionField{
 	{"World.engageDrew", nil, "who has drawn in this group pass; its start empties it"},
 	{"World.actorTraversal", sameOrder, "absent it is the order of the entities"},
 	{"World.autoCastSetting", sameAutoCast, "a Player without a setting has the game's own, which SAVE writes for him"},
+	{"SavedActorOrder.Raw", sameOrderWords, "the number of a Spell in savedObjects (DIV-7969): the cast names its spell itself, SAVE writes the number of the record, and no step reads the word"},
 	{"ItemInstance.LoadedWord", sameCode, "the mark of a record whose code word is zero, on a thing whose code says no more"},
-	{"Entity.Stride", standsStill, "the last step of a unit that stands: every reader asks first whether it steps or walks"},
-	{"Entity.TransitTotal", standsStill, "the length of that step"},
+	{"ActorLoad.InsertIndex", sameInsertIndex, "a new pack's end has a word of each game; both say that the next thing goes last"},
+	{"World.reuse", sessionPool, "the units that left the field in this session, whose numbers it gives again; a LOAD begins a session, with none"},
+	{"CurrentROM2Policy.CellOrder", nil, "World.cellChain in the policy"},
+	{"CurrentROM2Policy.Commands", nil, "World.savedCommands in the policy"},
+	{"CurrentROM2Policy.CellExtras", samePolicyCells, "the keys of SavedCellRecord in the policy, where a record is named for its key too"},
 
 	{"Entity.ActionClock", bodyDone, "a body begins no action"},
 	{"Entity.SuppressCorpseLoot", bodyDone, "the drop is behind it"},
@@ -127,6 +135,19 @@ func basesInRecords(a, b reflect.Value, _ bool) bool {
 		})
 	}
 	return covers(x, y) && covers(y, x)
+}
+
+// sameOrderWords: the orders differ in the number of the Spell alone, which one
+// World has and the other lacks.
+func sameOrderWords(a, b reflect.Value, _ bool) bool {
+	x, y := a.Addr().Interface().(*sim.SavedActorOrder).Raw, b.Addr().Interface().(*sim.SavedActorOrder).Raw
+	var none [4]byte
+	if [4]byte(x[0x30:0x34]) != none && [4]byte(y[0x30:0x34]) != none {
+		return false
+	}
+	copy(x[0x30:0x34], none[:])
+	copy(y[0x30:0x34], none[:])
+	return x == y
 }
 
 // sameCellKey: a SAVE writes one key for both records.
@@ -251,12 +272,28 @@ func sameCode(a, b reflect.Value, _ bool) bool {
 	return a.Addr().Interface().(*sim.ItemInstance).LoadedWord.Coded() == b.Addr().Interface().(*sim.ItemInstance).LoadedWord.Coded()
 }
 
-func standsStill(a, b reflect.Value, _ bool) bool {
-	still := func(e *sim.Entity) bool {
-		s := e.Stride
-		return e.Alive() && e.Transit == 0 && !(s.Present && e.HasTarget && e.X == s.ToX && e.Y == s.ToY && (e.X != e.TargetX || e.Y != e.TargetY))
+func sameInsertIndex(a, b reflect.Value, _ bool) bool {
+	return sim.PackIndexOf(a.Addr().Interface().(*sim.ActorLoad).InsertIndex) == sim.PackIndexOf(b.Addr().Interface().(*sim.ActorLoad).InsertIndex)
+}
+
+func sessionPool(a, b reflect.Value, _ bool) bool {
+	return len(a.Addr().Interface().(*sim.World).ReuseList()) == 0 || len(b.Addr().Interface().(*sim.World).ReuseList()) == 0
+}
+
+// samePolicyCells: the rows say the same but for a key that is the cell's own.
+func samePolicyCells(a, b reflect.Value, _ bool) bool {
+	rows := func(v reflect.Value) (out []sim.CurrentROM2CellExtra) {
+		for _, r := range v.Addr().Interface().(*sim.CurrentROM2Policy).CellExtras {
+			if r.HasEmbeddedKey && r.EmbeddedKey == r.Cell {
+				r.HasEmbeddedKey, r.EmbeddedKey = false, 0
+			}
+			if r != (sim.CurrentROM2CellExtra{Cell: r.Cell}) {
+				out = append(out, r)
+			}
+		}
+		return out
 	}
-	return still(a.Addr().Interface().(*sim.Entity)) && still(b.Addr().Interface().(*sim.Entity))
+	return slices.Equal(rows(a), rows(b))
 }
 
 func bodyDone(_, _ reflect.Value, done bool) bool { return done }
@@ -287,6 +324,8 @@ func deadMissionFields(entries []missionField) (dead []string) {
 	}
 	visit(reflect.TypeFor[sim.World]())
 	visit(reflect.TypeFor[mapload.Table]())
+	visit(reflect.TypeFor[sim.CurrentROM2Policy]())
+	visit(reflect.TypeOf(mapload.NewScriptWords(nil)))
 	for _, f := range entries {
 		if !named[f.name] {
 			dead = append(dead, f.name)
@@ -306,10 +345,30 @@ var missionFieldsByName = sync.OnceValue(func() map[string]missionField {
 // missionDiff walks two values and keeps the differences by their field, the
 // first of each and how many follow.
 type missionDiff struct {
+	// only are the entries of missionFields that count, nil for all.
+	only  []string
 	first map[string]string
 	count map[string]int
 	seen  map[[2]unsafe.Pointer]bool
 	done  bool
+}
+
+func newMissionDiff(only []string) *missionDiff {
+	return &missionDiff{only: only, first: map[string]string{}, count: map[string]int{}, seen: map[[2]unsafe.Pointer]bool{}}
+}
+
+// lines are the differences found, one line each.
+func (d *missionDiff) lines() (lines []string) {
+	for _, path := range slices.Sorted(maps.Keys(d.first)) {
+		lines = append(lines, fmt.Sprintf("%s, %d times: %s", path, d.count[path], d.first[path]))
+	}
+	return lines
+}
+
+// admits reports whether missionFields lets the field name of a and b differ.
+func (d *missionDiff) admits(name string, a, b reflect.Value) bool {
+	entry, ok := missionFieldsByName()[name]
+	return ok && (d.only == nil || slices.Contains(d.only, name)) && (entry.when == nil || entry.when(a, b, d.done))
 }
 
 func (d *missionDiff) say(path string, a, b any) {
@@ -325,6 +384,10 @@ func openField(v reflect.Value) reflect.Value {
 		return v
 	}
 	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem()
+}
+
+func fieldOfWorld(w *sim.World, name string) reflect.Value {
+	return openField(reflect.ValueOf(w).Elem().FieldByName(name))
 }
 
 // addressed is v, or a copy of it where it has no address.
@@ -414,7 +477,7 @@ func (d *missionDiff) fields(path string, a, b reflect.Value) {
 	}
 	t := a.Type()
 	for i := range t.NumField() {
-		if entry, ok := missionFieldsByName()[t.Name()+"."+t.Field(i).Name]; ok && (entry.when == nil || entry.when(a, b, d.done)) {
+		if d.admits(t.Name()+"."+t.Field(i).Name, a, b) {
 			continue
 		}
 		x, y := openField(a.Field(i)), openField(b.Field(i))
@@ -427,13 +490,10 @@ func (d *missionDiff) fields(path string, a, b reflect.Value) {
 
 // missionDifferences are the fields of played and loaded that differ and that
 // missionFields does not admit, one line each.
-func missionDifferences(played, loaded *sim.World) (lines []string) {
-	d := missionDiff{first: map[string]string{}, count: map[string]int{}, seen: map[[2]unsafe.Pointer]bool{}}
+func missionDifferences(played, loaded *sim.World) []string {
+	d := newMissionDiff(nil)
 	d.walk("World", reflect.ValueOf(played).Elem(), reflect.ValueOf(loaded).Elem())
-	for _, path := range slices.Sorted(maps.Keys(d.first)) {
-		lines = append(lines, fmt.Sprintf("%s, %d times: %s", path, d.count[path], d.first[path]))
-	}
-	return lines
+	return d.lines()
 }
 
 // assertMissionWorldEqual: loaded, the LOAD of a mission file of the second

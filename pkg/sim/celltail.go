@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -196,6 +197,35 @@ func (w *World) RepairCellEvents() {
 		at := sort.Search(len(w.cellTails), func(i int) bool { return w.cellTails[i].Key >= key })
 		if at < len(w.cellTails) && w.cellTails[at].Key == key && w.cellTails[at].Bytes == firstGameCellTailBytes(in.Args) {
 			w.writeCellTail(key, w.cellTailBytes(in.Args))
+		}
+	}
+}
+
+// EventCells are the cells whose record of a World with cell planes holds the
+// trigger beside cellTails, in the game that keeps it apart: a script put it
+// there in play. The record of a trigger the map brought holds none, and nor
+// does any that a LOAD of the records makes.
+func (w *World) EventCells() (cells []uint16) {
+	if !w.game.cellEntries || w.savedCellPlanes == nil {
+		return nil
+	}
+	for _, t := range w.cellTails {
+		if c := w.motionCell(t.Key); c != nil && t.Bytes != [cellTailLen]byte{} && [cellTailLen]byte(c.Payload[0x2c:0x32]) == t.Bytes {
+			cells = append(cells, t.Key)
+		}
+	}
+	return cells
+}
+
+// RestoreEventCells puts the triggers of cells in their records.
+func (w *World) RestoreEventCells(cells []uint16) {
+	if len(cells) == 0 || w.savedCellPlanes == nil {
+		return
+	}
+	w.cellRecords = slices.Clone(w.cellRecords)
+	for _, t := range w.cellTails {
+		if slices.Contains(cells, t.Key) {
+			w.syncSavedCellTail(t.Key, t.Bytes)
 		}
 	}
 }

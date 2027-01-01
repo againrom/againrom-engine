@@ -77,6 +77,9 @@ type originalSource struct {
 	// other file; startRoster is the map's persons as its start made them.
 	mission     *currentMissionRows
 	startRoster map[sim.EntityID]mapload.PartyMember
+	// goneMembers are the numbers the script names members without a unit by
+	// until the units have theirs, by the members' own numbers.
+	goneMembers map[sim.EntityID]sim.EntityID
 	// leaves is what the file states beside its records, nil for a source no
 	// LOAD of a file made.
 	leaves *fileLeaves
@@ -172,6 +175,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		}
 		if src.mods.changed && src.mission != nil {
 			src.mods.moveClasses(mods, nil, nil, src.mission)
+			src.mods.moveRowCodes(src.mission)
 		}
 		src.projectiles, src.hasProjectiles, err = originalProjectiles(sf)
 		if err != nil {
@@ -544,7 +548,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		worldSelectedOnce: selectedMarkers,
 	}
 	fresh := MissionParty(in.startWeapon, in.bodies, in.table)
-	if src.graph.CurrentPopulation {
+	if src.graph.CurrentPopulation || src.mission.namesParty() {
 		fresh = nil
 	}
 	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown)
@@ -641,7 +645,7 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			}
 		}
 		// Retain the saved population before joining exact authored placements.
-		if !report.Fallback || graph.CurrentPopulation {
+		if !report.Fallback || graph.CurrentPopulation || src.mission.namesParty() {
 			retainSavedActorPlacements(m, graph, dead, src.populationDocument())
 		}
 		registry, err := prepareOriginalActorRegistry(m, graph, restored, &r)
@@ -889,8 +893,10 @@ func (l originalLoad) bindScriptRecords() error {
 		return nil
 	}
 	source := l.scriptRecordSource()
+	party, ids := l.scriptParty()
+	source.Party = ids
 	bind := func() (*sim.Script, error) {
-		return ms.bindScript(l.in.table, campaignScriptRefsWith(ms.Map, l.in.table, ms.Party, ms.Number, &source))
+		return ms.bindScript(l.in.table, campaignScriptRefsWith(ms.Map, l.in.table, party, ms.Number, &source))
 	}
 	program, err := bind()
 	if err != nil || program == nil {
@@ -1012,8 +1018,10 @@ func originalLoadSteps() []originalLoadStep {
 			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
 		}},
 		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument, l.src.mission != nil) }},
-		{apply: originalLoad.restoreOutposts},
 		{apply: originalLoad.settleMissionBodies},
+		{apply: originalLoad.restoreMissionNumbers},
+		// The members of an Outpost are named by the numbers the units keep.
+		{apply: originalLoad.restoreOutposts},
 		{apply: originalLoad.currentActions},
 		{apply: func(l originalLoad) error {
 			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins, l.src.campaign.actions)

@@ -73,6 +73,19 @@ func restoreCurrentActorIdentities(ms *Mission, a *currentActionData, ids map[si
 		}
 		ids[old] = b.ID
 	}
+	var floor *uint64
+	if a.Policy != nil {
+		floor = a.Policy.EntityIDFloor
+	}
+	return ms.renumberActors(ids, reserved, next, floor, func() error {
+		return decodeWorldCarriersFrom(terminalRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a, terminal: terminalRows})
+	})
+}
+
+// renumberActors gives every actor of ms the number of ids, by the one LOAD
+// made. An actor ids does not name keeps his, or gets the first free one from
+// next on where reserved has it. Placed runs when the World is renumbered.
+func (ms *Mission) renumberActors(ids map[sim.EntityID]sim.EntityID, reserved map[sim.EntityID]bool, next uint64, floor *uint64, placed func() error) error {
 	refs := ms.World.ActorIdentityReferences()
 	ms.currentActorIdentityFields(func(id *sim.EntityID) { refs = append(refs, *id) })
 	slices.Sort(refs)
@@ -94,15 +107,13 @@ func restoreCurrentActorIdentities(ms *Mission, a *currentActionData, ids map[si
 		}
 		ids[old], reserved[id] = id, true
 	}
-	var floor *uint64
-	if a.Policy != nil {
-		floor = a.Policy.EntityIDFloor
-	}
 	if err := ms.World.RestoreActorIdentities(ids, floor); err != nil {
 		return err
 	}
-	if err := decodeWorldCarriersFrom(terminalRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a, terminal: terminalRows}); err != nil {
-		return err
+	if placed != nil {
+		if err := placed(); err != nil {
+			return err
+		}
 	}
 	ms.Start.IDs = slices.Clone(ms.Start.IDs)
 	ms.ActorManifest = cloneActorManifest(ms.ActorManifest)

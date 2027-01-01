@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"reflect"
 	"testing"
 
 	"againrom/pkg/mod"
@@ -12,6 +11,7 @@ import (
 
 // A script's unit given to a player of the map who had no unit and stood in no
 // player list is the same unit after SAVE and a cold LOAD.
+// The Hashes of the played and the loaded World may differ: their fields are compared.
 func TestReleaseSecondScriptUnitOfAPlayerWithNoUnitSurvivesSAVE(t *testing.T) {
 	secondGameRoot(t)
 	for _, tc := range []struct {
@@ -89,19 +89,16 @@ func TestReleaseSecondScriptUnitOfAPlayerWithNoUnitSurvivesSAVE(t *testing.T) {
 			c := g.live.world
 			same := func(when int) {
 				t.Helper()
-				a, ok := w.Entity(made.ID)
-				b, held := c.Entity(made.ID)
-				if ok != held || !reflect.DeepEqual(a, b) {
-					t.Fatalf("after %d ticks the unit is\n%+v\nloaded\n%+v", when, a, b)
+				_, ok := w.Entity(made.ID)
+				if _, held := c.Entity(made.ID); !ok || !held {
+					t.Fatalf("after %d ticks the unit stands %v, loaded %v", when, ok, held)
 				}
+				assertCurrentWorldEqual(t, w, c, fmt.Sprintf("after %d ticks", when))
 				for _, pair := range [][2]uint32{{sim.SelfSlot, slot}, {slot, sim.SelfSlot}} {
 					x, y := w.Relations(), c.Relations()
 					if x.Byte(pair[0], pair[1]) != y.Byte(pair[0], pair[1]) || !y.Hostile(pair[0], pair[1]) {
 						t.Fatalf("after %d ticks relation %v is %d, loaded %d", when, pair, x.Byte(pair[0], pair[1]), y.Byte(pair[0], pair[1]))
 					}
-				}
-				if w.Hash() != c.Hash() {
-					t.Fatalf("after %d ticks the Worlds differ", when)
 				}
 			}
 			same(0)

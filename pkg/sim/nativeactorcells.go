@@ -178,8 +178,7 @@ func (w *World) nativeSlotForm() {
 			if !slot.Bound || slot.Key == 0 {
 				continue
 			}
-			at := indexOfEntity(w.entities, slot.Entity)
-			if at < 0 || w.entities[at].SourceBinding.Identity != 0 || w.motionFor(slot.Entity) != nil {
+			if !w.nativeMover(slot.Entity) {
 				continue
 			}
 			slot.Key = 0
@@ -187,6 +186,13 @@ func (w *World) nativeSlotForm() {
 			w.syncCurrentCellActor(c.Cell, layer, *slot)
 		}
 	}
+}
+
+// nativeMover is whether id is an actor without a source identity and a motion
+// record.
+func (w *World) nativeMover(id EntityID) bool {
+	at := indexOfEntity(w.entities, id)
+	return at >= 0 && w.entities[at].SourceBinding.Identity == 0 && w.motionFor(id) == nil
 }
 
 func (w *World) savedActorMotionList() []SavedActorMotion {

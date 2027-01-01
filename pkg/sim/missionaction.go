@@ -83,9 +83,6 @@ func (w *World) MissionActions(recorded func(EntityID) SavedActorOrder) *Mission
 		}
 	}
 	for _, c := range all.EffectCasters {
-		if !w.EntityAlive(c.Target) {
-			continue // the effects of a body end with him
-		}
 		// The rows of one spell on one unit are told apart by their places.
 		if slices.ContainsFunc(all.EffectCasters, func(o AttachedEffectCaster) bool {
 			return (o.HasCaster || o.Caster != 0) && o.Target == c.Target && o.Spell == c.Spell
@@ -143,7 +140,7 @@ func ProjectedOrderBytes(wire, world []byte, restored func(at int) bool) (runs [
 }
 
 // attachedCasters is rows without those whose effect LOAD did not attach: a
-// file of an earlier build names the ended effects of bodies too.
+// file names the ended effects of bodies too.
 func (w *World) attachedCasters(rows []AttachedEffectCaster) (out []AttachedEffectCaster) {
 	seen := map[[2]uint32]int{}
 	for _, c := range rows {

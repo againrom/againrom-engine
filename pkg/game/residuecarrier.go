@@ -23,6 +23,9 @@ type residueCarrier struct {
 	actors   residueActors
 	restore  residueRestore
 	sav      residueSAVKey
+	// byUnits gives the units of the carrier's SAV rows other names, for the
+	// carriers a mission file states by the keys of its records (missionScreen).
+	byUnits func(a *currentActionData, unit unitRename)
 }
 
 // residueActors is the carrier's actor binding check.
@@ -110,6 +113,7 @@ var residueCarriers = []residueCarrier{
 			p.a.SpellSounds = p.r.SpellSounds
 			return nil
 		}},
+		byUnits: residueWithoutUnits,
 	},
 	{
 		name:     "heal bursts",
@@ -128,6 +132,7 @@ var residueCarriers = []residueCarrier{
 			p.a.Heals = p.r.HealBursts
 			return nil
 		}},
+		byUnits: residueWithoutUnits,
 	},
 	{
 		name:     "cast runs",
@@ -155,6 +160,9 @@ var residueCarriers = []residueCarrier{
 			p.a.Runs = p.r.CastRuns
 			return nil
 		}},
+		byUnits: func(a *currentActionData, unit unitRename) {
+			a.Runs = rowsBy(a.Runs, unit, func(r *SnapshotCastRun) *sim.EntityID { return &r.Entity })
+		},
 	},
 	{
 		name:     "target marks",
@@ -185,12 +193,15 @@ var residueCarriers = []residueCarrier{
 			p.a.TargetMarks = p.r.TargetMarks
 			return nil
 		}},
+		byUnits: func(a *currentActionData, unit unitRename) {
+			a.TargetMarks = rowsBy(a.TargetMarks, unit, func(r *SnapshotTargetMark) *sim.EntityID { return &r.Entity })
+		},
 	},
 	{
-		// Swing and Phase leave as the attack half of the Animation clocks;
-		// the movement half comes from the snapshot's map motion.
+		// Swing, Phase and Strikes leave as the attack half of the Animation
+		// clocks; the movement half comes from the snapshot's map motion.
 		name:     "attack clocks",
-		fields:   []string{"Swing", "Phase"},
+		fields:   []string{"Swing", "Phase", "Strikes"},
 		capture:  captureAttackClocks,
 		validate: func(a *currentActionData) error { return validateCurrentAnimation(a.Animation, a.Runs) },
 		actors: residueActors{
@@ -207,6 +218,9 @@ var residueCarriers = []residueCarrier{
 			p.a.Animation = mergeCurrentMapMotion(captureCurrentAnimation(p.r), p.s.mapMotion)
 			return nil
 		}},
+		byUnits: func(a *currentActionData, unit unitRename) {
+			a.Animation = rowsBy(a.Animation, unit, func(r *currentAnimationClock) *sim.EntityID { return &r.Entity })
+		},
 	},
 	{
 		name:     "death ages",
@@ -227,6 +241,9 @@ var residueCarriers = []residueCarrier{
 			p.a.DeathAges = p.r.deathAges
 			return nil
 		}},
+		byUnits: func(a *currentActionData, unit unitRename) {
+			a.DeathAges = rowsBy(a.DeathAges, unit, func(r *currentDeathAge) *sim.EntityID { return &r.Entity })
+		},
 	},
 	{
 		name:   "visual identities",
@@ -335,6 +352,7 @@ var residueCarriers = []residueCarrier{
 			p.a.Fog = captureCurrentMissionFog(p.r)
 			return nil
 		}},
+		byUnits: residueWithoutUnits,
 	},
 	{
 		name:   "mission notices",
@@ -561,6 +579,12 @@ func captureAttackClocks(mw *mapWorld, r *SnapshotResidue) {
 	for id, p := range mw.phase {
 		r.Phase[uint32(id)] = uint8(p)
 	}
+	for id := range mw.shots.run {
+		if r.Strikes == nil {
+			r.Strikes = make(map[uint32]currentStrike)
+		}
+		r.Strikes[uint32(id)] = mw.shots.strike(id)
+	}
 }
 
 func restoreAttackClocks(mw *mapWorld, r SnapshotResidue) {
@@ -569,6 +593,9 @@ func restoreAttackClocks(mw *mapWorld, r SnapshotResidue) {
 	}
 	for id, p := range r.Phase {
 		mw.phase[sim.EntityID(id)] = sim.AttackPhase(p)
+	}
+	for id, s := range r.Strikes {
+		mw.shots.takeStrike(sim.EntityID(id), s)
 	}
 }
 

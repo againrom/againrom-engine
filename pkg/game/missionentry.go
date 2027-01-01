@@ -1013,6 +1013,9 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 		if fog.done != nil {
 			fog.done(applied)
 		}
+		if ms.screen != nil {
+			ms.screen.explored = fog.cells
+		}
 	}
 	if err := seatWorldCarriers(settleSeat, carrierSeat{r: r, ms: ms, mw: mw}); err != nil {
 		return err

@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -1070,16 +1071,52 @@ func checkMissionScenery(t *testing.T) {
 	}
 }
 
+// beforeOwnRows is raw, a mission begun with cell planes, as a build that had no
+// rows for its buildings, cells and Groups wrote it: without the head leaf and
+// with the session in Spare.
+func beforeOwnRows(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, held, err := sav.ReadNativeSession(doc.State)
+	if err != nil || !held {
+		t.Fatalf("the file has a session leaf %v: %v", held, err)
+	}
+	leaf, _, err := sav.NativeActions(doc.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := readMissionRows(leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := a.Mission
+	rows.Form, rows.Listed, rows.ScriptNames, rows.Slotless, rows.Kept, rows.Owners = nil, nil, nil, nil, nil, nil
+	rows.Events, rows.Screen, rows.Numbers, rows.Steps, rows.Apart = nil, nil, nil, nil, nil
+	rows.Spare = &session
+	if err := writeTownRows(&doc, a); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err = sav.EncodeDocumentData(asOlderBuild(doc)); err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
 // checkMissionBegun: a mission begun on an install that gives cell planes has
-// no head leaf, and LOAD reads the engine document, which gives the World as it
-// was. With that document damaged or absent the mission opens by its records
-// and rows, on the same random stream, and the player is told of no loss.
+// the head leaf, and LOAD gives its World by the records and the rows, whatever
+// stands in the engine document, and so does the LOAD of a SAVE after it. A
+// file of a build without those rows is read by the document, and by its
+// records where that is damaged or absent; the player is told of no loss.
 func checkMissionBegun(t *testing.T) {
 	t.Helper()
 	content := secondGuardMission()
 	content.terrain, content.costs = true, true
 	content.objects = []alm.Object{{X: 30<<8 | 0x80, Y: 30<<8 | 0x80, Kind: 1, Field0C: 1, Field12: 7}}
 	content.buildings = dbCollection{{}, {name: "Hut", params: []int32{3, 2, 0, 100, secondBuildingCellBlocking, -1}}}
+	content.actions = []alm.ScriptNode{secondGlobalNode("Set", uint32(sim.ScriptInstantSetScenario), 1, 768, 35)}
 	f, app, screen, _ := secondBagFrontOf(t, secondBagSample(), content)
 	secondBagEnter(t, f, app, screen)
 	for range 4 {
@@ -1089,16 +1126,13 @@ func checkMissionBegun(t *testing.T) {
 	if !w.BegunWithCellPlanes() || len(w.Structures()) == 0 {
 		t.Fatalf("the mission holds planes of its own %v and %d buildings", w.BegunWithCellPlanes(), len(w.Structures()))
 	}
-	raw := savedMission(t, f)
-	if len(townLeaf(t, raw, sav.NativeSessionPath)) != 0 {
-		t.Error("a mission begun with cell planes has the head leaf")
-	}
-	whole := secondMissionLoadBytesOf(t, content, raw)
-	assertMissionWorldEqual(t, w, whole.live.world, "a mission begun with cell planes, the whole file")
+	old := beforeOwnRows(t, savedMission(t, f))
+	whole := secondMissionLoadBytesOf(t, content, old)
+	assertMissionWorldEqual(t, w, whole.live.world, "a mission begun with cell planes, a file without its rows")
 	if !whole.live.world.BegunWithCellPlanes() {
 		t.Error("LOAD makes the mission one of a save's records")
 	}
-	for name, file := range map[string][]byte{"a damaged copy": withDamagedCopy(raw), "no copy": withoutEngineLeaf(t, raw)} {
+	for name, file := range map[string][]byte{"a damaged copy": withDamagedCopy(old), "no copy": withoutEngineLeaf(t, old)} {
 		cold := secondMissionLoadBytesOf(t, content, file)
 		checkMissionFighters(t, "a mission begun with cell planes, "+name, cold, missionFighters(f))
 		if got, want := cold.live.world.RandomState(), w.RandomState(); got != want {
@@ -1111,7 +1145,42 @@ func checkMissionBegun(t *testing.T) {
 		}
 	}
 
-	// The marks the byte form of the World leaves out come by the copy too: an
+	// The list of Groups has one without units and lacks one with them, and
+	// records left out of the script name a unit, one that is gone and a Group.
+	groups := slices.Clone(w.CurrentPolicy().ROM2.Groups)
+	if len(groups) == 0 {
+		t.Fatal("the mission lists no Group")
+	}
+	groups = append(groups[1:], sim.CurrentROM2GroupActivity{Owner: 2, Group: 77})
+	slices.SortFunc(groups, func(a, b sim.CurrentROM2GroupActivity) int {
+		return cmp.Or(cmp.Compare(a.Owner, b.Owner), cmp.Compare(a.Group, b.Group))
+	})
+	if err := w.RestoreMissionContinuation(sim.MissionContinuation{Listed: groups}); err != nil {
+		t.Fatal(err)
+	}
+	names := []sim.ScriptNames{{Unit: f.live.mission.ids[0], HasUnit: true, Unit2: 9999, HasUnit2: true}, {Group: 5, HasGroup: true}, {}}
+	w.SetScriptNamesLeftOut(names)
+	if got := w.ScriptNamesLeftOut(); !slices.Equal(got, names) {
+		t.Fatalf("the script of the mission takes the names %+v", got)
+	}
+	raw := savedMission(t, f)
+	if len(townLeaf(t, raw, sav.NativeSessionPath)) == 0 {
+		t.Error("a mission begun with cell planes has no head leaf")
+	}
+	for name, file := range map[string][]byte{"the whole file": raw, "a damaged copy": withDamagedCopy(raw), "no copy": withoutEngineLeaf(t, raw)} {
+		cold := secondMissionLoadBytesOf(t, content, file)
+		assertMissionWorldEqual(t, w, cold.live.world, "a mission begun with cell planes, "+name)
+		if got := cold.live.world.ScriptNamesLeftOut(); !slices.Equal(got, names) {
+			t.Errorf("%s: the script has the names %+v, want %+v", name, got, names)
+		}
+		next := savedMission(t, cold)
+		if len(townLeaf(t, next, sav.NativeSessionPath)) == 0 {
+			t.Errorf("%s: a SAVE after the LOAD has no head leaf", name)
+		}
+		assertMissionWorldEqual(t, w, secondMissionLoadBytesOf(t, content, withoutEngineLeaf(t, next)).live.world, "a mission begun with cell planes, the SAVE after "+name)
+	}
+
+	// The marks the byte form of the World leaves out come by the rows too: an
 	// old Bless, a stand-down the order gives no more, a projectile's owner.
 	for range 40 {
 		f.live.tick()
@@ -1127,8 +1196,9 @@ func checkMissionBegun(t *testing.T) {
 		t.Fatalf("the mission takes the marks %+v", marks)
 	}
 	if got := secondMissionLoadBytesOf(t, content, savedMission(t, f)).live.world.IdleMarks(); !reflect.DeepEqual(got, marks) {
-		t.Errorf("the LOAD by the copy gives the marks %+v, want %+v", got, marks)
+		t.Errorf("the LOAD gives the marks %+v, want %+v", got, marks)
 	}
+	checkMissionScreen(t, content, f)
 
 	// A mission an older build began has no planes; the install gives them now.
 	older := content
@@ -1152,6 +1222,73 @@ func checkMissionBegun(t *testing.T) {
 	if now := secondMissionLoadBytesOf(t, content, raw).live.world; now.NativeForm() == nil || now.Tick() != f.live.world.Tick() {
 		t.Error("the LOAD on an install with the costs of terrain gives the mission cell planes")
 	}
+}
+
+// checkMissionScreen: LOAD by the records gives two bodies the ages they lay
+// for and a caster his run, whose strike a later one waits behind. A row whose
+// unit is not in the file is left out alone.
+func checkMissionScreen(t *testing.T, content secondMissionContent, f *FrontEnd) {
+	t.Helper()
+	w, caster := f.live.world, f.live.mission.ids[0]
+	ages := map[uint16]int{}
+	var fallen []sim.EntityID
+	for len(fallen) < 2 {
+		id := knightOf(t, f)
+		e, _ := w.Entity(id)
+		sim.Step(w, []sim.Command{sim.Damage(id, e.HP+20)})
+		if e, _ = w.Entity(id); e.Alive() || e.MapUnitID == 0 {
+			t.Fatalf("the knight %+v did not fall", e)
+		}
+		ages[e.MapUnitID] = 5 + 4*len(fallen)
+		f.live.died[id] = f.live.scene - ages[e.MapUnitID]
+		fallen = append(fallen, id)
+	}
+	f.live.castRun[caster], f.live.swing[caster] = castRun{span: 12, spell: 5}, 3
+	f.live.shots.begin(caster, sim.AttackCasting)
+	f.live.shots.drop(caster)
+	check := func(name string, raw []byte, want map[uint16]int) {
+		t.Helper()
+		cold := secondMissionLoadBytesOf(t, content, raw).live
+		for _, e := range cold.world.Entities() {
+			age, stated := want[e.MapUnitID]
+			if stamp, seen := cold.died[e.ID]; stated && (!seen || cold.scene-stamp != age) {
+				t.Errorf("%s: the body of %d lies for %d ticks (seen %v), want %d", name, e.MapUnitID, cold.scene-stamp, seen, age)
+			}
+		}
+		id := cold.mission.ids[0]
+		strike := currentStrike{Phase: sim.AttackCasting, Late: true}
+		if cold.castRun[id] != (castRun{span: 12, spell: 5}) || cold.swing[id] != 3 || cold.shots.strike(id) != strike {
+			t.Errorf("%s: the caster has the run %+v at %d and the strike %+v", name, cold.castRun[id], cold.swing[id], cold.shots.strike(id))
+		}
+	}
+	raw := savedMission(t, f)
+	check("the whole file", raw, ages)
+	check("no copy", withoutEngineLeaf(t, raw), ages)
+
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _, err := sav.NativeActions(doc.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := readMissionRows(leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Mission.Screen == nil || len(a.Mission.Screen.DeathAges) != 2 || len(a.Mission.Screen.Runs) != 1 {
+		t.Fatalf("the file states the screen %+v", a.Mission.Screen)
+	}
+	a.Mission.Screen.DeathAges[0].Entity = 0x7ffffff0
+	if err := writeTownRows(&doc, a); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err = sav.EncodeDocumentData(doc); err != nil {
+		t.Fatal(err)
+	}
+	last, _ := w.Entity(max(fallen[0], fallen[1]))
+	check("a row of no unit", raw, map[uint16]int{last.MapUnitID: ages[last.MapUnitID]})
 }
 
 // checkMissionBody: a unit that fell in a loaded mission and lies there comes
@@ -1301,6 +1438,7 @@ func checkMissionAutoSpellByte(t *testing.T) {
 
 func TestSecondMissionFileKeepsTheKindOfItsUnits(t *testing.T) {
 	checkMissionComparison(t)
+	checkSampleComparison(t)
 	checkMissionThings(t)
 	checkMissionSeries(t)
 	checkMissionScenery(t)

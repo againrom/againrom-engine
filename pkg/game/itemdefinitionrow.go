@@ -101,8 +101,9 @@ func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
 	}
 }
 
-// repairLoadedEquipmentRows re-encodes only a document it has repaired.
-func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) ([]byte, error) {
+// repairLoadedEquipmentRows re-encodes only a document it has repaired. rows is
+// that saved is the records of a mission file of ours, read with their rows.
+func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table, rows bool) ([]byte, error) {
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
 		return saved, nil // the LOAD itself answers for the file
@@ -110,6 +111,9 @@ func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) 
 	adopted, err := adoptMapRuntimeIDs(&doc, base)
 	if err != nil {
 		return nil, err
+	}
+	if rows {
+		adopted = settleRecordedMaximum(&doc) || adopted
 	}
 	stated, table, err := stateOlderItemRows(&doc, table)
 	if err != nil {

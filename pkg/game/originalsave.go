@@ -819,7 +819,7 @@ func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
 		return nil, err
 	}
 	saved := from.Saved
-	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs(), f.Table); err != nil {
+	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs(), f.Table, leaves.mission != nil); err != nil {
 		return nil, err
 	}
 	if err := validateOriginalGame(saved, f.Base().Profile.GameOf()); err != nil {

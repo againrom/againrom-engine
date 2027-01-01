@@ -15,6 +15,9 @@ type currentAnimationClock struct {
 	Entity sim.EntityID
 	Swing  *int             `json:",omitempty"`
 	Phase  *sim.AttackPhase `json:",omitempty"`
+	// Strike says which tick of the run a ranged unit's shot leaves on, and
+	// whether his next strike waits for the picture. An older save omits it.
+	Strike *currentStrike `json:",omitempty"`
 }
 
 type currentMotionClock struct {
@@ -73,13 +76,22 @@ func captureCurrentAnimation(r SnapshotResidue) []currentAnimationClock {
 	for _, run := range r.CastRuns {
 		delete(ids, uint32(run.Entity))
 	}
+	// A caster's run holds his clock, and the Strike stands beside it.
+	for id := range r.Strikes {
+		if !ids[id] {
+			ids[id] = false
+		}
+	}
 	out := make([]currentAnimationClock, 0, len(ids))
-	for id := range ids {
+	for id, clock := range ids {
 		row := currentAnimationClock{Entity: sim.EntityID(id)}
-		if value, ok := r.Swing[id]; ok {
+		if strike, ok := r.Strikes[id]; ok {
+			row.Strike = &strike
+		}
+		if value, ok := r.Swing[id]; ok && clock {
 			row.Swing = &value
 		}
-		if value, ok := r.Phase[id]; ok {
+		if value, ok := r.Phase[id]; ok && clock {
 			phase := sim.AttackPhase(value)
 			row.Phase = &phase
 		}
@@ -107,7 +119,7 @@ func validateCurrentAnimation(rows []currentAnimationClock, runs []SnapshotCastR
 		casting[run.Entity] = true
 	}
 	for _, row := range rows {
-		if seen[row.Entity] || casting[row.Entity] && (row.Swing != nil || row.Phase != nil) || row.Swing == nil && row.Phase == nil && row.Motion == nil || row.Swing != nil && *row.Swing < -1 || row.Phase != nil && *row.Phase > sim.AttackBoundaryTwo {
+		if seen[row.Entity] || casting[row.Entity] && (row.Swing != nil || row.Phase != nil) || row.Swing == nil && row.Phase == nil && row.Motion == nil && row.Strike == nil || row.Strike != nil && !windUp(row.Strike.Phase) || row.Swing != nil && *row.Swing < -1 || row.Phase != nil && *row.Phase > sim.AttackBoundaryTwo {
 			return fmt.Errorf("invalid current animation clock")
 		}
 		if row.Motion != nil && (row.Motion.Distance < 0 || row.Motion.Distance > math.MaxInt32 || row.Motion.Tick < 0 || row.Motion.Tick > math.MaxInt32) {
@@ -136,6 +148,9 @@ func (mw *mapWorld) restoreCurrentAnimation(rows []currentAnimationClock, ids ma
 		}
 		if row.Phase != nil {
 			mw.phase[id] = *row.Phase
+		}
+		if row.Strike != nil {
+			mw.shots.takeStrike(id, *row.Strike)
 		}
 	}
 	return nil

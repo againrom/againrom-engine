@@ -729,7 +729,7 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 			if err := records.rename(doc, a); err != nil {
 				return modMarkLoad{}, modMarkRefusal("%v", err)
 			}
-			load.waitingLayers = records.layers
+			load.codes, load.waitingLayers = records, records.layers
 			load.records = append(load.records, records.rows...)
 			loss.kept.Things = records.things
 		}
@@ -852,6 +852,8 @@ type modMarkLoad struct {
 	locations     characterLocations
 	lowered       []modLoweredSkill
 	waitingLayers map[[2]string][]ui.ModMismatchRow
+	// codes renames the item codes of the rows beside a mission's records.
+	codes *recordCodes
 	// gone are the stamped item objects whose mod and key no active mod
 	// declares now; each still holds its stand-in, and the town takes it away.
 	gone []modMarkItem

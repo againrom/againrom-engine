@@ -116,7 +116,12 @@ func TestReleaseSecondCampaignStoneCurseAndSummonSurviveSAVEAndColdLOAD(t *testi
 	// The LOAD gives the party's units, the creature too, the thresholds of the
 	// program's Retreat setting (R2-ENGINE-613, R2-ENGINE-1499).
 	mw.world.SetRetreatMode(mw.localSlot, int32(f.labels.retreat))
-	assertCurrentActorsEqual(t, mw.world, cold.live.world, "cold LOAD")
+	// The LOAD gives him the automatic casting of the options too, in the place
+	// of the level the order above set.
+	if !mw.world.SetAutoCast(mw.localSlot, cold.live.world.AutoCast(mw.localSlot)) {
+		t.Fatal("the automatic casting of the LOAD was refused")
+	}
+	assertCurrentWorldEqual(t, mw.world, cold.live.world, "cold LOAD")
 	if got := cold.live.world.Actions(); !summonedBy(got, creature.ID, id) {
 		t.Fatal("cold LOAD lost the summoner of the creature")
 	}
