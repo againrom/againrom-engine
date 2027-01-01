@@ -157,10 +157,15 @@ func (t *Town) tavernTalker(npc, mission int) int {
 }
 
 // bindAudience lets the session's town read the party for its rows'
-// companion and hero conditions.
+// companion and hero conditions, and the second game's campaign its session.
+// A LOAD on a mission shows no town, and the hires settle at its end in the
+// Town the campaign finds here.
 func (s *CampaignSession) bindAudience() {
 	if s.Town != nil {
 		s.Town.audience = s.offerAudience
+	}
+	if c := secondOf(s); c != nil {
+		c.campaign = s
 	}
 }
 
@@ -282,21 +287,39 @@ type offerRules struct {
 	joins []mod.CompanionJoin
 }
 
-// replies are the replies row r's talk can show; none for a row that plays
-// the install's text.
-func (rules offerRules) replies(r town.OfferRow) []mod.DialogueReply {
-	if r.Talk.Name == "" {
-		return nil
+// pages are the pages the dialogue talk can show; none where a row names none
+// and plays the install's text.
+func (rules offerRules) pages(talk town.TalkDialogue) ([]mod.DialogueNode, error) {
+	if talk.Name == "" {
+		return nil, nil
 	}
-	d, err := mod.NamedDialogue(mod.ModDialogs, rules.dialogues[r.Talk.Mod], mod.PageRef{Key: "talk", Name: r.Talk.Name})
+	d, err := mod.NamedDialogue(mod.ModDialogs, rules.dialogues[talk.Mod], mod.PageRef{Key: "talk", Name: talk.Name})
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	var out []mod.DialogueReply
-	for _, n := range d.Shown() {
-		out = append(out, n.Replies...)
+	return d.Shown(), nil
+}
+
+// checkReplies refuses by bad a reply of the pages of talk that takes a mission
+// where gives is false, or names what rules do not hold.
+func (rules offerRules) checkReplies(pages []mod.DialogueNode, talk town.TalkDialogue, gives bool, bad func(format string, args ...any) error) error {
+	var when []town.OfferCondition
+	for _, page := range pages {
+		for _, reply := range page.Replies {
+			if reply.Take && !gives {
+				return bad("a reply of talk %q takes a mission, and the row gives none", talk.Name)
+			}
+			for _, g := range reply.Set {
+				if rules.declares != nil && !rules.declares(talk.Mod, g.ID) {
+					return bad("global %d is not a global mod %q declares", g.ID, talk.Mod)
+				}
+			}
+			for _, c := range reply.When {
+				when = append(when, replyCondition(c, talk.Mod, rules.member))
+			}
+		}
 	}
-	return out
+	return rules.checkConditions(when, bad)
 }
 
 // conditionMember is the registry key of a companion condition's character
@@ -399,20 +422,24 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.npc != nil && r.Place == "" && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
-	when := slices.Clone(r.When)
-	for _, reply := range rules.replies(r) {
-		if reply.Take && r.Kind != town.OfferMission && !rules.joinsAt(r, table) {
-			return bad("a reply of talk %q takes a mission, and the row gives none", r.Talk.Name)
-		}
-		for _, g := range reply.Set {
-			if rules.declares != nil && !rules.declares(r.Talk.Mod, g.ID) {
-				return bad("global %d is not a global mod %q declares", g.ID, r.Talk.Mod)
-			}
-		}
-		for _, c := range reply.When {
-			when = append(when, replyCondition(c, r.Talk.Mod, rules.member))
+	// A dialogue that does not read is refused where the rows are read.
+	pages, _ := rules.pages(r.Talk)
+	if err := rules.checkReplies(pages, r.Talk, r.Kind == town.OfferMission || rules.joinsAt(r, table), bad); err != nil {
+		return err
+	}
+	if err := rules.checkConditions(r.When, bad); err != nil {
+		return err
+	}
+	if rules.talk != nil {
+		if where, ok := rules.talk(r); !ok {
+			return bad("its talk text %s is neither in the install nor served by a loaded mod", where)
 		}
 	}
+	return nil
+}
+
+// checkConditions refuses by bad a condition on what rules do not hold.
+func (rules offerRules) checkConditions(when []town.OfferCondition, bad func(format string, args ...any) error) error {
 	for _, c := range when {
 		names := "when names won mission"
 		if c.Form == town.FormWon {
@@ -428,11 +455,6 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 		}
 		if _, ok := conditionMember(c.Companion, rules.member); c.Companion != "" && !ok {
 			return bad("when names companion %q, which is not a character of the catalog", c.Companion)
-		}
-	}
-	if rules.talk != nil {
-		if where, ok := rules.talk(r); !ok {
-			return bad("its talk text %s is neither in the install nor served by a loaded mod", where)
 		}
 	}
 	return nil
@@ -493,6 +515,9 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	}
 	base := book.baseOffers(c)
 	rules.dialogues = d.Dialogues
+	if err := rules.checkHireTalks(book); err != nil {
+		return nil, err
+	}
 	key := table.Key
 	patches := make([]mod.Patch[town.OfferKey, town.OfferRow], 0, len(d.Offers))
 	for _, r := range d.Offers {

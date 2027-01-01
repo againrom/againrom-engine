@@ -13,7 +13,7 @@ func TestOfferEditorBranchesOnTheTableRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"town.TavernTable", "town.InnTable"} {
+		for _, name := range []string{"town.TavernTable", "town.InnTable", "town.HireTable"} {
 			if strings.Contains(string(b), name) {
 				t.Fatalf("%s names %s; add the difference to its offerTableRow", f, name)
 			}

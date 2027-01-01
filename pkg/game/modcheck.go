@@ -108,6 +108,7 @@ func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 		_, err := words.Creature(name)
 		return err
 	}, drawn)
+	warnings = append(warnings, f.closedHires(run.MaySetHire)...)
 	if len(issues) > 0 {
 		return warnings, errors.New(strings.Join(issues, "\n"))
 	}

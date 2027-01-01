@@ -5,6 +5,7 @@
 A mod can change the people and squads for hire that both games have: the price, the level, the number of men,
 the town, and whether they are offered. A script can give the next hired men a level.
 Saves keep the true men, levels and sums, with the mod on, off and on again.
+A mod can also bring hires of its own to either game: a person or a creature, with gear, price, squad and rest.
 Without such a mod hiring, prices, recovery, rest and saves of both games are as before.
 
 ## Authority
@@ -15,6 +16,7 @@ Without such a mod hiring, prices, recovery, rest and saves of both games are as
 - `R2-ENGINE-221`, `R2-ENGINE-380` (Medium): the words of a hire in the second game and who is offered where.
 - `R2-SESSION-195`, DIV-4645: a hire of the second game who fell is lost. DIV-7453: a hire flag above 1 of a file.
 - DIV-8047, DIV-8048, DIV-8052, DIV-8053: the table of a mod, its sums and its facts in the save.
+- DIV-8054, DIV-8055: a mod's own hires and their saves.
 
 ## Rules
 
@@ -32,8 +34,14 @@ Without such a mod hiring, prices, recovery, rest and saves of both games are as
 12. A dismissal gives back the sum paid, also after the row, the level or the chapter changed.
 13. The pool in a save never passes the game's number of men, and the city's cost is the game's own sum.
 14. A value the game has no room for is refused at its line; a row nobody can see is warned of.
-15. Hire numbers from 101 on are refused.
+15. Numbers 101 to 200 are a mod's own hires; no array or bank word of a game holds one.
 16. A hired squad is the men hired, whatever the rows say since; dismissed, a whole one follows the rows again.
+17. Who an own hire is stands in his first row alone; his entry in the save is his whole state.
+18. An own squad loses the men who fell and no others, and one whose row is gone waits as he is.
+19. A file is a SAVX while an own man is in the party or on the mission; without one his entry alone makes none.
+20. With too few seats an own hire nobody hired stays away, the highest number first, and nobody of the game.
+21. His seat shows the figure of his row; Talk, and in the second game the answers to Hire, open the mod's dialogues.
+22. The Hires list of the editor edits the mod's rows alone; a row of a game's hire shows no key of an own one.
 
 ## Code
 
@@ -57,6 +65,9 @@ Without such a mod hiring, prices, recovery, rest and saves of both games are as
 | price | `pkg/game/hire.go` cost, refund, shown | In the place of two prices |
 | facts in the save | `pkg/game/modhires.go` hireFacts | New, `hire_cells` of the mod mark |
 | check of the rows | `pkg/game/modhires.go` layerHires | Both games |
+| body of an own hire | `pkg/game/hirebody.go` hireBody, bindOwnHires | New |
+| state of an own hire | `pkg/game/hire.go` ownCells | New |
+| rows in the map editor | `pkg/game/mapeditorhires.go` hireRecords | New |
 | end of a mission | `pkg/game/hire.go` endMission, count | Unchanged |
 
 ## Proof
@@ -64,9 +75,11 @@ Without such a mod hiring, prices, recovery, rest and saves of both games are as
 | test | rules |
 |---|---|
 | `TestTheRowsOfASquadHoldAtTheHireTheMarchAndTheLoad` | 1, 2, 5, 8, 9, 10, 11, 12, 13, 16 |
-| `TestSecondGameModEditsAnInnTalk` | 9, 14, 15 |
+| `TestSecondGameModEditsAnInnTalk` | 9, 14, 15, 21 |
 | `TestScriptChangesTheHiresBetweenMissions` | 10, 11 |
 | `TestPaidHireSumsSurviveSaveAndLoad` | 2, 12 |
+| `TestAModsOwnHireLivesInHisEntry` | 15, 17, 18, 19, 20, 21 |
+| `TestTheHiresListEditsTheRowsOfAHire` | 15, 17, 22 |
 | `TestHiresEndAMissionByOneWalk` | 1, 4, 5, 6, 7 |
 | `TestHireRecord` | 1, 2 |
 | `TestFinishMissionTalliesBeforeItCulls` | 3 |
@@ -75,9 +88,9 @@ Without such a mod hiring, prices, recovery, rest and saves of both games are as
 | `TestFinishMissionWithNoWorldLeavesTheTavernEconomyAlone` | 8 |
 
 Release tests at the release: `TestReleaseHireRowsOfAModHoldThroughTheTavernAndTheMission`,
-`TestReleaseSecondDeadUnitHireSavesAndLoads`.
+`TestReleaseSecondDeadUnitHireSavesAndLoads`,
+`TestReleaseAModsOwnHiresMarchFallAndComeHome` (rules 15, 17, 18, 19, 21).
 
 ## Open debt
 
-- Slice 3: a mod's own hires, numbers 101 to 200.
-- Slice 4: their talk and figure, the list in the map editor and its commands.
+none

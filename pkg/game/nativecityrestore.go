@@ -14,8 +14,20 @@ const legacyCityHireRebuildCap = 12
 // Units row 0 (DIV-5836). Every other hire loads from its record. It builds
 // through hireMembers, the live hire's producer, from the saved working-pool
 // count, which stays authoritative while hired (MERC-POOL-012, SAV-1085).
+// The file's objects know nothing of the men, so they get their places among
+// the objects of the city here.
 func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
-	return s.rebuildHired(table, legacyCityHireRebuildCap)
+	if s == nil {
+		return nil
+	}
+	before := len(s.Carried)
+	if err := s.rebuildHired(table, legacyCityHireRebuildCap); err != nil {
+		return err
+	}
+	if len(s.Carried) != before {
+		s.rootCityParty(table)
+	}
+	return nil
 }
 
 // restartHireRebuildCap bounds a restarted mission's squad, whose pool a LOAD
@@ -23,7 +35,9 @@ func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
 const restartHireRebuildCap = 255
 
 // rebuildHired gives the party the squad of each hired type it holds no man
-// of, and refuses a pool over limit.
+// of, and refuses a pool over limit. Of a mod's own it is the one way a squad
+// comes back that left the party while the mod was off: it goes behind
+// everybody, for the objects of the city are bound to the ids of those who stand.
 func (s *CampaignSession) rebuildHired(table *mapload.Table, limit int) error {
 	if s == nil || s.Town == nil {
 		return nil
@@ -42,7 +56,18 @@ func (s *CampaignSession) rebuildHired(table *mapload.Table, limit int) error {
 			break
 		}
 	}
+	types := make([]int, 0, len(t.mercHired))
 	for typ := 1; typ < len(t.mercHired); typ++ {
+		types = append(types, typ)
+	}
+	if p := t.hires(); p.moment == hireAtOffer {
+		for _, r := range p.rows {
+			if r.ours() {
+				types = append(types, r.identity)
+			}
+		}
+	}
+	for _, typ := range types {
 		count := t.hiredSquad(typ)
 		if present[typ] || count <= 0 {
 			continue
@@ -52,6 +77,10 @@ func (s *CampaignSession) rebuildHired(table *mapload.Table, limit int) error {
 		}
 		members, ok := hireMembers(t.hires(), hireState{town: t, table: table}, typ, count)
 		if !ok {
+			continue
+		}
+		if mapload.OwnHire(typ) {
+			s.Carried = mapload.OwnParty(append(mapload.CloneParty(s.Carried), members...))
 			continue
 		}
 		grown := make([]mapload.PartyMember, 0, len(s.Carried)+len(members))

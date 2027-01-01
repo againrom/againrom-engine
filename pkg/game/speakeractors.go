@@ -609,7 +609,7 @@ func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool
 	if c.alive == nil || rec.ByNumber && npc == 0 {
 		return speakerActor{}, false
 	}
-	byHire := c.mapOrder && npc > 0 && mercenaryRecord(rec) && rec.Kind != data.NPCModPicture
+	byHire := c.mapOrder && npc > 0 && !mapload.OwnHire(int(npc)) && mercenaryRecord(rec) && rec.Kind != data.NPCModPicture
 	if rec.ByNumber || byHire {
 		var first speakerActor
 		found := false

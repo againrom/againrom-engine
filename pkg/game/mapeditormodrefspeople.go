@@ -37,6 +37,9 @@ func (r *modRefs) characterUse(key string) error {
 		if record.Off {
 			continue
 		}
+		if record.Row.Who.Character == key {
+			return wordErr("editor.refs.hire", fmt.Sprintf("%s / %s", mod.TownsFile, record.Key()), key)
+		}
 		for _, c := range record.Row.When {
 			if c.Companion == key {
 				return wordErr("editor.refs.companion", fmt.Sprintf("%s / %s", mod.TownsFile, record.Key()), key)

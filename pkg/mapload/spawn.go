@@ -1754,6 +1754,9 @@ type ModContext struct {
 	// Characters are the characters the mods edited, for the names the panels
 	// show.
 	Characters []ModCharacter
+	// Hires are the names of the mods' own hires, by hire number, in the
+	// install's bytes.
+	Hires map[int]string
 	// Gear is the weapon, shield, armour and bag the mods' unit templates give a
 	// creature row, and the bag they give a person's row.
 	Gear map[GearTarget]mod.RowGear

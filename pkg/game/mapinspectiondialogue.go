@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -829,10 +830,17 @@ func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
 		return nil
 	}
 	var out []ui.DialogueUser
+	used := func(k town.OfferKey) {
+		out = append(out, ui.DialogueUser{Trigger: strings.TrimSuffix(townsOfferName(k), "."), Index: -1, Actions: []uint32{}})
+	}
 	for _, r := range offers.shown {
-		if r.Talk.Name == name {
-			key := strings.TrimSuffix(townsOfferName(book.offerTable().Key(r)), ".")
-			out = append(out, ui.DialogueUser{Trigger: key, Index: -1, Actions: []uint32{}})
+		if r.NamesTalk(name) {
+			used(book.offerTable().Key(r))
+		}
+	}
+	for _, r := range hireRows(s.workspace.Project) {
+		if r.Row.NamesTalk(name) {
+			used(r.Key())
 		}
 	}
 	return out

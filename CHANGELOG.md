@@ -140,6 +140,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can now change the game's own hires by `[[hire]]` rows in `data/towns.toml`: the price of one man, the level, the town that offers them, and whether they are offered at all. Without such a mod nothing changes.
 - [ROM1] The table of hires now works in the first game too. There a mod also sets how many men a squad has, up to 12, and takes a part of the game's price, such as `"150%"`. A dismissed squad gives back what was paid for it.
 - [BASE] A script gives the next hired men a level with `set_hire(id, level=3)`. `get_hires()` also tells the level and the price.
+- [BASE] A mod can now bring hires of its own, numbers 101 to 200, to the tavern or the inn of either game: a person or a creature, with his gear, price, squad, rest and recovery. With the mod off they step aside in a town and come back with it.
+- [BASE] A mod's own hire can tell of himself when Talk is pressed and can have a figure of his own at his seat. In the second game he can also answer when he is hired and when he still rests.
+- [BASE] The map editor has a list of hires on the Towns page: add a row, set its price, level, gear or talk, and take it out again. The assistant commands at `mod/towns` set the same fields.
+- [ROM1] After a squad is dismissed in the tavern, the picture and the numbers at its seat now change at once. They stayed those of the men who left until you chose another seat.
 - [BASE] A mod script can act once in each second of a mission with `on_second`, in both games and in network play. The example `thorn-ring` hurts who wears a silver ring.
 - [BASE] A script finds the units near a unit or a cell with `get_units`, the nearest first. A button and a window see only those the player sees.
 - [BASE] A script takes things out of a pack with `take_item`, all or none, and `give_item` can give several at once. The example `bones` changes five bones for a ring.

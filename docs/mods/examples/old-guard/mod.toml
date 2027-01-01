@@ -1,0 +1,6 @@
+id = "old-guard"
+title = "Old guard"
+version = "1.0"
+author = "Againrom"
+description = "An old swordsman in the inn of the second town goes with you for nothing."
+applies-to = ["rom2"]

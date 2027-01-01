@@ -151,7 +151,7 @@ func (identityBand) identities() bool { return true }
 func (b identityBand) bind(t *Table, e *base.Edition, party []PartyMember, _ []data.HeroTraits, bind func(k, i int)) {
 	hero := e.HeroIdentity
 	for i, p := range party {
-		if id, ok := PartyIdentity(p, t); ok && id >= hero && id-hero <= 999 {
+		if id, ok := PartyIdentity(p, t); ok && !p.Membership().Own() && id >= hero && id-hero <= 999 {
 			bind(id-hero, i)
 		}
 	}

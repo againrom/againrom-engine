@@ -140,18 +140,24 @@ func nativeCityWideRows(party []mapload.PartyMember, table *mapload.Table) error
 }
 
 // nativeCityHeadRows writes into doc, whose actors nativeCityDataConstruct
-// built from party, each Human's row above a byte: the head keeps the low
-// byte, the record holds the row.
+// built from party, the row above a byte of each Human and of a creature of a
+// mod's own hire: the head keeps the low byte, the record holds the row.
 func nativeCityHeadRows(doc *sav.DocumentData, party []mapload.PartyMember, table *mapload.Table) {
 	hero := nativeCityHeroOf(party)
 	for i, member := range party {
-		row := nativeCityDefRow(member, hero, table)
-		if nativeCitySiegeMember(member) || row <= 0xff {
+		row, class := nativeCityDefRow(member, hero, table), "Human"
+		if nativeCitySiegeMember(member) {
+			if !member.Membership().Own() {
+				continue
+			}
+			row, class = member.DefinitionRow, "Unit"
+		}
+		if row <= 0xff {
 			continue
 		}
 		for j := range doc.Objects {
 			r := &doc.Objects[j]
-			if identity, err := savedStructureValue(r, "Identity"); r.Class == "Human" && err == nil && identity == nativeCityIdentity(i) {
+			if identity, err := savedStructureValue(r, "Identity"); r.Class == class && err == nil && identity == nativeCityIdentity(i) {
 				mustSetValue(r, "T0C", uint32(row))
 			}
 		}

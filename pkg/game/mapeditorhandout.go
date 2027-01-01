@@ -64,6 +64,7 @@ func cloneOffers(records []mod.OfferRecord) []mod.OfferRecord {
 			*l = slices.Clone(*l)
 		}
 		r.Row.When = slices.Clone(r.Row.When)
+		r.Row.Who.Gear = town.HireGear(mod.RowGear(r.Row.Who.Gear).Clone())
 		out[i] = r
 	}
 	return out
@@ -863,39 +864,7 @@ func offerQuestRows() []fieldRow[townOffer] {
 			}
 			return at.s.missionByKey(at.k.w, at.r, key)
 		}},
-		{key: "talk", word: "editor.towns.offer.dialogue", when: offerIsTalk, show: func(at *offerAt) shown {
-			f := at.choice(0, at.x.wordChoice(0, "editor.towns.offer.dialogue.none"))
-			names := at.offerTalks()
-			for i, name := range names {
-				f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), name))
-			}
-			if at.r.Talk.Name == "" {
-				return f
-			}
-			if f[0].Value = int64(slices.Index(names, at.r.Talk.Name) + 1); f[0].Value == 0 {
-				f[0].Value = int64(len(names) + 1)
-				f[0].Choices = append(f[0].Choices, at.x.textChoice(f[0].Value, fmt.Sprintf(at.x.word("editor.towns.offer.dialogue.missing"), at.r.Talk.Name)))
-			}
-			return f
-		}, set: func(at *offerAt) error {
-			// Its bare name or its number in the mod's dialogue folder.
-			text := at.value
-			if n, err := strconv.Atoi(text); err == nil {
-				names := at.offerTalks()
-				switch {
-				case n == 0:
-					text = ""
-				case n > 0 && n <= len(names):
-					text = names[n-1]
-				default:
-					return wordErr("editor.towns.err.talkname", text)
-				}
-			}
-			if at.r.Talk = (town.TalkDialogue{}); text != "" {
-				text = strconv.Quote(text)
-			}
-			return setOfferQuest(at, "talk", text)
-		}},
+		showFor(offerIsTalk, offerDialogueChoice("talk", "editor.towns.offer.dialogue", "editor.towns.offer.dialogue.none", offerTalk))[0],
 		{key: "payment", word: "editor.towns.offer.payment", when: offerIsQuest, show: func(at *offerAt) shown {
 			return at.number(int64(at.s.questPayment(at.project, at.r.OfferRow)))
 		}, set: func(at *offerAt) error {
@@ -912,15 +881,7 @@ func offerQuestRows() []fieldRow[townOffer] {
 			}
 			return nil
 		}},
-		// The button opens the talk in the dialogue window; it writes nothing.
-		{key: "talkopen", word: "editor.towns.offer.dialogue.open", when: offerIsTalk, show: func(at *offerAt) shown {
-			if at.r.Talk.Name == "" {
-				return nil
-			}
-			f := at.action()
-			f[0].Of, f[0].Dialogue = at.prefix+"talk", ui.DialogueRef{Folder: mod.ModDialogs, Name: at.r.Talk.Name}
-			return f
-		}},
+		showFor(offerIsTalk, offerDialogueOpen("talkopen", "talk", offerTalk))[0],
 		{key: "speaker", word: "editor.towns.offer.speaker", when: offerIsTalk, show: showOfferSpeaker, set: func(at *offerAt) error {
 			n, err := strconv.Atoi(at.value)
 			if at.value == "" || err == nil && n == 0 {
@@ -955,6 +916,68 @@ func offerQuestRows() []fieldRow[townOffer] {
 			return nil
 		}},
 	}
+}
+
+func offerTalk(r *town.OfferRow) *town.TalkDialogue { return &r.Talk }
+
+// offerDialogueChoice is the choice of the mod's dialogue a row names under
+// key, the one of names; none is the word of a row that names none.
+func offerDialogueChoice(key, word, none string, of func(r *town.OfferRow) *town.TalkDialogue) fieldRow[townOffer] {
+	return fieldRow[townOffer]{key: key, word: word, show: func(at *offerAt) shown {
+		f := at.choice(0, at.x.wordChoice(0, none))
+		names, now := at.offerTalks(), of(&at.r.OfferRow).Name
+		for i, name := range names {
+			f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), name))
+		}
+		if now == "" {
+			return f
+		}
+		if f[0].Value = int64(slices.Index(names, now) + 1); f[0].Value == 0 {
+			f[0].Value = int64(len(names) + 1)
+			f[0].Choices = append(f[0].Choices, at.x.textChoice(f[0].Value, fmt.Sprintf(at.x.word("editor.towns.offer.dialogue.missing"), now)))
+		}
+		return f
+	}, set: func(at *offerAt) error {
+		// Its bare name or its number in the mod's dialogue folder.
+		text := at.value
+		if n, err := strconv.Atoi(text); err == nil {
+			names := at.offerTalks()
+			switch {
+			case n == 0:
+				text = ""
+			case n > 0 && n <= len(names):
+				text = names[n-1]
+			default:
+				return wordErr("editor.towns.err.talkname", text)
+			}
+		}
+		if *of(&at.r.OfferRow) = (town.TalkDialogue{}); text == "" {
+			return nil
+		}
+		table := offerQuestTable
+		if at.r.table.Hires {
+			table = at.r.table.Table
+		}
+		if err := mod.SetOfferValue(table, key, strconv.Quote(text), &at.r.OfferRow); err != nil {
+			return err
+		}
+		of(&at.r.OfferRow).Mod = at.k.w.Package.ID
+		return nil
+	}}
+}
+
+// offerDialogueOpen is the button under field of, which opens the dialogue the
+// row names in the dialogue window and writes nothing.
+func offerDialogueOpen(key, field string, of func(r *town.OfferRow) *town.TalkDialogue) fieldRow[townOffer] {
+	return fieldRow[townOffer]{key: key, word: "editor.towns.offer.dialogue.open", show: func(at *offerAt) shown {
+		name := of(&at.r.OfferRow).Name
+		if name == "" {
+			return nil
+		}
+		f := at.action()
+		f[0].Of, f[0].Dialogue = at.prefix+field, ui.DialogueRef{Folder: mod.ModDialogs, Name: name}
+		return f
+	}}
 }
 
 // offerTalks are the names of the mod's dialogues a row may speak.

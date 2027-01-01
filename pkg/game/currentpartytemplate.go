@@ -80,7 +80,7 @@ func currentMemberActorRecord(member, hero mapload.PartyMember, table *mapload.T
 		return sav.DocumentRecordData{}, err
 	}
 	class := "Human"
-	campaignUnit := member.Membership().Is(mapload.CampaignMember) && member.UnitMember()
+	campaignUnit := member.Membership().ByRow()
 	if campaignUnit {
 		class = "Unit"
 	}

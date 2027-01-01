@@ -80,6 +80,8 @@ type townBook struct {
 	// hires are the game's hires as the mods' [[hire]] rows state them, nil
 	// when none does.
 	hires *hireProfile
+	// ownHires are the lines of the mods' own hires until bindOwnHires.
+	ownHires *ownHireLines
 	// globals are the declarations the offer rows' global conditions read.
 	globals mod.GlobalData
 	// dialogues are the mods' own dialogue folders the rows' talks name,

@@ -259,6 +259,10 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 			return r, err
 		}
 	}
+	// A hire may be a creature, which the mods bring after the towns.
+	if err := f.bindOwnHires(); err != nil {
+		return r, err
+	}
 	if f.Table != nil {
 		r.numbers.itemsOf(f.Table)
 		l, _ := locale.ByBaseSuffix(f.Archives.BaseID())

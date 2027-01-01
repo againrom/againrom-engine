@@ -12,10 +12,13 @@ import (
 )
 
 // definitionName is the display name's definition stage for party member p:
-// its companion name, else its mod name, else its class row, else fallback.
+// its companion name, else the name of a mod's own hire, else its mod name, else its class row, else fallback.
 func (in *InstallResources) definitionName(p mapload.PartyMember, classIndex int, words *ui.Words, fallback string) string {
 	if p.Membership().Is(mapload.CompanionMember) {
 		return in.localizedNPCName(companionNameRow(p, in.Table), fallback)
+	}
+	if m := p.Membership(); m.Own() && in.Table != nil && in.Table.Mods.Hires[m.Identity] != "" {
+		return in.Table.Mods.Hires[m.Identity]
 	}
 	if name, ok := in.modCharacterName(p.Name); ok {
 		return name

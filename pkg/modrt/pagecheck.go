@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.starlark.net/starlark"
@@ -100,6 +101,8 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 		case "name":
 			warnings = append(warnings, item.source+": "+item.name)
 			continue
+		case setHireWord:
+			continue
 		case "slot", "tier", "material", "row":
 			if book != nil && !book.KnownChoice(field, item.name) {
 				warnings = append(warnings, fmt.Sprintf("%s: unknown %s %q", item.source, field, item.name))
@@ -158,7 +161,19 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 // HoldsWords reports whether a script names an item, a kind or another word that
 // only the data of the game can confirm.
 func (r Result) HoldsWords() bool {
-	return slices.ContainsFunc(r.pageItems, func(i pageItem) bool { return i.field != "name" })
+	return slices.ContainsFunc(r.pageItems, func(i pageItem) bool { return i.field != "name" && i.field != setHireWord })
+}
+
+// setHireWord is the field of the number a set_hire call names, empty for one
+// the script works out.
+const setHireWord = "set_hire number"
+
+// MaySetHire reports whether a script calls set_hire for hire id, or for a
+// number only the run knows.
+func (r Result) MaySetHire(id int) bool {
+	return slices.ContainsFunc(r.pageItems, func(i pageItem) bool {
+		return i.field == setHireWord && (i.name == "" || i.name == strconv.Itoa(id))
+	})
 }
 
 type drawChecks struct {
@@ -626,6 +641,11 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
 						}
 					case "set_hire":
+						number := drawCall{name: setHireWord, handler: target.file, pos: call.pos}
+						if v, ok := writeLiteral(elementArgument(x, "id", 0), known).(starlark.Int); ok {
+							number.id = v.String()
+						}
+						d.words = append(d.words, number)
 						arg := elementArgument(x, "level", 2)
 						if v := writeLiteral(arg, known); v != nil {
 							if _, err := hireLevel(v); err != nil {
@@ -923,6 +943,10 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 		case "set_relation":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				_, err = relationWord(word.id)
+			}
+		case setHireWord:
+			if _, own := d.handlers[drawName{word.handler, "set_hire"}]; !own {
+				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 			}
 		case "set_hire":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {

@@ -412,7 +412,7 @@ func TestTheRowsOfASquadHoldAtTheHireTheMarchAndTheLoad(t *testing.T) {
 	offer("opened by a script", 2, 2, 50)
 
 	men := func(n int) *int { return &n }
-	for _, bad := range []hireFacts{{{Hire: 0, Level: 1}}, {{Hire: 101, Level: 1}}, {{Hire: 3}}, {{Hire: 3, Level: 1, Whole: true}}, {{Hire: 3, Level: 10}}, {{Hire: 3, Town: 1, Men: men(1)}}, {{Hire: 3, Town: 2, Level: 1}},
+	for _, bad := range []hireFacts{{{Hire: 0, Level: 1}}, {{Hire: 201, Level: 1}}, {{Hire: 3}}, {{Hire: 3, Level: 1, Whole: true}}, {{Hire: 3, Level: 10}}, {{Hire: 3, Town: 1, Men: men(1)}}, {{Hire: 3, Town: 2, Level: 1}},
 		{{Hire: 3, Men: men(-1)}}, {{Hire: 3, Men: men(256)}}, {{Hire: 4, Level: 1}, {Hire: 3, Level: 1}}, {{Hire: 3, Level: 1}, {Hire: 3, Level: 1}}} {
 		if _, err := markedHireFacts(bad); err == nil {
 			t.Errorf("the broken facts %+v pass", bad)

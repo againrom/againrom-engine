@@ -31,8 +31,8 @@ func (c *secondCampaign) offerState() innState {
 	return at
 }
 
-// home is the campaign's Town, whose purse pays a hire; nil before the
-// screen binds the campaign.
+// home is the campaign's Town, whose purse pays a hire; nil before a
+// session holds the campaign.
 func (c *secondCampaign) home() *Town {
 	if c.campaign == nil {
 		return nil
@@ -115,7 +115,7 @@ func (c *secondCampaign) hires() []innOffer {
 	var out []innOffer
 	for _, o := range c.pageOptions() {
 		if o.kind == 1 || o.kind == 2 {
-			if o.price > 0 {
+			if o.price > 0 || mapload.OwnHire(o.npc) {
 				o.high = c.hired(o.npc)
 				o.affordable = o.payable(c.home().Gold())
 			}
@@ -192,10 +192,11 @@ func (c *secondCampaign) hired(npc int) bool {
 // TalkTo, and on any other word answers the reject section only. The
 // section key is "" for Fire. A hire a mod prices is paid at Hire, a purse
 // too short answers "" and changes nothing, and Fire gives back the sum that
-// was paid (DIV-8047).
+// was paid (DIV-8047). A mod's own hire has no section: he answers "".
 func (c *secondCampaign) seatHire(npc int) string {
 	o, ok := c.innWord(npc)
-	if !ok {
+	own := mapload.OwnHire(npc)
+	if !ok || own && o.kind != 1 {
 		return ""
 	}
 	d := hireDeal{fire: o.high, talk: c, word: o, seat: &c.innBits, npc: npc,
@@ -214,5 +215,8 @@ func (c *secondCampaign) seatHire(npc int) string {
 		d.price = o.price
 	}
 	caption, _, _ := d.run()
+	if own {
+		return ""
+	}
 	return caption
 }

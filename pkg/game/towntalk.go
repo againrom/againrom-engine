@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -341,12 +342,15 @@ func (t *townScreen) talkFace(speaker int) (*image.RGBA, image.Rectangle, bool) 
 	speaker = t.standIn.of(speaker)
 	if t.talkProfile().mercenaryFaces {
 		rec := t.in.NPCFaces[int32(speaker)]
+		// A mod's own hire has no record, and other records may speak with him.
+		own := mapload.OwnHire(t.mercenaryTalk)
+		his := own && speaker == t.mercenaryTalk
 		var win image.Rectangle
-		if rec.HasWindow {
+		if rec.HasWindow && !his {
 			win = ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
 		}
 		switch {
-		case t.mercenaryTalk != 0:
+		case t.mercenaryTalk != 0 && (!own || his):
 			pic, ok := t.mercenaryTalkPicture(t.mercenaryTalk)
 			return pic, win, ok
 		case rec.Tokens.Has(data.NPCTokenPlatoon):

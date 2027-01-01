@@ -836,10 +836,9 @@ func (t *townScreen) shopFaces(src entrySource, party []mapload.PartyMember, pla
 	if t.composed != nil {
 		t.composed.patrons = nil
 	}
-	// A cached talk panel may show a party member; the party just changed.
-	if t.tavernDetailType < 0 {
-		t.clearTavernDetail()
-	}
+	// A cached panel may show a party member or a man of a squad; the party
+	// just changed.
+	t.clearTavernDetail()
 	// THE TOWN HOLDS NO WORLD, so a speaker no cast answers takes the
 	// synthesised arm. That arm is deliberately bare: the school's quest giver
 	// is a portrait, not a hero whose starting equipment should be layered onto

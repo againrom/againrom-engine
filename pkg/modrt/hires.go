@@ -83,6 +83,20 @@ func getHires(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw [
 	return out, nil
 }
 
+// hireNumbers names the numbers of rows: the game's own run from 1, the mods'
+// each.
+func hireNumbers(rows []rules.Hire) string {
+	n := 0
+	for n < len(rows) && rows[n].ID == int32(n+1) {
+		n++
+	}
+	out := fmt.Sprintf("1 to %d", n)
+	for _, r := range rows[n:] {
+		out += fmt.Sprintf(", %d", r.ID)
+	}
+	return out
+}
+
 // hire is set_hire, modify_hire and remove_hire.
 func (a *action) hire(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	var number, amount starlark.Value
@@ -104,7 +118,7 @@ func (a *action) hire(call string, args starlark.Tuple, kw []starlark.Tuple) (st
 	rows := act.Hires()
 	id, err := starlark.AsInt32(number)
 	if err != nil || !slices.ContainsFunc(rows, func(h rules.Hire) bool { return h.ID == int32(id) }) {
-		return nil, fmt.Errorf("%s: no hire has the number %s. The numbers are 1 to %d", call, number, len(rows))
+		return nil, fmt.Errorf("%s: no hire has the number %s. The numbers are %s", call, number, hireNumbers(rows))
 	}
 	answer := starlark.Value(starlark.None)
 	switch call {

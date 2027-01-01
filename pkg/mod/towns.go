@@ -406,19 +406,25 @@ var offerInnKind = func() offerKey {
 	return k
 }()
 
-// offerTalk is a tavern or inn row's dialogue of the mod's own dialogue
-// folder (ModDialogs), played in place of the install's talk text.
-var offerTalk = offerKey{name: "talk",
-	read: func(file string, p tomlPair, r *town.OfferRow) error {
-		if p.val.kind != tomlString || !ValidDialogueName(p.val.str) {
-			return badAt(file, p.line, "talkname", "talk must name a dialogue of %s/ by its file name without .toml", ModDialogs)
-		}
-		r.Talk = town.TalkDialogue{Name: p.val.str}
-		return nil
-	},
-	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.Talk = src.Talk },
-	write: func(r town.OfferRow) string { return quoteText(r.Talk.Name) },
-	has:   func(r town.OfferRow) bool { return r.Talk.Name != "" }}
+// offerTalk is a tavern or inn row's dialogue, played in place of the
+// install's talk text, or what a mod's own hire tells of himself.
+var offerTalk = offerDialogue("talk", func(r *town.OfferRow) *town.TalkDialogue { return &r.Talk })
+
+// offerDialogue is a key that names a dialogue of the mod's own dialogue folder
+// (ModDialogs).
+func offerDialogue(name string, field func(*town.OfferRow) *town.TalkDialogue) offerKey {
+	return offerKey{name: name,
+		read: func(file string, p tomlPair, r *town.OfferRow) error {
+			if p.val.kind != tomlString || !ValidDialogueName(p.val.str) {
+				return badAt(file, p.line, "talkname", "%s must name a dialogue of %s/ by its file name without .toml", name, ModDialogs)
+			}
+			*field(r) = town.TalkDialogue{Name: p.val.str}
+			return nil
+		},
+		copy:  func(dst *town.OfferRow, src town.OfferRow) { *field(dst) = *field(&src) },
+		write: func(r town.OfferRow) string { return quoteText(field(&r).Name) },
+		has:   func(r town.OfferRow) bool { return field(&r).Name != "" }}
+}
 
 // offerLasts is a talk row's lifetime in main missions; 0 lasts until
 // the row's mission is won.
@@ -786,6 +792,105 @@ func offerHire(name string, term func(*town.HireTerms) *town.HireValue, read fun
 	}
 }
 
+// hireWho is a key that names the person or the creature a mod's own hire is.
+func hireWho(name string, field func(*town.HireWho) *string) offerKey {
+	return offerKey{name: name,
+		read: func(file string, p tomlPair, r *town.OfferRow) error {
+			if p.val.kind != tomlString {
+				return badAt(file, p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
+			}
+			*field(&r.Who) = p.val.str
+			return nil
+		},
+		copy:  func(dst *town.OfferRow, src town.OfferRow) { *field(&dst.Who) = *field(&src.Who) },
+		write: func(r town.OfferRow) string { return quoteText(*field(&r.Who)) },
+		has:   func(r town.OfferRow) bool { return *field(&r.Who) != "" },
+	}
+}
+
+// hireFigure is the sheet of a mod's own hire at his seat, as a speaker's
+// figure is written.
+var hireFigure = func() offerKey {
+	k := hireWho("figure", func(w *town.HireWho) *string { return &w.Figure })
+	read := k.read
+	k.read = func(file string, p tomlPair, r *town.OfferRow) error {
+		if err := read(file, p, r); err != nil {
+			return err
+		}
+		if _, ok := ParseTavernFigure(r.Who.Figure); !ok {
+			return badAt(file, p.line, "spk.figure", "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", r.Who.Figure, MaxTavernSheet)
+		}
+		return nil
+	}
+	return k
+}()
+
+// hireGearKey is the key name of a hire's gear, read and written as the gear of
+// a mission's row is.
+func hireGearKey(name string) offerKey {
+	pair := func(r town.OfferRow) string {
+		fields, err := RowGear(r.Who.Gear).fields("hire", func(_, s string) string { return quoteText(s) })
+		if err != nil {
+			return ""
+		}
+		for _, f := range fields {
+			if value, ok := strings.CutPrefix(f, name+" = "); ok {
+				return value
+			}
+		}
+		return ""
+	}
+	return offerKey{name: name,
+		read: func(file string, p tomlPair, r *town.OfferRow) error {
+			g := RowGear(r.Who.Gear)
+			_, err := readGear(&g, name, p.val)
+			if err != nil {
+				return atRow(file, p.line, err)
+			}
+			r.Who.Gear = town.HireGear(g)
+			return nil
+		},
+		copy: func(dst *town.OfferRow, src town.OfferRow) {
+			g := RowGear(src.Who.Gear).Clone()
+			switch to := &dst.Who.Gear; name {
+			case "weapon":
+				to.Weapon = g.Weapon
+			case "shield":
+				to.Shield = g.Shield
+			case "armour":
+				to.Armour = g.Armour
+			case "pack":
+				to.Pack = g.Pack
+			case "wear":
+				to.Wear = g.Wear
+			}
+		},
+		write: pair,
+		has:   func(r town.OfferRow) bool { return pair(r) != "" },
+	}
+}
+
+// hireCount is a key that states a whole number of a mod's own hire, 0 to most.
+func hireCount(name string, most int64, field func(*town.HireWho) *town.HireValue) offerKey {
+	return offerKey{name: name,
+		read: func(file string, p tomlPair, r *town.OfferRow) (err error) {
+			*field(&r.Who), err = hireInt(0, most)(file, p)
+			return err
+		},
+		copy:  func(dst *town.OfferRow, src town.OfferRow) { *field(&dst.Who) = *field(&src.Who) },
+		write: func(r town.OfferRow) string { return field(&r.Who).Text() },
+		has:   func(r town.OfferRow) bool { return field(&r.Who).Form != town.HireUnstated },
+	}
+}
+
+// hireGearKeys are the keys of a hire's gear, in the order of GearKeys.
+func hireGearKeys() (out []offerKey) {
+	for _, name := range GearKeys {
+		out = append(out, hireGearKey(name))
+	}
+	return out
+}
+
 // hireInt reads a term that is a whole number from min to most.
 func hireInt(min, most int64) func(file string, p tomlPair) (town.HireValue, error) {
 	return func(file string, p tomlPair) (town.HireValue, error) {
@@ -886,15 +991,24 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
-	town.HireTable: {
+	town.HireTable: append(append([]offerKey{
 		offerInt("hire", true, 1, func(r *town.OfferRow) *int { return &r.Hire }),
 		offerHireFrom,
+		hireWho("character", func(w *town.HireWho) *string { return &w.Character }),
+		hireWho("unit", func(w *town.HireWho) *string { return &w.Unit }),
+	}, hireGearKeys()...),
+		hireFigure,
 		offerHire("price", func(t *town.HireTerms) *town.HireValue { return &t.Price }, hirePrice),
 		offerHire("level", func(t *town.HireTerms) *town.HireValue { return &t.Level }, hireLevel),
 		offerHire("full", func(t *town.HireTerms) *town.HireValue { return &t.Full }, hireInt(1, MaxHireMen)),
 		offerHire("town", func(t *town.HireTerms) *town.HireValue { return &t.Town }, hireInt(1, 1<<20)),
 		offerHire("open", func(t *town.HireTerms) *town.HireValue { return &t.Open }, hireFlag),
-	},
+		hireCount("recovery", MaxHireMen, func(w *town.HireWho) *town.HireValue { return &w.Recovery }),
+		hireCount("rest", MaxHireRest, func(w *town.HireWho) *town.HireValue { return &w.Rest }),
+		offerTalk,
+		offerDialogue("accept", func(r *town.OfferRow) *town.TalkDialogue { return &r.Accept }),
+		offerDialogue("reject", func(r *town.OfferRow) *town.TalkDialogue { return &r.Reject }),
+	),
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of
@@ -911,6 +1025,10 @@ func offerKeyNames(table town.OfferTable, keysOnly bool) []string {
 	}
 	return out
 }
+
+// OfferKeys are the names of table's keys in the order the towns file states
+// them, OffField last.
+func OfferKeys(table town.OfferTable) []string { return offerKeyNames(table, false) }
 
 // Apply writes the row's key and the fields the record sets into row.
 func (r OfferRecord) Apply(row *town.OfferRow) {
@@ -1070,8 +1188,8 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 			r.Row.When[i].Global.Mod = id
 		}
 	}
-	if r.Row.Talk.Name != "" {
-		r.Row.Talk.Mod = id
+	for _, talk := range r.Row.Talks() {
+		talk.Mod = id
 	}
 	if table == town.TavernTable && !named["town"] {
 		r.Row.Town, r.TownDefault = TavernTownDefault, true
@@ -1101,7 +1219,7 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		}
 	}
 	switch {
-	case len(r.Fields) == 0 && table.Place() == "", table == town.HireTable && !r.Off && r.Row.Terms == (town.HireTerms{}):
+	case len(r.Fields) == 0 && table.Place() == "", table == town.HireTable && !r.Off && r.Row.Terms == (town.HireTerms{}) && r.Row.Who.Equal(town.HireWho{}) && len(r.Row.Talks()) == 0:
 		return OfferRecord{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", table, r.Key())
 	case r.Off && fields > 1:
 		return OfferRecord{}, bad(t.line, "offalone", "[[%s]] %v switches the row off and sets other keys; off = true stands alone", table, r.Key())
@@ -1192,6 +1310,8 @@ const (
 	MaxHireMen = 12
 	// MaxHireLevel is the last level a definition row of either game can have.
 	MaxHireLevel = 9
+	// MaxHireRest is the longest rest after a march a mod states.
+	MaxHireRest = 9
 
 	maxHirePercent = 10_000
 )
@@ -1442,11 +1562,16 @@ func OfferValue(table town.OfferTable, key string, r town.OfferRow) (string, boo
 }
 
 // SetOfferValue reads text, a value as the towns file writes it, into key
-// of row r of table as the file reader reads it; a refusal names the key.
+// of row r of table as the file reader reads it, or none for ""; a refusal
+// names the key.
 func SetOfferValue(table town.OfferTable, key, text string, r *town.OfferRow) error {
 	i := slices.IndexFunc(offerTables[table], func(k offerKey) bool { return k.name == key })
 	if i < 0 {
 		return refuseWords("offerkey", "[[%s]] has no key %q", table, key)
+	}
+	if text == "" {
+		offerTables[table][i].copy(r, town.OfferRow{})
+		return nil
 	}
 	tables, err := parseTOML([]byte(key + " = " + text))
 	if err != nil || len(tables) == 0 || len(tables[0].pairs) != 1 {

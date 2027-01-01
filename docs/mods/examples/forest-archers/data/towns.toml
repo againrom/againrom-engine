@@ -1,0 +1,7 @@
+[[hire]]
+hire      = 101
+from      = 50
+character = "forest_archer"
+full      = 3
+price     = 250
+talk      = "archers"

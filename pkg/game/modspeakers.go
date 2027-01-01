@@ -608,12 +608,18 @@ func modDataFile(dir, name string) ([]byte, error) {
 }
 
 // speakerNumberStart is where the number of a new record of the mod id is
-// looked for from: a stable hash of the id into the mods' band, so two mods
-// made apart start at different numbers.
+// looked for from.
 func speakerNumberStart(id string) int32 {
+	return int32(modNumberStart(id, mod.FirstModSpeaker, mod.LastModSpeaker))
+}
+
+// modNumberStart is where a free number of the mod id from first to last is
+// looked for from: a stable hash of the id into the band, so two mods made
+// apart start at different numbers.
+func modNumberStart(id string, first, last int) int {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(id))
-	return int32(mod.FirstModSpeaker + h.Sum32()%uint32(mod.LastModSpeaker-mod.FirstModSpeaker+1))
+	return first + int(h.Sum32()%uint32(last-first+1))
 }
 
 // Only an add needs to check the project and the neighbouring rosters.

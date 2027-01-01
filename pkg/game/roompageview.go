@@ -10,6 +10,19 @@ import (
 	"againrom/pkg/ui"
 )
 
+// innRoom is how many seats the inn of d has, 0 where it has none.
+func innRoom(d *town.Description) int {
+	if d == nil {
+		return 0
+	}
+	for _, r := range d.Rooms {
+		if r.Seats != nil {
+			return r.Seats.Count()
+		}
+	}
+	return 0
+}
+
 // buildRoomPage is a tavern or inn page as the room's data lays it out: the
 // first n seats of its seat grid, the first hires of them a hire actor's,
 // each drawing its back by the page art pic answers, and its buttons' hit

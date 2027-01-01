@@ -597,6 +597,10 @@ var townsRows = pageRows{files: heldFiles(), arrange: townsArranged,
 
 func init() {
 	for _, r := range offerTableRows {
+		if r.Hires {
+			townsRows.records = append(townsRows.records, hireList, hireRecords(r))
+			continue
+		}
 		townsRows.records = append(townsRows.records, townOfferRecords(r))
 		townsRows.kinds = append(townsRows.kinds, offerConditionKind(r.Prefix, r.Table))
 	}

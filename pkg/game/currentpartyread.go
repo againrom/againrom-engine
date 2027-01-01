@@ -212,7 +212,8 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		return out, nil
 	}
 	c := p.ordinary.Character
-	if out.Membership().Is(mapload.CampaignMember) {
+	own := out.Membership().Own()
+	if out.Membership().Is(mapload.CampaignMember) || own {
 		if p.Template != nil && out.UnitMember() && c.Class != "Unit" {
 			// Older SAV wrote a campaign unit as Human; read it as Unit.
 			c.Class = "Unit"
@@ -232,7 +233,8 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		}
 		restoreHumanProfile(&out.Profile, &c, t)
 		out.Profile.Rider = data.RiderTypeID(int32(c.Basis.Human.TypeID))
-		if !nativeCitySiegeMember(out) {
+		// A mod's own hire is who his policy says: no record names him.
+		if !nativeCitySiegeMember(out) && !own {
 			typ, hired := originalMercenaryType(c, t)
 			out.MercenaryType = 0
 			if hired {
@@ -246,6 +248,9 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 				out.Name = t.Humans.EntryName(int(c.DefRow))
 			}
 		}
+	}
+	if own && out.Name == "" && out.UnitMember() && t != nil && t.Units != nil && int(c.DefRow) < t.Units.Len() {
+		out.Name = t.Units.EntryName(int(c.DefRow))
 	}
 	out.StartingHero = c.Hero
 	switch {

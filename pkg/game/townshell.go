@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/audio"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/text"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -70,8 +71,13 @@ func (t *townScreen) tavernCandidates() []tavernCandidate {
 		if seat.hire() {
 			o := mercenaries[seat.word.npc]
 			cell := ui.TownSurfaceCell{Detail: fmt.Sprintf("%d/%d", o.Count, o.Capacity), Price: seatPrice(o.Price), Semantic: fmt.Sprintf("Mercenary %d", o.Type), Enabled: o.Affordable, Hired: o.Hired, Portrait: true}
-			if art != nil && o.Type > 0 && o.Type < len(art.Units) {
-				cell.Picture, cell.Frames = art.Units[o.Type], art.UnitFrames[o.Type]
+			if art != nil {
+				fig := t.hireFigure(o.Type)
+				if sheet := fig.Sheet; sheet > 0 && sheet < len(art.Units) {
+					cell.Picture, cell.Frames = art.Units[sheet], art.UnitFrames[sheet]
+				} else if frames := tavernTalkFrames(art, figureObject(fig)); len(frames) > 0 {
+					cell.Picture, cell.Frames = frames[0], frames
+				}
 			}
 			out = append(out, tavernCandidate{key: tavernCandidateKey{kind: tavernCandidateMercenary, id: o.Type}, cell: cell, merc: o, seat: seat})
 		} else {
@@ -84,6 +90,18 @@ func (t *townScreen) tavernCandidates() []tavernCandidate {
 		}
 	}
 	return out
+}
+
+// hireFigure is the sheet of the seat of hire typ: his number's for a hire of
+// the game, that of his body for one a mod brings.
+func (t *townScreen) hireFigure(typ int) mod.TavernFigure {
+	if !mapload.OwnHire(typ) {
+		return mod.TavernFigure{Sheet: typ}
+	}
+	if r, ok := t.sess.Town.hires().row(typ); ok && r.own != nil && r.own.body != nil {
+		return r.own.body.figure
+	}
+	return mod.TavernFigure{Sheet: firstSheet}
 }
 
 // activateTavernSelection is the inn view's activation store (TOWN-468):

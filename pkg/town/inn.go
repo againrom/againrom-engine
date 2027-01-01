@@ -42,6 +42,11 @@ type OfferRow struct {
 	// Talk, when set, is the dialogue of a mod's dialogue folder the talk
 	// plays in place of the install's talk text.
 	Talk TalkDialogue `json:"talk,omitzero"`
+	// Accept and Reject are what a mod's own hire answers to Hire in the
+	// second game: when he comes, and while he rests. His Talk is what he tells
+	// of himself.
+	Accept TalkDialogue `json:"accept,omitzero"`
+	Reject TalkDialogue `json:"reject,omitzero"`
 	// Lasts is the row's lifetime in main missions from its chapter: 0 the
 	// original's (the talk stands in its chapter, a taken mission stays two
 	// main missions), N both for N main missions, LastsUntilWon until the
@@ -65,9 +70,11 @@ type OfferRow struct {
 	Things []string `json:"things,omitempty"`
 	// Hire and Terms make the row a hire's: the game's hire number and what
 	// holds of him at every chapter or stage from From on, each value until a
-	// row of a later From states it. The row joins no catalog.
+	// row of a later From states it. Who says who a mod's own hire is. The row
+	// joins no catalog.
 	Hire  int       `json:"hire,omitempty"`
 	Terms HireTerms `json:"terms,omitzero"`
+	Who   HireWho   `json:"who,omitzero"`
 }
 
 // MaxOfferOrder bounds a row's order on both sides of 0.
@@ -80,6 +87,23 @@ const LastsUntilWon = -1
 type TalkDialogue struct {
 	Mod  string `json:"mod,omitempty"`
 	Name string `json:"name,omitempty"`
+}
+
+// NamedTalk is a dialogue of a row under the row's key for it.
+type NamedTalk struct {
+	Key string
+	*TalkDialogue
+}
+
+// Talks are the dialogues r names.
+func (r *OfferRow) Talks() []NamedTalk {
+	return slices.DeleteFunc([]NamedTalk{{"talk", &r.Talk}, {"accept", &r.Accept}, {"reject", &r.Reject}},
+		func(t NamedTalk) bool { return t.Name == "" })
+}
+
+// NamesTalk reports that r names a dialogue called name.
+func (r OfferRow) NamesTalk(name string) bool {
+	return slices.ContainsFunc(r.Talks(), func(t NamedTalk) bool { return t.Name == name })
 }
 
 // The hero words of a condition.
@@ -365,12 +389,15 @@ func ChapterOffer(id, chapter, npc, mission int) OfferRow {
 	return row
 }
 
+// HireOffer is the row of hire n that states nothing yet.
+func HireOffer(n int) OfferRow { return OfferRow{Hire: n} }
+
 func (r OfferRow) Equal(o OfferRow) bool {
 	return r.Kind == o.Kind && r.Topic == o.Topic && r.NPC == o.NPC && r.Town == o.Town && r.After == o.After &&
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
-		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts &&
-		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order && slices.Equal(r.Things, o.Things) && r.Hire == o.Hire && r.Terms == o.Terms
+		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Accept == o.Accept && r.Reject == o.Reject && r.Lasts == o.Lasts &&
+		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order && slices.Equal(r.Things, o.Things) && r.Hire == o.Hire && r.Terms == o.Terms && r.Who.Equal(o.Who)
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }

@@ -665,20 +665,9 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 			}
 		}
 	}
-	name := ""
-	if c.NPC == 0 && c.Name != "" {
-		if name, err = encodeSaveLabel(c.Name, selector); err != nil {
-			return mapload.PartyMember{}, fmt.Errorf("character %q: the name %q cannot be drawn by this install: %v", g.Character, c.Name, err)
-		}
-	}
-	// A record that is one definition row is one named person; the town's
-	// companion line names only the composed archetypes.
-	if _, direct := t.NPC.ServerID(c.NPC); c.NPC != 0 && (s.Row > 0 || direct) {
-		e, _ := t.NPCCatalog.Entry(c.NPC)
-		name = e.Name
-		if name == "" {
-			name = in.localizedNPC(int(c.NPC)-1, c.Key)
-		}
+	name, err := in.guestName(c, s, selector)
+	if err != nil {
+		return mapload.PartyMember{}, err
 	}
 	member, ok := in.character(s, name, ref)
 	if !ok {
@@ -691,6 +680,28 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	}
 	member.ID = guestMemberID(c)
 	return member, nil
+}
+
+// guestName is the name of character c built by s, empty for that of his row;
+// selector is the font a mod character's own name is encoded for.
+func (in townInstall) guestName(c mod.Character, s mapload.CharacterSpec, selector int) (string, error) {
+	name := ""
+	if c.NPC == 0 && c.Name != "" {
+		var err error
+		if name, err = encodeSaveLabel(c.Name, selector); err != nil {
+			return "", fmt.Errorf("character %q: the name %q cannot be drawn by this install: %v", c.Key, c.Name, err)
+		}
+	}
+	// A record that is one definition row is one named person; the town's
+	// companion line names only the composed archetypes.
+	if _, direct := in.table.NPC.ServerID(c.NPC); c.NPC != 0 && (s.Row > 0 || direct) {
+		e, _ := in.table.NPCCatalog.Entry(c.NPC)
+		name = e.Name
+		if name == "" {
+			name = in.localizedNPC(int(c.NPC)-1, c.Key)
+		}
+	}
+	return name, nil
 }
 
 // guestSpec is what the builder builds for member g, character c of the
@@ -798,9 +809,19 @@ func gearCells(g mod.RowGear) map[int]string {
 
 // levelRow is the row name names at level: the row of that name when no level
 // is set, else the row of its family named family_level, the family's band
-// for the town's chapter when no level is set and name is a family.
+// for the town's chapter when no level is set and name is a family. A family of
+// the second game has its rows by the stage (stageFamily).
 func levelRow(c data.Collection, name string, level, town int) (int, error) {
 	rows := characterRows(c, name)
+	if stages := stageFamily(c, name); len(rows) == 0 && stages != nil {
+		if level == 0 {
+			level = nearestLevel(stages, stageLevels.of(town))
+		}
+		if level > len(stages) || stages[level-1] == 0 {
+			return 0, fmt.Errorf("the family %q has no row of level %d", name, level)
+		}
+		return stages[level-1], nil
+	}
 	if len(rows) == 0 {
 		return 0, fmt.Errorf("no definition row is named %q, nor is %q a family of tier rows", name, name)
 	}

@@ -11,11 +11,12 @@ import (
 )
 
 // layerHires takes the [[hire]] rows out of records and lays them on book: a
-// hire the game's profile does not hold, a value the game has no room for and
-// a chapter or stage of campaign c nobody visits are refused at the row's line;
-// a row the player can never see is warned of.
+// number of no hire, a value the game has no room for and a chapter or stage of
+// campaign c nobody visits are refused at the row's line; a row the player can
+// never see is warned of. What a mod's own hires are made of is judged once
+// every definition is in (bindOwnHires).
 func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) ([]mod.OfferRecord, []mod.Override, error) {
-	book.hires = nil
+	book.hires, book.ownHires = nil, nil
 	offers := make([]mod.OfferRecord, 0, len(d.Offers))
 	var patches []mod.Patch[town.OfferKey, town.OfferRow]
 	p, stages := book.hireProfile(), []int(nil)
@@ -25,8 +26,19 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 			continue
 		}
 		row, ok := p.row(r.Row.Hire)
-		if !ok {
-			return nil, nil, r.Errorf("[[hire]] %v: the game has no hire %d; its hires are 1 to %d", r.Key(), r.Row.Hire, len(p.rows))
+		own := mapload.OwnHire(r.Row.Hire)
+		switch {
+		case own:
+			row = p.ownRow(r.Row.Hire)
+		case !ok:
+			return nil, nil, r.Errorf("[[hire]] %v: the game has no hire %d; its hires are 1 to %d, and a mod's own are %d to %d", r.Key(), r.Row.Hire, len(p.rows), mapload.FirstOwnHire, mapload.LastOwnHire)
+		case !r.Off && !r.Row.Who.Equal(town.HireWho{}):
+			return nil, nil, r.Errorf("[[hire]] %v: who a hire of the game is cannot change; leave %s out, or write a hire of your own, %d to %d", r.Key(), whoKeys, mapload.FirstOwnHire, mapload.LastOwnHire)
+		case !r.Off && len(r.Row.Talks()) != 0:
+			return nil, nil, r.Errorf("[[hire]] %v: what a hire of the game says cannot change; leave talk, accept and reject out, or write a hire of your own, %d to %d", r.Key(), mapload.FirstOwnHire, mapload.LastOwnHire)
+		}
+		if p.moment == hireAtOffer && r.Row.Accept.Name+r.Row.Reject.Name != "" {
+			return nil, nil, r.Errorf("[[hire]] %v: nobody answers Hire in the tavern of this game; leave accept and reject out", r.Key())
 		}
 		if stages == nil {
 			stages = p.visited(c)
@@ -38,7 +50,11 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 			return nil, nil, r.Errorf("[[hire]] %v: no inn is visited at stage %d; use one of %v or leave from out", r.Key(), from, stages)
 		}
 		if !r.Off {
-			if err := p.takes(row, r.Row.Terms, book, in.Table); err != nil {
+			table := in.Table
+			if own {
+				table = nil
+			}
+			if err := p.takes(row, r.Row.Terms, book, table); err != nil {
 				return nil, nil, r.Errorf("[[hire]] %v: %v", r.Key(), err)
 			}
 		}
@@ -55,14 +71,97 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 	slices.SortFunc(rows, func(a, b town.OfferRow) int {
 		return cmp.Or(cmp.Compare(a.Hire, b.Hire), cmp.Compare(b.From, a.From))
 	})
+	if err := checkWho(rows, l.Named); err != nil {
+		return nil, nil, err
+	}
 	book.hires = p.over(rows)
 	for _, r := range rows {
+		if mapload.OwnHire(r.Hire) {
+			book.ownHires = &ownHireLines{from: l.Named, campaign: c, stages: stages, in: in}
+			continue
+		}
 		src := l.Named[town.HireTable.Key(r)]
 		if err := book.hires.seen(r, c, stages, src, in); err != nil {
 			return nil, nil, err
 		}
 	}
 	return offers, l.Overrides, nil
+}
+
+// hireRows are the rows the mods state of hires, the latest of a hire first.
+func (b *townBook) hireRows() (out []town.OfferRow) {
+	if b != nil && b.hires != nil {
+		for _, r := range b.hires.rows {
+			out = append(out, r.said...)
+		}
+	}
+	return out
+}
+
+// checkHireTalks refuses at its row a dialogue of a mod's own hire that does
+// what no hire can: take a mission, change a global nobody declares, or stay
+// without words in a language of the game.
+func (rules offerRules) checkHireTalks(book *townBook) error {
+	if book.ownHires == nil {
+		return nil
+	}
+	for _, r := range book.hireRows() {
+		key := town.HireTable.Key(r)
+		bad := func(format string, args ...any) error {
+			return book.ownHires.from[key].Errorf("[[hire]] %v: "+format, append([]any{key}, args...)...)
+		}
+		for _, talk := range r.Talks() {
+			pages, err := rules.pages(*talk.TalkDialogue)
+			if err != nil {
+				return bad("%v", err)
+			}
+			for _, page := range pages {
+				texts := []mod.DialogueText{page.Text}
+				for _, reply := range page.Replies {
+					texts = append(texts, reply.Text)
+				}
+				for _, lang := range textLanguages() {
+					if slices.ContainsFunc(texts, func(t mod.DialogueText) bool { return t[lang] == "" }) {
+						return bad("node %d of dialogue %q has no text in %s", page.ID, talk.Name, lang)
+					}
+				}
+			}
+			if err := rules.checkReplies(pages, *talk.TalkDialogue, false, bad); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// whoKeys are the keys that say who a mod's own hire is.
+const whoKeys = "character, unit, weapon, shield, armour, pack, wear, figure, recovery and rest"
+
+// checkWho refuses an own hire of rows, the latest of a hire first, whose first
+// row names nobody or two, and a later row that says who he is: a hired man
+// must not turn into another between two missions.
+func checkWho(rows []town.OfferRow, named map[town.OfferKey]mod.Source) error {
+	for i, r := range rows {
+		if !mapload.OwnHire(r.Hire) {
+			continue
+		}
+		key, who := town.HireTable.Key(r), r.Who
+		gear := who
+		gear.Character, gear.Unit, gear.Figure, gear.Recovery, gear.Rest = "", "", "", town.HireValue{}, town.HireValue{}
+		src := named[key]
+		switch first := i+1 == len(rows) || rows[i+1].Hire != r.Hire; {
+		case !first && !who.Equal(town.HireWho{}):
+			return src.Errorf("[[hire]] %v: only the first row of hire %d says who he is; leave %s out here", key, r.Hire, whoKeys)
+		case !first:
+		case who.Character == "" && who.Unit == "":
+			return src.Errorf("[[hire]] %v: nobody is named; give character, a key of the character list, or unit, a creature", key)
+		case who.Character != "" && who.Unit != "":
+			return src.Errorf("[[hire]] %v: both character and unit are named; leave one out", key)
+		case who.Unit != "" && !gear.Equal(town.HireWho{}):
+			return src.Errorf("[[hire]] %v: a creature wears what its own row gives it; leave weapon, shield, armour, pack and wear out", key)
+		}
+	}
+	return nil
 }
 
 // visited are the chapters of campaign c, or the stages the shipped campaign
@@ -79,8 +178,10 @@ func (p *hireProfile) visited(c Campaign) []int {
 func (p *hireProfile) takes(r hireRow, v town.HireTerms, book *townBook, table *mapload.Table) error {
 	id := r.identity
 	switch {
-	case r.single() && v.Full.Form != town.HireUnstated && v.Full.N != 1:
+	case r.member == mapload.CampaignMember && v.Full.Form != town.HireUnstated && v.Full.N != 1:
 		return fmt.Errorf("full = %d: a hire of this game is one man; leave full out", v.Full.N)
+	case r.ours() && v.Price.Form == town.HirePercent:
+		return fmt.Errorf("price = %s: the game has no price for a hire of a mod; write the gold", v.Price.Text())
 	case p.price != hireLadder && v.Price.Form == town.HirePercent:
 		return fmt.Errorf("price = %s: this game has no price of its own to take a part of; write the gold", v.Price.Text())
 	case r.single() && v.Open.Form != town.HireUnstated && v.Open.N != 0:
@@ -104,7 +205,7 @@ func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.So
 	row, _ := p.row(r.Hire)
 	key := town.HireTable.Key(r)
 	full := 1
-	if !row.single() {
+	if !row.single() && !row.ours() {
 		full = 0
 		if r.Hire <= len(c.MercenaryCount) {
 			full = c.MercenaryCount[r.Hire-1]
@@ -131,7 +232,8 @@ func (p *hireProfile) seen(r town.OfferRow, c Campaign, stages []int, src mod.So
 				over = over.Or(later.Terms)
 			}
 		}
-		shows = shows || stage >= row.campaign.since && !r.Terms.CoveredBy(over)
+		states := !r.Terms.CoveredBy(over) || !r.Who.Equal(town.HireWho{}) || len(r.Talks()) != 0
+		shows = shows || stage >= row.campaign.since && states
 		if v.Level.Form == town.HireStep && v.Level == r.Terms.Level && in.Table != nil && stopped == 0 {
 			if last := row.lastTier(in.Table); row.levels.of(row.level(s))+v.Level.N > last {
 				stopped = stage
@@ -267,7 +369,8 @@ func markedHires(m hireMarks) (hireMarks, error) {
 // both with the first town's entry, and the men of his squad in town Town, 0
 // for the first, where its pool does not count them (hireRow.squadIn). Whole
 // says that the men are those of a hired squad that was whole at its hire, so
-// that their count ends with it.
+// that their count ends with it. Of a mod's own hire the first town's entry
+// is his whole state (ownCells): Hired and Rest are his alone.
 type hireFact struct {
 	Hire   int  `json:"hire"`
 	Town   int  `json:"town,omitempty"`
@@ -275,9 +378,13 @@ type hireFact struct {
 	Opened bool `json:"opened,omitempty"`
 	Men    *int `json:"men,omitempty"`
 	Whole  bool `json:"whole,omitempty"`
+	Hired  bool `json:"hired,omitempty"`
+	Rest   int  `json:"rest,omitempty"`
 }
 
-func (f hireFact) empty() bool { return f.Level == 0 && !f.Opened && f.Men == nil }
+func (f hireFact) empty() bool {
+	return f.Level == 0 && !f.Opened && f.Men == nil && !f.Hired && f.Rest == 0
+}
 
 func (f hireFact) compare(o hireFact) int {
 	return cmp.Or(cmp.Compare(f.Hire, o.Hire), cmp.Compare(f.Town, o.Town))
@@ -328,11 +435,16 @@ const maxHireFactMen = 255
 func markedHireFacts(l hireFacts) (hireFacts, error) {
 	var prior hireFact
 	for _, f := range l {
+		own := mapload.OwnHire(f.Hire)
 		switch {
-		case f.Hire < 1 || f.Hire > lastHire || f.Town < 0 || f.Town == chapterTown || f.Town > 1<<20 || f.compare(prior) <= 0:
+		case f.Hire < 1 || f.Hire > lastHire && !own || f.Town < 0 || f.Town == chapterTown || f.Town > 1<<20 || f.compare(prior) <= 0:
 			return nil, fmt.Errorf("the mod mark's hire %d of town %d is out of range or out of order", f.Hire, f.Town)
 		case f.Level < 0 || f.Level > mod.MaxHireLevel || f.Town != 0 && (f.Level != 0 || f.Opened) || f.Whole && f.Men == nil || f.empty():
 			return nil, fmt.Errorf("the mod mark's hire %d has the level %d or states nothing", f.Hire, f.Level)
+		case f.Rest < 0 || f.Rest > mod.MaxHireRest || !own && (f.Hired || f.Rest != 0):
+			return nil, fmt.Errorf("the mod mark's hire %d cannot be hired there or rests %d missions, outside 0..%d", f.Hire, f.Rest, mod.MaxHireRest)
+		case own && (f.Town != 0 || f.Hired && (f.Men == nil || *f.Men == 0) || f.Men != nil && *f.Men > mod.MaxHireMen):
+			return nil, fmt.Errorf("the mod mark's hire %d is of a town or has no men or more than %d", f.Hire, mod.MaxHireMen)
 		case f.Men != nil && (*f.Men < 0 || *f.Men > maxHireFactMen):
 			return nil, fmt.Errorf("the mod mark's hire %d has %d men, outside 0..%d", f.Hire, *f.Men, maxHireFactMen)
 		}
@@ -349,6 +461,9 @@ func (t *Town) heldSums() hireSums {
 	}
 	p, s := t.hires(), (*campaignService)(nil).hires(t, nil)
 	return t.hirePaid.keep(func(id int) bool {
+		if mapload.OwnHire(id) {
+			return t.hireFacts.of(id, 0).Hired
+		}
 		r, ok := p.row(id)
 		return ok && (r.selected(s) || t.mercenaryHiredElsewhere(id))
 	})
@@ -364,7 +479,8 @@ func carryHireSums(c carrierTown) error {
 // its bank does not hold selected. The flags of a town's squads may be restored
 // after them, and each later reader asks heldSums.
 func restoreHireSums(c carrierTown) error {
-	c.t.hirePaid = c.s.hirePaid
+	// The entries of the mods' own hires say who of them is hired.
+	c.t.hirePaid, c.t.hireFacts = c.s.hirePaid, c.s.hireFacts
 	if c.t.bankCampaign() != nil {
 		c.t.hirePaid = c.t.heldSums()
 	}

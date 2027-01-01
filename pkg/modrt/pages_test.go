@@ -790,6 +790,12 @@ def count(p):
 	if _, warnings := acts.CheckPageItems(nil, nil, nil, nil); len(warnings) != 1 || !strings.Contains(warnings[0], "scripts/deal.star:3") {
 		t.Fatal(warnings)
 	}
+	for body, want := range map[string][2]bool{"set_hire(102, open=True)": {false, true}, "set_hire(id=101, level=2)": {true, false}, "set_hire(e.mission, open=True)": {true, true}, "pass": {}} {
+		opens, err := Load(makeMods(t, map[string]map[string]string{"practice": {"mod.toml": practiceManifest, "main.star": "def on_between_missions(e):\n    " + body + "\n"}}), "rom1-en", nil, Options{})
+		if got := [2]bool{opens.MaySetHire(101), opens.MaySetHire(102)}; err != nil || got != want || opens.HoldsWords() {
+			t.Fatalf("%s: hires 101 and 102 are set: %v, want %v, %v", body, got, want, err)
+		}
+	}
 	knows := acts.Rules.Decision(rules.Pressing).Knows
 	for fn, want := range map[drawName]bool{{"scripts/deal.star", "buy"}: true, {"main.star", "on_press"}: true, {"main.star", "ask"}: false,
 		{"scripts/deal.star", "count"}: false, {"main.star", "page"}: false, {"main.star", "sell"}: false} {

@@ -14,8 +14,10 @@ import (
 // source names a second-game hire slot (bank 511..571 or the slot constants),
 // sets a hire field of a campaign actor spec, writes a first-game hire flag
 // or pool except where hireWriters names it, names a game's hire profile
-// except where hireProfileFiles does, or adds a method to hireDeal; and no
-// source anywhere declares a retired second producer or walk.
+// except where hireProfileFiles does, adds a method to hireDeal, makes a hire
+// row outside hireRowFiles, or finds a character's row outside characterRows;
+// no source but hireNumberFile holds a hire number against the last of a
+// game; and no source anywhere declares a retired second producer or walk.
 const hireFile = "pkg/game/hire.go"
 
 var hireSlotNames = map[string]bool{"secondHireSlots": true, "secondHireSelection": true, "secondHireAvailability": true, "secondHireTown": true}
@@ -36,7 +38,20 @@ var hireProfileFiles = map[string]bool{hireFile: true, "pkg/game/gamefiles.go": 
 // save, and squadDeal, which hands the flag to the transaction. None runs at
 // a mission's end.
 var hireWriters = map[string]bool{"pkg/game/town.go:newTownState": true, "pkg/game/town.go:newTownFromCampaignProgress": true,
-	"pkg/game/save.go:restoreTown": true, "pkg/game/towntravel.go:restoreTowns": true, "pkg/game/tavern.go:squadDeal": true}
+	"pkg/game/save.go:restoreTown": true, "pkg/game/towntravel.go:restoreTowns": true}
+
+// hireRowFiles make hire rows: the games' own and the step of the mods' layer.
+var hireRowFiles = map[string]bool{hireFile: true, "pkg/game/modhires.go": true}
+
+// characterRows are the files that ask for a character's definition row: the
+// figure of a guest, and the body of a mod's own hire.
+var characterRows = map[string]bool{"pkg/game/guestgear.go": true, "pkg/game/hirebody.go": true}
+
+// hireNumberFile says which numbers are a game's hires and which a mod's own.
+const hireNumberFile = "pkg/mapload/membership.go"
+
+// hireNumberNames are the names a hire's number goes by.
+var hireNumberNames = map[string]bool{"CampaignHire": true, "CampaignHireID": true, "MercenaryType": true, "TavernType": true, "Hire": true, "Identity": true, "identity": true}
 
 // CheckHire reports every hire shape outside the hire rows. files is keyed
 // by module-relative slash path, as LoadDrawnTextSources returns it.
@@ -75,6 +90,14 @@ func CheckHire(files map[string]string) []Violation {
 					vs = append(vs, Violation{From: at(fn), Reason: "hireDeal." + owner + " is a second hire transaction; hireDeal.run in " + hireFile + " is the only one"})
 				}
 			}
+			if name != hireNumberFile {
+				ast.Inspect(decl, func(n ast.Node) bool {
+					if x, ok := n.(*ast.BinaryExpr); ok && boundsHire(x) {
+						vs = append(vs, Violation{From: at(x), Reason: owner + " holds a hire number against a game's last one; mapload.OwnHire and the hire rows say whose it is"})
+					}
+					return true
+				})
+			}
 			if name == hireFile || !strings.HasPrefix(name, "pkg/game/") {
 				continue
 			}
@@ -97,6 +120,9 @@ func CheckHire(files map[string]string) []Violation {
 						vs = append(vs, Violation{From: at(x), Reason: owner + " indexes a hire slot of the bank; hire slots are read through the hire rows"})
 					}
 				case *ast.CallExpr:
+					if lastName(x.Fun) == "CharacterRow" && !characterRows[name] {
+						vs = append(vs, Violation{From: at(x), Reason: owner + " finds a character's row; guestSpec and hireBody do"})
+					}
 					if lastName(x.Fun) == "SetScenario" && len(x.Args) > 1 && holdsHireSlot(x.Args[1]) {
 						vs = append(vs, Violation{From: at(x), Reason: owner + " sets a hire slot of the bank; hire slots are written through the hire rows"})
 					}
@@ -114,6 +140,9 @@ func CheckHire(files map[string]string) []Violation {
 						vs = append(vs, Violation{From: at(x), Reason: owner + " takes a first-game hire " + what + "'s address; hireDeal.run is the hire transaction"})
 					}
 				case *ast.CompositeLit:
+					if lastName(x.Type) == "hireRow" && !hireRowFiles[name] {
+						vs = append(vs, Violation{From: at(x), Reason: owner + " makes a hire row; the rows of a game and of its mods are made in " + hireFile})
+					}
 					if lastName(x.Type) != "CampaignActorSpec" {
 						return true
 					}
@@ -130,6 +159,35 @@ func CheckHire(files map[string]string) []Violation {
 		}
 	}
 	return vs
+}
+
+// boundsHire reports a comparison of a hire number with the last number of a
+// game's hires, 15 or 20, or the one after it.
+func boundsHire(x *ast.BinaryExpr) bool {
+	switch x.Op {
+	case token.LSS, token.LEQ, token.GTR, token.GEQ:
+	default:
+		return false
+	}
+	named := func(e ast.Expr) bool {
+		e = ast.Unparen(e)
+		if call, ok := e.(*ast.CallExpr); ok {
+			if len(call.Args) == 1 {
+				e = ast.Unparen(call.Args[0])
+			} else {
+				e = call.Fun
+			}
+		}
+		if call, ok := e.(*ast.CallExpr); ok {
+			e = call.Fun
+		}
+		return hireNumberNames[lastName(e)]
+	}
+	last := func(e ast.Expr) bool {
+		lit, ok := ast.Unparen(e).(*ast.BasicLit)
+		return ok && (lit.Value == "15" || lit.Value == "16" || lit.Value == "20" || lit.Value == "21")
+	}
+	return named(x.X) && last(x.Y) || last(x.X) && named(x.Y)
 }
 
 // isBank reports whether e names a scenario bank.

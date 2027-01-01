@@ -26,6 +26,16 @@ func UnitRow(t *Table, name rules.UnitName) (string, error) {
 	return row, err
 }
 
+// CreatureRow is the Units row a script's name of a creature means; a person is
+// none.
+func CreatureRow(t *Table, name rules.UnitName) (int, error) {
+	_, row, err := unitRow(t, name)
+	if err == nil && row == 0 {
+		err = fmt.Errorf("%q is a person and no creature", name.Name)
+	}
+	return row, err
+}
+
 // unitRow is UnitRow with the row number, 0 for a person.
 func unitRow(t *Table, name rules.UnitName) (string, int, error) {
 	unknown := fmt.Errorf("no unit is called %q", name.Name)

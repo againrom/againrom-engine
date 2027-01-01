@@ -100,6 +100,11 @@ func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *
 			person.frames = frames
 		}
 	}
+	if r, ok := t.sess.Town.hires().row(npc); ok && r.own != nil && r.own.body != nil && r.own.who.Figure != "" && d != nil {
+		if frames := t.screenArtBundle(d).figure(key.room, r.own.body.figure); len(frames) > 0 {
+			person.frames = frames
+		}
+	}
 	*p = *person
 	return p
 }
@@ -177,6 +182,9 @@ type roomPersonHeading struct {
 var roomPersonNames = map[string]func(*townScreen, mapload.PartyMember, int, ui.PanelSubject) roomPersonHeading{
 	"actor": func(t *townScreen, m mapload.PartyMember, key int, s ui.PanelSubject) roomPersonHeading {
 		h := roomPersonHeading{name: secondInnPersonName(t.in, key, m.Name)}
+		if m.Membership().Own() {
+			h.name = t.in.definitionName(m, int(m.Class), &s.Words, "")
+		}
 		if h.name == "" && s.OriginalPanel.Flags&0x11 != 0 {
 			h.role = t.in.Words.PanelCaptions[mainSlotMercenary]
 		}
@@ -184,7 +192,7 @@ var roomPersonNames = map[string]func(*townScreen, mapload.PartyMember, int, ui.
 	},
 	"template": func(t *townScreen, m mapload.PartyMember, key int, s ui.PanelSubject) roomPersonHeading {
 		index := int(m.Class)
-		if key > 2 {
+		if key > 2 && !mapload.OwnHire(key) {
 			template := fmt.Sprintf("NPC%02d_%d", key, t.squadLevel(key))
 			if i := data.FindHumanByName(t.in.Table.Humans, template); i != data.NotFound {
 				if d, err := data.NewHumanDef(template, t.in.Table.Humans.EntryParams(i)); err == nil {
@@ -215,7 +223,7 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 			p.subject.UnitNameIndex, p.subject.Char.UnitNameIndex = h.index, h.index
 		}
 	}
-	if m.UnitMember() && m.Membership().Identity == 0 {
+	if m.UnitMember() && (m.Membership().Identity == 0 || m.Membership().Own()) {
 		// A creature's card, the row's own sight.
 		p.subject.Char.Sight256, p.subject.Char.Band = 0, ui.CharacterBandCreature
 	}

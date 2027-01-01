@@ -724,6 +724,12 @@ func (t *Town) hiredSquad(typ int) int {
 		return 0
 	}
 	state := hireState{town: t}
+	if r.ours() {
+		if h := r.cells.read(state, r); h.mark != 0 {
+			return h.men
+		}
+		return 0
+	}
 	if t.mercHired[typ] {
 		men, _ := r.squadIn(state, &t.townState)
 		return men

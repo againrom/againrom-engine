@@ -1,0 +1,8 @@
+[[hire]]
+hire      = 101
+from      = 40
+character = "old_guard"
+town      = 2
+talk      = "guard"
+accept    = "guard_comes"
+reject    = "guard_rests"

@@ -12,7 +12,7 @@ func MemberUnitRow(p PartyMember, t *Table) int {
 	if !p.UnitMember() {
 		return 0
 	}
-	if p.Membership().Is(CampaignMember) {
+	if p.Membership().ByRow() {
 		return int(p.DefinitionRow)
 	}
 	if t != nil {
@@ -30,7 +30,7 @@ func MemberUnitRow(p PartyMember, t *Table) int {
 // equipment, so the block resolves through the same placement path and the
 // same definition as a map creature.
 func siegeDefinition(p PartyMember, t *Table) (sim.ActorDefinition, spawnBlock, error) {
-	if p.Membership().Is(CampaignMember) {
+	if p.Membership().ByRow() {
 		row := int(p.DefinitionRow)
 		if t == nil || t.Units == nil || row < 1 || row >= t.Units.Len() {
 			return sim.ActorDefinition{}, spawnBlock{}, fmt.Errorf("campaign Unit row %d unavailable", row)
@@ -78,7 +78,7 @@ func SiegeHireActor(p PartyMember, t *Table, key uint32) (SiegeHire, error) {
 		key = 1
 	}
 	placed := &placement
-	if p.Membership().Is(CampaignMember) {
+	if p.Membership().ByRow() {
 		placed = nil
 	}
 	basis, _, err := ConstructActorBasis(e, p, placed, t, key, 1, nil, 0)

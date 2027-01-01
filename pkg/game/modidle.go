@@ -27,6 +27,7 @@ func (f *FrontEnd) idleWarnings(d mod.Data, missions mod.MissionData, views []mo
 		warnings = append(warnings, idlePages(views, rooms)...)
 		warnings = append(warnings, idleReports(missions, rooms)...)
 	}
+	warnings = append(warnings, f.crowdedRooms()...)
 	if f.Table != nil {
 		warnings = append(warnings, idleFigures(d.Towns, book.offerRows(), f.Table.NPCCatalog)...)
 	}

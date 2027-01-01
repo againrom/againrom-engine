@@ -84,11 +84,17 @@ func TestTownsWriterRoundTripsATownATavernRowAndAnInnRow(t *testing.T) {
 	next := append([]OfferRecord(nil), held...)
 	next[0].Row.Topic = 35
 	next = append(next, OfferRecordOf(town.HireTable, town.OfferRow{Hire: 2, Terms: town.HireTerms{Price: town.HireValue{Form: town.HireIs, N: 250},
-		Level: town.HireValue{Form: town.HireStep, N: 1}, Open: town.HireValue{Form: town.HireFlag}}}, false))
+		Level: town.HireValue{Form: town.HireStep, N: 1}, Open: town.HireValue{Form: town.HireFlag}}}, false),
+		OfferRecordOf(town.HireTable, town.OfferRow{Hire: 101, Talk: town.TalkDialogue{Mod: "m", Name: "life"}, Reject: town.TalkDialogue{Mod: "m", Name: "tired"}, Who: town.HireWho{Character: "guard", Figure: "HeroMage", Gear: town.HireGear{Pack: []string{"Axe"}},
+			Rest: town.HireValue{Form: town.HireIs, N: 2}}}, false))
 	out, err := WriteOfferRows([]byte(priced), held, next)
 	if err != nil || !strings.Contains(string(out), "hire    = 1 # the crossbowman\nfrom    = 40\nprice   = 0\n") ||
-		!strings.Contains(string(out), "[[hire]]\nhire    = 2\nprice   = 250\nlevel   = \"+1\"\nopen    = false") {
+		!strings.Contains(string(out), "[[hire]]\nhire    = 2\nprice   = 250\nlevel   = \"+1\"\nopen    = false") || !strings.Contains(string(out), `"guard"`) {
 		t.Fatalf("the prices are written as %v:\n%s", err, out)
+	}
+	_, again, err := ParseTowns("m", TownsFile, out)
+	if err != nil || !again[len(again)-1].Row.Equal(next[len(next)-1].Row) {
+		t.Fatalf("a mod's own hire reads back as %+v, %v", again[len(again)-1].Row, err)
 	}
 	gone := write(TownData{Records: records[:0], Offers: offers[:1]})
 	if strings.Contains(gone, "[[town]]") || strings.Contains(gone, "[[inn]]") || !strings.Contains(gone, "[[tavern]]") {

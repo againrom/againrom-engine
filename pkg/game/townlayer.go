@@ -131,18 +131,20 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 		return nil, err
 	}
 	checked := map[town.TalkDialogue]bool{}
-	for _, row := range book.catalog.Offers {
-		talk := row.Talk
-		if talk.Name == "" || checked[talk] {
-			continue
-		}
-		checked[talk] = true
-		dialogue, err := mod.NamedDialogue(mod.ModDialogs, book.dialogues[talk.Mod], mod.PageRef{Key: "talk", Name: talk.Name, File: mod.TownsFile})
-		if err != nil {
-			return nil, err
-		}
-		if err := f.Archives.mods.checkPageVoices(talk.Mod, dialogue); err != nil {
-			return nil, err
+	for _, row := range slices.Concat(book.catalog.Offers, book.hireRows()) {
+		for _, named := range row.Talks() {
+			talk := *named.TalkDialogue
+			if checked[talk] {
+				continue
+			}
+			checked[talk] = true
+			dialogue, err := mod.NamedDialogue(mod.ModDialogs, book.dialogues[talk.Mod], mod.PageRef{Key: named.Key, Name: talk.Name, File: mod.TownsFile})
+			if err != nil {
+				return nil, err
+			}
+			if err := f.Archives.mods.checkPageVoices(talk.Mod, dialogue); err != nil {
+				return nil, err
+			}
 		}
 	}
 	c.Towns = book

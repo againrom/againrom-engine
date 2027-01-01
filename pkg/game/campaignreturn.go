@@ -161,13 +161,20 @@ func (s *CampaignSession) settleCompanionArrival(in townInstall, added bool) {
 	// The mission-return projection is built before the chapter grant is
 	// appended. Rebuild the detached current city topology once so every
 	// carried member has a party root before shop or school mutations run.
-	if added && s.Town != nil && s.Town.cityObjects != nil {
-		if projection, err := newCityObjectProjection(s.Town.cityObjects, s.Carried, in.table); err == nil {
-			s.Town.cityObjects = projection.graph
-		}
-	}
 	if added {
+		s.rootCityParty(in.table)
 		s.Town.settleCityGroups(s.Carried)
+	}
+}
+
+// rootCityParty gives each member of the party a place among the objects of
+// the city, which a change of a book or a deal looks for.
+func (s *CampaignSession) rootCityParty(table *mapload.Table) {
+	if s.Town == nil || s.Town.cityObjects == nil {
+		return
+	}
+	if projection, err := newCityObjectProjection(s.Town.cityObjects, s.Carried, table); err == nil {
+		s.Town.cityObjects = projection.graph
 	}
 }
 

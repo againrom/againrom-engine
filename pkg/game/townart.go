@@ -5,6 +5,7 @@ import (
 	"image"
 	"sync"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -25,6 +26,15 @@ type townArtLoads struct {
 	// HeroMage by his mage flag (TAVERN-TALKPIC-016), bound from the room's
 	// manifest on first use; nil when the bind fails.
 	heroPatron func(room string, mage bool) []image.Image
+}
+
+// figure is the seat frames of the sheet fig in room, none where its art lacks
+// the sheet.
+func (a *townArtLoads) figure(room string, fig mod.TavernFigure) []image.Image {
+	if fig.Hero {
+		return a.heroPatron(room, fig.Mage)
+	}
+	return a.patron(room, int32(fig.Sheet))
 }
 
 // townPatronKey is one room's bound seat frames of one class.

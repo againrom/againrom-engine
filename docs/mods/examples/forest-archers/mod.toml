@@ -1,0 +1,6 @@
+id = "forest-archers"
+title = "Forest archers"
+version = "1.0"
+author = "Againrom"
+description = "Three archers of the forest wait in the tavern from chapter 50 on, 250 gold each."
+applies-to = ["rom1"]

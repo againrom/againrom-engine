@@ -31,7 +31,7 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 		if c.NPC != 0 {
 			continue
 		}
-		if len(characterRows(base, c.Row)) == 0 {
+		if len(characterRows(base, c.Row)) == 0 && stageFamily(base, c.Row) == nil {
 			return nil, itemFileError(c.Mod, c.File, c.RowLine, "no definition row is named %q, nor is %q a family of tier rows", c.Row, c.Row)
 		}
 		if c.Name != "" {

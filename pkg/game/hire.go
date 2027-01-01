@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -28,6 +29,9 @@ type hireRow struct {
 	campaign   hireOffered
 	cells      hireCells
 	said       []town.OfferRow
+	// own is who a mod's own hire is, nil for a hire of the game and for a
+	// mod's whose row is gone.
+	own *hireOwn
 }
 
 // hireLevels is how a game counts the levels of a hire: the last there can be,
@@ -43,9 +47,12 @@ type hireLevels struct {
 // zero for a number it never offers.
 type hireOffered struct{ town, since int }
 
+// ours reports a hire a mod brings.
+func (r hireRow) ours() bool { return mapload.OwnHire(r.identity) }
+
 // single reports a hire who is one man: his count says whether he can be
-// hired.
-func (r hireRow) single() bool { return r.member == mapload.CampaignMember }
+// hired. A mod's own counts his men in either game.
+func (r hireRow) single() bool { return r.member == mapload.CampaignMember && !r.ours() }
 
 func (r hireRow) key() string {
 	return mapload.Membership{Kind: r.member, Identity: r.identity}.ID(0)
@@ -185,11 +192,19 @@ func (r hireRow) keepSquad(s hireState, c *townState, men int) {
 	}
 }
 
-// turnSquad hires r's squad in town c or ends its hire. A hire leaves the pool
+// turnSquad hires r's squad in town c or ends its hire. A mod's own squad is
+// the campaign's and no town's. A hire leaves the pool
 // and counts the men beside it where the pool does not say them; the end of it
 // leaves the squad as the tavern has it then: one that was whole is whole by
 // the rows of that moment, one with losses keeps its men.
 func (r hireRow) turnSquad(s hireState, c *townState, hire bool) {
+	if r.ours() {
+		r.cells.change(s, r, func(h hireStand) hireStand {
+			h.mark = int(boolInt32(hire))
+			return h
+		})
+		return
+	}
 	men, _ := r.squadIn(s, c)
 	c.mercHired[r.identity] = hire
 	f := s.fact(r.identity, factTown(c.id))
@@ -248,6 +263,47 @@ const (
 	lastHire = secondHireSlots
 )
 
+// ownCells keep a mod's own hire of either game: his one entry in the facts of
+// the campaign is his whole state, and none is a hire nobody touched, whole and
+// rested. A hired squad is the men hired, whatever the rows say since.
+type ownCells struct{}
+
+func (ownCells) read(s hireState, r hireRow) hireStand {
+	f := s.fact(r.identity, 0)
+	h := hireStand{open: f.Hired || s.chapter() >= r.campaign.since, here: true, full: 1, mark: int(boolInt32(f.Hired)), rest: f.Rest}
+	if v := r.terms(s).Full; v.Form == town.HireIs {
+		h.full = v.N
+	}
+	if h.men = h.full; f.Men != nil {
+		h.men = *f.Men
+	}
+	return h
+}
+
+// change counts the men of a squad that is hired, has losses or has lost its
+// row; any other is whole by the rows of each moment. Nobody is hired without
+// men. The Town holds all of it, so a state without one is a fault that stops
+// here.
+func (c ownCells) change(s hireState, r hireRow, to func(hireStand) hireStand) {
+	was, f := c.read(s, r), s.fact(r.identity, 0)
+	h := to(was)
+	men, whole := max(h.men, 0), false
+	f.Hire, f.Hired, f.Rest = r.identity, h.mark != 0 && men > 0, h.rest
+	switch {
+	case f.Hired && was.mark == 0:
+		whole = men == was.full
+	case f.Hired:
+		whole = f.Whole && men == was.men
+	default:
+		whole = was.mark != 0 && f.Whole && men == was.men || r.own != nil && men == h.full
+	}
+	f.Men, f.Whole = &men, whole
+	if whole && !f.Hired {
+		f.Men, f.Whole = nil, false
+	}
+	s.town.hireFacts = s.town.hireFacts.with(f)
+}
+
 // bankCells are the bank's three slots of a hire, who is one man. The
 // availability word is 0 for a closed hire and the missions of rest left plus
 // one for an open one.
@@ -293,13 +349,15 @@ func (c *secondCampaign) turnHire(id int) {
 	}
 }
 
-// hireProfile is one game's hire as data: its rows, the moment the producer
+// hireProfile is one game's hire as data: its rows, the row of a mod's own hire
+// without who he is, the moment the producer
 // builds a member, the rule of its prices, whether a member wears its joined
 // spells, whether the offers take the town's tavern stock order or that of the
 // rows, which man at a mission's end still stands, and the moment of that end
 // the hires are settled at.
 type hireProfile struct {
 	rows       []hireRow
+	own        hireRow
 	moment     hireMoment
 	price      hirePriceRule
 	wornSpells bool
@@ -353,15 +411,60 @@ func (p *hireProfile) row(id int) (hireRow, bool) {
 	return p.rows[i], true
 }
 
-// over is p with the rows the mods state, the latest of a hire first.
+// over is p with the rows the mods state, the latest of a hire first, their own
+// hires after those of the game.
 func (p *hireProfile) over(said []town.OfferRow) *hireProfile {
 	out := *p
 	out.rows = slices.Clone(p.rows)
+	for _, o := range said {
+		if _, held := out.row(o.Hire); !held && mapload.OwnHire(o.Hire) {
+			out.rows = append(out.rows, p.ownRow(o.Hire))
+		}
+	}
 	for i := range out.rows {
 		r := &out.rows[i]
 		r.said = slices.DeleteFunc(slices.Clone(said), func(o town.OfferRow) bool { return o.Hire != r.identity })
+		if r.ours() {
+			r.takeWho(r.said[len(r.said)-1])
+		}
 	}
 	return &out
+}
+
+// ownRow is the row of hire id of a mod, without who he is.
+func (p *hireProfile) ownRow(id int) hireRow {
+	r := p.own
+	r.identity, r.actor.Identity = id, id
+	if r.member == mapload.TavernMember {
+		r.actor.MercenaryType = uint8(id)
+	} else {
+		r.actor.Hire = true
+	}
+	return r
+}
+
+// takeWho gives r what the first row of a mod's own hire says of him.
+func (r *hireRow) takeWho(first town.OfferRow) {
+	r.own = &hireOwn{who: first.Who}
+	r.campaign.since = first.From
+	if v := first.Who.Recovery; v.Form == town.HireIs {
+		r.back = v.N
+	}
+	if v := first.Who.Rest; v.Form == town.HireIs {
+		r.rest = v.N
+	}
+}
+
+// known is the hire identity id has over t: his row, or for a mod's own whose
+// row is gone one that keeps his entry and offers nobody.
+func (p *hireProfile) known(t *Town, id int) (hireRow, bool) {
+	if r, ok := p.row(id); ok {
+		return r, true
+	}
+	if t == nil || !mapload.OwnHire(id) || t.hireFacts.of(id, 0).empty() {
+		return hireRow{}, false
+	}
+	return p.ownRow(id), true
 }
 
 // rowOf is the row that hired m.
@@ -381,6 +484,11 @@ func (p *hireProfile) walk(s hireState) []hireRow {
 	var walk []hireRow
 	for _, id := range tavernStockWalk(s.town.tavernStockIDs) {
 		if r, ok := p.row(id); ok {
+			walk = append(walk, r)
+		}
+	}
+	for _, r := range p.rows {
+		if r.ours() {
 			walk = append(walk, r)
 		}
 	}
@@ -424,6 +532,9 @@ func (r hireRow) tier(table *mapload.Table, n int) bool {
 	if n < 1 || n > r.levels.last {
 		return false
 	}
+	if r.ours() {
+		return r.own != nil && r.own.body.at(n) != 0
+	}
 	spec := r.actor
 	spec.Stage = r.levels.stage(n)
 	return mapload.CampaignActorTier(table, spec)
@@ -460,6 +571,8 @@ func (r hireRow) stand(s hireState) hireStand {
 	v := r.terms(s)
 	if v.Town.Form != town.HireUnstated {
 		switch at := v.Town.N == s.at(); {
+		case r.ours():
+			h.here = at
 		case h.mark != 0:
 			h.here = h.here || at
 		case s.bank != nil:
@@ -509,6 +622,14 @@ func (r hireRow) marches(s hireState) bool {
 	return h.open && h.mark != 0
 }
 
+// squadLevels are the levels of the first game's people, whose stage is the
+// level itself; stageLevels are those of the second game's rows by the stage.
+var (
+	squadLevels = hireLevels{last: 4, of: func(n int) int { return n }, stage: func(n int) int { return n }}
+	stageLevels = hireLevels{last: 9, of: func(stage int) int { return stage/bankActor.StageDivisor + bankActor.StageBias },
+		stage: func(n int) int { return (n - bankActor.StageBias) * bankActor.StageDivisor }}
+)
+
 // tavernHires is the first game's hire: mercenary types 1 and 2 are the
 // Units rows of the Catapult and the Ballista, types 3..15 the Humans rows
 // NPC<type>_<level> at the chapter's level. A hire takes the type's whole pool
@@ -530,12 +651,14 @@ var tavernHires = hireProfile{
 				level: func(s hireState) int { return mercenaryLevel(s.chapter()) },
 				back:  1, rest: 0, lost: false}
 			if !profile.TavernUnit(typ) {
-				same := func(n int) int { return n }
-				rows[i].levels = hireLevels{last: 4, of: same, stage: same}
+				rows[i].levels = squadLevels
 			}
 		}
 		return rows
 	}(),
+	own: hireRow{member: mapload.TavernMember, cells: ownCells{},
+		actor: mapload.CampaignActorSpec{Profile: mapload.CampaignActorProfile{Temporary: true, RowFigure: true, RowRotation: true, RowDefinition: true}},
+		level: func(s hireState) int { return mercenaryLevel(s.chapter()) }, levels: squadLevels, back: 1, rest: 0},
 	moment: hireAtOffer, price: hireLadder, wornSpells: true, stockOrder: true,
 	stands: (*sim.Entity).Alive, settles: hiresHome,
 }
@@ -563,9 +686,7 @@ var bankHires = hireProfile{
 		for i := range rows {
 			rows[i] = hireRow{identity: i + 1, member: mapload.CampaignMember, cells: bankCells{},
 				actor: mapload.CampaignActorSpec{Profile: arm, Identity: i + 1, Hire: true},
-				level: hireState.chapter,
-				levels: hireLevels{last: 9, of: func(stage int) int { return stage/bankActor.StageDivisor + bankActor.StageBias },
-					stage: func(n int) int { return (n - bankActor.StageBias) * bankActor.StageDivisor }},
+				level: hireState.chapter, levels: stageLevels,
 				back: 0, rest: 1, lost: true}
 			if i < len(campaignHires) {
 				rows[i].campaign = campaignHires[i]
@@ -573,6 +694,9 @@ var bankHires = hireProfile{
 		}
 		return rows
 	}(),
+	own: hireRow{member: mapload.CampaignMember, cells: ownCells{},
+		actor: mapload.CampaignActorSpec{Profile: mapload.CampaignActorProfile{Temporary: true, RowFigure: true, RowRotation: true, RowDefinition: true}},
+		level: hireState.chapter, levels: stageLevels, back: 0, rest: 1},
 	moment: hireAtEntry, price: hireModPrice, wornSpells: false, stockOrder: false,
 	stands: func(e *sim.Entity) bool { return !e.InLife(sim.LifeFinished) }, settles: hiresDeparted,
 }
@@ -604,14 +728,9 @@ func (p *hireProfile) membersAt(s hireState, r hireRow, stage, count int) ([]map
 	if s.table == nil || count <= 0 {
 		return nil, false
 	}
-	spec := r.actor
-	spec.Stage = stage
-	base, ok := mapload.CampaignActor(s.table, spec, nil)
-	if !ok {
+	base, err := p.member(s.table, r, stage)
+	if err != nil {
 		return nil, false
-	}
-	if p.wornSpells {
-		joinedWornSpells(&base.WornItems, s.table, false)
 	}
 	out := make([]mapload.PartyMember, count)
 	for i := range out {
@@ -620,11 +739,35 @@ func (p *hireProfile) membersAt(s hireState, r hireRow, stage, count int) ([]map
 	return out, true
 }
 
+// member is a man of r built at stage.
+func (p *hireProfile) member(table *mapload.Table, r hireRow, stage int) (mapload.PartyMember, error) {
+	spec := r.actor
+	spec.Stage = stage
+	if r.ours() {
+		if err := r.embody(&spec); err != nil {
+			return mapload.PartyMember{}, err
+		}
+	}
+	m, ok := mapload.CampaignActor(table, spec, nil)
+	if !ok {
+		return m, fmt.Errorf("nobody can be built of hire %d", r.identity)
+	}
+	if p.wornSpells {
+		joinedWornSpells(&m.WornItems, table, false)
+	}
+	err := r.equip(&m, table)
+	return m, err
+}
+
 // cost is the one price of men of r's squad over s, as the purse pays it: the
 // gold a mod states for each man, its part of the game's price of them, or the
-// game's price itself; false where nothing prices them.
+// game's price itself; false where nothing prices them. A mod's own hire
+// without a price is free.
 func (p *hireProfile) cost(s hireState, r hireRow, men int) (int, bool) {
 	n, ok := p.asked(s, r, men)
+	if r.ours() {
+		return min(n, mod.MaxHirePrice), ok
+	}
 	if r.terms(s) == (town.HireTerms{}) && (p.price != hireLadder || men == s.town.MercenaryPool(r.identity)) {
 		return n, ok
 	}
@@ -635,7 +778,7 @@ func (p *hireProfile) cost(s hireState, r hireRow, men int) (int, bool) {
 // sums keep.
 func (p *hireProfile) asked(s hireState, r hireRow, men int) (int, bool) {
 	own, ok := 0, true
-	if p.price == hireLadder {
+	if p.price == hireLadder && !r.ours() {
 		own, ok = mercenarySquadPrice(s.table, s.chapter(), r.identity, men)
 	}
 	switch v := r.terms(s).Price; v.Form {
@@ -653,7 +796,7 @@ func (p *hireProfile) refund(s hireState, r hireRow) (int, bool) {
 	if paid, kept := s.town.heldSums().of(r.identity); kept {
 		return paid, true
 	}
-	if p.price != hireLadder {
+	if p.price != hireLadder || r.ours() {
 		return 0, true
 	}
 	return mercenarySquadPrice(s.table, s.chapter(), r.identity, s.town.MercenaryPool(r.identity))
@@ -673,7 +816,8 @@ func (p *hireProfile) shown(s hireState, r hireRow, h hireStand) (int, bool) {
 // identity as NPC key and its hired mark as the high bit. An option with a
 // price carries it and whether the purse affords it: a squad always, with its
 // size and capacity, another hire when a mod prices him and he can be hired. A
-// mod's price of 0 is a hire without one.
+// mod's price of 0 is a hire without one. A squad that rests has no seat: the
+// tavern of the first game has no refusal to give.
 func hireOffers(p *hireProfile, s hireState) []innOffer {
 	var out []innOffer
 	for _, r := range p.walk(s) {
@@ -682,6 +826,7 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 		shown := o.kind != 0
 		switch {
 		case o.kind != 1:
+			shown = shown && p.price != hireLadder
 		case p.price == hireLadder:
 			o.count, o.capacity = h.men, max(h.full, h.men)
 			o.price, shown = p.shown(s, r, h)
@@ -691,6 +836,7 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 			o.affordable = o.price > 0 && o.payable(s.town.Gold())
 		}
 		if shown {
+			o.about = r.says(s, func(row town.OfferRow) town.TalkDialogue { return row.Talk })
 			out = append(out, o)
 		}
 	}
@@ -701,7 +847,8 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 // which read town's hire state, and the game files row files, which names
 // the hire profile. Under a profile whose moment is mission entry, the party
 // keeps each hired member whose row marches, once, and gains a member of each
-// marching row it lacks, in row order; a town without a hire bank, or another
+// marching row it lacks, in row order, and a mod's own whose row is gone stays
+// at home; a town without a hire bank, or another
 // profile, enters unchanged. A hire whose creature the tables do not have stays behind.
 func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
 	p, s := files.hire, rules.hires(town, table)
@@ -717,6 +864,8 @@ func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyM
 				continue
 			}
 			seen[r.identity] = true
+		} else if m.Membership().Own() {
+			continue
 		}
 		out = append(out, m)
 	}
@@ -735,22 +884,27 @@ func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyM
 // hireCount is the men of one hire a mission ended with.
 type hireCount struct{ living, fallen int }
 
-// count is the hires of party as they stand in w, by identity; ids is
-// parallel to party. A member without an ID counts as neither.
+// count is the hires of party as they stand in w, by identity, a mod's own
+// without a row too; ids is parallel to party. A member without an ID counts as
+// neither.
 func (p *hireProfile) count(party []mapload.PartyMember, ids []sim.EntityID, w *sim.World) map[int]hireCount {
 	out := map[int]hireCount{}
 	for i, m := range party {
 		r, ok := p.rowOf(m)
+		id := r.identity
+		if who := m.Membership(); !ok && who.Own() {
+			id, ok = who.Identity, true
+		}
 		if !ok || i >= len(ids) || w == nil {
 			continue
 		}
-		n := out[r.identity]
+		n := out[id]
 		if e, ok := w.Entity(ids[i]); ok && p.stands(&e) {
 			n.living++
 		} else {
 			n.fallen++
 		}
-		out[r.identity] = n
+		out[id] = n
 	}
 	return out
 }
@@ -771,7 +925,18 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 	if at != p.settles && at != hiresLeft {
 		return
 	}
-	for _, r := range p.rows {
+	rows := p.rows
+	// A mod's own without a row is settled when he was there, else he waits as
+	// he is.
+	for _, id := range slices.Sorted(maps.Keys(count)) {
+		if _, held := p.row(id); held {
+			continue
+		}
+		if r, ok := p.known(s.town, id); ok {
+			rows = append(slices.Clip(rows), r)
+		}
+	}
+	for _, r := range rows {
 		n, removed := count[r.identity], false
 		if s.town != nil {
 			mark, _ := s.town.hireMarks.of(r.identity)
@@ -780,6 +945,12 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 		r.cells.change(s, r, func(h hireStand) hireStand {
 			if r.lost && n.fallen > 0 {
 				h.open, h.mark = false, 0
+			}
+			// Of a mod's own the men who fell are lost and no others, in a
+			// mission left too.
+			if r.ours() && h.mark != 0 {
+				h.men = max(h.men-n.fallen, 0)
+				n.living = h.men
 			}
 			switch {
 			case at == hiresLeft:
@@ -833,6 +1004,9 @@ func (p *hireProfile) setOpen(s hireState, id int, open bool) bool {
 		s.town.hireFacts = s.town.hireFacts.with(f)
 		s.town.hireMarks = s.town.hireMarks.with(hireMark{Hire: id})
 		return true
+	}
+	if r.ours() && s.chapter() < r.campaign.since {
+		return false
 	}
 	if r.single() {
 		_, known := hireMembers(p, s, id, 1)

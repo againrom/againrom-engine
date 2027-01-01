@@ -248,7 +248,7 @@ func (t *townScreen) pressMercenary(typ int) {
 	if t == nil || t.sess == nil || t.sess.Town == nil {
 		return
 	}
-	hired := t.sess.Town.MercenaryHired(typ)
+	hired := t.squadHired(typ)
 	if _, ok := t.toggleMercenary(typ); ok {
 		if hired {
 			t.raiseRoomEvent(roomTavern, roomEventDismiss)
@@ -262,6 +262,12 @@ func (t *townScreen) pressMercenary(typ int) {
 			t.raiseRoomEvent(roomTavern, roomEventHireShort)
 		}
 	}
+}
+
+// squadHired reports whether this town holds the squad of type typ hired.
+func (t *townScreen) squadHired(typ int) bool {
+	r, ok := t.sess.Town.hires().row(typ)
+	return ok && r.cells.read(t.hireState(), r).mark != 0
 }
 
 // squadMen is the men the tavern has of type typ.
@@ -280,7 +286,7 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 	tw := t.sess.Town
 	p, s := tw.hires(), t.hireState()
 	row, _ := p.row(typ)
-	if tw.MercenaryHired(typ) {
+	if t.squadHired(typ) {
 		price, ok := p.refund(s, row)
 		if !ok {
 			return "the squad cannot be returned", false
@@ -312,6 +318,9 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 	// dismissal computes it, as the original does.
 	own, _ := mercenarySquadPrice(s.table, s.chapter(), typ, tw.MercenaryPool(typ))
 	d.keep = price != own || row.terms(s) != (town.HireTerms{})
+	if row.ours() {
+		d.keep = price != 0
+	}
 	if _, ok, _ := d.run(); !ok {
 		return "the squad cannot be hired", false
 	}
@@ -327,11 +336,13 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
 	row, ok := t.hires().row(typ)
 	d := hireDeal{fire: fire, price: price, row: row}
-	if t == nil || !ok || typ >= len(t.mercPool) {
+	if t == nil || !ok {
 		return d
 	}
-	d.purse, d.held = t, &t.mercHired[typ]
-	if t.mercenaryHiredElsewhere(typ) || row.stand(hireState{town: t}).men <= 0 {
+	h := row.stand(hireState{town: t})
+	held := h.mark != 0
+	d.purse, d.held = t, &held
+	if t.mercenaryHiredElsewhere(typ) || h.men <= 0 {
 		d.refusal = "the squad cannot be hired"
 	}
 	return d

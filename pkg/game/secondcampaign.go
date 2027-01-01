@@ -310,6 +310,7 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	f.Town.playerColor = joinedPlayerColor
 	f.Town.second = newSecondCampaign()
 	f.Town.second.bindHires(f.Campaign.Value().Towns)
+	f.bindAudience()
 	counter := f.randomService().Fresh(clockSessionSeed()).Seed
 	kept := &secondTailKept{Pairs: slices.Clone(secondNewPairs), PlayerRaw: binary.LittleEndian.AppendUint64(nil, counter)}
 	f.Town.second.kept = kept.held()

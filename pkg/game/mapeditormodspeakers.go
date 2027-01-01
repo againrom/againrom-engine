@@ -106,22 +106,27 @@ var speakersRows = pageRows{files: heldFiles(mod.SpeakersFile), save: "editor.sp
 		return nil
 	}}
 
-// showSpeakerFigure is the choice of the record's tavern figure: None, then
-// each sheet the first game's tavern draws, valued from 1 in that order.
+// showSpeakerFigure is the choice of the record's tavern figure.
 func showSpeakerFigure(at *speakerAt) shown {
-	out := at.choice(0, at.x.wordChoice(0, "editor.speakers.figure.none"))
+	return at.figures(at.r.Figure, "editor.speakers.figure.none")
+}
+
+// figures is the choice of a tavern figure, now the one held: the word none,
+// then each sheet the first game's tavern draws, valued from 1 in that order.
+func (at *fieldAt) figures(now, none string) shown {
+	out := at.choice(0, at.x.wordChoice(0, none))
 	f := &out[0]
 	f.Strip, f.Icons = true, map[int64]*image.RGBA{}
 	for i, sheet := range tavernSheets(ROM1TownDescription()) {
 		f.Choices = append(f.Choices, at.x.textChoice(int64(i+1), sheet.String()))
 		f.Icons[int64(i+1)] = at.x.tavernPicture(sheet)
-		if sheet.String() == at.r.Figure {
+		if sheet.String() == now {
 			f.Value = int64(i + 1)
 		}
 	}
-	if at.r.Figure != "" && f.Value == 0 {
+	if now != "" && f.Value == 0 {
 		f.Value = int64(len(f.Choices))
-		f.Choices = append(f.Choices, at.x.textChoice(f.Value, at.r.Figure))
+		f.Choices = append(f.Choices, at.x.textChoice(f.Value, now))
 	}
 	return out
 }

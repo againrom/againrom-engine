@@ -407,6 +407,9 @@ Send one field or button at the page address, with its full key and value.
 Finish typing with Enter or Escape before another edit. An action marked
 `window_only` needs its window control. For example, show Towns with `open` at `mod/towns`
 and send the full offer key ending in `.talkopen` at `mod/towns`.
+The same page holds the mod's `[[hire]]` rows: `set` or `add` with `add.hire` and a hire's number makes one, and
+`hire.N.KEY` or `hire.N+FROM.KEY` is a key of the row that holds from chapter or stage FROM. A hire of the
+game has only `hire`, `from`, `price`, `level`, `full`, `town` and `open`; `drop` removes the row.
 Text limits `min_bytes` and `max_bytes` count bytes after trimming. On an item number
 with `inherit:true`, an empty string restores the value shown in `default`.
 Use `mod/package` for the folder, mission selection, About fields, save and publish,

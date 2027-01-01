@@ -151,6 +151,9 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 		}) {
 		return true
 	}
+	if a.Mission.ownHires() {
+		return true
+	}
 	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) ||
 		a.Session != nil && (a.Session.WideGold != nil || a.Session.WideBag || a.Session.Second.offCatalog() || a.Session.Guest.keepsHandSets()) {
 		return true
@@ -211,7 +214,7 @@ func (row currentOwnedObject) exceeds() bool {
 }
 
 func (p currentPartyMember) exceeds() bool {
-	if len(p.HandSets) != 0 {
+	if len(p.HandSets) != 0 || p.ownHire() {
 		return true
 	}
 	if p.Base != nil && slices.ContainsFunc(p.Base.Lifts, func(x currentPartyBaseLift) bool { return outsideWord(int64(int16(x.Wire)) + x.Lift) }) {
@@ -225,6 +228,22 @@ func (p currentPartyMember) exceeds() bool {
 		}
 	}
 	return policy != nil && policy.Load != nil && outsideWord(int64(policy.Load.SpeedWire)+policy.Load.SpeedLift)
+}
+
+// ownHire reports a hire a mod brings. The first original takes the number of a
+// hired man as a subscript and asks no bound.
+func (p currentPartyMember) ownHire() bool {
+	return p.Policy != nil && p.Policy.member().Membership().Own() || p.Member != nil && p.Member.Membership().Own()
+}
+
+// ownHires reports a person of r who is a hire a mod brings.
+func (r *currentMissionRows) ownHires() bool {
+	if r == nil {
+		return false
+	}
+	own := func(p currentMissionPerson) bool { return p.Member.ownHire() }
+	return slices.ContainsFunc(r.Party, own) || slices.ContainsFunc(r.Roster, own) ||
+		slices.ContainsFunc(r.Apart, func(p currentMissionMember) bool { return p.Member.ownHire() })
 }
 
 // The first two fields are the cell's bytes, the others words.

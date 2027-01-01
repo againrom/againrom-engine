@@ -24,6 +24,8 @@ type CampaignActorSpec struct {
 	Identity, Stage int
 	MercenaryType   uint8
 	Hire            bool
+	// Unit makes Row a Units row.
+	Unit bool
 }
 
 // CampaignActor resolves one campaign member through the installed row decoders.
@@ -32,7 +34,8 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 		return PartyMember{}, false
 	}
 	profile := s.Profile
-	row, unit := s.Row, false
+	row, unit := s.Row, s.Unit
+	own := s.own()
 	if s.NPC != 0 && row == 0 && t.Edition != nil {
 		if identity, ok := t.Edition.PartyIdentity(int(s.NPC)); ok {
 			row = data.FindHumanByServerID(t.Humans, identity.ServerID)
@@ -86,7 +89,7 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 			Profile: data.Profile{HealthColumn: true, ManaColumn: d.ManaMax > 0}, HiredRotationSpeed: d.RotationSpeed}
 	} else {
 		s.CharacterSpec.Row = row
-		p, ok = characterTemplate(t, s.CharacterSpec, party, profile.HumanName != "")
+		p, ok = characterTemplate(t, s.CharacterSpec, party, profile.HumanName != "" || own)
 		if !ok {
 			return PartyMember{}, false
 		}
@@ -96,7 +99,11 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 				return PartyMember{}, false
 			}
 			if profile.RowFigure {
-				dir, face := data.FigureFor(d.TypeID, d.Face, d.Gender)
+				look := d.Face
+				if s.Face > 0 {
+					look = s.Face
+				}
+				dir, face := data.FigureFor(d.TypeID, look, d.Gender)
 				p.FigureDir, p.FigureFace, p.Mage = string(dir), face, dir.Mage()
 			}
 			if profile.RowRotation {
@@ -117,8 +124,11 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 			p.Carried = make([]uint16, 0)
 		}
 	}
+	if unit && own {
+		p.CampaignUnit, p.DefinitionRow = true, uint16(row)
+	}
 	if s.Hire {
-		if s.Identity < 1 || s.Identity > 20 {
+		if !campaignHire(s.Identity) && !own {
 			return PartyMember{}, false
 		}
 		p.ID = (Membership{Kind: CampaignMember, Identity: s.Identity}).ID(0)

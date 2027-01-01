@@ -24,6 +24,8 @@ type innOffer struct {
 	turn                   bool
 	count, capacity, price int
 	affordable             bool
+	// about is what a mod's own hire tells of himself.
+	about town.TalkDialogue
 }
 
 // payable reports whether a purse of gold leaves the hire's button on: he is

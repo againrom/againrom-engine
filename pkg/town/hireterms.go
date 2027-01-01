@@ -1,6 +1,9 @@
 package town
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 // HireForm is how a mod states one value of a hire.
 type HireForm uint8
@@ -38,6 +41,41 @@ func (v HireValue) Text() string {
 		return strconv.FormatBool(v.N != 0)
 	}
 	return strconv.Itoa(v.N)
+}
+
+// HireGear is what the row of a hire a mod brings gives him to wear and carry
+// over the row he is built from. The fields are those of a mission row's gear
+// in package mod, which reads and writes them.
+type HireGear struct {
+	Weapon *string
+	Shield *string
+	Armour []string
+	Pack   []string `json:",omitempty"`
+	Wear   []string `json:",omitempty"`
+}
+
+func (g HireGear) equal(o HireGear) bool {
+	same := func(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
+	return same(g.Weapon, o.Weapon) && same(g.Shield, o.Shield) && (g.Armour == nil) == (o.Armour == nil) &&
+		slices.Equal(g.Armour, o.Armour) && slices.Equal(g.Pack, o.Pack) && slices.Equal(g.Wear, o.Wear)
+}
+
+// HireWho is who a hire a mod brings is, which his first row says and no later
+// one changes: the key of a character or the name of a creature, his gear, the
+// sheet his seat shows, the men a mission at home gives back to his squad and
+// the missions he rests after a march.
+type HireWho struct {
+	Character string    `json:"character,omitempty"`
+	Unit      string    `json:"unit,omitempty"`
+	Gear      HireGear  `json:"gear,omitzero"`
+	Figure    string    `json:"figure,omitempty"`
+	Recovery  HireValue `json:"recovery,omitzero"`
+	Rest      HireValue `json:"rest,omitzero"`
+}
+
+// Equal reports that w and o say the same.
+func (w HireWho) Equal(o HireWho) bool {
+	return w.Character == o.Character && w.Unit == o.Unit && w.Figure == o.Figure && w.Gear.equal(o.Gear) && w.Recovery == o.Recovery && w.Rest == o.Rest
 }
 
 // HireTerms are the values a [[hire]] row states: the gold of one man, the

@@ -246,23 +246,22 @@ func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) er
 		return err
 	}
 	for i := range rows {
-		row, line := &rows[i].Row, rows[i].lineOf
-		if row.Talk.Name == "" {
-			continue
-		}
-		files, ok := d.Towns.Dialogues[r.Mod]
-		if !ok {
-			var err error
-			if files, err = readDialogueFolder(r.Dir, ModDialogs, rel, line("talk")); err != nil {
+		for _, talk := range rows[i].Row.Talks() {
+			line := rows[i].lineOf(talk.Key)
+			files, ok := d.Towns.Dialogues[r.Mod]
+			if !ok {
+				var err error
+				if files, err = readDialogueFolder(r.Dir, ModDialogs, rel, line); err != nil {
+					return err
+				}
+				if d.Towns.Dialogues == nil {
+					d.Towns.Dialogues = map[string]map[string][]byte{}
+				}
+				d.Towns.Dialogues[r.Mod] = files
+			}
+			if _, err := NamedDialogue(ModDialogs, files, PageRef{Key: talk.Key, Name: talk.Name, File: rel, Line: line}); err != nil {
 				return err
 			}
-			if d.Towns.Dialogues == nil {
-				d.Towns.Dialogues = map[string]map[string][]byte{}
-			}
-			d.Towns.Dialogues[r.Mod] = files
-		}
-		if _, err := NamedDialogue(ModDialogs, files, PageRef{Key: "talk", Name: row.Talk.Name, File: rel, Line: line("talk")}); err != nil {
-			return err
 		}
 	}
 	return nil

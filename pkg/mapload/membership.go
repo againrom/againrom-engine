@@ -26,13 +26,31 @@ type Membership struct {
 	Temporary bool
 }
 
+// The numbers of the hires a mod brings. No hire of either game has one, and
+// no array the games keep by hire reaches them.
+const (
+	FirstOwnHire = 101
+	LastOwnHire  = 200
+)
+
+// campaignHire reports the number of a hire of the second game.
+func campaignHire(id int) bool { return id >= 1 && id <= 20 }
+
+// OwnHire reports the number of a hire a mod brings.
+func OwnHire(id int) bool { return id >= FirstOwnHire && id <= LastOwnHire }
+
+// own reports the member a mod's own hire makes.
+func (s CampaignActorSpec) own() bool {
+	return OwnHire(int(s.MercenaryType)) || s.Hire && OwnHire(s.Identity)
+}
+
 func (p PartyMember) Membership() Membership {
 	m := Membership{Temporary: p.Temporary}
 	switch {
 	case p.MercenaryType != 0:
 		m.Kind, m.Identity = TavernMember, int(p.MercenaryType)
-		m.Units = TableEdition(nil).TavernUnit(m.Identity)
-	case p.Temporary && p.CampaignHire >= 1 && p.CampaignHire <= 20:
+		m.Units = TableEdition(nil).TavernUnit(m.Identity) || OwnHire(m.Identity) && p.CampaignUnit
+	case p.Temporary && (campaignHire(int(p.CampaignHire)) || OwnHire(int(p.CampaignHire))):
 		m.Kind, m.Identity, m.Units = CampaignMember, int(p.CampaignHire), p.CampaignUnit
 	case p.Temporary && p.CampaignHire == 0 && p.CampaignUnit && p.DefinitionRow != 0:
 		m.Kind, m.Units = CampaignMember, true
@@ -47,6 +65,13 @@ func (m Membership) Matches(kind MembershipKind, id int) bool {
 	return m.Kind == kind && m.Identity == id
 }
 func (m Membership) Hired() bool { return m.Is(TavernMember) || m.Is(CampaignMember) }
+
+// Own reports a hire a mod brings.
+func (m Membership) Own() bool { return m.Hired() && OwnHire(m.Identity) }
+
+// ByRow reports a hired creature the Units row he keeps makes: every one but
+// the tavern's own two, whom their class names.
+func (m Membership) ByRow() bool { return m.Units && (m.Is(CampaignMember) || m.Own()) }
 
 // Hired recognizes tavern and campaign hires; script companions are full heroes.
 func (p PartyMember) Hired() bool { return p.Membership().Hired() }
@@ -101,8 +126,9 @@ func (p PartyMember) CompanionID() int {
 }
 
 func (p PartyMember) ValidMembership() bool {
-	return !(p.CampaignHire > 20 || p.CampaignUnit && p.CampaignHire == 0 ||
-		p.CampaignHire != 0 && (!p.Temporary || p.MercenaryType != 0 || p.PlayerCharacter))
+	own := OwnHire(int(p.MercenaryType))
+	return !(p.CampaignHire != 0 && !campaignHire(int(p.CampaignHire)) && !OwnHire(int(p.CampaignHire)) || p.CampaignUnit && p.CampaignHire == 0 && !own ||
+		(p.CampaignHire != 0 || own) && (!p.Temporary || p.PlayerCharacter) || p.CampaignHire != 0 && p.MercenaryType != 0)
 }
 
 // ID builds the stable identity for a membership; index orders a tavern squad.

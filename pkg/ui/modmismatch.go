@@ -140,6 +140,9 @@ const (
 	// ModMismatchHire: hired creature What, which no mod brings, left the party
 	// in a town.
 	ModMismatchHire
+	// ModMismatchOwnHire: What, a hire of a mod that no longer brings him, left
+	// the party in a town with his gear and comes back with the mod.
+	ModMismatchOwnHire
 )
 
 // ModFate is what became of a row's thing under changed mods.
@@ -311,6 +314,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.kept_unread")
 	case ModMismatchHire:
 		return f.word("load.mods.hire")
+	case ModMismatchOwnHire:
+		return f.word("load.mods.own_hire")
 	}
 	return ""
 }

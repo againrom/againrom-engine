@@ -44,12 +44,24 @@ func (s *mapInspectionEdits) dropTalk(w *editorWorkspaceState, before town.Offer
 // another row of the draft names stays, and a sound another dialogue names
 // stays. It is the same draft step as the row's removal.
 func (s *mapInspectionEdits) dropTalkDialogue(w *editorWorkspaceState, before town.OfferRow) error {
-	name := before.Talk.Name
-	if name == "" || before.Place != "" {
+	if before.Place != "" {
 		return nil
 	}
+	talks := before.Talks()
+	for i, talk := range talks {
+		if slices.ContainsFunc(talks[:i], func(t town.NamedTalk) bool { return t.Name == talk.Name }) {
+			continue
+		}
+		if err := s.dropDialogue(w, talk.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *mapInspectionEdits) dropDialogue(w *editorWorkspaceState, name string) error {
 	refs := s.references(w).forChange()
-	if refs.offerUses(func(row town.OfferRow) bool { return row.Place == "" && row.Talk.Name == name }) {
+	if refs.offerUses(func(row town.OfferRow) bool { return row.Place == "" && row.NamesTalk(name) }) {
 		return nil
 	}
 	voices, err := refs.talkCleanup(name)

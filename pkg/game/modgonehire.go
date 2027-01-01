@@ -10,7 +10,7 @@ import (
 // goneUnitHire reports a hired creature whose row the Units table does not have:
 // no actor can be made of it.
 func goneUnitHire(m mapload.PartyMember, t *mapload.Table) bool {
-	if !m.UnitMember() || !m.Membership().Is(mapload.CampaignMember) || t == nil || t.Units == nil {
+	if !m.Membership().ByRow() || t == nil || t.Units == nil {
 		return false
 	}
 	row := int(m.DefinitionRow)
@@ -18,18 +18,22 @@ func goneUnitHire(m mapload.PartyMember, t *mapload.Table) bool {
 }
 
 // movedUnitHire is goneUnitHire under changed mods, where the row may be another
-// creature's: the server number names the hire.
+// creature's: the server number names the hire, and the class alone that of a
+// mod.
 func movedUnitHire(m mapload.PartyMember, t *mapload.Table) bool {
 	if goneUnitHire(m, t) {
 		return true
 	}
-	hire := int32(m.CampaignHireID())
-	if !m.UnitMember() || hire == 0 || t == nil || t.Units == nil {
+	hire, own := int32(m.CampaignHireID()), m.Membership().Own()
+	if !m.UnitMember() || hire == 0 && !own || t == nil || t.Units == nil {
 		return false
 	}
 	row := t.Units.EntryParams(int(m.DefinitionRow))
 	n, ok := data.UnitServerID(row)
 	class, _, read := data.UnitKeyPair(row)
+	if own {
+		return !read || class != m.Class
+	}
 	return !ok || !read || class != m.Class || n != hire && (n-bankActor.ServerBase)/bankActor.ServerStride != hire
 }
 
@@ -42,19 +46,31 @@ func leavable(st sim.ItemStack) bool {
 // settleHires gives each hired creature of the restored town the row and the
 // class its hire has now. One whose creature no mod brings leaves the party and
 // his things go to the first hero, or wait in the save for room. The bank keeps
-// his hire.
+// his hire. So goes a man of a mod's own hire that has no row now, creature or
+// person; his gear and his bag go with him, for a town's hire has only what his
+// row gives, and each switch of the mod would give it once more.
 func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources, loss *modTownLoss) {
-	c := secondOf(s)
-	if !src.mods.changed || c == nil {
+	if !src.mods.changed || s.Town == nil {
 		return
 	}
-	state := c.hireState()
+	var state hireState
+	if c := secondOf(s); c != nil {
+		state = c.hireState()
+	}
 	state.town, state.table = s.Town, in.Table
 	var party, gone []mapload.PartyMember
 	var left []string
 	for _, m := range s.Carried {
+		if who := m.Membership(); who.Own() {
+			if _, ok := s.Town.hires().row(who.Identity); !ok {
+				left = append(left, m.ID)
+				name := in.definitionName(m, int(m.Class), &in.Words, m.Name)
+				loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchOwnHire, Fate: ui.ModFateKept, What: name})
+				continue
+			}
+		}
 		if movedUnitHire(m, in.Table) {
-			now, ok := hireMembers(s.Town.hires(), state, m.CampaignHireID(), 1)
+			now, ok := hireMembers(s.Town.hires(), state, m.Membership().Identity, 1)
 			if !ok || !now[0].UnitMember() {
 				gone, left = append(gone, m), append(left, m.ID)
 				continue
@@ -64,10 +80,12 @@ func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources,
 		party = append(party, m)
 	}
 	s.Carried = party
+	if len(left) != 0 {
+		s.Town.refundCityGroups(s.Carried, left)
+	}
 	if len(gone) == 0 {
 		return
 	}
-	s.Town.refundCityGroups(s.Carried, left)
 	fate := ui.ModFateLost
 	if len(loss.mods.absent()) != 0 {
 		fate = ui.ModFateKept

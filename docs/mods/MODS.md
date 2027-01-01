@@ -814,7 +814,8 @@ def on_kill(e):
 For `Orc_Bow.3`, `kind` is `"orc"`, `type` is `"orc_bow"` and `tier` is 3.
 Use the lower-case part before the dot for the type. The tier defaults to 1.
 Outside this table the kind equals the type. A person has kind `human` and tier 0. His type is his row of Humans in lower case: a
-mace guard of the tavern, `NPC14_1`, reads as `npc14_1`. The player's own heroes read `None` in a network game.
+mace guard of the tavern, `NPC14_1`, reads as `npc14_1`, and a mod's own hire as the row he is built from, whatever he
+wears, before a SAVE and after a LOAD. The player's own heroes read `None` in a network game.
 So does, in every game, a party member whom no row names: a `[[character]]` with a `key` of its own, or an `npc` that only speaks.
 A mod creature takes its type and tier from `key` and `face`. Enter `forest` under Kind in scripts
 on the Creatures page or add `kind = "forest"` to a `[[creature]]` row of `data/creatures.toml`.
@@ -1387,7 +1388,7 @@ The hires of the campaign can be changed here and nowhere else:
 
 | Call | Result |
 |---|---|
-| `get_hires()` | All hires of the game by number, from 1. Each has `id`, `count` of the men who can be hired, the `full` number, `open` (1 while the town can offer him), `rest` (missions he still rests), `level` of the next man hired (0 where he has none), `price` of all his men together and `removed` |
+| `get_hires()` | All hires by number: those of the game from 1, then a mod's own from 101. Each has `id`, `count` of the men who can be hired, the `full` number, `open` (1 while the town can offer him), `rest` (missions he still rests), `level` of the next man hired (0 where he has none), `price` of all his men together and `removed` |
 | `modify_hire(id, amount)` | Adds men, or takes them away with a negative amount, within none and the full number. Returns how many there are now. At none the tavern does not offer them |
 | `set_hire(id, open=False)` | Closes a hire until a script calls `set_hire(id, open=True)`. The game keeps counting his men and his rest. Returns `None` |
 | `set_hire(id, level=3)` | Gives the men hired from now on this level. Those already hired keep theirs. Both values may stand in one call. Returns `None` |
@@ -1400,6 +1401,7 @@ squad on the campaign's list before its time. He is then offered in each chapter
 In the second game a hire is one man, numbers 1 to 20. His `full` is always 1, and `count` is 1 while he can be
 hired and 0 while he is closed or lost. `modify_hire(id, -1)` closes him and `modify_hire(id, 1)` opens him, also after he
 fell, and no win brings him back by itself. A number the game holds no man for is refused.
+A mod's own hire, 101 to 200, is a squad in both games and comes back as his row says ([A mod's own hires](#a-mods-own-hires)).
 
 The chapter or the stage of the campaign gives the level, a `[[hire]]` row of a mod may state another
 ([Hires of a mod](#hires-of-a-mod)), and a script's level goes before both. A level the game has no row for stops the function: 1 to 4 in
@@ -3441,7 +3443,8 @@ gone class leaves with its shop or inn. It returns to its own cells with its
 health and goods. While something stands on them it waits, and the window says so.
 A hired creature leaves the party, and the first hero gets its things. It returns
 as your unit, outside the party. In a town such a creature leaves the party the
-same way, and its hire waits: it marches again when its mod is on.
+same way, and its hire waits: it marches again when its mod is on. A mod's own hire
+leaves with his gear and is hired again with the mod ([A mod's own hires](#a-mods-own-hires)).
 A trigger that asks about any of them, or about a thing one of them has, finds
 nobody, so a goal may be out of reach; the window says so. The spells in a book
 take the mana cost and the reach they have under the mods that are on. A spell that is gone ends where it flies or works,
@@ -7854,7 +7857,7 @@ level = "+1"
 
 | key | value |
 |---|---|
-| `hire` | the hire's number: 1 to 15 in the first game, 1 to 20 in the second |
+| `hire` | the hire's number: 1 to 15 in the first game, 1 to 20 in the second, 101 to 200 for [a mod's own](#a-mods-own-hires) |
 | `from` | the first chapter (first game) or stage (second game: 10 or 30 to 110 in tens) the row holds at; without it the row holds from the start |
 | `price` | gold for one man, 0 to 999999; 0 makes him free. In the first game also `"N%"`, N from 1 to 10000: that part of the game's price of the whole squad, rounded down |
 | `level` | the level of the men hired from then on: 1 to 4 in the first game, 1 to 9 in the second, or `"+1"`, `"-1"` and so on from the level the game gives him then. A step stops at the first and at the last level there is |
@@ -7936,15 +7939,123 @@ no person and no talk for them. Whether anything offers them is unknown.
 In the first game 1 and 2 are the Catapult and the Ballista, which have no levels,
 and 3 to 15 the rows `NPC03` to `NPC15`.
 
+#### A mod's own hires
+
+Numbers 101 to 200 are a mod's own hires, in both games. His row says who he is, and he
+stands in the tavern or the inn beside those of the game.
+
+Three archers of the first game, from chapter 50 on, 250 gold each:
+
+```toml
+# data/characters.toml
+[[character]]
+key  = "forest_archer"
+row  = "NPC06"
+name = "character.forest_archer"
+
+# data/towns.toml
+[[hire]]
+hire      = 101
+from      = 50
+character = "forest_archer"
+full      = 3
+price     = 250
+talk      = "archers"
+
+# dialogs/archers.toml
+[[node]]
+id = 1
+en = "There are three of us, and the forest fed us until now. We shoot well and eat little."
+ru = "Нас трое, и до сих пор нас кормил лес. Стреляем метко, едим мало."
+```
+
+A swordsman of the second game who asks for nothing, in town 2 from stage 40 on:
+
+```toml
+# data/characters.toml
+[[character]]
+key  = "old_guard"
+row  = "2MercenaryKnight50"
+name = "character.old_guard"
+
+# data/towns.toml
+[[hire]]
+hire      = 101
+from      = 40
+character = "old_guard"
+town      = 2
+talk      = "guard"
+accept    = "guard_comes"
+reject    = "guard_rests"
+```
+
+Copy [Forest archers](examples/forest-archers/) and [Old guard](examples/old-guard/) to `mods/` for these two, with
+their names and talks.
+
+| key | value |
+|---|---|
+| `character` | a key of the character list: a `[[character]]` of a mod, or an `npc<n>` of the game with a definition row of his own. A hero and a companion cannot be hired |
+| `unit` | a creature instead, by the name a script gives it in `spawn_unit` |
+| `weapon`, `shield`, `armour`, `wear`, `pack` | what he wears and carries, as in a member table of `party` (see Row gear); a creature takes none of them |
+| `recovery` | the men a mission at home gives back to a squad with losses, 0 to 12; without it 1 in the first game and none in the second |
+| `rest` | the missions he rests after a march, 0 to 9; without it none in the first game and 1 in the second |
+| `figure` | the figure at his seat, written as a speaker's: `HeroFighter`, `HeroMage` or `Unit<n>`, one the tavern or an inn of the game draws |
+| `talk` | a dialogue of the mod's `dialogs/` folder that Talk opens: what he tells of himself |
+| `accept`, `reject` | the second game alone: the dialogue that opens when he is hired, and when he is asked while he rests |
+
+The keys down to `figure`, one of `character` and `unit` among them, stand in his row with the lowest `from` alone. A later
+row changes `price`, `level`, `full`, `town`, `open`, `talk`, `accept` and `reject`. Without a `price` he is free, and `"N%"` is refused, for
+the game has no price of him. Without `full` he is one man. Without a `town` every town offers him. A family of
+rows, as `NPC06` with `NPC06_1` to `NPC06_4`, gives him levels, which rise as those of the game do; a single row has none.
+A creature with tiers has levels in the same way, a tier each, which rise with the chapter or the stage; one without tiers
+has none.
+
+A hire only a script opens, here two archers after mission 60 is won:
+
+```toml
+[[hire]]
+hire      = 102
+character = "forest_archer"
+full      = 2
+price     = 400
+open      = false
+```
+
+```python
+def on_between_missions(e):
+    if e.mission == 60:
+        set_hire(102, open=True)
+```
+
+- After a march a squad has the men who did not fall. In the second game one who fell is gone, as with the hires of the game,
+  unless his row states a `recovery`.
+- The name of a `[[character]]` is his name in the panels. Without a `figure` his seat shows the squad he is built like in
+  the first game, and a person of his class in the second.
+- Without a `talk` the Talk button is off at his seat, and without an `accept` he is hired without a word. A purse too short
+  has no answer. In his dialogues a page that names no speaker is his own, with his picture. They may set the globals of the
+  mod, cannot take a mission, and need their words in both languages.
+- In a room with too few seats an own hire whom nobody hired stays away, the highest number first. Nobody of the game
+  loses his seat.
+- A save is a SAVX while a man of his is in the party or on the mission. When none is, he alone no longer makes it one;
+  other things of a mod still can.
+- With the mod off or the row gone he is not offered. Hired in a town of the first game, he leaves the party with his gear,
+  and the load window names him; in the second game, where he joins at the march, his hire waits. He is hired again when
+  the mod is on, once, with nothing more than he had. On a mission a person
+  fights on to its end; a creature leaves as any creature of a mod does.
+
 `againrom -check` refuses, with the file and the line, a number the game has no
 hire for, a value outside its range, a chapter or stage the campaign never comes
 to, a level the hire has no row for, a town that does not exist, a squad dearer
-than 999999, and in the second game `"N%"`, a `full` above 1 and `open = true`. It
+than 999999, and in the second game `"N%"`, a `full` above 1 and `open = true`. Of an own hire it
+also refuses a row that names nobody, an unknown character, creature, thing, figure or dialogue, a dialogue without words in
+a language, `accept` and `reject` in the first game, and who he is in a later row. It
 warns of a hire the campaign never offers, of a row that no chapter or stage can
-show and of a level step that stops at the last level.
+show, of a level step that stops at the last level, of an own hire closed by `open = false` whom no script opens, and of a
+town with more people than seats at a stage.
 
 Copy [Hire price](examples/hire-price/) to `mods/hire-price/` for the prices above.
-The editor keeps `[[hire]]` tables and has no page for them.
+The Towns page of the map editor lists the `[[hire]]` rows under Hires: Add a hire makes a row, and a press on a row
+opens its fields. A new hire takes a free number that depends on the mod, so two mods seldom meet on one.
 
 ### Offer rows that wait on a global
 

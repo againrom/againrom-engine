@@ -3,7 +3,9 @@ package game
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/town"
 )
 
@@ -31,6 +33,9 @@ type offerTableRow struct {
 	// Topics rows are keyed by character and topic, state the stages they
 	// sound in as a list, have a kind, and always have a talk text.
 	Topics bool
+	// Hires rows state the terms of a hire and stand in the page's Hires list,
+	// with fields of their own.
+	Hires bool
 	// FromWord is the word of the from field's exact choice.
 	FromWord string
 	// Heads, Shares and Cells are the table of the town's talks; Title the
@@ -51,7 +56,7 @@ var offerTableRows = []offerTableRow{{
 		}
 		return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
 	},
-	Ordered: true, Quest: true, Topics: false, FromWord: "editor.handout.from.one",
+	Ordered: true, Quest: true, Topics: false, Hires: false, FromWord: "editor.handout.from.one",
 	Heads:  []string{"editor.towns.head.chapter", "editor.towns.head.character", "editor.towns.head.gives", "editor.towns.head.sounds"},
 	Shares: []int{7, 25, 40, 28},
 	Cells: func(s *mapInspectionEdits, d *editorModDocument, book *townBook, r town.OfferRow, off bool) []string {
@@ -72,7 +77,7 @@ var offerTableRows = []offerTableRow{{
 	Table: town.InnTable, Prefix: "inn", Of: "", Parts: 2,
 	ID:      func(k *town.OfferKey) []*int { return []*int{&k.Topic, &k.NPC} },
 	Name:    func(k town.OfferKey) string { return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC) },
-	Ordered: false, Quest: false, Topics: true, FromWord: "editor.handout.from.list",
+	Ordered: false, Quest: false, Topics: true, Hires: false, FromWord: "editor.handout.from.list",
 	Heads:  []string{"editor.towns.head.character", "editor.towns.head.topic"},
 	Shares: []int{45, 55},
 	Cells: func(s *mapInspectionEdits, _ *editorModDocument, _ *townBook, r town.OfferRow, _ bool) []string {
@@ -80,6 +85,32 @@ var offerTableRows = []offerTableRow{{
 	},
 	Title: func(s *mapInspectionEdits, who string, r town.OfferRow) string {
 		return fmt.Sprintf(s.inspector.word("editor.towns.offer.title.inn"), who, r.Topic)
+	},
+}, {
+	Table: town.HireTable, Prefix: "hire", Of: "", Parts: 1,
+	ID: func(k *town.OfferKey) []*int { return []*int{&k.NPC} },
+	Name: func(k town.OfferKey) string {
+		if k.Chapter != 0 {
+			return fmt.Sprintf("hire.%d+%d.", k.NPC, k.Chapter)
+		}
+		return fmt.Sprintf("hire.%d.", k.NPC)
+	},
+	Ordered: false, Quest: false, Topics: false, Hires: true, FromWord: "",
+	Heads:  []string{"editor.towns.hire.head.who", "editor.towns.hire.head.from", "editor.towns.hire.head.price"},
+	Shares: []int{50, 20, 30},
+	Cells: func(s *mapInspectionEdits, d *editorModDocument, _ *townBook, r town.OfferRow, _ bool) []string {
+		x := s.inspector
+		from, price := x.word("editor.towns.hire.start"), x.word("editor.towns.hire.unstated")
+		if r.From != 0 {
+			from = strconv.Itoa(r.From)
+		}
+		if text, ok := mod.OfferValue(town.HireTable, "price", r); ok {
+			price = strings.Trim(text, `"`)
+		}
+		return []string{s.hireLabel(d, r.Hire), from, price}
+	},
+	Title: func(s *mapInspectionEdits, who string, _ town.OfferRow) string {
+		return fmt.Sprintf(s.inspector.word("editor.towns.hire.title"), who)
 	},
 }}
 

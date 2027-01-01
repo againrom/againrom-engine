@@ -383,13 +383,26 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 		{"rom1-en", "hire = 3\nlevel = 5\n", "the game has no row of this level for hire 3"},
 		{"rom1-en", "hire = 3\ntown = 9\n", "town = 9 is not a town of the catalog"},
 		{"rom1-en", "hire = 3\nprice = 400000\n", "3 men cost 1200000 at 20; a squad costs 999999 at most"},
-		{"rom1-en", "hire = 101\nprice = 5\n", "the game has no hire 101; its hires are 1 to 15"},
+		{"rom1-en", "hire = 16\nprice = 5\n", "the game has no hire 16; its hires are 1 to 15, and a mod's own are 101 to 200"},
+		{"rom1-en", "hire = 201\ncharacter = \"a\"\n", "the game has no hire 201"},
+		{"rom1-en", "hire = 101\nprice = 5\n", "nobody is named; give character"},
+		{"rom1-en", "hire = 3\ntalk = \"a\"\n", "what a hire of the game says cannot change"},
+		{"rom1-en", "hire = 101\ncharacter = \"a\"\nreject = \"a\"\n", "nobody answers Hire in the tavern"},
+		{"rom2-en", "hire = 101\ncharacter = \"a\"\naccept = \"a\"\n", "node 1 of dialogue \"a\" has no text in ru"},
+		{"rom2-en", "hire = 1\nfigure = \"Unit5\"\n", "who a hire of the game is cannot change"},
+		{"rom1-en", "hire = 3\nrest = 1\n", "who a hire of the game is cannot change"},
+		{"rom1-en", "hire = 101\ncharacter = \"a\"\nunit = \"Troll\"\n", "both character and unit are named"},
+		{"rom1-en", "hire = 101\nunit = \"Troll\"\npack = [\"x\"]\n", "a creature wears what its own row gives it"},
+		{"rom1-en", "hire = 101\ncharacter = \"a\"\nprice = \"150%\"\n", "the game has no price for a hire of a mod"},
+		{"rom1-en", "hire = 101\ncharacter = \"a\"\n[[hire]]\nhire = 101\nfrom = 30\nrest = 1\n", "only the first row of hire 101 says who he is"},
+		{"rom2-en", "hire = 101\ncharacter = \"a\"\nfull = 2\n", "a hire of this game is one man"},
 		{"rom2-en", "hire = 1\nprice = \"150%\"\n", "this game has no price of its own"},
 		{"rom2-en", "hire = 1\nfull = 2\n", "a hire of this game is one man"},
 		{"rom2-en", "hire = 1\nopen = true\n", "set_hire(1, open=True)"},
 	} {
 		d := t.TempDir()
 		writeInnMod(t, d, "bad", "[[hire]]\n"+bad.rows)
+		writeModFile(t, d, "bad", "dialogs/a.toml", "[[node]]\nid = 1\nen = \"Hm.\"\n")
 		if _, _, err := layerTownBook(townBooks[bad.base[:4]], runTownModsFor(t, bad.base, d, "bad").Towns, chapters, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), bad.want) {
 			t.Errorf("%q: %v, want %q", bad.rows, err, bad.want)
 		}

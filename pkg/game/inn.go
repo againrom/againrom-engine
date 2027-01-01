@@ -64,6 +64,8 @@ type innProfile struct {
 	pageFont       func(in *InstallResources, base *text.Font) *text.Font
 	openSeat       int
 	board          innBoard
+	// room is how many seats the shown page has, 0 for no bound.
+	room int
 }
 
 // innBoard is what an Inn row's page shows and answers. plaques is the
@@ -112,6 +114,7 @@ func cardPageFont(in *InstallResources, _ *text.Font) *text.Font { return in.mis
 // campaignSeatList is the seat list of the campaign's hires and talkers.
 func campaignSeatList(t *townScreen, p innProfile) ([]innSeat, int) {
 	options, hires := t.campaignTown().innInput(p)
+	p.room = innRoom(t.townDescription())
 	return innSeats(p, t.sess.Town, options, hires, t.innQueue...)
 }
 
@@ -458,17 +461,28 @@ func optionTalkers(_ *Town, options []innOffer, _ []int) []innSeat {
 	return out
 }
 
-// innSeats lists hires and talkers.
+// innSeats lists hires and talkers. In a room too small for all of them the
+// mods' own hires whom nobody hired yet stay away, the highest number first:
+// never a talker, a hire of the game or a hired man.
 func innSeats(p innProfile, home *Town, options, hires []innOffer, heard ...int) ([]innSeat, int) {
 	var out []innSeat
+	talkers := innRoster(p, home, options, heard...)
+	for p.room > 0 && len(hires)+len(talkers) > p.room {
+		last := -1
+		for i, o := range hires {
+			if mapload.OwnHire(o.npc) && !o.high && (last < 0 || o.npc > hires[last].npc) {
+				last = i
+			}
+		}
+		if last < 0 {
+			break
+		}
+		hires = slices.Delete(slices.Clone(hires), last, last+1)
+	}
 	for _, o := range hires {
 		out = append(out, innSeat{word: o})
 	}
-	n := len(out)
-	for _, s := range innRoster(p, home, options, heard...) {
-		out = append(out, s)
-	}
-	return out, n
+	return append(out, talkers...), len(hires)
 }
 
 // innActorSource is one way an Inn row finds the person behind a seat's
@@ -517,7 +531,7 @@ func innActorBy(way innActorSource, npc int, in innActorInput) (innPerson, bool)
 	case actorIdentity:
 		for h := range (campaignHeroes{party: in.party}).walk() {
 			m := *h.member()
-			if m.Membership().Matches(mapload.CompanionMember, npc) || m.Membership().Matches(mapload.CampaignMember, npc) {
+			if !mapload.OwnHire(npc) && m.Membership().Matches(mapload.CompanionMember, npc) || m.Membership().Matches(mapload.CampaignMember, npc) {
 				return innPerson{member: m, known: true}, true
 			}
 		}
@@ -558,7 +572,7 @@ func tokenActor(npc int, in innActorInput) innPerson {
 		// the sheet its figure names, none without one, and its face
 		// stands below the panel.
 		fig, _ := mod.ParseTavernFigure(in.figure)
-		return innPerson{object: tavernTalkObject{live: -1, hero: fig.Hero, mage: fig.Mage, human: !fig.Hero, sheet: fig.Sheet}}
+		return innPerson{object: figureObject(fig)}
 	}
 	if known && rec.Tokens.Has(data.NPCTokenPlatoon) && mapload.TableEdition(nil).TavernType(npc) {
 		return innPerson{object: platoonTalkObject(npc, party)}
@@ -604,9 +618,10 @@ func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
 	buttons := [4]bool{sleep, false, false, true}
 	if seat != nil {
 		// Hire is off for a hire the purse cannot pay; a double-click on its
-		// cell still draws the refusal (DIV-4649).
+		// cell still draws the refusal (DIV-4649). A mod's own hire talks where
+		// his row names a dialogue.
 		buttons[innHire] = seat.hire() && (seat.word.affordable || seat.word.price == 0)
-		buttons[innTalk] = true
+		buttons[innTalk] = !seat.hire() || !mapload.OwnHire(seat.word.npc) || seat.word.about.Name != ""
 	}
 	return buttons
 }
@@ -638,6 +653,9 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		}
 		req := innTalkRequest{building: TownTavern, offer: seat.offer(), npc: seat.word.npc, choice: seat.word}
 		p.talk.ask(t, seat, &req)
+		if talk := seat.word.about; talk.Name != "" && !t.speakHire(&req, talk) {
+			return ui.TownAction{}
+		}
 		action, _ := t.startInnTalk(p, req)
 		p.talk.heard(t)
 		return action
@@ -707,11 +725,47 @@ func pressSquadHire(t *townScreen, npc int) ui.TownAction {
 	return ui.TownAction{}
 }
 
+// speakHire makes req the dialogue talk of the hire it names, a page that names
+// no speaker said by himself; false for one that does not read.
+func (t *townScreen) speakHire(req *innTalkRequest, talk town.TalkDialogue) bool {
+	row := town.ChapterOffer(0, 0, req.npc, 0)
+	row.Talk = talk
+	payload, voices, route, ok := t.rowTalk(row)
+	if ok {
+		req.key, req.section, req.plain, req.loaded = "", false, true, true
+		req.payload, req.voices, req.route = payload, voices, route
+	}
+	return ok
+}
+
+// answerHire opens what the mods' own hire of word says to Hire: that he comes, or
+// that he rests. A purse too short has no answer, as with a hire of the game.
+func (t *townScreen) answerHire(word innOffer, comes, rests bool) ui.TownAction {
+	c := t.state()
+	r, ok := c.hireProfile().row(word.npc)
+	if !ok || !comes && !rests {
+		return ui.TownAction{}
+	}
+	talk := r.says(c.hireState(), func(row town.OfferRow) town.TalkDialogue {
+		if comes {
+			return row.Accept
+		}
+		return row.Reject
+	})
+	req := innTalkRequest{building: TownTavern, npc: word.npc, choice: word}
+	if talk.Name == "" || !t.speakHire(&req, talk) {
+		return ui.TownAction{}
+	}
+	action, _ := t.startInnTalk(t.innProfile(), req)
+	return action
+}
+
 // pressSeatHire hires or fires the campaign's hire npc; a refusal with a text
 // opens it.
 func pressSeatHire(t *townScreen, npc int) ui.TownAction {
 	c := t.state()
 	fired := c.hired(npc)
+	word, _ := c.innWord(npc)
 	key := c.seatHire(npc)
 	switch {
 	case fired:
@@ -723,6 +777,9 @@ func pressSeatHire(t *townScreen, npc int) ui.TownAction {
 	}
 	if key != "" {
 		return t.openTownText(key)
+	}
+	if mapload.OwnHire(npc) && !fired {
+		return t.answerHire(word, c.hired(npc), word.kind != 1)
 	}
 	return ui.TownAction{}
 }
@@ -1000,6 +1057,11 @@ func (t *townScreen) queueOffer(req innTalkRequest) {
 		t.sess.Town.registerOfferedMission(mission)
 		t.markWorldSelected(mission)
 	}
+}
+
+// figureObject is the talk object of the figure a mod names.
+func figureObject(fig mod.TavernFigure) tavernTalkObject {
+	return tavernTalkObject{live: -1, hero: fig.Hero, mage: fig.Mage, human: !fig.Hero, sheet: fig.Sheet}
 }
 
 // platoonTalkObject is the object a Platoon record of mercenary type typ
