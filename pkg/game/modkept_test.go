@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"againrom/internal/synth"
@@ -979,7 +980,7 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 	})
 	made := mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "m", Version: "1.0.0", Digest: "abc", Rest: mod.NoRest, Materials: true}}}
 	// The things of an own material stand as those of its base while its mod is
-	// off, and one of the stack is lost meanwhile in the mission.
+	// off. Meanwhile one of the stack is put on, and in the mission another is lost.
 	material := func(t *testing.T, inTown bool, raw []byte, sword, piece uint16, open func(set mod.Set, items []mapload.ModItem) (*FrontEnd, sim.EntityID), save func(*FrontEnd) []byte) {
 		const count = 3
 		row := ui.ModMismatchRow{Kind: ui.ModMismatchMaterial, Fate: ui.ModFateKept, Mod: "m", What: "damascus"}
@@ -1014,20 +1015,35 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 				t.Errorf("with the mod on %v the hand holds %#x of material %d, want %#x of %d", enabled, worn[0].Code, worn[0].Own, sword, own)
 			}
 			n := 0
-			for _, it := range pack {
+			for _, it := range slices.Concat(worn, pack) {
 				if it.Code == piece && it.Own == own {
 					n++
 				}
 			}
 			if n != left {
-				t.Errorf("with the mod on %v the pack holds %d pieces of material %d, want %d: %+v", enabled, n, own, left, pack)
+				t.Errorf("with the mod on %v the member has %d pieces of material %d, want %d: %+v, %+v", enabled, n, own, left, worn, pack)
 			}
 			if pass++; pass == 2 && !town {
 				i := slices.IndexFunc(pack, func(it sim.ItemInstance) bool { return it.Code == piece })
-				if hands, _ := g.live.world.EquippedItems(id); i < 0 || !g.live.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: slices.Delete(pack, i, i+1), EquippedItems: hands}) {
+				hands, _ := g.live.world.EquippedItems(id)
+				pack[i+1], hands[0] = hands[0], pack[i+1]
+				if !g.live.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: slices.Delete(pack, i, i+1), EquippedItems: hands}) {
 					t.Fatal("the fixture did not lose a piece")
 				}
-				left--
+				left, sword = left-1, piece
+			} else if pass == 2 {
+				s := g.TownScreen().(*townScreen)
+				s.room = roomShop
+				at := -1
+				for i := range 12 {
+					if k := s.packStack(i); k >= 0 && k < len(s.shopPackStacks()) && s.shopPackStacks()[k].Code == piece {
+						at = i
+						break
+					}
+				}
+				if a := s.shopEquipFromPack(at); a.Msg != "worn" {
+					t.Fatal(a.Msg)
+				}
 			}
 			return save(g), listed
 		})
@@ -1057,15 +1073,7 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 		}, func(g *FrontEnd) []byte { return m.save(t, g) })
 	})
 	t.Run("town material", func(t *testing.T) {
-		city, room := shopRoom(t, nil)
-		city.Town.open = true
-		hero := &city.Carried[0]
-		hero.ID, hero.Name, hero.StartingHero, hero.PlayerCharacter, hero.Profile.Fighter = "hero", "Hero", true, true, true
-		hero.Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
-		helm := city.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, city, ShelfArmour)].Instance()
-		helm.Own = 1
-		cityShopSetTestPack(t, city, 0, sim.StackItem(helm, 3))
-		cityShopGraph(t, city)
+		city, room, helm := ownMaterialCity(t, 3)
 		under(t, city, made, materials)
 		sword := mapload.ItemInstanceFromCode(eqSwordCode, city.Table)
 		sword.Own = 1
@@ -1121,4 +1129,82 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 			}
 		}
 	})
+}
+
+func heldOfMaterial(t *testing.T, g *FrontEnd) string {
+	t.Helper()
+	worn, pack := mapload.MemberItemEquipment(g.Carried[0], g.Table), mapload.MemberCarriedItems(g.Carried[0], g.Table)
+	s := "worn"
+	for i, w := range worn {
+		if w.Code != 0 {
+			s += fmt.Sprintf(" %d:%#x/%d", i+1, w.Code, w.Own)
+		}
+	}
+	s += " pack"
+	for _, p := range pack {
+		s += fmt.Sprintf(" %#x/%d", p.Code, p.Own)
+	}
+	return s
+}
+
+// ownMaterialCity is a town whose hero has n helms of an own material in his pack.
+func ownMaterialCity(t *testing.T, n uint32) (*FrontEnd, *townScreen, sim.ItemInstance) {
+	t.Helper()
+	city, room := shopRoom(t, nil)
+	city.Town.open = true
+	hero := &city.Carried[0]
+	hero.ID, hero.Name, hero.StartingHero, hero.PlayerCharacter, hero.Profile.Fighter = "hero", "Hero", true, true, true
+	hero.Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
+	helm := city.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, city, ShelfArmour)].Instance()
+	helm.Own = 1
+	cityShopSetTestPack(t, city, 0, sim.StackItem(helm, n))
+	cityShopGraph(t, city)
+	return city, room, helm
+}
+
+func twoModSet(ids ...string) mod.Set {
+	s := mod.Set{Base: "rom1-en"}
+	for _, id := range ids {
+		s.Mods = append(s.Mods, mod.SetEntry{ID: id, Version: "1.0.0", Digest: "abc" + id, Rest: mod.NoRest, Materials: id == "b"})
+	}
+	return s
+}
+
+// A thing of one mod in the material of another is whole again whichever comes
+// back first.
+func TestAThingGetsTheMaterialOfAnotherModBack(t *testing.T) {
+	for _, order := range [][]string{{"", "a", "a", "ab"}, {"", "b", "ab"}, {"", "ab"}} {
+		city, _, helm := ownMaterialCity(t, 1)
+		items := func(on string) []mapload.ModItem {
+			var out []mapload.ModItem
+			if strings.Contains(on, "a") {
+				out = append(out, mapload.ModItem{Mod: "a", Key: "helm", Code: helm.Code, Row: uint8(data.ItemCode(helm.Code).D()), StandInCode: helm.Code, StandInRow: uint8(data.ItemCode(helm.Code).D())})
+			}
+			if strings.Contains(on, "b") {
+				out = append(out, mapload.ModItem{Mod: "b", Key: "damascus", Own: 1})
+			}
+			return out
+		}
+		city.Table.Mods.Items = items("ab")
+		if err := city.SetMods(city.Table.Rules, twoModSet("a", "b"), false); err != nil {
+			t.Fatal(err)
+		}
+		raw := cityProjectionSave(t, city)
+		whole := heldOfMaterial(t, city)
+		for i, on := range order {
+			g := modTownFront(t, city, items(on), twoModSet(strings.Split(on, "")...), city.Table.Rules)
+			_, town, err := g.RestoreOriginal(raw)
+			if !town {
+				t.Fatal(err)
+			}
+			if got := heldOfMaterial(t, g); on == "ab" && got != whole {
+				t.Errorf("order %q: the hero has %s, want %s", order, got, whole)
+			}
+			// The material waits on: it is told at the LOAD that gives the thing back alone.
+			if on == "a" && i == 1 && !slices.Contains(modLoadRows(t, err), ui.ModMismatchRow{Kind: ui.ModMismatchMaterial, Fate: ui.ModFateKept, Mod: "b", What: "damascus"}) || on == "a" && i == 2 && err != nil {
+				t.Errorf("order %q, LOAD %d: %v", order, i+1, err)
+			}
+			raw = cityProjectionSave(t, g)
+		}
+	}
 }

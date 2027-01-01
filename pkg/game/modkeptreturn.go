@@ -138,7 +138,7 @@ func (h townHands) material(v keptThing, word uint16, next data.ItemCode, slot i
 }
 
 // remake makes anew up to count things of member i that stand as word: the one
-// in slot, else those of his pack, else the first he wears.
+// in slot, else those of his pack, then those he wears in slot order.
 func (h townHands) remake(i int, count uint32, word uint16, next data.ItemCode, slot int) bool {
 	t := detachedShop(h.s, h.in)
 	t.shopMember, t.detachedHolder = i, true
@@ -189,17 +189,22 @@ func (h townHands) remake(i int, count uint32, word uint16, next data.ItemCode, 
 			left -= n
 		}
 	}
-	if left != count {
-		return true
+	for _, slot := range wearSlots(h.s.Carried[i].Positions) {
+		if left != 0 && worn(slot) {
+			left--
+		}
 	}
-	slots := make([]int, sim.EquipSlots)
-	for k := range slots {
-		slots[k] = k + 1
+	return left != count
+}
+
+func wearSlots(added []sim.Position) (slots []int) {
+	for k := range sim.EquipSlots {
+		slots = append(slots, k+1)
 	}
-	for _, p := range h.s.Carried[i].Positions {
+	for _, p := range added {
 		slots = append(slots, p.Slot)
 	}
-	return slices.ContainsFunc(slots, worn)
+	return slots
 }
 
 // remakeMember is townHands.remake for a waiting guest, in each form his record
@@ -249,6 +254,8 @@ func remakeMember(p *mapload.PartyMember, word uint16, next data.ItemCode, count
 	if wear(slot) {
 		return true
 	}
+	// The forms state the same things: most is how many one of them had.
+	most := uint32(0)
 	units := func(items []sim.ItemInstance, list []uint16) ([]sim.ItemInstance, []uint16) {
 		items, list = slices.Clone(items), slices.Clone(list)
 		left := count
@@ -260,6 +267,7 @@ func remakeMember(p *mapload.PartyMember, word uint16, next data.ItemCode, count
 				}
 			}
 		}
+		most = max(most, count-left)
 		return items, list
 	}
 	p.CarriedItems, p.Carried = units(p.CarriedItems, p.Carried)
@@ -282,9 +290,12 @@ func remakeMember(p *mapload.PartyMember, word uint16, next data.ItemCode, count
 			stacks = append(stacks, rest)
 		}
 		c.OrderedStacks = stacks
+		most = max(most, count-left)
 	}
-	for k := 1; k <= sim.EquipSlots && !made; k++ {
-		wear(k)
+	for _, slot := range wearSlots(p.Positions) {
+		if most < count && wear(slot) {
+			most++
+		}
 	}
 	return made
 }
@@ -451,10 +462,18 @@ func (h missionHands) thing(v keptThing, item sim.ItemStack, slot int) (keptAt, 
 func (h missionHands) material(v keptThing, word uint16, next data.ItemCode, slot int) (given, away bool) {
 	ms := h.l.ms
 	remake := func(it sim.ItemInstance) sim.ItemInstance { return remadeItem(it, next, h.l.in.table) }
+	// One call makes anew the pack's things, or one worn thing where the pack has none.
+	all := func(p sim.LoadedPlace) bool {
+		left := v.Count
+		for n := left; n != 0; left -= n {
+			n = ms.World.RemakeLoadedItems(p, word, left, remake)
+		}
+		return left != v.Count
+	}
 	p, here := h.place(v.keptHolder)
 	if here {
 		p.Owner.Slot = uint32(slot)
-		if ms.World.RemakeLoadedItems(p, word, v.Count, remake) != 0 {
+		if all(p) {
 			return true, false
 		}
 	} else if v.Member != "" {
@@ -464,7 +483,7 @@ func (h missionHands) material(v keptThing, word uint16, next data.ItemCode, slo
 		q := sim.LoadedPlace{}
 		q.Owner.Kind, q.Owner.Entity = sim.SavedOwnerActorPack, id
 		_, stands := ms.World.Entity(id)
-		if q.Body = !stands; ms.World.RemakeLoadedItems(q, word, v.Count, remake) != 0 {
+		if q.Body = !stands; all(q) {
 			return true, false
 		}
 	}

@@ -465,6 +465,15 @@ func (k *keptPart) giveBack(t *mapload.Table, mods modPresence, hands keptHands)
 		}
 		name(&row, v.Spell)
 		hands.tell(at, row)
+		// The material is still off: keep a reminder for when it comes back.
+		if v.Own != 0 && m.Own == 0 && v.Spell == 0 {
+			if r, ok := bareThing(v.keptHolder, v.modMarkItem, mods, v.Count, v.Slot, v.Place); ok {
+				left.Things = append(left.Things, r)
+				hands.tell(keptAt{}, r.materialRow(ui.ModFateKept))
+			} else {
+				hands.tell(keptAt{}, v.materialRow(ui.ModFateLost))
+			}
+		}
 	}
 	// A thing just returned may be of one of the materials.
 	for _, v := range k.Things {
