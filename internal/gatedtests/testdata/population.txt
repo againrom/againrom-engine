@@ -1751,3 +1751,4 @@ pkg/game.TestReleaseModMissionTitleIsMeasuredInTheCardFont
 pkg/game.TestReleaseModNamesShowTheirWords
 pkg/game.TestReleaseMovedMissionMarkerIsDrawnWithoutItsGround
 pkg/game.TestReleaseScriptWordsOfTheOpeningAreSeen
+pkg/game.TestReleaseSecondTownTailHoldsThePlacesOfTheGame

@@ -206,7 +206,7 @@ func TestCurrentSecondLaterMissionRefusesMalformedAvailabilityAtomically(t *test
 		{"mission zero", func(c *currentSecondCampaign) { c.Available[2].ID = 0 }},
 		{"mission outside bank", func(c *currentSecondCampaign) { c.Available[2].ID = 128 }},
 		{"town zero", func(c *currentSecondCampaign) { c.Available[0].ID = 0 }},
-		{"unknown town", func(c *currentSecondCampaign) { c.Available[0].ID = 4 }},
+		{"no town", func(c *currentSecondCampaign) { c.Available[0].ID = maxTownID + 1 }},
 		{"town room", func(c *currentSecondCampaign) { room := secondTownSquare; c.Room = &room }},
 		{"list overflow", func(c *currentSecondCampaign) {
 			c.Available = make([]currentSecondLocation, 131)

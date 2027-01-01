@@ -44,6 +44,9 @@ type currentTownRows struct {
 	// bank that differ, and the town the mission was entered from.
 	Bank      []currentBankCell      `json:",omitempty"`
 	EntryTown *currentSecondLocation `json:",omitempty"`
+	// ModTown is the campaign's own: which mod's town Place or EntryTown names.
+	// The tail has its stand-in.
+	ModTown *currentModTown `json:",omitempty"`
 }
 
 type currentBankCell struct {
@@ -96,6 +99,7 @@ func (t *currentTownRows) session(file *currentSessionData, game base.Game) (*cu
 	if t.EntryTown != nil {
 		second.EntryTown = t.EntryTown
 	}
+	second.ModTown = t.ModTown
 	if t.Place != nil {
 		second.Current, second.Available = t.Place.Current, t.Place.Available
 	}
@@ -405,8 +409,8 @@ func townRows(kept currentSessionData, s, records Snapshot, difficulty mapload.D
 	if kept.Difficulty != nil && *kept.Difficulty == difficulty {
 		kept.Difficulty = nil
 	}
-	out := &currentTownRows{Session: &kept}
 	c, r := s.second.clone(), records.second
+	out := &currentTownRows{Session: &kept, ModTown: c.ModTown}
 	if !slices.Equal(s.Won, bankWins(&r.Bank)) {
 		won := append([]int{}, s.Won...)
 		out.Won = &won

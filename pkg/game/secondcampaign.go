@@ -65,6 +65,11 @@ type secondCampaign struct {
 	// hire is the game's hires as the mods' layered book states them, bound
 	// with offers and at a LOAD; nil before.
 	hire *hireProfile
+	// towns is the mods' layered book where it adds a town (bindRows), nil
+	// otherwise; it is not saved.
+	towns *townBook
+	// savedTown is the mod's town a loaded file names, until settlePlaces.
+	savedTown *currentModTown
 	// The screen binds the global and companion readers with the rows.
 	globals  globalReader
 	campaign *CampaignSession
@@ -82,6 +87,19 @@ func (c *secondCampaign) has(location partyPlace) bool {
 		}
 	}
 	return false
+}
+
+// destinations are the places the party can travel to: the campaign's own list,
+// then each town a mod adds that is open, in the catalogue's order. Whether one
+// is open is worked out from the wins, so the list and the save never hold it.
+func (c *secondCampaign) destinations() []partyPlace {
+	out := c.available
+	for _, e := range c.towns.addedTowns() {
+		if secondMissionWon(&c.bank, e.OpensAfter) {
+			out = append(slices.Clip(out), secondTown(e.ID))
+		}
+	}
+	return out
 }
 
 // mayLeaveTown is the town's leave test.
@@ -116,9 +134,10 @@ func (c *secondCampaign) leaveTown() bool {
 
 // returnFrom undoes the departure when mission n is left without completion:
 // the map opens at the mission and the party stands nowhere; unless it
-// restarts, it stands again on the square of the town it departed, which is
-// offered again. It reports whether the party is home: false for a restart
-// and for a mission entered without a departure town.
+// restarts, it stands again on the square of the town it departed. A town of
+// the game is offered again; a mod's is never in the list (destinations). It
+// reports whether the party is home: false for a restart and for a mission
+// entered without a departure town.
 func (c *secondCampaign) returnFrom(n int, restart bool) bool {
 	c.openMap(partyPlace{kind: placeMission, id: n})
 	c.current = partyPlace{}
@@ -126,7 +145,7 @@ func (c *secondCampaign) returnFrom(n int, restart bool) bool {
 		return false
 	}
 	c.current, c.room = c.entryTown, secondTownSquare
-	if !c.has(c.current) {
+	if !c.has(c.current) && !offCatalogTown(currentSecondLocation{c.current.kind, c.current.id}) {
 		c.available = append([]partyPlace{c.current}, c.available...)
 	}
 	return true
@@ -309,7 +328,7 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	// (R2-ENGINE-5850). The session's seed is that counter.
 	f.Town.playerColor = joinedPlayerColor
 	f.Town.second = newSecondCampaign()
-	f.Town.second.bindHires(f.Campaign.Value().Towns)
+	f.Town.second.bindRows(f.Campaign.Value().Towns)
 	f.bindAudience()
 	counter := f.randomService().Fresh(clockSessionSeed()).Seed
 	kept := &secondTailKept{Pairs: slices.Clone(secondNewPairs), PlayerRaw: binary.LittleEndian.AppendUint64(nil, counter)}

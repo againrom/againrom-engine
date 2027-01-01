@@ -68,6 +68,9 @@ type townBook struct {
 	catalog      *town.Catalog
 	descriptions map[string]*town.Description
 	art          map[*town.Description]map[string][]byte
+	// added names the mod that added each town the second game's catalogue
+	// lacks, by the town's ID.
+	added map[int]string
 	// pictures are the PNG pictures of the mods' towns, by the entry's
 	// Picture.
 	pictures map[string]image.Image
@@ -90,6 +93,27 @@ type townBook struct {
 	// member is the registry key of a character key the conditions of those
 	// dialogues' replies name.
 	member func(key string) (string, bool)
+}
+
+// addedTowns are the entries of added, in the catalogue's order.
+func (b *townBook) addedTowns() []town.Entry {
+	if b == nil || len(b.added) == 0 {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(b.catalog.Towns), func(e town.Entry) bool { return b.added[e.ID] == "" })
+}
+
+// addsTown reports a town of added.
+func (b *townBook) addsTown(id int) bool { return b != nil && b.added[id] != "" }
+
+// addedTown is the ID the town m names has among the towns of added.
+func (b *townBook) addedTown(m *currentModTown) (int, bool) {
+	for _, e := range b.addedTowns() {
+		if m != nil && b.added[e.ID] == m.Mod && e.Key == m.Key {
+			return e.ID, true
+		}
+	}
+	return 0, false
 }
 
 // globalsOver is the reader of b's rows' global conditions over store.

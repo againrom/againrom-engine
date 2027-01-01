@@ -286,7 +286,7 @@ func newTownState(e town.Entry, c Campaign, bank *secondCampaign) townState {
 		if bank == nil {
 			initial := partyPlace{kind: placeTown, id: 1}
 			bank = &secondCampaign{available: []partyPlace{initial}, current: initial, shop: newSecondShop(), bank: sim.NewGameScenarioBank()}
-			bank.bindHires(c.Towns)
+			bank.bindRows(c.Towns)
 		}
 		s.bankOffers = bank
 		return s

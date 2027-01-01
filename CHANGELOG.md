@@ -25,6 +25,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When a mod comes back during a mission that guests play, a thing of it that belongs to your waiting hero now waits for him. It went to the guest and could leave with her.
 - [BASE] When a mod goes off during a chain of guest missions, a companion who waited and plays the next one no longer carries plain things in place of the mod's.
 - [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
+- [ROM2] A town saved while a mission of a mod is open on the map now keeps everything also when the second copy of it inside the file is damaged. The file could name the wrong place of the party.
 
 ### For map makers and modders
 

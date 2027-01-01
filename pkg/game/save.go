@@ -427,7 +427,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	c = c.townData(campaignOf(s.game).continuations.bank)
 	t := NewTown(c)
 	t.second = s.second.restore()
-	t.second.bindHires(c.Towns)
+	t.second.bindRows(c.Towns)
 	restoredCampaign := false
 	if s.CampaignState {
 		if progress, err := campaignProgressFromSAV(c, s.Campaign); err == nil {

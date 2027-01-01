@@ -669,15 +669,6 @@ func (c *secondCampaign) hireProfile() *hireProfile {
 	return &bankHires
 }
 
-// bindHires takes the hires as layered book b states them, nil where no mod
-// does. Whatever makes or restores a campaign binds it, and its town screen
-// and a won mission bind it again.
-func (c *secondCampaign) bindHires(b *townBook) {
-	if c != nil {
-		c.hire = b.hiresOver(nil)
-	}
-}
-
 // hireProfile is the hire of the game whose catalog the book is, as its mods
 // state it.
 func (b *townBook) hireProfile() *hireProfile {

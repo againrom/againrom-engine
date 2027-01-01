@@ -129,9 +129,9 @@ func savedCreatureDamage(doc *sav.DocumentData, a *currentActionData) map[archiv
 }
 
 // offCatalog reports a place the original's LOAD drops, one its catalogue
-// does not hold (R2-SESSION-033).
+// does not hold (R2-SESSION-033), or a mod's town the party came to.
 func (c *currentSecondCampaign) offCatalog() bool {
-	return c != nil && slices.ContainsFunc(c.Available, func(l currentSecondLocation) bool { return secondCatalogAt(l) < 0 })
+	return c != nil && (c.ModTown != nil || slices.ContainsFunc(c.Available, func(l currentSecondLocation) bool { return secondCatalogAt(l) < 0 }))
 }
 
 func outsideWord(v int64) bool { return v < math.MinInt16 || v > math.MaxInt16 }

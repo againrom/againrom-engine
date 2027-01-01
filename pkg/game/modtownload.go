@@ -10,7 +10,6 @@ import (
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
-	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -48,6 +47,11 @@ var modSkillWords = [2][6]string{
 func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkPosition, table *mapload.Table) (modTownLoss, error) {
 	loss := l.loss.modTownLoss
 	if !l.changed {
+		// A file without the name of its mod's town moves the party under the
+		// same mods too.
+		for _, row := range l.dropped {
+			loss.add(row)
+		}
 		return loss, nil
 	}
 	holder := func(object int) int {
@@ -329,23 +333,6 @@ func dropSpentOffers(c Campaign, in *sav.CampaignProjection) {
 		return c.spentOffer(n, int(in.Main.Mission),
 			slices.ContainsFunc(in.Children, func(r sav.CampaignRecord) bool { return int(r.Mission) == n }))
 	})
-}
-
-// pruneUndeclaredPlaces is pruneUndeclaredMissions for a bank campaign's
-// places: it drops each mission that neither the catalogue nor a row of the
-// active mods holds, so the next save fits SAV again.
-func (c *secondCampaign) pruneUndeclaredPlaces(missions mod.MissionData) (dropped []int) {
-	if c == nil {
-		return nil
-	}
-	c.available = slices.DeleteFunc(c.available, func(l partyPlace) bool {
-		gone := l.kind == placeMission && secondCatalogAt(currentSecondLocation{l.kind, l.id}) < 0 && newMissionIdentity(l.id, nil, missions).row() == nil
-		if gone {
-			dropped = append(dropped, l.id)
-		}
-		return gone
-	})
-	return dropped
 }
 
 // droppedMissionRows lists the dropped campaign missions.

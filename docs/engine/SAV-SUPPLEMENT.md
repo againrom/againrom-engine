@@ -117,8 +117,26 @@ A `Bsg&` town file states the game in the original's records. Leaves in the
 | `AgainromForm` | the engine's own document, as in a mission file |
 
 A row of `Town` stands only where the records give another value: `Session`,
-`Bag`, `Won`, `Place`, `Room`, `Shop`, `Tail`, `Diary`, `Kept`, `Loose`
-(`pkg/game/townleaves.go`).
+`Bag`, `Won`, `Place`, `Room`, `Shop`, `Tail`, `Diary`, `Kept`, `Loose`,
+`ModTown` (`pkg/game/townleaves.go`).
+
+The place list of the campaign tail holds only places of the game's catalogue,
+and its ordinal counts in that list (`tailPlaces` in
+`pkg/game/secondmodtown.go`). A mission of a mod stands in `Place` alone; where
+it is the current place the ordinal is 0. A town of a mod stands in the list as
+the nearest open town of the game, measured at SAVE on the world map.
+
+`ModTown` stands where the party is in a town of a mod, or entered its mission
+from one: `Mod` and `Key` name the town and `Near` is the number of the town in
+the list. Such a file is `.savx`. LOAD finds the town by mod and key, whatever
+number it has now. Where no active mod has it, or the row is absent, the party
+stands in `Near`, else in Kaarg, and the LOAD window says so. A town of a mod is
+never in `Place.Available`: whether it is open follows from the missions won.
+The `locations` of the mod mark follow: who stood in that town stands with the
+party, and who stood in another town that is gone stands in `Near`.
+
+A mission file read by its records alone takes a current mission of a mod from
+the mission number of the file's head, whatever place the ordinal names.
 
 ### What LOAD reads
 
@@ -304,6 +322,9 @@ The new field keeps the existing JSON version and all existing field names.
 Historical supplements without it read as zero. Older engines that reject
 unknown JSON fields cannot LOAD a new supplement containing `WriterCarriers`.
 The field is not part of a gob-persisted struct and adds no World wire field.
+
+`ModTown` is absent where no town of a mod is involved, so every older file reads
+as before. A build without the field refuses a file that has it.
 
 `AutoSpell` of an actor or a party member is what he casts by himself. None or
 one spell is a number, the form of every older file; a series of support spells

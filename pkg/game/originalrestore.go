@@ -128,14 +128,15 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		return nil, err
 	}
 	if decoded.stands != 0 {
-		marked.locations = marked.locations.inTown(decoded.town, decoded.stands)
+		marked.locations = marked.locations.inTown(decoded.town.holdsTown, 0, 0, decoded.stands)
 	}
+	places, moved, locations := decoded.town.bankCampaign().settlePlaces(campaign.Towns, mods.Missions, marked.changed, marked.locations)
+	marked.dropped, marked.locations = moved, locations
 	if decoded.town != nil {
 		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, hireFacts: marked.hireFacts, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
 	}
 	if marked.changed {
-		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)
-		marked.dropped = append(decoded.lost, droppedMissionRows(gone)...)
+		marked.dropped = slices.Concat(decoded.lost, moved, droppedMissionRows(append(decoded.dropped, places...)))
 		if s := decoded.session; decoded.mission != 0 && s != nil && !s.GuestWaiting && s.Guest != nil {
 			waiting := &currentSessionData{Guest: s.Guest.Previous, GuestWaiting: true}
 			marked.dropped = append(marked.dropped, adoptChangedGuests(waiting, mods)...)
@@ -306,6 +307,7 @@ func (in *InstallResources) originalInstall() originalInstall {
 // returns with the error and nothing else changed, because the caller hands in
 // a session that is not the running one.
 func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalInstall, campaign Campaign) (RestoredParty, modTownLoss, error) {
+	src.nameStandIn(in)
 	sf, saved := src.sf, src.saved
 	quickSpells, difficulty, restoredTown := src.quickSpells, src.campaign.difficulty, src.campaign.town
 	currentSession, currentActions, currentDocument := src.campaign.session, src.campaign.actions, src.campaign.document
@@ -527,6 +529,7 @@ type originalMissionPlan struct {
 // planMission builds the candidate of a mission SAV and its restored party.
 // units is the candidate's unit bundle. A refusal changes nothing.
 func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSet, selectedMarkers map[int]bool) (*originalMissionPlan, error) {
+	src.nameStandIn(in)
 	if err := src.readyGoneSpells(in); err != nil {
 		return nil, err
 	}

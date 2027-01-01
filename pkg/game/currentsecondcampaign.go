@@ -25,6 +25,9 @@ type currentSecondCampaign struct {
 	// EntryTown is the town a running mission was entered from, absent for a
 	// mission entered from the map and in every document written before it.
 	EntryTown *currentSecondLocation `json:",omitempty"`
+	// ModTown says which mod's town Current or EntryTown is, absent where it is
+	// a town of the game.
+	ModTown *currentModTown `json:",omitempty"`
 }
 
 // secondTailKept is what a loaded campaign tail and its records held that a
@@ -127,6 +130,7 @@ func (c *currentSecondCampaign) UnmarshalJSON(raw []byte) error {
 		Party     []currentPartyMember
 		Kept      *secondTailKept
 		EntryTown *currentSecondLocation
+		ModTown   *currentModTown
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -141,7 +145,7 @@ func (c *currentSecondCampaign) UnmarshalJSON(raw []byte) error {
 	if err != nil {
 		return err
 	}
-	next := currentSecondCampaign{Current: fields.Current, Available: available, Room: fields.Room, Shop: fields.Shop, Party: fields.Party, Kept: fields.Kept, EntryTown: fields.EntryTown}
+	next := currentSecondCampaign{Current: fields.Current, Available: available, Room: fields.Room, Shop: fields.Shop, Party: fields.Party, Kept: fields.Kept, EntryTown: fields.EntryTown, ModTown: fields.ModTown}
 	copy(next.Bank[:], bank)
 	if next.Kept != nil {
 		next.Kept.Locations = nil
@@ -216,7 +220,7 @@ func (c *currentSecondCampaign) validate() error {
 		}
 		return c.validateTown()
 	}
-	if t := c.EntryTown; t != nil && (t.Kind != 2 || t.ID < 1 || t.ID > 3) {
+	if t := c.EntryTown; t != nil && !t.town() {
 		return fmt.Errorf("current second campaign names an invalid entry town")
 	}
 	mission := c.Current
@@ -228,20 +232,30 @@ func (c *currentSecondCampaign) validate() error {
 
 func secondSaveMission(id int) bool { return id > 0 && id < 128 }
 
+// maxTownID bounds the number of a town a save names.
+const maxTownID = 1<<16 - 1
+
+// town reports a place that can be a town: of the game (R2-ENGINE-418) or of a
+// mod, which settlePlaces finds or replaces.
+func (l currentSecondLocation) town() bool {
+	return l.Kind == placeTown && l.ID >= 1 && l.ID <= maxTownID
+}
+
 func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
-	// R2-ENGINE-418: towns 1..3.
-	if len(c.Available) == 0 || len(c.Available) > maxSecondAvailable {
+	// A mod's town is no place of the list, so a party in one may have none.
+	own := offCatalogTown(c.Current)
+	if len(c.Available) == 0 && !own || len(c.Available) > maxSecondAvailable {
 		return fmt.Errorf("current second campaign requires bounded ordinary availability")
 	}
 	seen := make(map[currentSecondLocation]bool, len(c.Available))
 	for _, location := range c.Available {
-		valid := location.Kind == 1 && secondSaveMission(location.ID) || location.Kind == 2 && location.ID >= 1 && location.ID <= 3
+		valid := location.Kind == 1 && secondSaveMission(location.ID) || location.town()
 		if !valid || seen[location] {
 			return fmt.Errorf("current second campaign contains an invalid or duplicate destination")
 		}
 		seen[location] = true
 	}
-	if !seen[c.Current] {
+	if !seen[c.Current] && !own {
 		return fmt.Errorf("current second campaign requires the selected mission")
 	}
 	return nil
@@ -249,7 +263,7 @@ func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
 
 func (c *currentSecondCampaign) validateTown() error {
 	// R2-ENGINE-418.
-	if c.Current.Kind != 2 || c.Room == nil || *c.Room > secondTownShop {
+	if !c.Current.town() || c.Room == nil || *c.Room > secondTownShop {
 		return fmt.Errorf("current second campaign requires a quiet town")
 	}
 	return c.validateOrdinaryAvailable()
@@ -259,7 +273,7 @@ func captureSecondCampaign(c *secondCampaign) *currentSecondCampaign {
 	if c == nil {
 		return nil
 	}
-	out := &currentSecondCampaign{Bank: c.bank, Current: currentSecondLocation{c.current.kind, c.current.id}, Shop: captureSecondShop(c.shop, c.legacyHero), Party: captureSecondParty(c), Kept: c.kept.clone()}
+	out := &currentSecondCampaign{Bank: c.bank, Current: currentSecondLocation{c.current.kind, c.current.id}, Shop: captureSecondShop(c.shop, c.legacyHero), Party: captureSecondParty(c), Kept: c.kept.clone(), ModTown: c.modTown()}
 	if c.current.kind == placeTown {
 		room := c.room
 		out.Room = &room
@@ -330,7 +344,7 @@ func (c *currentSecondCampaign) restore() *secondCampaign {
 	if c.Room != nil {
 		out.room = *c.Room
 	}
-	out.entryTown = c.enteredFrom()
+	out.entryTown, out.savedTown = c.enteredFrom(), c.ModTown
 	for _, l := range c.Available {
 		out.available = append(out.available, partyPlace{l.Kind, l.ID})
 	}
@@ -391,7 +405,13 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 	if uint64(tail.Current) >= uint64(len(available)) {
 		return nil, fmt.Errorf("second-game save names no current location")
 	}
-	c := &currentSecondCampaign{Bank: tail.Bank, Current: available[tail.Current], Available: available,
+	at := available[tail.Current]
+	// The list has no place for a mission of a mod, and its ordinal then names
+	// another place, a town or a mission: the head states the mission.
+	if own := (currentSecondLocation{placeMission, int(sf.Head.Mission)}); sf.World != nil && secondSaveMission(own.ID) && secondCatalogAt(own) < 0 {
+		at, available = own, append(available, own)
+	}
+	c := &currentSecondCampaign{Bank: tail.Bank, Current: at, Available: available,
 		Shop: fileSecondShop(&tail), Kept: &secondTailKept{Pairs: slices.Clone(tail.Pairs), PairTail: tail.PairTail}}
 	if player, err := sf.Walk(); err == nil && player != nil {
 		if raw := player.Raw["Raw10"]; len(raw) == 8 && slices.ContainsFunc(raw, func(b byte) bool { return b != 0 }) {

@@ -54,16 +54,26 @@ func (l *characterLocations) place(members []string, at partyPlace) {
 	}
 }
 
-// inTown is l with town id for each member who stood in a town t's campaign
-// does not have.
-func (l characterLocations) inTown(t *Town, id int) characterLocations {
+// inTown is l after a LOAD: who stood in town from, the party's, stands with
+// the party in town to, and who stood in another town the campaign does not
+// hold stands in town other. A from of 0 is no town.
+func (l characterLocations) inTown(held func(id int) bool, from, to, other int) characterLocations {
 	out := slices.Clone(l)
 	for i := range out {
-		if at := &out[i].at; at.kind == placeTown && !slices.ContainsFunc(t.camp.Towns.chapterTowns(), func(e town.Entry) bool { return e.ID == at.id }) {
-			at.id = id
+		switch at := &out[i].at; {
+		case at.kind != placeTown:
+		case at.id == from:
+			at.id = to
+		case !held(at.id):
+			at.id = other
 		}
 	}
 	return out
+}
+
+// holdsTown reports a town of the campaign's chapters.
+func (t *Town) holdsTown(id int) bool {
+	return slices.ContainsFunc(t.camp.Towns.chapterTowns(), func(e town.Entry) bool { return e.ID == id })
 }
 
 // walkerMember is the party member ID one walker key names: the hero's own,

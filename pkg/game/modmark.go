@@ -876,7 +876,8 @@ type modMarkLoad struct {
 	// unit's record holds a base class until the World takes it off the map.
 	classes []goneClass
 	// dropped lists the campaign missions and waiting guests the campaign
-	// decode left out (pruneUndeclaredMissions, adoptChangedGuests).
+	// decode left out (pruneUndeclaredMissions, adoptChangedGuests) and the
+	// town of a mod the party moved out of (settlePlaces).
 	dropped []ui.ModMismatchRow
 	// records lists the items taken out of party records and the materials no
 	// active mod adds (recordCodes).

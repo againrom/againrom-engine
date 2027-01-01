@@ -1232,8 +1232,8 @@ func secondTemplateHero(r *sav.DocumentRecordData, table *mapload.Table) (data.H
 // location's ordinal (R2-SESSION-021, R2-SESSION-155); a mission's bank is
 // its World's live one (R2-SESSION-031). The pair
 // list is the loaded tail's, else the [[1,1]] every original town holds. A
-// location's 16 bytes are its catalogue point's, and no match writes ordinal 0
-// (R2-SESSION-032). The two words after the pair list are the snapshot's Hall
+// location's 16 bytes are its catalogue point's (R2-SESSION-032); no place of a
+// mod is in the list (tailPlaces). The two words after the pair list are the snapshot's Hall
 // words (R2-SESSION-384). The nine client buffers are the campaign's kept
 // cells (R2-ENGINE-2566).
 func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
@@ -1257,8 +1257,8 @@ func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 	if c.Kept != nil {
 		copy(t.Buffers[:], cloneSecondCells(c.Kept.Cells))
 	}
-	current := max(0, slices.Index(c.Available, c.Current))
-	for _, l := range c.Available {
+	places, current := c.tailPlaces()
+	for _, l := range places {
 		t.Locations = append(t.Locations, sav.SecondLocation{ID: uint32(l.ID), Kind: uint32(l.Kind), Raw: secondCatalogRaw(l)})
 	}
 	t.Current = uint32(current)

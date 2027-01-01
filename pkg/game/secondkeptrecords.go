@@ -37,8 +37,7 @@ func secondCatalogPlaces(saved []sav.SecondLocation) []currentSecondLocation {
 }
 
 // secondCatalogRaw is a place's 16 bytes: the empty rectangle at its
-// catalogue point (R2-SESSION-032, R2-SESSION-595), zero for a place a mod
-// adds.
+// catalogue point (R2-SESSION-032, R2-SESSION-595), zero for any other.
 func secondCatalogRaw(l currentSecondLocation) (raw [16]byte) {
 	if at := secondCatalogAt(l); at >= 0 {
 		p := secondCatalog()[at].Point

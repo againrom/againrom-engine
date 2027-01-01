@@ -53,11 +53,15 @@ func TestSecondCampaignTakesTheExitsOfMods(t *testing.T) {
 	if c.restoreAvailable(); !c.has(secondMission(25)) || !c.has(secondMission(31)) {
 		t.Fatalf("the rebuilt list %v lost a place", c.available)
 	}
-	// A changed mod that dropped the mission takes its place away on LOAD.
-	if kept := f.Town.second.pruneUndeclaredPlaces(after(25, 20)); len(kept) != 0 || !c.has(secondMission(25)) {
+	// A changed mod that dropped the mission takes its place away on LOAD. Under
+	// the same mods a place no row states is a link's target and stays.
+	if kept, _, _ := c.settlePlaces(nil, after(25, 20), true, nil); len(kept) != 0 || !c.has(secondMission(25)) {
 		t.Fatalf("the LOAD dropped %v, which the mod still declares", kept)
 	}
-	if gone := f.Town.second.pruneUndeclaredPlaces(mod.MissionData{}); !slices.Equal(gone, []int{25}) || captureSecondCampaign(c).offCatalog() {
+	if kept, _, _ := c.settlePlaces(nil, mod.MissionData{}, false, nil); len(kept) != 0 || !c.has(secondMission(25)) {
+		t.Fatalf("the LOAD under the same mods dropped %v", kept)
+	}
+	if gone, _, _ := c.settlePlaces(nil, mod.MissionData{}, true, nil); !slices.Equal(gone, []int{25}) || captureSecondCampaign(c).offCatalog() {
 		t.Fatalf("the LOAD dropped %v of %v, want 25", gone, c.available)
 	}
 	if _, next = win(20, mod.MissionData{}, map[int]int{20: 25}); next != 25 {
