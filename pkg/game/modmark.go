@@ -53,6 +53,10 @@ type modMark struct {
 	// HireCells are what the game's own cells of the hires do not hold,
 	// ascending by hire and town.
 	HireCells hireFacts `json:"hire_cells,omitempty"`
+	// HireMods are whose hire each number of 101 to 200 is, and what is kept
+	// of a mod's hire while another mod's has his number; absent from an
+	// older save.
+	HireMods modHires `json:"hire_mods,omitempty"`
 	// Dead are the registry keys dead in the registry, sorted; absent from
 	// an older save, which reads as none.
 	Dead []string `json:"dead,omitempty"`
@@ -415,7 +419,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkPosition, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, campaign ...*Snapshot) error {
 	holds := len(globals)+len(documents)+len(reports) != 0
 	for _, s := range campaign {
-		holds = holds || len(s.liveEntry)+len(s.dead)+len(s.hirePaid)+len(s.hireMarks)+len(s.hireFacts) != 0 || !s.kept.empty()
+		holds = holds || len(s.liveEntry)+len(s.dead)+len(s.hirePaid)+len(s.hireMarks)+len(s.hireFacts)+len(s.hireMods) != 0 || !s.kept.empty()
 	}
 	if set.Empty() && !holds {
 		return nil
@@ -436,6 +440,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		mark.Mission = campaign[0].modNames.used(doc)
 		mark.Dead = slices.Clone(campaign[0].dead)
 		mark.Hires, mark.HireMarks, mark.HireCells = campaign[0].hirePaid, campaign[0].hireMarks, campaign[0].hireFacts
+		mark.HireMods = campaign[0].hireMods
 		if k := campaign[0].kept; !k.empty() {
 			mark.Kept = k
 		}
@@ -686,6 +691,9 @@ func (m modMark) load(saved []byte, doc *sav.DocumentData, ctx mapload.ModContex
 	if load.hireFacts, err = markedHireFacts(mark.HireCells); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
+	if load.hireMods, err = markedHireMods(mark.HireMods); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if load.dead, err = markedDead(mark.Dead); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
@@ -861,6 +869,9 @@ type modMarkLoad struct {
 	hireMarks hireMarks
 	// hireFacts are what the game's cells of the hires do not hold.
 	hireFacts hireFacts
+	// hireMods are whose hire each number of 101 to 200 is, and what is kept
+	// of a mod's hire while another mod's has his number.
+	hireMods modHires
 	// dead are the registry keys dead in the registry the mark holds.
 	dead []string
 	// locations are the party members' world-map places the mark holds.

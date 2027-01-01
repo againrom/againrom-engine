@@ -399,11 +399,23 @@ func worldCarrierSet() []worldCarrier {
 				townCapture: carryHireSums,
 				townRestore: restoreHireSums,
 				townMarked:  restoreHireSums}},
-		{home: "the hires a script closed or removed, and what the game's cells of the hires do not hold, on the town alone; a waiting party's come with its town",
+		{home: "the hires a script closed or removed, what the game's cells of the hires do not hold, and whose hire each number is, on the town alone; a waiting party's come with its town",
 			town: map[carrierTownPoint]func(carrierTown) error{
-				townCapture: func(c carrierTown) error { c.s.hireMarks, c.s.hireFacts = c.t.hireMarks, c.t.hireFacts; return nil },
-				townRestore: func(c carrierTown) error { c.t.hireMarks, c.t.hireFacts = c.s.hireMarks, c.s.hireFacts; return nil },
-				townMarked:  func(c carrierTown) error { c.t.hireMarks, c.t.hireFacts = c.s.hireMarks, c.s.hireFacts; return nil }}},
+				townCapture: func(c carrierTown) error {
+					c.s.hireMarks, c.s.hireFacts = c.t.hireMarks, c.t.hireFacts
+					c.s.hireMods = c.t.hireOwners()
+					return nil
+				},
+				townRestore: func(c carrierTown) error {
+					c.t.hireMarks, c.t.hireFacts = c.s.hireMarks, c.s.hireFacts
+					c.t.hireMods = c.s.hireMods
+					return nil
+				},
+				townMarked: func(c carrierTown) error {
+					c.t.hireMarks, c.t.hireFacts = c.s.hireMarks, c.s.hireFacts
+					c.t.hireMods = c.s.hireMods
+					return nil
+				}}},
 		{home: "what the save keeps of mods that are off, on the town alone",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatKeptPart, lineSeat: seatKeptPart},
 			town: map[carrierTownPoint]func(carrierTown) error{

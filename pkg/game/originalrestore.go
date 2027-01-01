@@ -133,7 +133,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	places, moved, locations := decoded.town.bankCampaign().settlePlaces(campaign.Towns, mods.Missions, marked.changed, marked.locations)
 	marked.dropped, marked.locations = moved, locations
 	if decoded.town != nil {
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, hireFacts: marked.hireFacts, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, hireFacts: marked.hireFacts, hireMods: marked.hireMods, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
 	}
 	if marked.changed {
 		marked.dropped = slices.Concat(decoded.lost, moved, droppedMissionRows(append(decoded.dropped, places...)))

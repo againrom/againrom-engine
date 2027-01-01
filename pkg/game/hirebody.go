@@ -23,6 +23,8 @@ type hireOwn struct {
 	// script opens him, nil for one the rows open.
 	src    mod.Source
 	closed error
+	// mod is the mod whose row says who he is.
+	mod string
 }
 
 // hireBody is the person or the creature a mod's own hire is built as: the one
@@ -289,6 +291,8 @@ type ownHireLines struct {
 	stages   []int
 	shut     func(id, stage int) bool
 	in       modTownInstall
+	// mods is the mod of each own hire, by number.
+	mods map[int]string
 }
 
 // bindOwnHires makes the mods' own hires of the definitions the mods left, and
@@ -326,7 +330,7 @@ func (f *FrontEnd) bindOwnHires() error {
 				return src.Errorf("[[hire]] %v: figure %s is not a sheet the inn draws", first, who)
 			}
 		}
-		r.own = &hireOwn{who: r.own.who, src: src}
+		r.own = &hireOwn{who: r.own.who, src: src, mod: lines.mods[r.identity]}
 		for _, said := range r.said {
 			if v := said.Terms.Open; v.Form == town.HireFlag {
 				if key := town.HireTable.Key(said); v.N == 0 {

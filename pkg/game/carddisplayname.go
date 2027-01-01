@@ -116,7 +116,7 @@ func (mw *mapWorld) drawnName(e *sim.Entity, c *terrain.UnitClass, words *ui.Wor
 		if c != nil {
 			className = c.Name
 		}
-		name = in.definitionName(*member, nameIndex, words, className)
+		name = in.definitionName(mw.mission.hires.namedHire(*member), nameIndex, words, className)
 		definitionCharName = char.Name == member.Name
 	}
 	// A placed unit holding no own name, only its type label, takes the line

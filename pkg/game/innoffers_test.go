@@ -419,6 +419,16 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 			t.Errorf("%q: %v, want %q", bad.rows, err, bad.want)
 		}
 	}
+	two := t.TempDir()
+	writeInnMod(t, two, "a", "[[hire]]\nhire = 101\ncharacter = \"a\"\n")
+	writeInnMod(t, two, "b", "[[hire]]\nhire = 101\nfrom = 30\ncharacter = \"b\"\n")
+	if _, _, err := layerTownBook(townBooks["rom1"], runTownModsFor(t, "rom1-en", two, "a", "b").Towns, chapters, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), `mod "a" already brings hire 101; give yours another number`) {
+		t.Fatalf("two mods over one own hire: %v", err)
+	}
+	writeInnMod(t, two, "b", "[[hire]]\nhire = 101\ncharacter = \"b\"\n")
+	if _, _, err := layerTownBook(townBooks["rom1"], runTownModsFor(t, "rom1-en", two, "a", "b").Towns, chapters, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "load-after") {
+		t.Fatalf("two mods of one row: %v", err)
+	}
 	writeInnMod(t, d, "first", innRowsFixture)
 	res = runTownModsFor(t, "rom1-en", d, "first")
 	if _, _, err := layerTownBook(townBooks["rom1"], res.Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "catalog rom1 takes [[tavern]] offer rows, not [[inn]] ones") {

@@ -1110,7 +1110,9 @@ func (f *FrontEnd) restoreOriginalTown(src *originalSource, in originalInstall, 
 	if err := f.takeModLoss(&draft, loss); err != nil {
 		return nil, fmt.Errorf("original between-mission save: %w", err)
 	}
-	src.settleHires(&draft, &f.InstallResources, &loss)
+	if err := src.settleHires(&draft, &f.InstallResources, &loss); err != nil {
+		return nil, fmt.Errorf("original between-mission save: %w", err)
+	}
 	src.returnToTown(&draft, &f.InstallResources, &loss)
 	if err := src.renewTownBooks(&draft, &f.InstallResources); err != nil {
 		return nil, fmt.Errorf("original between-mission save: %w", err)

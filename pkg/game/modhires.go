@@ -78,7 +78,7 @@ func layerHires(book *townBook, d mod.TownData, c Campaign, in modTownInstall) (
 	shut := book.shutAt(in.Before)
 	for _, r := range rows {
 		if mapload.OwnHire(r.Hire) {
-			book.ownHires = &ownHireLines{from: l.Named, campaign: c, stages: stages, shut: shut, in: in}
+			book.ownHires = &ownHireLines{from: l.Named, campaign: c, stages: stages, shut: shut, in: in, mods: ownHireMods(rows, patches)}
 			continue
 		}
 		src := l.Named[town.HireTable.Key(r)]
@@ -152,6 +152,13 @@ func checkWho(rows []town.OfferRow, named map[town.OfferKey]mod.Source) error {
 		src := named[key]
 		switch first := i+1 == len(rows) || rows[i+1].Hire != r.Hire; {
 		case !first && !who.Equal(town.HireWho{}):
+			at := i
+			for at+1 < len(rows) && rows[at+1].Hire == r.Hire {
+				at++
+			}
+			if that := named[town.HireTable.Key(rows[at])]; that.Mod != src.Mod {
+				return src.Errorf("[[hire]] %v: mod %q already brings hire %d; give yours another number, or leave %s out here", key, that.Mod, r.Hire, whoKeys)
+			}
 			return src.Errorf("[[hire]] %v: only the first row of hire %d says who he is; leave %s out here", key, r.Hire, whoKeys)
 		case !first:
 		case who.Character == "" && who.Unit == "":

@@ -901,6 +901,9 @@ type missionNotices struct {
 	party    []mapload.PartyMember
 	ids      []sim.EntityID
 	liveTown *Town
+	// hires is the town whose numbers of the mods' hires the mission's men
+	// have (Town.namedHire).
+	hires *Town
 	// hero is who the mission's main hero is (speakerWorld).
 	hero missionHero
 	// entryCount is the prefix minted at mission entry. Joined map actors live

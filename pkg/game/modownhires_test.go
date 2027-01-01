@@ -113,6 +113,24 @@ func TestAModsOwnHireLivesInHisEntry(t *testing.T) {
 			t.Fatalf("the broken entry %+v passes", bad)
 		}
 	}
+	for _, bad := range []modHires{
+		{{Hire: 100, Mod: "x"}},
+		{{Hire: 101}},
+		{{Hire: 101, Mod: "x"}, {Hire: 101, Mod: "y"}},
+		{{Hire: 102, Mod: "x"}, {Hire: 101, Mod: "x"}},
+		{{Hire: 101, Mod: "x", Away: &hireAway{}}},
+		{{Hire: 101, Mod: "x", Away: &hireAway{Cells: hireFacts{{Hire: 102, Hired: true, Men: &two}}}}},
+		{{Hire: 101, Mod: "x", Away: &hireAway{Paid: hireSums{{Hire: 101, Paid: -1}}}}},
+	} {
+		if _, err := markedHireMods(bad); err == nil {
+			t.Fatalf("the broken hire owners %+v pass", bad)
+		}
+	}
+	right := modHires{{Hire: 101, Mod: "x"}, {Hire: 101, Mod: "y", Away: &hireAway{
+		Cells: hireFacts{{Hire: 101, Hired: true, Men: &two}}, Paid: hireSums{{Hire: 101, Paid: 5}}}}}
+	if got, err := markedHireMods(right); err != nil || !reflect.DeepEqual(got, right) {
+		t.Fatalf("the hire owners %+v: %v, %v", right, got, err)
+	}
 
 	hires := []innOffer{{npc: 3}, {npc: 101}, {npc: 102, high: true}, {npc: 103}}
 	p := innProfile{talkers: func(*Town, []innOffer, []int) []innSeat { return []innSeat{{word: innOffer{npc: 9}}} }}

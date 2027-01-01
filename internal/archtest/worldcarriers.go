@@ -48,6 +48,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.restoreModReports":                               {worldCarrierSet},
 	"againrom/pkg/game.carryHireSums":                                   {worldCarrierSet},
 	"againrom/pkg/game.restoreHireSums":                                 {worldCarrierSet},
+	"againrom/pkg/game.Town.hireOwners":                                 {worldCarrierSet},
 	"againrom/pkg/game.carryRegistryDead":                               {worldCarrierSet},
 	"againrom/pkg/game.restoreRegistryDead":                             {worldCarrierSet},
 	"againrom/pkg/game.carryCharacterLocations":                         {worldCarrierSet},

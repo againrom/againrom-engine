@@ -80,7 +80,11 @@ type Snapshot struct {
 	// hireFacts are what the game's cells of the hires do not hold, at
 	// capture; the mod mark writes them.
 	hireFacts hireFacts
-	kept      *keptPart
+	// hireMods are whose hire each number of 101 to 200 is, and what is kept
+	// of a mod's hire while another mod's has his number, at capture; the mod
+	// mark writes them.
+	hireMods modHires
+	kept     *keptPart
 	// dead is the town's registry dead at capture; the mod mark writes it.
 	dead []string
 	// locations are the party members' world-map places at capture; the mod

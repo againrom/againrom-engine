@@ -936,38 +936,43 @@ func (p *hireProfile) endMission(s hireState, at hireEnd, count map[int]hireCoun
 			rows = append(slices.Clip(rows), r)
 		}
 	}
-	for _, r := range rows {
-		n, removed := count[r.identity], false
-		if s.town != nil {
-			mark, _ := s.town.hireMarks.of(r.identity)
-			removed = mark.Removed
-		}
-		r.cells.change(s, r, func(h hireStand) hireStand {
-			if r.lost && n.fallen > 0 {
-				h.open, h.mark = false, 0
+	settle := func(rows []hireRow, count map[int]hireCount) {
+		for _, r := range rows {
+			n, removed := count[r.identity], false
+			if s.town != nil {
+				mark, _ := s.town.hireMarks.of(r.identity)
+				removed = mark.Removed
 			}
-			// Of a mod's own the men who fell are lost and no others, in a
-			// mission left too.
-			if r.ours() && h.mark != 0 {
-				h.men = max(h.men-n.fallen, 0)
-				n.living = h.men
-			}
-			switch {
-			case at == hiresLeft:
-				return h
-			case removed:
+			r.cells.change(s, r, func(h hireStand) hireStand {
+				if r.lost && n.fallen > 0 {
+					h.open, h.mark = false, 0
+				}
+				// Of a mod's own the men who fell are lost and no others, in a
+				// mission left too.
+				if r.ours() && h.mark != 0 {
+					h.men = max(h.men-n.fallen, 0)
+					n.living = h.men
+				}
+				switch {
+				case at == hiresLeft:
+					return h
+				case removed:
+					h.mark = 0
+					return h
+				case h.mark != 0:
+					h.men, h.rest = n.living, r.rest
+				default:
+					h.men = max(h.men, min(h.men+r.back, h.full))
+					h.rest = max(min(h.rest, r.rest)-1, 0)
+				}
 				h.mark = 0
 				return h
-			case h.mark != 0:
-				h.men, h.rest = n.living, r.rest
-			default:
-				h.men = max(h.men, min(h.men+r.back, h.full))
-				h.rest = max(min(h.rest, r.rest)-1, 0)
-			}
-			h.mark = 0
-			return h
-		})
+			})
+		}
 	}
+	settle(rows, count)
+	// Who comes in had his men at home.
+	settle(s.town.seatHires(), nil)
 	if s.town != nil && p.price == hireLadder {
 		s.town.hirePaid = s.town.heldSums()
 	}
@@ -1077,13 +1082,9 @@ func (p *hireProfile) remove(s hireState, id int) bool {
 }
 
 // hires is the hire of the game whose campaign t stands in, as the mods of its
-// book state it.
+// book state it, with the rows the live state of another mod hides.
 func (t *Town) hires() *hireProfile {
-	c := t.bankCampaign()
-	if t == nil || c != nil {
-		return c.hireProfile()
-	}
-	return t.camp.Towns.hiresOver(c.hireProfile())
+	return t.activeHires(t.everyHire())
 }
 
 // hiresLeveled reports that a mod's row or a script may have given a hire
@@ -1098,8 +1099,11 @@ func (t *Town) keepHires() (again func()) {
 	if t == nil {
 		return func() {}
 	}
-	pool, hired, others, facts, paid := t.mercPool, t.mercHired, t.others, t.hireFacts, t.hirePaid
-	return func() { t.mercPool, t.mercHired, t.others, t.hireFacts, t.hirePaid = pool, hired, others, facts, paid }
+	pool, hired, others, facts, paid, marks, mods := t.mercPool, t.mercHired, t.others, t.hireFacts, t.hirePaid, t.hireMarks, t.hireMods
+	return func() {
+		t.mercPool, t.mercHired, t.others, t.hireFacts, t.hirePaid = pool, hired, others, facts, paid
+		t.hireMarks, t.hireMods = marks, mods
+	}
 }
 
 // hireDeal is one hire or dismissal of either game. purse pays price for a

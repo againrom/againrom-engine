@@ -8241,6 +8241,13 @@ and 3 to 15 the rows `NPC03` to `NPC15`.
 Numbers 101 to 200 are a mod's own hires, in both games. His row says who he is, and he
 stands in the tavern or the inn beside those of the game.
 
+The number belongs to the mod. Two mods may choose the same one, and each keeps his own men, sum
+and stock in the save, but the two cannot be on together: the check refuses the later row and
+names the other mod. Choose a number of your own, as the two examples below do. Only a mod that
+loads after the other (`load-after`) may write its row under the same `hire` and `from`: the check
+names what it overrides, and a mod that names another `character` or `unit` there makes the hire
+its own.
+
 Three archers of the first game, from chapter 50 on, 250 gold each:
 
 ```toml
@@ -8277,7 +8284,7 @@ name = "character.old_guard"
 
 # data/towns.toml
 [[hire]]
-hire      = 101
+hire      = 141
 from      = 40
 character = "old_guard"
 town      = 2
@@ -8339,6 +8346,9 @@ def on_between_missions(e):
   and the load window names him; in the second game, where he joins at the march, his hire waits. He is hired again when
   the mod is on, once, with nothing more than he had. On a mission a person
   fights on to its end; a creature leaves as any creature of a mod does.
+- With the mod off and another mod on that has a hire under the same number, the men of the first leave in the
+  same way, and the hire of the other mod is a new one at his own price. Each comes back with his own mod. An
+  older save does not name the mod of a hire: the mod that has the number at the first LOAD gets him.
 
 `againrom -check` refuses, with the file and the line, a number the game has no
 hire for, a value outside its range, a chapter or stage the campaign never comes

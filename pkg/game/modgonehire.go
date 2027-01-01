@@ -48,10 +48,11 @@ func leavable(st sim.ItemStack) bool {
 // his things go to the first hero, or wait in the save for room. The bank keeps
 // his hire. So goes a man of a mod's own hire that has no row now, creature or
 // person; his gear and his bag go with him, for a town's hire has only what his
-// row gives, and each switch of the mod would give it once more.
-func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources, loss *modTownLoss) {
-	if !src.mods.changed || s.Town == nil {
-		return
+// row gives, and each switch of the mod would give it once more. A mod whose
+// hire comes back has his squad built from his entry.
+func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources, loss *modTownLoss) error {
+	if s.Town == nil || !src.mods.changed && s.Town.hires() == s.Town.everyHire() {
+		return nil
 	}
 	var state hireState
 	if c := secondOf(s); c != nil {
@@ -64,7 +65,7 @@ func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources,
 		if who := m.Membership(); who.Own() {
 			if _, ok := s.Town.hires().row(who.Identity); !ok {
 				left = append(left, m.ID)
-				name := in.definitionName(m, int(m.Class), &in.Words, m.Name)
+				name := in.definitionName(s.Town.namedHire(m), int(m.Class), &in.Words, m.Name)
 				loss.add(ui.ModMismatchRow{Kind: ui.ModMismatchOwnHire, Fate: ui.ModFateKept, What: name})
 				continue
 			}
@@ -83,8 +84,14 @@ func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources,
 	if len(left) != 0 {
 		s.Town.refundCityGroups(s.Carried, left)
 	}
+	if len(s.Town.seatHires()) != 0 {
+		if err := s.restoreHiredMercenaries(in.Table); err != nil {
+			return err
+		}
+		s.Town.settleCityGroups(s.Carried)
+	}
 	if len(gone) == 0 {
-		return
+		return nil
 	}
 	fate := ui.ModFateLost
 	if len(loss.mods.absent()) != 0 {
@@ -113,4 +120,5 @@ func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources,
 			}
 		}
 	}
+	return nil
 }

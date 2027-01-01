@@ -103,7 +103,11 @@ type Town struct {
 	// hireFacts are what the game's own cells of the hires do not hold
 	// (hireFacts); nil for a campaign no mod's row or level touched.
 	hireFacts hireFacts
-	kept      *keptPart
+	// hireMods are whose hire each number of 101 to 200 is, and what is kept
+	// of a mod's hire while another mod's has his number (modHires); nil for
+	// none.
+	hireMods modHires
+	kept     *keptPart
 	// dead are the registry keys of the characters dead in the registry
 	// (carryRegistryDead), sorted; nil at a new campaign.
 	dead []string

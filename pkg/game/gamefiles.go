@@ -657,9 +657,9 @@ func MultiplayerMapRuleOf(g base.Game) MultiplayerMapRule { return filesOf(g).mu
 // tableEdition is mapload.TableEdition(t), as a value.
 func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(t) }
 
-// hireProfile is the hire of the game campaign c belongs to: the bank's, as
+// everyHire is the hire of the game campaign c belongs to: the bank's, as
 // the book bound last states it, and the tavern's for no bank campaign.
-func (c *secondCampaign) hireProfile() *hireProfile {
+func (c *secondCampaign) everyHire() *hireProfile {
 	switch {
 	case c == nil:
 		return &tavernHires
@@ -667,6 +667,15 @@ func (c *secondCampaign) hireProfile() *hireProfile {
 		return c.hire
 	}
 	return &bankHires
+}
+
+// hireProfile is the hire of the game campaign c belongs to, with the rows the
+// live state of another mod hides from the campaign.
+func (c *secondCampaign) hireProfile() *hireProfile {
+	if c == nil {
+		return c.everyHire()
+	}
+	return c.home().activeHires(c.everyHire())
 }
 
 // hireProfile is the hire of the game whose catalog the book is, as its mods

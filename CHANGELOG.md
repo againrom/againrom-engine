@@ -36,6 +36,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Closing the window in a network game now says that your hero could not be saved and waits. A selection also stays after the menu is opened during a right-button drag.
 - [ROM2] Play now plays after Stop once the music has faded out. The track stopped at once, and so did the music of every later screen.
 - [BASE] In a network game, an order to a cell far off the map, which only a spoiled message can bring, no longer stops every game of the session.
+- [BASE] A hire of a mod now belongs to his mod. With that mod off and another on whose hire has the same number, the men you hired became the other mod's, or his man went along unpaid. Now he waits for his own mod, and the other mod's hire is offered anew at his own price.
 
 ### For map makers and modders
 
@@ -56,6 +57,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor, Undo after saving a renumbered global now gives back the maps that are not open and the town offers. An offer naming the global made Undo refuse.
 - [BASE] The command-line check of a mission now opens the map the game opens when a mod replaces it for one class or sex. The guide no longer says in one place that such a row is refused.
 - [BASE] In the map editor, units keep the colours of their player on sharper unit pictures.
+- [BASE] The check of a mod now says plainly when two mods bring a hire under one number. The two examples of the guide no longer share a number.
 
 ## 0.184.0
 

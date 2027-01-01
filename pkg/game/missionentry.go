@@ -639,6 +639,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.cheats.campaign = r.town.holdsDestinations()
 	mw.setTraceFlags(r.town.traceFlags())
 	mw.mission.fall = r.fill.fall
+	mw.mission.hires = r.town
 	mw.mission.buildings = r.fill.buildings
 	if r.fresh() && ports.session.liveMission != r.n {
 		mw.carryUnlock(ports.session.live)
