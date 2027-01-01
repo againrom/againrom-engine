@@ -61,6 +61,9 @@ type KeptActor struct {
 	// last one does not move them (UNIT-351, PARTY-ENDCULL-026). A zero
 	// HealthMax holds none, and both are derived.
 	HealthMax, ManaMax int32
+	// DefenceLost is what a fall took off the Defence until his next derive
+	// (UNIT-709). Not in the leaf.
+	DefenceLost int32 `json:"-"`
 	// KillValue is a Human's +0x1c, what a kill of him pays by; only an item
 	// use or his constructor computes it (HERO-453, R2-ENGINE-4957).
 	KillValue     int32
@@ -85,9 +88,17 @@ func (p *PartyMember) changeKept(change func(*KeptActor)) {
 	}
 }
 
-// dropKeptPools ends p's held maxima, as a derive does.
+// dropKeptPools ends p's held maxima and halved Defence, as a derive does.
 func (p *PartyMember) dropKeptPools() {
-	p.changeKept(func(k *KeptActor) { k.HealthMax, k.ManaMax = 0, 0 })
+	p.changeKept(func(k *KeptActor) { k.HealthMax, k.ManaMax, k.DefenceLost = 0, 0, 0 })
+}
+
+// KeepHalvedDefence holds defence, when it is half of what p derives to.
+func (p *PartyMember) KeepHalvedDefence(t *Table, defence int32) {
+	d, _, _ := PartyDisplayWithTable(*p, t)
+	if full := d.Combat.Defence; defence != full && defence == full/2 {
+		p.changeKept(func(k *KeptActor) { k.DefenceLost = full - defence })
+	}
 }
 
 // KillValue is the member's +0x1c now: the one he holds, else the one his

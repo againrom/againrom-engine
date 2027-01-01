@@ -515,8 +515,12 @@ func worldCarrierSet() []worldCarrier {
 			writer: func(c carrierSave) error { return finalizeCurrentOrderSpellAbsence(c.doc) }},
 		{home: "spell book selection",
 			decode: map[carrierRecord]func(carrierDecode) error{
-				selectionRecord: func(c carrierDecode) error { return matchCurrentBookSelection(c.state.Document, c.actions) }},
+				selectionRecord: func(c carrierDecode) error {
+					return matchCurrentBookSelection(c.state.Document, c.actions, c.table)
+				}},
 			writer: func(c carrierSave) error { return finalizeCurrentBookSelection(c.doc) }},
+		{home: "the hand-over Spell a loaded record was left with", stage: lateStage,
+			writer: func(c carrierSave) error { return writeHandOverSpells(c.doc, c.s) }},
 		{home: "World carrier absence: cell tails, cell records, motion cells, Sack keys and blocks",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				actionsRecord: func(c carrierDecode) error {
@@ -544,11 +548,10 @@ func worldCarrierSet() []worldCarrier {
 	}
 }
 
-// seatTownPurse seeds a mission that does not resume a saved World with the
-// between-mission purse, a session with its players' own. Exact Player
-// bindings have already restored the current Money; a participant shortcut
-// must not overwrite it or invent a SelfSlot. A balance above 32 bits whose
-// word the loaded purse is was restored too, and stays.
+// seatTownPurse seeds a mission that resumes no saved World with the purse of
+// the town, a session with its players' own. Exact Player bindings have
+// restored the current Money, which a participant shortcut must not overwrite.
+// So was a balance above 32 bits whose word the loaded purse is; it stays.
 func seatTownPurse(c carrierSeat) error {
 	r, ms := c.r, c.ms
 	if r.snap != nil || ms.savedDocument != nil && ms.savedDocument.PlayerPurses != nil {

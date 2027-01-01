@@ -111,9 +111,7 @@ func TestCurrentSAVFireBallAimedAtMovingUnit(t *testing.T) {
 }
 
 // A victim saved between cells keeps its sub-cell position: SAVE writes it
-// into the actor's Position block from the step it is paying, a cold LOAD
-// restores that step, which the pursuer's picker reads, and the two worlds
-// run on alike.
+// from the step it pays, a cold LOAD restores that step, and both run on alike.
 func TestASaveCarriesAWalkingVictimsSubCellPosition(t *testing.T) {
 	f := castOrderFront(t)
 	live := f.live.world
@@ -259,9 +257,8 @@ func TestCurrentCastOrderCarriesItsUnitCastFlag(t *testing.T) {
 			if spell == 0 || int(spell) > len(spells) || spells[spell-1] == 0 {
 				t.Fatal("current cast lacks exact sparse-book Spell node")
 			}
-			selected := savedRecordValueForTest(t, doc.Objects[spells[spell-1]-1], "This")
-			if got := savedRecordValueForTest(t, r, "U44"); got == 0 || got != selected {
-				t.Fatalf("admitted current book selection U44=%#x, current Spell%d key%#x", got, spell, selected)
+			if got := savedRecordValueForTest(t, r, "U44"); got != 0 {
+				t.Fatalf("U44=%#x while the cast charges, want 0", got)
 			}
 			order := savedRecordRawForTest(t, r, "U158")
 			target := uint32(0)
@@ -276,7 +273,7 @@ func TestCurrentCastOrderCarriesItsUnitCastFlag(t *testing.T) {
 				t.Fatalf("order +0x5c = %d, want %d: the original restores the wrong cast action", order[0x5c], tc.flag)
 			}
 			// A mission that ends here leaves the same Order in the town (SAV-1990).
-			kept := keptMotions(w, nil)[1]
+			kept := keptMotions(w, nil).kept[1]
 			for at := range order[:144] {
 				if key := at >= 0x28 && at < 0x2c || at >= orderSpellAt && at < orderSpellAt+4; !key && kept.Order[at] != order[at] {
 					t.Fatalf("kept order +%#x = %#x, a mission SAVE writes %#x", at, kept.Order[at], order[at])
@@ -325,15 +322,9 @@ func TestCompletedBookAdmissionKeepsTheSelectionOfAKeylessSpellRecord(t *testing
 		sim.Step(w, nil)
 	}
 	_, doc, actions := saveCurrentEffect(t, f)
-	// The cast wire's output when the slot's Spell record is new this session
-	// (a book root's minted slot): the record has no key, so U44 holds 0.
+	// The slot's Spell record is new this session and has no key yet.
 	r := castOrderRecord(t, doc, actions, 1)
 	spells, _ := savedObjectRefs(&r, "Spells")
-	for i := range doc.Objects {
-		if doc.Objects[i].Class == r.Class && savedRecordValueForTest(t, doc.Objects[i], "Identity") == savedRecordValueForTest(t, r, "Identity") {
-			savedObjectSetValue(&doc.Objects[i], "U44", 0)
-		}
-	}
 	savedObjectSetValue(&doc.Objects[spells[5]-1], "This", 0)
 	for _, finalize := range []bool{false, true} {
 		keyed, err := sav.CompleteDocumentKeys(doc)
@@ -355,75 +346,106 @@ func TestCompletedBookAdmissionKeepsTheSelectionOfAKeylessSpellRecord(t *testing
 			t.Fatal(err)
 		}
 		cold := openCurrentEffectSave(t, f, raw)
-		if got := cold.live.world.Entities()[0].AdmittedBookSpell; finalize != (got == 6) {
-			t.Fatalf("finalize %v: cold LOAD selection %d", finalize, got)
-		}
-		if finalize {
-			assertCurrentWorldEqual(t, w, cold.live.world, "completed key selection cold LOAD")
-		}
+		// The actions leaf alone states the selection of the first game.
+		assertCurrentWorldEqual(t, w, cold.live.world, "completed key selection cold LOAD")
 	}
 }
 
-func TestCompletedBookAdmissionWritesCurrentSelectionOnFirstSave(t *testing.T) {
-	for _, command := range []sim.Command{sim.Cast(1, 2, 6), sim.CastAt(1, 3, sim.CellPoint{X: 14, Y: 10})} {
-		f := castOrderFront(t)
-		initial, _, _ := saveCurrentEffect(t, f)
-		f = openCurrentEffectSave(t, f, initial)
+// setHandOver is doc with the key of book slot spell in U44 of actor 1.
+func setHandOver(t *testing.T, doc sav.DocumentData, a *currentActionData, spell uint16) []byte {
+	t.Helper()
+	doc, err := sav.CloneDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range a.Bindings {
+		if b.ID == 1 && !b.Structure && !b.Missing {
+			r := &doc.Objects[b.Object-1]
+			key := bookSpellKey(&doc, r, spell)
+			if key == 0 {
+				t.Fatalf("book slot %d has no key", spell)
+			}
+			savedObjectSetValue(r, "U44", key)
+		}
+	}
+	raw, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// Each SAVE of a book cast writes 0 in U44; the leaf has the Spell (SAV-1545).
+// An older save opens the same. What a refused order left stays until a cast.
+func TestABookCastLeavesTheHandOverSpellEmptyInEverySave(t *testing.T) {
+	handOver := func(t *testing.T, f *FrontEnd) ([]byte, sav.DocumentData, *currentActionData, uint16) {
+		t.Helper()
+		raw, doc, a := saveCurrentEffect(t, f)
+		r := castOrderRecord(t, doc, a, 1)
+		key := savedRecordValueForTest(t, r, "U44")
+		slot := savedSpellSlot(&doc, &r, key)
+		if key != 0 && slot == 0 {
+			t.Fatalf("U44=%#x names no Spell of the book", key)
+		}
+		return raw, doc, a, slot
+	}
+	for _, cell := range []bool{false, true} {
+		f, spell := castEntryFront(t, cell), uint16(6)
+		if cell {
+			spell = 3
+		}
+		raw, _, _, _ := handOver(t, f)
+		f = openCurrentEffectSave(t, f, raw)
 		w := f.live.world
-		stepUntilCastBegins(w, 1, command)
-		if len(w.Actions().Books) != 1 {
-			t.Fatal("cast was not admitted")
-		}
-		for tick := 0; len(w.Actions().Books) != 0 || w.Entities()[0].PendingOrder.Kind != sim.PendingNone; tick++ {
-			if tick == 96 {
-				t.Fatal("cast did not complete")
+		moments := map[uint8]string{sim.BookPhaseApproach: "walk", 1: "wind-up"}
+		seen := map[string]bool{}
+		for tick := 0; !seen["idle"]; tick++ {
+			if tick == 2000 {
+				t.Fatalf("cell %v: the cast showed only %v", cell, seen)
+			}
+			at := ""
+			if books := w.Actions().Books; len(books) != 0 {
+				at = moments[books[0].Phase]
+			} else if e := w.Entities()[0]; seen["wind-up"] && e.CastWait != 0 {
+				at = "recovery"
+			} else if seen["recovery"] && e.PendingOrder.Kind == sim.PendingNone {
+				at = "idle"
+			}
+			if at != "" && !seen[at] {
+				seen[at] = true
+				raw, doc, a, slot := handOver(t, f)
+				if admitted := w.Entities()[0].AdmittedBookSpell; slot != 0 || at != "walk" && admitted != spell {
+					t.Fatalf("cell %v, %s: U44 names slot %d with Spell %d admitted, want 0 and %d", cell, at, slot, admitted, spell)
+				}
+				// With no cell planes the LOAD refuses a cloud here.
+				if len(w.CellEffects()) == 0 {
+					assertCurrentWorldEqual(t, w, openCurrentEffectSave(t, f, raw).live.world, at+" cold LOAD")
+					older := openCurrentEffectSave(t, f, setHandOver(t, doc, a, spell))
+					assertCurrentWorldEqual(t, w, older.live.world, at+" LOAD of an older save")
+					if _, _, _, slot := handOver(t, older); slot != 0 {
+						t.Fatalf("cell %v, %s: an older save keeps slot %d in U44", cell, at, slot)
+					}
+				}
 			}
 			sim.Step(w, nil)
 		}
-		raw, doc, actions := saveCurrentEffect(t, f)
-		r := castOrderRecord(t, doc, actions, 1)
-		spells, _ := savedObjectRefs(&r, "Spells")
-		slot := uint16(6)
-		if command.Kind == sim.KindCastAt {
-			slot = 3
+		if !seen["walk"] || !seen["wind-up"] {
+			t.Fatalf("cell %v: the cast showed only %v", cell, seen)
 		}
-		want := savedRecordValueForTest(t, doc.Objects[spells[slot-1]-1], "This")
-		if got := savedRecordValueForTest(t, r, "U44"); got == 0 || got != want {
-			t.Fatalf("first SAVE after completed cast U44=%#x, admitted slot%d key%#x", got, slot, want)
+	}
+
+	f := castOrderFront(t)
+	_, doc, a, _ := handOver(t, f)
+	f = openCurrentEffectSave(t, f, setHandOver(t, doc, a, 6))
+	for cycle := range 2 {
+		raw, _, _, slot := handOver(t, f)
+		if admitted := f.live.world.Entities()[0].AdmittedBookSpell; slot != 6 || admitted != 0 {
+			t.Fatalf("SAVE %d: a left Spell 6 became slot %d, Spell %d admitted", cycle, slot, admitted)
 		}
-		if command.Kind == sim.KindCastAt {
-			continue
-		}
-		cold := openCurrentEffectSave(t, f, raw)
-		assertCurrentWorldEqual(t, w, cold.live.world, "completed book admission cold LOAD")
-		loss, err := sav.CloneDocumentData(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		actor := castOrderRecord(t, loss, actions, 1)
-		for i := range loss.Objects {
-			if loss.Objects[i].Class == actor.Class && savedRecordValueForTest(t, loss.Objects[i], "Identity") == savedRecordValueForTest(t, actor, "Identity") {
-				savedObjectSetValue(&loss.Objects[i], "U44", 0)
-			}
-		}
-		lostRaw, err := sav.EncodeDocumentData(loss)
-		if err != nil {
-			t.Fatal(err)
-		}
-		lost := openCurrentEffectSave(t, f, lostRaw)
-		if lost.live.world.Entities()[0].AdmittedBookSpell != 0 || lost.live.world.Hash() == w.Hash() {
-			t.Fatal("ordinary selection removal failed its cold loss control")
-		}
-		_, next, nextActions := saveCurrentEffect(t, cold)
-		if got := savedRecordValueForTest(t, castOrderRecord(t, next, nextActions, 1), "U44"); got != want {
-			t.Fatalf("cold SAVE lost completed book admission: %#x != %#x", got, want)
-		}
-		for tick := 0; tick < 3; tick++ {
-			sim.Step(w, nil)
-			sim.Step(cold.live.world, nil)
-			if w.Hash() != cold.live.world.Hash() {
-				t.Fatal("completed selection changed post-LOAD continuation")
-			}
-		}
+		f = openCurrentEffectSave(t, f, raw)
+	}
+	stepUntilCastBegins(f.live.world, 1, sim.CastAt(1, 3, sim.CellPoint{X: 14, Y: 10}))
+	if _, _, _, slot := handOver(t, f); slot != 0 {
+		t.Fatalf("a cast order left slot %d in U44", slot)
 	}
 }

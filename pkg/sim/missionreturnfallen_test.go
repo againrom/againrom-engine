@@ -6,19 +6,15 @@ import (
 	"testing"
 )
 
-// TestMissionReturnRaisesARestorableBandBody: PARTY-ENDCULL-026 keeps every
-// band actor of the participant without a health test and resets its pools
-// from their maxima. A band actor the K key's command felled to -1, and one the
-// L key's damage command downed at 0, are raised: full pools, no corpse stage,
-// the defence the fall halved left halved (UNIT-709), and the
-// experience, pack and worn set they fell with. A band actor the same damage
-// took to -10 inside its dying window (PARTY-CULL-004), a fallen creature and
-// another slot's fallen band actor are not raised.
+// PARTY-ENDCULL-026 keeps every band actor of the participant without a health
+// test. The fallen at 0 to -9 are raised: full pools, no stage, the halved
+// defence (UNIT-709), their experience, pack and worn set. One at -10
+// (PARTY-CULL-004), a creature and another slot's actor are not.
 func TestMissionReturnRaisesARestorableBandBody(t *testing.T) {
 	ents := []Entity{
 		{ID: 1, X: 1, Y: 1, HP: 60, MaxHP: 100, Mana: 5, MaxMana: 40, Defence: 20, DyingTime: 8, Owner: SelfSlot, TypeID: HumanTypeID},
 		{ID: 2, X: 3, Y: 1, HP: 70, MaxHP: 90, Mana: 3, MaxMana: 30, Defence: 53, DyingTime: 8, Owner: SelfSlot, TypeID: HumanTypeID},
-		{ID: 3, X: 5, Y: 1, HP: 50, MaxHP: 80, Mana: 0, MaxMana: 20, Defence: 30, DyingTime: 8, Owner: SelfSlot, TypeID: HumanTypeID},
+		{ID: 3, X: 5, Y: 1, HP: 50, MaxHP: 80, Mana: 0, MaxMana: 20, Defence: 30, DyingTime: 8, Owner: SelfSlot, TypeID: HumanTypeID, Humanoid: true},
 		{ID: 4, X: 7, Y: 1, HP: 40, MaxHP: 40, Defence: 10, DyingTime: 8, Owner: SelfSlot, TypeID: HumanTypeID},
 		{ID: 5, X: 1, Y: 5, HP: 40, MaxHP: 40, Defence: 10, DyingTime: 8, Owner: SelfSlot, TypeID: PersistHigh},
 		{ID: 6, X: 3, Y: 5, HP: 40, MaxHP: 40, Defence: 10, DyingTime: 8, Owner: SelfSlot + 1, TypeID: HumanTypeID},
@@ -57,13 +53,25 @@ func TestMissionReturnRaisesARestorableBandBody(t *testing.T) {
 		left[id] = cmdEntity(t, w, id)
 	}
 
+	// The end of an effect derives its bearer (UNIT-709).
+	for _, spell := range []uint16{9, 10} {
+		w.attached = append(w.attached, ActiveEffect{Target: 3, Spell: spell, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 5, Remaining: 100})
+	}
+	placed := w.sourceMutationCopy(2)
+	placed.entities[2].Derived = DerivedWords{Present: true, Defence: 40}
+	if err := placed.NormalizeMissionSurvivors(SelfSlot); err != nil {
+		t.Fatal(err)
+	}
+	if e := cmdEntity(t, &placed, 3); e.Defence != 40 {
+		t.Fatalf("actor 3 with a map's values: defence %d, want the derived 40", e.Defence)
+	}
 	if err := w.NormalizeMissionSurvivors(SelfSlot); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.BoundarySurvivors(SelfSlot); !reflect.DeepEqual(got, []EntityID{1, 2, 3}) {
 		t.Fatalf("the boundary keeps %v, want [1 2 3]", got)
 	}
-	for id, defence := range map[EntityID]int32{1: 20, 2: 26, 3: 15} {
+	for id, defence := range map[EntityID]int32{1: 20, 2: 26, 3: 30} {
 		e := cmdEntity(t, w, id)
 		if !e.Alive() || e.HP != e.MaxHP || e.Mana != e.MaxMana || e.Decay != DecayNone || e.Dwell != 0 || e.Defence != defence {
 			t.Fatalf("actor %d health %d/%d mana %d/%d stage %d dwell %d defence %d, want full pools, no stage and defence %d",

@@ -78,19 +78,22 @@ func currentActionRunEnd(e sim.Entity) uint32 {
 // ended mission the state that actor holds after the cull. A member the
 // mission did not hold keeps the state it had. moved is keptMotions of the
 // World before its reset; an actor not in it is read as the reset left him.
-func carryKeptActors(world *sim.World, state *SnapshotSAVDocument, carried []mapload.PartyMember, byParty map[string]sim.EntityID, moved map[sim.EntityID]*mapload.KeptActor) error {
+func carryKeptActors(world *sim.World, state *SnapshotSAVDocument, carried []mapload.PartyMember, byParty map[string]sim.EntityID, moved missionMotions) error {
 	entities := make(map[sim.EntityID]sim.Entity)
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
 	}
 	left := newMissionLeavings(world, state)
+	if moved.kept != nil {
+		left.affected = moved.affected
+	}
 	for i := range carried {
 		id, bound := byParty[carried[i].ID]
 		e, live := entities[id]
 		if !bound || !live || !e.Alive() {
 			continue
 		}
-		kept := moved[id]
+		kept := moved.kept[id]
 		if kept == nil {
 			var err error
 			if kept, err = left.motion(e); err != nil {
@@ -105,22 +108,30 @@ func carryKeptActors(world *sim.World, state *SnapshotSAVDocument, carried []map
 	return nil
 }
 
+// missionMotions is what keptMotions read, with the actors, fallen ones too,
+// an effect stood on.
+type missionMotions struct {
+	kept     map[sim.EntityID]*mapload.KeptActor
+	affected map[sim.EntityID]bool
+}
+
 // keptMotions reads what each living actor is doing before the mission's end
 // resets him: the original's cull leaves Position, Mover and Order as they
 // are (SAV-1353, SAV-1393). An actor whose walk has no saved form is left
 // out, so that it holds up no mission's end.
-func keptMotions(world *sim.World, state *SnapshotSAVDocument) map[sim.EntityID]*mapload.KeptActor {
-	out := map[sim.EntityID]*mapload.KeptActor{}
+func keptMotions(world *sim.World, state *SnapshotSAVDocument) missionMotions {
+	out := missionMotions{kept: map[sim.EntityID]*mapload.KeptActor{}}
 	if world == nil {
 		return out
 	}
 	left := newMissionLeavings(world, state)
+	out.affected = left.affected
 	for _, e := range world.Entities() {
 		if !e.Alive() {
 			continue
 		}
 		if kept, err := left.motion(e); err == nil {
-			out[e.ID] = kept
+			out.kept[e.ID] = kept
 		}
 	}
 	return out
@@ -738,6 +749,9 @@ func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character, ta
 			k.VictimKinds = held.VictimKinds
 		}
 		party[i].Kept = k
+		if basis := chars[i].Basis; basis != nil && table != nil && tableFiles(table).entryDerive && chars[i].Class == "Human" {
+			party[i].KeepHalvedDefence(table, data.ReadHumanDefence(basis.Human.Fields.Defence[:]).Defence)
+		}
 	}
 	for i := range party {
 		if party[i].Kept != nil {

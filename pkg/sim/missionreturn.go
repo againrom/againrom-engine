@@ -9,8 +9,8 @@ import (
 // discarding the World (PARTY-ENDCULL-026). Only bodies at 0 through -9 HP
 // can still be raised by Heal and rejoin the party (PARTY-CULL-004).
 // ROM1 keeps half defence (UNIT-709). ROM2 derives the hero again
-// (R2-ENGINE-7618). The ordinary inverse removes each effect before the
-// pools refill so temporary maxima cannot carry over.
+// (R2-ENGINE-7618), as the end of an effect does in both (UNIT-709). The
+// inverse removes each effect before the pools refill.
 // Inventory, progression, equipment timers and regeneration residues remain.
 func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) error {
 	ids := w.BoundarySurvivors(owner)
@@ -76,6 +76,14 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 		if !keep[n.attached[i].Target] {
 			i++
 			continue
+		}
+		id, derives := n.attached[i].Target, n.attached[i].Mode&EffectContinuous == 0 && n.attached[i].Kind != EffectNone
+		// Once per body, and before the removal, which may end a map's values.
+		if at := slices.Index(fallen, id); derives && at >= 0 {
+			fallen = slices.Delete(fallen, at, at+1)
+			if e := &n.entities[indexOfEntity(n.entities, id)]; e.nativeHumanoid() && !n.game.deriveFallenOnReturn {
+				e.setCurrentDefence(doubledDefence(e.Defence))
+			}
 		}
 		if !n.removeAttachedAt(i) {
 			return fmt.Errorf("mission return cannot remove attached effect")

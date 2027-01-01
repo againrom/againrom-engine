@@ -1347,7 +1347,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	matchCurrentDetectors(ms, a)
 	matchCurrentWornSpells(ms, a)
 	matchCurrentWithdrawalThresholds(ms, a)
-	if err := decodeWorldCarriersFrom(selectionRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {
+	if err := decodeWorldCarriersFrom(selectionRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a, table: table}); err != nil {
 		return err
 	}
 	if err := decodeWorldCarriersFrom(orderRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {

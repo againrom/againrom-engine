@@ -169,7 +169,11 @@ func (t *currentTownRows) diary(records []sim.SavedDiary, table *mapload.Table) 
 func (t *currentTownRows) keepActors(party []mapload.PartyMember) {
 	for _, row := range t.Kept {
 		if row.Member >= 0 && row.Member < len(party) {
-			party[row.Member].Kept = row.Actor.Clone()
+			kept := row.Actor.Clone()
+			if old := party[row.Member].Kept; old != nil && kept != nil {
+				kept.DefenceLost = old.DefenceLost
+			}
+			party[row.Member].Kept = kept
 		}
 	}
 }

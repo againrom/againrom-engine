@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM1] A hero who fell while a spell's effect was on him and was still lying at the victory now comes to town with the highest health and mana his experience has earned. He used to get them only at the next mission.
 - [ROM2] In a mission, equal things on the ground now join into one pile whoever dropped them, as in the original. A sack no longer changes its order, value or picture after a LOAD.
 - [ROM2] A saved mission of an older build now opens in one more case of damage inside the file.
 - [ROM2] A mission you saved now opens as you left it also when the second copy of it inside the file is damaged. In that case a ghost could walk another way and a wall of fire could let units through. The bodies on the ground no longer fall once more, and a hire who fell is still counted as fallen.

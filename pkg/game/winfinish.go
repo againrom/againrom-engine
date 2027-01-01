@@ -11,14 +11,11 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A won mission is finished by one table of rows, in the shape of the second
-// game's departure rows. A row set is a campaign model's answer to a win: a
-// guard, its rows, the route a successor takes and the return to town. The
-// first row of the set whose guard holds finishes the win: its writes run in
-// order, a write that refuses ends the win at -1, and the first exit whose
-// gate holds answers the next place. The first game is the reduced second
-// game: its row set reads the campaign registry for the successor, the
-// payment and the AutoGetMission travel, and a guest chain is one more row.
+// A won mission is finished by a row set, a campaign model's answer to a win.
+// The first row whose guard holds finishes it: its writes run in order, a
+// write that refuses ends the win at -1, and the first exit whose gate holds
+// answers the next place. The first game's set reads the campaign registry for
+// the successor, the payment and the AutoGetMission travel.
 
 // winInput is one won mission the finisher completes. seam is that the win
 // came through the mission's acknowledged advance, won that the advance's
@@ -95,7 +92,7 @@ type winState struct {
 	// source and moved are the mission's saved document and the motions the
 	// placed actors held before the carry reset them.
 	source  *SnapshotSAVDocument
-	moved   map[sim.EntityID]*mapload.KeptActor
+	moved   missionMotions
 	waiting []mapload.PartyMember
 	home    *Town
 	city    *originalCitySaveState

@@ -17,7 +17,7 @@ func carriedParty(party []mapload.PartyMember, world *sim.World, ids []sim.Entit
 // A mission return keeps graph identities separately from the value-only party
 // handles. The parallel runtime IDs are used before that boundary drops them.
 // moved is keptMotions of the World before its reset, where there was one.
-func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party []mapload.PartyMember, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, table *mapload.Table, moved ...map[sim.EntityID]*mapload.KeptActor) ([]mapload.PartyMember, *cityObjectTopology, error) {
+func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party []mapload.PartyMember, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, table *mapload.Table, moved ...missionMotions) ([]mapload.PartyMember, *cityObjectTopology, error) {
 	carried := carriedParty(party, world, ids, roster)
 	if world == nil {
 		return carried, nil, nil
@@ -33,12 +33,19 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 		}
 		byParty[liveParty[i].ID] = id
 	}
-	var before map[sim.EntityID]*mapload.KeptActor
+	var before missionMotions
 	if len(moved) != 0 {
 		before = moved[0]
 	}
 	if err := carryKeptActors(world, state, carried, byParty, before); err != nil {
 		return nil, nil, err
+	}
+	if table != nil && tableFiles(table).entryDerive {
+		for i := range carried {
+			if e, ok := world.Entity(byParty[carried[i].ID]); ok && e.Alive() && e.Humanoid {
+				carried[i].KeepHalvedDefence(table, e.Defence)
+			}
+		}
 	}
 	registry := world.SavedObjects()
 	if registry == nil {

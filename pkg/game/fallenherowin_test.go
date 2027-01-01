@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -104,12 +105,9 @@ func fallenHeroWinTown(t *testing.T, ms *Mission, table *mapload.Table) *FrontEn
 	return f
 }
 
-// A hero felled by the K key still lies at health -9 through 0 when his
-// companion's ordered Heal raises the fallen ally and the script wins. The
-// win's town carries the experience he earned, the bow he picked up, the mace
-// he carried and the sword he wore; the finished world holds him raised at
-// full health, and the next mission opens with him at full health holding
-// all of it.
+// A hero felled by the K key still lies fallen when his companion's ordered
+// Heal raises the ally and the script wins. The town carries his experience,
+// pack and worn sword, and the next mission opens with him at full health.
 func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 	ms, mw, table := fallenHeroWinMission(t)
 	_, earned, pack, worn := fallenHeroWinEarn(t, ms, mw)
@@ -149,6 +147,22 @@ func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 			raised.HP, raised.MaxHP, raised.Decay, raised.Defence, earned.Defence>>1)
 	}
 
+	// The town SAVE holds the half too, and a LOAD of it keeps the half.
+	townDefence := func(p mapload.PartyMember) data.HumanState {
+		t.Helper()
+		h, _, err := cityHumanSource{town: true}.state(p, f.Table, sav.CityUnitData{Token: make([]byte, 29)})
+		if err != nil || h.Defence.Defence != earned.Defence>>1 {
+			t.Fatalf("town record: defence %d, %v, want %d", h.Defence.Defence, err, earned.Defence>>1)
+		}
+		return h
+	}
+	char := sav.Character{Class: "Human", Basis: &sav.ActorBasis{}, Town: sav.TownActorState{State: cullActorState, Done: cullActorDone, Deadline: 623}}
+	char.Basis.Human.Fields.Defence = townDefence(f.Carried[0]).Defence.Bytes()
+	loaded := mapload.CloneParty(f.Carried[:1])
+	loaded[0].Kept = nil
+	keepLoadedTownActors(loaded, []sav.Character{char}, f.Table)
+	townDefence(loaded[0])
+
 	next, err := StartMission(f.Archives.Containers, f.Town.Chapter(), f.Table, openDifficulty, f.Carried)
 	if err != nil {
 		t.Fatalf("StartMission(%d): %v", f.Town.Chapter(), err)
@@ -165,6 +179,35 @@ func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 	}
 	t.Logf("fallen at health %d when the script won; town hero experience %v; mission %d opened him at %d/%d",
 		fallen.HP, carry.SkillXP, f.Town.Chapter(), opened.HP, opened.MaxHP)
+}
+
+// An effect that ends with the mission derives its bearer, fallen or not, so he
+// comes home with no halved defence and no old maxima (UNIT-709, UNIT-1005).
+func TestAFallenHeroUnderAnEffectComesHomeDerived(t *testing.T) {
+	for _, affected := range []bool{false, true} {
+		ms, mw, table := fallenHeroWinMission(t)
+		fallenHeroWinEarn(t, ms, mw)
+		mw.affect(1, true)
+		mw.tick()
+		if affected && !ms.World.RestorePotionEffect(1, sim.ActiveEffect{Target: 1, Kind: sim.EffectHealthRegeneration,
+			Mode: sim.EffectDuration, Magnitude: 5, Remaining: 1000}) {
+			t.Fatal("the fallen hero takes no effect")
+		}
+		if e, _ := mw.entity(1); !e.Restorable() {
+			t.Fatalf("hero at health %d, want him fallen", e.HP)
+		}
+		moved := keptMotions(ms.World, nil)
+		if err := ms.World.NormalizeMissionSurvivors(sim.SelfSlot); err != nil {
+			t.Fatal(err)
+		}
+		carried, _, err := currentMissionCityParty(ms.World, nil, ms.Party, ms.Start.IDs, nil, table, moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k := carried[0].Kept; k == nil || (k.HealthMax == 0) != affected || (k.DefenceLost == 0) != affected {
+			t.Fatalf("affected %v: the hero keeps %+v", affected, k)
+		}
+	}
 }
 
 // TestAHeroAtMinusTenBeforeTheWinLoses holds the win's boundary. The

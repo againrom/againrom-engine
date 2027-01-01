@@ -8,8 +8,8 @@ import (
 )
 
 // bodyRecordReferences reads a body's order words from its loaded record:
-// U5C, U64 and the identity U68 names. U44 is the book selection and U40 the
-// kill credit, each written from its own World state.
+// U5C, U64 and the identity U68 names. U40 is the
+// kill credit, and writeHandOverSpells writes U44.
 func bodyRecordReferences(doc *sav.DocumentData, record *sav.DocumentRecordData) [3]uint32 {
 	var references [3]uint32
 	for i, name := range []string{"U5C", "U64"} {
@@ -56,16 +56,13 @@ func writeBodyReferences(doc *sav.DocumentData, record *sav.DocumentRecordData, 
 	}
 }
 
-// applyOriginalDeadWithOrigins joins a dead record with a nonzero MapUnitID to the one
-// authored placement it names. ROM1 instead reconstructs and rebinds its own
-// object graph; this bounded join is disclosed, and absence from the list
-// never implies death.
+// applyOriginalDeadWithOrigins joins a dead record with a nonzero MapUnitID to
+// the one authored placement it names; absence from the list never implies
+// death. ROM1 makes no such join and rebuilds its own object graph.
 //
-// A record with MapUnitID 0 (SAV-DEADLOAD-125, promoted: ROM1's own load
-// never makes this join at all) never was an authored map unit -- the
-// observed producer is a hired mercenary, never an ALM placement -- and is
-// carried instead as a virtual dead actor with no live entity, at a freshly
-// minted ID beyond every ID this World already holds.
+// A record with MapUnitID 0 (SAV-DEADLOAD-125) never was an authored unit, as
+// a hired mercenary, and is carried as a virtual dead actor with no live
+// entity, at an ID beyond every ID this World holds.
 func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *OriginalSaveResume, state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, held *heldDocument, art map[sim.EntityID]uint16) error {
 	if ms == nil || ms.Map == nil || ms.World == nil {
 		return fmt.Errorf("original dead actors: no map/world")

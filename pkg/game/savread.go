@@ -13,14 +13,16 @@ type recordReadRules struct {
 	zeroCharge    int32
 	modifiedStats bool
 	hires         *hireProfile
+	// handOver: U44 holds a Spell only inside its own order (SAV-1545).
+	handOver bool
 }
 
 type recordReadRows map[campaignRecordKind]recordReadRules
 
 var recordReaders = rowtable.New("record reader", "Save",
 	rowtable.Row[recordReadRows]{Name: "rom1", Value: recordReadRows{
-		missionRecord: {profile: sav.FirstGame},
-		townRecord:    {profile: sav.FirstGame},
+		missionRecord: {profile: sav.FirstGame, handOver: true},
+		townRecord:    {profile: sav.FirstGame, handOver: true},
 	}},
 	rowtable.Row[recordReadRows]{Name: "rom2", Value: recordReadRows{
 		missionRecord: {profile: sav.SecondGame, zeroCharge: 256, modifiedStats: true, hires: &bankHires},

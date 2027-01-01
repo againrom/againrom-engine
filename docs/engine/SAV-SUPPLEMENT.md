@@ -60,7 +60,7 @@ new stable bits. Reusing an existing bit for a different carrier is invalid.
 
 ## Actor rows
 
-A row of `Actions.Actors` holds four fields a LOAD cannot read from the records.
+A row of `Actions.Actors` holds these fields a LOAD cannot read from the records.
 Each is absent when it holds nothing, and a file without them loads as before.
 
 | Field | Content |
@@ -68,6 +68,7 @@ Each is absent when it holds nothing, and a file without them loads as before.
 | `Summoner` | the caster of a summoned actor, bound like every actor of the supplement; the actor counts against his summoned limit (`R2-ENGINE-776`) |
 | `Order.NotStoodDown` | true where the order's state word and Group would give the stand-down mark and the actor does not hold it |
 | `Order.StoodDown` | true where the actor holds the mark and the order's state word and Group would not give it; the unit card reads it (`walkRefused`) |
+| `Current.AdmittedBookSpell` | the book spell the actor last admitted. In the first game this row alone states it: the actor's word `+0x44` is 0 in every SAVE, as the original writes it (`SAV-1545`), but for a spell a refused order of the original left there. An older save that has the spell in both places loads the same. In the second game LOAD still matches the row with that word |
 | `BlessPrepared` | one past the tick a Bless was last prepared at the actor, past its pause too |
 
 ## Milestone-2 admission

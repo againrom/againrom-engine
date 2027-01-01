@@ -81,7 +81,7 @@ func UpdatePartyLoadOrdered(before PartyMember, p *PartyMember, t *Table, refres
 // more than plain armour changed (HERO-251). The pieces of plain armour are
 // asked on both sides of the load, as sim.World.LoadStepsWith asks them.
 func endsKeptPools(before, p PartyMember, t *Table, derive bool) bool {
-	if p.Kept == nil || p.Kept.HealthMax == 0 {
+	if p.Kept == nil || p.Kept.HealthMax == 0 && p.Kept.DefenceLost == 0 {
 		return false
 	}
 	pieces, plain, _ := plainArmourChange(MemberItemEquipment(before, t), MemberItemEquipment(p, t))

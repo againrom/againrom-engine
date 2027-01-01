@@ -3,11 +3,14 @@ package game
 import (
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
 func TestBookSelectionUsesExactSparseNodeAndKeepsAliasSlot(t *testing.T) {
+	second := base.GameROM2.Edition()
 	for _, control := range []struct {
 		name string
 		refs []archiveIndex
@@ -26,7 +29,10 @@ func TestBookSelectionUsesExactSparseNodeAndKeepsAliasSlot(t *testing.T) {
 				{Class: "Spell", Values: []sav.DocumentValueData{{Name: "S08", Value: 6}, {Name: "This", Value: 102}}},
 			}}
 			a := currentActionData{Bindings: []currentActionBinding{{ID: 7, Object: 1}}, Actions: sim.ActionContinuations{Actors: []sim.ActorContinuation{{Entity: 7, Current: &sim.ActorCurrentContinuation{AdmittedBookSpell: 2}}}}}
-			if err := matchCurrentBookSelection(&doc, &a); err != nil || a.Actions.Actors[0].Current.AdmittedBookSpell != control.want {
+			if err := matchCurrentBookSelection(&doc, &a, nil); err != nil || a.Actions.Actors[0].Current.AdmittedBookSpell != 2 {
+				t.Fatal("first game: the record moved the selection", err, a.Actions.Actors[0].Current.AdmittedBookSpell)
+			}
+			if err := matchCurrentBookSelection(&doc, &a, &mapload.Table{Edition: &second}); err != nil || a.Actions.Actors[0].Current.AdmittedBookSpell != control.want {
 				t.Fatal("sparse selection changed", err, a.Actions.Actors[0].Current.AdmittedBookSpell)
 			}
 		})

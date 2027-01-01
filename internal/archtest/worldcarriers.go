@@ -63,6 +63,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.finalizeCurrentObjectIdentityAbsence":            {worldCarrierSet},
 	"againrom/pkg/game.finalizeCurrentOrderSpellAbsence":                {worldCarrierSet},
 	"againrom/pkg/game.finalizeCurrentBookSelection":                    {worldCarrierSet},
+	"againrom/pkg/game.writeHandOverSpells":                             {worldCarrierSet},
 	"againrom/pkg/game.finalizeCurrentCarrierAbsence":                   {worldCarrierSet},
 	"againrom/pkg/game.restoreCurrentCarrierAbsence":                    {worldCarrierSet},
 	"againrom/pkg/game.FrontEnd.finalizeCurrentPlaneResidue":            {worldCarrierSet},

@@ -147,6 +147,9 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		if err != nil {
 			return data.HumanState{}, nil, err
 		}
+		if member.Kept != nil {
+			h.Defence.Defence -= member.Kept.DefenceLost
+		}
 		if member.Carry != nil && !mapload.TableRules(table).UsesSchoolPoolExperience() {
 			h.Experience = 0
 			for _, xp := range member.Carry.SkillXP {
@@ -180,10 +183,9 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 // because the engine does not model it.
 type snapshotHumanField struct{ Field, Reason string }
 
-// snapshotHumanFields is the whole list of Human fields a save still takes
-// from the loaded document. Every other field the engine models is written
-// from the current state; the retained document state is used for the whole
-// record only while every modelled field still equals it
+// snapshotHumanFields are the Human fields a save still takes from the loaded
+// document. The rest is written from the current state; the whole retained
+// record stands only while every modelled field equals it
 // (PartyMember.OriginalHumanState).
 var snapshotHumanFields = []snapshotHumanField{
 	{"Attack.Tail", "opaque words of the attack block with no decoded meaning"},
@@ -218,14 +220,9 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 		h.Health, h.HealthMax, h.Mana, h.ManaMax = member.Saved.HP, member.Saved.MaxHP, member.Saved.Mana, member.Saved.MaxMana
 		h.HealthPeriod, h.ManaPeriod = uint16(member.Saved.HealthRegenPeriod), uint16(member.Saved.ManaRegenPeriod)
 	}
-	// ManaReservePercent is a per-Player setting, not a per-Human one
-	// (sav/actorgraph.go: "a.Character.Basis.Human.ManaReservePercent =
-	// a.Owner.PlayerF58"); nativeCityManaReserve above is only the right
-	// value for an actor with no established basis to inherit it from yet.
-	// A member who already carries one — CarryParty's own Carry.LiveLoad,
-	// set once a mission has actually run — keeps the SAME value gameplay
-	// already established, the same way member.Saved above already
-	// overrides the two regen periods.
+	// ManaReservePercent is a setting of the Player. The default above is for
+	// an actor with no basis yet; one a mission has run keeps the value of his
+	// Carry.LiveLoad.
 	if member.Carry != nil && member.Carry.LiveLoad != nil {
 		h.ManaReservePercent = member.Carry.LiveLoad.Inventory.Source.ManaReservePercent
 	}

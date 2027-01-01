@@ -165,8 +165,7 @@ func (c castOrderWords) put(w *sim.World, caster sim.Entity, raw [144]byte) [144
 
 // AI-ORDER-039/MAGIC-221 own the live order-8/9 endpoints and Spell range.
 // MAGIC-CADENCE-126/127 own cast state d/e, phase5/7 and completion. The
-// native one-shot/payment/retry scheduler is separately typed, not inferred
-// by executing an original callback at SAVE or LOAD.
+// one-shot, payment and retry schedule is typed apart.
 func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 	actions := w.Actions()
 	actors := map[sim.EntityID]archiveIndex{}
@@ -268,8 +267,9 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			}
 		}
 		stateCode := uint32(0xd)
-		// An armed cast has not installed its spell, so the actor's selection
-		// stays the spell it last admitted, which U44 already carries.
+		// An armed cast has not installed its spell, so U44 keeps the key of
+		// the spell last admitted. In the first game writeHandOverSpells
+		// writes U44 last, over this key.
 		if book && spellKey != 0 && phase != sim.BookPhaseApproach {
 			savedObjectSetValue(r, "U44", spellKey)
 		}
@@ -298,9 +298,8 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			savedObjectSetValue(r, "U60", uint32(uint8(f.X)))
 			savedObjectSetValue(r, "U61", uint32(uint8(f.Y)))
 			savedObjectSetValue(r, "U64", flightSpellKey)
-			// Native consumables are detached reservations, not the researched
-			// weapon-borrow route. Their complete current object/child graph lives
-			// in the typed supplement (DIV-1369); never retain an obsolete borrow.
+			// A native consumable is a detached reservation, not a weapon
+			// borrow. The typed supplement holds its objects (DIV-1369).
 			savedObjectSetRefs(r, "U68", []archiveIndex{0}, false)
 			savedObjectSetValue(r, "U6C", uint32(remaining))
 			savedObjectSetValue(r, "U136", 0)
