@@ -1355,7 +1355,7 @@ Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
 | Argument | Default | What to give |
 |---|---|---|
 | `unit` | Required | A unit from this event, such as `e.hero`, `e.enemy` or a target from `e.spells`. A number is invalid. `None` draws nothing |
-| `part, ...` | At least one | Strings and integers. The game joins them without spaces. Use 1 to 32 printable characters in total |
+| `part, ...` | At least one | Strings, integers and texts of `tr`. The game draws a `tr` text in the player's language and joins the parts without spaces. Use 1 to 32 printable characters in total, in each language |
 | `color=` | `0xffffff` (white) | RGB from `0x000000` to `0xffffff` |
 | `side=` | Away from damage, left for your own units and right for others | −4 to 4 pixels per animation tick. Zero goes straight up |
 | `speed=` | 3 | 1 to 6 pixels up per animation tick |
@@ -1876,7 +1876,10 @@ Use `len`, `range`, `min`, `max`, `sorted` and `fail("message")`.
 Keep range arguments between −536870912 and 536870912 inclusive.
 A failure message takes up to 256 bytes.
 Sorting and extrema take simple values. Use positional arguments.
-Tuples can be constructed as pairs. Collection methods, slices, recursion, floating point,
+Tuples can be constructed as pairs. A pair is not taken apart by `a, b = f()`: write
+`p = f()`, then `p[0]` and `p[1]`. `+` adds numbers only. To join lists `a` and `b`, write
+`[a[i] if i < len(a) else b[i - len(a)] for i in range(len(a) + len(b))]`. Texts are
+not joined: give `ui.float_text` each part. Collection methods, slices, recursion, floating point,
 the system clock and access to the computer are unavailable.
 The one source of randomness is [`chance`](#act-by-chance).
 
@@ -1941,7 +1944,9 @@ use `ui.float_text` in an event or `ui.message` in a handler.
 event fields, settings and memory. It checks literal writes and follows calls
 from drawing functions. It names a call of a script command or of your own function
 with too many or too few arguments; a call of a function that reading cannot tell
-is not judged. It runs no handler. Computed values still need a test in play.
+is not judged. It also names an argument whose kind the writing plainly shows to be
+wrong, such as a list in `ui.value` or text in quotes where a number is wanted.
+A name or a computed value is not judged. It runs no handler. Computed values still need a test in play.
 
 Copy [practice](examples/practice/) to `mods/practice/`. Choose the two
 percentages in the starter. In a separate terminal launch, pass each
@@ -1995,7 +2000,7 @@ available at its definition. Use `tr("Hunt", "Охота")` wherever a label is 
 | Call at the top level of the main file | Effect |
 |---|---|
 | `ui.entry(place, caption, fill, hero=None, key=False, tip=None)` | Offer a window. The name of the fill function identifies the entry. |
-| `ui.hud(fill)` | Offer one line on the map. Return text, a value, a progress bar or `None` to leave it blank. |
+| `ui.hud(fill)` | Offer one line on the map. Return `ui.text`, `ui.value`, a progress bar, a string or `tr` text alone, or `None` to leave it blank. |
 
 | Place | Button |
 |---|---|
@@ -2070,7 +2075,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.window(title, *rows)` | A window with a fixed title and exit. Give the rows as separate arguments. |
 | `ui.row(*children)` | Children side by side. A child with no room goes under the others. A row inside a row is one child, so it makes a column |
 | `ui.text(label)`, `ui.heading(label)` | Wrapped paragraph or section heading |
-| `ui.value(label, n)` | Label and value in two columns |
+| `ui.value(label, value)` | Label and value in two columns. The value is a number, a string or a `tr` text |
 | `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
 | `ui.picture(ui.art("2.3"))` | The picture of entry 3 in document register 2 of this mod, fitted to the row |
 | `ui.list("choice", ["One", "Two"])` | List text or integers. Select locally. Enter or double-click sends a press. |
@@ -2568,7 +2573,8 @@ A body has the cell it fell on.
 
 | `spawn_unit` refuses | Reason in `-trace-rules` |
 |---|---|
-| The map has no such player, the player has left, or no side is hostile | `owner` |
+| Without `owner`, no computer player of the map is hostile to the party. Name an `owner` | `owner: the map has no computer player hostile to the party; name an owner` |
+| The map has no player of the number given as `owner`, or he has left | `owner` |
 | All scripts together have added 16 units this tick, or 2048 living units stand on the map | `limit` |
 | The unit would not stand on exactly that cell, by the answers of `cell` | `cell` |
 | There is no map, as in a town | `map` |

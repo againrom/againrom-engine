@@ -661,6 +661,44 @@ def on_weapon(e):
 			t.Fatal(lines)
 		}
 	}
+	// A text of tr is drawn in the player's language, and both languages bound it.
+	for base, want := range map[string]string{"rom1-en": "Kept 2", "rom2-ru": "Есть 2"} {
+		var refused []string
+		said, err := Load(makeMods(t, map[string]map[string]string{"practice": files(`def on_kill(e):
+    ui.float_text(e.target, tr("Kept", "Есть"), " ", 2)
+def on_training(e):
+    ui.float_text(e.hero, tr("x", "123456789012345678901234567890123"))
+def page(v):
+    return ui.window("W", ui.value("L", tr("Kept", "Есть")))
+ui.entry("panel", "Card", page)
+def line(v):
+    return tr("Kept", "Есть") if v.gold == 0 else "Gold"
+ui.hud(line)
+`)}), base, nil, Options{Report: func(s string) { refused = append(refused, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []rules.UnitText
+		event := rules.Event{Hero: rules.Unit{MaxHP: 1}, Enemy: rules.Unit{MaxHP: 1}, Texts: &lines}
+		said.Rules.Decision(rules.Kill).Decide(event, false)
+		said.Rules.Decision(rules.Training).Decide(event, false)
+		if len(lines) != 1 || lines[0].Text.Words != want || len(refused) != 1 || !strings.Contains(refused[0], "1..32 printable characters, in the words for ru") {
+			t.Fatal(base, lines, refused)
+		}
+		for _, view := range said.Views {
+			row, err := view.Fill(modui.View{})
+			if view.Place == "hud" {
+				if err != nil || row.Kind != "text" || row.Label+" 2" != want {
+					t.Fatal(base, row, err)
+				}
+				if row, err = view.Fill(modui.View{Snapshot: modui.Snapshot{Gold: 1}}); err != nil || row.Label != "Gold" {
+					t.Fatal(base, row, err)
+				}
+			} else if err != nil || len(row.Children) != 1 || len(row.Children[0].Labels) != 1 || row.Children[0].Labels[0]+" 2" != want {
+				t.Fatal(base, row, err)
+			}
+		}
+	}
 	broken, err := load("def on_training(e):\n    if e.miss:\n        fail('first')\n    fail('second')\n", Options{Report: func(s string) { reports = append(reports, s) }})
 	if err != nil {
 		t.Fatal(err)

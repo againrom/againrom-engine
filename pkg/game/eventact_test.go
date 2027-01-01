@@ -45,6 +45,7 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		// The blow has made the two sides hostile.
 		{"if spawn_unit('orc_sword', 9, 9).owner != 3: fail('side')", "", "",
 			func(w *sim.World) bool { return len(w.Entities()) == 10 }},
+		{"set_relation(1, 3, 'ally'); spawn_unit('orc_sword', 9, 9)", "owner: the map has no computer player hostile to the party; name an owner", "", nil},
 		{"for x in range(17): spawn_unit('orc_sword', x, 12, 3)", "limit", "", nil},
 		{"spawn_unit('orc_bow', 9, 9)", "", "no unit is called", nil},
 		{"spawn_unit('orc_sword', 9, 9, tier=3)", "", "spawn_unit", nil},

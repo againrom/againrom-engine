@@ -94,15 +94,32 @@ func (w *World) spawnUnit(c SpellCreature, owner uint32, x, y int32) (EntityID, 
 // the lowest computer player the lowest person's player is hostile to.
 func (w *World) spawnOwner(asked unitOwnerChoice) (uint32, bool) {
 	if asked.Named {
-		return uint32(asked.Player), w.playerOnMap(asked.Player)
+		n := asked.Player
+		return uint32(n), w.playerOnMap(n) || w.declaredPlayer(n) && !w.PlayerLeft(uint32(n))
 	}
 	people := w.HumanOwners()
-	for _, slot := range w.mapPlayers() {
-		if len(people) != 0 && !w.HumanOwner(slot) && !w.PlayerLeft(slot) && w.relationOf(people[0], slot) == rules.RelationHostile {
+	if len(people) == 0 {
+		return 0, false
+	}
+	// A player with units first, then one the map declares without any.
+	slots := w.mapPlayers()
+	for slot := uint32(1); slot < w.players(); slot++ {
+		if w.declaredPlayer(int64(slot)) {
+			slots = append(slots, slot)
+		}
+	}
+	for _, slot := range slots {
+		if !w.HumanOwner(slot) && !w.PlayerLeft(slot) && w.relationOf(people[0], slot) == rules.RelationHostile {
 			return slot, true
 		}
 	}
 	return 0, false
+}
+
+// declaredPlayer reports a player of the map's own list: the relation marks
+// each as his own friend, also one who has no unit.
+func (w *World) declaredPlayer(n int64) bool {
+	return n > 0 && n < int64(w.players()) && w.relations.Stored(uint32(n), uint32(n)) != 0
 }
 
 func (w *World) crowded() bool {

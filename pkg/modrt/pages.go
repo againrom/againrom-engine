@@ -55,13 +55,20 @@ func (*pageToken) Freeze()               {}
 func (*pageToken) Truth() starlark.Bool  { return true }
 func (*pageToken) Hash() (uint32, error) { return 0, errors.New("unhashable UI value") }
 
-func pageLabel(v starlark.Value, lang string) (string, error) {
-	if tok, ok := v.(*pageToken); ok && tok.row.Kind == "tr" {
-		if lang == locale.Other(locale.Fallback) {
-			return tok.row.Hint, nil
-		}
-		return tok.row.Label, nil
+// translated is the words in lang of a text of tr; any other value is itself.
+func translated(v starlark.Value, lang string) starlark.Value {
+	tok, ok := v.(*pageToken)
+	if !ok || tok.row.Kind != "tr" {
+		return v
 	}
+	if lang == locale.Other(locale.Fallback) {
+		return starlark.String(tok.row.Hint)
+	}
+	return starlark.String(tok.row.Label)
+}
+
+func pageLabel(v starlark.Value, lang string) (string, error) {
+	v = translated(v, lang)
 	s, ok := starlark.AsString(v)
 	if !ok || len(s) > 1024 || !utf8.ValidString(s) || utf8.RuneCountInString(s) > 256 || strings.TrimSpace(s) == "" || strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) {
 		return "", errors.New("expected a label of 1..256 characters")
@@ -510,12 +517,13 @@ func pageElement(t *starlark.Thread, name, call string, a starlark.Tuple, kw []s
 	default:
 		r.Label, err = pageLabel(a[0], ctx.lang)
 		if name == "value" {
-			if !scalar(a[1]) {
-				return nil, errors.New("expected a scalar value")
+			shown := translated(a[1], ctx.lang)
+			if !scalar(shown) {
+				return nil, fmt.Errorf("ui.value: draws a number or a text, here %s", a[1].Type())
 			}
-			value, ok := starlark.AsString(a[1])
+			value, ok := starlark.AsString(shown)
 			if !ok {
-				value = a[1].String()
+				value = shown.String()
 			}
 			if err == nil {
 				value, err = pageLabel(starlark.String(value), ctx.lang)
@@ -753,6 +761,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				place = pressPlace(e.Place)
 			}
 			t.SetLocal("place", place)
+			t.SetLocal("lang", ctx.lang)
 			t.SetLocal("view", &live)
 			if view.Units == nil && view.SampleItems != nil {
 				t.SetLocal("items", view.SampleItems)
@@ -776,6 +785,14 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			if _, changed := v.(*changedAnswer); changed {
 				return nil, errors.New(callRules["change"].at[place].line("change"))
+			}
+			// A map line may answer with its words alone.
+			if words, ok := translated(v, ctx.lang).(starlark.String); ok && e.Place == "hud" {
+				label, err := pageLabel(words, ctx.lang)
+				if err != nil {
+					return nil, err
+				}
+				return &pageToken{row: modui.Row{Kind: "text", Label: label, Read: reads.Kept()}}, nil
 			}
 			tok, ok := v.(*pageToken)
 			if !ok {

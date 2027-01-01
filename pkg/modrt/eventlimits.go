@@ -158,8 +158,10 @@ func (l *scriptLimits) check(f *syntax.File) error {
 					bad("event inputs are read-only")
 				}
 				l.writes[dst] = true
+			case *syntax.TupleExpr, *syntax.ListExpr, *syntax.ParenExpr:
+				bad("assign a name or game rule; to take a pair apart write p = f(), then a = p[0] and b = p[1]")
 			default:
-				bad("assign a name or game rule")
+				bad("assign a name or game rule; an item of a list or dictionary cannot be assigned, so build a new one with a comprehension")
 			}
 		case *syntax.Ident:
 			if !names[x] && starlark.Universe.Has(x.Name) && !eventEnv.Has(x.Name) {
@@ -302,6 +304,23 @@ func charge(t *starlark.Thread, n, size int) error {
 	return nil
 }
 
+// notIntegers refuses arithmetic on other values and says what to write.
+func notIntegers(op syntax.Token, a starlark.Tuple) error {
+	lists := 0
+	for _, v := range a {
+		switch v.(type) {
+		case starlark.String:
+			return errors.New("arithmetic needs integers; texts are not joined: give ui.float_text each part, or show two rows")
+		case *starlark.List, starlark.Tuple:
+			lists++
+		}
+	}
+	if op == syntax.PLUS && lists == 2 {
+		return errors.New("arithmetic needs integers; to join lists a and b write [a[i] if i < len(a) else b[i - len(a)] for i in range(len(a) + len(b))]")
+	}
+	return errors.New("arithmetic needs integers")
+}
+
 func scalar(v starlark.Value) bool {
 	switch v.(type) {
 	case starlark.Int, starlark.String, starlark.Bool, starlark.NoneType:
@@ -364,7 +383,7 @@ var eventEnv = func() starlark.StringDict {
 			}
 			for _, v := range a {
 				if _, ok := v.(starlark.Int); !ok {
-					return nil, errors.New("arithmetic needs integers")
+					return nil, notIntegers(op, a)
 				}
 			}
 			var v starlark.Value
@@ -452,7 +471,8 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 		}
 		return v, err
 	case "fail":
-		msg, ok := starlark.AsString(a[0])
+		lang, _ := t.Local("lang").(string)
+		msg, ok := starlark.AsString(translated(a[0], lang))
 		if !ok || len(msg) > 256 {
 			return nil, errors.New("fail expects a short string")
 		}

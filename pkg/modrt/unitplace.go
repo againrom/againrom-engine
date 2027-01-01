@@ -48,6 +48,9 @@ func wholeNumber(call, name string, v starlark.Value) (int64, error) {
 	return 0, fmt.Errorf("%s: %s needs a whole number", call, name)
 }
 
+// noEnemy is the plain word of a spawn_unit that found no player for its unit.
+const noEnemy = "owner: the map has no computer player hostile to the party; name an owner"
+
 // spawnUnit is spawn_unit: it answers with the unit it made.
 func (a *action) spawnUnit(t *starlark.Thread, call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	var name string
@@ -68,6 +71,9 @@ func (a *action) spawnUnit(t *starlark.Thread, call string, args starlark.Tuple,
 		to.Named = true
 	}
 	id, refused, err := a.State.SpawnUnit(who, lattice(x), lattice(y), to)
+	if err == nil && refused == "owner" && !to.Named {
+		return nil, a.decline(noEnemy, rules.Refusal{Word: mapWords[refused]})
+	}
 	if err := a.mapRefusal(call, refused, err); err != nil {
 		return nil, err
 	}

@@ -169,6 +169,20 @@ func TestCallArguments(t *testing.T) {
 		{"def caller():\n    pay = 5\n    return pay(1, 2)\n", ""},
 		{"def caller(pay):\n    return pay(1, 2)\n", ""},
 		{"def caller():\n    ui.float_text(None)\n", ""},
+		{"def c(u):\n    ui.float_text(u, tr(\"a\", \"b\"), 1, \"c\", color=1)\n    ui.value(\"a\", tr(\"b\", \"c\"))\n    ui.value(\"a\", True)\n    spawn_unit(\"orc\", 1, 1, None, None)\n", ""},
+		{"def c(u, x):\n    ui.float_text(u, x, x.word, helper(x), len(x))\n    ui.value(x, x)\ndef helper(a):\n    return a\n", ""},
+		{"def c(u, sorted):\n    ui.value(\"a\", sorted(u))\n", ""},
+		{"def c(u):\n    ui.float_text(u, \"a\", [u])\n", "ui.float_text: argument 3 must be a text or a number, here a list"},
+		{"def c(u):\n    ui.float_text(u, True)\n", "argument 2 must be a text or a number, here True or False"},
+		{"def c():\n    ui.float_text(5, \"a\")\n", "argument 1 must be a unit, here a number"},
+		{"def c(u):\n    ui.float_text(u, \"a\", color=\"red\")\n", "argument color must be a number, here a text"},
+		{"def c():\n    return ui.value(\"a\", [1, 2])\n", "ui.value: argument 2 must be a number or a text, here a list"},
+		{"def c():\n    return ui.value(\"a\", ui.text(\"b\"))\n", "here a row of a window"},
+		{"def c():\n    return ui.value(\"a\", get_players())\n", "here a list"},
+		{"def c():\n    return ui.text(5)\n", "ui.text: argument 1 must be a text, here a number"},
+		{"def c():\n    spawn_unit(name=\"orc\", x=\"1\", y=1)\n", "spawn_unit: argument x must be a number, here a text"},
+		{"def c():\n    spawn_unit(tr(\"a\", \"b\"), 1, 1)\n", "argument 1 must be a name in quotes, here a tr text"},
+		{"def c():\n    pay(\"5\")\n", "pay: argument 1 must be a number, here a text"},
 	} {
 		// A mod needs an event or a window to load.
 		r := load(map[string]string{EntryName: c.source + "def on_training(e):\n    return None\n", "lib.star": "def helper(a):\n    return a\n"})
@@ -178,6 +192,35 @@ func TestCallArguments(t *testing.T) {
 			}
 		} else if len(r.PageErrors) != 1 || !strings.Contains(r.PageErrors[0], c.fault) {
 			t.Errorf("%q: %q, want %q", c.source, r.PageErrors, c.fault)
+		}
+	}
+}
+
+// A refusal of the language says what to write instead, and what it names works.
+func TestRefusalsSayWhatToWrite(t *testing.T) {
+	const pair = "def two():\n    return (1, 2)\n"
+	for _, c := range []struct{ body, want string }{
+		{"a, b = two()", "write p = f(), then a = p[0] and b = p[1]"},
+		{"(a, b) = two()", "write p = f(), then a = p[0] and b = p[1]"},
+		{"p = [1]\n    p[0] = 2", "build a new one with a comprehension"},
+		{"p = two()\n    if p[0] + p[1] != 3: fail('pair')", ""},
+		{"a = [1]\n    b = [2, 3]\n    c = [a[i] if i < len(a) else b[i - len(a)] for i in range(len(a) + len(b))]\n    if len(c) != 3 or c[2] != 3: fail('joined')", ""},
+		{"c = [1] + [2]", "to join lists a and b write [a[i] if i < len(a)"},
+		{"c = 'a' + 'b'", "texts are not joined: give ui.float_text each part"},
+		{"c = 1 + None", "arithmetic needs integers"},
+	} {
+		var reports []string
+		script := pair + "def on_training(e):\n    " + c.body + "\n    return None\n"
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": {mod.ManifestName: practiceManifest, EntryName: script}}), "rom1-en", nil, Options{Report: func(s string) { reports = append(reports, s) }})
+		if err == nil {
+			r.Rules.Decision(rules.Training).Decide(rules.Event{Hero: rules.Unit{MaxHP: 1}, Enemy: rules.Unit{MaxHP: 1}}, false)
+		}
+		said := strings.Join(reports, "\n")
+		if err != nil {
+			said = err.Error()
+		}
+		if c.want == "" && said != "" || !strings.Contains(said, c.want) {
+			t.Errorf("%q: %q, want %q", c.body, said, c.want)
 		}
 	}
 }

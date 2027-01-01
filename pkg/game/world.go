@@ -4765,6 +4765,8 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// the first jolt phase is visible rather than already one tick old.
 	mw.observeDamage(report.Damages, report.Tick)
 	for _, event := range report.Texts {
+		// A script's words reach the unit label font, which draws code page bytes.
+		event.Text.Words = EncodeModText(event.Text.Words, mw.view.TextSelector())
 		mw.pendingDamage = append(mw.pendingDamage, damageTickEvent{
 			DamageEvent: sim.DamageEvent{Target: event.Target}, Tick: report.Tick,
 			text: event.Text,

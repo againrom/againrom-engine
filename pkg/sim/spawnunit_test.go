@@ -359,6 +359,24 @@ func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 	if _, why := spawnAt(t, w, "walker", cell{20, 40}, 0); why != "owner" {
 		t.Fatalf("a map with no hostile side answered %q", why)
 	}
+
+	// A hostile player the map declares is taken without a unit of his, named
+	// or not; a number the map does not declare is not.
+	bare := gmWorld(t, false, gmUnit(1, 3, 3))
+	bare.scripted.words = spawnWords{}
+	bare.relations.Set(SelfSlot, 5, 1)
+	for _, owner := range []int64{0, 5} {
+		if _, why := spawnAt(t, bare, "walker", cell{20, 40}, owner); why != "owner" {
+			t.Fatalf("an undeclared player %d answered %q", owner, why)
+		}
+	}
+	bare.relations.Set(5, 5, 2)
+	for x, owner := range []int64{0, 5} {
+		id, why := spawnAt(t, bare, "walker", cell{20 + int32(x), 40}, owner)
+		if why != "" || entityAt(t, bare, id).Owner != 5 {
+			t.Fatalf("a declared player with no unit, asked %d, answered %q", owner, why)
+		}
+	}
 }
 
 // soleCells fails when two units of one layer stand on one cell.

@@ -13,6 +13,7 @@ import (
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
 
+	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
@@ -314,6 +315,32 @@ type eventTexts struct {
 	lines []rules.UnitText
 }
 
+// risingWords joins the parts of a rising text in lang.
+func risingWords(parts starlark.Tuple, lang string) (string, error) {
+	var words strings.Builder
+	for _, part := range parts {
+		var s string
+		switch v := translated(part, lang).(type) {
+		case starlark.String:
+			s = string(v)
+		case starlark.Int:
+			s = v.String()
+		default:
+			return "", fmt.Errorf("ui.float_text draws texts and numbers, here %s", part.Type())
+		}
+		if len(s) > 128-words.Len() {
+			return "", errors.New("text exceeds 32 characters")
+		}
+		words.WriteString(s)
+	}
+	s := words.String()
+	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > 32 ||
+		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return "", errors.New("expected 1..32 printable characters")
+	}
+	return s, nil
+}
+
 func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	out := t.Local("eventTexts").(*eventTexts)
 	if len(out.lines) >= 16 || len(a) > 0 && a[0] == starlark.None {
@@ -329,26 +356,19 @@ func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starl
 	if !ok {
 		return nil, errors.New("expected a unit from the event")
 	}
-	var words strings.Builder
-	for _, part := range a[1:] {
-		var s string
-		switch v := part.(type) {
-		case starlark.String:
-			s = string(v)
-		case starlark.Int:
-			s = v.String()
-		default:
-			return nil, errors.New("expected strings or integers")
-		}
-		if len(s) > 128-words.Len() {
-			return nil, errors.New("text exceeds 32 characters")
-		}
-		words.WriteString(s)
+	// Both languages are checked, so every machine of a network game takes or
+	// refuses the same call.
+	lang, _ := t.Local("lang").(string)
+	s, err := risingWords(a[1:], locale.Fallback)
+	if err != nil {
+		return nil, err
 	}
-	s := words.String()
-	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > 32 ||
-		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
-		return nil, errors.New("expected 1..32 printable characters")
+	other, err := risingWords(a[1:], locale.Other(locale.Fallback))
+	if err != nil {
+		return nil, fmt.Errorf("%w, in the words for %s", err, locale.Other(locale.Fallback))
+	}
+	if lang == locale.Other(locale.Fallback) {
+		s = other
 	}
 	label := rules.RisingText{Words: s, RGB: 0xffffff, AutoSide: true, Rise: 3}
 	for _, pair := range kw {
@@ -550,6 +570,7 @@ type provider struct {
 	fn           *starlark.Function
 	settings     *starlarkstruct.Struct
 	live, memory []boundSetting
+	lang         string
 }
 
 func requiredParams(fn *starlark.Function, arity int) bool {
@@ -588,7 +609,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 			return false, at.Errorf("unknown event %s", name)
 		}
 		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, eventPlace(spec), spec.input(rules.Event{}, nil)})
-		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
+		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings, lang: sh.lang}
 		if spec.chained() {
 			sh.listeners = append(sh.listeners, p)
 		} else {
@@ -781,6 +802,7 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			live: p.live, memory: p.memory, fields: fields}
 		t.SetLocal("place", place)
 		t.SetLocal("action", act)
+		t.SetLocal("lang", p.lang)
 		var texts eventTexts
 		t.SetLocal("items", seen.Units)
 		t.SetLocal("eventTexts", &texts)

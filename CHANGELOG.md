@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A mod's Russian words above a unit are now drawn as letters. They came out unreadable.
 - [BASE] A save that holds a mod's creature of negative health opens again. It never loaded, with the mod on or off.
 - [ROM2] An attack spell can be ordered at the caster himself, as in the original: it is cast at once and costs its mana. Draining yourself changes no health.
 - [ROM2] With the spell book open, the Cast button and C do nothing. With the book shut they open it, and a spell you then pick there is cast on anyone.
@@ -123,6 +124,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod's line on the map may answer with a string or a translated text alone. It stopped with an error.
+- [BASE] A mod script that assigns a pair to two names or adds two lists is told what to write instead.
+- [BASE] `spawn_unit` now finds a hostile computer player who has no unit on the map. When there is none, it says to name an owner.
+- [BASE] `-check` names an argument of a script call whose kind is plainly wrong, with its file and line.
+- [BASE] A mod script can show a translated text above a unit and in the second column of `ui.value`, and pass one to `fail`. It stopped the event or the window.
 - [BASE] A mod creature row with health below 0 or a dying time above 127 is now refused with its file and line. Such a creature played and then spoiled the save.
 - [BASE] A script that spawns a mod creature by its key now gets that creature, also when two rows share a name. It got the first of the two.
 - [BASE] When a mod script cannot change a unit, its trace now names the unit and the likely reasons, not only "gold" or "hp".

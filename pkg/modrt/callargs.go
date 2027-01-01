@@ -41,6 +41,16 @@ type argCount struct {
 	pos    int
 	names  []string
 	noUnit bool
+	// shown is what each argument plainly is, by position and by name.
+	shown []shownKind
+}
+
+// shownKind is an argument whose kind the writing tells: kind is a key of
+// kindNames, or call is the callee whose result it is.
+type shownKind struct {
+	at         int
+	name       string
+	kind, call string
 }
 
 func countArgs(x *syntax.CallExpr) argCount {
@@ -49,15 +59,164 @@ func countArgs(x *syntax.CallExpr) argCount {
 		if pair, ok := arg.(*syntax.BinaryExpr); ok && pair.Op == syntax.EQ {
 			if id, ok := pair.X.(*syntax.Ident); ok {
 				w.names = append(w.names, id.Name)
+				w.show(-1, id.Name, pair.Y)
 			}
 			continue
 		}
 		if id, ok := arg.(*syntax.Ident); ok && i == 0 {
 			w.noUnit = id.Name == "None"
 		}
+		w.show(w.pos, "", arg)
 		w.pos++
 	}
 	return w
+}
+
+// show keeps what the argument x plainly is. A name or a computed value tells
+// nothing and is not kept.
+func (w *argCount) show(at int, name string, x syntax.Expr) {
+	k := shownKind{at: at, name: name}
+	for {
+		p, ok := x.(*syntax.ParenExpr)
+		if !ok {
+			break
+		}
+		x = p.X
+	}
+	switch v := x.(type) {
+	case *syntax.Literal:
+		switch v.Token {
+		case syntax.STRING:
+			k.kind = "text"
+		case syntax.INT:
+			k.kind = "number"
+		}
+	case *syntax.UnaryExpr:
+		if lit, ok := v.X.(*syntax.Literal); ok && lit.Token == syntax.INT && v.Op == syntax.MINUS {
+			k.kind = "number"
+		}
+	case *syntax.ListExpr:
+		k.kind = "list"
+	case *syntax.Comprehension:
+		k.kind = "list"
+		if v.Curly {
+			k.kind = "dict"
+		}
+	case *syntax.DictExpr:
+		k.kind = "dict"
+	case *syntax.TupleExpr:
+		k.kind = "tuple"
+	case *syntax.Ident:
+		switch v.Name {
+		case "True", "False":
+			k.kind = "bool"
+		case "None":
+			k.kind = "none"
+		}
+	case *syntax.CallExpr:
+		k.call = pageCallee(v.Fn)
+	}
+	if k.kind != "" || k.call != "" {
+		w.shown = append(w.shown, k)
+	}
+}
+
+var kindNames = map[string]string{
+	"text": "a text", "translated": "a tr text", "number": "a number", "list": "a list", "dict": "a dictionary",
+	"tuple": "a pair", "bool": "True or False", "none": "None", "row": "a row of a window",
+}
+
+// resultKinds are the calls of the game whose result has one kind; a call of ui
+// that answers with a row is told by rowResult.
+var resultKinds = map[string]string{
+	"tr": "translated", "len": "number", "range": "list", "sorted": "list", "get_players": "list",
+	"enchant_choices": "list", "item_rows": "list", "item_tiers": "list", "item_materials": "list",
+}
+
+func rowResult(member string) bool {
+	return slices.Contains(rowKinds, member) || slices.Contains([]string{"window", "row", "room", "panel", "tabs", "page", "tip"}, member)
+}
+
+// wanted is what an argument may be, and the words for it.
+type wanted struct {
+	words string
+	takes string
+}
+
+var (
+	wantText   = wanted{"a text", "text translated"}
+	wantPart   = wanted{"a text or a number", "text translated number"}
+	wantValue  = wanted{"a number or a text", "text translated number bool none"}
+	wantNumber = wanted{"a number", "number"}
+	wantOwner  = wanted{"a number", "number none"}
+	wantName   = wanted{"a name in quotes", "text"}
+	// A unit comes from the event or the view, never from writing.
+	wantUnit = wanted{"a unit", "none"}
+)
+
+// argKinds is what the arguments of a call may be, by position; rest repeats for
+// the places after them. named holds the parameters given by name only.
+var argKinds = map[string]struct {
+	places []wanted
+	rest   wanted
+	named  map[string]wanted
+}{
+	"ui.float_text": {places: []wanted{wantUnit}, rest: wantPart, named: map[string]wanted{"color": wantNumber, "side": wantNumber, "speed": wantNumber}},
+	"ui.value":      {places: []wanted{wantText, wantValue}},
+	"ui.progress":   {places: []wanted{wantText, wantNumber, wantNumber}},
+	"ui.text":       {places: []wanted{wantText}},
+	"ui.heading":    {places: []wanted{wantText}},
+	"ui.message":    {places: []wanted{wantText}},
+	"ui.window":     {places: []wanted{wantText}},
+	"tr":            {places: []wanted{wantText, wantText}},
+	"refuse":        {places: []wanted{wantText}},
+	"fail":          {places: []wanted{wantText}},
+	"spawn_unit":    {places: []wanted{wantName, wantNumber, wantNumber, wantOwner, wantOwner}},
+	"chance":        {places: []wanted{wantNumber}},
+	"pay":           {places: []wanted{wantNumber}},
+}
+
+// kindFault says which argument of call plainly has a wrong kind. resolve
+// answers the built-in a written callee is, "" when reading cannot tell.
+func (s callShape) kindFault(call string, w argCount, resolve func(string) string) string {
+	rule, ok := argKinds[call]
+	if !ok {
+		return ""
+	}
+	params, _ := s.parts()
+	for _, k := range w.shown {
+		at := k.at
+		if at < 0 {
+			at = slices.IndexFunc(params, func(p shapeParam) bool { return !p.positionalOnly && p.name == k.name })
+		}
+		var want wanted
+		switch {
+		case at < 0:
+			want = rule.named[k.name]
+		case at < len(rule.places):
+			want = rule.places[at]
+		default:
+			want = rule.rest
+		}
+		kind := k.kind
+		if k.call != "" {
+			switch name := resolve(k.call); {
+			case strings.HasPrefix(name, "ui.") && rowResult(name[3:]):
+				kind = "row"
+			default:
+				kind = resultKinds[name]
+			}
+		}
+		if want.words == "" || kind == "" || slices.Contains(strings.Fields(want.takes), kind) {
+			continue
+		}
+		where := k.name
+		if k.at >= 0 {
+			where = fmt.Sprint(k.at + 1)
+		}
+		return fmt.Sprintf("%s: argument %s must be %s, here %s", call, where, want.words, kindNames[kind])
+	}
+	return ""
 }
 
 // fault says why the count of the arguments cannot fit the call. The script
@@ -209,31 +368,48 @@ func collectBinding(x syntax.Expr, names map[string]bool) {
 // function binds itself, or that is no built-in and no function of the mod,
 // cannot be told by reading.
 func (d *drawChecks) argFault(key drawName, w argCount) string {
-	var name string
-	if member, ok := strings.CutPrefix(w.callee, "ui."); ok {
-		ui := drawName{key.file, "ui"}
-		_, assigned := d.handlers[ui]
-		_, aliased := d.aliases[ui]
-		if d.bound[key]["ui"] || assigned || aliased {
-			return ""
-		}
-		name = "ui." + member
-	} else {
-		if w.callee == "" || d.bound[key][w.callee] {
-			return ""
-		}
-		target := d.target(drawName{key.file, w.callee})
-		if shape, ok := d.own[target]; ok {
-			return shape.fault(target.name, w)
-		}
-		name = d.builtin(target)
+	name, own := d.resolve(key, w.callee)
+	if own != nil {
+		return own.fault(name, w)
 	}
 	// A text above no unit is dropped before its arguments are counted.
 	if name == "ui.float_text" && w.noUnit {
 		return ""
 	}
-	if shape, ok := callShapes[name]; ok {
-		return shape.fault(name, w)
+	shape, ok := callShapes[name]
+	if !ok {
+		return ""
 	}
-	return ""
+	if fault := shape.fault(name, w); fault != "" {
+		return fault
+	}
+	return shape.kindFault(name, w, func(callee string) string {
+		name, own := d.resolve(key, callee)
+		if own != nil {
+			return ""
+		}
+		return name
+	})
+}
+
+// resolve is the call that callee written in the function key makes: a built-in
+// by its name, or a function of the mod with its shape.
+func (d *drawChecks) resolve(key drawName, callee string) (string, *callShape) {
+	if member, ok := strings.CutPrefix(callee, "ui."); ok {
+		ui := drawName{key.file, "ui"}
+		_, assigned := d.handlers[ui]
+		_, aliased := d.aliases[ui]
+		if d.bound[key]["ui"] || assigned || aliased {
+			return "", nil
+		}
+		return "ui." + member, nil
+	}
+	if callee == "" || d.bound[key][callee] {
+		return "", nil
+	}
+	target := d.target(drawName{key.file, callee})
+	if shape, ok := d.own[target]; ok {
+		return target.name, &shape
+	}
+	return d.builtin(target), nil
 }
