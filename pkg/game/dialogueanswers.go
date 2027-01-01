@@ -46,7 +46,7 @@ func (mw *mapWorld) waitingRaise(event int32) (sim.RaisedDialogue, bool) {
 func (mw *mapWorld) takeRaise(event int32) bool {
 	turn := &mw.mission.turn
 	turn.open = sim.RaisedDialogue{}
-	if mw.lockstep == nil {
+	if !mw.playersMap() {
 		return true
 	}
 	raised, queued := turn.queued[event]
@@ -102,7 +102,7 @@ func (mw *mapWorld) endTalk() {
 // the choice to a player once the one who had it has left.
 func (mw *mapWorld) settleAnswers() {
 	m := mw.mission
-	if m == nil || mw.lockstep == nil {
+	if m == nil || !mw.playersMap() {
 		return
 	}
 	if w := m.dialogue; m.open && w.asks() && m.turn.open.Event != 0 {
@@ -150,7 +150,7 @@ func (mw *mapWorld) reopenRefused(c sim.Command) {
 		return
 	}
 	var d sim.RaisedDialogue
-	if mw.lockstep != nil {
+	if mw.playersMap() {
 		for _, r := range mw.world.RaisedDialogues() {
 			if r.Event == event && r.Raised >= d.Raised {
 				d = r

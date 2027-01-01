@@ -405,9 +405,12 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 	return out
 }
 
-// A fall can empty the hands before a script dresses the hero again.
+// A fall can empty the hands before a script dresses the hero again. A map run
+// by turns lists every member as a session's map does: a final death takes a
+// member's worn things with no order naming him, and only the member a window
+// shows would be settled, so the machines would part.
 func (mw *mapWorld) sessionWorn() []wornBefore {
-	if mw.mission == nil || !mw.mission.session() && !mw.world.Script().WearsItems() {
+	if mw.mission == nil || !mw.mission.session() && !mw.byTurns() && !mw.world.Script().WearsItems() {
 		return nil
 	}
 	var out []wornBefore

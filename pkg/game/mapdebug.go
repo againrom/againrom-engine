@@ -55,9 +55,9 @@ func (s *mapDebugSource) Stamp() uint64 {
 	return h
 }
 
-func (s *mapDebugSource) Network() bool { return s.mw.lockstep != nil }
+func (s *mapDebugSource) Network() bool { return s.mw.playersMap() }
 
-func (s *mapDebugSource) Allowed() bool { return s.mw.lockstep == nil || s.mw.netMapDebug }
+func (s *mapDebugSource) Allowed() bool { return !s.mw.playersMap() || s.mw.netMapDebug }
 
 func (s *mapDebugSource) Undetected() []ui.MapEntity {
 	if s.Network() {

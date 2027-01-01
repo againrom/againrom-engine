@@ -9,9 +9,15 @@ import (
 
 // captureGroupEffect runs one mission capture of a LOADed World and returns
 // the live Group lists before, inside the build and after it returns.
-func captureGroupEffect(t *testing.T, mode saveCaptureMode) (before, during, after string) {
+func captureGroupEffect(t *testing.T, mode saveCaptureMode, byTurns bool) (before, during, after string) {
 	t.Helper()
 	f := loadedGroupFrontForDialog(t, 0, 1)
+	if byTurns {
+		bus := NewLoopbackTransport([]uint32{hostSeat, guestSeat})
+		if err := f.live.attachSeats(hostSeat, nil, bus.Endpoint(hostSeat)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before = groupListsForDialog(f)
 	hash := f.live.world.Hash()
 	if err := f.captureSave(mode, true, func(Snapshot, string) error {
@@ -33,15 +39,15 @@ func captureGroupEffect(t *testing.T, mode saveCaptureMode) (before, during, aft
 func TestSaveCaptureModesOnTheWorld(t *testing.T) {
 	check := func(t *testing.T) []string {
 		var failures []string
-		before, during, after := captureGroupEffect(t, captureTentative)
+		before, during, after := captureGroupEffect(t, captureTentative, false)
 		if during == before || after != before {
 			failures = append(failures, "tentative "+before+" / "+during+" / "+after)
 		}
-		before, during, after = captureGroupEffect(t, captureCommitted)
+		before, during, after = captureGroupEffect(t, captureCommitted, false)
 		if during == before || after != during {
 			failures = append(failures, "committed "+before+" / "+during+" / "+after)
 		}
-		before, during, after = captureGroupEffect(t, captureTimer)
+		before, during, after = captureGroupEffect(t, captureTimer, false)
 		if during != before || after != before {
 			failures = append(failures, "timer "+before+" / "+during+" / "+after)
 		}
@@ -49,6 +55,11 @@ func TestSaveCaptureModesOnTheWorld(t *testing.T) {
 	}
 	if failures := check(t); len(failures) != 0 {
 		t.Fatal(failures)
+	}
+	// On a map run by turns a player's SAVE builds from the pruned lists and
+	// leaves the World equal to the other machine's.
+	if before, during, after := captureGroupEffect(t, captureCommitted, true); during == before || after != before {
+		t.Fatal("committed by turns", before, during, after)
 	}
 	// Loss controls: each wrong row is seen by the check above.
 	for mode, wrong := range map[saveCaptureMode]saveCaptureTransform{

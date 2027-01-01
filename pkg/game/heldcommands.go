@@ -24,10 +24,10 @@ func (h *heldDeals) WearDeal(ticket uint32) (sim.WearDeal, bool) {
 	return d, ok
 }
 
-// ticket is the next deal ticket for the issuing player slot; 0 is never issued.
-func (h *heldDeals) ticket(slot uint32) uint32 {
+// ticket is the next deal ticket for the sender who issues it; 0 is never issued.
+func (h *heldDeals) ticket(sender uint32) uint32 {
 	h.next++
-	return slot<<24 | h.next&0xffffff
+	return sender<<24 | h.next&0xffffff
 }
 
 func cloneGuard(guard *sim.DealGuard) *sim.DealGuard {
@@ -322,7 +322,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 	if !ok || !mw.guardTakes(taken) {
 		return false
 	}
-	t := mw.deals.ticket(mw.localSlot)
+	t := mw.deals.ticket(mw.sender())
 	if mw.deals.trade == nil {
 		mw.deals.trade = map[uint32]sim.TradeDeal{}
 	}
@@ -346,7 +346,7 @@ func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps
 	if !ok || !mw.guardTakes(taken) {
 		return false
 	}
-	t := mw.deals.ticket(mw.localSlot)
+	t := mw.deals.ticket(mw.sender())
 	if mw.deals.wear == nil {
 		mw.deals.wear = map[uint32]sim.WearDeal{}
 	}

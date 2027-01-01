@@ -85,7 +85,7 @@ func (mw *mapWorld) fogSounds() []string {
 	switch second := mw.world.SpellGame() == rules.SpellGameSecond; {
 	case !second:
 		return []string{"unit-swing", "unit-strike", "unit-hurt", "unit-death"}
-	case mw.lockstep == nil:
+	case !mw.playersMap():
 		return []string{"unit-swing"}
 	}
 	return nil

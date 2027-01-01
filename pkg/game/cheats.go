@@ -92,7 +92,7 @@ func (c *cheatConsole) setCards(open bool) {
 func (c *cheatConsole) cardsOpen() bool { return c.showMap != nil && *c.showMap }
 
 func (mw *mapWorld) cheatsUnlocked() bool {
-	return mw != nil && mw.cheats.privilege[mw.localSlot] > 50
+	return mw != nil && !mw.seated() && mw.cheats.privilege[mw.localSlot] > 50
 }
 
 func (f *FrontEnd) debugLetter(letter byte) {
@@ -130,7 +130,7 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 	if party, _ := mw.localParty(); owner == mw.localSlot && len(party) != 0 {
 		return party[0].Name
 	}
-	if mw.lockstep != nil && mw.mission != nil && mw.mission.state != nil && mw.world.HumanOwner(owner) {
+	if mw.playersMap() && mw.mission != nil && mw.mission.state != nil && mw.world.HumanOwner(owner) {
 		if party, _ := partyOf(mw.mission.state, owner); len(party) != 0 && party[0].Name != "" {
 			return party[0].Name
 		}

@@ -141,7 +141,7 @@ func (s *turnSchedule) choosePace(now time.Time, period time.Duration) {
 func (mw *mapWorld) sendTurns(turn uint64) {
 	s := mw.lockstep
 	if s.hashesNow() {
-		s.unsent.HasHash, s.unsent.HashTurn, s.unsent.WorldHash = true, s.nextTurn, mw.world.Hash()
+		s.unsent.HasHash, s.unsent.HashTurn, s.unsent.WorldHash = true, s.nextTurn, mw.turnDigest()
 	}
 	for last := turn + uint64(s.pace().delay); s.sent < last; {
 		s.sent++

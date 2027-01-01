@@ -114,7 +114,7 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 // queueMessage puts event behind the messages that wait for the screen.
 func (mw *mapWorld) queueMessage(event int32) {
 	m := mw.mission
-	if _, interactive := mapload.InteractiveIndex(event); interactive && mw.lockstep != nil {
+	if _, interactive := mapload.InteractiveIndex(event); interactive && mw.playersMap() {
 		d, ok := mw.waitingRaise(event)
 		if !ok {
 			return
@@ -202,10 +202,21 @@ const (
 	messageDrain
 )
 
+// replyPending reports an order of this machine the World has not run that
+// answers a dialogue; a map of several players has none of its own.
 func (mw *mapWorld) replyPending() bool {
-	return mw.lockstep == nil && slices.ContainsFunc(mw.pending, func(c sim.Command) bool {
-		return c.Kind == sim.KindRunInstant || c.Kind == sim.KindSetVariable
+	if mw.playersMap() {
+		return false
+	}
+	pending := false
+	mw.eachQueued(func(commands []sim.Command, _ []bool) {
+		if !pending {
+			pending = slices.ContainsFunc(commands, func(c sim.Command) bool {
+				return c.Kind == sim.KindRunInstant || c.Kind == sim.KindSetVariable
+			})
+		}
 	})
+	return pending
 }
 
 func (m *missionNotices) victoryContinued() bool {

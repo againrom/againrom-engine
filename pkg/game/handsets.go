@@ -137,7 +137,7 @@ func restoreHandSets(w *sim.World, saved []sim.SavedHandSet, actors map[sim.Enti
 func (mw *mapWorld) eachQueued(visit func(commands []sim.Command, ignored []bool)) {
 	if t := mw.lockstep; t != nil {
 		for turn := t.nextTurn; turn <= t.sent; turn++ {
-			visit(t.packets[turn][mw.localSlot].Commands, nil)
+			visit(t.packets[turn][t.localSlot].Commands, nil)
 		}
 		visit(t.unsent.Commands, nil)
 	}

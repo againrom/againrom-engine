@@ -123,6 +123,11 @@ func (mw *mapWorld) chatCommand(line string) {
 	if admission == chatEnds {
 		return
 	}
+	// A command of anyone but the host writes the World on one machine alone,
+	// so a campaign for two takes none of them.
+	if mw.seated() && admission != chatHostCommands {
+		return
+	}
 	for _, row := range g.commands {
 		if (row.gate == chatHost) != (admission == chatHostCommands) || !row.starts(line) {
 			continue
@@ -304,7 +309,7 @@ func (mw *mapWorld) chatLocate(name string) {
 
 // otherNamed is the player so named whom the local one may put out, 0 for none.
 func (mw *mapWorld) otherNamed(name string) uint32 {
-	if mw.lockstep == nil {
+	if !mw.playersMap() {
 		return 0
 	}
 	name = EncodeInstallText(name, mw.view.TextSelector())

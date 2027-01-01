@@ -64,6 +64,8 @@ type TurnPacket struct {
 	Enter bool `json:",omitempty"`
 	// Out, with the host's SessionKicked, is the slot of the player put out.
 	Out uint32 `json:",omitempty"`
+	// Seats, from the host, change who commands whom from Turn on.
+	Seats []SeatChange `json:",omitempty"`
 }
 
 // NetChat is one chat line carried over the turn transport outside the
@@ -330,6 +332,7 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 	for _, dst := range e.bus.players {
 		copyPkt := pkt
 		copyPkt.Commands = slices.Clone(pkt.Commands)
+		copyPkt.Seats = slices.Clone(pkt.Seats)
 		copyPkt.Trades, copyPkt.Wears = cloneTurnDeals(pkt.Trades, pkt.Wears)
 		if pkt.Chat != nil {
 			c := *pkt.Chat
@@ -403,6 +406,19 @@ type turnSchedule struct {
 	// waitLine is when the player is told next that the turns stand.
 	waitLine       time.Time
 	waitingForTurn bool
+	// seats, in a campaign for two, says whose each unit is: the players are
+	// then seats of the World's one human player. admits is the test every
+	// order passes.
+	seats  *seatTable
+	admits func(sender uint32, c sim.Command) bool
+}
+
+// playerOf is the roster slot in the World of a sender.
+func (s *turnSchedule) playerOf(sender uint32) uint32 {
+	if s.seats != nil {
+		return sim.SelfSlot
+	}
+	return sender
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
@@ -410,20 +426,28 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	if err != nil {
 		return nil, err
 	}
+	if err := s.open(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// open sends the local packets of the turns before the first delay ends and takes what waits.
+func (s *turnSchedule) open() error {
 	s.sent = LockstepCommandDelay - 1
 	for turn := uint64(0); turn <= s.sent; turn++ {
-		if err := s.transport.Send(TurnPacket{Gen: s.gen, Turn: turn, Player: localSlot}); err != nil {
+		if err := s.transport.Send(TurnPacket{Gen: s.gen, Turn: turn, Player: s.localSlot}); err != nil {
 			// A peer gone before the map opened has said why in his last packet.
 			if s.receive(); s.end != SessionPlaying {
-				return s, nil
+				return nil
 			}
 			if !s.alone() {
-				return nil, err
+				return err
 			}
 		}
 	}
 	s.receive()
-	return s, nil
+	return nil
 }
 
 // emptyTurnSchedule is a schedule at turn 0 that has sent nothing.
@@ -514,7 +538,7 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		}
 		// Only a missing packet can give a leave its delay.
 		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
-			return sim.CommandClassOf(c.Kind).NamesPlayer(c) && c.Player != pkt.Player || c.Kind == sim.KindLeaveSession && c.Group != 0
+			return sim.CommandClassOf(c.Kind).NamesPlayer(c) && c.Player != s.playerOf(pkt.Player) || c.Kind == sim.KindLeaveSession && c.Group != 0
 		}) {
 			s.finish(SessionDesync)
 			return
@@ -589,6 +613,12 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 			continue // he is outside this turn
 		}
 		if !sent {
+			if s.seats != nil {
+				// The guest is gone: every unit is the host's and no leave runs.
+				s.seats.alone = true
+				s.drop(slot)
+				continue
+			}
 			// Every engine holds the same last packet of a player who is gone,
 			// so all take him out on the same turn.
 			var wait uint32
@@ -599,25 +629,48 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 			s.drop(slot)
 			continue
 		}
+		if s.seats != nil && slot == s.host {
+			for _, c := range pkt.Seats {
+				s.seats.take(c)
+			}
+		}
 		if slot == s.host {
 			s.takePace(pkt.Pace)
 		}
 		if pkt.Enter {
 			s.takeIn(turn)
 		}
+		cmdsOf := pkt.Commands
+		if s.admits != nil {
+			cmdsOf = slices.DeleteFunc(slices.Clone(pkt.Commands), func(c sim.Command) bool {
+				return !s.admits(slot, c)
+			})
+		}
+		named := func(kind uint8, group uint32) bool {
+			if s.admits == nil {
+				return true
+			}
+			return slices.ContainsFunc(cmdsOf, func(c sim.Command) bool { return c.Kind == kind && c.Group == group })
+		}
 		for k, d := range pkt.Trades {
+			if !named(sim.KindTradeCarried, k) {
+				continue
+			}
 			if trades == nil {
 				trades = map[uint32]sim.TradeDeal{}
 			}
 			trades[k] = cloneTradeDeal(d)
 		}
 		for k, d := range pkt.Wears {
+			if !named(sim.KindWearCarried, k) {
+				continue
+			}
 			if wears == nil {
 				wears = map[uint32]sim.WearDeal{}
 			}
 			wears[k] = cloneWearDeal(d)
 		}
-		for _, c := range pkt.Commands {
+		for _, c := range cmdsOf {
 			if sim.ListsUnits(c.Kind) {
 				if tags == nil {
 					tags = make(map[groupKey]uint32)
@@ -724,7 +777,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	var deferred []sim.Command
 	for i := range turnTicks {
 		applied += mw.tickStep(nil, i == turnTicks-1)
-		if mw.world.PlayerLeft(s.localSlot) {
+		if mw.world.PlayerLeft(s.playerOf(s.localSlot)) {
 			s.stepOut()
 			return i + 1, applied
 		}
@@ -732,15 +785,18 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 			deferred = append(deferred, mw.drainLocalPending()...)
 		}
 	}
-	mw.observeDiplomacy(turnCmds)
+	if s.seats == nil {
+		mw.observeDiplomacy(turnCmds)
+	}
 	s.dropLeft(mw.world)
+	mw.endGrants()
 	mw.dropDealLists(turnCmds)
 	s.unsent.Commands = append(s.unsent.Commands, deferred...)
 	if s.follows() {
 		// The player who enters sends nothing yet: he runs the turns already
 		// played and compares his worlds with the host's.
 		if s.hashesNow() {
-			s.hashes.record(s.nextTurn, s.localSlot, mw.world.Hash())
+			s.hashes.record(s.nextTurn, s.localSlot, mw.turnDigest())
 		}
 	} else {
 		mw.sendTurns(turn)

@@ -2811,7 +2811,7 @@ func (mw *mapWorld) setInventoryGear(member mapload.PartyMember, id sim.EntityID
 
 // packFixed reports a carried item no drag lifts off the strip.
 func (mw *mapWorld) packFixed(code data.ItemCode) bool {
-	return mw.files().packHolds.names(mw.mission.table, code, mw.lockstep != nil)
+	return mw.files().packHolds.names(mw.mission.table, code, mw.playersMap())
 }
 
 func (mw *mapWorld) refreshPack() {
@@ -4220,7 +4220,7 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 		}
 		if taken.Outcome == sim.SackPickupOrder {
 			if s := mw.lockstep; s != nil {
-				if e, ok := mw.entity(taken.Taker); !ok || e.Owner != s.localSlot {
+				if e, ok := mw.entity(taken.Taker); !ok || !mw.commandedBy(s.localSlot, e) {
 					continue
 				}
 			}
@@ -4234,7 +4234,7 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 // (TEXT-137, ITEM-250). Nobody else sees a line, and a campaign has none. The
 // second game reports no such order.
 func (mw *mapWorld) postNoSack(order sim.Command) {
-	if s := mw.lockstep; s == nil || s.localSlot != s.host || mw.view == nil {
+	if !mw.playersMap() || mw.lockstep.localSlot != mw.lockstep.host || mw.view == nil {
 		return
 	}
 	mw.view.PostMessage(fmt.Sprintf("Sack not found at %d,%d", order.X, order.Y), ui.MessageGrey, returnLineLife)
@@ -5934,7 +5934,7 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 	for i := range ents {
 		e := &ents[i]
 		if target != drawForEditor && !mw.drawable(e) {
-			if mw.lockstep == nil && mw.admitUnitRecord(e) && standsOnMap(e) {
+			if !mw.playersMap() && mw.admitUnitRecord(e) && standsOnMap(e) {
 				mw.undetected = append(mw.undetected, draws[i])
 			}
 			continue

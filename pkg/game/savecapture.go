@@ -38,7 +38,8 @@ type saveCaptureTransform struct {
 // saveCaptureTransforms is the one table of which mode applies which
 // transform. A timer must not change hashed state, so it prunes nothing; a
 // tentative capture builds from the pruned lists and leaves the live game as
-// it was.
+// it was. A map run by turns restores them in every mode: a player's SAVE must
+// leave its live World as it was, or the machines part.
 var saveCaptureTransforms = map[saveCaptureMode]saveCaptureTransform{
 	captureTentative:    {pruneGroups: true, restore: true},
 	captureCommitted:    {pruneGroups: true},
@@ -58,7 +59,7 @@ func (f *FrontEnd) captureSave(mode saveCaptureMode, onMap bool, build func(Snap
 	}
 	if row.pruneGroups {
 		undo := pruneGroupsForSave(f, onMap)
-		if row.restore {
+		if row.restore || onMap && f.live.byTurns() {
 			defer undo()
 		}
 	}

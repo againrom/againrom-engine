@@ -1,9 +1,16 @@
 package sim
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
+
+func init() {
+	worldMethods = append(worldMethods, "Summoner")
+	slices.Sort(worldMethods)
+	worldArgReaders["Summoner"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
+}
 
 // secondRow is a second-game row as the loader hands it over: its arm set from
 // the second game's table.

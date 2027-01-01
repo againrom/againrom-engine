@@ -236,6 +236,19 @@ func (w *World) listIndices(rule SpellRule, ids []EntityID, ci, ti int) (int, in
 // increasing, so the pass's ascending key order is ascending caster id.
 func summonKeyOf(caster EntityID) EntityID { return caster + 1 }
 
+// Summoner is the caster of summoned actor id, and whether it is a summoned one.
+func (w *World) Summoner(id EntityID) (EntityID, bool) {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 {
+		return 0, false
+	}
+	key := w.entities[i].summonKey
+	if key == 0 {
+		return 0, false
+	}
+	return key - 1, true
+}
+
 // summonCapSpan is the span of the world pass's draw per key: 1..100.
 const summonCapSpan = 100
 
