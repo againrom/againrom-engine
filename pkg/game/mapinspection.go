@@ -483,9 +483,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 				shade = m.Groups[u.Owner-1].Color
 			}
 			if palette := x.units.OwnerPalette(c, shade); palette != nil && e.Frame != nil {
-				tinted := *e.Frame
-				tinted.Palette = *palette
-				e.Frame = &tinted
+				e.Frame = recoloured(e.Frame, *palette)
 			}
 			r.Label, r.Preview = c.Name, e.Frame
 			r.Size = image.Pt(max(1, c.TileSize), max(1, c.TileSize))

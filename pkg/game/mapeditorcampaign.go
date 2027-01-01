@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"slices"
@@ -284,10 +285,18 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 		}
 		result.Companions = result.Companions.WithProjectRows(w.Package.ID, held.Companions.Joins)
 	}
-	if towns, changed, err := d.townsDraft(); changed || err != nil {
+	towns, changed, err := d.townsDraft()
+	if err != nil {
+		return err
+	}
+	if !changed {
+		disk, err := modDataFile(x.mod.dir, mod.TownsFile)
 		if err != nil {
 			return err
 		}
+		changed = !bytes.Equal(towns, disk)
+	}
+	if changed {
 		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view, look)
 	}
 	return numberTownRows(w.Package.ID, result)

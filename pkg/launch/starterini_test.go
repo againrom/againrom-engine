@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"againrom/pkg/ini"
 )
 
 // The selected base is the one named last, else the first, and last stays as
@@ -148,5 +150,38 @@ func TestKeepStarterBaseAddsOneFolderToTheStartersList(t *testing.T) {
 	}
 	if err := KeepStarterBase(blocked, "rom2", second); err == nil {
 		t.Error("a settings file that cannot be written was no error")
+	}
+}
+
+func TestHandWrittenModSectionsAndListsRead(t *testing.T) {
+	f, _ := ini.Parse([]byte("[MOD.Skill-Cap]\nknob = 4\n[mods]\nenabled-rom1 = a, b, a, c, b\n"))
+	if got := ReadModSettings(f); !slices.Equal(got, []ModSettingValue{{Mod: "skill-cap", Key: "knob", Value: "4"}}) {
+		t.Errorf("ReadModSettings = %+v", got)
+	}
+	if got := ReadGameMods(f, "rom1").Active(); !slices.Equal(got, []string{"a", "b", "c"}) {
+		t.Errorf("enabled mods = %q, want a, b, c", got)
+	}
+}
+
+func TestCheckRefusesHelp(t *testing.T) {
+	rows := Rows{Check, Extra}
+	for _, arg := range []string{"-help", "--help", "-h", "--h"} {
+		_, err := rows.Build(One(func(s Setting) string {
+			if s.Key == Check.Key {
+				return "true"
+			}
+			return arg
+		}))
+		if err == nil {
+			t.Errorf("check with %q was no error", arg)
+		}
+	}
+	if _, err := rows.Build(One(func(s Setting) string {
+		if s.Key == Check.Key {
+			return "true"
+		}
+		return "-map=1"
+	})); err != nil {
+		t.Errorf("check with -map=1: %v", err)
 	}
 }

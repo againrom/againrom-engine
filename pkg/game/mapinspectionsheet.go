@@ -309,8 +309,6 @@ func (x *MapInspector) fallenDraw(e *ui.MapEntity, c *terrain.UnitClass, tier in
 	e.Art, e.Frame, e.Mirror, e.Life = art, frame, mirror, sheet.Life
 	e.DrawCategory = terrain.UnitCategoryFor(c, uint8(sheet.Decay))
 	if palette := x.units.OwnerPalette(art, shade); palette != nil {
-		tinted := *frame
-		tinted.Palette = *palette
-		e.Frame = &tinted
+		e.Frame = recoloured(frame, *palette)
 	}
 }

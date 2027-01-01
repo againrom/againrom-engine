@@ -137,3 +137,18 @@ func TestHoldingZChangesOnlyTheDrawingFlag(t *testing.T) {
 		t.Error("flag set on an unfocused tick")
 	}
 }
+
+func TestHeadlessFrameDrawsSackOutlines(t *testing.T) {
+	v := twoSackViewer(t)
+	v.setSackHighlight(true)
+	draws, err := v.HeadlessArtDraws()
+	outlines := 0
+	for _, d := range draws {
+		if d.Kind == "outline" {
+			outlines++
+		}
+	}
+	if err != nil || outlines != 2 {
+		t.Fatal(outlines, err)
+	}
+}

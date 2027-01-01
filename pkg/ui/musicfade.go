@@ -85,6 +85,10 @@ func (m *MusicController) stepFade(now time.Time) {
 	f.due = f.due.Add(f.interval)
 	if f.terminal || f.volume < -f.threshold {
 		m.endFade()
+		if m.fade != nil {
+			m.fade = nil
+			m.resetVolume()
+		}
 		return
 	}
 	// R2-ENGINE-839. The stop test precedes the step; no threshold is forced.

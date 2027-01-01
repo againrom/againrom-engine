@@ -35,6 +35,8 @@ func For(path string, args []string) Program {
 // the rest (pkg/maptool); almtool passes it.
 const MapToolFlag = "--maptool"
 
+const UnreadEnv = "AGAINROM_UNREAD"
+
 // Beside is the program name in the folder of the program self: name with
 // ".exe" on Windows.
 func Beside(self, name, goos string) string {
@@ -63,7 +65,9 @@ func (p Program) Start() error { return p.StartWatched(nil) }
 // ends.
 func (p Program) StartWatched(failed func(line string)) error {
 	cmd := p.Command(context.Background())
-	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, crashreport.WatchedEnv+"=") })
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
+		return strings.HasPrefix(v, crashreport.WatchedEnv+"=") || strings.HasPrefix(v, UnreadEnv+"=")
+	})
 	var said *os.File
 	if failed != nil {
 		said = errorFile()
@@ -71,6 +75,8 @@ func (p Program) StartWatched(failed func(line string)) error {
 	if said != nil {
 		cmd.Stderr = said
 		cmd.Env = append(cmd.Env, crashreport.WatchedEnv+"=1")
+	} else {
+		cmd.Env = append(cmd.Env, UnreadEnv+"=1")
 	}
 	if err := cmd.Start(); err != nil {
 		dropErrorFile(said)

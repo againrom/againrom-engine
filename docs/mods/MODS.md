@@ -6550,8 +6550,10 @@ adjust = [{ character = "npc23", body = ">=45", blade = "+10", blade_experience 
 ### Replacing a campaign mission
 
 A `kind = "replace"` table takes `key`, `number`, `map` and the optional
-texts, flow, payment and party fields above; `after`, `class` and `sex` are
-refused. When the campaign reaches mission
+texts, flow, payment and party fields above; `after` is refused. A row that
+names `class` or `sex` is the map for that starting hero only and holds only
+`kind`, `key`, `number`, `map`, `class`, `sex` and `party = "main"` (see
+"Missions by starting hero"). When the campaign reaches mission
 `number` by ordinary play, the mission is built from the mod's map; the files
 of `texts` and the `title` and `briefing` replace the installed mission's files
 of those names, and the others stay the install's. Everything else stays the

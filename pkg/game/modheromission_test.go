@@ -212,3 +212,19 @@ func TestModReplacingMissionPlaysForItsStartingHeroOnly(t *testing.T) {
 		t.Fatal("a replacing mission for one class took another key")
 	}
 }
+
+func TestMissionLineOpensTheHeroReplacingMap(t *testing.T) {
+	missions, err := heroMissionMod(t, func(s string) string { return s + heroReplaceRow })
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := guestFixtureFront(t)
+	if _, err := f.SetModMissions(missions); err != nil {
+		t.Fatal(err)
+	}
+	base, _ := MissionMap(31)
+	line, err := f.MissionLine(31)
+	if err != nil || !strings.Contains(line, mod.HeroMapAddress(base)) {
+		t.Fatal(line, err)
+	}
+}

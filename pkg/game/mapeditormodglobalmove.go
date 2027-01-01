@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
@@ -97,6 +98,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	if dry {
 		return move, nil, nil
 	}
+	var closed []closedTextFile
 	saved := *s
 	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
 	steps := s.undoMark()
@@ -128,6 +130,9 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 				return fmt.Errorf("%s: %w", p.one.rel, err)
 			}
 			k.w.Project.Files[p.one.rel] = model.Bytes()
+			before, _ := alm.WithoutTextsRecord(p.one.model.Bytes())
+			after, _ := alm.WithoutTextsRecord(model.Bytes())
+			closed = append(closed, closedTextFile{mapPath: p.one.rel, name: p.one.rel, changes: []closedTextChange{{before: before, after: after}}})
 		}
 		// The rows are rewritten in one pass: the draft's check reads the
 		// mod's loaded globals, which still hold the old number.
@@ -162,6 +167,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 		return move, nil, err
 	}
 	s.joinUndo(steps, steps+1)
+	s.undoWorkspace[len(s.undoWorkspace)-1].closedTexts = closed
 	return move, doc, nil
 }
 

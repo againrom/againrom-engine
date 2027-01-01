@@ -167,7 +167,7 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 	if !ok {
 		return nil, fmt.Errorf("mission %d: not a campaign mission number", n)
 	}
-	return startMissionAt(fsys, addr, n, t, diff, party)
+	return startMissionAt(fsys, heroMissionMap(addr, n, tableMissions(t), party), n, t, diff, party)
 }
 
 // startMissionAt is StartMission over the map at addr, which a mod may have

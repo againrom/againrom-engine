@@ -172,4 +172,5 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom2/saves-records.md` |
 | `docs/divergences/owner-accepted/rom2/saves.md` |
 | `docs/divergences/owner-accepted/rom2/town.md` |
+| `docs/divergences/unknown/rom2/audio.md` |
 | `docs/divergences/unknown/rom2/town.md` |

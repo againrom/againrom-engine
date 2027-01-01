@@ -2877,7 +2877,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 	if v.popupOpen() {
 		v.stepAmbient(now)
 		v.dragging, v.held = false, false
-		v.rightDragging, v.rightPanned = false, false
+		v.rightDragging, v.rightPanned = false, in.SecondaryDown
 		v.middleDragging = false
 		v.paneSecondaryGrab = false
 		v.ctrlLatch, v.altLatch, v.shiftLatch = false, false, false

@@ -1222,6 +1222,9 @@ func (w *World) settleFor(s *routeScratch, self int, settle settleRule, start, t
 	if settle == settleVictim {
 		return w.pickerB(s, self, start)
 	}
+	far := int64(max(w.bounds.Width, w.bounds.Height))
+	target.x = int32(max(-far, min(int64(target.x), 2*far)))
+	target.y = int32(max(-far, min(int64(target.y), 2*far)))
 	limit := settleRings(settle, start, target)
 
 	var best cell

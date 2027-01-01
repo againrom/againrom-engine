@@ -273,3 +273,13 @@ func (f *flow) leaveSessionMap() {
 		GameMenuExitLeavesMap.take(f.advance, NoticeLeave)
 	}
 }
+
+func (f *flow) closeSession() bool {
+	f.leaveSessionMap()
+	if f.viewer.unstoredLine() == "" {
+		return true
+	}
+	f.closeMapPages()
+	f.leaveTo(func() { f.menuExit = true })
+	return f.takeMenuExit()
+}

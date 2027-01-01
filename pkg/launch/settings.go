@@ -425,7 +425,7 @@ func (rows Rows) Build(values func(Setting) []string) ([]string, error) {
 			if s.Kind == Arguments && len(more) > 0 && ParseBool(first(Check), false) {
 				for _, arg := range more {
 					name, on := modeFlag(arg)
-					if name == Check.Flag && !on || name == Version.Flag && on {
+					if name == Check.Flag && !on || name == Version.Flag && on || name == "help" || name == "h" {
 						s.Excludes = Check.Key
 						return nil, &Refusal{Setting: s, Value: arg, Clash: true}
 					}

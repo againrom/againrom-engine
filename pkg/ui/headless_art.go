@@ -53,6 +53,11 @@ func (r *headlessArtTarget) DrawImage(img *ebiten.Image, op *ebiten.DrawImageOpt
 			d.Shading = key.row
 		}
 	}
+	for key, tex := range r.v.sackOutlineImages {
+		if tex.img == img {
+			d.Kind, d.Frame, d.Pixels = "outline", key.sprite.frame, sackOutlinePixels(headlessSpritePixels(key.sprite), key.width)
+		}
+	}
 	if d.Pixels == nil {
 		r.err = fmt.Errorf("headless art: unidentified production texture")
 	}

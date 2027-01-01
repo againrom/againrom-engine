@@ -83,8 +83,11 @@ func (m GameMods) activeSettings(all []ModSettingValue) []ModSettingValue {
 func ReadModSettings(f *ini.File) []ModSettingValue {
 	var out []ModSettingValue
 	for _, sec := range f.Sections() {
-		id, ok := strings.CutPrefix(sec, ModSectionPrefix)
-		if !ok || id == "" {
+		if len(sec) < len(ModSectionPrefix) || !namefold.HostEqual(sec[:len(ModSectionPrefix)], ModSectionPrefix) {
+			continue
+		}
+		id := namefold.Host(sec[len(ModSectionPrefix):])
+		if id == "" {
 			continue
 		}
 		for _, k := range f.Keys(sec) {
@@ -114,7 +117,7 @@ func modList(f *ini.File, key string) []string {
 	v, _ := f.Get(ModsSection, key)
 	var out []string
 	for _, p := range strings.Split(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
+		if p = strings.TrimSpace(p); p != "" && !slices.Contains(out, p) {
 			out = append(out, p)
 		}
 	}

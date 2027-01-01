@@ -336,3 +336,30 @@ func TestMusicOffFadesInBothGames(t *testing.T) {
 		})
 	}
 }
+
+func TestMusicPlaysAfterAFinishedFade(t *testing.T) {
+	m, d, _, now := fadeFixture(t)
+	volume := d.volume
+	m.SetPreferences(MusicPreferences{})
+	run := func(n int) {
+		for range n {
+			*now = now.Add(100 * time.Millisecond)
+			m.Update()
+		}
+	}
+	run(60)
+	m.SetPreferences(MusicPreferences{Enabled: true})
+	if !m.Play(1) {
+		t.Fatal("Play refused")
+	}
+	track := m.Playing()
+	run(3)
+	if !m.active || m.Playing() != track || d.volume != volume {
+		t.Fatal("play after a finished fade", m.active, m.Playing(), d.volume)
+	}
+	m.SetScene(MusicMenu, false)
+	run(3)
+	if !m.active {
+		t.Fatal("the next screen is silent")
+	}
+}

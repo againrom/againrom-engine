@@ -31,6 +31,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A thing of a mod stays one thing when the mod goes off and on during missions that guests play, and it follows the one who had it, whether he waits or plays. A hero could come home with two of it, lose it for good, or see it go to another.
 - [ROM2] A mod can now close a town of the second game. The party can always leave such a town, but cannot come back to it.
 - [ROM1] The LOAD window now names the town your party stands in after the mod of its own town is off with readable letters and one full stop. A Russian name came out unreadable.
+- [Starter] With close on Play set, a wrong flag in the extra arguments now shows a message. The starter closed and the game ended without a word.
+- [Starter] A settings file written by hand is read right with a mod section in capital letters and with one mod listed twice. A check with -help in the extra arguments no longer says that it passed.
+- [BASE] Closing the window in a network game now says that your hero could not be saved and waits. A selection also stays after the menu is opened during a right-button drag.
+- [ROM2] Play now plays after Stop once the music has faded out. The track stopped at once, and so did the music of every later screen.
+- [BASE] In a network game, an order to a cell far off the map, which only a spoiled message can bring, no longer stops every game of the session.
 
 ### For map makers and modders
 
@@ -48,6 +53,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod script can cast a spell with `cast_spell`, from a unit or from a cell, without mana and book. A save keeps the spell in flight, the fire it leaves and the poison. In the example `burster` a dying orc leaves a Fire Ball.
 - [ROM2] The Towns page of the editor now adds a town to the second game, sets when a town opens and closes and whose goods its shop sells, and closes Kaarg or the druids' town. The mark of a mod's town is dragged on the World map page in both games. The assistant does the same.
 - [BASE] A mod can now put its small button into each of the four corners of the statistics card below the portrait in a mission. It works like the one in the corner of the portrait.
+- [BASE] In the map editor, Undo after saving a renumbered global now gives back the maps that are not open and the town offers. An offer naming the global made Undo refuse.
+- [BASE] The command-line check of a mission now opens the map the game opens when a mod replaces it for one class or sex. The guide no longer says in one place that such a row is refused.
+- [BASE] In the map editor, units keep the colours of their player on sharper unit pictures.
 
 ## 0.184.0
 

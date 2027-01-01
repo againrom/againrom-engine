@@ -144,6 +144,33 @@ func TestAFailedProgramLeavesItsLastErrorLine(t *testing.T) {
 	}
 }
 
+func TestAnUnwatchedProgramIsToldNobodyReads(t *testing.T) {
+	if out := os.Getenv("AGAINROM_LAUNCH_UNREAD"); out != "" {
+		if err := os.WriteFile(out, []byte("unread="+os.Getenv("AGAINROM_UNREAD")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := filepath.Join(t.TempDir(), "seen")
+	t.Setenv("AGAINROM_UNREAD", "")
+	t.Setenv("AGAINROM_LAUNCH_UNREAD", seen)
+	if err := For(self, []string{"-test.run=^TestAnUnwatchedProgramIsToldNobodyReads$"}).Start(); err != nil {
+		t.Fatal(err)
+	}
+	var said []byte
+	for n := 0; n < 1000 && len(said) == 0; n++ {
+		time.Sleep(10 * time.Millisecond)
+		said, _ = os.ReadFile(seen)
+	}
+	if string(said) != "unread=1" {
+		t.Errorf("a program nobody reads read %q", said)
+	}
+}
+
 func TestForCopiesTheArguments(t *testing.T) {
 	args := []string{"-a", "b"}
 	p := For("x/game", args)

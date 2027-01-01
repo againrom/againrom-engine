@@ -824,7 +824,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		var unknown unknownFlag
 		isUnknown := errors.As(err, &unknown)
 		// An unknown flag opens no window for a caller who reads the refusal.
-		if !(isUnknown && consoleOf() == pathdialog.CallerConsole) && !launchset.RequestsFlag(args, launchset.Check.Flag, launchset.Version.Flag,
+		if (!(isUnknown && consoleOf() == pathdialog.CallerConsole) || getenv(launchset.UnreadEnv) != "") && !launchset.RequestsFlag(args, launchset.Check.Flag, launchset.Version.Flag,
 			"headless", "media-check", "owner-fidelity-check", "dump-base", "pack-mod", "pack-out", "pack-replace") {
 			tellPlayer(o, getenv, err.Error())
 		}

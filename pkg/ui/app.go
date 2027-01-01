@@ -1368,7 +1368,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			if a.pollTimedAutosave(true, in.Unfocused) {
 				exit = false
 			} else if in.Close {
-				a.flow.leaveSessionMap()
+				exit = a.flow.closeSession()
 			}
 		} else if !in.QuickLoad {
 			a.pollTimedAutosave(false, in.Unfocused)
