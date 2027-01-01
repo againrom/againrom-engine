@@ -136,6 +136,13 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 		row.F48 = row.CapacityWord()
 	}
 	row.StateCodeOperands()
+	if w.groundByValue() && !item.WeightPresent {
+		// In the second game the unit holds the thing in the form it lay in, as in
+		// a World without numbers; the item table gives the weight and operands.
+		item := item.Clone()
+		item.ObjectID, item.NativeRecord = row.ID, nil
+		row.Value = item
+	}
 	n.Items = append(n.Items, row)
 	n.Effects = append(n.Effects, effects...)
 	if spell != nil {

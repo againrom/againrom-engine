@@ -3,6 +3,8 @@ package game
 import (
 	"bytes"
 	"cmp"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -79,6 +81,65 @@ func asOlderBuild(doc sav.DocumentData) sav.DocumentData {
 		return r.Path == sav.NativeSessionPath
 	})
 	return doc
+}
+
+// withCopyActions is raw with one byte of the actions leaf inside its engine
+// document spoiled: the one at place at of the name of its WriterCarriers.
+func withCopyActions(t *testing.T, raw []byte, at int) []byte {
+	t.Helper()
+	raw = bytes.Clone(raw)
+	engine := raw[bytes.LastIndex(raw, []byte(sav.FirstGame.Magic)):]
+	k := bytes.Index(engine, []byte(`"WriterCarriers":`))
+	if k < 0 {
+		t.Fatal("the engine document holds no actions leaf in the clear")
+	}
+	engine[k+at] ^= 0x01
+	return raw
+}
+
+// withCopyBlocks is raw with the first two block records of its engine document
+// in each other's place. The document decodes and its actions leaf reads, but
+// its records do not make a whole document.
+func withCopyBlocks(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	engine, err := sav.EngineDocument(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := sav.Open(engine)
+	if err != nil || f.World == nil || len(f.World.Blocks) < 2 {
+		t.Fatalf("the engine document has no two block records: %v", err)
+	}
+	at := f.Body[f.World.BlocksDataOff:][:8]
+	copy(at, slices.Concat(at[4:], at[:4]))
+	engine = f.Marshal()
+	copied, err := sav.DecodeDocumentData(engine)
+	if err != nil {
+		t.Fatalf("control: the engine document does not decode: %v", err)
+	}
+	if _, err := readCurrentActions(&copied); err != nil {
+		t.Fatalf("control: its actions leaf does not read: %v", err)
+	}
+	if _, _, err := sav.ReindexDocumentData(copied); err == nil {
+		t.Fatal("control: its records make a whole document")
+	}
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := slices.IndexFunc(doc.State.ValueRecords, func(r sav.CityStateRecordData) bool { return r.Path == sav.NativeFormPath })
+	if k < 0 {
+		t.Fatal("the mission file holds no engine document leaf")
+	}
+	leaf := make([]byte, (len(engine)+11)&^3)
+	binary.LittleEndian.PutUint32(leaf, 1)
+	binary.LittleEndian.PutUint32(leaf[4:], uint32(len(engine)))
+	copy(leaf[8:], engine)
+	doc.State.ValueRecords[k].Value.Bytes = leaf
+	if raw, err = sav.EncodeDocumentData(doc); err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 func savedMission(t *testing.T, f *FrontEnd) []byte {
@@ -566,8 +627,8 @@ func missionThings(f *FrontEnd) string {
 
 // checkMissionThings gives the same orders on things to a played mission, whose
 // things have numbers in savedObjects, and to the LOAD of its file by the
-// records, whose things have none. After each order the two Worlds are equal.
-// Where a sack may lie in another order by the numbers, its sums are.
+// records, whose things have none. After each order the two Worlds are equal,
+// and nothing on the ground has a number.
 func checkMissionThings(t *testing.T) {
 	t.Helper()
 	sword, mace, shield := sim.PlainItem(eqSwordCode), sim.PlainItem(eqMaceCode), sim.PlainItem(eqShieldCode)
@@ -753,8 +814,8 @@ func checkMissionThings(t *testing.T) {
 			assertMissionWorldEqual(t, f.live.world, cold.live.world, "things: "+s.name)
 			worn(f, 1)
 		}
-		if k == 0 && (f.live.world.Sacks()[0].ObjectID == 0 || cold.live.world.Sacks()[0].ObjectID != 0) {
-			t.Fatal("the sack has no number in the played mission or has one after LOAD")
+		if n := groundNumbers(f.live.world) + groundNumbers(cold.live.world); n != 0 {
+			t.Fatalf("%s: %d sacks and things on the ground have a number", s.name, n)
 		}
 		if k%6 == 3 {
 			// The next SAVE and LOAD of both.
@@ -863,9 +924,9 @@ func checkMissionThings(t *testing.T) {
 	// A member's death loses the mission, and nobody saves it.
 	dies(companion)
 
-	// Equal things in one sack lie in one stack or in two by their numbers
-	// (DIV-7969): a new mission and the two LOADs of its file hold the same
-	// counts, prices and weight, in whatever order.
+	// Equal things in one sack join, whether or not a thing had a number: a new
+	// mission and the two LOADs of its file hold the same sacks, in the same
+	// order and of the same value, and the same packs.
 	f, app, screen, _ = secondBagFrontOf(t, nil, content)
 	give(0, sword, mace, shield, potion, potion, potion, potion, potion, potion, strong, scroll, scroll)
 	give(1, potion, potion, mace, scroll)
@@ -877,8 +938,11 @@ func checkMissionThings(t *testing.T) {
 		t.Helper()
 		for i, run := range runs {
 			play(run)
-			if got, want := missionThingSums(run.live.world), missionThingSums(f.live.world); got != want {
-				t.Errorf("things by number, %s, file %d (1 whole, 2 a damaged copy): the sums are\n%s\nwant\n%s", name, i, got, want)
+			if got, want := missionGoods(run.live.world), missionGoods(f.live.world); got != want {
+				t.Errorf("equal things, %s, file %d (1 whole, 2 a damaged copy): the mission holds\n%s\nwant\n%s", name, i, got, want)
+			}
+			if n := groundNumbers(run.live.world); n != 0 {
+				t.Errorf("equal things, %s, file %d: %d sacks and things on the ground have a number", name, i, n)
 			}
 		}
 	}
@@ -917,48 +981,87 @@ func checkMissionThings(t *testing.T) {
 			t.Fatalf("the sack holds %d potions, want 4", n)
 		}
 	})
+	alike("a unit of the map lays things without a number, weight or operands", func(run *FrontEnd) {
+		p := sim.LoadedPlace{X: sackCell(run).X, Y: sackCell(run).Y}
+		p.Owner.Kind = sim.SavedOwnerSack
+		for _, item := range []sim.ItemInstance{mace, potion} {
+			_, thing := held(run, hero, item)
+			thing.ObjectID, thing.Weight, thing.WeightPresent, thing.SourceEquipment = 0, 0, false, sim.SourceEquipment{}
+			if _, ok := run.live.world.ReturnLoadedItem(p, sim.StackItem(thing, 1)); !ok {
+				t.Fatalf("the sack takes no %#04x", item.Code)
+			}
+		}
+	})
+	alike("the hero lays equal things on that sack", func(run *FrontEnd) {
+		c := sackCell(run)
+		if err := run.live.world.HeadlessPlace(hero, c.X, c.Y); err != nil {
+			t.Fatal(err)
+		}
+		was := len(run.live.world.Sacks()[0].Items)
+		run.live.pending = append(run.live.pending, drop(run, hero, potion, false, c), drop(run, hero, mace, false, c))
+		run.live.tick()
+		sacks := run.live.world.Sacks()
+		if len(sacks) != 1 || len(sacks[0].Items) != was+2 {
+			t.Fatalf("the hero's things are not in the one sack: %+v", sacks)
+		}
+	})
 	alike("the sack taken", func(run *FrontEnd) {
 		c := sackCell(run)
 		if err := run.live.world.TakeSack(hero, c.X, c.Y); err != nil {
 			t.Fatal(err)
 		}
 	})
+	alike("a thing of that sack worn", func(run *FrontEnd) {
+		run.live.pending = append(run.live.pending, wear(run, mace, 1))
+		run.live.tick()
+		if got := worn(run, 1).Code; got != mace.Code {
+			t.Fatalf("the hero wears %#04x, want the mace", got)
+		}
+	})
 }
 
-// missionThingSums is what each sack and each unit of w holds, without its
-// order: the count of each code, the sum of the prices, the gold and the weight.
-func missionThingSums(w *sim.World) string {
-	byCode := map[uint16]int64{}
-	for _, row := range w.ItemWeights() {
-		byCode[row.Code] = int64(row.Weight)
-	}
-	sums := func(items []sim.ItemInstance) string {
-		counts := map[uint16]int{}
-		var price, weight int64
-		for _, item := range items {
-			counts[item.Code]++
-			price += int64(item.Price)
-			if item.WeightPresent {
-				weight += int64(item.Weight)
-			} else {
-				weight += byCode[item.Code]
+// groundNumbers counts the sacks of w and the things in them that have a number
+// in savedObjects.
+func groundNumbers(w *sim.World) (n int) {
+	for _, s := range w.Sacks() {
+		if s.ObjectID != 0 {
+			n++
+		}
+		for _, item := range s.ItemInstances {
+			if item.ObjectID != 0 {
+				n++
 			}
 		}
-		return fmt.Sprintf("%v, price %d, weight %d", counts, price, weight)
 	}
+	return n
+}
+
+// missionGoods is each sack of w with its value and its things in their order,
+// and each unit's pack in its order with the weights.
+func missionGoods(w *sim.World) string {
 	var b strings.Builder
+	thing := func(item sim.ItemInstance, count uint32) {
+		fmt.Fprintf(&b, "\t%#04x*%d kind %d price %d weight %d %v %v\n", item.Code, count, item.Kind, item.Price, item.Weight, item.WeightPresent, item.Effects)
+	}
 	for _, s := range w.Sacks() {
-		fmt.Fprintf(&b, "%d/%d: %d gold %s\n", s.X, s.Y, s.Gold, sums(s.ItemInstances))
+		value, _ := w.SackValue(s.X, s.Y)
+		fmt.Fprintf(&b, "%d/%d: %d gold, value %d, index %d\n", s.X, s.Y, s.Gold, value, s.Index)
+		for k, code := range s.Items {
+			item := sim.PlainItem(code)
+			if len(s.ItemInstances) != 0 {
+				item = s.ItemInstances[k]
+			}
+			thing(item, 1)
+		}
 	}
 	for _, e := range w.Entities() {
-		var items []sim.ItemInstance
-		stacks, _ := w.CarriedStacks(e.ID)
-		for _, s := range stacks {
-			items = append(items, slices.Repeat([]sim.ItemInstance{s.Instance()}, int(s.Count))...)
-		}
 		pack, _ := w.ContainerWeight(e.ID)
 		worn, _ := w.WornWeight(e.ID)
-		fmt.Fprintf(&b, "unit %d: %s, pack %d, worn %d\n", e.ID, sums(items), pack, worn)
+		fmt.Fprintf(&b, "unit %d: pack %d, worn %d\n", e.ID, pack, worn)
+		stacks, _ := w.CarriedStacks(e.ID)
+		for _, st := range stacks {
+			thing(st.Instance(), st.Count)
+		}
 	}
 	fmt.Fprintf(&b, "purse %d", w.Purse(sim.SelfSlot))
 	return b.String()
@@ -1132,7 +1235,8 @@ func checkMissionBegun(t *testing.T) {
 	if !whole.live.world.BegunWithCellPlanes() {
 		t.Error("LOAD makes the mission one of a save's records")
 	}
-	for name, file := range map[string][]byte{"a damaged copy": withDamagedCopy(old), "no copy": withoutEngineLeaf(t, old)} {
+	spoiled := withCopyActions(t, old, len(`"WriterCarriers"`))
+	for name, file := range map[string][]byte{"a damaged copy": withDamagedCopy(old), "a damaged leaf in the copy": spoiled, "blocks of the copy out of order": withCopyBlocks(t, old), "no copy": withoutEngineLeaf(t, old)} {
 		cold := secondMissionLoadBytesOf(t, content, file)
 		checkMissionFighters(t, "a mission begun with cell planes, "+name, cold, missionFighters(f))
 		if got, want := cold.live.world.RandomState(), w.RandomState(); got != want {
@@ -1143,6 +1247,13 @@ func checkMissionBegun(t *testing.T) {
 		if _, town, err := told.RestoreOriginal(file); err != nil || town {
 			t.Errorf("%s: the LOAD answers town %v, %v", name, town, err)
 		}
+	}
+
+	// A member of an unknown name is of a newer build: that copy still refuses.
+	newer := secondMissionFrontOf(t, content)
+	newer.App("second-mission")
+	if _, _, err := newer.RestoreOriginal(withCopyActions(t, old, 1)); !errors.Is(err, errNewerSave) {
+		t.Errorf("a copy of a newer build: the LOAD answers %v", err)
 	}
 
 	// The list of Groups has one without units and lacks one with them, and

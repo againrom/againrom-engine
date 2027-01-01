@@ -48,11 +48,8 @@ var missionFields = []missionField{
 	{"OriginalDeadSource.ArchiveIndex", nil, "the number of a record in its file"},
 	{"SavedStructure.ArchiveIndex", nil, "the number of a record in its file"},
 
-	{"World.savedObjects", nil, "the numbers of the file's things, with their values a second time; the things themselves are compared. After it a sack can lie in another order, with the same counts, prices and weight (DIV-7969): checkMissionThings"},
-	{"ItemInstance.ObjectID", nil, "the number of a thing in savedObjects (DIV-7969)"},
-	{"Sack.ObjectID", nil, "the number of a sack in savedObjects (DIV-7969)"},
-	{"Sack.runtimeID", otherSackRow, "of a sack with a row in savedObjects the row holds it"},
-	{"Sack.Index", otherSackRow, "of a sack with a row in savedObjects the row holds it"},
+	{"World.savedObjects", nil, "the numbers of the file's things, with their values a second time; the things themselves are compared"},
+	{"ItemInstance.ObjectID", nil, "the number a thing of a unit has in savedObjects"},
 
 	{"ScrollCast.Reservation", otherScrollRow, "the handle by which savedObjects keeps a scroll with a number while its cast runs; a scroll without one is kept by the cast alone"},
 	{"World.removedNativeBases", basesInRecords, "the record of a body that left the field, for the next SAVE; a LOAD keeps it in originalDead"},
@@ -89,7 +86,7 @@ var missionFields = []missionField{
 	{"World.engageDrew", nil, "who has drawn in this group pass; its start empties it"},
 	{"World.actorTraversal", sameOrder, "absent it is the order of the entities"},
 	{"World.autoCastSetting", sameAutoCast, "a Player without a setting has the game's own, which SAVE writes for him"},
-	{"SavedActorOrder.Raw", sameOrderWords, "the number of a Spell in savedObjects (DIV-7969): the cast names its spell itself, SAVE writes the number of the record, and no step reads the word"},
+	{"SavedActorOrder.Raw", sameOrderWords, "the number of a Spell in savedObjects, which a LOAD by the records does not give: the cast names its spell itself, SAVE writes the number of the record, and no step reads the word"},
 	{"ItemInstance.LoadedWord", sameCode, "the mark of a record whose code word is zero, on a thing whose code says no more"},
 	{"ActorLoad.InsertIndex", sameInsertIndex, "a new pack's end has a word of each game; both say that the next thing goes last"},
 	{"World.reuse", sessionPool, "the units that left the field in this session, whose numbers it gives again; a LOAD begins a session, with none"},
@@ -107,10 +104,6 @@ var missionFields = []missionField{
 	{"Entity.KillCreditSource", bodyDone, "the kill is paid"},
 	{"Entity.DamageBase", bodyDone, "a body strikes no blow, and what is raised from it takes its template's"},
 	{"Entity.DamageSpread", bodyDone, "a body strikes no blow, and what is raised from it takes its template's"},
-}
-
-func otherSackRow(a, b reflect.Value, _ bool) bool {
-	return a.Addr().Interface().(*sim.Sack).ObjectID != b.Addr().Interface().(*sim.Sack).ObjectID
 }
 
 func otherScrollRow(a, b reflect.Value, _ bool) bool {

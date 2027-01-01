@@ -137,12 +137,23 @@ func readSave(saved []byte, read func(sav.LoadSource) error) error {
 // spareMission is the source of a mission whose engine document does not open,
 // where its rows say that they and the records do in its place (Spare).
 func spareMission(saved []byte) (from sav.LoadSource, ok bool) {
-	from, err := sav.LoadRecords(saved, savedLeafValue)
+	from, err := sav.LoadRecords(saved, savedLeafValue, engineOpens)
 	if err != nil || from.Mission == nil {
 		return from, false
 	}
 	a, err := readMissionRows(from.Mission)
 	return from, err == nil && a.Mission.Spare != nil
+}
+
+// engineOpens reports an engine document whose actions leaf reads and whose
+// records make a whole document. One that a newer build wrote is not damaged:
+// the LOAD refuses it in its words.
+func engineOpens(engine sav.DocumentData) bool {
+	_, err := readCurrentActions(&engine)
+	if err == nil {
+		_, _, err = sav.ReindexDocumentData(engine)
+	}
+	return err == nil || errors.Is(err, errNewerSave) || errors.Is(err, errInvalidWriterCarriers)
 }
 
 // savedLeafValue reads the payload of one leaf of a file, for the choice of what a

@@ -20,7 +20,7 @@ import (
 // and what the records are kept by for the next SAVE. The list is closed. Every
 // other entry of missionFields must be equal in a sample.
 var sampleFields = []string{
-	"World.savedObjects", "ItemInstance.ObjectID", "Sack.ObjectID", "Sack.runtimeID", "Sack.Index", "ItemInstance.LoadedWord",
+	"World.savedObjects", "ItemInstance.ObjectID", "ItemInstance.LoadedWord",
 	"SavedCellRecord.HasEmbeddedKey", "SavedCellRecord.EmbeddedKey", "World.cellChain", "World.savedCommands", "World.heldSpells",
 	"World.loadedRecord", "Table.StartSlots", "Table.DocumentCellPlanes", "World.activityCache", "World.areaCostLive", "World.groups",
 	"CurrentROM2Policy.CellOrder", "CurrentROM2Policy.Commands", "CurrentROM2Policy.CellExtras", "World.autoCastSetting",

@@ -278,9 +278,10 @@ func LoadDocument(saved []byte, value func(doc DocumentData, leaf string) error)
 }
 
 // LoadRecords is the source of a file whose engine document does not open: what
-// LoadDocument answers for the same file without that document. A file whose
-// document opens, or that has none, is an error.
-func LoadRecords(saved []byte, value func(doc DocumentData, leaf string) error) (LoadSource, error) {
+// LoadDocument answers for the same file without that document. opens is the
+// game's reading of a document that decodes. A file whose document opens, or
+// that has none, is an error.
+func LoadRecords(saved []byte, value func(doc DocumentData, leaf string) error, opens func(engine DocumentData) bool) (LoadSource, error) {
 	if p, ok := ProfileOf(saved); !ok || p.form == nil {
 		return LoadSource{}, errors.New("sav: the file is an engine document")
 	}
@@ -293,7 +294,7 @@ func LoadRecords(saved []byte, value func(doc DocumentData, leaf string) error) 
 		return LoadSource{}, err
 	}
 	if engine, err := engineOf(saved, state); err == nil {
-		if _, err = DecodeDocumentData(engine); err == nil {
+		if copied, err := DecodeDocumentData(engine); err == nil && opens(copied) {
 			return LoadSource{}, errors.New("sav: no engine document of the file fails to open")
 		}
 	}

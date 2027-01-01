@@ -57,9 +57,17 @@ func SackTokenValue(gold int64, items []ItemInstance) uint32 {
 // sackRecordSum is gold plus the unit price of each record a sack's
 // container writes: a stack contributes its unit price once, whatever its
 // count, and units with no stored record are folded as the container folds
-// them. SackTokenValue's dword is its low 32 bits. The original gold field is signed
-// (ITEM-137, R2-ENGINE-7490).
+// them. In the second game each entry of the sack counts once, with a stored
+// record or without (groundByValue). SackTokenValue's dword is its low 32 bits.
+// The original gold field is signed (ITEM-137, R2-ENGINE-7490).
 func (w *World) sackRecordSum(s Sack, indexed map[SavedObjectID]*SavedObjectContainer) int64 {
+	if w.groundByValue() {
+		value := s.Gold
+		for _, entry := range PackElements(s.ItemInstances, w.SpellGame()) {
+			value += int64(entry[0].Price)
+		}
+		return value
+	}
 	folded := func() int64 {
 		value := s.Gold
 		for _, stack := range FoldItems(s.ItemInstances) {
@@ -266,6 +274,7 @@ func (w *World) savedGroundIndex(x, y int32) int {
 func (w *World) pourSack(x, y int32, gold int64, items []ItemInstance) (int, bool) {
 	j := w.sackLowerBound(x, y)
 	if j < len(w.sacks) && w.sacks[j].X == x && w.sacks[j].Y == y {
+		w.unnumberSack(j)
 		w.sacks[j].Gold += gold
 		if len(items) != 0 {
 			w.sacks[j].ItemInstances = w.addToSack(w.sacks[j], items)
@@ -335,6 +344,9 @@ func (w *World) deathSackRefuses(x, y int32) bool {
 		return false
 	}
 	j := w.savedGroundIndex(x, y)
+	if j >= 0 && w.groundByValue() {
+		return len(PackElements(w.sacks[j].ItemInstances, w.SpellGame())) >= w.build.DeathSackCap
+	}
 	return j >= 0 && len(foldContainer(appendItems(nil, w.sacks[j].ItemInstances), w.SpellGame())) >= w.build.DeathSackCap
 }
 

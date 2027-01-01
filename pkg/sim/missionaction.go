@@ -343,8 +343,8 @@ func (w *World) restoreMissionActions(a *MissionActions, recorded func(EntityID)
 }
 
 // restoreMissionScrolls gives actor id the scrolls of his row. LOAD by the
-// records gives no thing of a mission a number (DIV-7969), so a scroll in use
-// has none either; one that goes back to the pack enters it as any other thing.
+// records gives no thing of a mission a number, so a scroll in use has none
+// either; one that goes back to the pack enters it as any other thing.
 func (w *World) restoreMissionScrolls(id EntityID, casts []ScrollCast) error {
 	if len(casts) == 0 {
 		return nil

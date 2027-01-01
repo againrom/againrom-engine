@@ -196,6 +196,7 @@ func (r *remaking) sack() bool {
 	if j < 0 {
 		return false
 	}
+	w.unnumberSack(j)
 	for k := 0; k < len(w.sacks[j].ItemInstances) && r.left != 0; k++ {
 		it := w.sacks[j].ItemInstances[k]
 		if !r.fits(it) {

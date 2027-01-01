@@ -154,8 +154,11 @@ rows `Form`, `Listed` and `Slotless` state that its buildings, slots and Groups
 are its own. Two kinds of its own have none (`begunHere`): a mission an older
 build began there without planes, whose program, counts and item table are those
 of that build, and one with a building whose words `Form` does not state. There
-the row `Spare` holds the random session, and where `AgainromForm` does not open
-LOAD reads the records and the rows (`sav.LoadRecords`, `spareMission`).
+the row `Spare` holds the random session, and where `AgainromForm` or the
+actions leaf inside it does not read, or its records do not make a whole
+document, LOAD reads the records and the rows (`sav.LoadRecords`,
+`spareMission`). An actions leaf of a newer build, with a
+member or a version this one does not know, is not damaged and refuses.
 
 An older build wrote each mission begun with cell planes so, without the three
 rows, and LOAD reads such a file as before: `AgainromForm` first. By the records
@@ -234,7 +237,7 @@ and each such caster keeps a limit of his own.
 
 A scroll in use has left the pack and lies in no record, so its row is the only
 place of the item. After LOAD the item has no number, like every thing of a
-mission read from its records (DIV-7969), and it enters the pack again where the
+mission read from its records, and it enters the pack again where the
 cast is called off. A file of an earlier build has no such row: the scroll is
 gone, the order that waits for it ends on LOAD, and the mission saves again.
 An effect whose caster is a body names the body; where nobody has the key, the

@@ -5,7 +5,10 @@ package sim
 // share, over mustStockedWorld's own fixture (equip_test.go's own
 // precedent).
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // ---------------------------------------------------------------- ITEM-DROP-008, the window
 
@@ -146,6 +149,23 @@ func TestAThingPutDownJoinsItsLikeInTheSack(t *testing.T) {
 	w.pourSack(4, 4, 0, []ItemInstance{potion})
 	if got, want := w.sacks[0].Items, []uint16{potion.Code, potion.Code, scroll.Code, potion.Code}; !equalCodes(got, want) {
 		t.Fatalf("the sack holds %#x, want %#x", got, want)
+	}
+	// A numbered sack of the second game gives its numbers up as it takes a thing.
+	bound := itemOperationsWorld(t)
+	setTestGame(bound, true)
+	was := bound.Sacks()[0]
+	runtime, like := bound.sackRuntimeID(was), was.ItemInstances[0].Clone()
+	like.ObjectID = 0
+	bound.layByHand(was.X, was.Y, []ItemInstance{like})
+	now := bound.sacks[0]
+	if err := bound.validateSavedObjects(); err != nil || was.ObjectID == 0 || now.ObjectID != 0 || now.Gold != was.Gold || bound.sackRuntimeID(now) != runtime ||
+		len(now.Items) != len(was.Items)+1 || !bound.savedObjects.item(10).Retired || !bound.savedObjects.sack(was.ObjectID).Retired {
+		t.Fatalf("the numbered sack %+v is now %+v: %v", was, now, err)
+	}
+	for _, item := range now.ItemInstances {
+		if !reflect.DeepEqual(item, like) {
+			t.Fatalf("the sack holds %+v, want %+v", item, like)
+		}
 	}
 }
 

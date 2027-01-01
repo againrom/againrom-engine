@@ -36,7 +36,8 @@ func (w *World) syncSavedSackSlots(j int) bool {
 // value slot (SackTokenValue), which every successful mutation below
 // recomputes rather than leaving at its zero construction value. Existing
 // source Sacks retain their exact row. The enclosing item operation owns
-// this whole candidate.
+// this whole candidate. In the second game nothing on the ground has a number
+// (groundByValue).
 func (w *World) putGroundObject(x, y int32, gold int64, item ItemStack, adopt ...bool) bool {
 	return w.putGroundObjectAt(-1, x, y, gold, item, adopt...)
 }
@@ -44,6 +45,16 @@ func (w *World) putGroundObject(x, y int32, gold int64, item ItemStack, adopt ..
 func (w *World) putGroundObjectAt(active int, x, y int32, gold int64, item ItemStack, adopt ...bool) bool {
 	if w.savedObjects == nil || sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
 		return false
+	}
+	if w.groundByValue() {
+		if gold != 0 || item.Count == 0 {
+			w.pourSack(x, y, gold, nil)
+		}
+		units, ok := w.unnumbered(item)
+		if ok && len(units) != 0 {
+			w.layByHand(x, y, units)
+		}
+		return ok
 	}
 	j, fresh := w.pourSack(x, y, gold, nil)
 	s := &w.sacks[j]
@@ -177,6 +188,25 @@ func (w *World) dropSavedPack(i int) bool {
 func (w *World) dropSavedPackAt(i int, gold int64, x, y int32) bool {
 	if sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
 		return false
+	}
+	if w.groundByValue() {
+		index := w.packIndex(i)
+		var items []ItemInstance
+		for len(w.carried[i]) > 0 {
+			item, ok := w.takeCarriedObject(i, 0, true)
+			if !ok {
+				return false
+			}
+			units, ok := w.unnumbered(item)
+			if !ok {
+				return false
+			}
+			items = append(items, units...)
+		}
+		if gold != 0 || len(items) != 0 {
+			w.pourPack(x, y, gold, items, index)
+		}
+		return true
 	}
 	existing := w.savedGroundIndex(x, y) >= 0
 	index := w.drainedPackIndex(i)

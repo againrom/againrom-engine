@@ -81,13 +81,56 @@ func (w *World) addToSack(s Sack, items []ItemInstance) []ItemInstance {
 	return slices.Concat(places...)
 }
 
+// groundByValue reports the second game, where a thing on the ground is told by
+// its value alone, whether or not savedObjects numbers the things of its units:
+// a thing laid or poured gives its number up (unnumbered), and so does a sack
+// that takes one (unnumberSack). So a mission played on and one a LOAD by the
+// records gives, without numbers, hold the same sacks: a stackable thing joins
+// the first equal entry, any other enters at the insert index (R2-ENGINE-402).
+func (w *World) groundByValue() bool { return w.SpellGame() == rules.SpellGameSecond }
+
+// unnumbered is the units of item, taken from its holder, without the number,
+// whose registry row it disposes of. The value keeps all that a LOAD by the
+// records reads of the thing.
+func (w *World) unnumbered(item ItemStack) ([]ItemInstance, bool) {
+	if item.ObjectID != 0 {
+		if w.savedObjects.Dispose(item.ObjectID) != nil {
+			return nil, false
+		}
+		item.ObjectID = 0
+	}
+	return expandItems([]ItemStack{item}), true
+}
+
+// unnumberSack takes the numbers off sack j and off its things in the second
+// game, where a file of an older build gave them. The gold, the order, the
+// insert index, the runtime id and the cell stay.
+func (w *World) unnumberSack(j int) {
+	s := &w.sacks[j]
+	if s.ObjectID == 0 || !w.groundByValue() {
+		return
+	}
+	r := w.savedObjects.Clone()
+	next := *s
+	next.ObjectID, next.ItemInstances = 0, cloneItems(s.ItemInstances)
+	w.keepSackRuntimeID(&next, *s)
+	for k := range next.ItemInstances {
+		next.ItemInstances[k].ObjectID = 0
+	}
+	if r.DiscardSack(s.ObjectID, s.Gold) == nil {
+		*s, w.savedObjects = next, r
+	}
+}
+
 // layByHand pours what a unit puts down by an order. A thing with a number
-// joins the first of the sack it equals (putGroundObjectAt, ITEM-256); in a
-// World without numbers, which a LOAD by the records gives, the units do the
-// same here and lie in the same order.
+// joins the first of the sack it equals (putGroundObjectAt, ITEM-256); a unit
+// without one does the same here and lies in the same order.
 func (w *World) layByHand(x, y int32, items []ItemInstance) {
 	j := w.savedGroundIndex(x, y)
-	if w.savedObjects != nil || j < 0 || w.sacks[j].ownIndex() != 0 {
+	if j >= 0 {
+		w.unnumberSack(j)
+	}
+	if w.savedObjects != nil && !w.groundByValue() || j < 0 || w.sacks[j].ownIndex() != 0 {
 		w.pourSack(x, y, 0, items)
 		return
 	}

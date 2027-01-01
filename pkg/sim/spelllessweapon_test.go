@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // spelllessRule is a damaging Prismatic Spray stand-in: spell 14, mana 80.
 func spelllessRule() SpellRule {
@@ -177,7 +180,9 @@ func removedStaff(t *testing.T, w *World) ItemInstance {
 // TestEveryRemovalDeletesTheWeaponSpell: on each route an actor without
 // source operands has, the Staff taken off holds no Spell, its saved row
 // holds none, in either game, and the native continuation keeps that
-// (ITEM-187). Control: the worn Staff held the Spell before the removal.
+// (ITEM-187), but a Staff dropped in the second game has no number and no live
+// row: the retired row of the loaded document stays. Control: the worn Staff
+// held the Spell before the removal.
 func TestEveryRemovalDeletesTheWeaponSpell(t *testing.T) {
 	for _, route := range spelllessRemovals() {
 		for _, second := range []bool{false, true} {
@@ -203,7 +208,12 @@ func TestEveryRemovalDeletesTheWeaponSpell(t *testing.T) {
 			if staff.SourceEquipment.Spell.Present {
 				t.Fatalf("%s, second game %v: the removed Staff holds Spell %+v", route.name, second, staff.SourceEquipment.Spell)
 			}
-			if route.saved {
+			if second && route.name == "saved drop" {
+				live := slices.ContainsFunc(w.savedObjects.Items, func(r SavedItemObject) bool { return r.Value.Code == 0x0102 && !r.Retired })
+				if staff.ObjectID != 0 || live {
+					t.Fatalf("%s, second game: the Staff on the ground has the number %d, a live row %v", route.name, staff.ObjectID, live)
+				}
+			} else if route.saved {
 				if row := w.savedObjects.item(staff.ObjectID); row == nil || row.Spell != 0 {
 					t.Fatalf("%s, second game %v: the saved row is %+v", route.name, second, row)
 				}
