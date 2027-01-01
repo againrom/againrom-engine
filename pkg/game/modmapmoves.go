@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -121,16 +122,38 @@ func itemSwitchedOffOutside(d mod.ItemData, owner map[string]string, inSet map[s
 	return nil
 }
 
+// ownRows are the rows of inSet in the order their mods load when inSet alone
+// is enabled: by the place of the row's mod in own, a mod's own rows keeping
+// their order. An empty own leaves the order of rows as it is.
+func ownRows[R any](rows []R, modOf func(R) string, inSet map[string]bool, own []string) []R {
+	var out []R
+	for _, r := range rows {
+		if inSet[modOf(r)] {
+			out = append(out, r)
+		}
+	}
+	if len(own) == 0 {
+		return out
+	}
+	rank := make(map[string]int, len(own))
+	for i, id := range own {
+		rank[id] = i
+	}
+	place := func(r R) int {
+		if i, ok := rank[modOf(r)]; ok {
+			return i
+		}
+		return len(own)
+	}
+	slices.SortStableFunc(out, func(a, b R) int { return cmp.Compare(place(a), place(b)) })
+	return out
+}
+
 // classMoves maps each class id of inSet's rows from its number in inSet to
 // its number in all rows, using modClassIDs for both.
 func classMoves[R any](rows []R, modOf func(R) string, ordinals func([]R) map[string]int,
-	first int, noun string, behaviour bool, inSet map[string]bool) (map[int]int, error) {
-	var sub []R
-	for _, r := range rows {
-		if inSet[modOf(r)] {
-			sub = append(sub, r)
-		}
-	}
+	first int, noun string, behaviour bool, inSet map[string]bool, own []string) (map[int]int, error) {
+	sub := ownRows(rows, modOf, inSet, own)
 	if len(sub) == 0 {
 		return nil, nil
 	}
@@ -167,16 +190,17 @@ func itemFirstNumbers(codes []mapload.ModItemCode) modItemNumbers {
 	return first
 }
 
-func itemMovesFor(codes []mapload.ModItemCode, first modItemNumbers, inSet map[string]bool) map[alm.ItemKey]alm.ItemKey {
+// itemMovesFor maps each added item of inSet from the code inSet alone gives it
+// to the code all rows give it. Rows are taken phase by phase, by own inside one.
+func itemMovesFor(codes []mapload.ModItemCode, first modItemNumbers, inSet map[string]bool, own []string, phase map[string]int) map[alm.ItemKey]alm.ItemKey {
 	if len(codes) == 0 {
 		return nil
 	}
+	alone := ownRows(codes, func(e mapload.ModItemCode) string { return e.Mod }, inSet, own)
+	slices.SortStableFunc(alone, func(a, b mapload.ModItemCode) int { return cmp.Compare(phase[a.Key], phase[b.Key]) })
 	next := maps.Clone(first)
 	var out map[alm.ItemKey]alm.ItemKey
-	for _, e := range codes {
-		if !inSet[e.Mod] {
-			continue
-		}
+	for _, e := range alone {
 		row, ok := next.take(e.Counter)
 		if !ok {
 			// A subset of the allocated rows always fits the same counters.
@@ -195,22 +219,26 @@ func itemMovesFor(codes []mapload.ModItemCode, first modItemNumbers, inSet map[s
 }
 
 // materialMoves maps the number of each added material of inSet from its place
-// in inSet to its place in all rows, by addedMaterials.
-func materialMoves(rows []mod.FactorRow, t *mapload.Table, inSet map[string]bool) map[uint16]uint16 {
-	outside := func(r mod.FactorRow) bool { return !inSet[r.Mod] }
-	alone := addedMaterials(slices.DeleteFunc(slices.Clone(rows), outside), t, 0)
-	var out map[uint16]uint16
+// in inSet alone to its place in all rows, matched by the material's key.
+func materialMoves(rows []mod.FactorRow, t *mapload.Table, inSet map[string]bool, own []string) map[uint16]uint16 {
+	whole := map[string]uint16{}
 	for _, m := range addedMaterials(rows, t, 0) {
-		if outside(m.row) {
+		if inSet[m.row.Mod] {
+			whole[m.row.Added] = uint16(m.number)
+		}
+	}
+	var out map[uint16]uint16
+	modOf := func(r mod.FactorRow) string { return r.Mod }
+	for _, m := range addedMaterials(ownRows(rows, modOf, inSet, own), t, 0) {
+		to, ok := whole[m.row.Added]
+		from := uint16(m.number)
+		if !ok || from == to {
 			continue
 		}
-		if from := alone[0].number; from != m.number {
-			if out == nil {
-				out = map[uint16]uint16{}
-			}
-			out[uint16(from)] = uint16(m.number)
+		if out == nil {
+			out = map[uint16]uint16{}
 		}
-		alone = alone[1:]
+		out[from] = to
 	}
 	return out
 }
@@ -231,10 +259,20 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 		materials = d.Factors.AddedMaterials()
 	}
 	materialStmts := materialStatements(d)
+	// The item layer numbers the things after the other added rows, and the
+	// registers' folders after the things.
+	phase := map[string]int{}
+	for _, r := range d.Items.Of(mod.ItemThing) {
+		phase[r.Key] = 1
+	}
+	for _, r := range d.Documents.Registers {
+		phase[mapload.FolderKey(r.ID)] = 2
+	}
 
 	out := map[string]modMapPlan{}
 	for _, id := range d.Missions.MapMods() {
 		inSet := modSet(id, d.Missions.Requires)
+		own := d.Missions.OwnOrder[id]
 		issue := foreignKey(d.Creatures.Creatures, func(c mod.Creature) string { return c.Mod }, creatureClassKind.key, inSet)
 		if issue == nil {
 			issue = foreignKey(d.Structures.Structures, func(s mod.Structure) string { return s.Mod }, structureClassKind.key, inSet)
@@ -261,7 +299,7 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 			mv.Units, err = classMoves(d.Creatures.Creatures,
 				func(c mod.Creature) string { return c.Mod },
 				func(rows []mod.Creature) map[string]int { return mod.CreatureIDs(mod.CreatureData{Creatures: rows}) },
-				firstUnit, creatureClassKind.noun, creatureClassKind.behaviour, inSet)
+				firstUnit, creatureClassKind.noun, creatureClassKind.behaviour, inSet, own)
 			if err != nil {
 				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.creaturelimit", err))
 			}
@@ -272,7 +310,7 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 				func(rows []mod.Structure) map[string]int {
 					return mod.StructureIDs(mod.StructureData{Structures: rows})
 				},
-				firstStruct, structureClassKind.noun, structureClassKind.behaviour, inSet)
+				firstStruct, structureClassKind.noun, structureClassKind.behaviour, inSet, own)
 			if err != nil {
 				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.structurelimit", err))
 			}
@@ -281,13 +319,13 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 			mv.Scenery, err = classMoves(d.Objects.Objects,
 				func(o mod.Object) string { return o.Mod },
 				func(rows []mod.Object) map[string]int { return mod.ObjectIDs(mod.ObjectData{Objects: rows}) },
-				firstObject, objectClassKind.noun, objectClassKind.behaviour, inSet)
+				firstObject, objectClassKind.noun, objectClassKind.behaviour, inSet, own)
 			if err != nil {
 				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.objectlimit", err))
 			}
 		}
-		mv.Items = itemMovesFor(items, firstItem, inSet)
-		mv.Materials = materialMoves(materials, f.Table, inSet)
+		mv.Items = itemMovesFor(items, firstItem, inSet, own, phase)
+		mv.Materials = materialMoves(materials, f.Table, inSet, own)
 		if !mv.Empty() || len(mv.issues) != 0 {
 			out[id] = mv
 		}

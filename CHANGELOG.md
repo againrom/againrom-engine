@@ -39,6 +39,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A hire of a mod now belongs to his mod. With that mod off and another on whose hire has the same number, the men you hired became the other mod's, or his man went along unpaid. Now he waits for his own mod, and the other mod's hire is offered anew at his own price.
 - [ROM1] A hired Catapult or Ballista adds nothing to the tavern's stock after a won mission, as in the original. The tavern gets it back after the next mission you win without it.
 - [ROM1] After a won mission the tavern never has more men of a squad than the full squad. A save that the original wrote over an older one could hold a squad twice, and both came back.
+- [BASE] A map of a mod keeps its own creatures, buildings, objects and things when another mod changes the load order of the mods it requires. A pine on the map could stand as a rock.
 
 ### For map makers and modders
 

@@ -3,9 +3,14 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"againrom/internal/witness"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
@@ -202,5 +207,108 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	}
 	if want := []uint32{alm.ScriptItemValue(itemWhole.Word(), 2), alm.ScriptItemValue(shipped, 2)}; len(nodes.Actions) != 1 || nodes.Actions[0].Value[0] != want[0] || nodes.Actions[0].Value[1] != want[1] {
 		t.Fatalf("translated script items = %+v, want %#x", nodes.Actions, want)
+	}
+	// second requires first, and the two alone load second first: the numbers
+	// second's records name are still those.
+	d.Missions.Requires = mod.Precedence{"second": {"first"}}
+	d.Missions.OwnOrder = map[string][]string{"second": {"second", "first"}}
+	if own, _ := f.mapsOfOwnContent(d); !bytes.Equal(own.Missions[0].MapBytes, got.Missions[0].MapBytes) {
+		t.Fatal("the set's own order did not translate the map")
+	}
+	if n := f.modMapMoves(d, tab.Mods.ItemCodes)["second"].Materials[1]; n != 2 {
+		t.Fatalf("second_ore moves from 1 to %d, want 2", n)
+	}
+}
+
+func writeObjectMod(t *testing.T, dir, id, key string, after, requires []string) {
+	t.Helper()
+	manifest := fmt.Sprintf("id = %q\ntitle = %q\nversion = \"1.0\"\napplies-to = [\"rom1\"]\n", id, id)
+	list := func(ids []string) string {
+		quoted := make([]string, len(ids))
+		for i, s := range ids {
+			quoted[i] = fmt.Sprintf("%q", s)
+		}
+		return strings.Join(quoted, ", ")
+	}
+	if len(after) > 0 {
+		manifest += fmt.Sprintf("load-after = [%s]\n", list(after))
+	}
+	if len(requires) > 0 {
+		manifest += fmt.Sprintf("requires = [%s]\n", list(requires))
+	}
+	writeModText(t, filepath.Join(dir, id), "mod.toml", manifest)
+	if key == "" {
+		return
+	}
+	name := strings.ToUpper(key[:1]) + key[1:]
+	writeModText(t, filepath.Join(dir, id), "data/objects.toml",
+		fmt.Sprintf("[[object]]\nkey = %q\nname = %q\npicture = \"assets/objects/p.png\"\n", key, name))
+	pic := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for y := range 4 {
+		for x := range 4 {
+			pic.SetRGBA(x, y, color.RGBA{R: 20, G: 160, B: 60, A: 255})
+		}
+	}
+	writeFileAll(t, filepath.Join(dir, id, "assets/objects/p.png"), witness.Bytes(t, pic))
+}
+
+func TestModMapKeepsItsObjectsUnderAnotherModsLoadOrder(t *testing.T) {
+	dir := t.TempDir()
+	writeObjectMod(t, dir, "forest", "pine", []string{"weather"}, nil)
+	writeObjectMod(t, dir, "mountain", "rock", nil, nil)
+	writeObjectMod(t, dir, "weather", "", nil, nil)
+	writeObjectMod(t, dir, "island", "", nil, []string{"forest", "mountain"})
+	// A switched-off mission row gives modrt the mission data whose requires and
+	// own load order it fills.
+	writeModText(t, filepath.Join(dir, "island"), "data/missions.toml", "[[mission]]\nnumber = 21\noff = true\n")
+
+	f := &FrontEnd{}
+	f.Statics = &terrain.StaticSet{}
+	f.Statics.Classes[1] = &terrain.StaticClass{}
+
+	alone := runTownModsFor(t, "rom1-en", dir, "island", "forest", "mountain")
+	ids := mod.ObjectIDs(alone.Data.Objects)
+	pine, okPine := ids["pine"]
+	rock, okRock := ids["rock"]
+	if !okPine || !okRock {
+		t.Fatalf("loaded object keys = %v, want pine and rock", ids)
+	}
+	base, err := alm.NewMap(alm.DefaultNewMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ed, err := mapedit.New(base.Write())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x, ord := range []int{pine, rock} {
+		if err := ed.SetCell(mapedit.GridRaw, mapedit.GridOverlay, x, 0, uint16(2+ord)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw := ed.Bytes()
+	alone.Data.Missions.Missions = []mod.Mission{{Mod: "island", Map: "maps/a.alm", MapBytes: bytes.Clone(raw)}}
+	got, warnings := f.mapsOfOwnContent(alone.Data)
+	if len(warnings) != 0 || len(got.Missions) != 1 || !bytes.Equal(got.Missions[0].MapBytes, raw) {
+		t.Fatalf("alone: warnings %v, map bytes %v", warnings, !bytes.Equal(got.Missions[0].MapBytes, raw))
+	}
+
+	all := runTownModsFor(t, "rom1-en", dir, "island", "forest", "mountain", "weather")
+	whole := mod.ObjectIDs(all.Data.Objects)
+	all.Data.Missions.Missions = []mod.Mission{{Mod: "island", Map: "maps/a.alm", MapBytes: bytes.Clone(raw)}}
+	gotAll, warningsAll := f.mapsOfOwnContent(all.Data)
+	if len(warningsAll) != 0 || len(gotAll.Missions) != 1 {
+		t.Fatalf("whole set: warnings %v", warningsAll)
+	}
+	_, m, err := alm.OpenDocumentMap(gotAll.Missions[0].MapBytes, alm.FirstFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPine, wantRock := byte(2+whole["pine"]), byte(2+whole["rock"])
+	if wantPine == byte(2+pine) || wantRock == byte(2+rock) {
+		t.Fatalf("weather did not reorder the object classes: alone %v, whole %v", ids, whole)
+	}
+	if !bytes.Equal(m.Overlay[:2], []byte{wantPine, wantRock}) {
+		t.Fatalf("overlay cells = %v, want pine %d and rock %d", m.Overlay[:2], wantPine, wantRock)
 	}
 }

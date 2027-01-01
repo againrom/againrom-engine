@@ -268,6 +268,9 @@ type MissionData struct {
 	Order  Precedence
 	// Requires maps each enabled mod id to the enabled mod ids it requires.
 	Requires Precedence
+	// OwnOrder maps each enabled mod id to the ids of that mod and of every
+	// mod it requires, in the order they load when they alone are enabled.
+	OwnOrder map[string][]string
 	// HandedOut are the mission numbers a shop, school or tavern row of the
 	// mods' towns hands out; an added campaign mission named here is reached
 	// without an automatic link. The game sets it from the towns file.
@@ -585,6 +588,28 @@ func (d MissionData) Find(id, key string) (Mission, bool) {
 // are read together.
 const missionField = "mission"
 
+// OwnOrderOf is, for each mod of ordered, the ids of that mod and of every mod
+// it requires, in the order they load when they alone are enabled on base.
+func OwnOrderOf(ordered []Entry, base string) map[string][]string {
+	requires := RequiresOf(ordered)
+	out := make(map[string][]string, len(ordered))
+	for _, m := range ordered {
+		id := m.Manifest.ID
+		var set []Entry
+		for _, e := range ordered {
+			if d := e.Manifest.ID; d == id || requires.After(id, d) {
+				set = append(set, e)
+			}
+		}
+		own := make([]string, 0, len(set))
+		for _, e := range Order(set, base).Mods {
+			own = append(own, e.Manifest.ID)
+		}
+		out[id] = own
+	}
+	return out
+}
+
 // MergeMissions merges the mods' mission records, in load order, over layer
 // 0, which holds no mod mission: a record adds the mission its number names,
 // a later mod's record of that number replaces the whole mission when
@@ -613,7 +638,7 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	if err != nil {
 		return MissionData{}, nil, err
 	}
-	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, HandedOut: slices.Clone(d.HandedOut), loads: d.loads}
+	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, OwnOrder: d.OwnOrder, HandedOut: slices.Clone(d.HandedOut), loads: d.loads}
 	moved, err := out.mergePoints(d.Points)
 	if err != nil {
 		return MissionData{}, nil, err

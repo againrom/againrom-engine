@@ -318,6 +318,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		if !sh.data.Missions.Empty() {
 			sh.data.Missions.Requires = requires
+			sh.data.Missions.OwnOrder = mod.OwnOrderOf(ordered, base)
 		}
 	}
 	if !sh.files.Empty() {
