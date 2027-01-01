@@ -113,8 +113,9 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 		e.Change = &change
 	}
 	var texts []rules.UnitText
+	var passedTexts int
 	if w.damageObservation != nil {
-		e.Texts = &texts
+		e.Texts, e.Passed = &texts, &passedTexts
 	}
 	calls := &w.ruleCalls
 	if kind == ruleWeapon && e.WeaponPhase == "attack" {
@@ -134,7 +135,7 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 	if accept == nil {
 		w.applyRuleChange(EntityID(e.Hero.ID), change)
 	} else if !accept(n, change) {
-		return 0
+		texts, n = texts[:passedTexts], 0
 	}
 	if o := w.damageObservation; o != nil {
 		for _, line := range texts {

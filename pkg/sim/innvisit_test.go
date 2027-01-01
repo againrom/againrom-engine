@@ -1236,3 +1236,39 @@ func TestSecondGameInnKillQueueWaitsForTheBuildingPassThroughSaveAndDropsOnNewMa
 		t.Fatalf("new map kept waiting kills or quests: kills %+v quests %+v", nextMap.inn.InnKills, nextMap.inn.InnQuests)
 	}
 }
+
+// A worn Weapon holds the Spell its equip built; taken off, it leaves the Spell
+// behind. The enchant entry still destroys the piece it replaces, and the copy's
+// equip builds the Spell anew.
+func TestInnEnchantDestroysTheReplacedWeaponThatHoldsASpell(t *testing.T) {
+	for _, swapped := range []bool{false, true} {
+		w, _, v := innVisitWorld(t)
+		w.innMap.Enchant = InnEnchantData{
+			Capacity: func(ItemInstance) int32 { return 1000 },
+			Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
+		}
+		rule := SpellRule{ID: 1, ManaCost: 3, MaxRange: 4}
+		w.spells = []SpellRule{rule}
+		old := SourceItemSpell{Present: true, ID: 1, Range: 200}
+		worn := ItemInstance{Code: 0x1001, Kind: 1, Effects: []ItemEffect{{Kind: ItemEffectCast, Operand: 10<<16 | 1}},
+			SourceEquipment: SourceEquipment{Class: SourceWeapon, Spell: old}}
+		w.equipment[0][0] = worn
+		w.inn.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 8000000}}
+		enterQuestInn(t, w, v, 51)
+		list := v.InnOptions(w)
+		if swapped {
+			w.equipment[0][0] = worn.Clone()
+			w.equipment[0][0].innMarked = false
+		}
+		if !chooseInn(v, w, list[len(list)-1].Request) {
+			t.Fatal("the enchant entry was refused")
+		}
+		got := w.equipment[0][0]
+		if items, _ := w.Carried(1); len(items) != 0 {
+			t.Fatalf("swapped %v: the replaced weapon stayed in the pack: %v", swapped, items)
+		}
+		if swapped != got.Empty() || !swapped && got.SourceEquipment.Spell != SourceSpellOf(rule) {
+			t.Fatalf("swapped %v: worn %+v", swapped, got)
+		}
+	}
+}

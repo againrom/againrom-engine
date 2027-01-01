@@ -911,6 +911,9 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			}
 		}
 		act.texts.tell(e)
+		if v == starlark.None && e.Passed != nil && e.Texts != nil {
+			*e.Passed = len(*e.Texts)
+		}
 		if write.Set {
 			write.Next = e.Change.Next
 			*e.Change = write

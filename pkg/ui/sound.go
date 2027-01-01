@@ -313,7 +313,9 @@ func (v *Viewer) playHurt(e soundEntity, k int) {
 // entry projection before the next simulation step can advance its stage.
 func (v *Viewer) beginSoundEntry() {
 	v.voices = nil
-	v.soundMessages = nil
+	// A script's line of a step the game ran before the map was entered is
+	// still to be shown.
+	v.soundMessages = slices.DeleteFunc(v.soundMessages, func(m soundMessage) bool { return m.text.Words == "" })
 	for _, e := range v.entities {
 		v.soundMessages = append(v.soundMessages, soundMessage{entity: soundEntityOf(e)})
 	}

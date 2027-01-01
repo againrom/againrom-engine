@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"slices"
+
 	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 )
@@ -146,21 +148,27 @@ func (w *World) innEnchant(e Entity, q InnQuest, piece ItemInstance) bool {
 		return true
 	}
 	marked := held.innMarked
+	// The equip builds a Weapon's Spell from its Effects.
+	if !w.takeOffWorn(i, slot, &piece) {
+		return true
+	}
+	was := slices.Clone(w.carried[i])
 	if !w.WearCarried(e.ID, []ItemStack{StackItem(piece, 1)}, []WearStep{{Item: piece, Slot: slot}}) {
 		return true
 	}
-	ruUnmarked := w.innEnchantMarks() && !marked
-	if ruUnmarked && !w.WearCarried(e.ID, nil, []WearStep{{Off: true, Slot: slot}}) {
-		return true
-	}
-	destroy := func(item ItemInstance) {
-		if k := carriedUnit(w.carried[i], item); k >= 0 {
+	// A piece taken off is found by what the pack gained: a Weapon leaves its
+	// Spell behind.
+	destroy := func(was []ItemStack) {
+		if k := gainedCell(was, w.carried[i]); k >= 0 {
 			w.TradeCarried(e.ID, []int{k}, nil, w.Balance(e.Owner))
 		}
 	}
-	destroy(held)
-	if ruUnmarked {
-		destroy(piece)
+	destroy(was)
+	if w.innEnchantMarks() && !marked {
+		was = slices.Clone(w.carried[i])
+		if w.WearCarried(e.ID, nil, []WearStep{{Off: true, Slot: slot}}) {
+			destroy(was)
+		}
 	}
 	return true
 }

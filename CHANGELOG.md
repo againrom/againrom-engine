@@ -128,13 +128,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Drain Life no longer makes a neutral side your enemy.
 - [ROM2] With the book shut, the Cast button and C open it, and a spell you then pick there is cast on anyone.
 - [BASE] A scroll you took aim with from the pack stays aimed while you pick or drop a spell in the book or press a spell key, as in the originals, and the click casts the scroll.
+- [ROM2] The inn's enchanting of a worn weapon that casts a spell now destroys the old weapon, which stayed in the pack. The new one casts at its raised strength.
 
 ### For map makers and modders
 
 - [BASE] The guide of mods now names the columns of a creature's figures and the layout of its sheet, and tells how a run with no window presses a portrait button.
 - [BASE] A button of a mod's window on the map can now call a unit, change a relation and write above a unit, as an event does. Every machine of a network game gets the same unit.
 - [BASE] `enchant_item` now works in a mission, in events and in a button on the map. It worked only in town.
-- [BASE] `chance` now works in a button in a town, and a LOAD does not change its answer.
 - [BASE] What a script prints is now shown with its mod, file and line by `-check`, `-trace-rules` and a headless run. It was thrown away.
 - [BASE] `modify_hp` and `modify_mana` now stop at the maximum and return the new value. Going past it stopped the script.
 - [BASE] A script can ask with `has_room(unit, word)` whether a pack takes an item before it takes the payment.
@@ -257,6 +257,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A headless run can choose a row of a mod's list, by its text or by the list's name and the row's number. Only the key `down` moved the choice.
 - [BASE] A headless `capture` now gives a worn finished thing of a mod the name and lines the player sees. It showed the name and lines of its base item.
 - [BASE] `self_cast` of a spell no longer does anything and is still accepted: an attack spell ordered at the caster is cast without it.
+- [ROM1] A `ui.float_text` line written in `on_mission_started` is now shown when the map opens. It was never shown.
+- [BASE] A mod that gave no answer to `on_cast` or `on_weapon` now keeps its `ui.float_text` line when the game refuses another mod's answer. The line was lost.
+- [BASE] `chance` now works in a button in a town. A LOAD does not change its answer, except in the original random mode, where a LOAD in town may change it.
 
 ## 0.183.0
 

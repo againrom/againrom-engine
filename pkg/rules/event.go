@@ -203,8 +203,11 @@ type Event struct {
 	Give    func(Recipient, int64, int32) []Gain
 	Current func() []Gain
 	Texts   *[]UnitText
-	Read    func(field int32) int32
-	Change  *Change
+	// Passed is how many lines of Texts stand from mods that gave no answer:
+	// they are shown even when the answer is refused.
+	Passed *int
+	Read   func(field int32) int32
+	Change *Change
 	// By is the place in Decision.Mod, from 1, of the mod whose answer stands.
 	By   *int
 	Tick uint64
