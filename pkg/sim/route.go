@@ -1222,10 +1222,12 @@ func (w *World) settleFor(s *routeScratch, self int, settle settleRule, start, t
 	if settle == settleVictim {
 		return w.pickerB(s, self, start)
 	}
-	far := int64(max(w.bounds.Width, w.bounds.Height))
-	target.x = int32(max(-far, min(int64(target.x), 2*far)))
-	target.y = int32(max(-far, min(int64(target.y), 2*far)))
 	limit := settleRings(settle, start, target)
+	x, y := int64(target.x), int64(target.y)
+	off := max(-x, x-int64(w.bounds.Width)+1, -y, y-int64(w.bounds.Height)+1)
+	if limit <= min(off, start.chebyshevTo(target)) {
+		return cell{}, false
+	}
 
 	var best cell
 	var bestLabel uint64

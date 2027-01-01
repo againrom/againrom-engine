@@ -22,3 +22,18 @@ func TestAnOrderFarOffTheMapEnds(t *testing.T) {
 		}
 	}
 }
+
+func TestAUnitFarOffTheMapSettlesNearItself(t *testing.T) {
+	w := mustWorld(t, 1, Bounds{Width: 8, Height: 8}, nil)
+	var s routeScratch
+	s.plane = make([]uint64, 64)
+	start := cell{x: 16711700, y: 5}
+	for _, c := range []struct {
+		target cell
+		ok     bool
+	}{{cell{x: 16711697, y: 5}, true}, {cell{x: 16711680, y: 20}, false}} {
+		if got, ok := w.settleFor(&s, 0, settleOrdered, start, c.target); ok != c.ok || ok && got != start {
+			t.Errorf("ordered to %+v it settles on %+v, %v", c.target, got, ok)
+		}
+	}
+}
