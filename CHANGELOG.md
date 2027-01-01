@@ -124,6 +124,15 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A button of a mod's window on the map can now call a unit, change a relation and write above a unit, as an event does. Every machine of a network game gets the same unit.
+- [BASE] `enchant_item` now works in a mission, in events and in a button on the map. It worked only in town.
+- [BASE] `chance` now works in a button in a town, and a LOAD does not change its answer.
+- [BASE] What a script prints is now shown with its mod, file and line by `-check`, `-trace-rules` and a headless run. It was thrown away.
+- [BASE] `modify_hp` and `modify_mana` now stop at the maximum and return the new value. Going past it stopped the script.
+- [BASE] A script can ask with `has_room(unit, word)` whether a pack takes an item before it takes the payment.
+- [BASE] A script takes a text by its key from the text files with `tr("key")` and puts whole numbers in a text with `tr("key", n=5)`.
+- [BASE] Several mods can now have `on_cast`, `on_walk_cast`, `on_training`, `on_clear_path` or `on_weapon`. The mod that stands later in the load order is asked first, and `None` passes the question back to the one before. The launch stopped, or only the later mod was asked.
+- [BASE] Both guides have a table that shows which script call runs where.
 - [BASE] A mod's line on the map may answer with a string or a translated text alone. It stopped with an error.
 - [BASE] A mod script that assigns a pair to two names or adds two lists is told what to write instead.
 - [BASE] `spawn_unit` now finds a hostile computer player who has no unit on the map. When there is none, it says to name an owner.

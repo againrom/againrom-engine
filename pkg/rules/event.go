@@ -47,6 +47,8 @@ type Change struct {
 	Field int32
 	Value int32
 	Set   bool
+	// Next is the change of a mod asked before that gave no answer.
+	Next *Change
 }
 
 // HandSet is one of a hero's two hand sets as the weapon decision reads it:
@@ -166,6 +168,17 @@ type Field struct {
 	Mage bool
 }
 
+// Pool reports health and mana, which stop at their maximum.
+func (f Field) Pool() bool { return f.Kind == "hp" || f.Kind == "mana" }
+
+// PoolGain is how much of amount a pool of value takes up to high.
+func PoolGain(value, high, amount int64) int64 {
+	if amount <= 0 {
+		return amount
+	}
+	return min(amount, max(high-value, 0))
+}
+
 type Event struct {
 	Store LiveStore
 	// Press is set for Pressing alone.
@@ -192,7 +205,9 @@ type Event struct {
 	Texts   *[]UnitText
 	Read    func(field int32) int32
 	Change  *Change
-	Tick    uint64
+	// By is the place in Decision.Mod, from 1, of the mod whose answer stands.
+	By   *int
+	Tick uint64
 	// Chance answers true in percent of 100 calls. A percent past 0..100 is not
 	// ok and takes no number. It is nil outside a step.
 	Chance func(percent int32) (hit, ok bool)
@@ -240,11 +255,11 @@ func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
 
 func (r *Rules) Listens(kind EventKind) bool { return r.events[kind].Decide != nil }
 
-// Listening reports that some event has a function. A press of a page is none:
-// it puts no unit on the map.
+// Listening reports that some event or press of a page has a function: each may
+// put a unit on the map.
 func (r *Rules) Listening() bool {
 	for i := range r.events {
-		if EventKind(i) != Pressing && r.events[i].Decide != nil {
+		if r.events[i].Decide != nil {
 			return true
 		}
 	}

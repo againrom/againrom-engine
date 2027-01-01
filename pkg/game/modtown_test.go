@@ -74,13 +74,22 @@ if pay(5) != 495:
 		{"skill", `modify_skill(hero, "fire", 101)`, "limit load.mods.skill.fire", ""},
 		{"stat", `modify_stat(hero, "body", -2147483648)`, "limit mods.room.body", ""},
 		{"hp", "modify_hp(hero, -hero.hp)", "limit mapdebug.health", ""},
-		{"mana", "modify_mana(hero, hero.max_mana + 1)", "limit mapdebug.mana", ""},
+		{"mana", "modify_mana(hero, -hero.mana - 1)", "limit mapdebug.mana", ""},
+		{"maximum", `if modify_mana(hero, hero.max_mana + 1) != hero.max_mana or modify_hp(hero, 5000) != hero.max_hp:
+    fail("maximum")
+refuse("full")`, "full", ""},
 		{"gold", "modify_gold(hero, 2147483647)", "limit mapdebug.gold", ""},
-		{"item", `give_item(hero, "axe")`, "mods.act.item", ""},
+		{"item", `if has_room(hero, "axe"): fail("room")
+give_item(hero, "axe")`, "mods.act.item", ""},
+		{"room", `if not has_room(hero, "axe"): fail("no room")
+refuse("room")`, "room", ""},
+		{"room word", `has_room(hero, "missing")`, "", "no item is called"},
 		{"spawn", `spawn_unit("orc_sword", 1, 1)`, "mods.act.map", ""},
 		{"cell", "cell(1, 1)", "", "there is no map here"},
 		{"relation", `set_relation(1, 2, "ally")`, "mods.act.map", ""},
-		{"chance", "chance(100)", "mods.act.chance", ""},
+		{"chance", `if not chance(100) or chance(0): fail("chance")
+refuse("drawn")`, "drawn", ""},
+		{"percent", "chance(101)", "", "chance needs a whole percent"},
 		{"players", "get_players()", "", "there is no map here"},
 		{"author", `refuse(tr("stop", "стой"))`, "stop", ""},
 		{"error", `fail("broken")`, "", "broken"},
@@ -136,7 +145,11 @@ refuse("done")`, "done", ""},
 			if len(got.Children) != 1 || got.Children[0].Kind != "close" {
 				t.Fatal(got)
 			}
-			if f.Town.Gold() != 495 || !reflect.DeepEqual(before.Carried, f.Carried) ||
+			kept := reflect.DeepEqual(before.Carried, f.Carried)
+			if left := s.memberValues(f.Carried[0], 0); tc.name == "maximum" {
+				kept = left.Hero.HP == left.Hero.MaxHP && left.Hero.Mana == left.MaxMana
+			}
+			if f.Town.Gold() != 495 || !kept ||
 				!reflect.DeepEqual(before.Town.cityObjects, f.Town.cityObjects) ||
 				!reflect.DeepEqual(before.Shop, f.Shop) || !reflect.DeepEqual(before.originalCity, f.originalCity) {
 				t.Fatal("only the first payment should stand", f.Town.Gold())

@@ -48,7 +48,19 @@ def on_press(p):
     if p.id == "share": set_setting("show", True)
     if p.id == "purse": pay(p.view.gold)
     if p.id == "refuse": refuse(tr("No", "Нет"))
-    if p.id == "enchant": enchant_item(me, me, "body", 1)
+    if p.id == "settle": set_relation(1, 3, "ally")
+    if p.id == "call":
+        orc = spawn_unit("orc_sword", 10, 10, 3)
+        ui.float_text(orc, "orc", orc.hp)
+        set_relation(3, 2, "ally")
+        enchant_item(me, me.worn[0], "body", 2)
+        ui.message(get_relation(3, 2))
+    if p.id == "wait":
+        pay(1)
+        spawn_unit("orc_sword", 30, 30, 3)
+        enchant_item(me, me.worn[0], "body", 2)
+        for bit in [1, 2, 4, 8, 16, 32, 64, 128]:
+            if chance(50): modify_gold(me, bit)
     if p.id == "party":
         pay(1)
         if len(p.party) == 3 and p.party[0].id == 1 and p.party[1].id == 4 and p.party[2].id == 3: ui.message("party")
@@ -63,7 +75,7 @@ def on_press(p):
     if p.id == "ask":
         pay(0)
         rows = get_players()
-        if len(rows) == 2 and rows[0].human and rows[0].units == None and rows[1].units == 1: ui.message("players")
+        if len(rows) == 3 and not rows[2].human and rows[0].human and rows[0].units == None and rows[1].units == 1: ui.message("players")
         if get_relation(1, 2) == "neutral" and cell(-1, 0).free == False: ui.message("map")
         for x in [5, 7]:
             at = cell(x, 5)
@@ -100,7 +112,7 @@ func pageOf(t *testing.T, r modrt.Result, name string) modui.Entry {
 func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 	const credit, show, sold = 0, 1, 2
 	sets := [2]modrt.Result{pressMod(t, "rom1-en", pressScript), pressMod(t, "rom1-ru", pressScript)}
-	_, warnings := sets[0].CheckPageItems(nil, func(string, string) bool { return true }, nil, nil)
+	_, warnings := sets[0].CheckPageItems(nil, func(string, string) bool { return true }, func(rules.UnitName) error { return nil }, nil)
 	if len(warnings) != 2 || strings.Count(strings.Join(warnings, ""), "use id in a press that acts on a map") != 2 {
 		t.Fatal(warnings)
 	}
@@ -116,7 +128,7 @@ func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 		}
 		return order, row
 	}
-	for id, want := range map[string]string{"refuse": "No", "enchant": "mods.act.enchant_map"} {
+	for id, want := range map[string]string{"refuse": "No"} {
 		if order, row := atWindow(id, -1); order.Func != "" || strings.Join(row.Messages, "") != want {
 			t.Fatal(id, order, row)
 		}
@@ -165,8 +177,8 @@ func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := w.RestoreCurrentPlayers([]sim.SavedGroupPlayer{{ID: 1, Slot: sim.SelfSlot}, {ID: 2, Slot: 2}},
-				[]sim.PlayerParticipant{{PlayerID: 1}, {PlayerID: 2}}, true); err != nil {
+			if err := w.RestoreCurrentPlayers([]sim.SavedGroupPlayer{{ID: 1, Slot: sim.SelfSlot}, {ID: 2, Slot: 2}, {ID: 3, Slot: 3}},
+				[]sim.PlayerParticipant{{PlayerID: 1}, {PlayerID: 2}, {PlayerID: 3, Value: 1}}, true); err != nil {
 				t.Fatal(err)
 			}
 			w.SetNetworkSession(true)
@@ -309,14 +321,49 @@ func TestMapPressActsAlikeOnEveryMachine(t *testing.T) {
 		if en, _ := press("a player who left", one, 2, 2); !first.PlayerLeft(2) || en.Refused.Word != "mods.act.gone" {
 			t.Fatal("a player who left", en)
 		}
+
+		// A button calls the same unit on both machines, once for a cell.
+		first, other = machine(sets[0].Rules), machine(sets[1].Rules)
+		order = text(nil, "call", -1)
+		call := []sim.Command{sim.PressPage(2, 2, order), sim.PressPage(sim.SelfSlot, 1, order), sim.PressPage(sim.SelfSlot, 1, text(nil, "settle", -1))}
+		told, also := sim.StepReported(first, call), sim.StepReported(other, call)
+		orcs := [2][]sim.Entity{first.Entities(), other.Entities()}
+		if first.Hash() != other.Hash() || len(orcs[0]) != 3 || len(orcs[1]) != 3 || orcs[0][2].ID != orcs[1][2].ID || orcs[0][2].Owner != 3 {
+			t.Fatal("a called unit parted the machines", orcs)
+		}
+		if a := told.Presses; len(a) != 3 || a[0].Fault != "" || !slices.Equal(a[0].Messages, []string{"ally"}) || a[1].Refused.Word != "mods.act.cell" || a[2].Refused.Word != "mods.act.diplomacy" {
+			t.Fatal("the answers of the calls", a)
+		}
+		for _, r := range []sim.Report{told, also} {
+			if len(r.Texts) != 1 || r.Texts[0].Target != orcs[0][2].ID || r.Texts[0].Text.Words != "orc20" {
+				t.Fatal("the line above the called unit", r.Texts)
+			}
+		}
+		if worn, _ := first.EquippedItems(2); len(worn[0].Effects) != 1 || worn[0].Effects[0].Operand != 2 {
+			t.Fatal("the enchanted piece", worn[0])
+		}
 	}
 }
 
 func TestMapPressWaitsThroughSaveAndAnswers(t *testing.T) {
 	r := pressMod(t, "rom1-en", pressScript)
-	f := startPracticeMission(t, r)
+	front := func(r modrt.Result) *FrontEnd {
+		f, things := livePracticeFront(t, r), shieldWearTable(t)
+		f.Table.Shapes, f.Table.Materials, f.Table.Weapons = things.Shapes, things.Materials, things.Weapons
+		f.Table.Shields, f.Table.Armors = things.Shields, things.Armors
+		return f
+	}
+	f := front(r)
+	party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	party[0].Weapon = nil
+	party[0].WornItems = [sim.EquipSlots]sim.ItemInstance{shieldWearWeapon(eqSwordCode)}
+	party[0].Worn = [sim.EquipSlots]uint16{eqSwordCode}
+	if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
 	mw, id := f.live, f.live.mission.ids[0]
 	w := mw.world
+	w.SetScriptWords(unitWordsFake{})
 	if !w.SetBalance(mw.localSlot, 500) {
 		t.Fatal("purse")
 	}
@@ -334,8 +381,8 @@ func TestMapPressWaitsThroughSaveAndAnswers(t *testing.T) {
 		}
 		f.pressPage(uint32(id), true, text)
 	}
-	send("one")
-	if waits := f.pressedPages(); len(waits) != 1 || waits[0].ID != "one" || w.Balance(mw.localSlot) != 500 {
+	send("wait")
+	if waits := f.pressedPages(); len(waits) != 1 || waits[0].ID != "wait" || w.Balance(mw.localSlot) != 500 {
 		t.Fatal("the press does not wait", waits, w.Balance(mw.localSlot))
 	}
 	raw, _, _ := saveCurrentEffect(t, f)
@@ -344,7 +391,7 @@ func TestMapPressWaitsThroughSaveAndAnswers(t *testing.T) {
 	}
 	open := func(next modrt.Result, want ...ui.ModMismatchRow) *mapWorld {
 		t.Helper()
-		g := livePracticeFront(t, next)
+		g := front(next)
 		mission, town, err := g.RestoreOriginal(raw)
 		if town || (err == nil) != (len(want) == 0) {
 			t.Fatal("LOAD", town, err)
@@ -357,17 +404,42 @@ func TestMapPressWaitsThroughSaveAndAnswers(t *testing.T) {
 		if err := g.App("Load").OpenMission(mission); err != nil {
 			t.Fatal(err)
 		}
+		g.live.world.SetScriptWords(unitWordsFake{})
 		return g.live
 	}
 	loaded := open(r)
 	if len(loaded.pending) != 1 || loaded.world.Hash() != w.Hash() {
 		t.Fatal("LOAD", loaded.pending)
 	}
+	had := map[sim.EntityID]bool{}
+	for _, e := range w.Entities() {
+		had[e.ID] = true
+	}
 	for range 3 {
 		sim.Step(w, mw.drainLocalPending())
 		sim.Step(loaded.world, loaded.drainLocalPending())
-		if w.Hash() != loaded.world.Hash() || loaded.world.Balance(loaded.localSlot) != 499 {
-			t.Fatal("the press after LOAD", loaded.world.Balance(loaded.localSlot))
+		if w.Hash() != loaded.world.Hash() {
+			t.Fatal("the press after LOAD parted the Worlds")
+		}
+	}
+	// The answers of the chance stand in the purse, one bit each.
+	if got, want := loaded.world.Balance(loaded.localSlot), w.Balance(mw.localSlot); got != want || got <= 499 || got > 499+255 {
+		t.Fatal("the chance after LOAD", got, want)
+	}
+	called := func(w *sim.World) (out []sim.Entity) {
+		for _, e := range w.Entities() {
+			if !had[e.ID] {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	if a, b := called(w), called(loaded.world); len(a) != 1 || len(b) != 1 || a[0].ID != b[0].ID || b[0].Owner != 3 || a[0].X != b[0].X || a[0].Y != b[0].Y || b[0].X != 30 || b[0].Y != 30 {
+		t.Fatal("the unit called after LOAD", a, b)
+	}
+	for _, w := range []*sim.World{w, loaded.world} {
+		if worn, _ := w.EquippedItems(id); worn[0].Code != eqSwordCode || len(worn[0].Effects) != 1 || worn[0].Effects[0].Operand != 2 {
+			t.Fatal("the piece enchanted after LOAD", worn[0])
 		}
 	}
 	gone := open(pressMod(t, "rom1-en", strings.ReplaceAll(pressScript, "shop", "stall")),
@@ -383,7 +455,7 @@ func TestMapPressWaitsThroughSaveAndAnswers(t *testing.T) {
 	if err := a.SetModScreens(nil, pageOf(t, r, "shop")); err != nil {
 		t.Fatal(err)
 	}
-	party := g.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	party = g.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
 	if err := a.OpenMission(g.MissionOpenerWith(10, party)); err != nil {
 		t.Fatal(err)
 	}

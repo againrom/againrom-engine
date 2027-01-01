@@ -10,7 +10,8 @@ import (
 
 // callShape lists the arguments of a call. params names the parameters that
 // take a positional argument: "x?" is optional, "=x" takes no name and "*x"
-// takes any number. keywords names the optional parameters given by name only.
+// takes any number. keywords names the optional parameters given by name only,
+// "*" is any name with a number.
 type callShape struct {
 	params   string
 	keywords string
@@ -193,6 +194,9 @@ func (s callShape) kindFault(call string, w argCount, resolve func(string) strin
 		switch {
 		case at < 0:
 			want = rule.named[k.name]
+			if s.keywords == "*" {
+				want = wantNumber
+			}
 		case at < len(rule.places):
 			want = rule.places[at]
 		default:
@@ -224,7 +228,11 @@ func (s callShape) kindFault(call string, w argCount, resolve func(string) strin
 func (s callShape) fault(call string, w argCount) string {
 	pos, names := w.pos, w.names
 	params, unlimited := s.parts()
-	if !unlimited {
+	if s.keywords == "*" {
+		if pos > len(params) {
+			return fmt.Sprintf("%s: too many arguments: at most %d, here %d", call, len(params), pos)
+		}
+	} else if !unlimited {
 		most, all := len(params), len(params)+len(strings.Fields(s.keywords))
 		if pos > most {
 			return fmt.Sprintf("%s: too many arguments: at most %d, here %d", call, most, pos)
@@ -267,7 +275,9 @@ var callShapes = func() map[string]callShape {
 		"enchant_choices": {"item replace?", ""},
 		"enchanted":       {"item effect amount replace?", ""},
 		"count_item":      {"=unit =name", ""},
+		"has_room":        {"=unit =name", ""},
 		"len":             {"=x", ""},
+		"print":           {"=value? *more", ""},
 		"range":           {"=start =stop? =step?", ""},
 		"sorted":          {"=iterable", ""},
 		"min":             {"=value *more", ""},
@@ -307,13 +317,14 @@ var callShapes = func() map[string]callShape {
 		"set_setting":     {"name value hero?", ""},
 		"current_action":  {"=event", ""},
 		"change":          {"=key =value =answer", ""},
+		"tr":              {"=key =other?", "*"},
 	}
 	for name, n := range pageArity {
 		key := name
 		if key != "tr" {
 			key = "ui." + key
 		}
-		if key == "ui.button" {
+		if key == "ui.button" || key == "tr" {
 			continue
 		}
 		tokens := make([]string, n)

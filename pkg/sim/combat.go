@@ -1106,7 +1106,7 @@ func (w *World) trainBlow(hi, ei int, cause string, amount int64) {
 	}
 	h, enemy := &w.entities[hi], &w.entities[ei]
 	miss := cause == "miss"
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(h), Enemy: ruleUnit(enemy), Miss: miss, Amount: amount}
+	event := rules.Event{By: new(int), Tick: w.tick, Hero: ruleUnit(h), Enemy: ruleUnit(enemy), Miss: miss, Amount: amount}
 	d := w.rules.Decision(rules.Training)
 	p := w.askRule(rules.Training, d, event, nil)
 	if p <= 0 || p > 100 {

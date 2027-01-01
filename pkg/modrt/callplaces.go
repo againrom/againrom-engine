@@ -95,14 +95,13 @@ const (
 	lateEntry     = "register in the main file at load"
 	windowOnly    = "a window does this, not an event. Show a line above a unit with ui.float_text."
 	drawnAtLoad   = "a window draws this. Call it from the function given to ui.entry or ui.hud"
-	eventText     = "only in an event of a mission"
+	eventText     = "only in an event of a mission or in a press on a map"
 	invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"
-	unitInEvent   = "only an event of a mission puts a unit on the map"
-	sidesInEvent  = "only an event of a mission changes a relation"
+	unitInEvent   = "only an event of a mission or a press on a map puts a unit on the map"
+	sidesInEvent  = "only an event of a mission or a press on a map changes a relation"
 	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
-	chanceNowhere = "needs a running mission. Call it in an event, or in a window of the map"
-	enchantInTown = "a worn piece keeps its make while a mission runs. Call this from a button in town"
+	chanceNowhere = "needs a town or a running mission. Call it in an event, or in a window of a town or of the map"
 	eventAnswers  = "only an event answers with a change. "
 	harmOnly      = "the harm is not dealt yet. Do this in on_damage or on_attack_finished"
 	factAnswer    = "tells what happened: return nothing"
@@ -127,9 +126,9 @@ var callRules = func() map[string]callRule {
 	drawn := ruling{kind: unanswered, why: invalidAnswer}
 	still, window, late := no(outsideAction), no(windowOnly), warn(lateEntry)
 	noAward, noUnit := no(awardInWindow), warn(eventText+". Tell the player with ui.message")
-	enchanting, noMap, noRelation := soft(enchantInTown), soft(unitInEvent), soft(sidesInEvent)
-	mapEnchanting, noUnitHere, noSidesHere := enchanting, noMap, noRelation
-	mapEnchanting.word, noUnitHere.word, noSidesHere.word = "mods.act.enchant_map", "mods.act.event", "mods.act.event"
+	noMap, noRelation := soft(unitInEvent), soft(sidesInEvent)
+	noUnitHere, noSidesHere := noMap, noRelation
+	noUnitHere.word, noSidesHere.word = "mods.act.map", "mods.act.map"
 	harm := no(harmOnly)
 	noChance := soft(chanceNowhere)
 	noChance.word = "mods.act.chance"
@@ -138,8 +137,8 @@ var callRules = func() map[string]callRule {
 
 	add(noAction, [callPlaces]ruling{atLoad: ok, inDrawing: ok, inTownPress: ok, inMapPress: ok, inMenuPress: ok,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok},
-		"tr", "ui.art", "find_item", "item_rows", "item_tiers", "item_materials", "enchant_choices", "enchanted", "count_item",
-		"len", "range", "sorted", "min", "max", "fail")
+		"tr", "ui.art", "find_item", "item_rows", "item_tiers", "item_materials", "enchant_choices", "enchanted", "count_item", "has_room",
+		"len", "range", "sorted", "min", "max", "fail", "print")
 	add(noAction, [callPlaces]ruling{atLoad: no(drawnAtLoad), inDrawing: ok, inTownPress: drawn, inMapPress: drawn, inMenuPress: drawn,
 		inFact: window, inAward: window, inQuestion: window, inYesNo: window, inHarm: window},
 		"ui.window", "ui.room", "ui.panel", "ui.row", "ui.tabs", "ui.page", "ui.tip", "ui.text", "ui.heading", "ui.value", "ui.progress",
@@ -151,8 +150,8 @@ var callRules = func() map[string]callRule {
 	add(noAction, [callPlaces]ruling{atLoad: ok, inDrawing: late, inTownPress: late, inMapPress: late, inMenuPress: late,
 		inFact: no(lateEntry), inAward: no(lateEntry), inQuestion: no(lateEntry), inYesNo: no(lateEntry), inHarm: no(lateEntry)},
 		"ui.entry", "ui.hud")
-	add(noAction, [callPlaces]ruling{atLoad: no(eventText), inDrawing: warn(eventText + ". Write it in the window with ui.text"),
-		inTownPress: noUnit, inMapPress: noUnit, inMenuPress: noUnit, inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok},
+	add(townAction, [callPlaces]ruling{atLoad: no(eventText), inDrawing: warn(eventText + ". Write it in the window with ui.text"),
+		inTownPress: noUnit, inMapPress: ok, inMenuPress: noUnit, inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok},
 		"ui.float_text")
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm},
@@ -160,16 +159,16 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: answer, inMenuPress: town,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm},
 		"refuse")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: mapEnchanting, inMenuPress: town,
-		inFact: enchanting, inAward: enchanting, inQuestion: enchanting, inYesNo: enchanting, inHarm: harm},
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: town,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm},
 		"enchant_item")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: noUnitHere, inMenuPress: noUnitHere,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noMap, inMapPress: ok, inMenuPress: noUnitHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm},
 		"spawn_unit")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: noSidesHere, inMenuPress: noSidesHere,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: ok, inMenuPress: noSidesHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm},
 		"set_relation")
-	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noChance, inMapPress: ok, inMenuPress: noChance,
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: ok, inMapPress: ok, inMenuPress: noChance,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: ok},
 		"chance")
 	add(noAction, [callPlaces]ruling{atLoad: no(cellAtLoad), inDrawing: ok, inTownPress: warn(cellInTown), inMapPress: ok, inMenuPress: ok,

@@ -560,29 +560,41 @@ func (v *spellValue) Attr(name string) (starlark.Value, error) {
 	return nil, nil
 }
 
-// countSteps is what count_item costs at any size of the pack.
+// countSteps is what a question about a pack costs at any size of it.
 const countSteps = 16
 
-func countItem(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+// packCall is count_item and has_room, the questions about a unit and a word.
+func packCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	call := b.Name()
 	if len(a) != 2 || len(kw) != 0 {
-		return nil, errors.New("count_item needs a unit and the word of an item")
+		return nil, fmt.Errorf("%s needs a unit and the word of an item", call)
 	}
 	u, ok := a[0].(*unitRecord)
 	if !ok {
-		return nil, errors.New("count_item: expected a unit")
+		return nil, fmt.Errorf("%s: expected a unit", call)
 	}
 	word, ok := starlark.AsString(a[1])
 	if !ok {
-		return nil, errors.New("count_item: expected the word of an item")
+		return nil, fmt.Errorf("%s: expected the word of an item", call)
 	}
 	if err := charge(t, countSteps, 0); err != nil {
 		return nil, err
 	}
-	n, known := u.from.CountItem(u.unit.ID, word)
-	if !known {
-		return nil, fmt.Errorf("count_item: no item is called %q", word)
+	var answer starlark.Value
+	var known bool
+	if call == "has_room" {
+		var fits bool
+		fits, known = u.from.HasRoom(u.unit.ID, word)
+		answer = starlark.Bool(fits)
+	} else {
+		var n int64
+		n, known = u.from.CountItem(u.unit.ID, word)
+		answer = starlark.MakeInt64(n)
 	}
-	return starlark.MakeInt64(n), nil
+	if !known {
+		return nil, fmt.Errorf("%s: no item is called %q", call, word)
+	}
+	return answer, nil
 }
 
 // noUnits is the source of a unit that nothing answers for.
@@ -604,6 +616,7 @@ func (noUnits) ItemWord(rules.ItemRef) string                             { retu
 func (noUnits) ItemKind(rules.ItemRef) (string, bool)                     { return "", false }
 func (noUnits) ItemEffects(rules.ItemRef) []rules.ItemEffect              { return nil }
 func (noUnits) CountItem(uint32, string) (int64, bool)                    { return 0, true }
+func (noUnits) HasRoom(uint32, string) (fits, known bool)                 { return false, true }
 func (noUnits) Cell(rules.CellAsk) (rules.CellState, error)               { return rules.CellState{}, rules.ErrNoMap }
 func (noUnits) Players() ([]rules.Player, error)                          { return nil, rules.ErrNoMap }
 func (noUnits) Relation(int64, int64) (rules.Relation, error)             { return 0, rules.ErrNoMap }

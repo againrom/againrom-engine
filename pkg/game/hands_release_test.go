@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -21,6 +24,121 @@ func TestReleaseHandsExampleInTheFirstMission(t *testing.T) {
 		t.Run(fmt.Sprintf("queued=%t", queued), func(t *testing.T) {
 			fightWithHands(t, entries, queued)
 		})
+	}
+	t.Run("enchant", func(t *testing.T) { enchantTheWornSword(t, entries) })
+}
+
+// enchantTheWornSword: a page enchants the sword of a recorded set in a mission
+// of the install and in the same mission after a LOAD.
+func enchantTheWornSword(t *testing.T, entries []mod.Entry) {
+	t.Helper()
+	entries = append(slices.Clone(entries), liveMod(t, "", `def page(v):
+    return ui.window("Enchant", ui.button("go", "Go"))
+def on_press(p):
+    sword = p.hero.worn[0]
+    for c in enchant_choices(sword):
+        for word in ["tohit", "damagemin", "damagemax", "damagebonus", "defence", "absorbtion"]:
+            if c.word == word:
+                enchant_item(p.hero, sword, word, c.minimum)
+                return None
+    fail("the sword takes no effect")
+ui.entry("panel", "Enchant", page, hero="any")
+`)...)
+	f, app := startCombatExample(t, entries, nil)
+	t.Cleanup(app.StopAudio)
+	id := f.live.mission.ids[0]
+	code := data.ItemCode(witnessSword)
+	for place := 1; mapload.NewItemCapacity(code, f.Table) < 100; place++ {
+		if place > 15 {
+			t.Fatal("no sword of the install takes an effect")
+		}
+		code = data.ItemCode(witnessSword).WithMaterial(place)
+	}
+	sword := mapload.SourceConstructedItem(mapload.ItemInstanceFromCode(code.Word(), f.Table), f.Table)
+	if sword.SourceEquipment.Class != sim.SourceWeapon || !f.live.world.CheatAddItem(id, sim.StackItem(sword, 1)) {
+		t.Fatalf("cannot give the hero the sword %#x", sword.Code)
+	}
+	step := func(mw *mapWorld, cmd sim.Command) {
+		mw.pending = append(mw.pending, cmd)
+		mw.tickStep(nil, false)
+	}
+	set := func(mw *mapWorld) sim.HandSetView {
+		defer mw.bindHandRule()()
+		return mw.world.HandSets(id)[0]
+	}
+	holdings := func(mw *mapWorld) (sim.ItemInstance, []sim.ItemStack) {
+		worn, _ := mw.world.EquippedItems(id)
+		pack, _ := mw.world.CarriedStacks(id)
+		return worn[0], pack
+	}
+	samePack := func(a, b []sim.ItemStack) bool {
+		return slices.EqualFunc(a, b, func(x, y sim.ItemStack) bool {
+			return x.Code == y.Code && x.Count == y.Count && x.Price == y.Price && x.HandMark() == y.HandMark() && slices.Equal(x.Effects, y.Effects)
+		})
+	}
+	_, pack := holdings(f.live)
+	for range len(pack) + 2 {
+		step(f.live, sim.HandSetOrder(f.live.localSlot, id, sim.HandSetNext, 1, 0))
+		if set(f.live).Weapon.Code == sword.Code {
+			break
+		}
+	}
+	step(f.live, sim.HandSetOrder(f.live.localSlot, id, sim.HandSetTake, 1, 0))
+	if got := set(f.live); !got.Worn || got.Weapon.Code != sword.Code {
+		t.Fatalf("the hero does not hold the sword: %+v", got)
+	}
+	reopen := func(f *FrontEnd) *FrontEnd {
+		t.Helper()
+		store := SaveStore{Dir: t.TempDir()}
+		save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
+		name, err := save(true)
+		if err != nil {
+			t.Fatal("SAVE", err)
+		}
+		cold := combatExampleFront(t, entries, nil)
+		_, _, load := cold.SaveSeams(store, OriginalStore{}, nil)
+		open, town, err := load(localOriginalSaveToken(name))
+		if err != nil || town {
+			t.Fatalf("LOAD town=%t error=%v", town, err)
+		}
+		back := cold.App("enchanted sword loaded")
+		t.Cleanup(back.StopAudio)
+		back.Layout(1024, 768)
+		if err := back.OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		return cold
+	}
+	cold := reopen(f)
+	press, ok := rules.PressOrder{Mod: "practice", Page: "page", File: modrt.EntryName, Func: "on_press", ID: "go", Index: -1}.Text()
+	if !ok {
+		t.Fatal("no text of the press")
+	}
+	for what, mw := range map[string]*mapWorld{"in the mission": f.live, "after a LOAD": cold.live} {
+		plain, before := holdings(mw)
+		was := releaseEntity(t, mw, id)
+		step(mw, sim.PressPage(mw.localSlot, id, press))
+		made, after := holdings(mw)
+		if made.Code != sword.Code || len(made.Effects) != len(plain.Effects)+1 {
+			t.Fatalf("%s: the worn sword %+v was %+v", what, made, plain)
+		}
+		if !samePack(before, after) {
+			t.Fatalf("%s: the pack %+v was %+v", what, after, before)
+		}
+		if now := releaseEntity(t, mw, id); now.HP != was.HP || now.Mana != was.Mana {
+			t.Fatalf("%s: health %d and mana %d were %d and %d", what, now.HP, now.Mana, was.HP, was.Mana)
+		}
+		if got := set(mw); !got.Worn || len(got.Weapon.Effects) != len(made.Effects) {
+			t.Fatalf("%s: the set lost its sword: %+v", what, got)
+		}
+	}
+	if a, b := f.live.world.Hash(), cold.live.world.Hash(); a != b {
+		t.Fatalf("the enchantment parted the LOAD from the mission: %x / %x", a, b)
+	}
+	again := reopen(cold)
+	made, pack := holdings(cold.live)
+	if got, left := holdings(again.live); !slices.Equal(got.Effects, made.Effects) || !samePack(pack, left) || !set(again.live).Worn || again.live.world.Hash() != cold.live.world.Hash() {
+		t.Fatalf("a SAVE and LOAD changed the sword %+v to %+v", made, got)
 	}
 }
 

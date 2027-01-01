@@ -126,6 +126,11 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 		calls = &rules.Calls{}
 	}
 	n := calls.Ask(kind, d, e)
+	if passed := change.Next; passed != nil {
+		// A mod that gave no answer has its change whatever comes of the answer.
+		w.applyRuleChange(EntityID(e.Hero.ID), *passed)
+		change.Next = nil
+	}
 	if accept == nil {
 		w.applyRuleChange(EntityID(e.Hero.ID), change)
 	} else if !accept(n, change) {
@@ -143,6 +148,9 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 }
 
 func (w *World) applyRuleChange(hero EntityID, change rules.Change) {
+	if change.Next != nil {
+		w.applyRuleChange(hero, *change.Next)
+	}
 	fields := w.rules.LiveFields()
 	if change.Set && change.Field >= 0 && int(change.Field) < len(fields) && !fields[change.Field].State {
 		w.setLive(hero, change.Field, change.Value)

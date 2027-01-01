@@ -517,3 +517,17 @@ func (u *ScriptUnits) CountItem(id uint32, word string) (int64, bool) {
 	h.Words = u.w.scripted.words
 	return h.CountItem(word)
 }
+
+// HasRoom asks the pack as it is now, after what the function itself gave.
+func (u *ScriptUnits) HasRoom(id uint32, word string) (fits, known bool) {
+	words := u.w.scripted.words
+	if words == nil {
+		return false, true
+	}
+	item, known := words.Named(word)
+	i := indexOfEntity(u.w.entities, EntityID(id))
+	if !known || item.Empty() || i < 0 || !u.w.entities[i].InLife(LifeStanding) {
+		return false, known
+	}
+	return u.w.packTakes(i, StackItem(item, 1)), true
+}

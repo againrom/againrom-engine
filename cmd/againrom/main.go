@@ -200,6 +200,10 @@ func activateMods(o options, mods []mod.Entry, root string) (modrt.Result, error
 		if o.traceRules {
 			opt.Trace = opt.Report
 		}
+		// In play the lines of print stay unseen.
+		if o.check || o.traceRules || o.headless != "" {
+			opt.Print = func(id, line string) { fmt.Fprintf(o.ruleOutput, "againrom: %s/%s\n", id, line) }
+		}
 	}
 	return modrt.Load(mods, base, o.modSettings, opt)
 }

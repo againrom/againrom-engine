@@ -281,6 +281,9 @@ func pageElement(t *starlark.Thread, name, call string, a starlark.Tuple, kw []s
 	tok := &pageToken{count: 1}
 	r := &tok.row
 	r.Kind = name
+	if name == "tr" {
+		return tok, translation(t, r, a, kw)
+	}
 	n, fixed := pageArity[name]
 	var commands starlark.Tuple
 	var handler starlark.Value
@@ -358,10 +361,6 @@ func pageElement(t *starlark.Thread, name, call string, a starlark.Tuple, kw []s
 			return nil, errors.New("panel needs at least 108x108 inside 464x480")
 		}
 		r.Rect = image.Rectangle{Min: pt, Max: pt.Add(size)}
-	case "tr":
-		if r.Label, err = pageLabel(a[0], locale.Fallback); err == nil {
-			r.Hint, err = pageLabel(a[1], locale.Other(locale.Fallback))
-		}
 	case "art":
 		r.ID, err = pageLabel(a[0], "")
 	case "picture":
@@ -747,6 +746,9 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				if act.store == nil {
 					act.store, _ = act.State.(rules.LiveStore)
 				}
+				if c, ok := act.State.(interface{ Chance(int32) (bool, bool) }); ok && act.chance == nil {
+					act.chance = c.Chance
+				}
 				input = input.press(act, id, index)
 			}
 			input.Freeze()
@@ -762,7 +764,15 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			t.SetLocal("place", place)
 			t.SetLocal("lang", ctx.lang)
+			t.SetLocal("texts", l.script.draw.texts)
 			t.SetLocal("view", &live)
+			printed := l.print.run(t)
+			printed.draws, printed.holds = act == nil, act != nil && act.Order != nil
+			defer func() {
+				if act == nil || !act.sent {
+					printed.told()
+				}
+			}()
 			if view.Units == nil && view.SampleItems != nil {
 				t.SetLocal("items", view.SampleItems)
 			} else {
@@ -770,6 +780,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			}
 			if act != nil {
 				t.SetLocal("action", act)
+				t.SetLocal("eventTexts", &act.texts)
 				t.SetLocal("experience", act.experience(t, input.pressView.from))
 			}
 			args := starlark.Tuple{input}

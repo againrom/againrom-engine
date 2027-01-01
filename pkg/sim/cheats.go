@@ -156,9 +156,14 @@ func (w *World) CheatAddItem(hero EntityID, stack ItemStack) bool {
 	return i >= 0 && w.giveCarried(i, stack)
 }
 
+// packTakes reports that the pack of entity i takes a new stack.
+func (w *World) packTakes(i int, stack ItemStack) bool {
+	return stack.ObjectID == 0 && stack.Code != 0 && stack.Count != 0 && stack.Count <= 65535 && len(stack.Effects) <= 4096 && w.hasActorContainer(i) && w.sourceMutationReady(i) && w.cheatHoldingCapacity([]ItemStack{stack}, nil, false) && stack.Instance().ValidateWeight() == nil
+}
+
 // giveCarried puts a new stack into the pack of entity i, whole or not at all.
 func (w *World) giveCarried(i int, stack ItemStack) bool {
-	if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || !w.hasActorContainer(i) || !w.sourceMutationReady(i) || !w.cheatHoldingCapacity([]ItemStack{stack}, nil, false) || stack.Instance().ValidateWeight() != nil {
+	if !w.packTakes(i, stack) {
 		return false
 	}
 	n := w.sourceMutationCopy(i)

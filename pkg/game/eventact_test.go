@@ -25,7 +25,11 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		{"modify_hp(e.target, -e.target.hp)", "hp", "", nil},
 		{"if modify_hp(e.target, 1 - e.target.hp) != 1 or e.target.hp == 1: fail('health')", "", "",
 			func(w *sim.World) bool { e, _ := w.Entity(9); return e.HP == 1 }},
-		{"modify_mana(e.attacker, 1)", "mana", "", nil},
+		{"if modify_mana(e.attacker, 1) != 0 or modify_hp(e.attacker, 99) != 100: fail('maximum')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(1); return e.HP == 100 && e.Mana == 0 }},
+		{"modify_mana(e.attacker, -1)", "mana", "", nil},
+		{"if has_room(e.attacker, 'thing') != True: fail('room')", "", "", nil},
+		{"has_room(e.attacker, 'absent')", "", `has_room: no item is called "absent"`, nil},
 		{"modify_skill(e.attacker, 'fire', 1)", "skill", "", nil},
 		{"if modify_skill(e.attacker, 'axe', 7) != 7: fail('level')", "", "",
 			func(w *sim.World) bool { e, _ := w.Entity(1); return e.Skill[2] == 7 }},
@@ -35,7 +39,14 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 			func(w *sim.World) bool { e, _ := w.Entity(1); return e.Mind == 23 }},
 		{"give_item(e.attacker, 'thing')\n    if count_item(e.attacker, 'thing') != 2: fail('the pack moved')", "", "",
 			func(w *sim.World) bool { return things(w) == 3 }},
-		{"enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "enchant", "", nil},
+		{"enchant_item(e.attacker, e.attacker.worn[0], 'body', 3)", "", "", func(w *sim.World) bool {
+			worn, _ := w.EquippedItems(1)
+			e, _ := w.Entity(1)
+			return len(worn[0].Effects) == 1 && worn[0].Effects[0].Operand == 3 && things(w) == 2 && e.HP == 100
+		}},
+		{"for n in range(2): enchant_item(e.attacker, e.attacker.worn[0], 'body', 3)", "enchant", "", nil},
+		{"enchant_item(e.attacker, e.attacker.pack[0], 'body', 3)", "enchant", "", nil},
+		{"enchant_item(e.attacker, e.attacker.worn[0], 'body', 10)", "enchant", "", nil},
 		{"give_item(e.attacker, 'absent')", "", "unknown item", nil},
 		{"u = spawn_unit('orc_sword', 9, 9, 3, 2)\n    if u.kind != 'orc' or u.owner != 3 or u.x != 9 or u.hp != 20: fail('unit')\n    if cell(10, 10).free or not cell(10, 10).passable or cell(8, 8, u).free or not cell(8, 8, 'orc_sword').free: fail('cell')", "", "",
 			func(w *sim.World) bool { return len(w.Entities()) == 10 }},

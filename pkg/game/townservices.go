@@ -29,6 +29,8 @@ type townDraws interface {
 	schoolDraw() func(n int) int
 	// stream is the session's named stream a source without a seam draws on.
 	stream(name random.Name) *random.Stream
+	// chance is the yes or no of a script, drawn from what a save holds.
+	chance(percent int32) (hit, ok bool)
 }
 
 // townArt is the first-use art the town screen draws with.
@@ -66,6 +68,9 @@ func (d runtimeTownDraws) shopDraw() func(n int) int        { return d.rt.ShopRa
 func (d runtimeTownDraws) schoolDraw() func(n int) int      { return d.rt.SchoolRandom }
 func (d runtimeTownDraws) stream(name random.Name) *random.Stream {
 	return d.rt.randomService().Stream(name)
+}
+func (d runtimeTownDraws) chance(percent int32) (hit, ok bool) {
+	return d.rt.randomService().Chance(percent)
 }
 
 // installTownArt is the production townArt over the install and the

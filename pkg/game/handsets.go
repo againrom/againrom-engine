@@ -1,6 +1,9 @@
 package game
 
 import (
+	"slices"
+	"strings"
+
 	"againrom/pkg/data"
 	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
@@ -141,8 +144,8 @@ func (mw *mapWorld) eachQueued(visit func(commands []sim.Command, ignored []bool
 	visit(mw.pending, mw.pendingIgnored)
 }
 
-// kitRow is set of actor as a page of mod shows and orders it. Only the mod
-// whose weapon decision plays manages sets.
+// kitRow is set of actor as a page of mod shows and orders it. Only a mod
+// that has on_weapon manages sets.
 func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 	var row ui.KitRow
 	mw := f.live
@@ -150,7 +153,7 @@ func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
 		return row, false
 	}
 	w, id := mw.world, sim.EntityID(actor)
-	if d := w.Rules().Decision(rules.Weapon); d.Decide == nil || d.Mod != mod || !w.LiveHero(id) {
+	if d := w.Rules().Decision(rules.Weapon); d.Decide == nil || !slices.Contains(strings.Split(d.Mod, ","), mod) || !w.LiveHero(id) {
 		return row, false
 	}
 	unbind := mw.bindHandRule()

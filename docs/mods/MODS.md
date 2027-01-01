@@ -604,7 +604,7 @@ marks the mod as changing state. `load` reads only `.star` files in the
 same mod. The entry script, its modules and `init` share 20 million steps
 and a 128 MiB memory budget.
 
-The script's `print` output is discarded, in `againrom -check` and in play.
+What the script gives to `print` is [seen in a check and in a trace](#try-it), not in play.
 A script reports a problem with `fail("text")`; the refusal names the mod,
 the file and the line (`mod "m": main.star:3: fail: text`), and it stops the
 check or the launch.
@@ -612,6 +612,7 @@ check or the launch.
 ## Rules in scripts
 
 A fact returns nothing, and a question returns an answer or `None` to leave the choice to the game.
+With several mods the later one in the load order is asked first and one answer stands, but `on_before_damage` runs in all of them in load order and each sees what the last one left.
 
 | Event | Kind | People | Return | Meaning of `None` |
 |---|---|---|---|---|
@@ -775,6 +776,8 @@ Each line costs one extra step. `ui.item(item)` shows a found item with its hint
 `count_item(unit, word)` sums `count` for matching worn and packed items.
 It returns zero if the unit has none. An unknown word raises an error.
 It works while drawing, changes nothing and costs 16 steps even for a full pack.
+`has_room(unit, word)` has the same form and tells whether the pack takes one such item. It asks about the pack as it is
+now, also after what this function has given. Ask it before `pay`: `if not has_room(p.hero, "axe"): refuse("No room")`.
 A loop costs about 17 steps per item. Allow about 58 items in 1024 steps or 28 in 512.
 
 Put either example in `main.star`. The first marks an attack on an orc.
@@ -1879,7 +1882,7 @@ Sorting and extrema take simple values. Use positional arguments.
 Tuples can be constructed as pairs. A pair is not taken apart by `a, b = f()`: write
 `p = f()`, then `p[0]` and `p[1]`. `+` adds numbers only. To join lists `a` and `b`, write
 `[a[i] if i < len(a) else b[i - len(a)] for i in range(len(a) + len(b))]`. Texts are
-not joined: give `ui.float_text` each part. Collection methods, slices, recursion, floating point,
+not joined: put the number in the text with [`tr`](#words-and-numbers-of-a-text). Collection methods, slices, recursion, floating point,
 the system clock and access to the computer are unavailable.
 The one source of randomness is [`chance`](#act-by-chance).
 
@@ -1928,17 +1931,21 @@ and the units on them. By this count the largest shipped map, Horror with
 party there, or a map with well over 2,000 units, can pass the limit. The
 mod is then not asked and ordinary support goes on.
 
-When two mods both define `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path` or `on_weapon`, put `load-after = ["practice"]` in the
-manifest of the mod that should replace practice. An unordered pair
-stops launch. Only the winner runs, even if it returns `None`.
+When several mods define `on_training`, `on_cast`, `on_walk_cast`, `on_clear_path` or `on_weapon`, the game asks the one that stands later in the load order first.
+Its `None` passes the question back to the mod before it, and so does an error. At the end the game's own rule decides.
+The first other answer stands, `False` and `0` too, and the rest are not asked. To be asked before another mod, name that mod in `load-after`.
 The facts and [`on_before_damage`](#change-harm-with-on_before_damagee) run in every mod and need no order.
 Use the same mods, files, order and starter values for network play
 and to resume a mission.
 
 ### Try it
 
-The game discards `print` output, in `-check` and in play. To see a value,
-use `ui.float_text` in an event or `ui.message` in a handler.
+`print("left", e.target, n)` writes a line with the mod, the file and the line of the script to the error output:
+`againrom: hunt/main.star:12: left <unit 7> 3`. You see it with `-check`, with `-trace-rules` and in a
+[headless run](#headless-runs). In play nothing is written, and the script does the same. It works everywhere, takes any values and costs 4 steps
+and one for each value. A mod prints up to 64 lines in one step of the game, one load, one drawing or one press. It is told once that there were more.
+A window drawn again prints only what has changed. A press that acts on a map prints at its step, on every machine that shows such lines.
+To show a value in play use `ui.float_text` in an event or `ui.message` in a handler.
 
 `-check` runs the top level of the scripts. It names syntax errors, unknown names,
 event fields, settings and memory. It checks literal writes and follows calls
@@ -1996,6 +2003,22 @@ mod order, then by function name. Reuse a mission window in town with
 named function except for town variants below. Functions can appear in any order in a file, but a constant must precede the line
 that reads it while the file loads. A function with a computed default becomes
 available at its definition. Use `tr("Hunt", "Охота")` wherever a label is expected.
+
+### Words and numbers of a text
+
+`tr` gives a text in the language of the player. Every call that takes a text takes it: the calls of `ui`, `refuse` and `fail`.
+
+| Write | Text |
+|---|---|
+| `tr("Hunt", "Охота")` | One in English, one in Russian |
+| `tr("hunt.title")` | The text of that key in [`text/en/strings.toml` and `text/ru/strings.toml`](#texts-of-a-mod) of the mod |
+| `tr("hunt.left", n=left)` | The same with a number: where the text holds `{n}`, the number stands |
+| `tr("Left: {n}", "Осталось: {n}", n=left)` | The same without a key |
+
+The names are yours, and there may be several: `tr("hunt.left", n=left, all=total)`. Each takes a whole number, never a text.
+A text without a number after the key keeps its braces. `-check` names a key that no file has, a number without its place
+in the text and a place without its number, if the key or the text stands in quotes.
+A label holds 1 to 256 characters in each language, the numbers included.
 
 | Call at the top level of the main file | Effect |
 |---|---|
@@ -2363,6 +2386,27 @@ enchant_item(press.hero, item, effect.word, amount, replace=old)
 Ask first, then pay and change the item in the same press. A failed payment stops the press.
 A later refusal leaves earlier payments in place.
 
+### Which call runs where
+
+| Call | Loading | Drawing, map line | Press in a town | Press on a map | Press in a shop or an inn on a map | Press in the main menu or Game Options | Event of a mission | `on_before_damage` |
+|---|---|---|---|---|---|---|---|---|
+| `tr`, `print`, `fail`, `count_item`, `has_room`, `find_item`, `enchant_choices`, `enchanted` | yes | yes | yes | yes | yes | yes | yes | yes |
+| `ui.window` and all that draws | no | yes | no | no | no | no | no | no |
+| `ui.message`, `ui.open`, `ui.close`, `ui.set` | no | no | yes | yes | yes | yes | no | no |
+| `ui.float_text` | no | no | no | yes | no | no | yes | yes |
+| `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes |
+| `pay`, `modify_...`, `give_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no |
+| `spawn_unit`, `set_relation` | no | no | no | yes | no | no | yes | no |
+| `chance` | no | no | yes | yes | no | no | yes | yes |
+| `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes |
+| `set_setting` | no | no | yes | yes | no | no | yes | no |
+| `change` | no | no | no | no | no | no | `on_training`, `on_cast`, `on_walk_cast`, `on_weapon` | no |
+
+A shop or an inn on a map trades with its own copy of the packs and the purse until its deal goes back to the
+game. A command beside it would be lost or done twice, so its pages only show things. Put the button on a page of the map.
+Where a press cannot run a call, the handler stops and the player reads why. `-check` names a call that stands where it does not run,
+but says nothing about the pages of a shop, an inn, the main menu and Game Options.
+
 ### Change something in a town
 
 For `set_state`, `modify_state` and `set_setting` see [Mod memory](#mod-memory).
@@ -2376,8 +2420,8 @@ see [Change something in an event](#change-something-in-an-event).
 | `pay(sum)` | 0 to 2147483647 gold. Returns the balance after payment. | Too little gold. |
 | `modify_skill(unit, skill, amount)` | Adds to the trained level, from 1 to `skill.limit` (100). Sets experience for that level. Returns the level. | Wrong class or level outside the range. |
 | `modify_stat(unit, stat, amount)` | Adds to `stat.value`, from 1 to `stat.limit`. Returns the value. | The result falls outside the range. |
-| `modify_hp(unit, amount)` | Adds to current health, from 1 to `unit.max_hp`. Returns health. | Would kill the unit or exceed the maximum. |
-| `modify_mana(unit, amount)` | Adds to current mana, from 0 to `unit.max_mana`. Returns mana. | Would go below zero or above the maximum. |
+| `modify_hp(unit, amount)` | Adds to current health, from 1. More than the unit can hold stops at `unit.max_hp`. Returns the health it has then. | Would kill the unit. |
+| `modify_mana(unit, amount)` | Adds to current mana, from 0. More than the unit can hold stops at `unit.max_mana`. Returns the mana it has then. | Would go below zero. |
 | `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
 | `enchant_item(unit, item, effect, amount, replace=None)` | Changes the worn piece in place and returns `None`. Takes no gold. | The hero, place or piece changed, or the effect does not fit. |
 | `give_item(unit, name)` | Puts one item in the pack. Pass its `word`. The shown `name` depends on language. Returns `None`. | The pack cannot take it. |
@@ -2483,7 +2527,7 @@ button with his `id` in its name and look for that `id` in `p.party`.
 | Question | Answer |
 |---|---|
 | Whom | Living units on the map that belong to the player who pressed, and only his gold |
-| Which commands | All of the table above except `enchant_item`, which stops the handler (`-check` warns of it). `spawn_unit` and `set_relation` work only in events. [`chance`](#act-by-chance) works. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
 | Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
 | What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
 | Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
@@ -2495,7 +2539,7 @@ function, the waiting press is dropped and the load window says so.
 
 ### Change something in an event
 
-Every command of the table above except `enchant_item` works in every [event](#rules-in-scripts) of a mission, in facts and in
+Every command of the table above works in every [event](#rules-in-scripts) of a mission, in facts and in
 questions, in both games and in network play. Bounds and results are the same.
 Only [`on_before_damage`](#change-harm-with-on_before_damagee) takes `chance`, `set_state` and `modify_state` alone.
 For something that happens now and then see [`chance`](#act-by-chance).
@@ -2514,7 +2558,7 @@ def on_kill(e):
 | Whose gold does `modify_gold` change | That of the player who owns the unit |
 | Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
 | How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it |
-| What about `enchant_item` | It stops the function and changes nothing. `enchant_choices` and `enchanted` do answer |
+| What about `enchant_item` | It changes the piece the unit wears. Health and mana stay as they are, or fall to a lower maximum. The weapon a hero has worn unchanged since he was created cannot be enchanted yet and is refused |
 | Can a command kill | No. `modify_hp` leaves at least 1, and no command starts another event |
 
 `e` shows the start of the function, a command returns the new value.
@@ -2542,7 +2586,7 @@ def on_kill(e):
 
 | Call | Answer | Where |
 |---|---|---|
-| `spawn_unit(name, x, y, owner=None, tier=None)` | The new unit with all the fields of `e.target` | Any event of a mission, in both games and in network play |
+| `spawn_unit(name, x, y, owner=None, tier=None)` | The new unit with all the fields of `e.target` | Any event of a mission and a press on a map, in both games and in network play |
 | `cell(x, y, who=None)` | A record with `passable` and `free` | Events, windows, map lines and presses. 16 steps |
 
 `name` is a row of Units (`"Orc_Bow.3"`), a `type` with its `tier` (`"orc_bow"`, 3) or a row of
@@ -2581,7 +2625,8 @@ A body has the cell it fell on.
 
 A refusal changes nothing and stops the function. An unknown name or a tier the
 row lacks is an error, and `-check` finds it when the name is written in quotes.
-A call in a drawing function is an error too. A button puts no unit on the map, and `-check` warns of one that tries.
+A call in a drawing function is an error too. A button on a map calls the unit at the next step, the same one on every machine. If the cell was taken
+meanwhile, the player reads the refusal. A button in a town puts no unit on a map, and `-check` warns of one that tries.
 
 The new unit belongs to no group of the mission's script and has no map number. It counts where the script counts
 all living units of a player, or looks for the player's unit nearest to a cell. So a mission won by killing every enemy waits for it too.
@@ -2604,7 +2649,7 @@ def on_mission_started(e):
 |---|---|---|
 | `get_players()` | The players the map has, by number | Events, windows, map lines and presses. 16 steps and one more for each player |
 | `get_relation(a, b)` | How player `a` treats player `b`: `"hostile"`, `"neutral"` or `"ally"` | The same. 16 steps |
-| `set_relation(a, b, relation)` | `None` | Any event of a mission, in both games and in network play |
+| `set_relation(a, b, relation)` | `None` | Any event of a mission and a press on a map, in both games and in network play |
 
 `id` is the number a unit has as `owner`. `human` tells a person from a computer, and `playing` is `False` for a person
 who has left the game. Both are `True` or `False` everywhere. `units` counts the living units on the map now.
@@ -2631,7 +2676,7 @@ The relation goes into saves. With your mod off the save still opens and the rel
 
 A refusal changes nothing and stops the function. The same relation again is no refusal. An unknown word is an
 error, and `-check` finds it when it is written in quotes. A call in a drawing function is an error too.
-A button changes no relation, and `-check` warns of one that tries.
+A button in a town changes no relation, and `-check` warns of one that tries.
 
 Copy [truce](examples/truce/) to `mods/truce/`. When a hero kills one of a hostile computer side and
 only a few of it are left, the side and the hero's player become allies. A setting gives the number. It does nothing in a network game.
@@ -2683,10 +2728,10 @@ def on_kill(e):
 | Question | Answer |
 |---|---|
 | What does it take | A whole number from 0 to 100. Anything else is an error of the script |
-| Where does it work | In every event of a mission, in facts and in questions, and in a press in a window of the map. Such a press [goes on as an order](#change-something-on-a-map), and the number is drawn at its step |
-| Where does it not | Loading, a drawing function and a map line: an error, and `-check` names the file and the line. A page of a town, of a shop or an inn on a map, of the main menu or of Game Options: the handler stops, the player reads why, and `-check` warns |
+| Where does it work | In every event of a mission, in facts and in questions, and in a press in a town or in a window of the map. A press on a map [goes on as an order](#change-something-on-a-map), and the number is drawn at its step |
+| Where does it not | Loading, a drawing function and a map line: an error, and `-check` names the file and the line. A page of a shop or an inn on a map, of the main menu or of Game Options: the handler stops, the player reads why, and `-check` warns |
 | Does it change the game's own luck | No. Its numbers are apart. If your mod does nothing with the answer, the fight goes as it does without the mod |
-| Network play and LOAD | Every machine gets the same answers. After a LOAD of one save the answers are the same as long as the fight goes the same way |
+| Network play and LOAD | Every machine gets the same answers. After a LOAD of one save the answers are the same as long as the fight goes the same way, and in a town too. With the original generator of random numbers a LOAD in a town may change them |
 | Two calls | Each call is a new number. To use one answer twice, keep it in a name |
 
 `on_cast`, `on_walk_cast`, `on_clear_path` and `on_weapon` are asked again and again, and
@@ -4850,8 +4895,10 @@ leaves the whole group unchanged.
 A shared text changes everywhere its key or file is used. See
 [Text search](MAPEDIT-MCP.md#text-search) for the sources and language rules.
 
+### Texts of a mod
+
 `text/en/strings.toml` and `text/ru/strings.toml` hold one `"key" = "text"`
-line per text and no `[table]`. Another file names a text by its key. A key may
+line per text and no `[table]`. Another file names a text by its key, a script with [`tr("key")`](#words-and-numbers-of-a-text). A key may
 be quoted or bare; quote a key with a dot.
 
 ```toml

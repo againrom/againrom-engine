@@ -10,6 +10,7 @@ import (
 	"go.starlark.net/starlark"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -349,14 +350,90 @@ func TestEntryNamedInTheManifestMustExist(t *testing.T) {
 	}
 }
 
-func TestPrintGoesToTheCallerOnly(t *testing.T) {
+func TestPrintIsToldWithItsPlace(t *testing.T) {
 	var got []string
 	mods := makeMods(t, map[string]map[string]string{"m": {"main.star": "def init(game, settings):\n    print(\"hello\", game.rules.skill_cap)\n"}})
 	if _, err := Load(mods, "rom1-en", nil, Options{Print: func(id, msg string) { got = append(got, id+": "+msg) }}); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, []string{"m: hello 100"}) {
+	if !reflect.DeepEqual(got, []string{"m: main.star:2: hello 100"}) {
 		t.Fatalf("%v", got)
+	}
+
+	const script = `print("load", tr("one", "один"), [1, "a", None], {"k": True})
+def on_kill(e):
+    print("kill", e.attacker)
+    for n in range(40): print(n)
+def act(p):
+    print("press", p.view.gold)
+    pay(1)
+def page(v):
+    for n in [1, 2]: print("draw", n, v.gold // 10)
+    return ui.window("W", ui.button("go", "Go", on_press=act))
+ui.entry("panel", "W", page)
+`
+	run := func(opt Options) Result {
+		t.Helper()
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": {mod.ManifestName: practiceManifest, EntryName: script}}), "rom2-ru", nil, opt)
+		if err != nil || len(r.PageErrors) != 0 || len(r.Warnings) != 0 {
+			t.Fatal(err, r.PageErrors, r.Warnings)
+		}
+		return r
+	}
+	told := func(what string, want ...string) {
+		t.Helper()
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: %q, want %q", what, got, want)
+		}
+		got = nil
+	}
+	var faults []string
+	got = nil
+	r := run(Options{Print: func(id, line string) { got = append(got, id+"/"+line) }, Report: func(s string) { faults = append(faults, s) }})
+	told("load", `practice/main.star:1: load один [1, "a", None] {"k": True}`)
+	kill := r.Rules.Decision(rules.Kill)
+	for range 2 {
+		kill.Decide(rules.Event{Tick: 1, Hero: rules.Unit{ID: 3}}, false)
+	}
+	if len(got) != 65 || got[0] != "practice/main.star:3: kill <unit 3>" || got[1] != "practice/main.star:4: 0" || !strings.Contains(got[64], "more than 64 lines in one step") {
+		t.Fatalf("the limit of a step: %d %q", len(got), got)
+	}
+	got = nil
+	kill.Decide(rules.Event{Tick: 1, Hero: rules.Unit{ID: 3}}, false)
+	told("the same step again")
+	kill.Decide(rules.Event{Tick: 2, Hero: rules.Unit{ID: 3}}, false)
+	if len(got) != 41 || len(faults) != 0 {
+		t.Fatalf("the next step: %d %q %q", len(got), got, faults)
+	}
+	got = nil
+	view := modui.View{Snapshot: modui.Snapshot{Gold: 25}}
+	page := r.Views[0]
+	row, err := page.Fill(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	told("a drawing", "practice/main.star:9: draw 1 2", "practice/main.star:9: draw 2 2")
+	if _, err := page.Fill(view); err != nil {
+		t.Fatal(err)
+	}
+	told("the same drawing again")
+	// The step runs a press again from its first line, so only the step tells it.
+	var order modui.PressOrder
+	press := modui.Press{Word: func(s string) string { return s }, Unavailable: "elsewhere"}
+	if _, err := page.Press(view, row.Children[0], -1, press); err != nil {
+		t.Fatal(err)
+	}
+	told("a press that no step takes", "practice/main.star:6: press 25")
+	press.Order = &order
+	if _, err := page.Press(view, row.Children[0], -1, press); err != nil || order.Func != "act" {
+		t.Fatal(err, order)
+	}
+	told("a press that goes on as an order")
+	// Nothing is told without a reader, and the script runs as far.
+	silent := run(Options{Report: func(s string) { faults = append(faults, s) }})
+	silent.Rules.Decision(rules.Kill).Decide(rules.Event{Tick: 1, Hero: rules.Unit{ID: 3}}, false)
+	if len(faults) != 0 {
+		t.Fatal(faults)
 	}
 }
 

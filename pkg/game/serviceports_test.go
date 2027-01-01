@@ -187,6 +187,7 @@ func (d fakeTownDraws) animationDraw() func(int) int { return d.fixed }
 func (d fakeTownDraws) ambientDraw() func(int) int   { return nil }
 func (d fakeTownDraws) tavernDraw() func(int) int    { return nil }
 func (d fakeTownDraws) shopDraw() func(int) int      { return nil }
+func (d fakeTownDraws) chance(n int32) (bool, bool)  { return n == 100, n >= 0 && n <= 100 }
 func (d fakeTownDraws) schoolDraw() func(int) int    { return nil }
 func (d fakeTownDraws) stream(random.Name) *random.Stream {
 	return nil

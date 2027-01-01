@@ -126,7 +126,7 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				issues = append(issues, fmt.Sprintf("%s: %s: %v", item.source, field, err))
 			}
 			continue
-		case "count_item", "give_item", "find_item", "icon":
+		case "count_item", "has_room", "give_item", "find_item", "icon":
 			field = "item"
 		}
 		if book != nil && (item.field == "give_item" || item.field == "find_item" || item.field == "icon") {
@@ -178,6 +178,7 @@ type drawChecks struct {
 	brought      []broughtEvent
 	own          map[drawName]callShape
 	bound        map[drawName]map[string]bool
+	texts        *modTexts
 }
 
 func pageCallee(x syntax.Expr) string {
@@ -597,6 +598,8 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						if target.name == "item_materials" {
 							d.literal("tier", elementArgument(x, "tier", 1))
 						}
+					case "tr":
+						d.textCheck(target, x, known)
 					case "find_item":
 						d.findLiteral(x)
 					case "spawn_unit":
@@ -617,7 +620,7 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 						word = elementArgument(x, "effect", at)
 						d.literal(target.name, elementArgument(x, "replace", at+2))
-					case "give_item", "count_item":
+					case "give_item", "count_item", "has_room":
 						word = elementArgument(x, "name", 1)
 					}
 					d.literal(target.name, word)
@@ -875,11 +878,18 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 			}
+		case textFault, textNote:
+			if _, own := d.handlers[drawName{word.handler, "tr"}]; own {
+			} else if word.name == textNote {
+				notes = append(notes, source+": "+word.id)
+			} else {
+				err = errors.New(word.id)
+			}
 		case "set_relation":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				_, err = relationWord(word.id)
 			}
-		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
+		case "enchant_choices", "enchanted", "enchant_item", "give_item", "count_item", "has_room", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})
 		default:
 			_, err = skillField(word.id)

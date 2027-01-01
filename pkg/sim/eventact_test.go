@@ -3,12 +3,27 @@ package sim
 import (
 	"encoding/binary"
 	"math"
+	"slices"
 	"testing"
 )
 
 type eventWords struct{ ScriptWords }
 
 func (eventWords) Named(word string) (ItemInstance, bool) { return PlainItem(0x0101), word == "axe" }
+
+func (eventWords) ItemDetails(*ItemInstance, *itemFacts) {}
+
+func (eventWords) Enchant(item ItemInstance, wish enchantment) (ItemInstance, []enchantChoice) {
+	item.Effects = append(slices.Clone(item.Effects), ItemEffect{Kind: wish.Effect, Operand: uint32(wish.Amount)})
+	return item, nil
+}
+
+// enchantFirstWorn puts two points of defence on the first worn piece of id.
+func enchantFirstWorn(w *World, id uint32) bool {
+	w.scripted.words = eventWords{}
+	ref := itemRef{Unit: id, Worn: true, Change: enchantment{Effect: 15, Amount: 2}}
+	return eventAct{w: w, event: &RuleEvent{}}.EnchantItem(eventTarget{Recipient: RuleRecipient{ID: id}}, ref, &ScriptUnits{w: w})
+}
 
 func eventActWorld(t *testing.T, second, saved bool) *World {
 	t.Helper()
@@ -58,7 +73,13 @@ func TestEventActInEveryEventAtBothBounds(t *testing.T) {
 				t.Fatal("no value", tc.field)
 			}
 			for _, to := range [][2]int64{{high, 1}, {tc.low, -1}} {
-				if n, ok := act.Modify(hero, tc.field, to[0]-now+to[1]); ok {
+				if tc.field.Pool() && to[1] > 0 {
+					// Health and mana stop at the maximum and say what they are.
+					if n, ok := act.Modify(hero, tc.field, high-now+5); !ok || n != high {
+						t.Fatal("past a maximum", tc.field, now, n, ok)
+					}
+					now = high
+				} else if n, ok := act.Modify(hero, tc.field, to[0]-now+to[1]); ok {
 					t.Fatal("past the bound", tc.field, now, to, n)
 				}
 				if n, _ := act.Modify(hero, tc.field, 0); n != now {

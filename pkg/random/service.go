@@ -40,9 +40,9 @@ const (
 // ownInOriginal names the streams that keep their own generator in original
 // mode: the claims give the mission ambience no call form (MAGIC-285), and
 // the bolt and heal figures and the character generator's sparkle are drawn
-// at paint, not at the original's driver call. Every other stream joins the
-// shared stream.
-var ownInOriginal = map[Name]bool{AmbientBirds: true, BoltFigures: true, Generator: true}
+// at paint, not at the original's driver call, and the original has no mods.
+// Every other stream joins the shared stream.
+var ownInOriginal = map[Name]bool{AmbientBirds: true, BoltFigures: true, Generator: true, ModChance: true}
 
 // JoinsShared reports whether name draws from the shared stream in original
 // mode.
@@ -378,6 +378,22 @@ func (s *Service) rand() int32 {
 		return h.OriginalRand()
 	}
 	return s.shared.Rand()
+}
+
+// Chance answers true in percent of 100 calls. In seeded mode it moves the
+// shared stream, which nothing else there draws from and whose state a save
+// holds between missions, so every LOAD of one save answers alike. In original
+// mode the game draws from that stream, so a chance has its own. A percent past
+// 0..100 is not ok and moves nothing.
+func (s *Service) Chance(percent int32) (hit, ok bool) {
+	if percent < 0 || percent > 100 {
+		return false, false
+	}
+	if s.session.Mode == Original {
+		return s.Stream(ModChance).Intn(100) < int(percent), true
+	}
+	s.rand()
+	return Keyed(s.session.Seed, ModChance, uint64(s.SharedState()), 99) < percent, true
 }
 
 // Site names one of the original's reseed points (SESS-083).

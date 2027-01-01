@@ -42,6 +42,7 @@ const (
 	readItemLines
 	readItemName
 	readCount
+	readRoom
 	readParty
 	readSpell
 	readTime
@@ -71,6 +72,7 @@ type (
 		word, more string
 		ok         bool
 	}
+	roomAnswer  struct{ fits, known bool }
 	countAnswer struct {
 		n  int64
 		ok bool
@@ -129,6 +131,9 @@ func (k readKey) ask(u Units) any {
 	case readCount:
 		n, ok := u.CountItem(id, k.word)
 		return countAnswer{n, ok}
+	case readRoom:
+		fits, known := u.HasRoom(id, k.word)
+		return roomAnswer{fits, known}
 	case readParty:
 		return u.Party()
 	case readCell:
@@ -326,6 +331,11 @@ func (r *Reads) ItemName(ref rules.ItemRef) string {
 func (r *Reads) CountItem(id uint32, word string) (int64, bool) {
 	a := readOf[countAnswer](r, readKey{kind: readCount, ref: ofUnit(id), word: word})
 	return a.n, a.ok
+}
+
+func (r *Reads) HasRoom(id uint32, word string) (fits, known bool) {
+	a := readOf[roomAnswer](r, readKey{kind: readRoom, ref: ofUnit(id), word: word})
+	return a.fits, a.known
 }
 
 func (r *Reads) Cell(ask rules.CellAsk) (rules.CellState, error) {

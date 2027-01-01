@@ -153,7 +153,7 @@ func (w *World) offerClearPath(s *routeScratch, i, enemy int, head cell) bool {
 		return false
 	}
 	s.clearOffers = append(s.clearOffers, b.ID)
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(a), NoHero: true, Enemy: ruleUnit(&w.entities[enemy]), Fallen: ruleUnit(b), Ally: ally}
+	event := rules.Event{By: new(int), Tick: w.tick, Hero: ruleUnit(a), NoHero: true, Enemy: ruleUnit(&w.entities[enemy]), Fallen: ruleUnit(b), Ally: ally}
 	answer := w.askRule(ruleClearPath, d, event, nil)
 	if answer != 1 {
 		return false

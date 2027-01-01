@@ -46,6 +46,17 @@ func TestSourceEquipBindsAPlainStaffRow(t *testing.T) {
 		if cold.equipment[0][0].SourceEquipment != got.SourceEquipment {
 			t.Fatalf("constructed row %v: the native continuation lost the worn staff", constructed)
 		}
+		// A worn piece of a save is enchanted: its Spell stands, the old one goes.
+		w.entities[0].Owner = SelfSlot
+		w.SetMainHeroes([]EntityID{1})
+		if !enchantFirstWorn(w, 1) {
+			t.Fatalf("constructed row %v: the worn staff was not enchanted", constructed)
+		}
+		made := w.equipment[0][0]
+		if n := len(made.Effects); n != len(got.Effects)+1 || made.Effects[n-1] != (ItemEffect{Kind: 15, Operand: 2}) || made.SourceEquipment.Spell != got.SourceEquipment.Spell ||
+			len(w.carried[0]) != 0 || w.entities[0].HP != 50 || !w.savedMutationValid() {
+			t.Fatalf("constructed row %v: the enchanted staff %+v, pack %+v", constructed, made, w.carried[0])
+		}
 		got.ObjectID = 0
 		worn[k] = got
 	}

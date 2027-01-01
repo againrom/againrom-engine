@@ -21,8 +21,14 @@ type unitWordsFake struct{ rules.ItemCatalogue }
 
 func (unitWordsFake) EffectKind(word string) uint8 { return uint8(strings.Count(word, "body")) }
 
-func (unitWordsFake) Enchant(sim.ItemInstance, rules.Enchantment) (sim.ItemInstance, []rules.EnchantChoice) {
-	return sim.ItemInstance{}, nil
+// Enchant puts one defence on a plain thing, up to 9.
+func (unitWordsFake) Enchant(item sim.ItemInstance, wish rules.Enchantment) (sim.ItemInstance, []rules.EnchantChoice) {
+	if wish.Effect == 0 || wish.Amount > 9 || len(item.Effects) != 0 {
+		return sim.ItemInstance{}, nil
+	}
+	made := item.Clone()
+	made.Effects = []sim.ItemEffect{{Kind: 15, Operand: uint32(wish.Amount)}}
+	return made, nil
 }
 
 func (unitWordsFake) ItemDetails(*sim.ItemInstance, *rules.ItemFacts) {}

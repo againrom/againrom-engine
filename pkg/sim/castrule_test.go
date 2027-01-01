@@ -2,6 +2,7 @@ package sim
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -461,6 +462,7 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 		{"unavailable lead", castAnswer(2, 3) | 1<<48, false, 0, nil, "expected an offered lead"},
 		{"listed", castAnswer(2, 3), true, 1, nil, ""},
 		{"pass", 0, false, 1, nil, ""},
+		{"unlisted target after a mod that passed", castAnswer(2, 999), false, 1, nil, "expected a listed spell and target"},
 		{"forecast limit", castAnswer(2, 3) | 1<<48, false, 0, func(w *World) {
 			w.effects = []cellEffect{{Spell: 2, Cells: make([]uint16, castVisits+1)}}
 		}, "cast visit limit"},
@@ -473,6 +475,10 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 			w.damageObservation = &damageObservation{}
 			castWithSetting(w, func(e RuleEvent) int64 {
 				stageRuleLabel(e)
+				if strings.HasSuffix(tc.name, "passed") {
+					passed := *e.Change
+					e.Change.Set, e.Change.Next = false, &passed
+				}
 				if tc.after != nil {
 					tc.after(w)
 				}
@@ -483,8 +489,12 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 			d.Reject = func(_ RuleEvent, reason string) { rejected = reason }
 			w.SetRules(w.Rules().WithDecision(ruleCasting, d))
 			started := w.castByRule(0, ruleCasting)
-			if got := w.damageObservation.texts; len(got) != int(tc.want) {
-				t.Fatalf("cast labels %+v, want %d", got, tc.want)
+			labels := int(tc.want)
+			if tc.reject != "" {
+				labels = 0
+			}
+			if got := w.damageObservation.texts; len(got) != labels {
+				t.Fatalf("cast labels %+v, want %d", got, labels)
 			}
 			if started != tc.start || w.LiveValue(1, 0) != tc.want || rejected != tc.reject {
 				t.Fatalf("cast started %v, last %d, want %d, rejection %q", started, w.LiveValue(1, 0), tc.want, rejected)

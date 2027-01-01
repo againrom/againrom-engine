@@ -266,7 +266,7 @@ func (w *World) castByRule(ci int, kind rules.EventKind) bool {
 	}
 	budget := castBudget{left: castVisits}
 	w.walk.castBudget = &budget
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(e), Spells: w.castOptions(ci, kind)}
+	event := rules.Event{By: new(int), Tick: w.tick, Hero: ruleUnit(e), Spells: w.castOptions(ci, kind)}
 	w.walk.castBudget = nil
 	if len(event.Spells) != 0 {
 		if !walking {

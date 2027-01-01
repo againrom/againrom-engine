@@ -47,7 +47,8 @@ type Options struct {
 	// Authoring reads one project's data in the editor's base context without
 	// requiring its target base or companion mods to be active in that editor.
 	Authoring bool
-	// Print receives the output of the script's print function. Nil discards it.
+	// Print receives the lines of the script's print function, each after its
+	// file and line. Nil discards them.
 	Print  func(modID, msg string)
 	Report func(string)
 	Trace  func(string)
@@ -73,7 +74,6 @@ type Result struct {
 	Files     mod.FileData
 	Warnings  []string
 	Providers []string
-	Overrides []mod.Override
 }
 
 // Load orders mods for the base, resolves their settings from given and runs
@@ -191,7 +191,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		var script *scriptLimits
 		if m.Manifest.API >= 2 {
-			script = &scriptLimits{decl: decl, memory: memory}
+			script = &scriptLimits{decl: decl, memory: memory, draw: drawChecks{texts: textsOf(m.Dir)}}
 		}
 		state, err := runMod(m, values, sh, opt, data, script)
 		if err != nil {
@@ -253,13 +253,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		return Result{}, fmt.Errorf("the mods set rules the game refuses: %w", err)
 	}
 	precedence := mod.PrecedenceOf(ordered)
-	events, err := mod.Merge("event", nil, func(p provider) string { return p.name }, sh.events, precedence, nil)
-	if err != nil {
-		return Result{}, err
-	}
 	var providers []string
 	var digest string
-	if len(sh.listeners) > 0 || len(events.Records) > 0 || len(live) > 0 || len(sh.presses) > 0 {
+	if len(sh.listeners) > 0 || len(sh.questions) > 0 || len(live) > 0 || len(sh.presses) > 0 {
 		digest = set.Marked().Digest()
 	}
 	if len(live) > 0 {
@@ -291,7 +287,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			sh.views = append(sh.views, modui.Entry{Place: "hero", Hero: "any", Live: true})
 		}
 	}
-	for _, p := range append(events.Records, sh.listeners...) {
+	for _, p := range append(sh.questions, sh.listeners...) {
 		p.live, p.memory = sh.liveOf(p.Mod, false), sh.liveOf(p.Mod, true)
 		r = r.WithDecision(p.kind, p.bind(opt, digest, r.Decision(p.kind)))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
@@ -314,7 +310,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	if !sh.files.Empty() {
 		sh.files.Order = precedence
 	}
-	return Result{Views: sh.views, PageErrors: pageErrors, pageItems: pageItems, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
+	return Result{Views: sh.views, PageErrors: pageErrors, pageItems: pageItems, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers}, nil
 }
 
 // LanguageFor is the language a mod's text is read in on a base: the locale
@@ -328,13 +324,14 @@ func LanguageFor(base string) string {
 
 // shared holds what every mod's game handle edits.
 type shared struct {
-	views     []modui.Entry
-	live      []boundSetting
-	params    rules.Params
-	lang      string
-	data      mod.Data
-	files     mod.FileData
-	events    []mod.Patch[string, provider]
+	views  []modui.Entry
+	live   []boundSetting
+	params rules.Params
+	lang   string
+	data   mod.Data
+	files  mod.FileData
+	// questions are asked from the last mod back until one answers.
+	questions []provider
 	listeners []provider
 	presses   []pagePress
 }
@@ -481,6 +478,10 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 	}
 	thread := l.newThread()
 	thread.SetLocal("pages", script)
+	thread.SetLocal("lang", sh.lang)
+	if script != nil {
+		thread.SetLocal("texts", script.draw.texts)
+	}
 	globals, err := l.execFile(thread, rel, src)
 	if err != nil {
 		return false, describe(id, err)
@@ -537,6 +538,7 @@ type loader struct {
 	cache  map[string]*module
 	watch  *heldWatch
 	script *scriptLimits
+	print  *printing
 }
 
 func (l *loader) newThread() *starlark.Thread {
@@ -547,11 +549,13 @@ func (l *loader) newThread() *starlark.Thread {
 	} else {
 		limitThread(t, 1_000_000)
 	}
-	t.Print = func(_ *starlark.Thread, msg string) {
-		if l.opt.Print != nil {
-			l.opt.Print(l.id, msg)
+	if l.print == nil {
+		l.print = &printing{}
+		if show := l.opt.Print; show != nil {
+			l.print.tell = func(line string) { show(l.id, line) }
 		}
 	}
+	l.print.run(t)
 	t.Load = l.load
 	return t
 }

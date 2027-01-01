@@ -3,6 +3,7 @@ package modrt
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -311,7 +312,7 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		if r.Rules.IsDefault() || r.Rules.Decision(rules.Kill).Digest == "" || d.Mod != r.Ordered[0].Manifest.ID+","+r.Ordered[1].Manifest.ID {
 			t.Fatal("fact providers", d.Mod)
 		}
-		if calls != r.Ordered[0].Manifest.ID+","+r.Ordered[1].Manifest.ID+"," || len(faults) != 1 || len(lines) != 1 || len(r.Overrides) != 0 {
+		if calls != r.Ordered[0].Manifest.ID+","+r.Ordered[1].Manifest.ID+"," || len(faults) != 1 || len(lines) != 1 {
 			t.Fatal(calls, faults, lines)
 		}
 	}
@@ -752,24 +753,95 @@ ui.hud(line)
 			t.Fatal(answer)
 		}
 	}
+	// None passes a question back to the mod before, and a real answer ends it.
 	for _, after := range []string{"", "load-after=['practice']\n"} {
 		other := files("def on_training(e): pass\ndef on_walk_cast(e): pass\ndef on_clear_path(e): pass\n")
 		other[mod.ManifestName] = strings.Replace(practiceManifest, "practice", "other", 1) + after
 		mods := makeMods(t, map[string]map[string]string{"practice": files(code + "\ndef on_walk_cast(e): return (6, 1)\ndef on_clear_path(e): return True\n"), "other": other})
 		res, err := Load(mods, "rom1-en", nil, Options{})
-		if after == "" {
-			if err == nil || !strings.Contains(err.Error(), "load-after") {
-				t.Fatalf("unordered: %v", err)
-			}
-			continue
-		}
-		if err != nil || len(res.Overrides) != 3 || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 3 ||
-			!strings.Contains(res.Providers[0], "other/main.star") || !strings.Contains(res.Providers[1], "other/main.star") || !strings.Contains(res.Providers[2], "other/main.star") {
+		if err != nil || len(res.Set.Marked().Mods) != 2 || len(res.Providers) != 6 {
 			t.Fatal(res.Providers, err)
 		}
 		d := res.Rules.Decision(rules.Training)
-		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 0 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != 0 || res.Rules.Decision(rules.ClearingPath).Decide(rules.Event{}, false) != 0 {
-			t.Fatal("pass delegated to shadowed rule")
+		if d.Mod != res.Ordered[0].Manifest.ID+","+res.Ordered[1].Manifest.ID || after != "" && d.Mod != "practice,other" {
+			t.Fatal("the order of the question", d.Mod)
+		}
+		if d.Decide(rules.Event{Miss: true, Amount: 2}, false) != 50 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != rules.CastAnswer(6, 1) || res.Rules.Decision(rules.ClearingPath).Decide(rules.Event{}, false) != 1 {
+			t.Fatal("None did not pass the question back")
+		}
+		// The later mod that answers wins, over the one it names in load-after too.
+		if after != "" {
+			other[EntryName] = "def on_training(e): return 7\ndef on_walk_cast(e): return (7, 1)\ndef on_clear_path(e): return False\n"
+			mods = makeMods(t, map[string]map[string]string{"practice": files(code + "\ndef on_walk_cast(e): return (6, 1)\ndef on_clear_path(e): return True\n"), "other": other})
+			if res, err = Load(mods, "rom1-en", nil, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			if res.Rules.Decision(rules.Training).Decide(rules.Event{Miss: true, Amount: 2}, false) != 7 || res.Rules.Decision(rules.WalkCasting).Decide(rules.Event{}, false) != rules.CastAnswer(7, 1) || res.Rules.Decision(rules.ClearingPath).Decide(rules.Event{}, false) != 0 {
+				t.Fatal("the mod that replaces another did not win")
+			}
+		}
+	}
+	chain := func(opt Options, bodies ...string) rules.Rules {
+		t.Helper()
+		var mods []mod.Entry
+		for i, body := range bodies {
+			id := string(rune('a' + i))
+			mods = append(mods, makeMods(t, map[string]map[string]string{id: {
+				mod.ManifestName: "id='" + id + "'\ntitle='Chain'\nversion='1'\napi=2\n",
+				mod.SettingsName: "[last]\nscope='mod'\ntype='int'\ndefault=0\nmin=0\nmax=9\n",
+				EntryName:        body}})...)
+		}
+		r, err := Load(mods, "rom1-en", nil, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Rules
+	}
+	for _, tc := range []struct {
+		answers []string
+		want    int64
+		by      int
+		faults  int
+	}{
+		{[]string{"7", "0", "None"}, 0, 2, 0},
+		{[]string{"7", "101", "fail('broken')"}, 7, 1, 2},
+		{[]string{"fail('never asked')", "5"}, 5, 2, 0},
+		{[]string{"None", "None"}, 0, 0, 0},
+	} {
+		var bodies, faults, traces []string
+		for _, answer := range tc.answers {
+			bodies = append(bodies, "def on_training(e): return "+answer+"\n")
+		}
+		d := chain(Options{Report: func(s string) { faults = append(faults, s) }, Trace: func(s string) { traces = append(traces, s) }}, bodies...).Decision(rules.Training)
+		by := 0
+		event := rules.Event{Amount: 2, By: &by}
+		if got := d.Decide(event, false); got != tc.want || by != tc.by || len(faults) != tc.faults {
+			t.Fatal(tc.answers, got, by, faults)
+		}
+		if by == 0 {
+			continue
+		}
+		traces = nil
+		d.Trace(event, tc.want, 1)
+		d.Reject(event, "refused")
+		mine := string(rune('a' + by - 1))
+		if len(traces) != 2 || !strings.Contains(traces[0], " "+mine+" on_training") || !strings.Contains(traces[1], " "+mine+" on_training") || len(faults) != tc.faults+1 || !strings.HasPrefix(faults[tc.faults], mine+"/") {
+			t.Fatal("the mod that answered", mine, traces, faults)
+		}
+	}
+	// The changes of the mods that passed stand beside the one that answered.
+	for _, last := range []string{"30", "None"} {
+		var change rules.Change
+		asked := chain(Options{}, "def on_training(e): return change('last', 1, "+last+")\n", "def on_training(e): return change('last', 2, None)\n", "def on_training(e): return change('last', 3, None)\n").Decision(rules.Training)
+		n := asked.Decide(rules.Event{Change: &change, Read: func(int32) int32 { return 0 }}, false)
+		var kept []int32
+		for c := &change; c != nil; c = c.Next {
+			if c.Set {
+				kept = append(kept, c.Field, c.Value)
+			}
+		}
+		if (n == 30) != (last == "30") || !slices.Equal(kept, []int32{0, 1, 1, 2, 2, 3}) {
+			t.Fatal("the changes of the mods that passed", n, kept)
 		}
 	}
 }

@@ -180,7 +180,7 @@ func (w *World) askWeapon(i, ti int, options [2]weaponOption, phase string) bool
 	if t := w.weaponTurn; t != nil {
 		t.choices[id] = weaponChoice{asked: true, enemy: w.entities[ti].ID}
 	}
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(&w.entities[i]), Enemy: ruleUnit(&w.entities[ti]),
+	event := rules.Event{By: new(int), Tick: w.tick, Hero: ruleUnit(&w.entities[i]), Enemy: ruleUnit(&w.entities[ti]),
 		Distance: int32(w.targetEdgeDistance(w.entities[i], w.entities[ti])), Casting: casting,
 		WeaponPhase: phase, Held: w.heldWeapon(i, ti), ByHand: w.handMarks(id).hold != 0}
 	offer := func() {

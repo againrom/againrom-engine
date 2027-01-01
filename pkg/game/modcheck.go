@@ -35,9 +35,6 @@ func ModCheckLines(res modrt.Result) []string {
 	for _, p := range res.Providers {
 		lines = append(lines, "rule "+p)
 	}
-	for _, o := range res.Overrides {
-		lines = append(lines, "override: "+o.String())
-	}
 	for _, k := range mod.DataKinds() {
 		if line := k.Summary(res.Data); line != "" {
 			lines = append(lines, line)

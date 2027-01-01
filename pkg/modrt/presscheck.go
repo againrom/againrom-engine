@@ -3,6 +3,7 @@ package modrt
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
@@ -50,6 +51,9 @@ func (r *pressRefs) read(rel string, f *syntax.File) {
 			switch x := node.(type) {
 			case *syntax.DotExpr:
 				skip[x.Name] = true
+				if name := pageCallee(x); ordered(name) && !slices.Contains(r.uses[key], name) {
+					r.uses[key] = append(r.uses[key], name)
+				}
 			case *syntax.BinaryExpr:
 				if x.Op == syntax.EQ {
 					skip[x.X] = true
@@ -110,6 +114,9 @@ func (s *scriptLimits) reach(from drawName) map[drawName]bool {
 		}
 		seen[key] = true
 		for _, name := range s.draw.press.uses[key] {
+			if call, _ := s.draw.resolve(key, name); call == "" && strings.HasPrefix(name, "ui.") {
+				continue // the script binds ui itself
+			}
 			next = append(next, s.draw.target(drawName{key.file, name}))
 		}
 	}

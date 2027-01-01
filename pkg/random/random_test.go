@@ -1,6 +1,9 @@
 package random
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // The first ten values of the MSVC CRT rand() after srand(1), as the CRT
 // documents its recurrence; written out independently of Rand.
@@ -314,6 +317,55 @@ func TestOriginalModeNeedsAnImplementedGenerator(t *testing.T) {
 	}
 	if (&Service{}).SetLaunch(Launch{Mode: Seeded}, 0) {
 		t.Fatal("the seeded mode reported a fallback")
+	}
+}
+
+// A chance in a town goes on from the state a save holds and leaves the named
+// streams of a seeded session alone.
+func TestChanceGoesOnFromTheSavedState(t *testing.T) {
+	first, quiet := NewService(Session{Seed: 7}), NewService(Session{Seed: 7})
+	draw := func(s *Service, n int) (out []bool) {
+		for range n {
+			hit, ok := s.Chance(50)
+			if !ok {
+				t.Fatal("no chance")
+			}
+			out = append(out, hit)
+		}
+		return out
+	}
+	hits := 0
+	for _, hit := range draw(first, 1000) {
+		if hit {
+			hits++
+		}
+	}
+	never, _ := first.Chance(0)
+	always, _ := first.Chance(100)
+	if hits < 400 || hits > 600 || never || !always {
+		t.Fatal("the share of a chance", hits, never, always)
+	}
+	saved := first.Session()
+	if _, ok := first.Chance(101); ok || first.Session() != saved {
+		t.Fatal("a wrong percent moved the state")
+	}
+	want := draw(first, 64)
+	for range 2 {
+		loaded := NewService(Session{Seed: 99})
+		loaded.Begin(loaded.Loaded(saved))
+		if got := draw(loaded, 64); !slices.Equal(got, want) {
+			t.Fatal("a LOAD changed the answers", got, want)
+		}
+	}
+	// Neither generator lets a chance move the luck of the town.
+	drawn, still := NewService(Session{Seed: 7, Mode: Original, Shared: 5}), NewService(Session{Seed: 7, Mode: Original, Shared: 5})
+	if got := draw(drawn, 64); !slices.Contains(got, true) || !slices.Contains(got, false) || drawn.Session() != still.Session() {
+		t.Fatal("a chance moved the original generator", got, drawn.Session(), still.Session())
+	}
+	for _, pair := range [][2]*Service{{first, quiet}, {drawn, still}} {
+		if pair[0].Stream(Tavern).Intn(1000) != pair[1].Stream(Tavern).Intn(1000) {
+			t.Fatal("a chance moved a stream of the town")
+		}
 	}
 }
 

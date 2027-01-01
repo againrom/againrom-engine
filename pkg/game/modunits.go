@@ -490,6 +490,26 @@ func (u *memberUnits) CountItem(id uint32, word string) (int64, bool) {
 	return h.CountItem(word)
 }
 
+// HasRoom asks the pack as it is now, after what the press itself gave.
+func (u *memberUnits) HasRoom(id uint32, word string) (fits, known bool) {
+	t := u.town
+	item, known := mapload.ItemByWord(word, u.in.Table)
+	if !known || t == nil || id == 0 || uint64(id) > uint64(len(t.sess.Carried)) {
+		return false, known
+	}
+	i := int(id - 1)
+	if !sim.LifeStanding.Holds(int64(t.memberValues(t.sess.Carried[i], i).Hero.HP), 0, false) {
+		return false, true
+	}
+	if profile := t.sess.partyItems(u.in.Table).profile; profile.kept != nil {
+		if _, kept := profile.keptForm(item, u.in.Table); !kept {
+			return false, true
+		}
+	}
+	shop := t.memberShop(i)
+	return shop.packHolds(len(shop.shopPackItemInstances()) + 1), true
+}
+
 // Cell refuses: a town has no map.
 func (*memberUnits) Cell(rules.CellAsk) (rules.CellState, error) {
 	return rules.CellState{}, rules.ErrNoMap

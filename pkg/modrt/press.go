@@ -143,6 +143,7 @@ func (p *pagePress) run(e rules.Event) {
 	view.Live = press.Live
 	act := &action{Press: modui.Press{State: stepAct{e.Act, party}}, step: true, store: e.Store, chance: e.Chance, lang: p.lang, open: p.open}
 	tok, err := p.call(view, fn, press.ID, press.Index, act)
+	act.texts.tell(e)
 	row, fault := act.result(tok)
 	if err == nil {
 		err = fault

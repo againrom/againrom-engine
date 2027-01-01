@@ -25,6 +25,7 @@ type action struct {
 	calls        int
 	fields       starlark.StringDict
 	messages     []string
+	texts        eventTexts
 	answers      []*pageToken
 	open         func(*starlark.Function) string
 	notice       string

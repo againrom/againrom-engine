@@ -73,12 +73,13 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{kill, "change('share', 1, None)", "", "tells what happened: return nothing. Remove change(...)"},
 		{event("on_clear_path"), "return change('share', 1, True)", "", yesNoAnswer},
 		{event("on_training"), "return change('share', 1, None)", "", ""},
-		{kill, "enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "", enchantInTown},
+		{kill, "enchant_item(e.attacker, e.attacker.worn[0], 'body', 1)", "", ""},
 		{kill, "give_experience(e.attacker, 5, skill='fire')", "", ""},
 		{fill, "ui.float_text(v.hero, 'x')", "", "ui.text"},
 		{fill, "ui.entry('panel','X',page)", "", "ui.entry: " + lateEntry},
 		{fill, "change('share', 1, None)", "", "ui.set from a button handler"},
-		{panel, "ui.float_text(p.hero, 'x')", "", "ui.message"},
+		{panel, "ui.float_text(p.hero, 'x')", "", ""},
+		{town, "ui.float_text(p.hero, 'x')", "", "ui.message"},
 		{panel, "ui.hud(act)", "", "ui.hud: " + lateEntry},
 		{town, "change('share', 1, None)", "", "Here use ui.set"},
 		{town, "current_action(p)", awardInWindow, ""},
@@ -86,14 +87,16 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{panel, "pay(1)", "", ""},
 		{panel, "refuse('x')", "", ""},
 		{panel, "set_setting('share', 1)", "", ""},
-		{panel, "enchant_item(p.hero, p.hero.worn[0], 'body', 1)", "", enchantInTown},
+		{panel, "enchant_item(p.hero, p.hero.worn[0], 'body', 1)", "", ""},
 		{options, "pay(1)", "", ""},
 		{options, "change('share', 1, None)", "", "Here use ui.set"},
-		{panel, "spawn_unit('orc', 1, 1)", "", "spawn_unit: " + unitInEvent},
+		{panel, "spawn_unit('orc', 1, 1)", "", ""},
+		{town, "spawn_unit('orc', 1, 1)", "", "spawn_unit: " + unitInEvent},
 		{panel, "cell(1, 1)", "", ""},
 		{town, "cell(1, 1)", "", "cell: " + cellInTown},
 		{kill, "set_relation(3, 1, get_relation(1, get_players()[0].id))", "", ""},
-		{panel, "set_relation(3, 1, 'ally')", "", "set_relation: " + sidesInEvent},
+		{panel, "set_relation(3, 1, 'ally')", "", ""},
+		{options, "set_relation(3, 1, 'ally')", "", "set_relation: " + sidesInEvent},
 		{fill, "set_relation(3, 1, 'ally')", "set_relation: " + outsideAction, ""},
 		{panel, "get_relation(1, 3)", "", ""},
 		{kill, "chance(50)", "", ""},
@@ -114,7 +117,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		{panel, "chance(50)", "", ""},
 		{fill, "chance(50)", "chance: " + outsideAction, ""},
 		{line, "chance(50)", "chance: " + outsideAction, ""},
-		{town, "chance(50)", "", "chance: " + chanceNowhere},
+		{town, "chance(50)", "", ""},
 		{options, "chance(50)", "", "chance: " + chanceNowhere},
 		{fill, "get_players()", "", ""},
 		{town, "get_relation(1, 3)", "", "get_relation: " + cellInTown},
@@ -223,7 +226,7 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		t.Fatal(change, reports)
 	}
 	for line, want := range map[string]string{
-		"return change('share', 1, None)": "Here use ui.set", "ui.float_text(p.hero, 'x')": "ui.message",
+		"return change('share', 1, None)": "Here use ui.set", "ui.hud(act)": lateEntry,
 		"current_action(p)": awardInWindow, "ui.set('share', 10)": `"share" takes 0 to 9`,
 	} {
 		view := load(map[string]string{EntryName: panel(line)}, Options{}).Views
@@ -241,19 +244,23 @@ func TestScriptCheckNamesCallsSettingsAndMemory(t *testing.T) {
 		in         func(string) string
 		line, says string
 	}{
-		{panel, "pay(1)", ""}, {panel, "refuse('No')", "No"}, {panel, "enchant_item(None, None, 'body', 1)", "mods.act.enchant_map"},
-		{panel, "spawn_unit('orc', 1, 1)", "mods.act.event"}, {panel, "set_relation(3, 1, 'ally')", "mods.act.event"},
-		{panel, "chance(50)", ""}, {town, "chance(50)", "mods.act.chance"}, {options, "chance(50)", "mods.act.chance"},
+		{panel, "pay(1)", ""}, {panel, "refuse('No')", "No"}, {panel, "enchant_item(None, None, 'body', 1)", ""},
+		{panel, "spawn_unit('orc', 1, 1)", ""}, {panel, "set_relation(3, 1, 'ally')", ""}, {panel, "ui.float_text(p.hero, 'x')", ""},
+		{func(line string) string { return "say = ui.float_text\n" + panel(line) }, "say(p.hero, 'x')", ""},
+		{panel, "say = ui.float_text\n    say(p.hero, 'x')", ""},
+		{options, "spawn_unit('orc', 1, 1)", "mods.act.map"}, {options, "set_relation(3, 1, 'ally')", "mods.act.map"},
+		{panel, "chance(50)", ""}, {town, "chance(50)", "elsewhere"}, {options, "chance(50)", "mods.act.chance"},
 		{options, "pay(1)", "elsewhere"}, {options, "refuse('No')", "elsewhere"},
 	} {
 		view := load(map[string]string{EntryName: c.in(c.line)}, Options{}).Views
 		i := slices.IndexFunc(view, func(e modui.Entry) bool { return e.Press != nil })
-		row, err := view[i].Fill(modui.View{})
+		shown := modui.View{Snapshot: modui.Snapshot{HasHero: true, Hero: rules.Unit{ID: 1}}}
+		row, err := view[i].Fill(shown)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var order modui.PressOrder
-		answer, err := view[i].Press(modui.View{}, row.Children[0], -1, modui.Press{Order: &order, Unavailable: "elsewhere", Word: func(s string) string { return s }})
+		answer, err := view[i].Press(shown, row.Children[0], -1, modui.Press{Order: &order, Unavailable: "elsewhere", Word: func(s string) string { return s }})
 		if said := strings.Join(answer.Messages, " "); err != nil || said != c.says || (order.Func == "act") != (c.says == "") {
 			t.Fatal(c.line, err, said, order)
 		}

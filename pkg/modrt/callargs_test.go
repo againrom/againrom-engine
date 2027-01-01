@@ -206,7 +206,7 @@ func TestRefusalsSayWhatToWrite(t *testing.T) {
 		{"p = two()\n    if p[0] + p[1] != 3: fail('pair')", ""},
 		{"a = [1]\n    b = [2, 3]\n    c = [a[i] if i < len(a) else b[i - len(a)] for i in range(len(a) + len(b))]\n    if len(c) != 3 or c[2] != 3: fail('joined')", ""},
 		{"c = [1] + [2]", "to join lists a and b write [a[i] if i < len(a)"},
-		{"c = 'a' + 'b'", "texts are not joined: give ui.float_text each part"},
+		{"c = 'a' + 'b'", "texts are not joined: put the number in the text with tr("},
 		{"c = 1 + None", "arithmetic needs integers"},
 	} {
 		var reports []string

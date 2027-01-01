@@ -252,6 +252,9 @@ func (a townAct) change(i int, apply func(*townScreen, *mapload.PartyMember) boo
 	return true, nil
 }
 
+// Chance is the chance of a press in the town.
+func (a townAct) Chance(percent int32) (hit, ok bool) { return a.screen.draws.chance(percent) }
+
 func (a townAct) Units() rules.UnitSource { return a.screen.memberUnits().Open() }
 
 func (a townAct) Spend(sum int) (int64, bool) {
@@ -303,7 +306,13 @@ func (a townAct) Modify(unit rules.Target, field rules.Field, amount int64) (int
 	if amount == 0 {
 		return value, true
 	}
-	if !sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false) || amount < math.MinInt32 || amount > math.MaxInt32 || value < low-amount || value > high-amount {
+	standing := sim.LifeStanding.Holds(int64(s.Hero.HP), 0, false)
+	if field.Pool() && standing {
+		if amount = rules.PoolGain(value, high, amount); amount == 0 {
+			return value, true
+		}
+	}
+	if !standing || amount < math.MinInt32 || amount > math.MaxInt32 || value < low-amount || value > high-amount {
 		return 0, false
 	}
 	want := value + amount

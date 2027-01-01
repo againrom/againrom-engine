@@ -48,7 +48,8 @@ var events = []eventSpec{
 	{"on_mission_won", rules.MissionWon, 64, 4096, partyFields, nil, false, partyTrace, nil},
 }
 
-// chained reports that every mod's function runs, in load order.
+// chained reports that every mod's function runs, in load order. The others
+// are questions: the last mod is asked first, and None passes one back.
 func (s eventSpec) chained() bool { return s.answer == nil || s.kind == rules.BeforeDamage }
 
 // input omits settings during source checks.
@@ -315,6 +316,12 @@ type eventTexts struct {
 	lines []rules.UnitText
 }
 
+func (x eventTexts) tell(e rules.Event) {
+	if e.Texts != nil {
+		*e.Texts = append(*e.Texts, x.lines...)
+	}
+}
+
 // risingWords joins the parts of a rising text in lang.
 func risingWords(parts starlark.Tuple, lang string) (string, error) {
 	var words strings.Builder
@@ -342,8 +349,17 @@ func risingWords(parts starlark.Tuple, lang string) (string, error) {
 }
 
 func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	if len(a) > 0 && a[0] == starlark.None {
+		return starlark.None, nil
+	}
+	if callPlaceOf(t) == inMapPress {
+		// The press goes on as an order: every machine shows the line at its step.
+		if _, err := acting(t, "ui.float_text"); err != nil {
+			return nil, err
+		}
+	}
 	out := t.Local("eventTexts").(*eventTexts)
-	if len(out.lines) >= 16 || len(a) > 0 && a[0] == starlark.None {
+	if len(out.lines) >= 16 {
 		return starlark.None, nil
 	}
 	if err := charge(t, len(a)+len(kw), 192); err != nil {
@@ -571,6 +587,8 @@ type provider struct {
 	settings     *starlarkstruct.Struct
 	live, memory []boundSetting
 	lang         string
+	print        *printing
+	texts        *modTexts
 }
 
 func requiredParams(fn *starlark.Function, arity int) bool {
@@ -609,11 +627,11 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 			return false, at.Errorf("unknown event %s", name)
 		}
 		l.script.draw.events = append(l.script.draw.events, eventRoot{drawName{pos.Filename(), fn.Name()}, eventPlace(spec), spec.input(rules.Event{}, nil)})
-		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings, lang: sh.lang}
+		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings, lang: sh.lang, print: l.print, texts: l.script.draw.texts}
 		if spec.chained() {
 			sh.listeners = append(sh.listeners, p)
 		} else {
-			sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
+			sh.questions = append(sh.questions, p)
 		}
 		found = true
 	}
@@ -762,16 +780,17 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		return 0
 	}
 	d.Reject = func(e rules.Event, reason string) { refuse(e, reason, reason) }
-	chain := prior.Decide
-	if p.kind == rules.BeforeDamage {
+	before := prior
+	if p.answer != nil {
 		prior.Decide = nil
 	}
-	d.Decide = func(e rules.Event, over bool) int64 {
+	// run also tells whether the function answered.
+	run := func(e rules.Event, over bool) (int64, bool) {
 		if prior.Decide != nil && (over || p.kind != rules.Experience) {
 			prior.Decide(e, over)
 		}
 		if over {
-			return refuse(e, "call limit", "call limit per tick exceeded")
+			return refuse(e, "call limit", "call limit per tick exceeded"), false
 		}
 		// The function reads the units as they are at its start; what it is paid
 		// it reads as it is then.
@@ -803,9 +822,10 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 		t.SetLocal("place", place)
 		t.SetLocal("action", act)
 		t.SetLocal("lang", p.lang)
-		var texts eventTexts
+		t.SetLocal("texts", p.texts)
 		t.SetLocal("items", seen.Units)
-		t.SetLocal("eventTexts", &texts)
+		t.SetLocal("eventTexts", &act.texts)
+		p.print.run(t).inStep(uint64(e.Tick))
 		call := act.experience(t, seen.Units)
 		call.event, call.now, call.page, call.give = input, e.Units, nil, nil
 		if e.Give != nil {
@@ -855,10 +875,8 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 				if opt.Trace != nil {
 					trace(e, detail, 0)
 				}
-				if e.Texts != nil {
-					*e.Texts = append(*e.Texts, texts.lines...)
-				}
-				return 0
+				act.texts.tell(e)
+				return 0, false
 			}
 			reason := "script error"
 			if strings.Contains(detail, "too many steps") {
@@ -867,49 +885,114 @@ func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.D
 			if strings.Contains(detail, forecastLimit) {
 				reason = forecastLimit
 			}
-			return refuse(e, reason, detail)
+			return refuse(e, reason, detail), false
 		}
 		var write rules.Change
 		if wrapper, changed := v.(*changedAnswer); changed {
 			if r := callRules["change"].at[place]; r.kind != works {
-				return refuse(e, "bad answer", r.line("change"))
+				return refuse(e, "bad answer", r.line("change")), false
 			}
 			var fault string
 			if write, fault = p.change(wrapper); fault != "" {
-				return refuse(e, "bad change", fault)
+				return refuse(e, "bad change", fault), false
 			}
 			if e.Change == nil || e.Read == nil {
-				return refuse(e, "bad change", "expected one declared live setting and an allowed value")
+				return refuse(e, "bad change", "expected one declared live setting and an allowed value"), false
 			}
 			v = wrapper.answer
 		} else if p.answer == nil && v != starlark.None {
-			return refuse(e, "bad answer", p.name+" "+factAnswer)
+			return refuse(e, "bad answer", p.name+" "+factAnswer), false
 		}
 		var n int64
 		if v != starlark.None {
 			n, err = p.answer(v)
 			if err != nil {
-				return refuse(e, "bad answer", err.Error())
+				return refuse(e, "bad answer", err.Error()), false
 			}
 		}
-		if e.Texts != nil {
-			*e.Texts = append(*e.Texts, texts.lines...)
-		}
+		act.texts.tell(e)
 		if write.Set {
+			write.Next = e.Change.Next
 			*e.Change = write
 		}
 		if p.answer == nil {
-			return 0
+			return 0, false
 		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
 		} else if (n == 0 || p.kind == rules.BeforeDamage) && opt.Trace != nil {
 			trace(e, p.traceAnswer(n), 0)
 		}
+		return n, v != starlark.None
+	}
+	d.Decide = func(e rules.Event, over bool) int64 {
+		n, _ := run(e, over)
 		return n
 	}
-	if p.kind == rules.BeforeDamage && chain != nil {
-		d.Decide = harmChain(chain, d.Decide)
+	switch {
+	case p.kind == rules.BeforeDamage && before.Decide != nil:
+		d.Decide = harmChain(before.Decide, d.Decide)
+	case !p.chained():
+		return askBefore(before, d, run)
+	}
+	return d
+}
+
+// askBefore asks d, the later mod, and passes the question back to before where
+// it gave no answer. The answer, its trace and its refusal are those of the mod
+// that gave it.
+func askBefore(before, d rules.Decision, run func(rules.Event, bool) (int64, bool)) rules.Decision {
+	place := strings.Count(d.Mod, ",") + 1
+	d.Decide = func(e rules.Event, over bool) int64 {
+		if e.By == nil {
+			e.By = new(int)
+		}
+		n, answered := run(e, over)
+		if answered {
+			*e.By = place
+			return n
+		}
+		if before.Decide == nil {
+			return n
+		}
+		if e.Change != nil && e.Change.Set {
+			passed := *e.Change
+			*e.Change = rules.Change{Next: &passed}
+		}
+		return before.Decide(e, over)
+	}
+	if before.Decide == nil {
+		return d
+	}
+	// of tells whose answer e is about: the earlier mods, this one, or all when
+	// nobody gave it yet.
+	of := func(e rules.Event) (theirs, own bool) {
+		by := 0
+		if e.By != nil {
+			by = *e.By
+		}
+		return by != place, by == 0 || by == place
+	}
+	if trace := d.Trace; trace != nil {
+		d.Trace = func(e rules.Event, answer int64, gain int32) {
+			theirs, own := of(e)
+			if theirs {
+				before.Trace(e, answer, gain)
+			}
+			if own {
+				trace(e, answer, gain)
+			}
+		}
+	}
+	reject := d.Reject
+	d.Reject = func(e rules.Event, reason string) {
+		theirs, own := of(e)
+		if theirs {
+			before.Reject(e, reason)
+		}
+		if own {
+			reject(e, reason)
+		}
 	}
 	return d
 }

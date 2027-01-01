@@ -74,6 +74,10 @@ func (u *pageProbe) CountItem(_ uint32, word string) (int64, bool) {
 	u.calls++
 	return 2 + int64(u.size)*u.pack, word == "rock"
 }
+func (u *pageProbe) HasRoom(_ uint32, word string) (fits, known bool) {
+	u.calls++
+	return u.pack < 2, word == "rock"
+}
 func (u *pageProbe) Spell(uint32, int) rules.BookSpell {
 	u.calls++
 	return rules.BookSpell{Word: "bolt", Cost: 1, School: 2, Level: 3, Range: 4}

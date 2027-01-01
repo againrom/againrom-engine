@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"againrom/pkg/random"
 	"againrom/pkg/rules"
@@ -11,6 +12,11 @@ import (
 type (
 	eventTarget = rules.Target
 	eventField  = rules.Field
+
+	itemRef       = rules.ItemRef
+	itemFacts     = rules.ItemFacts
+	enchantment   = rules.Enchantment
+	enchantChoice = rules.EnchantChoice
 )
 
 // eventAct is what a script may change while an event of a step runs.
@@ -110,6 +116,9 @@ func (a eventAct) Modify(to eventTarget, field eventField, amount int64) (int64,
 	default:
 		return 0, false
 	}
+	if field.Pool() {
+		amount = rules.PoolGain(value, high, amount)
+	}
 	if amount == 0 {
 		return value, true
 	}
@@ -173,8 +182,77 @@ func (w *World) changeStatNow(i, slot int, amount int32) bool {
 	return true
 }
 
-// EnchantItem refuses: a worn thing keeps its make while a mission runs.
-func (a eventAct) EnchantItem(eventTarget, rules.ItemRef, rules.UnitSource) bool { return false }
+// EnchantItem changes the make of the worn piece ref names, seen being what the
+// function read. The new piece is worn through the Shop's wear path, the old one
+// goes, and health and mana stay as they are within the new maximum.
+func (a eventAct) EnchantItem(to eventTarget, ref rules.ItemRef, seen rules.UnitSource) bool {
+	w, i := a.w, a.standing(to)
+	wish := ref.Change
+	ref.Change = enchantment{}
+	if i < 0 || seen == nil || ref.Unit != to.ID || !ref.Worn || ref.Cell != 0 || wish.Effect == 0 || w.scripted.words == nil {
+		return false
+	}
+	id := w.entities[i].ID
+	facts, holds := seen.Item(ref), (&ScriptUnits{w: w}).holdings(ref)
+	slot := int(facts.Place)
+	ref.Cell = slot
+	if slot <= 0 || holds.Item(ref) != facts || !slices.Equal(holds.ItemEffects(ref), seen.ItemEffects(ref)) {
+		return false
+	}
+	was := w.wornItem(i, slot)
+	if was.Empty() || was.innateWeapon() || holds.Single != nil && !holds.Single(slot, was) {
+		return false
+	}
+	made, _ := w.scripted.words.Enchant(was, wish)
+	if made.Empty() {
+		return false
+	}
+	made.ObjectID, made.innMarked = 0, false
+	// The equip builds a Weapon's Spell from its Effects.
+	if !w.takeOffWorn(i, slot, &made) {
+		return false
+	}
+	a.begin()
+	before, hp, mana := w.beforeScriptEquipment(i), w.entities[i].HP, w.entities[i].Mana
+	n := w.sourceMutationCopy(i)
+	n.fallHeld = true
+	if !n.WearCarried(id, []ItemStack{StackItem(made, 1)}, []WearStep{{Item: made, Slot: slot}}) {
+		return false
+	}
+	old := gainedCell(w.carried[i], n.carried[i])
+	if old < 0 || !n.TradeCarried(id, []int{old}, nil, n.Balance(n.entities[i].Owner)) {
+		return false
+	}
+	e := &n.entities[i]
+	hp, mana = min(hp, e.MaxHP), min(mana, e.MaxMana)
+	if hp != e.HP && !e.ChangePool(6, hp-e.HP) || mana != e.Mana && !e.ChangePool(9, mana-e.Mana) || !e.InLife(LifeStanding) {
+		return false
+	}
+	n.fallHeld = w.fallHeld
+	w.keepUnitView(i)
+	w.publishHeld(n)
+	w.castObservation.recordScriptEquipment(before)
+	w.reclassAfterEquipment(i, true)
+	return true
+}
+
+// gainedCell is the cell of now that holds the one unit was lacks, or -1. A
+// piece taken off is found so whatever the removal made of its value: a Weapon
+// leaves its Spell behind.
+func gainedCell(was, now []ItemStack) int {
+	units := func(stacks []ItemStack, like *ItemStack) (n uint64) {
+		for _, s := range stacks {
+			if like == nil || SameUnit(s, *like, UnitLoaded) {
+				n += uint64(s.Count)
+			}
+		}
+		return n
+	}
+	if units(now, nil) != units(was, nil)+1 {
+		return -1
+	}
+	return slices.IndexFunc(now, func(s ItemStack) bool { return units(now, &s) > units(was, &s) })
+}
 
 func (a eventAct) GiveItem(to eventTarget, name string) (bool, error) {
 	words := a.w.scripted.words

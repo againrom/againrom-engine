@@ -310,7 +310,7 @@ func notIntegers(op syntax.Token, a starlark.Tuple) error {
 	for _, v := range a {
 		switch v.(type) {
 		case starlark.String:
-			return errors.New("arithmetic needs integers; texts are not joined: give ui.float_text each part, or show two rows")
+			return errors.New("arithmetic needs integers; texts are not joined: put the number in the text with tr(\"Gold: {n}\", \"...\", n=gold), or show two rows")
 		case *starlark.List, starlark.Tuple:
 			lists++
 		}
@@ -349,11 +349,14 @@ var eventEnv = func() starlark.StringDict {
 	for _, name := range []string{"enchant_choices", "enchanted"} {
 		env[name] = starlark.NewBuiltin(name, enchantCall)
 	}
-	env["count_item"] = starlark.NewBuiltin("count_item", countItem)
+	for _, name := range []string{"count_item", "has_room"} {
+		env[name] = starlark.NewBuiltin(name, packCall)
+	}
 	env["cell"] = starlark.NewBuiltin("cell", cellCall)
 	for _, name := range []string{"get_players", "get_relation"} {
 		env[name] = starlark.NewBuiltin(name, playerCall)
 	}
+	env["print"] = starlark.NewBuiltin("print", printCall)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]

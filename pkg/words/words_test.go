@@ -58,7 +58,7 @@ var laterIDs = map[string]bool{
 	"mods.room.body": true, "mods.room.reaction": true, "mods.room.mind": true, "mods.room.spirit": true,
 	"mods.room.exit": true, "mods.room.pack": true, "mods.room.book": true, "mods.room.previous": true,
 	"mods.act.pay": true, "mods.act.value": true, "mods.act.item": true, "mods.act.unavailable": true,
-	"mods.act.visit": true, "mods.act.enchant_map": true, "mods.act.handler": true, "mods.act.large": true, "mods.act.gone": true, "mods.act.event": true, "load.mods.press": true,
+	"mods.act.visit": true, "mods.act.handler": true, "mods.act.large": true, "mods.act.gone": true, "load.mods.press": true,
 	"mods.act.setting": true, "mods.act.state": true, "mods.act.enchant": true,
 	"mods.act.map": true, "mods.act.chance": true, "mods.act.cell": true, "mods.act.owner": true, "mods.act.limit": true, "mods.act.diplomacy": true,
 	"mods.room.next": true, "mods.room.character": true,

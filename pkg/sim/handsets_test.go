@@ -58,6 +58,13 @@ func TestHandSetRuleTakesTurnsAndYieldsToOrders(t *testing.T) {
 	if got := w.HandSets(1); !got[0].Worn || got[1].Weapon.Code != 3 || !got[1].Ready {
 		t.Fatalf("sets %+v", got)
 	}
+	n := w.sourceMutationCopy(0)
+	if got := n.HandSets(1); !enchantFirstWorn(&n, 1) || n.HandSets(1)[0].Weapon.kit != got[0].Weapon.kit {
+		t.Fatalf("an enchanted sword left its set %+v", n.HandSets(1))
+	}
+	if got := n.HandSets(1); !got[0].Worn || len(got[0].Weapon.Effects) != 1 || got[0].Shield.Code != 2 || !got[1].Ready || len(n.carried[0]) != len(w.carried[0]) {
+		t.Fatalf("sets after the enchantment %+v, pack %+v", got, n.carried[0])
+	}
 	if w.MayHandSet(HandSetOrder(2, 1, HandSetTake, 2, 0)) || w.MayHandSet(HandSetOrder(SelfSlot, 9, HandSetRecord, 1, 0)) ||
 		w.MayHandSet(HandSetOrder(SelfSlot, 1, HandSetTake, 3, 0)) || !w.MayHandSet(HandSetOrder(SelfSlot, 1, HandSetTake, 2, 0)) {
 		t.Fatal("the rights of the order")

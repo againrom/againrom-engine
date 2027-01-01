@@ -204,6 +204,9 @@ type UnitSource interface {
 	// CountItem is how many things called word a unit wears and carries. It is
 	// false for a word that names no item.
 	CountItem(id uint32, word string) (int64, bool)
+	// HasRoom reports that a unit's pack takes one more thing called word;
+	// known is false for a word that names no item.
+	HasRoom(id uint32, word string) (fits, known bool)
 	// Cell is a cell as it is now, with the units made by the run itself.
 	Cell(CellAsk) (CellState, error)
 	// Players are the players the map has, by number, and Relation is how from
