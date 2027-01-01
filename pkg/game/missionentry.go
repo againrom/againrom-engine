@@ -433,7 +433,7 @@ type missionPorts struct {
 	cityBase cityBaseFunc
 	// waiting reads the party and the records of a stash (waitingRegistry);
 	// nil for a start whose party no stash holds.
-	waiting func(stash []byte, won *guestMission, fallen []string) (party, records []mapload.PartyMember, err error)
+	waiting func(stash []byte, won *guestMission, fallen []string) (party, records []mapload.PartyMember, kept *keptPart, err error)
 	// advance wraps the driver's own advance seam with what a finished
 	// mission does next: the party carry, the successor and the screen change.
 	advance func(n int, ms *Mission, advance ui.MapAdvance) ui.MapAdvance
@@ -770,7 +770,7 @@ func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.Party
 // waitingRecords are the records a fresh start of mission n mints a placed
 // companion from: the town's waiting records; while a guest party plays, the
 // companions and the records of the party that waits, and stash is true.
-func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []mapload.PartyMember, stash bool, row rowAdjust, err error) {
+func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []mapload.PartyMember, kept *keptPart, stash bool, row rowAdjust, err error) {
 	table := p.install.missionTable()
 	id := t.missionIdentity(r.n, tableMissions(table))
 	g := id.record
@@ -780,9 +780,9 @@ func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []maplo
 	}
 	stash = id.guest && len(g.stash) != 0 && p.waiting != nil
 	if stash {
-		members, records, err = p.waiting(g.stash, g.previous, g.fallen)
+		members, records, kept, err = p.waiting(g.stash, g.previous, g.fallen)
 		if err != nil {
-			return nil, false, row, fmt.Errorf("the waiting party could not be read: %w", err)
+			return nil, nil, false, row, fmt.Errorf("the waiting party could not be read: %w", err)
 		}
 	} else {
 		_, records = t.heroes(nil).parties()
@@ -795,7 +795,7 @@ func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []maplo
 		}
 	}
 	if !stash {
-		return records, false, row, nil
+		return records, nil, false, row, nil
 	}
 	for h := range (campaignHeroes{waiting: members}).walk() {
 		m := *h.member()
@@ -803,7 +803,7 @@ func (p missionPorts) waitingRecords(t *Town, r missionRequest) (records []maplo
 			records = append(records, m)
 		}
 	}
-	return records, true, row, nil
+	return records, kept, true, row, nil
 }
 
 // startMission turns the decoded map into a started mission and grants what
@@ -838,13 +838,14 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	var met []mapload.PartyMember
 	var missing []uint16
 	var fromStash bool
+	var kept *keptPart
 	if r.fresh() {
 		var err error
 		town := r.town
 		if town == nil {
 			town = ports.session.Town
 		}
-		if met, fromStash, carry.row, err = ports.waitingRecords(town, r); err != nil {
+		if met, kept, fromStash, carry.row, err = ports.waitingRecords(town, r); err != nil {
 			return nil, nil, err
 		}
 		// A fresh start drops the placements the original loader refuses.
@@ -889,6 +890,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	if r.fresh() {
 		if id := r.town.missionIdentity(r.n, tableMissions(table)); id.guest {
 			g := id.record
+			moved := campaignHeroes{fallen: g.placed}
 			g.placed = nil
 			if fromStash {
 				known := campaignHeroes{party: met}
@@ -898,6 +900,9 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 						g.placed = append(g.placed, key)
 					}
 				}
+				_ = seatTownCarriers(townPlays, carrierTown{t: r.town, s: &Snapshot{kept: kept.of(func(key string) bool {
+					return slices.Contains(g.placed, key) && !moved.left(key)
+				})}})
 			}
 		}
 		if err := seedCurrentCityObjects(ms, r.town, table, ports.cityBase); err != nil {
@@ -952,13 +957,9 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	mapload.SettlePersonRows(ms.World, ms.Party, ms.Start.IDs, table)
 	// Every party member's saved or newly assembled body must exist before
-	// openMission takes its tick-zero art snapshot. Startup used to preload
-	// only the process's default hero in NewFrontEnd. A restored hero with a
-	// different saved appearance, and an AddHero companion, therefore opened
-	// through the naked class fallback and was repainted only after a paced
-	// refresh. Loading the exact body already carried by each PartyMember
-	// preserves identity and makes the first visible frame the saved/new
-	// member rather than a template-shaped intermediate.
+	// openMission takes its tick-zero art snapshot, or a restored hero or an
+	// AddHero companion opens as the naked class fallback and is repainted
+	// only after a paced refresh.
 	ports.install.loadPartyBodies(ms, r.units)
 	return ms, fog, nil
 }

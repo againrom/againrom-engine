@@ -380,10 +380,11 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in w
 	g := id.record
 	ref := f.Carried
 	var waiting []mapload.PartyMember
+	var kept *keptPart
 	stash := id.guest && g.stash != nil
 	if stash {
 		var err error
-		ref, waiting, err = f.waitingRegistry(g.stash, g.previous, g.fallen)
+		ref, waiting, kept, err = f.waitingRegistry(g.stash, g.previous, g.fallen)
 		if err != nil {
 			return waitingFailure{err}
 		}
@@ -432,6 +433,7 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in w
 	}
 	if len(records) != 0 {
 		g.previous = g.withWaiting(g.mission, g.start, records...)
+		_ = seatTownCarriers(townPlays, carrierTown{t: f.Town, s: &Snapshot{kept: kept.of(campaignHeroes{party: records}.holds)}})
 	}
 	return nil
 }

@@ -146,6 +146,11 @@ func (first campaignHeroes) walk(rest ...campaignHeroes) iter.Seq[heroVisit] {
 	}
 }
 
+func (s campaignHeroes) left(key string) bool {
+	_, latest := campaignHeroes{won: s.won}.links()
+	return latest[key] != nil || slices.Contains(s.fallen, key)
+}
+
 func (s campaignHeroes) lookup(key string) (mapload.PartyMember, bool) {
 	if key == "" {
 		return mapload.PartyMember{}, false
@@ -160,6 +165,11 @@ func (s campaignHeroes) lookup(key string) (mapload.PartyMember, bool) {
 		break
 	}
 	return mapload.PartyMember{}, false
+}
+
+func (s campaignHeroes) holds(key string) bool {
+	_, ok := s.lookup(key)
+	return ok
 }
 
 func (s campaignHeroes) parties() (members, records []mapload.PartyMember) {

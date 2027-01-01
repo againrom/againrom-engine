@@ -457,7 +457,12 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 		kept, r.holder = keptUnion(kept, r.things), nil
 	}
 	hold := func(p *currentPartyMember, guest string) {
-		r.holder = &keptHolder{Member: string(p.ID), Guest: guest, who: p.heldName()}
+		m := mapload.PartyMember{}
+		if p.Member != nil {
+			m = *p.Member
+		}
+		m.ID = string(p.ID)
+		r.holder = &keptHolder{Member: registryKey(m), Guest: guest, who: p.heldName()}
 	}
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
 		source(func() {

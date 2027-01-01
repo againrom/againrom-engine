@@ -496,7 +496,7 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 	town, _ := f.townInstall().campaign.NextMission(s.id.back)
 	fallen := g.fell(s.members, s.fallen)
 	won := g.withWaiting(g.mission, g.start, s.members...).without(fallen)
-	ref, waiting, err := f.waitingRegistry(g.stash, won, fallen)
+	ref, waiting, kept, err := f.waitingRegistry(g.stash, won, fallen)
 	if err != nil {
 		s.waitErr = err
 		return -1, ""
@@ -505,6 +505,7 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 	if err != nil {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
+	_ = seatTownCarriers(townPlays, carrierTown{t: f.Town, s: &Snapshot{kept: kept.of(campaignHeroes{party: start}.holds)}})
 	f.Town.guest = &guestMission{mission: next, stash: g.stash, start: start[0], rest: start[1:],
 		previous: won, chain: tableMissions(f.Table).ForHero(campaignHero(g, ref)).Chain(next), hero: g.hero, fallen: fallen}
 	return next.Number, fmt.Sprintf("mission %d won - the guest party goes on to mission %d", in.n, next.Number)
@@ -576,6 +577,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 }
 
 // Restore the stash with won links above its records, then rejoin in slot order.
+// Of who left it to play, the game in progress holds the things, not the stash.
 func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
@@ -584,6 +586,8 @@ func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	} else if !town {
 		return fmt.Errorf("waiting party save contains a mission")
 	}
+	heroes := campaignHeroes{won: back, fallen: fallen}
+	f.Town.kept = f.Town.kept.of(func(key string) bool { return !heroes.left(key) })
 	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
 	f.CampaignSession.rejoinWaiting(f.townInstall(), fallen...)
 	return nil

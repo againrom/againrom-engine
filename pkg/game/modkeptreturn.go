@@ -19,10 +19,16 @@ type townHands struct {
 	loss  *modTownLoss
 }
 
-func (h townHands) waiting(key string) *mapload.PartyMember {
-	links, _ := (campaignHeroes{records: h.guest}).links()
+func (h townHands) waiting(k keptHolder) *mapload.PartyMember {
+	if _, own := h.member(k); own {
+		return nil
+	}
+	links, latest := (campaignHeroes{records: h.guest}).links()
+	if g := latest[k.Member]; g != nil {
+		return g.member
+	}
 	for _, g := range links {
-		if key != "" && g.member != nil && guestKey(g.mission.Mod, g.mission.Key) == key {
+		if k.Guest != "" && g.member != nil && guestKey(g.mission.Mod, g.mission.Key) == k.Guest {
 			return g.member
 		}
 	}
@@ -34,12 +40,12 @@ func guestKey(id, key string) string { return id + "/" + key }
 // member is the holder's place in the party, else the first hero's; own is
 // false for the latter.
 func (h townHands) member(k keptHolder) (i int, own bool) {
-	i = slices.IndexFunc(h.s.Carried, func(p mapload.PartyMember) bool { return k.Member != "" && p.ID == k.Member })
+	i = slices.IndexFunc(h.s.Carried, func(p mapload.PartyMember) bool { return holderIs(p, k.Member) })
 	return max(i, 0), i >= 0
 }
 
 func (h townHands) at(k keptHolder) keptAt {
-	if p := h.waiting(k.Guest); p != nil {
+	if p := h.waiting(k); p != nil {
 		return keptAt{who: p.Name}
 	}
 	if i, _ := h.member(k); i < len(h.s.Carried) {
@@ -61,7 +67,7 @@ func (h townHands) itemName(code data.ItemCode) string {
 
 func (h townHands) thing(v keptThing, item sim.ItemStack, slot int) (keptAt, bool) {
 	at := h.at(v.keptHolder)
-	if p := h.waiting(v.Guest); p != nil {
+	if p := h.waiting(v.keptHolder); p != nil {
 		for range item.Count {
 			packLostPosition(p, item.Instance())
 		}
@@ -116,7 +122,7 @@ func (t *townScreen) giveMember(i int, put func(n *shopController) error) bool {
 }
 
 func (h townHands) material(v keptThing, word uint16, next data.ItemCode, slot int) (given, away bool) {
-	if p := h.waiting(v.Guest); p != nil {
+	if p := h.waiting(v.keptHolder); p != nil {
 		return remakeMember(p, word, next, v.Count, slot, h.in.Table), false
 	}
 	i, own := h.member(v.keptHolder)
@@ -313,7 +319,7 @@ func teachKept(p *mapload.PartyMember, v keptSpell, t *mapload.Table) {
 // of a mission, and what units who are no members held, ended with it.
 func (src *originalSource) returnToTown(s *CampaignSession, in *InstallResources, loss *modTownLoss) {
 	had := s.Town.kept.ended().giveBack(in.Table, loss.mods, townHands{s, in, src.guest, loss})
-	inPartyOrder(loss.kept.Things, s.Carried)
+	inPartyOrder(loss.kept.keyed(s.Carried).Things, s.Carried)
 	s.Town.kept = had.with(&loss.kept)
 }
 
@@ -354,7 +360,7 @@ func (h missionHands) place(k keptHolder) (p sim.LoadedPlace, ok bool) {
 		p.Owner.Entity = *k.actor
 		return p, true
 	}
-	if i := slices.IndexFunc(h.party, func(m mapload.PartyMember) bool { return k.Member != "" && m.ID == k.Member }); i >= 0 && i < len(ms.Start.IDs) {
+	if i := slices.IndexFunc(h.party, func(m mapload.PartyMember) bool { return holderIs(m, k.Member) }); i >= 0 && i < len(ms.Start.IDs) {
 		p.Owner.Entity, ok = ms.Start.IDs[i], true
 	} else if id, held := h.joined(k.Member); held {
 		p.Owner.Entity, ok = id, true
@@ -373,7 +379,7 @@ func (h missionHands) place(k keptHolder) (p sim.LoadedPlace, ok bool) {
 func (h missionHands) joined(member string) (sim.EntityID, bool) {
 	roster := h.l.ms.Start.Roster
 	for _, id := range slices.Sorted(maps.Keys(roster)) {
-		if member != "" && roster[id].ID == member {
+		if holderIs(roster[id], member) {
 			return id, true
 		}
 	}
@@ -387,11 +393,12 @@ func handedTo(p sim.LoadedPlace, worn bool) keptAt {
 	return keptAt{actor: p.Owner.Entity, worn: worn}
 }
 
-// away reports a holder whose party waits while guests play.
+// away reports a holder who waits while others play.
 func (h missionHands) away(k keptHolder) bool {
 	g := h.l.src.guest
 	_, here := h.place(k)
-	return !here && k.Member != "" && g != nil && len(g.stash) != 0
+	_, latest := (campaignHeroes{records: g}).links()
+	return !here && (k.Guest != "" || k.Member != "" && (g != nil && len(g.stash) != 0 || latest[k.Member] != nil))
 }
 
 func (h missionHands) first() (sim.LoadedPlace, bool) {
@@ -505,8 +512,8 @@ func (l originalLoad) returnToMission() {
 	guests, hands := &keptPart{}, missionHands{l, party}
 	if kept != nil {
 		kept = &keptPart{Things: kept.thingsIn(l.src.campaign.mission), Spells: slices.Clone(kept.Spells), Values: kept.Values}
-		guests.Things = cut(&kept.Things, func(v keptThing) bool { return v.Guest != "" || hands.away(v.keptHolder) })
-		guests.Spells = cut(&kept.Spells, func(v keptSpell) bool { return v.Guest != "" })
+		guests.Things = cut(&kept.Things, func(v keptThing) bool { return hands.away(v.keptHolder) })
+		guests.Spells = cut(&kept.Spells, func(v keptSpell) bool { return hands.away(v.keptHolder) })
 	}
 	left := kept.giveBack(l.in.table, loss.mods, hands)
 	r := w.Rules()
@@ -600,14 +607,23 @@ func (l *missionLoss) renumber(h *keptHolder, n int) {
 // under the holder mw names now.
 func (l *missionLoss) keep(mw *mapWorld, town *Town, n int) {
 	var things []keptThing
-	part := keptPart{Spells: l.kept.Spells, Units: l.kept.Units, Buildings: l.kept.Buildings}
+	placed := town.guest.placedKeys()
+	plays := func(h keptHolder) bool {
+		return slices.Contains(placed, h.Member) || slices.ContainsFunc(mw.mission.party, func(p mapload.PartyMember) bool { return registryKey(p) == h.Member })
+	}
+	// The record a person who plays had before is no place of his things.
+	waits := func(h keptHolder) bool { return h.Guest == "" || !plays(h) }
+	part := keptPart{Spells: slices.DeleteFunc(slices.Clone(l.kept.Spells), func(v keptSpell) bool { return !waits(v.keptHolder) }),
+		Units: l.kept.Units, Buildings: l.kept.Buildings}
 	held := func(h *keptHolder, id sim.EntityID) {
 		h.Mission = n
 		if h.Ground != nil {
 			return
 		}
 		if p := mw.missionPartyMember(id); p != nil {
-			h.Member, h.who = p.ID, p.Name
+			h.Member, h.who = registryKey(*p), p.Name
+		} else if r, ok := mw.mission.state.Start.Roster[id]; ok && slices.Contains(placed, registryKey(r)) {
+			h.Member, h.who = registryKey(r), r.Name
 		} else if h.Member == "" {
 			h.Unit = &id
 		}
@@ -624,7 +640,7 @@ func (l *missionLoss) keep(mw *mapWorld, town *Town, n int) {
 			part.Spells = append(part.Spells, s)
 		}
 	}
-	part.Things = keptUnion(things, l.kept.Things)
+	part.Things = keptUnion(things, slices.DeleteFunc(slices.Clone(l.kept.Things), func(v keptThing) bool { return !waits(v.keptHolder) }))
 	part.nest()
 	inPartyOrder(part.Things, mw.mission.party)
 	entry := map[string][]partySetting{}

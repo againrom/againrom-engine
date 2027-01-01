@@ -296,7 +296,7 @@ func TestASaveKeepsWhatAnOffModHolds(t *testing.T) {
 							t.Fatalf("with the mod on %v the save keeps %+v", enabled, k)
 						}
 						g.Town.kept = &keptPart{Things: slices.Clone(g.Town.kept.Things)}
-						g.Town.kept.Things[0].Guest = "extra/far"
+						g.Town.kept.Things[0].Member, g.Town.kept.Things[0].Guest = "npc:23", "extra/far"
 					}
 					n, worn := held(g.live.world)
 					if n != want || enabled && worn != (back.Kind == ui.ModMismatchItemWorn) {

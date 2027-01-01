@@ -144,6 +144,38 @@ func (k *keptPart) ended() *keptPart {
 		Spells: slices.DeleteFunc(slices.Clone(k.Spells), func(v keptSpell) bool { return v.Member == "" && v.Guest == "" })})
 }
 
+// An older save names a holder by his party ID
+func holderIs(p mapload.PartyMember, member string) bool {
+	return member != "" && (p.ID == member || registryKey(p) == member)
+}
+
+func (k *keptPart) keyed(party []mapload.PartyMember) *keptPart {
+	key := func(h *keptHolder) {
+		for _, p := range party {
+			if h.Guest == "" && h.Member != "" && p.ID == h.Member {
+				h.Member = registryKey(p)
+				return
+			}
+		}
+	}
+	for i := range k.Things {
+		key(&k.Things[i].keptHolder)
+	}
+	for i := range k.Spells {
+		key(&k.Spells[i].keptHolder)
+	}
+	return k
+}
+
+func (k *keptPart) of(who func(member string) bool) *keptPart {
+	if k.empty() {
+		return nil
+	}
+	return &keptPart{
+		Things: slices.DeleteFunc(slices.Clone(k.Things), func(v keptThing) bool { return !who(v.Member) }),
+		Spells: slices.DeleteFunc(slices.Clone(k.Spells), func(v keptSpell) bool { return !who(v.Member) })}
+}
+
 func newKeptThing(h keptHolder, m modMarkItem, it sim.ItemInstance, count uint32, slot int, place string) keptThing {
 	m.Object = 0
 	it = it.Clone()
@@ -210,7 +242,7 @@ func keptUnion(a, b []keptThing) []keptThing {
 // others follow in the order they had.
 func inPartyOrder(things []keptThing, party []mapload.PartyMember) {
 	key := func(v keptThing) [4]int {
-		i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return v.Member != "" && p.ID == v.Member })
+		i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return holderIs(p, v.Member) })
 		switch {
 		case i < 0:
 			return [4]int{len(party)}

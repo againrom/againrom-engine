@@ -839,8 +839,9 @@ func (f *FrontEnd) sourceOf(from sav.LoadSource) (*originalSource, error) {
 }
 
 // waitingRegistry is the party (each under his newest record) and records of
-// stash, less those keyed in fallen, who fell in a link and stay gone.
-func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []string) (ref, waiting []mapload.PartyMember, err error) {
+// stash, less those keyed in fallen, who fell in a link and stay gone. kept is
+// what LOAD takes of those who still wait.
+func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []string) (ref, waiting []mapload.PartyMember, kept *keptPart, err error) {
 	var src *originalSource
 	var draft *CampaignSession
 	err = readSave(stash, func(from sav.LoadSource) (err error) {
@@ -852,13 +853,15 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []str
 		if err != nil {
 			return err
 		}
+		kept = &loss.kept
 		return f.takeModLoss(draft, loss)
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	ref, waiting = (campaignHeroes{waiting: draft.Carried, records: src.guest, won: won, fallen: fallen}).parties()
-	return ref, waiting, nil
+	heroes := campaignHeroes{waiting: draft.Carried, records: src.guest, won: won, fallen: fallen}
+	ref, waiting = heroes.parties()
+	return ref, waiting, kept.keyed(draft.Carried).of(func(key string) bool { return !heroes.left(key) }), nil
 }
 
 // originalCampaignDecode is what an original SAV says about the campaign: the
@@ -1139,7 +1142,7 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	candidate := plan.candidate
 	candidate.randomSession = &src.currentRandom
 	if src.guest != nil && src.guest.hero == nil && src.guest.leavesHeroOut() && len(src.guest.stash) != 0 {
-		if ref, _, err := f.waitingRegistry(src.guest.stash, nil, nil); err == nil && len(ref) != 0 {
+		if ref, _, _, err := f.waitingRegistry(src.guest.stash, nil, nil); err == nil && len(ref) != 0 {
 			src.guest.hero = guestHeroOf(ref)
 		}
 	}

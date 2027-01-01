@@ -215,6 +215,8 @@ const (
 	townGuestReturn
 	// townWinRefused puts back the globals a refused win had entered.
 	townWinRefused
+	// townPlays adds what the stash kept of those who leave it to play.
+	townPlays
 )
 
 // carrierTown is what a town step reads. A field the point does not have is
@@ -413,6 +415,7 @@ func worldCarrierSet() []worldCarrier {
 					return nil
 				},
 				townWinRefused: func(c carrierTown) error { c.t.kept = c.s.kept; return nil },
+				townPlays:      func(c carrierTown) error { c.t.kept = c.t.kept.with(c.s.kept); return nil },
 				townWin:        func(c carrierTown) error { c.t.kept = c.t.kept.ended(); return nil }}},
 		{home: "World character world-map locations, from a win or a join",
 			town: map[carrierTownPoint]func(carrierTown) error{

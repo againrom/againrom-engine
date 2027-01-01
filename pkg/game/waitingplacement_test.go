@@ -25,7 +25,7 @@ var waitingPlacementCases = []struct {
 // companion 22 waits and whose map places 22 as unit 31 under slot 4; mission
 // 36 follows for 23. Mission 30 gave 22 a staff, body and skill of his own;
 // record is he as he waits.
-func waitingPlacement(t *testing.T, inParty bool) (front func() *FrontEnd, f *FrontEnd, record mapload.PartyMember) {
+func waitingPlacement(t *testing.T, inParty bool, at30 ...func(f *FrontEnd)) (front func() *FrontEnd, f *FrontEnd, record mapload.PartyMember) {
 	t.Helper()
 	d := registryRows(t, afterRow(25, 20, `party = "npc22"`)+
 		campaignFlowRow(30, `adjust = [{ character = "npc22", body = "+7", blade = 33, wear = ["Wood Staff"] }]`)+
@@ -60,6 +60,9 @@ func waitingPlacement(t *testing.T, inParty bool) (front func() *FrontEnd, f *Fr
 	openMissionFlow(t, f, 25)
 	winRegistry(t, f)
 	openMissionFlow(t, f, 30)
+	for _, edit := range at30 {
+		edit(f)
+	}
 	winMissionFlow(t, f, 35)
 	record = waitingCompanion(t, f, inParty, "after mission 30")
 	staff, _ := mapload.ItemByModName("Wood Staff", f.Table)
@@ -81,7 +84,7 @@ func waitingCompanion(t *testing.T, f *FrontEnd, inParty bool, when string) mapl
 	_, records := f.Town.heroes(nil).parties()
 	if g := f.Town.guestMission(); g != nil && len(g.stash) != 0 {
 		var err error
-		if party, records, err = f.waitingRegistry(g.stash, g.previous, g.fallen); err != nil {
+		if party, records, _, err = f.waitingRegistry(g.stash, g.previous, g.fallen); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -201,28 +204,192 @@ func TestAWaitingCompanionWhoDiesOnAMapIsDead(t *testing.T) {
 	}
 }
 
-func TestAThingOfAnAbsentModWaitsWithItsWaitingOwner(t *testing.T) {
-	ring := mapload.ModItem{Mod: "extra", Key: "ring", Code: 0x0e71, StandInCode: 0x0e02}
-	modded := func(f *FrontEnd, on bool) *FrontEnd {
-		if f.Table.Mods.Items = nil; on {
-			f.Table.Mods.Items = []mapload.ModItem{ring}
-			f.Table.Mods.Set.Mods = append(slices.Clone(f.Table.Mods.Set.Mods), mod.SetEntry{ID: ring.Mod, Version: "1", Digest: "e"})
-		}
-		return f
+var keptRing = mapload.ModItem{Mod: "extra", Key: "ring", Code: 0x0e71, StandInCode: 0x0e02}
+
+func keptRingMod(f *FrontEnd, on bool) *FrontEnd {
+	if f.Table.Mods.Items = nil; on {
+		f.Table.Mods.Items = []mapload.ModItem{keptRing}
+		f.Table.Mods.Set.Mods = append(slices.Clone(f.Table.Mods.Set.Mods), mod.SetEntry{ID: keptRing.Mod, Version: "1", Digest: "e"})
 	}
-	load := func(f *FrontEnd, raw []byte) *FrontEnd {
-		t.Helper()
-		open, town, err := f.RestoreOriginal(raw)
-		if n := (*ui.ModLoadNotice)(nil); err != nil && !errors.As(err, &n) {
+	return f
+}
+
+func keptRingLoad(t *testing.T, f *FrontEnd, raw []byte) *FrontEnd {
+	t.Helper()
+	open, town, err := f.RestoreOriginal(raw)
+	if n := (*ui.ModLoadNotice)(nil); err != nil && !errors.As(err, &n) {
+		t.Fatal(err)
+	}
+	if !town {
+		if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
 			t.Fatal(err)
 		}
-		if !town {
-			if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
-				t.Fatal(err)
+	}
+	return f
+}
+
+func keptRingPlaces(t *testing.T, f *FrontEnd, playing bool) (places map[string]int, plain int) {
+	t.Helper()
+	places = map[string]int{}
+	count := func(who string, code uint16, n int) {
+		switch {
+		case n != 0 && code == keptRing.Code:
+			places[who] += n
+		case code == keptRing.StandInCode:
+			plain += n
+		}
+	}
+	kept := func(k *keptPart, where string) {
+		if k != nil {
+			for _, v := range k.Things {
+				places["kept "+where+" of "+v.Member] += int(v.Count)
 			}
 		}
-		return f
 	}
+	people := func(party []mapload.PartyMember, out []string) {
+		for _, p := range party {
+			if !slices.Contains(out, registryKey(p)) {
+				for _, it := range mapload.MemberCarriedItems(p, f.Table) {
+					count(registryKey(p), it.Code, 1)
+				}
+			}
+		}
+	}
+	kept(f.Town.kept, "in the game")
+	_, records := f.Town.heroes(nil).parties()
+	if !playing {
+		people(slices.Concat(f.Carried, records), nil)
+		return places, plain
+	}
+	g := f.Town.guestMission()
+	ids, names := slices.Clone(f.live.mission.ids), partyIDs(f.live.mission.party)
+	for _, id := range g.placedActors(f.live.mission.state.Start.Roster) {
+		ids, names = append(ids, id), append(names, registryKey(f.live.mission.state.Start.Roster[id]))
+	}
+	for i, id := range ids {
+		pack, _ := f.live.world.CarriedStacks(id)
+		for _, s := range pack {
+			count(names[i], s.Code, int(s.Count))
+		}
+	}
+	party, waiting, stashed, err := f.waitingRegistry(g.stash, g.previous, slices.Concat(g.fallen, names))
+	if err != nil {
+		t.Fatal(err)
+	}
+	people(slices.Concat(party, waiting), names)
+	kept(stashed, "in the stash")
+	return places, plain
+}
+
+func TestAKeptThingHasOnePlace(t *testing.T) {
+	give := func(t *testing.T, f *FrontEnd, who string) {
+		t.Helper()
+		i := slices.Index(partyIDs(f.live.mission.party), who)
+		if i < 0 || !f.live.world.CheatAddItem(f.live.mission.ids[i], sim.PlainStack(keptRing.Code, 1)) {
+			t.Fatalf("%s of %v took no ring", who, partyIDs(f.live.mission.party))
+		}
+	}
+	const hero, mate, guest = "hero", "npc:22", "npc:23"
+	chain := func(first, second string, loads ...bool) func(t *testing.T, who string) (func() *FrontEnd, *FrontEnd) {
+		return func(t *testing.T, who string) (func() *FrontEnd, *FrontEnd) {
+			rows := afterRow(35, 30, first) + afterRow(36, 35, second)
+			front := func() *FrontEnd { return registryFront(t, registryRows(t, rows), false, true) }
+			f := keptRingMod(front(), true)
+			openMissionFlow(t, f, 10)
+			winMissionFlow(t, f, 20)
+			openMissionFlow(t, f, 20)
+			winMissionFlow(t, f, 0)
+			openMissionFlow(t, f, 30)
+			give(t, f, who)
+			for _, on := range loads {
+				f = keptRingLoad(t, keptRingMod(front(), on), guestMissionSave(t, f))
+			}
+			winMissionFlow(t, f, 35)
+			openMissionFlow(t, f, 35)
+			return front, f
+		}
+	}
+	placed := func(inParty bool) func(t *testing.T, who string) (func() *FrontEnd, *FrontEnd) {
+		return func(t *testing.T, who string) (func() *FrontEnd, *FrontEnd) {
+			front, f, _ := waitingPlacement(t, inParty, func(f *FrontEnd) {
+				if keptRingMod(f, true); who == mate && inParty {
+					give(t, f, who)
+				} else if who == mate {
+					g := f.Town.guestMission()
+					packLostPosition(g.member, sim.PlainItem(keptRing.Code))
+				}
+			})
+			if who == guest {
+				give(t, f, who)
+			}
+			return front, f
+		}
+	}
+	both := `party = ["hero", "npc22"]`
+	for _, c := range []struct {
+		name, owner string
+		start       func(t *testing.T, who string) (func() *FrontEnd, *FrontEnd)
+	}{
+		{"waits, then plays", mate, chain(`party = "hero"`, `party = "npc22"`)},
+		{"plays, then waits", mate, chain(both, `party = "hero"`)},
+		{"plays twice", mate, chain(`party = "npc22"`, `party = "npc22"`)},
+		{"waits twice", mate, chain(`party = "hero"`, `party = "hero"`)},
+		{"is changed while he waits", mate, chain("party = \"hero\"\nadjust = [{ character = \"npc22\", body = \"+1\" }]", `party = "hero"`)},
+		{"plays, then waits", hero, chain(`party = "hero"`, `party = "npc22"`)},
+		{"plays twice", hero, chain(both, `party = "hero"`)},
+		{"waits twice, his ring kept before", hero, chain(`party = "npc22"`, `party = "npc22"`, false)},
+		{"waits, then plays, his ring kept before", mate, chain(`party = "hero"`, `party = "npc22"`, false)},
+		{"plays, then waits, his ring kept before", mate, chain(both, `party = "hero"`, false)},
+		{"waits twice", hero, chain(`party = "npc22"`, `party = "npc22"`)},
+		{"stands on the map of guests, of the party", mate, placed(true)},
+		{"stands on the map of guests, of the registry", mate, placed(false)},
+		{"never joins", guest, placed(true)},
+	} {
+		t.Run(c.owner+" "+c.name, func(t *testing.T) {
+			front, f := c.start(t, c.owner)
+			raw := guestMissionSave(t, f)
+			for _, loads := range [][2]string{{"off", "off"}, {"off", "on"}, {"on", "off"}, {"on", "on"}, {"off", ""}, {"on", ""}} {
+				check := func(at string, f *FrontEnd, playing bool) map[string]int {
+					t.Helper()
+					places, plain := keptRingPlaces(t, f, playing)
+					n := 0
+					for _, v := range places {
+						n += v
+					}
+					if n != 1 || plain != 0 {
+						t.Errorf("LOADs %q, %s: rings %v and %d plain things, want one ring", loads, at, places, plain)
+					}
+					return places
+				}
+				f := keptRingLoad(t, keptRingMod(front(), loads[0] == "on"), raw)
+				check("link 1", f, true)
+				winMissionFlow(t, f, 36)
+				openMissionFlow(t, f, 36)
+				check("link 2 begun", f, true)
+				if loads[1] != "" {
+					f = keptRingLoad(t, keptRingMod(front(), loads[1] == "on"), guestMissionSave(t, f))
+					check("link 2", f, true)
+				}
+				winRegistry(t, f)
+				check("home", f, false)
+				saved := modTownSave(t, f)
+				if loads[0] == "off" {
+					f = keptRingLoad(t, keptRingMod(front(), false), saved)
+					check("home, mod off", f, false)
+					saved = modTownSave(t, f)
+				}
+				f = keptRingLoad(t, keptRingMod(front(), true), saved)
+				if places := check("home, mod on", f, false); places[c.owner] != 1 {
+					t.Errorf("LOADs %q, home with the mod on: rings %v, want %s to have it", loads, places, c.owner)
+				}
+			}
+		})
+	}
+}
+
+func TestAThingOfAnAbsentModWaitsWithItsWaitingOwner(t *testing.T) {
+	ring, modded := keptRing, keptRingMod
+	load := func(f *FrontEnd, raw []byte) *FrontEnd { t.Helper(); return keptRingLoad(t, f, raw) }
 	played := func(f *FrontEnd, code uint16) (n uint32) {
 		for _, id := range f.live.mission.ids {
 			pack, _ := f.live.world.CarriedStacks(id)
@@ -254,7 +421,7 @@ func TestAThingOfAnAbsentModWaitsWithItsWaitingOwner(t *testing.T) {
 	t.Run("the mod comes back in the guest's mission", func(t *testing.T) {
 		front, f, _ := waitingPlacement(t, true)
 		g := f.Town.guestMission()
-		party, _, err := f.waitingRegistry(g.stash, g.previous, g.fallen)
+		party, _, _, err := f.waitingRegistry(g.stash, g.previous, g.fallen)
 		if err != nil || len(party) == 0 {
 			t.Fatal("nobody waits:", err)
 		}
