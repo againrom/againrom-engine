@@ -24,14 +24,27 @@ func IsTownPlace(place string) bool {
 	return false
 }
 
-// Portrait is the free corner of the character pane on the map: its entry is
-// one small button and no page.
+// Portrait is the free corner of the character pane on the map.
 const Portrait = "portrait"
 
-// Opens reports whether a press of an entry at from may open one at to. The
-// portrait has no page of its own and opens those of the other map places.
+// The corners of the statistics card below the character pane.
+const (
+	StatsTopLeft     = "stats-top-left"
+	StatsTopRight    = "stats-top-right"
+	StatsBottomLeft  = "stats-bottom-left"
+	StatsBottomRight = "stats-bottom-right"
+)
+
+// corners are the places whose entry is one small button and no page.
+var corners = []string{Portrait, StatsTopLeft, StatsTopRight, StatsBottomLeft, StatsBottomRight}
+
+// IsCorner reports whether place is a corner.
+func IsCorner(place string) bool { return slices.Contains(corners, place) }
+
+// Opens reports whether a press of an entry at from may open one at to. A
+// corner has no page of its own and opens those of the other map places.
 func Opens(from, to string) bool {
-	if from == Portrait {
+	if IsCorner(from) {
 		return slices.Contains([]string{"panel", "hero", "inventory", "book"}, to)
 	}
 	return from == to

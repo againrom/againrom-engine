@@ -679,7 +679,7 @@ func (a *App) modTip(v *Viewer, p image.Point) tooltipTarget {
 	button, _ := w.control(id)
 	place := mapPlaces[id-1]
 	if place.small {
-		return a.cornerTip()
+		return a.cornerTip(a.flow.modUI.dynamic.overlay.corner(id))
 	}
 	i := a.flow.groupIndex(a.flow.placeEntries(place.name))
 	return a.entryTip(i, button.Rect)

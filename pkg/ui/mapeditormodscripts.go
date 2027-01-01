@@ -171,7 +171,7 @@ func (e *MapEditor) scriptPicture(entry ScriptPreview) (*image.RGBA, error) {
 		return 1, sample
 	})
 	shown := entry.Entry
-	if shown.Place == modui.Portrait {
+	if modui.IsCorner(shown.Place) {
 		// It has no page: the picture shows its button in a window.
 		fill := shown.Fill
 		shown.Place, shown.Fill = "panel", func(v modui.View) (modui.Row, error) {

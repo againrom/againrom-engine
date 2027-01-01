@@ -22,13 +22,17 @@ const (
 	iconNoSmall  = `icon= stands on a small button: write ui.icon, or add style="small"`
 	smallNoIcon  = "a small button needs icon="
 	iconNoLine   = "a small button takes no line="
-	entryNoSmall = `ui.entry takes no style="small": a small button stands in a window or at the place "portrait"`
+	entryNoSmall = `ui.entry takes no style="small": a small button stands in a window, at the place "portrait" or at a corner of the statistics, such as "stats-top-left"`
 	settingAlone = "setting= changes the setting itself: leave out on_press= and state="
 	manyIcons    = "several icons need state= or setting="
 	stateIcons   = "state= needs icon= with a list of 2 to 8 icons"
 	iconCommand  = "a small button cannot stand in commands= of a room"
-	portraitFill = `the place "portrait" takes one small button (ui.icon) or None`
 )
+
+// cornerFill is what a corner of the map accepts from its fill.
+func cornerFill(place string) string {
+	return fmt.Sprintf("the place %q takes one small button (ui.icon) or None", place)
+}
 
 // lookCount says why a list of n labels or tips does not go with icons ones.
 func lookCount(name string, n, icons int) string {

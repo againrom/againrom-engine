@@ -109,9 +109,11 @@ func (v *Viewer) tooltipPicture(target tooltipTarget) (*image.RGBA, image.Point,
 		}
 	}
 	at := image.Pt(v.cursorX, v.cursorY)
-	// The box stands above the small button of the pane, not over it.
+	// The box stands above the small button of a corner, not over it.
 	if strings.HasPrefix(target.id, cornerTipID) {
-		at.Y = min(at.Y, modCornerRect(v, 0).Min.Y)
+		if rect := v.cornerAt(image.Pt(v.cursorX, v.cursorY)); !rect.Empty() {
+			at.Y = min(at.Y, rect.Min.Y)
+		}
 	}
 	return v.tooltip.picture(target, at, image.Rect(0, 0, v.frameW, v.frameH))
 }

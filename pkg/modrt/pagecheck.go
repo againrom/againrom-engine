@@ -1104,8 +1104,8 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 		walk(root, inDrawing, pressPlace(p.entry.Place))
 		for _, c := range d.calls[root] {
 			name := d.builtin(d.target(drawName{root.file, c.name}))
-			if p.entry.Place == modui.Portrait && c.returned && strings.HasPrefix(name, "ui.") && !(name == "ui.button" && c.maySmall) {
-				note(&faults, c.pos, portraitFill)
+			if modui.IsCorner(p.entry.Place) && c.returned && strings.HasPrefix(name, "ui.") && !(name == "ui.button" && c.maySmall) {
+				note(&faults, c.pos, cornerFill(p.entry.Place))
 			}
 		}
 		readsOf(root, inDrawing, nil)

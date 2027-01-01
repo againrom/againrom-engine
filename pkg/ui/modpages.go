@@ -478,8 +478,8 @@ func (f *flow) pressView(row modui.Row, index int) {
 	f.pressEntry(e, view, row, index)
 }
 
-// pressEntry presses control row of entry e, of the open page or of the
-// portrait, for what view says.
+// pressEntry presses control row of entry e, of the open page or of a corner,
+// for what view says.
 func (f *flow) pressEntry(e *modui.Entry, view modui.View, row modui.Row, index int) {
 	d := f.modUI.dynamic
 	press := modui.Press{Word: f.word, Here: f.here}
@@ -513,11 +513,11 @@ func (f *flow) pressEntry(e *modui.Entry, view modui.View, row modui.Row, index 
 }
 
 // showAnswer does what a press of entry e answered, which is the open page or
-// the portrait. The portrait has no page to close. joined shows the messages as
-// one line.
+// a corner. A corner has no page to close. joined shows the messages as one
+// line.
 func (f *flow) showAnswer(e *modui.Entry, answer modui.Row, err error, host callHost, joined bool) {
 	m := &f.modUI
-	corner := e.Place == modui.Portrait
+	corner := modui.IsCorner(e.Place)
 	leave := f.runCalls(host, answer.Children)
 	switch leave.Kind {
 	case "close":

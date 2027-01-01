@@ -16,7 +16,7 @@ type modHUDLine struct {
 	hidden, reported bool
 	row              modui.Row
 	seen             modui.Snapshot
-	// filled and tick are for an entry of the portrait: seen was read at tick.
+	// filled and tick are for an entry of a corner: seen was read at tick.
 	filled bool
 	tick   uint64
 }
@@ -25,7 +25,7 @@ type modHUDLine struct {
 type modMapHost interface {
 	modButtons(*Viewer) windowSpec
 	modHUD(*Viewer) (*image.RGBA, image.Point, bool)
-	modCorner(*Viewer) (*image.RGBA, image.Point, bool)
+	modCorner(*Viewer, *modCorner) (*image.RGBA, image.Point, bool)
 	modTip(*Viewer, image.Point) tooltipTarget
 }
 
@@ -37,11 +37,8 @@ type mapOverlay struct {
 	dirty  bool
 	press  windowRun
 	hover  int
-	// corner are the entries of the portrait in mod order; shown is the one a
-	// right click chose.
-	corner    []modHUDLine
-	shown     *modui.Entry
-	cornerHUD hudPicture[pushButton]
+	// corners are the small places of the map that have entries.
+	corners []*modCorner
 }
 
 type modHUDKey struct {
@@ -70,8 +67,19 @@ func (a *App) updateModLines(v *Viewer) {
 	if o.viewer != v {
 		*o = mapOverlay{host: a, viewer: v, dirty: true}
 		v.modOverlay = o
-		for _, i := range a.flow.placeEntries(modui.Portrait) {
-			o.corner = append(o.corner, modHUDLine{entry: a.flow.modUI.screens[i].Entry})
+		for i, place := range mapPlaces {
+			if !place.small {
+				continue
+			}
+			ids := a.flow.placeEntries(place.name)
+			if len(ids) == 0 {
+				continue
+			}
+			c := &modCorner{id: i + 1}
+			for _, idx := range ids {
+				c.lines = append(c.lines, modHUDLine{entry: a.flow.modUI.screens[idx].Entry})
+			}
+			o.corners = append(o.corners, c)
 		}
 	}
 	a.updateCorner(v)
@@ -111,6 +119,16 @@ func (a *App) updateModLines(v *Viewer) {
 			a.reportLine(v, l, err)
 		}
 	}
+}
+
+// corner returns the corner of control id, or nil.
+func (o *mapOverlay) corner(id int) *modCorner {
+	for _, c := range o.corners {
+		if c.id == id {
+			return c
+		}
+	}
+	return nil
 }
 
 // reportLine says once that the script of l failed.
@@ -154,6 +172,10 @@ var mapPlaces = []mapPlace{
 		return modEntryRect(v.frameW-sidebarWidth-4, floor-modEntryPitch)
 	}},
 	{name: modui.Portrait, rect: modCornerRect, small: true},
+	{name: modui.StatsTopLeft, rect: statsCorner(false, false), small: true},
+	{name: modui.StatsTopRight, rect: statsCorner(true, false), small: true},
+	{name: modui.StatsBottomLeft, rect: statsCorner(false, true), small: true},
+	{name: modui.StatsBottomRight, rect: statsCorner(true, true), small: true},
 }
 
 // modEntryRect is an entry's button with its top right corner at x, y.
@@ -182,16 +204,20 @@ func (a *App) modButtons(v *Viewer) windowSpec {
 	if tip.Showing() {
 		taken = tip.Rect
 	}
-	view := image.Rect(0, 0, v.frameW, v.modFloor())
+	floor := v.modFloor()
+	bigView := image.Rect(0, 0, v.frameW, floor)
+	frame := image.Rect(0, 0, v.frameW, v.frameH)
 	for i, place := range mapPlaces {
+		view := bigView
 		if place.small {
-			if line, _ := a.flow.modUI.dynamic.overlay.cornerLine(); line == nil {
+			if line, _ := a.flow.modUI.dynamic.overlay.corner(i + 1).line(); line == nil {
 				continue
 			}
+			view = frame
 		} else if len(a.flow.placeEntries(place.name)) == 0 {
 			continue
 		}
-		rect := place.rect(v, view.Max.Y)
+		rect := place.rect(v, floor)
 		if !rect.Empty() && clearIn(view, rect, taken) {
 			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect, Double: place.small})
 		}
@@ -223,7 +249,7 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 			if s.Entry != nil && s.Entry.Key && s.pageKey() == in.modKey {
 				o.press.Clear()
 				v.clearAttackMode()
-				if s.Entry.Place == modui.Portrait {
+				if modui.IsCorner(s.Entry.Place) {
 					a.cornerKey(v, s.Entry)
 				} else {
 					f.openModScreen(i, ScreenMap, 0)
@@ -242,7 +268,7 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 				o.hover = 0
 				if place := mapPlaces[id-1]; !place.small {
 					f.openModGroup(f.groupIndex(f.placeEntries(place.name)), ScreenMap, 0, place.name)
-				} else if line, _ := o.cornerLine(); line != nil {
+				} else if line, _ := o.corner(id).line(); line != nil {
 					a.pressCorner(v, line)
 				}
 			}
@@ -250,7 +276,7 @@ func (a *App) stepModOverlay(v *Viewer, in appInput) bool {
 		return true
 	}
 	if ok && mapPlaces[hit-1].small {
-		return a.stepCorner(v, w, in, hit)
+		return a.stepCorner(v, o.corner(hit), w, in)
 	}
 	if ok && in.PrimaryPressed {
 		o.press.press(w, in, hit, true)
@@ -283,7 +309,7 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	var bounds image.Rectangle
-	// The small button of the pane is a picture of its own: see cornerLayer.
+	// The small button of a corner is a picture of its own: see cornerLayer.
 	w.Controls = slices.DeleteFunc(w.Controls, func(c controlSpec) bool { return mapPlaces[c.ID-1].small })
 	for _, c := range w.Controls {
 		bounds = bounds.Union(c.Rect)

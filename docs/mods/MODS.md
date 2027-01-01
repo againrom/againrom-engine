@@ -2152,6 +2152,7 @@ A label holds 1 to 256 characters in each language, the numbers included.
 | `"hero"` | Beside the selected hero's card |
 | `"inventory"`, `"book"` | Above the open strips |
 | `"portrait"` | Top right corner of the character pane on the map. It shows [one small button](#a-small-button-and-the-corner-of-the-character-pane) and opens no window |
+| `"stats-top-left"`, `"stats-top-right"`, `"stats-bottom-left"`, `"stats-bottom-right"` | Corners of the statistics card below the character pane on the map. Each shows [one small button](#a-small-button-and-the-corner-of-the-character-pane) and opens no window |
 | `"town"` | Square in either game. A free `at=` position puts a button on the square at every size. With `at=` omitted or the spot occupied, only Alt+M opens the entry at 640×480, 800×600 and 1024×768. |
 | `"shop"` | Shop in either game |
 | `"tavern"` | Tavern or inn, including an inn on a mission map |
@@ -2170,7 +2171,8 @@ A long side caption becomes Mods on a plain button or frame. On the world map, p
 will neither start a mission nor start or skip a journey.
 The [practice](examples/practice/) button shows both training percentages.
 
-On game, panel, hero, inventory, book and portrait, add `key=True` to offer a shortcut in
+On game, panel, hero, inventory, book, portrait and the four corners of the
+statistics card, add `key=True` to offer a shortcut in
 Keys. It starts unassigned. Taking a key moves it from its previous
 action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
@@ -2330,7 +2332,7 @@ cells, 256 labels per list,
 Pictures come from the mod's document registers in file order, then from
 `assets/buttons/`, up to
 1024 pixels per side and 4,194,304 pixels in total. A fill or press
-gets 32,768 steps, a line or the fill of a portrait button 2,048. A bad page closes with a message.
+gets 32,768 steps, a line or the fill of a corner button 2,048. A bad page closes with a message.
 A broken line disappears.
 
 ### A small button and the corner of the character pane
@@ -2406,6 +2408,32 @@ the mod registered at `"panel"`, `"hero"`, `"inventory"` or `"book"`, and
 When several entries fit, the first in mod order shows. A right click shows the
 next, and the hint names it. The shortcut of `key=True` presses the button of
 its entry.
+
+The places `"stats-top-left"`, `"stats-top-right"`, `"stats-bottom-left"` and
+`"stats-bottom-right"` put one small button each on the corners of the
+statistics card below the character pane during a mission. They follow the
+same rules as `"portrait"`, each with its own entries, hint and right click.
+They stand on the ornament of the card and cover none of its text, and they
+stay while the pack and the book are open. The card stands at every window
+size; no button stands there while the player shows the statistics in the pane
+itself with J. Each corner needs a function of its own, since the function
+names the entry.
+
+```python
+def mana(v):
+    off = None if v.gold >= 50 else "Not enough gold"
+    return ui.icon("buy", "Mana potion", "Potion Big Mana",
+                   tip="For 50 gold", off=off, on_press=buy)
+
+def buy(p):
+    pay(50)
+    give_item(p.hero, "Potion Big Mana")
+    ui.message("The mana potion is in the pack.")
+
+ui.entry("stats-bottom-right", "Mana potion", mana, hero="any")
+```
+
+Copy [first-aid](examples/first-aid/) to `mods/first-aid/`. It has this button and one that dresses wounds for 50 gold.
 
 ### A room in a town
 
@@ -9219,9 +9247,9 @@ two is refused with this list.
 | `document` | `left`, `right` or `ok` of the documents panel |
 | `tip_close` | the Close button of the tip panel a town opens with |
 
-`activate` has no name for a button of the map screen, a mod's portrait button included (`map has
+`activate` has no name for a button of the map screen, a mod's corner button included (`map has
 no such active control`). Press it with the pointer. Give the scenario a `window` and take a `frame`
-to see where the button stands. No button shows under a dialogue, and a portrait button may need a
+to see where the button stands. No button shows under a dialogue, and a corner button may need a
 selected hero. In a window of 1024 by 768 these steps press the portrait button in mission 10:
 
 ```json

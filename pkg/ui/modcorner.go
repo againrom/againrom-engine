@@ -8,25 +8,54 @@ import (
 	"againrom/pkg/modui"
 )
 
-// cornerTipID starts the id of the hint of a mod's small button on the pane.
+// cornerTipID starts the id of the hint of a mod's small button at a corner.
 const cornerTipID = "corner/"
 
-// onModCorner reports a window position on the small button of a mod. The
-// outer part of that button lies in the edge-scroll strip.
-func (v *Viewer) onModCorner(x, y int) bool {
-	o := v.modOverlay
-	if o == nil || o.viewer != v {
-		return false
-	}
-	line, _ := o.cornerLine()
-	w := windowSpec{Controls: []controlSpec{{ID: 1, Rect: modCornerRect(v, 0)}}}
-	_, on := w.at(image.Pt(v.windowToFrame(x, y)), true)
-	return line != nil && on
+// modCorner is one corner of the map: a small place of mapPlaces with its
+// entries in mod order. id is the control id modButtons gives it, shown the
+// entry a right click chose and hud its picture.
+type modCorner struct {
+	id    int
+	lines []modHUDLine
+	shown *modui.Entry
+	hud   hudPicture[pushButton]
 }
 
-// modCornerRect is where a mod's small button stands on the character pane:
-// the place of the eye, on a frame that neither draws the eye nor takes its
-// press. It is empty on every other frame.
+// cornerAt is the rectangle of the button that shows under frame point p in
+// any corner, or the empty rectangle for none.
+func (v *Viewer) cornerAt(p image.Point) image.Rectangle {
+	o := v.modOverlay
+	if o == nil || o.viewer != v {
+		return image.Rectangle{}
+	}
+	floor := v.modFloor()
+	var controls []controlSpec
+	for _, c := range o.corners {
+		if line, _ := c.line(); line == nil {
+			continue
+		}
+		if rect := mapPlaces[c.id-1].rect(v, floor); !rect.Empty() {
+			controls = append(controls, controlSpec{ID: c.id, Rect: rect})
+		}
+	}
+	w := windowSpec{Controls: controls}
+	id, on := w.at(p, true)
+	if !on {
+		return image.Rectangle{}
+	}
+	c, _ := w.control(id)
+	return c.Rect
+}
+
+// onModCorner reports a window position on the small button of a mod at a
+// corner. The outer part of that button lies in the edge-scroll strip.
+func (v *Viewer) onModCorner(x, y int) bool {
+	return !v.cornerAt(image.Pt(v.windowToFrame(x, y))).Empty()
+}
+
+// modCornerRect is where the portrait's small button stands on the character
+// pane: the place of the eye, on a frame that neither draws the eye nor takes
+// its press. It is empty on every other frame.
 func modCornerRect(v *Viewer, _ int) image.Rectangle {
 	pane, ok := v.characterPaneRect()
 	if !ok || !v.characterPaneModeFlag() {
@@ -36,52 +65,91 @@ func modCornerRect(v *Viewer, _ int) image.Rectangle {
 	return image.Rect(eye.Max.X-modui.ButtonSide, eye.Max.Y-modui.ButtonSide, eye.Max.X, eye.Max.Y)
 }
 
+// cornerInset is the inset the button of the pane keeps from the edge of the
+// pane.
+const cornerInset = 4
+
+// statsCorner is where a corner of the statistics card holds a small button:
+// right picks the card's right edge and bottom its bottom edge. It is empty
+// while the player turned the statistics on in the pane itself; it asks only
+// the switch, because the view of the pane asks what the pointer hovers, and
+// that asks for this rectangle.
+func statsCorner(right, bottom bool) func(*Viewer, int) image.Rectangle {
+	return func(v *Viewer, _ int) image.Rectangle {
+		card, ok := missionCardBoxRect(image.Pt(v.frameW, v.frameH))
+		if !ok || v.cardFont() == nil || v.characterPaneStatistics() {
+			return image.Rectangle{}
+		}
+		x := card.Min.X - characterPaneSeamW
+		if right {
+			x = card.Max.X - modui.ButtonSide
+		}
+		y := card.Min.Y + cornerInset
+		if bottom {
+			y = card.Max.Y - cornerInset - modui.ButtonSide
+		}
+		return image.Rect(x, y, x+modui.ButtonSide, y+modui.ButtonSide)
+	}
+}
+
 // heroFits reports whether snap has the hero that entry e asks for.
 func heroFits(e *modui.Entry, snap modui.Snapshot) bool {
 	return e.Hero == "" || snap.HasHero && (e.Hero == "any" || (e.Hero == "mage") == snap.Mage)
 }
 
-// cornerLayer paints the small button of the portrait over the character pane,
-// which is painted after the other buttons of mods.
-func cornerLayer() missionLayer {
-	return pictureLayer("mods corner", func(v *Viewer) hudLayer { return v.modOverlay.cornerHUD.layer("") }, (*Viewer).cornerPresent)
+// cornerLayer paints the small button of corner c over the column, the card
+// included.
+func cornerLayer(c *modCorner) missionLayer {
+	return pictureLayer("mods "+mapPlaces[c.id-1].name,
+		func(*Viewer) hudLayer { return c.hud.layer("") },
+		func(v *Viewer) (*image.RGBA, image.Point, bool) { return v.cornerPresent(c) })
 }
 
-func (v *Viewer) cornerPresent() (*image.RGBA, image.Point, bool) {
+func (v *Viewer) cornerPresent(c *modCorner) (*image.RGBA, image.Point, bool) {
 	if v.modOverlay.viewer != v {
 		return nil, image.Point{}, false
 	}
-	return v.modOverlay.host.modCorner(v)
+	return v.modOverlay.host.modCorner(v, c)
 }
 
-func (a *App) modCorner(v *Viewer) (*image.RGBA, image.Point, bool) {
-	o := v.modOverlay
-	for _, c := range a.modButtons(v).Controls {
-		if !mapPlaces[c.ID-1].small {
-			continue
-		}
-		line, _ := o.cornerLine()
-		b := a.cornerButton(line, line.seen, image.Point{}).push
-		b.Hover, b.Pressed = o.hover == c.ID, o.press.Pressed(c.ID)
-		b.Inside = b.Hover
-		return o.cornerHUD.present(b, recorded(func() *image.RGBA {
-			pic := image.NewRGBA(image.Rectangle{Max: c.Rect.Size()})
-			a.drawSettingsPush(pic, b)
-			return pic
-		})), c.Rect.Min, true
+func (a *App) modCorner(v *Viewer, c *modCorner) (*image.RGBA, image.Point, bool) {
+	line, _ := c.line()
+	if line == nil {
+		return nil, image.Point{}, false
 	}
-	return nil, image.Point{}, false
+	ctrl, ok := a.modButtons(v).control(c.id)
+	if !ok {
+		return nil, image.Point{}, false
+	}
+	o := v.modOverlay
+	b := a.cornerButton(line, line.seen, image.Point{}).push
+	b.Hover, b.Pressed = o.hover == c.id, o.press.Pressed(c.id)
+	b.Inside = b.Hover
+	return c.hud.present(b, recorded(func() *image.RGBA {
+		pic := image.NewRGBA(image.Rectangle{Max: ctrl.Rect.Size()})
+		a.drawSettingsPush(pic, b)
+		return pic
+	})), ctrl.Rect.Min, true
 }
 
-// updateCorner fills the entries of the portrait while their place is free.
+// updateCorner fills every corner whose rectangle is not empty.
 func (a *App) updateCorner(v *Viewer) {
 	o := &a.flow.modUI.dynamic.overlay
-	if len(o.corner) == 0 || modCornerRect(v, 0).Empty() {
+	floor := v.modFloor()
+	var free []*modCorner
+	for _, c := range o.corners {
+		if !mapPlaces[c.id-1].rect(v, floor).Empty() {
+			free = append(free, c)
+		}
+	}
+	if len(free) == 0 {
 		return
 	}
 	tick, snap := v.pageSnapshot(0, false)
-	for i := range o.corner {
-		a.fillCorner(v, &o.corner[i], tick, snap)
+	for _, c := range free {
+		for i := range c.lines {
+			a.fillCorner(v, &c.lines[i], tick, snap)
+		}
 	}
 }
 
@@ -104,17 +172,20 @@ func (a *App) fillCorner(v *Viewer, l *modHUDLine, tick uint64, snap modui.Snaps
 	}
 }
 
-// cornerLine is the entry of the portrait that shows its button, and the one a
-// right click shows next, nil when there is no other.
-func (o *mapOverlay) cornerLine() (line, next *modHUDLine) {
+// line is the entry of the corner that shows its button, and the one a right
+// click shows next, nil when there is no other.
+func (c *modCorner) line() (line, next *modHUDLine) {
+	if c == nil {
+		return nil, nil
+	}
 	var ready []*modHUDLine
 	at := 0
-	for i := range o.corner {
-		l := &o.corner[i]
+	for i := range c.lines {
+		l := &c.lines[i]
 		if l.row.Kind == "" {
 			continue
 		}
-		if l.entry == o.shown {
+		if l.entry == c.shown {
 			at = len(ready)
 		}
 		ready = append(ready, l)
@@ -157,27 +228,30 @@ func (a *App) pressCorner(v *Viewer, l *modHUDLine) {
 	}
 }
 
-// cornerKey presses the button of the portrait entry e, shown or not.
+// cornerKey presses the button of corner entry e, shown or not.
 func (a *App) cornerKey(v *Viewer, e *modui.Entry) {
 	o := &a.flow.modUI.dynamic.overlay
-	if i := slices.IndexFunc(o.corner, func(l modHUDLine) bool { return l.entry == e }); i >= 0 {
-		a.pressCorner(v, &o.corner[i])
+	for _, c := range o.corners {
+		if i := slices.IndexFunc(c.lines, func(l modHUDLine) bool { return l.entry == e }); i >= 0 {
+			a.pressCorner(v, &c.lines[i])
+			return
+		}
 	}
 }
 
-// stepCorner takes the mouse over the button of the portrait.
-func (a *App) stepCorner(v *Viewer, w windowSpec, in appInput, id int) bool {
+// stepCorner takes the mouse over the button of corner c.
+func (a *App) stepCorner(v *Viewer, c *modCorner, w windowSpec, in appInput) bool {
 	o := &a.flow.modUI.dynamic.overlay
-	line, next := o.cornerLine()
+	line, next := c.line()
 	switch {
 	case line == nil:
 		return false
 	case in.PrimaryPressed:
-		o.press.press(w, in, id, a.cornerButton(line, line.seen, image.Point{}).act != nil)
+		o.press.press(w, in, c.id, a.cornerButton(line, line.seen, image.Point{}).act != nil)
 	case in.SecondaryPressed:
 		a.suppressSecondaryRelease = !in.SecondaryReleased
 		if next != nil {
-			o.shown = next.entry
+			c.shown = next.entry
 		}
 	default:
 		return in.PrimaryReleased
@@ -185,8 +259,8 @@ func (a *App) stepCorner(v *Viewer, w windowSpec, in appInput, id int) bool {
 	return true
 }
 
-func (a *App) cornerTip() tooltipTarget {
-	line, next := a.flow.modUI.dynamic.overlay.cornerLine()
+func (a *App) cornerTip(c *modCorner) tooltipTarget {
+	line, next := c.line()
 	if line == nil {
 		return tooltipTarget{}
 	}
@@ -194,5 +268,5 @@ func (a *App) cornerTip() tooltipTarget {
 	if next != nil {
 		hint = captionHint(hint, a.flow.menuText(fmt.Sprintf(a.flow.word("mods.corner.next"), next.entry.Caption)))
 	}
-	return tooltipTarget{tooltipText, cornerTipID + line.entry.Mod + "/" + line.entry.Name, tooltipLines(hint), a.tooltip.baseFont}
+	return tooltipTarget{tooltipText, cornerTipID + mapPlaces[c.id-1].name + "/" + line.entry.Mod + "/" + line.entry.Name, tooltipLines(hint), a.tooltip.baseFont}
 }

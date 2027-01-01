@@ -47,6 +47,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `on_before_damage` is also asked about the harm of a script, with the cause `"script"`.
 - [BASE] A mod script can cast a spell with `cast_spell`, from a unit or from a cell, without mana and book. A save keeps the spell in flight, the fire it leaves and the poison. In the example `burster` a dying orc leaves a Fire Ball.
 - [ROM2] The Towns page of the editor now adds a town to the second game, sets when a town opens and closes and whose goods its shop sells, and closes Kaarg or the druids' town. The mark of a mod's town is dragged on the World map page in both games. The assistant does the same.
+- [BASE] A mod can now put its small button into each of the four corners of the statistics card below the portrait in a mission. It works like the one in the corner of the portrait.
 
 ## 0.184.0
 

@@ -77,7 +77,7 @@ func (f *flow) orderPress(view modui.View, order modui.PressOrder) {
 }
 
 // pressAnswered shows the answer of a press after its step. Only the page that
-// was pressed, or the portrait on the bare map, opens another or closes.
+// was pressed, or a corner on the bare map, opens another or closes.
 func (f *flow) pressAnswered(answer modui.PressAnswer) {
 	m := &f.modUI
 	row := modui.Row{Messages: answer.Messages}
@@ -108,7 +108,7 @@ func (f *flow) pressAnswered(answer modui.PressAnswer) {
 		}
 	}
 	if i := slices.IndexFunc(m.screens, func(s ModScreen) bool {
-		return s.Entry != nil && s.Entry.Place == modui.Portrait && s.Entry.Mod == answer.Mod && s.Entry.Name == answer.Page
+		return s.Entry != nil && modui.IsCorner(s.Entry.Place) && s.Entry.Mod == answer.Mod && s.Entry.Name == answer.Page
 	}); i >= 0 && f.screen == ScreenMap {
 		f.showAnswer(m.screens[i].Entry, row, err, host, true)
 		return

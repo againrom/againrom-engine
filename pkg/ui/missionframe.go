@@ -205,8 +205,10 @@ func (v *Viewer) frameLayers(set []missionLayer) []missionLayer {
 		if at := place("message"); at >= 0 {
 			out = slices.Insert(out, at, modMapLayer())
 		}
-		if at := place("panel"); at >= 0 && len(o.corner) > 0 {
-			out = slices.Insert(out, at+1, cornerLayer())
+		if at := place("structure readout"); at >= 0 {
+			for i, c := range o.corners {
+				out = slices.Insert(out, at+1+i, cornerLayer(c))
+			}
 		}
 	}
 	return out

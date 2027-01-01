@@ -139,9 +139,9 @@ func (s *scriptLimits) addPage(source, name string, a starlark.Tuple, kw []starl
 				return nil, fmt.Errorf("%s takes no hero or key", e.Place)
 			}
 		case "game", "panel", "hero", "inventory", "book":
-		case modui.Portrait:
+		case "portrait", "stats-top-left", "stats-top-right", "stats-bottom-left", "stats-bottom-right":
 			if r.hint != starlark.None {
-				return nil, errors.New("portrait takes no tip=: give it to the button")
+				return nil, fmt.Errorf("%s takes no tip=: give it to the button", e.Place)
 			}
 		default:
 			if !modui.IsTownPlace(e.Place) {
@@ -754,7 +754,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			input.Freeze()
 			t := &starlark.Thread{Name: e.Mod}
 			steps := uint64(32768)
-			if e.Place == "hud" || e.Place == modui.Portrait && act == nil {
+			if e.Place == "hud" || modui.IsCorner(e.Place) && act == nil {
 				steps = 2048
 			}
 			limitThread(t, steps)
@@ -822,11 +822,11 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 						return tok.row, nil
 					}
 					err = errors.New("expected a map line")
-				} else if e.Place == modui.Portrait {
+				} else if modui.IsCorner(e.Place) {
 					if tok.row.Kind == "" || tok.row.Kind == "button" && tok.row.Style == smallStyle {
 						return tok.row, nil
 					}
-					err = errors.New(portraitFill)
+					err = errors.New(cornerFill(e.Place))
 				} else if tok.row.Kind == "window" || tok.row.Kind == "room" && e.Place == "town" {
 					err = checkPageIDs(tok.row, map[string]bool{})
 					if err == nil {

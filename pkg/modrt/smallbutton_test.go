@@ -111,22 +111,31 @@ func TestTheSmallButtonOfAScript(t *testing.T) {
 		"main.star": "def page(v):\n    return ui.window('W')\nui.entry('town','W',page,style='small')\n"}}), "rom1-en", nil, Options{}); err == nil || !strings.Contains(err.Error(), entryNoSmall) {
 		t.Error("a small button of a town square:", err)
 	}
-	for _, c := range []struct{ body, fault string }{
-		{"return None", ""},
-		{"return ui.icon('go','Go'," + pic + ",on_press=act)", ""},
-		{"return ui.button('go','Go',icon=" + pic + ",style='small',on_press=act)", ""},
-		{"return ui.button('go','Go',on_press=act)", portraitFill},
-		{"return ui.window('W')", portraitFill},
-	} {
-		r := load(act + "def corner(v):\n    " + c.body + "\nui.entry('portrait','Corner',corner,hero='any',key=True)\n")
-		_, err := r.Views[0].Fill(modui.View{})
-		if c.fault == "" {
-			if len(r.PageErrors) != 0 || err != nil {
-				t.Error(c.body, r.PageErrors, err)
+	for _, place := range []string{modui.Portrait, modui.StatsBottomRight} {
+		for _, c := range []struct{ body, fault string }{
+			{"return None", ""},
+			{"return ui.icon('go','Go'," + pic + ",on_press=act)", ""},
+			{"return ui.button('go','Go',icon=" + pic + ",style='small',on_press=act)", ""},
+			{"return ui.button('go','Go',on_press=act)", cornerFill(place)},
+			{"return ui.window('W')", cornerFill(place)},
+		} {
+			r := load(act + "def corner(v):\n    " + c.body + "\nui.entry('" + place + "','Corner',corner,hero='any',key=True)\n")
+			_, err := r.Views[0].Fill(modui.View{})
+			if c.fault == "" {
+				if len(r.PageErrors) != 0 || err != nil {
+					t.Error(place, c.body, r.PageErrors, err)
+				}
+			} else if len(r.PageErrors) != 1 || !strings.HasPrefix(r.PageErrors[0], "practice/main.star:4:") || !strings.Contains(r.PageErrors[0], c.fault) ||
+				err == nil || !strings.Contains(err.Error(), c.fault) {
+				t.Error(place, c.body, r.PageErrors, err)
 			}
-		} else if len(r.PageErrors) != 1 || !strings.HasPrefix(r.PageErrors[0], "practice/main.star:4:") || !strings.Contains(r.PageErrors[0], c.fault) ||
-			err == nil || !strings.Contains(err.Error(), c.fault) {
-			t.Error(c.body, r.PageErrors, err)
+		}
+	}
+	for _, place := range []string{modui.Portrait, modui.StatsTopLeft} {
+		_, err := Load(makeMods(t, map[string]map[string]string{"practice": {mod.ManifestName: practiceManifest,
+			"main.star": "def corner(v):\n    return None\nui.entry('" + place + "','Corner',corner,hero='any',key=True,tip='x')\n"}}), "rom1-en", nil, Options{})
+		if err == nil || !strings.Contains(err.Error(), "takes no tip=") {
+			t.Error(place, "a tip on the entry of a corner:", err)
 		}
 	}
 }
