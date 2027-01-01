@@ -264,9 +264,16 @@ func TestOnlyATextAndTheRegistryChangeState(t *testing.T) {
 	if FilesChangeState(art) || FilesChangeState(nil) {
 		t.Fatal("a picture or a sound changes state")
 	}
-	for _, k := range []FileKind{FileText, FileRegistry} {
-		if !FilesChangeState(append(slices.Clone(art), InstallFile{Kind: k})) {
-			t.Fatalf("a %s does not change state", k)
+	stated := map[FileKind]bool{FilePicture: false, FileSound: false, FileText: true, FileRegistry: true}
+	for _, k := range dataKinds {
+		if k.install == "" {
+			continue
+		}
+		changes, ok := stated[k.install]
+		if !ok {
+			t.Errorf("%s: the kind %q has no stated answer whether it changes play", k.Name, k.install)
+		} else if got := FilesChangeState(append(slices.Clone(art), InstallFile{Kind: k.install})); got != changes {
+			t.Errorf("%s: a %s changes state = %v, want %v", k.Name, k.install, got, changes)
 		}
 	}
 }
