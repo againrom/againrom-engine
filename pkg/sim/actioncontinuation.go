@@ -35,6 +35,7 @@ type AttachedEffectCaster struct {
 	Target, Caster EntityID
 	Spell          uint16
 	HasCaster      bool
+	Script         bool `json:",omitempty"`
 }
 type ActionHealingPolicy struct {
 	Present bool
@@ -200,7 +201,7 @@ func (w *World) Actions() ActionContinuations {
 		if indexOfEntity(w.entities, e.Target) < 0 {
 			continue
 		}
-		a.EffectCasters = append(a.EffectCasters, AttachedEffectCaster{e.Target, e.Caster, e.Spell, e.HasCaster})
+		a.EffectCasters = append(a.EffectCasters, AttachedEffectCaster{e.Target, e.Caster, e.Spell, e.HasCaster, e.Script})
 	}
 	listWidth := w.playerListWidth()
 	for _, p := range w.autoHealing[:listWidth] {
@@ -434,6 +435,10 @@ func (a *ActionContinuations) RemapActors(ref func(EntityID, bool) (EntityID, er
 		}
 	}
 	for i := range a.Scripts {
+		if c := &a.Scripts[i]; c.HasSource && apply(&c.Source, false) != nil {
+			// A spell whose source is gone is nobody's.
+			c.Source, c.HasSource = 0, false
+		}
 		if a.Scripts[i].AtUnit {
 			if err := apply(&a.Scripts[i].Target, false); err != nil {
 				return err
@@ -683,10 +688,11 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 
 // restoreScriptCast puts c at the end of the script casts that wait.
 func (w *World) restoreScriptCast(c ScriptCast) error {
-	if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 || c.Announced && !c.AtUnit {
+	if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 || c.Announced && !c.AtUnit || c.HasSource && !c.Script || !c.HasSource && c.Source != 0 {
 		return fmt.Errorf("sim: invalid pending script cast")
 	}
-	w.casts = append(slices.Clone(w.casts), scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced})
+	w.casts = append(slices.Clone(w.casts), scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced,
+		Script: c.Script, HasSource: c.HasSource, Source: c.Source})
 	return nil
 }
 

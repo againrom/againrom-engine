@@ -632,7 +632,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				if w.weaponForAttack(i, ti, true) {
 					return
 				}
-				if e = &w.entities[i]; w.removedNow(e.ID) {
+				if e = &w.entities[i]; w.removedNow(e.ID) || w.scripted.felled > 0 && !e.Alive() {
 					return
 				}
 			}

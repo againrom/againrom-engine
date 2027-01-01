@@ -130,7 +130,14 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 		// applyCommands limits the presses of each player.
 		calls = &rules.Calls{}
 	}
+	felled := w.scripted.felled
 	n := calls.Ask(kind, d, e)
+	if n != 0 && w.scripted.felled != felled {
+		// A unit the function itself has felled does nothing it answers for him.
+		if i := indexOfEntity(w.entities, EntityID(e.Hero.ID)); i >= 0 && !w.entities[i].Alive() {
+			n = 0
+		}
+	}
 	if passed := change.Next; passed != nil {
 		// A mod that gave no answer has its change whatever comes of the answer.
 		w.applyRuleChange(EntityID(e.Hero.ID), *passed)

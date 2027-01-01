@@ -41,6 +41,8 @@ type cellEffect struct {
 	DamageMax int32
 	Cells     []uint16
 	Current   *CurrentAreaPayload
+	// Script: a mod's script cast it.
+	Script bool
 }
 
 // Only the unshaped, test-only mode0 predecessor uses the old anchor cap.
@@ -184,6 +186,7 @@ func (w *World) decayCellEffects(obs *castObs) {
 }
 
 func (w *World) tickCellEffect(index int, obs *castObs) bool {
+	defer w.quietly(w.effects[index].Script)()
 	e := w.effects[index]
 	if e.stopped() || e.Mode != areaModeCloud && e.Remaining <= 1 {
 		w.effects[index].Cells = nil
@@ -497,6 +500,7 @@ func (w *World) addAreaEffect(e cellEffect) bool {
 	if ordered {
 		w.prepareEffectAppend()
 	}
+	e.Script = w.scripted.quiet
 	w.effects = append(w.effects, e)
 	if ordered {
 		w.noteEffectAppend(WorldEffectRef{Kind: EffectNativeArea, Index: uint32(len(w.effects) - 1)})

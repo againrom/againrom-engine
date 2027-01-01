@@ -2,17 +2,18 @@ package sim
 
 import "fmt"
 
-// pictureKey tells whether what a run has read of the map still holds: a step
-// or a new unit ends it, and so does another viewer.
+// pictureKey tells whether what a run has read of the map still holds: a step,
+// a new unit or one a script felled ends it, and so does another viewer.
 type pictureKey struct {
 	tick   uint64
 	units  int
 	left   int
+	felled int
 	viewer uint32
 }
 
 func (u *ScriptUnits) pictureKey() pictureKey {
-	return pictureKey{u.w.tick, len(u.w.entities), len(u.w.scripted.leaving), u.viewer}
+	return pictureKey{u.w.tick, len(u.w.entities), len(u.w.scripted.leaving), u.w.scripted.felled, u.viewer}
 }
 
 // unitPlaces are the living units on the map by id, those alone the viewer is

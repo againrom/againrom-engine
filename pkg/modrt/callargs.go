@@ -151,7 +151,9 @@ var (
 	wantNumber = wanted{"a number", "number"}
 	wantOwner  = wanted{"a number", "number none"}
 	wantName   = wanted{"a name in quotes", "text"}
+	wantKind   = wanted{"a word in quotes", "text none"}
 	wantNear   = wanted{"a unit or a cell (x, y)", "tuple none"}
+	wantPlace  = wanted{"a unit or a cell (x, y)", "tuple"}
 	// A unit comes from the event or the view, never from writing.
 	wantUnit = wanted{"a unit", "none"}
 )
@@ -175,6 +177,8 @@ var argKinds = map[string]struct {
 	"fail":          {places: []wanted{wantText}},
 	"spawn_unit":    {places: []wanted{wantName, wantNumber, wantNumber, wantOwner, wantOwner}},
 	"remove_unit":   {places: []wanted{wantUnit}},
+	"deal_damage":   {places: []wanted{wantUnit, wantNumber, wantUnit, wantKind}},
+	"cast_spell":    {places: []wanted{wantPlace, wantName, wantPlace, wantOwner}},
 	"get_units":     {places: []wanted{wantNear, wantOwner, wantOwner}},
 	"give_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
 	"take_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
@@ -299,6 +303,8 @@ var callShapes = func() map[string]callShape {
 		"ui.icon":         {"id label *more", "icon? line? tip? on_press? state? setting? off?"},
 		"spawn_unit":      {"name x y owner? tier?", ""},
 		"remove_unit":     {"unit", ""},
+		"deal_damage":     {"unit amount source? kind?", ""},
+		"cast_spell":      {"source spell target power?", ""},
 		"cell":            {"x y who?", ""},
 		"get_players":     {"", ""},
 		"get_relation":    {"a b", ""},

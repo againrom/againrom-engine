@@ -512,11 +512,12 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		obs = &castObs{}
 	}
 	clear(w.ruleCalls[:])
-	w.scripted.inStep, w.scripted.listens, w.scripted.spawned = true, w.rules.Listening(), 0
+	w.scripted.inStep, w.scripted.listens, w.scripted.spawned, w.scripted.cast, w.scripted.felled = true, w.rules.Listening(), 0, 0, 0
 	w.scripted.chances, w.scripted.began = 0, w.tick
 	defer func() {
 		w.scripted.inStep, w.scripted.facts, w.scripted.leaving = false, stepFacts{}, nil
 		w.scripted.chances, w.scripted.began = 0, 0
+		w.scripted.spawned, w.scripted.cast, w.scripted.felled = 0, 0, 0
 		clear(w.ruleCalls[:])
 	}()
 	if len(w.handSets) != 0 && w.wearRule != nil && w.rules.Listens(ruleWeapon) {

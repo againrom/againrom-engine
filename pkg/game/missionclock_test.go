@@ -24,8 +24,9 @@ func (w ringWords) ItemWord(item *sim.ItemInstance) string {
 // Two machines stay equal while scripts act each second, look for the units
 // round a hero and give and take things, also when one of them joins from a
 // save on a second, before it and after it. No second is lost or told twice,
-// and the example ring hurts its bearers each fifth one. The unit the script
-// sends away as another comes is gone on both and in the SAVE.
+// and the example ring hurts the enemy beside its bearer each fifth one and spares
+// the bearer. The unit the script sends away as another comes is gone on both and
+// in the SAVE.
 func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
 	ring, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "examples", "thorn-ring", "main.star"))
 	if err != nil {
@@ -33,6 +34,7 @@ func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
 	}
 	const script = `def on_second(e):
     u = e.party[0]
+    for foe in get_units(owner=3): modify_hp(foe, 100)
     near = get_units(near=u, reach=4)
     every = get_units(near=u)
     for i in range(len(near)):
@@ -66,16 +68,18 @@ func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
 	for i := range 20 * rules.ScriptSecond {
 		tick := first.Tick()
 		bearer, _ := first.Entity(2)
-		sim.StepReported(first, nil)
+		report := sim.StepReported(first, nil)
 		sim.Step(second, nil)
 		if first.Hash() != second.Hash() {
 			t.Fatal("the machines differ at tick", first.Tick())
 		}
 		if tick%rules.ScriptSecond == 0 {
 			seconds++
-			if now, _ := first.Entity(2); tick/rules.ScriptSecond%5 == 0 && now.HP >= bearer.HP {
-				t.Fatal("the ring spared its bearer at tick", tick, now.HP)
-			}
+		}
+		// A blow takes 5 or more.
+		thorns := slices.ContainsFunc(report.Damages, func(d sim.DamageEvent) bool { return d.Target == 9 && d.BeforeHP-d.AfterHP == 2 })
+		if now, _ := first.Entity(2); thorns != (tick%(5*rules.ScriptSecond) == 0) || now.HP != bearer.HP {
+			t.Fatal("tick", tick, "the ring hurts the enemy:", thorns, "its bearer stands at", now.HP)
 		}
 		if n := first.Balance(sim.SelfSlot) - gold; n%1000 != seconds || n < 1000*seconds || things(first) != had+seconds {
 			t.Fatal("tick", tick, "seconds", seconds, "gold", n, "things", things(first)-had)

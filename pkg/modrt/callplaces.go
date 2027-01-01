@@ -103,6 +103,8 @@ const (
 	invalidAnswer = "expected None, close, set, reset, swap, take or open in this place"
 	unitInEvent   = "only an event of a mission or a press on a map puts a unit on the map"
 	unitOutEvent  = "only an event of a mission or a press on a map takes a unit off the map"
+	unitHurtIn    = "only an event of a mission or a press on a map hurts a unit"
+	spellCastIn   = "only an event of a mission or a press on a map casts a spell"
 	sidesInEvent  = "only an event of a mission or a press on a map changes a relation"
 	cellAtLoad    = "a file has no map while it loads. Ask in an event or a window"
 	cellInTown    = "a town has no map. Ask in an event, or in a window of the map"
@@ -140,8 +142,13 @@ var callRules = func() map[string]callRule {
 	noUnitHere, noSidesHere := noMap, noRelation
 	noneOut := soft(unitOutEvent)
 	noneOutHere := noneOut
+	noHarm := soft(unitHurtIn)
+	noHarmHere := noHarm
+	noSpell := soft(spellCastIn)
+	noSpellHere := noSpell
 	noNear := soft(cellInTown)
-	noUnitHere.word, noSidesHere.word, noneOutHere.word = "mods.act.map", "mods.act.map", "mods.act.map"
+	noUnitHere.word, noSidesHere.word, noneOutHere.word, noHarmHere.word = "mods.act.map", "mods.act.map", "mods.act.map", "mods.act.map"
+	noSpellHere.word = "mods.act.map"
 	harm, unseen := no(harmOnly), no(noScreen)
 	noChance := soft(chanceNowhere)
 	noChance.word = "mods.act.chance"
@@ -181,6 +188,12 @@ var callRules = func() map[string]callRule {
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noneOut, inMapPress: ok, inMenuPress: noneOutHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(unitOutEvent)},
 		"remove_unit")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noHarm, inMapPress: ok, inMenuPress: noHarmHere,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(unitHurtIn)},
+		"deal_damage")
+	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noSpell, inMapPress: ok, inMenuPress: noSpellHere,
+		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(spellCastIn)},
+		"cast_spell")
 	add(townAction, [callPlaces]ruling{atLoad: still, inDrawing: still, inTownPress: noRelation, inMapPress: ok, inMenuPress: noSidesHere,
 		inFact: ok, inAward: ok, inQuestion: ok, inYesNo: ok, inHarm: harm, inBetween: no(sidesInEvent)},
 		"set_relation")

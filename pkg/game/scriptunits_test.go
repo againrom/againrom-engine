@@ -157,7 +157,8 @@ func unitBlow(t *testing.T, things int) (*sim.World, rules.Event) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := sim.NewStockedWorld(33, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, sim.Terrain{}, ents, script, sim.Relations{}, nil, stock)
+	spells := []sim.SpellRule{{ID: 1, TargetsUnit: true, Damaging: true, DamageMax: 1}, {ID: 2, Area: true, Damaging: true, DamageMax: 1}, {ID: 3, Area: true, Damaging: true, DamageMax: 1}}
+	w, err := sim.NewStockedSpelledWorld(33, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, sim.Terrain{}, ents, script, sim.Relations{}, nil, stock, spells)
 	if err != nil {
 		t.Fatal(err)
 	}

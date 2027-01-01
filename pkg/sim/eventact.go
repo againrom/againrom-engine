@@ -17,6 +17,7 @@ type (
 	itemFacts     = rules.ItemFacts
 	enchantment   = rules.Enchantment
 	enchantChoice = rules.EnchantChoice
+	scriptHarm    = rules.Harm
 )
 
 // eventAct is what a script may change while an event of a step runs.

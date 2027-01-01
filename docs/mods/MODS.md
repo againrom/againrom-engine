@@ -968,7 +968,7 @@ sees what the scripts before it changed.
 There is no event for a miss, a blow the armour stops, healing, health a
 map trigger or a taken off item takes, the health Fire Sacrifice costs,
 damage to a building or harm to a decayed body. Health a script takes
-with `modify_hp` gives none either, so an answer cannot call itself.
+with `modify_hp`, `deal_damage` or `cast_spell` gives none either, so an answer cannot call itself.
 
 Copy [vampire](examples/vampire/) to `mods/vampire/` or create these four files.
 A hero gets back a share of the health his blows, spells and poison take from
@@ -1109,10 +1109,10 @@ ui.entry("book", NAME, page, hero="mage", key=True)
 
 #### Change harm with `on_before_damage(e)`
 
-The game asks once for each loss of health a blow, a spell or poison is about to
+The game asks once for each loss of health a blow, a spell, poison or a script is about to
 deal, after armour and every resistance and before the health goes. The script
 lets the harm stand, gives another number or calls it a miss. These are the losses
-`on_damage` tells of. The question stands before `on_damage` and `on_spell_hit`,
+`on_damage` tells of, and those of `deal_damage` and `cast_spell`, which it does not tell. The question stands before `on_damage` and `on_spell_hit`,
 at the moment of the harm, when other units have still to act in this tick.
 A large unit under an area spell is asked for on each of its cells.
 
@@ -1122,8 +1122,8 @@ A large unit under an area spell is asked for on each of its cells.
 | `target` | Who is about to lose health |
 | `damage` | The harm after armour and resistance, as the mods before this one left it |
 | `rolled` | All this harm before armour and every resistance, the elemental parts of a blow included |
-| `cause` | `"blow"`, `"spell"` or `"poison"` |
-| `spell` | The word of the spell, as in `on_cast`, or `None` for a blow |
+| `cause` | `"blow"`, `"spell"`, `"poison"` or `"script"` |
+| `spell` | The word of the spell, as in `on_cast`, also for one of `cast_spell`. `None` for a blow and for `deal_damage` |
 | `skill` | The skill this harm trains in the attacker, 1 to 5, or 0 for none |
 
 | Answer | What happens |
@@ -1138,6 +1138,7 @@ A large unit under an area spell is asked for on each of its cells.
 | `"blow"` | A swing or a shot | A blow the armour stopped. `on_attack_finished` gives `hit = 1` and `damage = 0` | A miss. `on_attack_finished` gives `hit = 0`, with `hit_worth` as after any miss, and `on_training` can pay for it |
 | `"spell"` | A book, a scroll, a weapon, a building, the map, an area, Drain Life, an effect that lowers health at once or by pulses | The spell has reached the target and takes nothing. `on_spell_hit` gives `damage = 0`. Drain Life gives nothing | The same as 0 |
 | `"poison"` | Each bite of poison | This bite takes nothing. The poison stays | The same as 0 |
+| `"script"` | [`deal_damage`](#hurt-a-unit) of any mod and the harm of a spell of [`cast_spell`](#cast-a-spell). `attacker` is the `source` | `deal_damage` returns 0, and the function that called it goes on. The spell takes nothing | The same as 0 |
 
 After 0 or `"miss"` nothing was lost, so `on_damage` is not told at all. After
 another number it tells the health truly lost. Experience, the credit for the
@@ -1145,7 +1146,7 @@ kill, the spell a weapon casts on a wound and what Drain Life gives all follow
 the harm answered.
 
 The game does not ask about a miss, harm the armour left at 0, a building, a
-decayed body, health a script changes and everything else `on_damage` leaves out.
+decayed body, health a script changes with `modify_hp` and everything else `on_damage` leaves out.
 It makes its own draws for the blow or the spell before it asks, so a mod that
 answers `None` changes nothing in the fight. The forecast in `e.attacks` and
 `hit_worth` do not know what a mod will answer.
@@ -1381,7 +1382,7 @@ A loss, a restart, a mission left, the last mission of the campaign and a networ
 The commands of a [town button](#change-something-in-a-town) work here with the same bounds, `enchant_item` too, and so do `set_state`,
 `modify_state` and `set_setting`. What they change stands in the next save. `give_experience` to the party
 divides the amount among its living heroes. `has_room`, `print` and [`chance`](#act-by-chance) work as in a town. There is no
-map and no screen: `cell`, `get_players`, `get_relation`, `get_units`, `remove_unit`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
+map and no screen: `cast_spell`, `cell`, `deal_damage`, `get_players`, `get_relation`, `get_units`, `remove_unit`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
 stop the function, and `-check` names the line. Every mod is told, in load order.
 
 The hires of the campaign can be changed here and nowhere else:
@@ -1432,9 +1433,11 @@ It is one call for the whole map, whoever plays, and every mod gets it in load o
 | Who pays with `pay` | The one person who plays, while a hero of his lives. With several persons, or without a hero, it stops the function with the reason `gold`. `modify_gold(unit, sum)` works always |
 | Whose settings are read | A setting of one hero is that of `e.party[0]` when one person plays, and `None` with several |
 
-Copy [thorn-ring](examples/thorn-ring/) to `mods/thorn-ring/`. Each five seconds a plain silver ring hurts the hero who wears it.
+Copy [thorn-ring](examples/thorn-ring/) to `mods/thorn-ring/`. Each five seconds a plain silver ring
+takes 2 health from every enemy who stands beside the hero who wears it. Who dies of it is that hero's kill.
 
 ```python
+RING = "Uncommon Silver Ring"
 HARM = 2
 
 
@@ -1442,10 +1445,11 @@ def on_second(e):
     if e.time % 5 != 0:
         return
     for u in e.party:
-        rings = [i for i in u.worn if i.word == "Uncommon Silver Ring"]
-        if len(rings) > 0 and u.hp > HARM:
-            modify_hp(u, -HARM)
-            ui.float_text(u, "-", HARM)
+        if u.hp <= 0 or not [i for i in u.worn if i.word == RING]:
+            continue
+        for foe in get_units(near=u, reach=1):
+            if get_relation(u.owner, foe.owner) == "hostile":
+                deal_damage(foe, HARM, source=u)
 ```
 
 Mistakes to avoid:
@@ -2000,6 +2004,7 @@ The one source of randomness is [`chance`](#act-by-chance).
 | Acting calls | 64 per event handler or press, including messages, `give_experience` and `chance` |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | `spawn_unit` | 16 units per tick for all mods together, none while 2048 living units stand on the map |
+| `cast_spell` | 16 spells per tick for all mods together, none while 256 spells of scripts wait, fly or stand as an area |
 | `on_experience` | 64 calls per tick, 512 steps each |
 | `on_attack_started` | 64 calls per tick, 512 steps each |
 | `on_attack_finished` | 128 calls per tick, 512 steps each |
@@ -2510,7 +2515,7 @@ A later refusal leaves earlier payments in place.
 | `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes | no |
 | `get_units` | no | on a map | no | yes | no | no | yes | no | no |
 | `pay`, `modify_...`, `give_item`, `take_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
-| `spawn_unit`, `remove_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
+| `spawn_unit`, `remove_unit`, `deal_damage`, `cast_spell`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
 | `get_hires`, `set_hire`, `modify_hire`, `remove_hire` | no | no | no | no | no | no | no | no | yes |
 | `chance` | no | no | yes | yes | no | no | yes | yes | yes |
 | `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes | yes |
@@ -2535,7 +2540,7 @@ see [Change something in an event](#change-something-in-an-event).
 | `pay(sum)` | 0 to 2147483647 gold. Returns the balance after payment. | Too little gold. |
 | `modify_skill(unit, skill, amount)` | Adds to the trained level, from 1 to `skill.limit` (100). Sets experience for that level. Returns the level. | Wrong class or level outside the range. |
 | `modify_stat(unit, stat, amount)` | Adds to `stat.value`, from 1 to `stat.limit`. Returns the value. | The result falls outside the range. |
-| `modify_hp(unit, amount)` | Adds to current health, from 1. More than the unit can hold stops at `unit.max_hp`. Returns the health it has then. | Would kill the unit. |
+| `modify_hp(unit, amount)` | Adds to current health, from 1. More than the unit can hold stops at `unit.max_hp`. Returns the health it has then. | Would kill the unit. On a map [`deal_damage`](#hurt-a-unit) can. |
 | `modify_mana(unit, amount)` | Adds to current mana, from 0. More than the unit can hold stops at `unit.max_mana`. Returns the mana it has then. | Would go below zero. |
 | `modify_gold(unit, amount)` | Adds to the shared purse, from 0 to 2147483647. Returns the balance. | Would go outside the range. |
 | `enchant_item(unit, item, effect, amount, replace=None)` | Changes the worn piece in place and returns `None`. Takes no gold. | The hero, place or piece changed, or the effect does not fit. |
@@ -2670,8 +2675,8 @@ button with his `id` in its name and look for that `id` in `p.party`.
 
 | Question | Answer |
 |---|---|
-| Whom | Living units on the map that belong to the player who pressed, and only his gold |
-| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`remove_unit`](#take-a-unit-off-the-map), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Whom | Living units on the map that belong to the player who pressed, and only his gold. [`deal_damage`](#hurt-a-unit) also hurts the units of computer players he sees, and [`cast_spell`](#cast-a-spell) is cast at them. An area spell harms whoever stands there |
+| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`remove_unit`](#take-a-unit-off-the-map), [`deal_damage`](#hurt-a-unit), [`cast_spell`](#cast-a-spell), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
 | Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
 | What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
 | Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
@@ -2705,7 +2710,8 @@ def on_kill(e):
 | Who has stats and skills | Heroes and all other people, hired ones too. A creature has none, hired or not, and the function stops |
 | How far does a stat rise | By the room a potion of that stat still has. What the hero gained earlier in the same mission takes from it |
 | What about `enchant_item` | It changes the piece the unit wears. Health and mana stay as they are, or fall to a lower maximum. The weapon a hero has worn unchanged since he was created cannot be enchanted yet and is refused |
-| Can a command kill | No. `modify_hp` leaves at least 1, and no command starts another event |
+| Can a command kill | Only [`deal_damage`](#hurt-a-unit) and the spell of [`cast_spell`](#cast-a-spell). `modify_hp` leaves at least 1 |
+| Does a command start another event | Only a death does: it gives `on_kill`. `deal_damage` also asks `on_before_damage` at once, while your function waits. A spell asks it when it harms |
 
 `e` shows the start of the function, a command returns the new value.
 Windows belong to a press. `ui.message`, `ui.set`, `ui.open`, `ui.close` and the other window calls stop an event, `ui.float_text`
@@ -2714,7 +2720,7 @@ works, and `current_action` needs `on_experience`. `-check` names the file and t
 A refusal stops the function without a word to the player. What was done
 above it stays, and a question gets the ordinary choice of the game.
 `-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,
-`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map), a [removed one](#take-a-unit-off-the-map) and a [relation](#players-and-diplomacy) add their own reasons.
+`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map), a [removed one](#take-a-unit-off-the-map), a [hurt one](#hurt-a-unit) and a [relation](#players-and-diplomacy) add their own reasons.
 
 The game tests the answer to a question after the commands. A spell does not
 start if the function has spent its mana, a set of hands must still reach the enemy, and
@@ -2822,6 +2828,109 @@ A refusal changes nothing and stops the function. After a press the player reads
 Copy [familiar](examples/familiar/) to `mods/familiar/`. A squirrel comes to the hero in the first second of a mission and is gone
 after thirty. The mod keeps its `id` in [memory](#mod-memory) of scope `mission`, so a LOAD loses nothing and the next mission starts afresh.
 In the second game a new unit can get the number of a fallen one, so compare `type` as well as `id` before you remove a unit you remember.
+
+### Hurt a unit
+
+```python
+def on_attack_finished(e):
+    if e.hit and e.target != None and e.target.hp > 0:
+        deal_damage(e.target, 5, source=e.attacker, kind="fire")
+```
+
+`deal_damage(unit, amount, source=None, kind=None)` takes health from a living unit, who may die of it, and returns the health taken.
+It runs in any event of a mission except `on_before_damage`, and in a press on a map, in both games and in network play.
+Everyone sees and hears the harm as that of a spell.
+The units of the event keep showing the health they had when the function began. What was taken is in the answer of the call.
+
+| Argument | Meaning |
+|---|---|
+| `unit` | Who is hurt |
+| `amount` | 1 to 32767. Armour stops none of it |
+| `source` | The unit whose harm it is. A death is his kill. Without it a death is the kill of who struck the unit last, and nobody's if none did |
+| `kind` | The skill whose protection takes its percent off: `"fire"`, `"water"`, `"air"`, `"earth"` or `"astral"`, and for weapons `"blade"`, `"axe"`, `"bludgeon"`, `"pike"` or `"shooting"`. Without it nothing protects |
+
+A unit without health stands until his own next turn to act, within a tick, and falls then. Until then he is no living unit: `get_units` leaves him out
+and a second `deal_damage` is refused. His death is like any other, with a body, loot, gold, the count of kills, the tasks and `on_kill`.
+
+| `deal_damage` refuses | Reason in `-trace-rules` |
+|---|---|
+| The unit is not on the map: it has fallen, has no health left, has been removed, or sits in a shop, an inn or a building | `unit` |
+| In a press: a unit of another person, one of a computer player that is not seen now, or a `source` that is not a living unit of who pressed | `unit` |
+| There is no map, as in a town | `map` |
+
+A refusal changes nothing and stops the function. Two blows in one function need a look at the first answer: ask `get_units` again or hurt once.
+
+| Question | Answer |
+|---|---|
+| Who is told | `on_kill` at a death, in the next turns of the game. `on_damage` and `on_spell_hit` are not told. `on_before_damage` is asked first, with `cause` `"script"`, and may change the harm. Then the answer of `deal_damage` is what was truly taken |
+| Can it run forever | No. A function that hurts from `on_kill` is called once for each death, each after the one before it has ended, within the [calls of a tick](#rules-in-scripts) |
+| Experience | A fighter who is the `source` gets that of a kill. A mage gets none, as his kill names no spell. The wound itself gives none to either. Pay with `give_experience` if you want more |
+| Who cannot die | A unit the map has made undying loses health and stays |
+| The last hero | He can die of it, and the mission is lost as after any death |
+| The `source` has fallen or was removed | One whose body still lies there keeps the kill. One who is gone from the map has none, and nobody has it |
+| Does the unit strike back | The harm itself changes no relation and gives no order |
+| A save | A save between the harm and the fall holds both: the unit falls after the LOAD |
+| How many | One of the 64 commands of a call |
+
+### Cast a spell
+
+```python
+def on_kill(e):
+    if e.target.kind == "orc":
+        place = (e.target.x, e.target.y)
+        cast_spell(place, "Fire_Ball", place)
+```
+
+`cast_spell(source, spell, target, power=None)` casts a spell of the running game without mana, book, distance or a turn.
+It runs in any event of a mission except `on_before_damage`, and in a press on a map, in both games and in network play. It returns nothing.
+
+| Argument | Meaning |
+|---|---|
+| `source` | A unit or a cell `(x, y)` the spell flies from. A unit is the caster: a death by the spell is his kill. He needs no book, does not turn and goes on with what he does. From a cell nobody casts it |
+| `spell` | The word of the spell as events give it in `e.spell`, such as `"Fire_Ball"`. `"Teleport"`, `"Control_Spirit"`, `"Summon"` and `"Fire_Sacrifice"` are errors: they do nothing without a mage at his book or spend him |
+| `target` | A unit or a cell. An area spell at a unit lands on his cell. A spell for a unit, such as `"Heal"` or `"Fire_Arrow"`, needs a unit |
+| `power` | The skill it is cast with, 1 to 255. Without it 99, whoever the source is |
+
+Called in `on_second` or `on_mission_started` the spell lands in the same tick, from everywhere else in the next. Spells of one tick land in the order of the calls.
+
+| `cast_spell` refuses | Reason in `-trace-rules` |
+|---|---|
+| The unit in `source` has fallen or is not on the map. In a press: he is not a living unit of who pressed | `unit` |
+| The spell needs a unit and got a cell, or it does nothing to this unit, as one who has left the map | `target` |
+| In a press: the target is a unit of another person, or one of a computer player that is not seen now | `target` |
+| The cell is off the map. In a press: it is not seen now | `cell` |
+| All scripts together have cast 16 spells this tick, or 256 spells of scripts wait, fly or stand as an area | `limit` |
+| There is no map, as in a town | `map` |
+
+A refusal changes nothing and stops the function.
+
+| Question | Answer |
+|---|---|
+| Who is told | `on_kill` at a death. `on_damage` and `on_spell_hit` are not told of it, and nobody is asked with `on_cast`. `on_before_damage` is asked about each harm with `cause` `"script"`, and `spell` names the spell. This holds to the end of a wall, a cloud or a poison the spell leaves. A poison somebody lays anew is told of by who laid it last |
+| Can it run forever | No. Who casts from `on_kill` casts once for each death |
+| Experience | That of a kill goes to the source as for any spell. The harm itself and a healing give none |
+| The source falls or leaves before it lands | From one whose body still lies there it flies, and the kill is his. If he has left the map it flies from his last cell and is nobody's |
+| The target leaves before it lands | The spell is lost. One who walks away is followed |
+| One unit as both | It works: a mage can heal or burn himself |
+| A healing at an enemy | It does nothing, as from a book. From a cell it heals anybody |
+| `"Prismatic_Spray"` | With a unit as its source it strikes those round the target too, from a cell the target alone |
+| Does the unit strike back | One hit by a spell of a unit takes him for an enemy, as after any spell of his. A spell of nobody changes no relation |
+| How it looks | The flight, the picture and the sound of the spell. The source makes no movement |
+| A spell this game does not have | `-check` warns, and the call is an error that names the spell. A spell a mod brings into the game works |
+| A save | A spell that waits, flies, burns or poisons is saved and goes on after the LOAD, its source too |
+| How many | Each is one of the 64 commands of a call |
+
+Copy [burster](examples/burster/) to `mods/burster/`. An orc that dies leaves a Fire Ball on its cell. One orc may set off the next: each dies once, so the chain ends.
+
+```python
+KIND = "orc"
+
+
+def on_kill(e):
+    if e.target.kind == KIND:
+        place = (e.target.x, e.target.y)
+        cast_spell(place, "Fire_Ball", place)
+```
 
 ### Find the units near a place
 

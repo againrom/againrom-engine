@@ -147,14 +147,14 @@ var unitLeaveRules = []leaveRule{
 	{"entities[].Stride", actorRequired, fallNow, leaveActor, keepFallStep},
 	{"bookCasts[].Target", settledInSameStep, targetLost, leaveActor, loseCastTarget},
 	// loseCastTarget also tests these operands. The writer does not require them.
-	keeps("bookCasts[].Flight.Target casts[].Target", absentAllowed),
+	keeps("bookCasts[].Flight.Target casts[].Target casts[].Source", absentAllowed),
 	{"savedCellRecords[].FootGround.Entity savedCellRecords[].FootAir.Entity", absentAllowed, corpseTorn, leaveActor, releaseBodyCells},
 	{"savedGroups.Groups[].Members[].Entity", boundRequired, corpseTorn, leaveActor, leaveBodyGroup},
 	{"entities[].deadRank", identityKept, corpseTorn, leaveActor, rankBody},
 	{"attached[].Target", absentAllowed, corpseExpiry, leaveActor, expireLeavingBody},
 
 	{"bookCasts[].Target scrollCasts[].Target entities[].PendingOrder.Target", settledInSameStep, classGone, leaveActor, endCastsAtGone},
-	{"entities[].HeldOrder.Target entities[].EscortTarget casts[].Target deliveries[].Target", absentAllowed, classGone, leaveActor, endOrdersAtGone},
+	{"entities[].HeldOrder.Target entities[].EscortTarget casts[].Target casts[].Source deliveries[].Target", absentAllowed, classGone, leaveActor, endOrdersAtGone},
 
 	{"inn.InnGuests[].Entity", absentAllowed, playerLeaves | classGone, beforeRemoval, leaveInnGuests},
 	{"shops[].Guests[]", absentAllowed, playerLeaves | classGone, beforeRemoval, leaveShopGuests},

@@ -431,8 +431,10 @@ func (w *World) awardSpellDamage(ai, ti int, rule SpellRule, amount int64) {
 	w.spellExperience(ai, ti, rule, amount, "spell")
 }
 
+// spellExperience pays nothing for a spell of a script: only the death it
+// brings counts.
 func (w *World) spellExperience(ai, ti int, rule SpellRule, amount int64, cause string) {
-	if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
+	if w.scripted.quiet || ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 		return
 	}
 	t := &w.entities[ti]

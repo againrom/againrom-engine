@@ -164,6 +164,12 @@ type Act interface {
 	// RemoveUnit takes a unit off the map without a death. It returns the plain
 	// word of the refusal, empty for none.
 	RemoveUnit(unit Target) (refused string, err error)
+	// DealDamage takes health from a unit, which may die of it. It returns the
+	// health taken, or the plain word of the refusal.
+	DealDamage(unit Target, h Harm) (taken int64, refused string, err error)
+	// CastSpell casts a spell without mana, book and turn. It returns the plain
+	// word of the refusal, empty for none; an error is a spell no script casts.
+	CastSpell(c SpellCast) (refused string, err error)
 	// SetRelation changes how player from treats player to. It returns the plain
 	// word of the refusal, empty for none.
 	SetRelation(from, to int64, relation Relation) (refused string, err error)
@@ -173,6 +179,31 @@ type Act interface {
 type Target struct {
 	Recipient
 	Member string
+}
+
+// SpellPlace is a unit or a cell.
+type SpellPlace struct {
+	Unit   Target
+	OnUnit bool
+	X, Y   int32
+}
+
+// SpellCast is a spell of a script, which flies from From to At. Power 0 is the
+// one the map's own script takes when it names none.
+type SpellCast struct {
+	Spell    string
+	From, At SpellPlace
+	Power    int32
+}
+
+// Harm is the harm of a script. Armour stops none of it.
+type Harm struct {
+	Amount int64
+	// By is whose harm it is when Sourced.
+	By      Target
+	Sourced bool
+	// Kind is the skill whose protection counts, the zero Field for none.
+	Kind Field
 }
 
 type Field struct {

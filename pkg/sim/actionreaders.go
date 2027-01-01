@@ -107,7 +107,7 @@ func (n *World) restoreEffectCasters(casters []AttachedEffectCaster) error {
 			return fmt.Errorf("sim: current effect caster lost its attachment")
 		}
 		rows[key]++
-		n.attached[i].Caster, n.attached[i].HasCaster = row.Caster, row.HasCaster
+		n.attached[i].Caster, n.attached[i].HasCaster, n.attached[i].Script = row.Caster, row.HasCaster, row.Script
 	}
 	return nil
 }

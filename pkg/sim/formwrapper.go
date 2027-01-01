@@ -69,6 +69,7 @@ func (w *World) appendFormWrappers(b []byte) []byte {
 
 func init() {
 	formWrappers = []formWrapper{
+		{scriptMarkFormVersion, "SCM1", trailerSpan32, baseOlder, scriptMarkRows.unmarshalRows, scriptMarkRows.appendRows},
 		{handHoldFormVersion, "HHD1", trailerSpan32, baseOlder, handHoldRows.unmarshalRows, handHoldRows.appendRows},
 		{clearPathFormVersion, "CLR1", trailerSpan32, baseOlder, clearPathRows.unmarshalRows, clearPathRows.appendRows},
 		{autoSeriesFormVersion, "ASR1", trailerSpan32, baseOlder, autoSeriesRows.unmarshalRows, autoSeriesRows.appendRows},

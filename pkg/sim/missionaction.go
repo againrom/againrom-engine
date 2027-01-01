@@ -85,7 +85,7 @@ func (w *World) MissionActions(recorded func(EntityID) SavedActorOrder) *Mission
 	for _, c := range all.EffectCasters {
 		// The rows of one spell on one unit are told apart by their places.
 		if slices.ContainsFunc(all.EffectCasters, func(o AttachedEffectCaster) bool {
-			return (o.HasCaster || o.Caster != 0) && o.Target == c.Target && o.Spell == c.Spell
+			return (o.HasCaster || o.Caster != 0 || o.Script) && o.Target == c.Target && o.Spell == c.Spell
 		}) {
 			out.Casters = append(out.Casters, c)
 		}

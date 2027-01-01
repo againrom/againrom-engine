@@ -8,7 +8,8 @@ import (
 )
 
 // lossCause is what took health. lossEffect is a spell that lowers it with an
-// effect of its own, for which the game pays no award.
+// effect of its own, for which the game pays no award. lossScript is a call of a
+// script, and the word for its spell: the scripts are asked about it and told nothing.
 type lossCause uint8
 
 const (
@@ -16,9 +17,10 @@ const (
 	lossSpell
 	lossPoison
 	lossEffect
+	lossScript
 )
 
-var lossWords = [...]string{lossBlow: "blow", lossSpell: "spell", lossPoison: "poison", lossEffect: "spell"}
+var lossWords = [...]string{lossBlow: "blow", lossSpell: "spell", lossPoison: "poison", lossEffect: "spell", lossScript: "script"}
 
 // harm is health about to be taken: rolled before armour and every resistance,
 // amount after them.
@@ -44,14 +46,18 @@ func (w *World) dealt(ai, ti int, h harm) (amount int64, missed bool) {
 	return amount, missed
 }
 
-// askHarm asks for each loss noteLoss would tell of.
+// askHarm asks for each loss noteLoss would tell of, and for that of a script.
 func (w *World) askHarm(ai, ti int, h harm) (amount int64, missed bool) {
 	t := &w.entities[ti]
 	if !w.scripted.inStep || !untornActor(t) || !t.canLoseHealth() {
 		return h.amount, false
 	}
 	d := w.rules.Decision(rules.BeforeDamage)
-	e := rules.Event{Cause: lossWords[h.cause], Tick: w.tick, NoHero: true, Enemy: ruleUnit(t), Damage: h.amount, Rolled: h.rolled}
+	cause := h.cause
+	if w.scripted.quiet {
+		cause = lossScript
+	}
+	e := rules.Event{Cause: lossWords[cause], Tick: w.tick, NoHero: true, Enemy: ruleUnit(t), Damage: h.amount, Rolled: h.rolled}
 	if w.ruleCalls[rules.BeforeDamage] >= d.Calls {
 		d.Decide(e, true)
 		return h.amount, false
@@ -138,8 +144,11 @@ func (r *spellRun) add(lost int64) {
 // noteLoss keeps what unit ti, who stood as before, has just lost to unit ai,
 // below 0 for none. Nothing is told here: the act that hurts is half done.
 func (w *World) noteLoss(ai, ti int, before *Entity, cause lossCause, spell uint16) {
+	if cause == lossScript {
+		return
+	}
 	w.scripted.facts.running.add(int64(before.HP) - int64(w.entities[ti].HP))
-	if w.rules.Listens(rules.Damage) {
+	if w.rules.Listens(rules.Damage) && !w.scripted.quiet {
 		w.keepLoss(ai, ti, before, cause, spell)
 	}
 }
@@ -172,7 +181,7 @@ func (w *World) keepLoss(ai, ti int, before *Entity, cause lossCause, spell uint
 // lossCredit is the skill of unit ai that a loss of unit ti trains, by the
 // award the game itself pays for it.
 func (w *World) lossCredit(ai, ti int, cause lossCause, spell uint16) skillCredit {
-	if cause == lossEffect || !w.deedCounts(ai, ti) {
+	if cause == lossEffect || cause == lossScript || w.scripted.quiet || !w.deedCounts(ai, ti) {
 		return skillCredit{}
 	}
 	if cause != lossBlow {
@@ -197,7 +206,7 @@ func (w *World) schoolCredit(ai, ti int, spell uint16) skillCredit {
 // beginSpell opens the application of rule by unit ci, below 0 for none, to
 // unit ti. A spell that moves or makes a unit reaches none.
 func (w *World) beginSpell(ci, ti int, rule SpellRule) {
-	if !w.rules.Listens(rules.SpellHit) || !w.scripted.inStep {
+	if !w.rules.Listens(rules.SpellHit) || !w.scripted.inStep || w.scripted.quiet {
 		return
 	}
 	switch payloadOf(rule) {

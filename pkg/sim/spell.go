@@ -344,8 +344,7 @@ func (w *World) landPayload(ci, ti int, rule SpellRule, power int32) bool {
 		// his own people included (MAGIC-TARGET-017, R2-ENGINE-2235). The cast
 		// is paid and shown; only the health stays unchanged.
 		// A script cast has no caster and no side.
-		if !rule.HealHostile && !rule.unbidden && ci >= 0 && ci < len(w.entities) &&
-			w.hostileTo(&w.entities[ci], &w.entities[ti]) {
+		if w.healsNoEnemy(ci, ti, rule) {
 			w.scripted.facts.running = spellRun{}
 			return true
 		}
@@ -393,6 +392,13 @@ func (w *World) landPayload(ci, ti int, rule SpellRule, power int32) bool {
 	}
 	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)
 	return lasts && w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
+}
+
+// healsNoEnemy reports a heal of unit ci that unit ti gets nothing of, as its
+// enemy.
+func (w *World) healsNoEnemy(ci, ti int, rule SpellRule) bool {
+	return rule.Restorative && !rule.HealHostile && !rule.unbidden && ci >= 0 && ci < len(w.entities) &&
+		w.hostileTo(&w.entities[ci], &w.entities[ti])
 }
 
 // spellPayload is what one application of a spell does to a unit.
@@ -1327,18 +1333,9 @@ func (w *World) sessionBlessed(ci int) bool {
 }
 
 func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
-	target := &w.entities[vi]
-	before := *target
 	base, spread := w.payloadPair(ci, rule, power)
 	amount, rolled := w.spellDamageAmount(ci, vi, base, spread, rule.School)
-	amount, _ = w.dealt(ci, vi, harm{lossSpell, rule.ID, rolled, amount})
-	target.loseHealth(amount)
-	w.noteLoss(ci, vi, &before, lossSpell, rule.ID)
-	w.reportHealthLoss(before, vi)
-	// A blow that fells its victim leaves the same residue any other one
-	// does — clearFelled is the one rule for that, called here on its own
-	// terms (step.go).
-	w.clearFelled(vi)
+	w.hurt(ci, vi, harm{lossSpell, rule.ID, rolled, amount})
 }
 
 // spellDamageAmount rolls a direct-damage payload's amount through the blow

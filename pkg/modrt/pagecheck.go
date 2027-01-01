@@ -129,6 +129,11 @@ func (r Result) CheckPageItems(book rules.ItemCatalogue, known func(field, word 
 				issues = append(issues, fmt.Sprintf("%s: %s: %v", item.source, field, err))
 			}
 			continue
+		case "cast_spell":
+			if !known(field, item.name) {
+				warnings = append(warnings, fmt.Sprintf("%s: %s: this game has no spell %q", item.source, field, item.name))
+			}
+			continue
 		case "count_item", "has_room", "give_item", "take_item", "find_item", "icon":
 			field = "item"
 		}
@@ -677,6 +682,28 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						}
 					case "remove_unit":
 						d.heroLiteral(target, elementArgument(x, "unit", 0))
+					case "deal_damage":
+						d.numberLiteral(target, x, "amount", 1, mostHarm)
+						arg := elementArgument(x, "kind", 3)
+						if id, ok := starlark.AsString(writeLiteral(arg, known)); ok {
+							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
+						}
+					case "cast_spell":
+						d.numberLiteral(target, x, "power", 3, mostPower)
+						arg := elementArgument(x, "spell", 1)
+						if id, ok := starlark.AsString(writeLiteral(arg, known)); ok {
+							at := elementArgument(x, "target", 2)
+							if p, ok := at.(*syntax.ParenExpr); ok {
+								at = p.X
+							}
+							_, cell := at.(*syntax.TupleExpr)
+							if atUnit, err := rules.ScriptSpell(id); err == nil && atUnit && cell {
+								d.words = append(d.words, drawCall{name: numberFault, handler: target.file, written: target.name, pos: syntax.Start(arg),
+									id: fmt.Sprintf("%s: %s needs a unit as its target", target.name, id)})
+							} else {
+								d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
+							}
+						}
 					case "get_units":
 						d.numberLiteral(target, x, "reach", 1, farthest)
 					}
@@ -958,6 +985,16 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 		case "set_relation":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
 				_, err = relationWord(word.id)
+			}
+		case "deal_damage":
+			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
+				_, err = harmKind(word.id)
+			}
+		case "cast_spell":
+			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
+				if _, err = rules.ScriptSpell(word.id); err == nil {
+					*items = append(*items, pageItem{source, word.name, word.id, word.pair})
+				}
 			}
 		case setHireWord:
 			if _, own := d.handlers[drawName{word.handler, "set_hire"}]; !own {

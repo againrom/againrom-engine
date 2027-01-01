@@ -39,6 +39,7 @@ func StruckEffect(game rules.SpellGame, r Rules, rule SpellRule, power int32) (l
 // down, where every attachment of the body expires (expireBodyAttachments).
 func (w *World) applyPoisonAttachment(index, target int) {
 	effect := w.attached[index]
+	defer w.quietly(effect.Script)()
 	damage := poisonDamage(effect.Magnitude, w.entities[target].Protection[1])
 	// The caster is read before the write: his own poison may fell him.
 	caster, listens := -1, w.rules.Listens(rules.Damage)

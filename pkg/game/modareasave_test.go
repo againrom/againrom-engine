@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -184,9 +185,66 @@ func (g modAreaGame) lying(t *testing.T) *FrontEnd {
 	return f
 }
 
+// ofAScript is a mission whose script has cast three: a Fire Ball that burns
+// on the hero, one in flight, and one that waits for the next step.
+func (g modAreaGame) ofAScript(t *testing.T) *FrontEnd {
+	t.Helper()
+	f := g.start(t)
+	w := f.live.world
+	heroes := w.Entities()
+	hero := heroes[slices.IndexFunc(heroes, func(e sim.Entity) bool { return w.HumanOwner(e.Owner) })]
+	on := rules.SpellPlace{Unit: rules.Target{Recipient: rules.Recipient{ID: uint32(hero.ID)}}, OnUnit: true}
+	beside := rules.SpellPlace{X: hero.X + 4, Y: hero.Y}
+	cast := func(e rules.Event, at rules.SpellPlace) {
+		if why, err := e.Act.CastSpell(rules.SpellCast{Spell: "Fire_Ball", From: on, At: at}); why != "" || err != nil {
+			t.Error("the script casts no Fire Ball:", why, err)
+		}
+	}
+	flies, waits := false, false
+	w.SetRules(w.Rules().WithDecision(rules.MissionSecond, rules.Decision{Calls: 1, Decide: func(e rules.Event, over bool) int64 {
+		if !over && len(w.CellEffects()) != 0 && !flies {
+			flies = true
+			cast(e, beside)
+		} else if !over && len(w.CellEffects())+w.PendingSpellDeliveries() == 0 {
+			cast(e, on)
+		}
+		return 0
+	}}).WithDecision(rules.BeforeDamage, rules.Decision{Calls: 99, Decide: func(e rules.Event, over bool) int64 {
+		if !over && flies && !waits && w.PendingSpellDeliveries() != 0 {
+			waits = true
+			cast(e, beside)
+		}
+		return rules.Missed
+	}}))
+	g.until(t, f, func(w *sim.World) bool { return len(w.ScriptCasts()) != 0 })
+	c, a := w.ScriptCasts()[0], modAreas(t, w)
+	d := w.NativeSpellDeliverySaveStates()
+	if !c.Script || c.Source != hero.ID || !c.HasSource || len(a) != 1 || !a[0].Policy.Script || len(d) != 1 || !d[0].Policy.Script {
+		t.Fatalf("the spells of the script: waiting %+v, lying %+v, in flight %+v", c, a, d)
+	}
+	return f
+}
+
+// telling makes the scripts of f write what they are told into log.
+func telling(f *FrontEnd, log *[]string) {
+	r := f.live.world.Rules().WithDecision(rules.MissionSecond, rules.Decision{})
+	for _, kind := range []rules.EventKind{rules.BeforeDamage, rules.Damage, rules.SpellHit} {
+		r = r.WithDecision(kind, rules.Decision{Calls: 99, Decide: func(e rules.Event, _ bool) int64 {
+			*log = append(*log, fmt.Sprintf("%d %s %s: %d by %d, %d", kind, e.Cause, e.Spell, e.Enemy.ID, e.Hero.ID, e.Damage))
+			if kind == rules.BeforeDamage {
+				return rules.Missed
+			}
+			return 0
+		}})
+	}
+	f.live.world.SetRules(r)
+}
+
 // A Fire Ball that a mod makes a lasting area goes on after SAVE and LOAD as in
-// the run without one, whether it lies, flies or is about to land. Without its
-// row it costs that area alone.
+// the run without one, whether it lies, flies or is about to land. So do those
+// of a script, and the scripts are told of them the same: they are asked about
+// the harm and hear of no damage and no hit. Without its row it costs that area
+// alone.
 func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 	flight := func(released bool) func(t *testing.T, g modAreaGame) *FrontEnd {
 		return func(t *testing.T, g modAreaGame) *FrontEnd {
@@ -206,16 +264,18 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 		name string
 		at   func(t *testing.T, g modAreaGame) *FrontEnd
 		only bool // the first game's alone: the second mage's area is short
+		tell bool // the scripts of both runs are listened to
 	}{
-		{"in flight", flight(false), false},
-		{"released", flight(true), false},
-		{"lying", func(t *testing.T, g modAreaGame) *FrontEnd { return g.lying(t) }, false},
+		{"in flight", flight(false), false, false},
+		{"released", flight(true), false, false},
+		{"lying", func(t *testing.T, g modAreaGame) *FrontEnd { return g.lying(t) }, false, false},
+		{"of a script", func(t *testing.T, g modAreaGame) *FrontEnd { return g.ofAScript(t) }, false, true},
 		{"two over each other", func(t *testing.T, g modAreaGame) *FrontEnd {
 			f := g.lying(t)
 			g.cast(f)
 			g.until(t, f, func(w *sim.World) bool { return len(modAreas(t, w)) == 2 })
 			return f
-		}, true},
+		}, true, false},
 	}
 	for i, g := range []modAreaGame{firstModAreaGame(), secondModAreaGame(false), secondModAreaGame(true)} {
 		for _, tc := range cases {
@@ -225,6 +285,11 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 			t.Run(g.name+"/"+tc.name, func(t *testing.T) {
 				live := tc.at(t, g)
 				cold, lain := g.reload(t, live, nil), false
+				var told, loaded []string
+				if tc.tell {
+					telling(live, &told)
+					telling(cold, &loaded)
+				}
 				for n := 0; ; n++ {
 					want, got := live.live.world, cold.live.world
 					cut := fmt.Sprintf("step %d", n)
@@ -233,6 +298,9 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 					}
 					if a, b := want.PendingSpellDeliveries(), got.PendingSpellDeliveries(); a != b {
 						t.Fatalf("%s: %d spells in flight after the LOAD, %d without it", cut, b, a)
+					}
+					if a, b := want.ScriptCasts(), got.ScriptCasts(); !slices.Equal(a, b) {
+						t.Fatalf("%s: the loaded casts %+v, the live %+v", cut, b, a)
 					}
 					assertModAreaWorldEqual(t, want, got, cut)
 					lies := len(want.CellEffects()) != 0
@@ -244,6 +312,9 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 					}
 					if n == 10 {
 						cold = g.reload(t, cold, nil)
+						if tc.tell {
+							telling(cold, &loaded)
+						}
 					}
 					g.step(live)
 					g.step(cold)
@@ -252,6 +323,10 @@ func TestAModsLastingAreaWithoutACellLayerSurvivesSaveAndLoad(t *testing.T) {
 					g.step(live)
 					g.step(cold)
 					assertModAreaWorldEqual(t, live.live.world, cold.live.world, fmt.Sprintf("step %d after the end", n+1))
+				}
+				ask := fmt.Sprintf("%d script Fire_Ball: ", rules.BeforeDamage)
+				if !slices.Equal(told, loaded) || (len(told) != 0) != tc.tell || slices.ContainsFunc(told, func(s string) bool { return !strings.HasPrefix(s, ask) }) {
+					t.Fatalf("the scripts are told %q, after the LOAD %q", told, loaded)
 				}
 			})
 		}

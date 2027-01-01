@@ -162,7 +162,7 @@ func (w *World) offerClearPath(s *routeScratch, i, enemy int, head cell) bool {
 		d.Trace(event, answer, 0)
 	}
 	// The script may have changed the fighter: his sight must still find the body.
-	if w.scripted.acted && (w.removedNow(a.ID) || w.removedNow(w.entities[enemy].ID) || w.clearBlocker(s, i, head) != j) || !w.attachAttack(i, b.ID, AttackTargetUnit, false) {
+	if w.scripted.acted && (w.removedNow(a.ID) || w.removedNow(w.entities[enemy].ID) || w.scripted.felled > 0 && !w.entities[enemy].Living() || w.clearBlocker(s, i, head) != j) || !w.attachAttack(i, b.ID, AttackTargetUnit, false) {
 		return false
 	}
 	a.ClearPath = clearStrike + uint8(FacingDir(cellHeading(a.X, a.Y, head.x, head.y)))

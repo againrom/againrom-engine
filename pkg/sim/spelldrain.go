@@ -44,7 +44,10 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		if ti < 0 {
 			return
 		}
-		amount = w.drainHeld(ti, amount)
+		// A script may have felled the target meanwhile.
+		if amount = w.drainHeld(ti, amount); amount <= 0 {
+			return
+		}
 		if ci >= 0 {
 			ci = indexOfEntity(w.entities, casterID)
 		}

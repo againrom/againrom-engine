@@ -26,6 +26,10 @@ type scriptCast struct {
 	// Announced: a building's cast in a game that announces them, settled when
 	// it is picked, so the building may be gone when it lands (ANIM-491).
 	Announced bool
+	// Script: a mod's script cast it. Source is the unit it flies from, when
+	// HasSource.
+	Script, HasSource bool
+	Source            EntityID
 	// due marks a cast that stood when the running step began (passStarted).
 	// No mark outlives its step, so none is hashed or saved.
 	due bool
@@ -59,7 +63,10 @@ type ScriptCast struct {
 	Power        uint16
 	Target       EntityID
 	AtUnit       bool
-	Announced    bool `json:",omitempty"`
+	Announced    bool     `json:",omitempty"`
+	Script       bool     `json:",omitempty"`
+	HasSource    bool     `json:",omitempty"`
+	Source       EntityID `json:",omitempty"`
 }
 
 // ScriptCasts returns the world's pending script casts, in the order they were
@@ -72,6 +79,7 @@ func (w *World) ScriptCasts() []ScriptCast {
 			ToX: int32(c.ToX), ToY: int32(c.ToY),
 			Spell: uint16(c.Spell), Power: c.Power,
 			Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced,
+			Script: c.Script, HasSource: c.HasSource, Source: c.Source,
 		}
 	}
 	return out
@@ -173,6 +181,7 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 		w.relocateOnCellEvent(c, obs)
 		return
 	}
+	defer w.quietly(c.Script)()
 	// The script's caster is no actor, so its row meets no busy rule.
 	r := castRequest{issuer: castScript, caster: -1, spell: uint32(c.Spell),
 		aim: castAim{target: c.Target, x: int32(c.ToX), y: int32(c.ToY), atCell: !c.AtUnit}}
@@ -188,8 +197,10 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 	if !ok {
 		return
 	}
-	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY),
-		aim: areaAim{Target: c.Target, Has: c.AtUnit}}, rule, c.skill(), vi, x, y, obs)
+	if ci := w.scriptCaster(c); ci >= 0 {
+		c.FromX, c.FromY = uint8(w.entities[ci].X), uint8(w.entities[ci].Y)
+	}
+	victims, landed := w.landScriptSpell(c, rule, vi, x, y, obs)
 	if !landed {
 		return
 	}

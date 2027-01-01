@@ -213,6 +213,28 @@ func SpellCatalog() []string {
 	return out
 }
 
+// ScriptSpell answers for a spell a script casts by its catalog name. atUnit
+// says it needs a unit as its target. A spell that is an act of the mage at his
+// book is an error.
+func ScriptSpell(name string) (atUnit bool, err error) {
+	switch name {
+	case "Teleport":
+		return false, fmt.Errorf("%s does nothing without a mage at his book", name)
+	case "Control_Spirit", "Summon":
+		return false, fmt.Errorf("%s does nothing without a mage at his book; spawn_unit puts units on the map", name)
+	case "Fire_Sacrifice":
+		return false, fmt.Errorf("%s spends its caster, so no script casts it", name)
+	}
+	for _, p := range spellProfiles {
+		for _, s := range p {
+			if s.Name == name {
+				return s.ScrollUnit, nil
+			}
+		}
+	}
+	return false, fmt.Errorf("unknown spell %q", name)
+}
+
 // SpellKey is the catalog form of a name: "_" for a space.
 func SpellKey(name string) string { return strings.ReplaceAll(name, " ", "_") }
 

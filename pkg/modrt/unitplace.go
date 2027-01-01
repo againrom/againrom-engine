@@ -101,6 +101,128 @@ func (a *action) removeUnit(call string, args starlark.Tuple, kw []starlark.Tupl
 	return starlark.None, nil
 }
 
+// mostHarm is the most health one deal_damage takes, as much as a unit can have.
+const mostHarm = math.MaxInt16
+
+// dealDamage is deal_damage: it answers with the health taken.
+func (a *action) dealDamage(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var unit, amount starlark.Value
+	var source, kind starlark.Value = starlark.None, starlark.None
+	if err := starlark.UnpackArgs(call, args, kw, "unit", &unit, "amount", &amount, "source?", &source, "kind?", &kind); err != nil {
+		return nil, err
+	}
+	n, err := wholeNumber(call, "amount", amount)
+	if err != nil {
+		return nil, err
+	}
+	if n < 1 || n > mostHarm {
+		return nil, outOfRange(call, "amount", 1, mostHarm)
+	}
+	harm := rules.Harm{Amount: n}
+	if source != starlark.None {
+		by, ok := unitFromValue(source)
+		if !ok {
+			return nil, fmt.Errorf("%s: source is a unit or None", call)
+		}
+		harm.By, harm.Sourced = a.target(by.ID), true
+	}
+	if kind != starlark.None {
+		word, ok := starlark.AsString(kind)
+		if !ok {
+			return nil, fmt.Errorf("%s: kind is a word in quotes or None", call)
+		}
+		if harm.Kind, err = harmKind(word); err != nil {
+			return nil, fmt.Errorf("%s: %w", call, err)
+		}
+	}
+	taken, refused := int64(0), "unit"
+	if u, ok := unitFromValue(unit); ok {
+		taken, refused, err = a.State.DealDamage(a.target(u.ID), harm)
+	}
+	if err := a.mapRefusal(call, refused, err); err != nil {
+		return nil, err
+	}
+	return starlark.MakeInt64(taken), nil
+}
+
+// mostPower is the greatest power cast_spell takes.
+const mostPower = math.MaxUint8
+
+// castWords are the texts of a refused cast_spell.
+var castWords = map[string]string{"unit": "mods.act.unit", "cell": "mods.act.aim", "target": "mods.act.target", "limit": "mods.act.spells"}
+
+// castSpell is cast_spell.
+func (a *action) castSpell(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var source, target starlark.Value
+	var power starlark.Value = starlark.None
+	c := rules.SpellCast{}
+	if err := starlark.UnpackArgs(call, args, kw, "source", &source, "spell", &c.Spell, "target", &target, "power?", &power); err != nil {
+		return nil, err
+	}
+	if _, err := rules.ScriptSpell(c.Spell); err != nil {
+		return nil, fmt.Errorf("%s: %w", call, err)
+	}
+	if power != starlark.None {
+		n, err := wholeNumber(call, "power", power)
+		if err != nil {
+			return nil, err
+		}
+		if n < 1 || n > mostPower {
+			return nil, outOfRange(call, "power", 1, mostPower)
+		}
+		c.Power = int32(n)
+	}
+	var err error
+	if c.From, err = a.spellPlace(call, "source", source); err != nil {
+		return nil, err
+	}
+	if c.At, err = a.spellPlace(call, "target", target); err != nil {
+		return nil, err
+	}
+	refused, err := a.State.CastSpell(c)
+	if err == nil && refused != "" {
+		return nil, a.decline(refused, rules.Refusal{Word: castWords[refused]})
+	}
+	if err := a.mapRefusal(call, refused, err); err != nil {
+		return nil, err
+	}
+	return starlark.None, nil
+}
+
+func (a *action) spellPlace(call, name string, v starlark.Value) (rules.SpellPlace, error) {
+	if u, ok := unitFromValue(v); ok {
+		return rules.SpellPlace{Unit: a.target(u.ID), OnUnit: true}, nil
+	}
+	at, err := cellOf(call, name, v)
+	return rules.SpellPlace{X: at[0], Y: at[1]}, err
+}
+
+// cellOf is the cell a value (x, y) names, off every map for a number too large
+// to be one.
+func cellOf(call, name string, v starlark.Value) (at [2]int32, err error) {
+	pair, ok := v.(starlark.Tuple)
+	if !ok || len(pair) != 2 {
+		return at, fmt.Errorf("%s: %s is a unit or a cell (x, y)", call, name)
+	}
+	for i := range at {
+		n, err := wholeNumber(call, "a cell of "+name, pair[i])
+		if err != nil {
+			return at, err
+		}
+		at[i] = lattice(n)
+	}
+	return at, nil
+}
+
+// harmKind is the skill whose protection a kind of harm meets.
+func harmKind(word string) (rules.Field, error) {
+	field, err := skillField(word)
+	if err != nil {
+		return field, fmt.Errorf("unknown kind %q", word)
+	}
+	return field, nil
+}
+
 func unitName(call, name string, tier starlark.Value) (rules.UnitName, error) {
 	who := rules.UnitName{Name: name}
 	if tier != starlark.None {
@@ -225,19 +347,12 @@ func unitsAsk(call string, near, reach, owner starlark.Value) (ask rules.UnitsAs
 	case starlark.NoneType:
 	case *unitRecord:
 		ask.From, ask.Unit = rules.NearUnit, v.unit.ID
-	case starlark.Tuple:
-		if len(v) != 2 {
-			return ask, fmt.Errorf("%s: near is a unit or a cell (x, y)", call)
-		}
-		var at [2]int64
-		for i := range at {
-			if at[i], err = wholeNumber(call, "a cell of near", v[i]); err != nil {
-				return ask, err
-			}
-		}
-		ask.From, ask.X, ask.Y = rules.NearCell, lattice(at[0]), lattice(at[1])
 	default:
-		return ask, fmt.Errorf("%s: near is a unit or a cell (x, y)", call)
+		at, err := cellOf(call, "near", near)
+		if err != nil {
+			return ask, err
+		}
+		ask.From, ask.X, ask.Y = rules.NearCell, at[0], at[1]
 	}
 	ask.Reach = farthest
 	if reach != starlark.None {

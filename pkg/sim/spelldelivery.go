@@ -28,6 +28,8 @@ type spellDelivery struct {
 	TargetKind AttackTargetKind `json:",omitempty"`
 	// AimFine is where in cell (X, Y) an area lands.
 	AimFine AimFine `json:",omitempty"`
+	// Script: a mod's script cast it.
+	Script bool `json:",omitempty"`
 	// aim names the actor aimed at; it sets the countdown and AimFine and is
 	// not kept.
 	aim areaAim
@@ -88,7 +90,7 @@ func flightWithoutSpeedRefusal(rule SpellRule) string {
 }
 
 func (w *World) queueSpellDelivery(d spellDelivery) {
-	d.BirthTick = w.tick
+	d.BirthTick, d.Script = w.tick, w.scripted.quiet
 	if !d.Released {
 		d.Remaining = w.spellDeliveryRemaining(d)
 	}
@@ -226,6 +228,7 @@ func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCa
 func (w *World) stepSpellDeliveries(obs *castObs) { w.stepWorldSpellEffects(obs) }
 
 func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
+	defer w.quietly(d.Script)()
 	if d.AtCell {
 		current := d.Current
 		if d.ConstructSacrifice && current != nil {

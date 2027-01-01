@@ -148,6 +148,12 @@ func endOrdersAtGone(w *World, x *unitLeave) {
 		}
 	}
 	w.casts = slices.DeleteFunc(slices.Clone(w.casts), func(c scriptCast) bool { return c.AtUnit && c.Target == x.id })
+	for i := range w.casts {
+		// The number of a unit that has gone may name another.
+		if c := &w.casts[i]; c.HasSource && c.Source == x.id {
+			c.Source, c.HasSource = 0, false
+		}
+	}
 	w.dropLoadedEffects(func(cellEffect) bool { return false }, func(d spellDelivery) bool {
 		return !d.AtCell && d.TargetKind == AttackTargetUnit && d.Target == x.id
 	})

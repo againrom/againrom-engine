@@ -1,6 +1,8 @@
 package game
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +16,7 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		n, _ := sim.NewScriptUnits(w, nil).CountItem(1, "thing")
 		return n
 	}
+	var stood int32 // the health of the target before the script
 	for _, tc := range []struct {
 		body, reason, fault string
 		ok                  func(*sim.World) bool
@@ -66,6 +69,31 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 		{"remove_unit(e.target)\n    if [u for u in get_units() if u.id == e.target.id]: fail('stands')", "", "", nil},
 		{"for n in range(2): remove_unit(e.target)", "unit", "", nil},
 		{"remove_unit(e.attacker)", "hero", "", nil},
+		{"if deal_damage(e.target, 5) != 5: fail('taken')", "", "",
+			func(w *sim.World) bool { e, _ := w.Entity(9); return e.HP == stood-5 }},
+		{"if deal_damage(e.target, 500, source=e.attacker, kind='fire') != 500: fail('taken')\n    if [u for u in get_units() if u.id == e.target.id]: fail('stands')", "", "",
+			func(w *sim.World) bool {
+				e, _ := w.Entity(9)
+				return e.HealthOnly() && e.HasKillCredit && e.KillCreditSource == 1
+			}},
+		{"for n in range(2): deal_damage(e.target, 500)", "unit", "", nil},
+		{"remove_unit(e.target); deal_damage(e.target, 1)", "unit", "", nil},
+		{"deal_damage(e.target, pay(0) * 0)", "", "deal_damage: amount takes 1 to 32767", nil},
+		{"deal_damage(e.target, 1, source=e.target.hp)", "", "source is a unit or None", nil},
+		{"for word in ['frost']: deal_damage(e.target, 1, kind=word)", "", "unknown kind", nil},
+		{"cast_spell(e.attacker, 'Fire_Ball', e.target)\n    cast_spell((1, 1), 'Wall_of_Fire', (5, 4), power=7)", "", "", func(w *sim.World) bool {
+			c := w.ScriptCasts()
+			return len(c) == 2 && c[0].Source == 1 && c[0].HasSource && c[0].AtUnit && c[0].Target == 9 && c[0].Power == 99 &&
+				!c[1].HasSource && c[1].FromX == 1 && c[1].ToX == 5 && c[1].Power == 7 && c[0].Script && c[1].Script
+		}},
+		{"cast_spell(e.attacker, 'Fire_Arrow', (5, 4))", "target", "", nil},
+		{"cast_spell(e.attacker, 'Fire_Ball', (16, 4))", "cell", "", nil},
+		{"remove_unit(e.target); cast_spell(e.attacker, 'Fire_Arrow', e.target)", "target", "", nil},
+		{"for n in range(17): cast_spell(e.attacker, 'Fire_Ball', e.target)", "limit", "", nil},
+		{"cast_spell(e.attacker, 'Fire_Ball', e.target, power=256 + pay(0) * 0)", "", "cast_spell: power takes 1 to 255", nil},
+		{"cast_spell(e.attacker, 'Fire_Ball', e.target.hp)", "", "target is a unit or a cell (x, y)", nil},
+		{"for word in ['Summon']: cast_spell(e.attacker, word, e.target)", "", "spawn_unit puts units on the map", nil},
+		{"cast_spell(e.attacker, 'Blizzard', e.target)", "", `this game has no spell "Blizzard"`, nil},
 		{"set_relation(3, 9, 'ally')", "owner", "", nil},
 		{"set_relation(1, 1, 'ally')", "owner", "", nil},
 		{"for word in ['friend']: set_relation(1, 3, word)", "", "unknown relation", nil},
@@ -82,6 +110,8 @@ func TestEventCallsReachTheWorld(t *testing.T) {
 	} {
 		t.Run(tc.body, func(t *testing.T) {
 			w, blow := unitBlow(t, 2)
+			target, _ := w.Entity(9)
+			stood = target.HP
 			w.SetBalance(sim.SelfSlot, 500)
 			var faults, traces []string
 			opt := modrt.Options{Report: func(s string) { faults = append(faults, s) }, Trace: func(s string) { traces = append(traces, s) }}
@@ -172,5 +202,16 @@ def on_kill(e): act(e.attacker, 100001)
 	n := first.Balance(sim.SelfSlot) - 100000
 	if n < 3 || things(first) != had+n+1 || int64(hero.Skill[2]) != min(n+1, 50) || int64(hero.SkillXP[4]) != n+1 {
 		t.Fatal("events", n, things(first)-had, hero.Skill, hero.SkillXP)
+	}
+
+	// The example: at the death of an orc a Fire Ball of nobody waits on its cell.
+	burster, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "examples", "burster", "main.star"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, blow := unitBlow(t, 2)
+	unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }}, string(burster)).Decision(rules.Kill).Decide(blow, false)
+	if got, want := w.ScriptCasts(), (sim.ScriptCast{FromX: 5, FromY: 4, ToX: 5, ToY: 4, Spell: 2, Power: 99, Script: true}); len(got) != 1 || got[0] != want {
+		t.Fatalf("the orc bursts with %+v, want %+v", got, want)
 	}
 }

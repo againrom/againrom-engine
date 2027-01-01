@@ -520,6 +520,14 @@ func (townAct) SpawnUnit(rules.UnitName, int32, int32, rules.UnitOwnerChoice) (u
 // RemoveUnit refuses: a town has no map.
 func (townAct) RemoveUnit(rules.Target) (string, error) { return "", rules.ErrNoMap }
 
+// DealDamage refuses: a town has no map.
+func (townAct) DealDamage(rules.Target, rules.Harm) (int64, string, error) {
+	return 0, "", rules.ErrNoMap
+}
+
+// CastSpell refuses: a town has no map.
+func (townAct) CastSpell(rules.SpellCast) (string, error) { return "", rules.ErrNoMap }
+
 func (townAct) SetRelation(int64, int64, rules.Relation) (string, error) { return "", rules.ErrNoMap }
 
 func (a townAct) GiveExperience(to rules.Target, amount int64, slot int32) ([]rules.Gain, error) {

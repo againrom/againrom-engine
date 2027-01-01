@@ -27,7 +27,7 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 		}
 		row := AreaSaveState{Key: e.Key, Spell: e.Spell, Remaining: e.Remaining,
 			Mode: e.Mode, Radius: rule.Radius, Direction: e.Direction, Fine: e.Fine,
-			Cells: append([]uint16(nil), e.Cells...), Policy: CurrentAreaPolicy{Power: e.Power, Caster: e.Caster, HasCaster: e.HasCaster, DerivedPayload: e.Current == nil,
+			Cells: append([]uint16(nil), e.Cells...), Policy: CurrentAreaPolicy{Power: e.Power, Caster: e.Caster, HasCaster: e.HasCaster, Script: e.Script, DerivedPayload: e.Current == nil,
 				WholePair: e.Current == nil && spellDamageExceedsPayload(w.spellRow(), w.rules, rule, areaPowerWord(e.Power))}}
 		if e.Mode == areaModeCloud {
 			row.Policy.CloudPhase = e.Phase

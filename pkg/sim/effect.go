@@ -23,6 +23,8 @@ type ActiveEffect struct {
 	Mode      EffectMode
 	Magnitude int32
 	Remaining uint16
+	// Script: a mod's script cast it, or renewed it last.
+	Script bool `json:",omitempty"`
 }
 
 func (w *World) ActiveEffects() []ActiveEffect {
@@ -691,7 +693,7 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 		if kept.restarts && !backing.unapply(i) {
 			return false
 		}
-		w.attached[i].Magnitude, w.attached[i].Remaining = kept.magnitude, kept.duration
+		w.attached[i].Magnitude, w.attached[i].Remaining, w.attached[i].Script = kept.magnitude, kept.duration, w.scripted.quiet
 		if kept.restarts && !backing.apply(i) {
 			return false
 		}
@@ -707,7 +709,7 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 			return false
 		}
 	}
-	e := ActiveEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	e := ActiveEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration, Script: w.scripted.quiet}
 	if !e.HasCaster && backing.zeroAbsentCaster {
 		// An absent source is not an entity reference. Keep the same canonical
 		// zero payload used by imported attachments and detached casters.
@@ -760,6 +762,7 @@ func (w *World) effectCaster(e *ActiveEffect) int {
 // pulseAttached applies the continuous record i to entity ti once more.
 func (w *World) pulseAttached(i, ti int) bool {
 	e := w.attached[i]
+	defer w.quietly(e.Script)()
 	amount := e.Magnitude
 	if e.Kind == EffectHealth && e.Spell != 0 && (w.rules.Listens(rules.Damage) || w.rules.Listens(rules.BeforeDamage)) {
 		before, caster, by := w.entities[ti], w.effectCaster(&e), ^EntityID(0)

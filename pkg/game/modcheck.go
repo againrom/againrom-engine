@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
 	"againrom/pkg/rules"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -105,6 +106,8 @@ func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 			return mapload.KnownItemKind(word)
 		case "spell":
 			return slices.Contains(rules.SpellCatalog(), word)
+		case "cast_spell":
+			return f.hasSpell(word)
 		default:
 			return mapload.KnownUnitWord(f.Table, field, word)
 		}
@@ -117,6 +120,16 @@ func (f *FrontEnd) checkPageItems(run modrt.Result) ([]string, error) {
 		return warnings, errors.New(strings.Join(issues, "\n"))
 	}
 	return warnings, nil
+}
+
+// hasSpell reports a spell of this game or one a mod brings into it.
+func (f *FrontEnd) hasSpell(word string) bool {
+	game := mapload.SpellGameOf(f.Table)
+	if _, ok := rules.SpellNumber(game, word); ok {
+		return true
+	}
+	id, ok := rules.BroughtSpellNumber(game, word)
+	return ok && sim.BroughtSpells(game, mapload.SpellRules(f.Table))&(1<<id) != 0
 }
 
 func (f *FrontEnd) CheckModPages(run modrt.Result) ([]string, error) {

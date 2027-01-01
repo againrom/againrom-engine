@@ -12,6 +12,7 @@ type CurrentDeliveryPolicy struct {
 	FanHead   bool
 	Caster    EntityID
 	HasCaster bool
+	Script    bool `json:",omitempty"`
 	// DerivedArea records the native absence of a materialised area payload.
 	// A current restore must let the ordinary landing construct that payload;
 	// retaining it as an explicit Current value changes the SAV projection.
@@ -81,7 +82,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		if root.Retired || !slices.Contains(n.savedSpellGraph.Roots, id) {
 			return fmt.Errorf("sim: current delivery root is not active")
 		}
-		d := spellDelivery{BirthTick: p.BirthTick, FanHead: p.FanHead, Caster: p.Caster, HasCaster: p.HasCaster, Power: p.Power,
+		d := spellDelivery{BirthTick: p.BirthTick, FanHead: p.FanHead, Caster: p.Caster, HasCaster: p.HasCaster, Script: p.Script, Power: p.Power,
 			FromX: row.From.X, FromY: row.From.Y, X: row.Destination.X, Y: row.Destination.Y}
 		child := root
 		if root.Value.IsTransport() {

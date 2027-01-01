@@ -15,6 +15,7 @@ type CurrentAreaPolicy struct {
 	RingLife   uint16
 	Caster     EntityID
 	HasCaster  bool
+	Script     bool `json:",omitempty"`
 
 	// RingCells are the cells that no cell record and no program gives back:
 	// the last painted ones of a sampled staged program, and those of a cloud
@@ -24,7 +25,7 @@ type CurrentAreaPolicy struct {
 
 // zero reports a policy holding no field at all.
 func (p CurrentAreaPolicy) zero() bool {
-	return !p.DerivedPayload && !p.WholePair && p.Power == 0 && p.CloudPhase == 0 && p.RingLife == 0 && p.Caster == 0 && !p.HasCaster && len(p.RingCells) == 0
+	return !p.DerivedPayload && !p.WholePair && p.Power == 0 && p.CloudPhase == 0 && p.RingLife == 0 && p.Caster == 0 && !p.HasCaster && !p.Script && len(p.RingCells) == 0
 }
 
 type CurrentAreaPayload struct {
@@ -98,7 +99,7 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 		d := &n.savedWorldEffects.Areas[at]
 		v := node.Value
 		e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: savedAreaDirection(v.AE48[2]), Fine: row.Fine, Remaining: v.AE4C,
-			Caster: p.Caster, HasCaster: p.HasCaster, Power: p.Power, Phase: p.CloudPhase, Cells: slices.Clone(d.Cells),
+			Caster: p.Caster, HasCaster: p.HasCaster, Script: p.Script, Power: p.Power, Phase: p.CloudPhase, Cells: slices.Clone(d.Cells),
 			Current: &CurrentAreaPayload{Radius: v.AE48[1], Stopped: v.SE40 != 0, Payload: *v.AE44}}
 		fits := !row.Lost
 		if d.Mode == areaModeRing {

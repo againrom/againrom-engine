@@ -44,9 +44,14 @@ type scriptInputs struct {
 	// acted tells that the last function asked has changed a unit.
 	acted bool
 	// listens tells in a step that some event has a function; spawned counts the
-	// units scripts made in it.
+	// units scripts made in it, cast the spells, and felled the calls that left
+	// a unit without health.
 	listens bool
 	spawned int
+	cast    int
+	felled  int
+	// quiet tells that a spell of a script lands or acts now.
+	quiet bool
 	// leaving lists the units scripts took off the map in the running step.
 	leaving []EntityID
 	// chances counts the calls of chance in the step that began at began. Both
