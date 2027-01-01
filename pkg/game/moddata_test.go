@@ -128,4 +128,13 @@ func TestAModsUnevenAnimationListsLoadWithAWarning(t *testing.T) {
 		!strings.Contains(lines[1], "creatures.toml:4: class key IdleAnimTime has 2 entries and IdleAnimFrame has 1") {
 		t.Fatalf("warnings: %q", lines)
 	}
+	for _, has := range []string{"MoveAnimTime", "MoveAnimFrame"} {
+		c := row(false, 0, 1)
+		c.Class = append(c.Class, mod.CreatureClassKey{Name: has, Array: true, Ints: []int32{1}})
+		d.Creatures.Creatures = []mod.Creature{c}
+		lines = unevenAnimations(&Archives{Containers: b.fs, mods: b}, d).Lines()[1:]
+		if len(lines) != 1 || !strings.Contains(lines[0], "creatures.toml:4: ") || !strings.Contains(lines[0], "no walk is drawn") {
+			t.Fatalf("%s alone: %q", has, lines)
+		}
+	}
 }

@@ -123,9 +123,24 @@ func TestTheCornerOfThePaneTakesASmallButton(t *testing.T) {
 		t.Error("the map scrolls under the button", l, r, u, d, rect)
 	}
 	a.step(right, atAt.Add(time.Second))
-	pic, at, ok := a.tooltipPresent(image.Rect(0, 0, v.frameW, v.frameH))
-	if !ok || pic.Bounds().Sub(pic.Bounds().Min).Add(at).Overlaps(rect) {
-		t.Error("the hint is absent or covers the button", ok, at, rect)
+	// The mission draws its hover box through the viewer, at every size.
+	for i, size := range []image.Point{{640, 480}, {800, 600}, {1920, 1080}, {1024, 768}} {
+		a.Layout(size.X, size.Y)
+		a.step(atFrame(1, 1), atAt.Add(time.Duration(i+1)*10*time.Second))
+		framed()
+		rect = modCornerRect(v, 0)
+		mid = midOf(rect)
+		later := atAt.Add(time.Duration(i+2) * 10 * time.Second)
+		px, py, err := v.frameToWindow(image.Pt(rect.Max.X-2, rect.Max.Y-2), "the button")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.step(atFrame(px, py), later)
+		a.step(atFrame(px, py), later.Add(time.Second))
+		pic, at, ok := v.tooltipPresent()
+		if !ok || pic.Bounds().Sub(pic.Bounds().Min).Add(at).Overlaps(rect) {
+			t.Error("the hint is absent or covers the button", size, ok, at, rect)
+		}
 	}
 
 	off, kills = "No bow", 2

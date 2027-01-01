@@ -58,6 +58,7 @@ type panelArt struct {
 type panelButton struct {
 	Captions                         []string
 	Hover, Pressed, Inside, Disabled bool
+	Off                              bool
 }
 
 // buttonPanel is a built panel: its body and its push buttons.
@@ -114,7 +115,7 @@ func (p RoomPanel) build() buttonPanel {
 		default:
 			face.Bare = c.Bare
 		}
-		out[i] = pushButton{Rect: r, Face: face, Hover: b.Hover, Pressed: b.Pressed, Inside: b.Inside, Disabled: b.Disabled}
+		out[i] = pushButton{Rect: r, Face: face, Hover: b.Hover, Pressed: b.Pressed, Inside: b.Inside, Disabled: b.Disabled, Off: b.Off}
 	}
 	return buttonPanel{comp: c, art: art, buttons: out}
 }

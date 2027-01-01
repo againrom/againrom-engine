@@ -82,6 +82,7 @@ type TownSurfaceCell struct {
 type TownSurfaceButton struct {
 	Label, Value string
 	Enabled      bool
+	Off          bool // turned off by a mod
 }
 
 // TownCharacterView is the one lower-region character projection shared by

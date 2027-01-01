@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/locale"
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
@@ -164,8 +165,16 @@ func (f *flow) menuEncoder() func(rune) (byte, bool) {
 
 func (f *flow) menuDisplayText(s string) string {
 	encode := f.menuEncoder()
+	remaps := locale.FontRemaps(f.menuSelector())
 	var b strings.Builder
 	for _, r := range s {
+		// A remapping font holds no yo; s itself keeps it.
+		switch {
+		case remaps && r == 'ё':
+			r = 'е'
+		case remaps && r == 'Ё':
+			r = 'Е'
+		}
 		c, ok := encode(r)
 		if !ok {
 			c = '?'

@@ -276,6 +276,7 @@ func (f *FrontEnd) SetModData(d mod.Data, views ...modui.Entry) (r ModDataReport
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.warnings = append(r.warnings, r.offerWarnings...)
 	r.warnings = append(r.warnings, itemNameWarnings(f.Table, d)...)
+	r.warnings = append(r.warnings, thingPairWarnings(f.Table, d.Items)...)
 	r.warnings = append(r.warnings, f.idleWarnings(d, r.modMissions, views)...)
 	r.warnings = append(r.warnings, endlessTalks(r.modMissions, d.Towns.Dialogues)...)
 	r.warnings = append(r.warnings, longAnimations(d)...)

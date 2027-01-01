@@ -31,7 +31,7 @@ func (p RoomPanel) resolve(pointer RoomPointer) buttonPanel {
 	if p.TwoLines {
 		buttons = make([]panelButton, min(len(p.Values), len(c.Plaques)))
 		for i, value := range p.Values[:len(buttons)] {
-			buttons[i] = panelButton{Captions: []string{value.Label, value.Value}, Disabled: !value.Enabled}
+			buttons[i] = panelButton{Captions: []string{value.Label, value.Value}, Disabled: !value.Enabled, Off: value.Off}
 		}
 	}
 	if p.TrackPointer {
@@ -46,7 +46,7 @@ func (p RoomPanel) resolve(pointer RoomPointer) buttonPanel {
 			if p.HoverInside {
 				b.Inside = b.Hover
 			}
-			b.Disabled = p.Style.disabled(!b.Disabled)
+			b.Disabled = p.Style.disabled(!b.Disabled) || b.Off
 		}
 	}
 	p.Composition, p.Buttons = c, buttons

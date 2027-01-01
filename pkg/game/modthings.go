@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -62,7 +63,8 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 		}
 	}
 	if !own && len(items) != 0 || class.name == "weapon" && t.HeldPairMissing(code) {
-		return bad(r.Line, "base %q has no item of tier %q and material %q; a [[material]] row with allow = true gives it one", r.Base, r.Tier, r.Material)
+		return bad(r.Line, "base %q has no item of tier %q and material %q; a [[material]] row with allow = true gives it one. There is: %s", r.Base, r.Tier, r.Material,
+			thingPairsThere(t, class, row, shape))
 	}
 	if class.name == "weapon" {
 		var mask [data.ShopShapes]uint16
@@ -72,6 +74,64 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 		}
 	}
 	return code, class, nil
+}
+
+// thingPairs are the pairs row has: the mods' items of it, else its masks'.
+func thingPairs(t *mapload.Table, class *itemClass, row int) [][2]int {
+	var out [][2]int
+	for _, it := range mapload.RowItems(t, class.base.EntryName(row)) {
+		if !it.Treasure {
+			c := it.ItemCode()
+			out = append(out, [2]int{c.C(), c.A()})
+		}
+	}
+	if len(out) == 0 {
+		for shape, material := range data.RowPairs(class.base, row) {
+			out = append(out, [2]int{shape, material})
+		}
+	}
+	return out
+}
+
+// thingPairsThere names the materials of tier shape, else the tiers.
+func thingPairsThere(t *mapload.Table, class *itemClass, row, shape int) string {
+	var materials, tiers []string
+	for _, p := range thingPairs(t, class, row) {
+		if tier := t.Shapes.EntryName(p[0]); !slices.Contains(tiers, tier) {
+			tiers = append(tiers, tier)
+		}
+		if name := t.Materials.EntryName(p[1]); p[0] == shape && !slices.Contains(materials, name) {
+			materials = append(materials, name)
+		}
+	}
+	if len(materials) == 0 {
+		return "the tiers " + strings.Join(tiers, ", ")
+	}
+	return t.Shapes.EntryName(shape) + " " + strings.Join(materials, ", ")
+}
+
+// thingPairWarnings warns of a thing its base row has no item of.
+func thingPairWarnings(t *mapload.Table, d mod.ItemData) (warnings mod.Warnings) {
+	for _, r := range d.Rows {
+		if t == nil || r.Kind != mod.ItemThing {
+			continue
+		}
+		class, row, err := thingBase(r, t)
+		if err != nil {
+			continue
+		}
+		shape, material := scaleIndex(t.Shapes, r.Tier, data.ShopShapes), materialPlace(t.Materials, r.Material)
+		pairs := thingPairs(t, class, row)
+		if shape < 0 || material < 0 || len(pairs) == 0 || slices.Contains(pairs, [2]int{shape, material}) ||
+			slices.Contains(data.OwnMaterialsOf(class.base, row, shape), material) {
+			continue
+		}
+		there := thingPairsThere(t, class, row, shape)
+		warnings = append(warnings, mod.Refuse("editor.mod.warn.thingpair",
+			itemFileError(r.Mod, r.File, r.Line, "base %q has no item of tier %q and material %q. There is: %s", r.Base, r.Tier, r.Material, there),
+			r.File, r.Line, r.Base, r.Tier, r.Material, there))
+	}
+	return warnings
 }
 
 // buildThings makes the things of rows, in load order, over the tables of t

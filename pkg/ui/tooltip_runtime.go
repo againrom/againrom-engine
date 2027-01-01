@@ -108,7 +108,12 @@ func (v *Viewer) tooltipPicture(target tooltipTarget) (*image.RGBA, image.Point,
 			v.tooltip.baseFont = v.font
 		}
 	}
-	return v.tooltip.picture(target, image.Pt(v.cursorX, v.cursorY), image.Rect(0, 0, v.frameW, v.frameH))
+	at := image.Pt(v.cursorX, v.cursorY)
+	// The box stands above the small button of the pane, not over it.
+	if strings.HasPrefix(target.id, cornerTipID) {
+		at.Y = min(at.Y, modCornerRect(v, 0).Min.Y)
+	}
+	return v.tooltip.picture(target, at, image.Rect(0, 0, v.frameW, v.frameH))
 }
 
 func (a *App) tooltipPresent(bounds image.Rectangle) (*image.RGBA, image.Point, bool) {
@@ -131,10 +136,6 @@ func (a *App) tooltipPresent(bounds image.Rectangle) (*image.RGBA, image.Point, 
 	}
 	if !ok {
 		return nil, image.Point{}, false
-	}
-	// The box stands above the small button of the pane, not over it.
-	if v := a.flow.viewer; v != nil && strings.HasPrefix(target.id, cornerTipID) {
-		point.Y = min(point.Y, modCornerRect(v, 0).Min.Y)
 	}
 	return a.tooltip.styled(target, point, bounds, a.hoverStyle())
 }

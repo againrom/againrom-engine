@@ -274,7 +274,11 @@ func (a *action) modify(call string, args starlark.Tuple, kw []starlark.Tuple) (
 			return starlark.MakeInt64(n), nil
 		}
 	}
-	u, _ := unitFromValue(unit)
+	u, ok := unitFromValue(unit)
+	if ok && u.HP <= 0 {
+		return nil, a.decline(fmt.Sprintf("%s: unit %d has fallen and takes no change", strings.TrimPrefix(call, "modify_"), u.ID),
+			rules.Refusal{Word: "mods.act.fallen", About: word})
+	}
 	return nil, a.decline(fmt.Sprintf("%s: unit %d cannot take this change: it has fallen, is off the map, or the result is out of range",
 		strings.TrimPrefix(call, "modify_"), u.ID), rules.Refusal{Word: "mods.act.value", About: word})
 }

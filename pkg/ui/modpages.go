@@ -671,6 +671,7 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		b, cut := a.modPush(r.Style, r.Label, r.Line, rect)
 		c.kind, c.label, c.rect, c.push = settingsPush, b.Label, b.Rect, &b
 		c.hint = offHint(captionHint(cut, c.hint), f.menuText(r.Off))
+		b.Off = r.Off != ""
 		c.commit, c.disabled = press, r.Off != ""
 	case "hud":
 		c.kind, c.label = settingsCheck, f.menuText(label(r.Label, 32))

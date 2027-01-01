@@ -49,6 +49,7 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/moditemlayer.go pairPicturesOf " + itemNameRowName:                                  "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/mapeditormoditems.go newItemMaterial " + itemNameRowName:                            "a mod material record's key: the tier and material words",
 	"pkg/game/mapeditormodfactors.go newOwnMaterial " + itemNameRowName:                           "the data name of the base material a new mod row names",
+	"pkg/game/modthings.go thingPairsThere " + itemNameRowName:                                    "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/modfactors.go checkFactorItem " + itemNameRowName:                                   "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/modownmaterials.go (*FrontEnd).ownMaterialPairs " + itemNameNamesTable:              "the mod layer adds its materials' item names to the table the resolver reads",
 	"pkg/game/modownmaterials.go (*FrontEnd).ownMaterialPairs " + itemNameRowName:                 "a mod diagnostic names the class and material rows, not an item",

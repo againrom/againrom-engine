@@ -446,6 +446,18 @@ func unevenAnimations(a *Archives, d mod.Data) (warnings mod.Warnings) {
 		}
 	}
 	eachClassTable(d, func(h mod.RowHead, keys []mod.CreatureClassKey) {
+		// A row's class inherits neither list.
+		has := func(name string) bool {
+			return slices.ContainsFunc(keys, func(o mod.CreatureClassKey) bool { return o.Name == name })
+		}
+		if stated, missing := "MoveAnimTime", "MoveAnimFrame"; has(stated) != has(missing) {
+			if has(missing) {
+				stated, missing = missing, stated
+			}
+			line := h.FieldLine("class")
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.halfwalk",
+				itemFileError(h.Mod, h.File, line, "class key %s is stated and %s is not; no walk is drawn", stated, missing), h.File, line, stated, missing))
+		}
 		for _, k := range keys {
 			action, ok := strings.CutSuffix(k.Name, "AnimTime")
 			i := slices.IndexFunc(keys, func(o mod.CreatureClassKey) bool { return o.Name == action+"AnimFrame" })

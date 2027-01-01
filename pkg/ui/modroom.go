@@ -171,7 +171,7 @@ func (f *flow) buildRoomForm(d *modPages) *roomForm {
 	}
 	buttons := make([]TownSurfaceButton, len(r.commands))
 	for i, b := range r.commands {
-		buttons[i] = TownSurfaceButton{Label: f.menuText(b.Label), Value: f.menuText(b.Line), Enabled: b.Kind != "" && b.Off == ""}
+		buttons[i] = TownSurfaceButton{Label: f.menuText(b.Label), Value: f.menuText(b.Line), Enabled: b.Kind != "" && b.Off == "", Off: b.Off != ""}
 	}
 	r.view, r.pack = d.room.Frame(d.page, buttons, d.pack)
 	if b := r.view.BookView; b != nil {

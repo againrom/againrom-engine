@@ -71,6 +71,7 @@ type pushButton struct {
 	// Pressed is the press latch; Inside the pointer within the rectangle.
 	Pressed, Inside bool
 	Disabled        bool
+	Off             bool
 	// Literal draws Label as given, with no accelerator marker.
 	Literal bool
 	// LabelRaise replaces the default vertical anchor when positive.
@@ -210,6 +211,10 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 	}
 	if b.Mark != (color.RGBA{}) {
 		defer drawFrame(dst, frameSpec{Kind: frameOutline, Rect: b.Rect, Border: b.Mark})
+	}
+	// The bevel dims itself; a picture face without an off picture is dimmed here.
+	if b.Off && dst != nil && b.Face != nil && b.Face.Pictures[plaqueDisabled] == nil {
+		defer dimDisabledRow(dst, b.Rect, markCapture())
 	}
 	if b.Style != nil {
 		if dst == nil {

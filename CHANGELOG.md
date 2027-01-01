@@ -130,6 +130,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] With the book shut, the Cast button and C open it, and a spell you then pick there is cast on anyone.
 - [BASE] A scroll you took aim with from the pack stays aimed while you pick or drop a spell in the book or press a spell key, as in the originals, and the click casts the scroll.
 - [ROM2] The inn's enchanting of a worn weapon that casts a spell now destroys the old weapon, which stayed in the pack. The new one casts at its raised strength.
+- [BASE] A mod's change refused for a fallen unit now says that he has fallen.
+- [BASE] The Russian letter yo in a mod's words is now drawn as ye. It came out as another letter.
+- [BASE] The hint of a mod's small button on the character pane now stands above the button during a mission. It still lay over it.
+- [BASE] A button that is off in a room or a window of a mod is drawn darker. Room buttons and carved plates looked as if they could be pressed.
 
 ### For map makers and modders
 
@@ -272,6 +276,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A `ui.float_text` line written in `on_mission_started` is now shown when the map opens. It was never shown.
 - [BASE] A mod that gave no answer to `on_cast` or `on_weapon` now keeps its `ui.float_text` line when the game refuses another mod's answer. The line was lost.
 - [BASE] `chance` now works in a button in a town. A LOAD does not change its answer, except in the original random mode, where a LOAD in town may change it.
+- [BASE] The mod check now warns of a creature that has walk times and no walk pictures, or the reverse: no walk is drawn.
+- [BASE] The mod check now warns of a finished thing whose base has no item of its tier and material, and names what there is.
 
 ## 0.183.0
 
