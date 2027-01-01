@@ -66,7 +66,7 @@ func (unitWordsFake) Creature(name rules.UnitName) (sim.SpellCreature, error) {
 	if name.Name != "orc_sword" || name.Tiered && name.Tier > 2 {
 		return sim.SpellCreature{}, errors.New("no unit is called " + name.Name)
 	}
-	orc := sim.Entity{HP: 20, MaxHP: 20, TokenSize: uint8(max(name.Tier, 1)), DyingTime: 16}
+	orc := sim.Entity{HP: 20, MaxHP: 20, TokenSize: uint8(max(name.Tier, 1)), Reach: 1, DyingTime: 16}
 	return sim.SpellCreature{Name: "Orc_Sword", Actor: orc}, nil
 }
 

@@ -122,6 +122,8 @@ func actCall(t *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kw []
 		return a.changePack(b.Name(), args, kw)
 	case "spawn_unit":
 		return a.spawnUnit(t, b.Name(), args, kw)
+	case "remove_unit":
+		return a.removeUnit(b.Name(), args, kw)
 	case "set_relation":
 		return a.setRelation(b.Name(), args, kw)
 	case "set_hire", "modify_hire", "remove_hire":

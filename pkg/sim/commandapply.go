@@ -43,7 +43,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))
 		}
-		if runs.consumed[k] || !commandKinds[c.Kind].Known {
+		if runs.consumed[k] || !commandKinds[c.Kind].Known || w.orderAtLeaving(c) {
 			continue
 		}
 		if c.Kind == KindHandSet {

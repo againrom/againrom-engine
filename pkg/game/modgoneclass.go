@@ -513,9 +513,9 @@ func (a *currentActionData) forgetActors(gone map[sim.EntityID]bool) {
 	}
 }
 
-// goalNames reports a check of the mission's script that names a unit, a Group
-// all of whose units leave, or a building that leaves, or that asks for a thing
-// one of them has. What a party member has goes to the first hero and stays.
+// goalNames reports a goal that names a unit, a Group all of whose units leave,
+// or a building that leaves, or that asks for a thing one of them has. What a
+// party member has goes to the first hero and stays.
 func (l originalLoad) goalNames(unit func(sim.EntityID) bool, building func(sim.StructureID) bool) bool {
 	groups := map[uint32]bool{}
 	for _, e := range l.ms.World.Entities() {
@@ -550,12 +550,7 @@ func (l originalLoad) goalNames(unit func(sim.EntityID) bool, building func(sim.
 			}
 		}
 	}
-	for _, c := range w.Script().Checks() {
-		if c.HasUnit && unit(c.Unit) || c.HasUnit2 && unit(c.Unit2) || c.HasGroup && groups[c.Group] || c.HasStructure && building(c.Structure) {
-			return true
-		}
-	}
-	return false
+	return w.MissionNames(unit, func(group uint32) bool { return groups[group] }, building)
 }
 
 // leaveParty takes u out of the party; what he had goes to the first hero.

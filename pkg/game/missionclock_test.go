@@ -3,6 +3,7 @@ package game
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"againrom/pkg/modrt"
@@ -23,7 +24,8 @@ func (w ringWords) ItemWord(item *sim.ItemInstance) string {
 // Two machines stay equal while scripts act each second, look for the units
 // round a hero and give and take things, also when one of them joins from a
 // save on a second, before it and after it. No second is lost or told twice,
-// and the example ring hurts its bearers each fifth one.
+// and the example ring hurts its bearers each fifth one. The unit the script
+// sends away as another comes is gone on both and in the SAVE.
 func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
 	ring, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "examples", "thorn-ring", "main.star"))
 	if err != nil {
@@ -38,6 +40,10 @@ func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
     modify_gold(u, 1000 * len(near) + 1)
     give_item(u, "thing", 3)
     take_item(u, "thing", 2)
+    if e.time % 3 == 2: spawn_unit("orc_sword", 14, 14, u.owner)
+    if e.time % 3 == 0:
+        for guest in get_units(owner=u.owner):
+            if guest.type == "orc_sword": remove_unit(guest)
 `
 	set := unitScripts(t, modrt.Options{Report: func(s string) { t.Error(s) }}, string(ring), script)
 	words := func(w *sim.World) {
@@ -73,6 +79,10 @@ func TestTwoMachinesKeepTheSecondsOfAMission(t *testing.T) {
 		}
 		if n := first.Balance(sim.SelfSlot) - gold; n%1000 != seconds || n < 1000*seconds || things(first) != had+seconds {
 			t.Fatal("tick", tick, "seconds", seconds, "gold", n, "things", things(first)-had)
+		}
+		guest := slices.ContainsFunc(first.Entities(), func(e sim.Entity) bool { return e.Owner == sim.SelfSlot && !e.Humanoid })
+		if time := tick / rules.ScriptSecond; guest != (seconds > 0 && time%3 == 2) {
+			t.Fatal("second", time, "the guest stands:", guest)
 		}
 		if i%7 != 3 {
 			continue

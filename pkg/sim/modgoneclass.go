@@ -6,8 +6,9 @@ import (
 	"slices"
 )
 
-// The operations here work on an unpublished LOAD candidate alone: they take
-// off it what no active mod holds, and put a kept unit back.
+// The operations here work on an unpublished LOAD candidate: they take off it
+// what no active mod holds, and put a kept unit back. Only takeUnits also ends
+// a step, for the units scripts removed in it.
 
 // LoadedUnit is a unit taken off the candidate, in the form it comes back in,
 // with the Group it stood in.
@@ -21,6 +22,20 @@ type LoadedUnit struct {
 // no death: no reward, corpse, drop or record of a fall follows. It answers
 // the units that lived.
 func (w *World) TakeLoadedUnits(ids []EntityID) (out []LoadedUnit) {
+	w.takeUnits(ids, func(i int) {
+		e := &w.entities[i]
+		u := LoadedUnit{OutpostMember: w.memberTemplate(i), Owner: e.Owner, Selector: effectiveGroup(e)}
+		if g := w.savedGroupFor(e.ID); g != nil {
+			u.Selector = g.Selector
+		}
+		out = append(out, u)
+	})
+	return out
+}
+
+// takeUnits is TakeLoadedUnits that tells lived each unit that lives, when his
+// cast and his effects have ended and he still stands.
+func (w *World) takeUnits(ids []EntityID, lived func(i int)) {
 	x := unitLeave{way: classGone}
 	var gone []EntityID
 	for _, id := range ids {
@@ -33,12 +48,8 @@ func (w *World) TakeLoadedUnits(ids []EntityID) (out []LoadedUnit) {
 				w.removeAttachedAt(k)
 			}
 		}
-		if e := &w.entities[x.i]; e.Alive() {
-			u := LoadedUnit{OutpostMember: w.memberTemplate(x.i), Owner: e.Owner, Selector: effectiveGroup(e)}
-			if g := w.savedGroupFor(id); g != nil {
-				u.Selector = g.Selector
-			}
-			out = append(out, u)
+		if lived != nil && w.entities[x.i].Alive() {
+			lived(x.i)
 		}
 		w.takeOffMap(x.i)
 		x.apply(w, leaveActor)
@@ -47,7 +58,6 @@ func (w *World) TakeLoadedUnits(ids []EntityID) (out []LoadedUnit) {
 	if len(gone) != 0 {
 		w.remove(gone, &x)
 	}
-	return out
 }
 
 // ReturnLoadedUnit puts u back in its Group, on its cell or the free cell

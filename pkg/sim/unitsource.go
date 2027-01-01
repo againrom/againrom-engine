@@ -47,6 +47,8 @@ type scriptInputs struct {
 	// units scripts made in it.
 	listens bool
 	spawned int
+	// leaving lists the units scripts took off the map in the running step.
+	leaving []EntityID
 	// chances counts the calls of chance in the step that began at began. Both
 	// stand only inside a step.
 	chances uint32

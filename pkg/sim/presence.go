@@ -109,8 +109,11 @@ func (w *World) returnBy(i int, s placeSearch) bool {
 }
 
 // position is one positioning call that puts the entity at index i on the
-// first cell the search finds.
+// first cell the search finds. A unit a mod removed in this step stays away.
 func (w *World) position(i int, x, y, r int32, s placeSearch) bool {
+	if w.removedNow(w.entities[i].ID) {
+		return false
+	}
 	_, _, ok := w.placementCell(x, y, r, s, func(cx, cy int32) bool { return w.placeAt(i, cx, cy) })
 	return ok
 }

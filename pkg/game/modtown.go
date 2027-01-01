@@ -517,6 +517,9 @@ func (townAct) SpawnUnit(rules.UnitName, int32, int32, rules.UnitOwnerChoice) (u
 	return 0, "", rules.ErrNoMap
 }
 
+// RemoveUnit refuses: a town has no map.
+func (townAct) RemoveUnit(rules.Target) (string, error) { return "", rules.ErrNoMap }
+
 func (townAct) SetRelation(int64, int64, rules.Relation) (string, error) { return "", rules.ErrNoMap }
 
 func (a townAct) GiveExperience(to rules.Target, amount int64, slot int32) ([]rules.Gain, error) {

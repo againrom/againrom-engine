@@ -260,7 +260,7 @@ func (w *World) summonCapPass() {
 		return slices.BinarySearchFunc(counts, key, func(c keyCount, k EntityID) int { return cmp.Compare(c.key, k) })
 	}
 	for i := range w.entities {
-		if key := w.entities[i].summonKey; key != 0 {
+		if key := w.entities[i].summonKey; key != 0 && !w.removedNow(w.entities[i].ID) {
 			j, found := find(key)
 			if !found {
 				counts = slices.Insert(counts, j, keyCount{key: key})
@@ -272,7 +272,7 @@ func (w *World) summonCapPass() {
 		counts[j].marked = int(1+w.uniform(secondDrawSpan(summonCapSpan))) < counts[j].n
 	}
 	for i := range w.entities {
-		if key := w.entities[i].summonKey; key != 0 {
+		if key := w.entities[i].summonKey; key != 0 && !w.removedNow(w.entities[i].ID) {
 			if j, _ := find(key); counts[j].marked {
 				counts[j].marked = false
 				w.entities[i].summonKey = 0

@@ -5,14 +5,22 @@ import (
 	"testing"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
 // TestReleaseSecondDeadUnitHireSavesAndLoads kills a marching second-game
 // campaign unit hire until his body leaves the world, then SAVEs and LOADs the
 // mission. The hire stays in the party as a fallen hire, and an older SAV that
-// wrote his record as Human loads as a Unit.
+// wrote his record as Human loads as a Unit. A hire a script takes off the map
+// leaves no body and is fallen the same way.
 func TestReleaseSecondDeadUnitHireSavesAndLoads(t *testing.T) {
+	t.Run("killed", func(t *testing.T) { releaseLostUnitHire(t, false) })
+	t.Run("removed by a script", func(t *testing.T) { releaseLostUnitHire(t, true) })
+}
+
+func releaseLostUnitHire(t *testing.T, removed bool) {
+	t.Helper()
 	f := secondGameFront(t)
 	f.Options = OptionsStore{}
 	app := f.App("second dead unit hire")
@@ -66,7 +74,15 @@ func TestReleaseSecondDeadUnitHireSavesAndLoads(t *testing.T) {
 		t.Fatal("mission 42 has no starting hero")
 	}
 
-	if err := f.live.world.HeadlessKill(hireID); err != nil {
+	ruled := f.live.world.Rules()
+	if removed {
+		f.live.world.SetRules(ruled.WithDecision(rules.MissionSecond, rules.Decision{Calls: 1, Decide: func(e rules.Event, _ bool) int64 {
+			if refused, err := e.Act.RemoveUnit(rules.Target{Recipient: rules.Recipient{ID: uint32(hireID)}}); refused != "" || err != nil {
+				t.Fatal("the hire is refused", refused, err)
+			}
+			return 0
+		}}))
+	} else if err := f.live.world.HeadlessKill(hireID); err != nil {
 		t.Fatal(err)
 	}
 	for step := 0; ; step++ {
@@ -78,6 +94,7 @@ func TestReleaseSecondDeadUnitHireSavesAndLoads(t *testing.T) {
 		}
 		sim.Step(f.live.world, nil)
 	}
+	f.live.world.SetRules(ruled)
 
 	s, label, err := f.Snapshot(true)
 	if err != nil {

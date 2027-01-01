@@ -164,6 +164,9 @@ func (w *World) ownSkill(i int) int32 {
 }
 
 func (w *World) tellFact(kind rules.EventKind, ai, ti int, blow blowResult, credit killAward) {
+	if ai >= 0 && w.removedNow(w.entities[ai].ID) || ti >= 0 && w.removedNow(w.entities[ti].ID) {
+		return
+	}
 	d := w.rules.Decision(kind)
 	if w.ruleCalls[kind] >= d.Calls {
 		d.Decide(rules.Event{Tick: w.tick}, true)

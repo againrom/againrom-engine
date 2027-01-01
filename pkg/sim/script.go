@@ -1870,6 +1870,9 @@ func (w *World) runInstant(in ScriptInstant) {
 }
 
 func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
+	if in.HasUnit && w.removedNow(in.Unit) || in.HasUnit2 && w.removedNow(in.Unit2) {
+		return
+	}
 	if op := w.game.scriptOps.instant.at(in.Op); op.runs(in, w.scriptMachine(), w.game.groupRoute) {
 		op.arm(w, in, obs)
 	}

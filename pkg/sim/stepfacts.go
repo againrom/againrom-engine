@@ -31,10 +31,17 @@ type harm struct {
 // dealt is what the scripts leave of the harm unit ai, below 0 for none, is
 // about to do to unit ti. missed: a script turns it into a miss.
 func (w *World) dealt(ai, ti int, h harm) (amount int64, missed bool) {
+	if w.removedNow(w.entities[ti].ID) {
+		return 0, true
+	}
 	if h.amount <= 0 || !w.rules.Listens(rules.BeforeDamage) {
 		return h.amount, false
 	}
-	return w.askHarm(ai, ti, h)
+	amount, missed = w.askHarm(ai, ti, h)
+	if w.removedNow(w.entities[ti].ID) {
+		return 0, true
+	}
+	return amount, missed
 }
 
 // askHarm asks for each loss noteLoss would tell of.
@@ -64,6 +71,9 @@ func (w *World) askHarm(ai, ti int, h harm) (amount int64, missed bool) {
 // effectHarm is what the scripts leave of amount, the health the effect of
 // spell is about to change in unit ti, who stood at health stood before it.
 func (w *World) effectHarm(caster EntityID, ti int, kind EffectKind, amount int32, spell uint16, stood int32) int32 {
+	if kind == EffectHealth && amount < 0 && w.removedNow(w.entities[ti].ID) {
+		return 0
+	}
 	if kind != EffectHealth || amount >= 0 || spell == 0 || !w.rules.Listens(rules.BeforeDamage) {
 		return amount
 	}
@@ -255,7 +265,9 @@ func (w *World) tellFacts() {
 	w.scripted.facts = stepFacts{}
 	damage, hit := w.rules.Decision(rules.Damage), w.rules.Decision(rules.SpellHit)
 	for i := range told.list {
-		if l := &told.list[i]; l.hit {
+		if l := &told.list[i]; w.removedNow(l.target) {
+			continue
+		} else if l.hit {
 			w.askRule(rules.SpellHit, hit, w.factEvent(l), nil)
 		} else {
 			w.askRule(rules.Damage, damage, w.factEvent(l), nil)

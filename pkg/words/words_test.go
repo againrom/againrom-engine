@@ -62,6 +62,7 @@ var laterIDs = map[string]bool{
 	"mods.act.setting": true, "mods.act.state": true, "mods.act.enchant": true,
 	"mods.act.fallen": true,
 	"mods.act.map":    true, "mods.act.chance": true, "mods.act.cell": true, "mods.act.owner": true, "mods.act.limit": true, "mods.act.diplomacy": true,
+	"mods.act.unit": true, "mods.act.hero": true, "mods.act.mission": true,
 	"mods.room.next": true, "mods.room.character": true,
 	"mods.town.any": true, "mods.town.fighter": true, "mods.town.mage": true,
 	"mods.all_lines": true, "mods.set.name": true, "mods.set.record": true, "mods.set.clear": true, "mods.set.take": true, "mods.set.held": true, "mods.failed": true, "mods.map_lines": true, "mods.corner.next": true, "mods.need.any": true, "mods.need.fighter": true, "mods.need.mage": true, "mods.number": true, "mods.refused": true, "mods.settings": true,

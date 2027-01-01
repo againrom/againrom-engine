@@ -1381,7 +1381,7 @@ A loss, a restart, a mission left, the last mission of the campaign and a networ
 The commands of a [town button](#change-something-in-a-town) work here with the same bounds, `enchant_item` too, and so do `set_state`,
 `modify_state` and `set_setting`. What they change stands in the next save. `give_experience` to the party
 divides the amount among its living heroes. `has_room`, `print` and [`chance`](#act-by-chance) work as in a town. There is no
-map and no screen: `cell`, `get_players`, `get_relation`, `get_units`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
+map and no screen: `cell`, `get_players`, `get_relation`, `get_units`, `remove_unit`, `set_relation`, `spawn_unit`, `ui.float_text` and the window calls
 stop the function, and `-check` names the line. Every mod is told, in load order.
 
 The hires of the campaign can be changed here and nowhere else:
@@ -2509,7 +2509,7 @@ A later refusal leaves earlier payments in place.
 | `cell`, `get_players`, `get_relation` | no | on a map | no | yes | no | no | yes | yes | no |
 | `get_units` | no | on a map | no | yes | no | no | yes | no | no |
 | `pay`, `modify_...`, `give_item`, `take_item`, `give_experience`, `enchant_item`, `refuse` | no | no | yes | yes | no | no | yes | no | yes |
-| `spawn_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
+| `spawn_unit`, `remove_unit`, `set_relation` | no | no | no | yes | no | no | yes | no | no |
 | `get_hires`, `set_hire`, `modify_hire`, `remove_hire` | no | no | no | no | no | no | no | no | yes |
 | `chance` | no | no | yes | yes | no | no | yes | yes | yes |
 | `set_state`, `modify_state` | no | no | yes | yes | no | no | yes | yes | yes |
@@ -2670,7 +2670,7 @@ button with his `id` in its name and look for that `id` in `p.party`.
 | Question | Answer |
 |---|---|
 | Whom | Living units on the map that belong to the player who pressed, and only his gold |
-| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
+| Which commands | All of the table above, and [`spawn_unit`](#put-a-unit-on-the-map), [`remove_unit`](#take-a-unit-off-the-map), [`set_relation`](#players-and-diplomacy), `ui.float_text` and [`chance`](#act-by-chance) as in an event. `modify_state` and `set_state` write memory. `set_setting` obeys the rule of the settings page: only the host changes a shared setting, and `editable = false` is refused |
 | Which function | One that stands in a file of the mod under its own `def` name. An order carries the name of the function to every machine |
 | What travels | `p.id`, `p.index` and `p.view.local`, up to 4 KB together |
 | Names | `name` and `lines` differ by language and stop such a press. Compare `word` or `id`. `-check` names the file and the line |
@@ -2713,7 +2713,7 @@ works, and `current_action` needs `on_experience`. `-check` names the file and t
 A refusal stops the function without a word to the player. What was done
 above it stays, and a question gets the ordinary choice of the game.
 `-trace-rules` names the line and the reason: `gold`, `item`, `hp`, `mana`,
-`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map) and a [relation](#players-and-diplomacy) add their own reasons.
+`stat`, `skill`, `enchant` or the text of `refuse`. A [new unit](#put-a-unit-on-the-map), a [removed one](#take-a-unit-off-the-map) and a [relation](#players-and-diplomacy) add their own reasons.
 
 The game tests the answer to a question after the commands. A spell does not
 start if the function has spent its mana, a set of hands must still reach the enemy, and
@@ -2781,6 +2781,46 @@ all living units of a player, or looks for the player's unit nearest to a cell. 
 Copy [avenger](examples/avenger/) to `mods/avenger/`. Another orc of the same kind and
 tier comes for the killer of an orc, to the first free cell round them. A new one is
 avenged as well, so a setting limits their number in a mission, and [mod memory](#mod-memory) counts them.
+
+### Take a unit off the map
+
+```python
+def on_second(e):
+    if e.time == 60:
+        for u in get_units():
+            if u.type == "ghost":
+                remove_unit(u)
+```
+
+`remove_unit(unit)` takes a living unit off the map at once, without a death, and returns `None`. It runs in any event of a mission and
+in a press on a map, in both games and in network play. A press takes away only units of the player who pressed.
+
+There is no body, no sack, no experience and no gold, nobody is credited with a kill, and `on_kill` is not told. What the unit wore
+and carried goes with it, a thing the mission asks for too. Take such a thing out first with `take_item`.
+Its cell is free at once, so `spawn_unit` can put another there in the same function. A blow or an arrow on its way to the unit does nothing.
+What the unit itself has shot or cast before flies on.
+
+| `remove_unit` refuses | Reason in `-trace-rules` |
+|---|---|
+| The unit is not on the map: it has fallen, has been removed, or sits in a shop, an inn or a building. Also a unit of another player in a press | `unit` |
+| The unit is a permanent hero, whoever commands him now | `hero` |
+| The mission names him: a check of its script asks about him, or a task of an inn does | `mission` |
+| There is no map, as in a town | `map` |
+
+A refusal changes nothing and stops the function. After a press the player reads why.
+
+| What the game makes of it | Answer |
+|---|---|
+| A hired man | He counts as fallen when the mission ends, in both games |
+| A mission won by killing everyone | It can be won by removing the last enemy |
+| A task of an inn to kill a band | It counts deaths, so a removed unit does not help it |
+| A creature a mage has summoned | It no longer counts among his creatures, and he can summon another |
+| An enemy of an Outpost | The Outpost sends a new one, as after a death |
+| A save | It does not hold the unit. Its number is no longer in use |
+
+Copy [familiar](examples/familiar/) to `mods/familiar/`. A squirrel comes to the hero in the first second of a mission and is gone
+after thirty. The mod keeps its `id` in [memory](#mod-memory) of scope `mission`, so a LOAD loses nothing and the next mission starts afresh.
+In the second game a new unit can get the number of a fallen one, so compare `type` as well as `id` before you remove a unit you remember.
 
 ### Find the units near a place
 

@@ -515,7 +515,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	w.scripted.inStep, w.scripted.listens, w.scripted.spawned = true, w.rules.Listening(), 0
 	w.scripted.chances, w.scripted.began = 0, w.tick
 	defer func() {
-		w.scripted.inStep, w.scripted.facts = false, stepFacts{}
+		w.scripted.inStep, w.scripted.facts, w.scripted.leaving = false, stepFacts{}, nil
 		w.scripted.chances, w.scripted.began = 0, 0
 		clear(w.ruleCalls[:])
 	}()
@@ -562,6 +562,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		w.runStepPass(p, r)
 		obs.endPart(partOfPass(p, r.phase == scriptPassPhase))
 	}
+	w.takeLeaving()
 }
 
 // walkUnit advances unit i's movement over scratch, whose planes stand as the

@@ -225,7 +225,8 @@ func retireLeavingScrolls(w *World, x *unitLeave) {
 
 func retireLeavingHands(w *World, x *unitLeave) {
 	// passHands settles items first, including those a returning hero still owns.
-	if w.turnStepScope {
+	// A unit a script removed leaves after that pass.
+	if w.turnStepScope && x.way != classGone {
 		return
 	}
 	gone := func(s handSet) bool { return containsID(x.gone, s.actor) }

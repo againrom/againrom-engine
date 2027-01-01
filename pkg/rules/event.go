@@ -161,6 +161,9 @@ type Act interface {
 	// SpawnUnit puts a unit on the cell. It returns the unit's id, or the plain
 	// word of the refusal; an error is a name nothing has.
 	SpawnUnit(name UnitName, x, y int32, owner UnitOwnerChoice) (id uint32, refused string, err error)
+	// RemoveUnit takes a unit off the map without a death. It returns the plain
+	// word of the refusal, empty for none.
+	RemoveUnit(unit Target) (refused string, err error)
 	// SetRelation changes how player from treats player to. It returns the plain
 	// word of the refusal, empty for none.
 	SetRelation(from, to int64, relation Relation) (refused string, err error)

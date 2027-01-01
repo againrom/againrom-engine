@@ -367,6 +367,9 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 }
 
 func (w *World) awardExperience(ai int, named int32, amount int64, srcIdx int, cause string, admitted bool) bool {
+	if w.removedNow(w.entities[ai].ID) || srcIdx >= 0 && w.removedNow(w.entities[srcIdx].ID) {
+		return false
+	}
 	listen := w.rules.Listens(rules.Experience)
 	if !admitted && !listen {
 		return false

@@ -1,0 +1,18 @@
+[pet]
+scope = "mission"
+type = "int"
+min = 0
+max = 2147483647
+default = 0
+[owner]
+scope = "mission"
+type = "int"
+min = 0
+max = 255
+default = 0
+[left]
+scope = "mission"
+type = "int"
+min = 0
+max = 3600
+default = 0

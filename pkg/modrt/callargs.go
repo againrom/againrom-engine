@@ -174,6 +174,7 @@ var argKinds = map[string]struct {
 	"refuse":        {places: []wanted{wantText}},
 	"fail":          {places: []wanted{wantText}},
 	"spawn_unit":    {places: []wanted{wantName, wantNumber, wantNumber, wantOwner, wantOwner}},
+	"remove_unit":   {places: []wanted{wantUnit}},
 	"get_units":     {places: []wanted{wantNear, wantOwner, wantOwner}},
 	"give_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
 	"take_item":     {places: []wanted{wantUnit, wantName, wantNumber}},
@@ -297,6 +298,7 @@ var callShapes = func() map[string]callShape {
 		// The short form says itself what stands past its places.
 		"ui.icon":         {"id label *more", "icon? line? tip? on_press? state? setting? off?"},
 		"spawn_unit":      {"name x y owner? tier?", ""},
+		"remove_unit":     {"unit", ""},
 		"cell":            {"x y who?", ""},
 		"get_players":     {"", ""},
 		"get_relation":    {"a b", ""},

@@ -34,6 +34,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Two mods that set one town's name or brief, one as text and one by a key, are now refused without a load order, as the guide says. The same holds for `stages` and `from` of an inn row, and a later tavern or shop row of one chapter keeps an earlier mod's `from`.
 - [Starter] A double click on the map editor button now opens one editor. It used to open two.
 - [BASE] The check of a mod no longer calls a right script broken over a count, a reach or a hire level held in a name, such as a count of 0 behind an `if` or one that grows in a loop. A wrong number written in the call itself is still named.
+- [BASE] A mod script can take a unit off the map with `remove_unit`: no body, no loot, no experience. Heroes and the people a mission needs stay. In the example `familiar` a squirrel keeps the hero company for thirty seconds.
 
 ## 0.184.0
 

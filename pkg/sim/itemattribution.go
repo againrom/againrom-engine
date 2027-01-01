@@ -118,6 +118,9 @@ func (w *World) tailSpell(target *Entity, rule SpellRule) {
 // awardKill pays and counts the death of torn-down body i, once, after every
 // award for a blow.
 func (w *World) awardKill(i int) {
+	if w.removedNow(w.entities[i].ID) {
+		return
+	}
 	w.innEscortDeath(w.entities[i])
 	w.innKillDeath(w.entities[i])
 	w.recordDiaryKill(i)

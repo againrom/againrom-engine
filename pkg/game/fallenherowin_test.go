@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -247,8 +248,15 @@ func TestAHeroAtMinusTenBeforeTheWinLoses(t *testing.T) {
 // the living mercenaries before the cull. Two hired men of one type walk in
 // with band type ids and the K key fells one before the win. The end cull
 // raises him like any restorable band actor (PARTY-ENDCULL-026), and the tally
-// taken before it still counts one living man, so the pool becomes 1.
+// taken before it still counts one living man, so the pool becomes 1. A hired
+// man a script took off the map is lost to the pool the same way.
 func TestAFallenHiredManTheCullRaisesStillLeavesThePool(t *testing.T) {
+	t.Run("fallen", func(t *testing.T) { hiredManLeavesThePool(t, false) })
+	t.Run("removed by a script", func(t *testing.T) { hiredManLeavesThePool(t, true) })
+}
+
+func hiredManLeavesThePool(t *testing.T, removed bool) {
+	t.Helper()
 	s, err := sim.NewScript(missionChecks(),
 		[]sim.ScriptInstant{{Op: sim.ScriptInstantWin}},
 		[]sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
@@ -265,14 +273,24 @@ func TestAFallenHiredManTheCullRaisesStillLeavesThePool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewScriptedWorld: %v", err)
 	}
-	sim.Step(w, []sim.Command{sim.Kill(2)})
+	orders := []sim.Command{sim.Kill(2)}
+	if removed {
+		orders = nil
+		w.SetMainHeroes([]sim.EntityID{0})
+		w.SetRules(sim.Rules{}.WithDecision(rules.MissionStarted, rules.Decision{Calls: 1, Decide: func(e rules.Event, _ bool) int64 {
+			if refused, err := e.Act.RemoveUnit(rules.Target{Recipient: rules.Recipient{ID: 2}}); refused != "" || err != nil {
+				t.Fatal("the hired man is refused", refused, err)
+			}
+			return 0
+		}}))
+	}
+	sim.Step(w, orders)
 	for i := 0; i < 64 && w.Outcome() == sim.OutcomeUndecided; i++ {
 		sim.Step(w, nil)
 	}
 	ids := []sim.EntityID{0, 1, 2}
-	fallen := gaEntity(t, w, 2)
-	if w.Outcome() != sim.OutcomeWon || !fallen.Restorable() {
-		t.Fatalf("fixture outcome %v with the hired man at health %d: want the win with him restorable", w.Outcome(), fallen.HP)
+	if fallen, stands := w.Entity(2); w.Outcome() != sim.OutcomeWon || stands == removed || stands && !fallen.Restorable() {
+		t.Fatalf("fixture outcome %v with the hired man at health %d: want the win with him restorable, or gone", w.Outcome(), fallen.HP)
 	}
 	f := mercenaryBoundaryFront(t)
 	party := []mapload.PartyMember{
@@ -283,7 +301,7 @@ func TestAFallenHiredManTheCullRaisesStillLeavesThePool(t *testing.T) {
 
 	f.FinishMission(10, party, w, ids)
 
-	if raised := gaEntity(t, w, 2); !raised.Alive() {
+	if raised, _ := w.Entity(2); !removed && !raised.Alive() {
 		t.Fatalf("the cull left the hired man at health %d, want him raised like any restorable band actor", raised.HP)
 	}
 	if got := f.Town.MercenaryPool(boundaryHiredType); got != 1 {

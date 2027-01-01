@@ -299,7 +299,16 @@ func (d *drawChecks) unitLiteral(target drawName, name, tier syntax.Expr, known 
 	d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(name), id: word, pair: &literalPair{unit: who}})
 }
 
-const numberFault = "number"
+const numberFault, heroNote = "number", "hero note"
+
+// heroLiteral notes a call at a unit of a party, which only heroes are in.
+func (d *drawChecks) heroLiteral(target drawName, arg syntax.Expr) {
+	if at, ok := arg.(*syntax.IndexExpr); ok {
+		if of, ok := at.X.(*syntax.DotExpr); ok && of.Name.Name == "party" {
+			d.words = append(d.words, drawCall{name: heroNote, handler: target.file, written: target.name, pos: syntax.Start(arg), id: target.name + ": a hero of the party is always refused"})
+		}
+	}
+}
 
 // numberLiteral notes a number the call does not take, from 1 to most.
 func (d *drawChecks) numberLiteral(target drawName, x *syntax.CallExpr, name string, at int, most int64) {
@@ -666,6 +675,8 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 						if target.name == "give_item" || target.name == "take_item" {
 							d.numberLiteral(target, x, "count", 2, mostItems)
 						}
+					case "remove_unit":
+						d.heroLiteral(target, elementArgument(x, "unit", 0))
 					case "get_units":
 						d.numberLiteral(target, x, "reach", 1, farthest)
 					}
@@ -935,6 +946,10 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 				notes = append(notes, source+": "+word.id)
 			} else {
 				err = errors.New(word.id)
+			}
+		case heroNote:
+			if _, own := d.handlers[drawName{word.handler, word.written}]; !own {
+				notes = append(notes, source+": "+word.id)
 			}
 		case numberFault:
 			if _, own := d.handlers[drawName{word.handler, word.written}]; !own {

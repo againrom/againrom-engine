@@ -15,7 +15,8 @@ import (
 const cellSteps = 16
 
 // mapWords are the shown texts of the refusals of the calls that act on a map.
-var mapWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.owner", "limit": "mods.act.limit", "diplomacy": "mods.act.diplomacy"}
+var mapWords = map[string]string{"cell": "mods.act.cell", "owner": "mods.act.owner", "limit": "mods.act.limit", "diplomacy": "mods.act.diplomacy",
+	"unit": "mods.act.unit", "hero": "mods.act.hero", "mission": "mods.act.mission"}
 
 // mapRefusal is how a call that acts on a map stops, nil when it did its work.
 func (a *action) mapRefusal(call, refused string, err error) error {
@@ -81,6 +82,23 @@ func (a *action) spawnUnit(t *starlark.Thread, call string, args starlark.Tuple,
 	made := unitFields(from, rules.Unit{ID: id})
 	made.page, _ = from.(modui.Units)
 	return made, nil
+}
+
+// removeUnit is remove_unit. A value that is no unit is refused as a unit that
+// has gone is.
+func (a *action) removeUnit(call string, args starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	var unit starlark.Value
+	if err := starlark.UnpackArgs(call, args, kw, "unit", &unit); err != nil {
+		return nil, err
+	}
+	refused, err := "unit", error(nil)
+	if u, ok := unitFromValue(unit); ok {
+		refused, err = a.State.RemoveUnit(a.target(u.ID))
+	}
+	if err := a.mapRefusal(call, refused, err); err != nil {
+		return nil, err
+	}
+	return starlark.None, nil
 }
 
 func unitName(call, name string, tier starlark.Value) (rules.UnitName, error) {

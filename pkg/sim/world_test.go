@@ -35,6 +35,9 @@ func init() {
 	worldWriters = append(worldWriters, "RenewLoadedBooks", "AwaitLoadedBooks", "RemoveLoadedItem", "RemoveLoadedPosition", "ReturnLoadedItem", "ReturnLoadedSpell", "TakeLoadedSpells",
 		"TakeLoadedUnits", "ReturnLoadedUnit", "TakeLoadedStructures", "ReturnLoadedStructure", "LendLoadedSpells", "EndLoadedSpells", "DropLoadedObject", "RemakeLoadedItems")
 	worldArgReaders["ScriptChecksItem"] = []reflect.Value{reflect.ValueOf(ItemInstance{})}
+	worldMethods = append(worldMethods, "MissionNames")
+	worldArgReaders["MissionNames"] = []reflect.Value{reflect.ValueOf(func(EntityID) bool { return false }),
+		reflect.ValueOf(func(uint32) bool { return false }), reflect.ValueOf(func(StructureID) bool { return false })}
 	worldArgReaders["LooseCommand"] = []reflect.Value{reflect.Zero(reflect.TypeFor[Command]())}
 	worldArgReaders["MissionMotions"] = []reflect.Value{reflect.ValueOf([]RecordedWalk(nil))}
 	worldArgReaders["LoosePlanes"] = []reflect.Value{reflect.ValueOf([]SavedActorBlock(nil))}

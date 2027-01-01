@@ -632,7 +632,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				if w.weaponForAttack(i, ti, true) {
 					return
 				}
-				e = &w.entities[i]
+				if e = &w.entities[i]; w.removedNow(e.ID) {
+					return
+				}
 			}
 		}
 		if ti >= 0 && (!w.entities[ti].OffMap || e.swingBegun()) && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
@@ -893,6 +895,9 @@ func (w *World) countStrikePass(id EntityID) {
 //
 // obs is for the rider alone.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
+	if w.removedNow(w.entities[ai].ID) || w.removedNow(w.entities[ti].ID) {
+		return
+	}
 	if !w.rules.Listens(rules.AttackFinished) {
 		w.applyBlow(ai, ti, obs)
 		return
@@ -1095,6 +1100,9 @@ func (w *World) trainingPair(hi, ei int) bool {
 		return false
 	}
 	h, enemy := &w.entities[hi], &w.entities[ei]
+	if w.removedNow(h.ID) || w.removedNow(enemy.ID) {
+		return false
+	}
 	return h.InLife(LifeStanding) && enemy.InLife(LifeStanding) && enemy.MaxHP > 0 &&
 		w.liveMainHero(h) && h.XPSlot != 0 && int(h.XPSlot) < len(h.SkillXP) && !skillMage(*h) &&
 		w.computerControlledUnit(*enemy) && w.hostileTo(h, enemy)
@@ -1141,8 +1149,10 @@ type blowRule struct {
 // reachesUnit reports whether a begun blow, spell, flight or area reaches unit
 // t. One in a Shop or an Inn, or removed by a script, is off the map: the first
 // game's act still lands (AI-464, MAGIC-540, MAGIC-949), the second game's
-// does not (R2-ENGINE-6175).
-func (w *World) reachesUnit(t *Entity) bool { return !t.OffMap || !w.game.blow.sparesOffMap }
+// does not (R2-ENGINE-6175). None reaches a unit a mod removed in this step.
+func (w *World) reachesUnit(t *Entity) bool {
+	return !t.OffMap || !w.game.blow.sparesOffMap && !w.removedNow(t.ID)
+}
 
 // flyerBlowAttackType is the attack type that spares a Human or Humanoid
 // attacker the flyer refusal: the bow, crossbow and thrower class

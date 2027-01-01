@@ -63,8 +63,18 @@ func (w *World) actorHasSavedItems(i int) bool {
 // Removal releases only this actor's roots. Shared Item and child nodes remain
 // current until their last incoming occurrence is released.
 func (w *World) retireRemovedActorObjects(id EntityID) bool {
+	r, ok := w.releasedActorObjects(id)
+	if ok {
+		w.savedObjects = r
+	}
+	return ok
+}
+
+// releasedActorObjects is the registry without the roots of actor id, or false
+// where they cannot be released. The World stays as it is.
+func (w *World) releasedActorObjects(id EntityID) (*SavedObjects, bool) {
 	if w.savedObjects == nil {
-		return true
+		return nil, true
 	}
 	r := w.savedObjects.Clone()
 	for _, row := range r.Items {
@@ -81,10 +91,10 @@ func (w *World) retireRemovedActorObjects(id EntityID) bool {
 				break
 			}
 			if _, err := r.TakeWholeAt(row.ID, from, row.Value); err != nil {
-				return false
+				return nil, false
 			}
 			if err := r.Dispose(row.ID); err != nil {
-				return false
+				return nil, false
 			}
 		}
 	}
@@ -92,10 +102,9 @@ func (w *World) retireRemovedActorObjects(id EntityID) bool {
 	r.BookRoots = slices.DeleteFunc(r.BookRoots, func(root SavedBookRoot) bool { return root.Entity == id })
 	r.RefreshChildLiveness()
 	if r.ValidateNoInFlight() != nil {
-		return false
+		return nil, false
 	}
-	w.savedObjects = r
-	return true
+	return r, true
 }
 
 func (w *World) equipSavedNative(i, index, slot, displace int) bool {

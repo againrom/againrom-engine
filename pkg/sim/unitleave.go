@@ -232,6 +232,7 @@ var unitLeaveRules = []leaveRule{
 	keeps("spellCreatures[].Actor.summonKey", outsideForm),
 	keeps("damageObservation.events[].Target damageObservation.texts[].Target", outsideForm),
 	keeps("scripted.facts.list[].attacker scripted.facts.list[].target scripted.facts.running.attacker scripted.facts.running.target", outsideForm),
+	keeps("scripted.leaving[]", outsideForm),
 	keeps("castObservation.collect.priority castObservation.collect.detours{key}", outsideForm),
 	keeps("castObservation.casts[].Caster castObservation.casts[].Target", outsideForm),
 	keeps("castObservation.casts[].Victims[].ID castObservation.castStarts[].Caster", outsideForm),

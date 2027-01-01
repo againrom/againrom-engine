@@ -3,6 +3,7 @@ package sim
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -66,35 +67,67 @@ func spawnAlways(w *World, made map[ruleEventKind]int, row int32) {
 	for kind := RuleTraining; kind <= ruleMissionSecond; kind++ {
 		r = r.WithDecision(kind, RuleDecision{Calls: 60, Decide: func(e RuleEvent, over bool) int64 {
 			if made[kind] < 2 && !over && e.Act != nil {
-			search:
-				for y := row; y < w.bounds.Height; y++ {
-					for x := int32(0); x < w.bounds.Width; x++ {
-						name := unitName{Name: "walker"}
-						if s, err := e.Units.Cell(cellAsk{X: x, Y: y, Name: name}); err != nil || !s.Passable || !s.Free {
-							continue
-						}
-						if id, why, err := e.Act.SpawnUnit(name, x, y, unitOwnerChoice{}); id == 0 || why != "" || err != nil {
-							panic("a free cell refused: " + why)
-						}
-						made[kind]++
-						break search
-					}
-				}
+				spawnFree(w, e, row)
+				made[kind]++
 			}
-			switch {
-			case kind == RuleExperience && e.Current != nil:
-				e.Current()
-			case kind == RuleTraining:
-				return 5
-			case kind == ruleClearPath:
-				return 1
-			case kind == ruleWeapon && e.WeaponPhase == "attack":
-				return 2
-			}
-			return 0
+			return actingAnswer(kind, e)
 		}})
 	}
 	w.SetRules(r)
+}
+
+// spawnFree makes a unit on the first free cell from row on.
+func spawnFree(w *World, e RuleEvent, row int32) (id uint32, at cell) {
+	name := unitName{Name: "walker"}
+	for y := row; y < w.bounds.Height; y++ {
+		for x := int32(0); x < w.bounds.Width; x++ {
+			if s, err := e.Units.Cell(cellAsk{X: x, Y: y, Name: name}); err != nil || !s.Passable || !s.Free {
+				continue
+			}
+			id, why, err := e.Act.SpawnUnit(name, x, y, unitOwnerChoice{})
+			if id == 0 || why != "" || err != nil {
+				panic("a free cell refused: " + why)
+			}
+			return id, cell{x, y}
+		}
+	}
+	panic("no free cell")
+}
+
+// actingAnswer keeps the fight of an event going by the scripts' choice.
+func actingAnswer(kind ruleEventKind, e RuleEvent) int64 {
+	switch {
+	case kind == RuleExperience && e.Current != nil:
+		e.Current()
+	case kind == RuleTraining:
+		return 5
+	case kind == ruleClearPath:
+		return 1
+	case kind == ruleWeapon && e.WeaponPhase == "attack":
+		return 2
+	}
+	return 0
+}
+
+// actingScene is a World whose play asks the scripts in the events of kinds.
+// From row on its map has room for new units.
+type actingScene struct {
+	name  string
+	world func(*testing.T, bool) (*World, []Command)
+	row   int32
+	kinds []ruleEventKind
+}
+
+func actingScenes(second bool) []actingScene {
+	scenes := []actingScene{
+		{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleDamage, RuleKill, ruleMissionStarted, ruleMissionWon, ruleMissionSecond}},
+		{"lane", spawnLane, 14, []ruleEventKind{ruleClearPath}},
+		{"archer", spawnArcher, 9, []ruleEventKind{ruleWeapon}},
+	}
+	if second {
+		return append(scenes, actingScene{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting}}, actingScene{"healer", spawnHealer, 14, []ruleEventKind{ruleCasting, RuleSpellHit}})
+	}
+	return append(scenes, actingScene{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting, ruleCasting, RuleSpellHit}})
 }
 
 func spawnFight(t *testing.T, second bool) (*World, []Command) {
@@ -209,21 +242,7 @@ func spawnArcher(t *testing.T, second bool) (*World, []Command) {
 // where it was, and nothing reads what it did replace.
 func TestScriptsPutUnitsOnTheMap(t *testing.T) {
 	eachGame(t, func(t *testing.T, second bool) {
-		type scene struct {
-			name  string
-			world func(*testing.T, bool) (*World, []Command)
-			row   int32
-			kinds []ruleEventKind
-		}
-		mages := []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting, ruleCasting, RuleSpellHit}}}
-		if second {
-			mages = []scene{{"mages", spawnMages, 9, []ruleEventKind{ruleWalkCasting}}, {"healer", spawnHealer, 14, []ruleEventKind{ruleCasting, RuleSpellHit}}}
-		}
-		for _, tc := range append(mages, []scene{
-			{"fight", spawnFight, 2, []ruleEventKind{RuleAttackStarted, RuleAttackFinished, RuleTraining, RuleExperience, RuleDamage, RuleKill, ruleMissionStarted, ruleMissionWon, ruleMissionSecond}},
-			{"lane", spawnLane, 14, []ruleEventKind{ruleClearPath}},
-			{"archer", spawnArcher, 9, []ruleEventKind{ruleWeapon}},
-		}...) {
+		for _, tc := range actingScenes(second) {
 			run := func(spoil bool) (hashes []uint64, made map[ruleEventKind]int) {
 				defer func() { afterSpawn = nil }()
 				moved := false
@@ -440,6 +459,211 @@ func nearUnits(t *testing.T, second bool) {
 	if got, err := full.UnitsNear(unitsAsk{From: nearCell, X: 0, Y: 0, Reach: 255}); err != nil || len(got) != unitsNearest || !slices.Equal(got[:5], []uint32{1, 2, 65, 66, 3}) {
 		t.Fatal("the nearest of a crowd", got, err)
 	}
+}
+
+// A unit a script removes leaves without a death, in whatever event he leaves:
+// no body, no loot, and no event of the rest of the step is about him. His cell
+// is free at once and the unit made on it stays. Two machines stay equal, and
+// so does a World loaded after it. A refusal changes nothing.
+func TestScriptsTakeUnitsOffTheMap(t *testing.T) {
+	remove := func(e RuleEvent, id uint32) string {
+		why, err := e.Act.RemoveUnit(eventTarget{Recipient: RuleRecipient{ID: id}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return why
+	}
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, tc := range actingScenes(second) {
+			kinds := tc.kinds
+			if tc.name == "fight" {
+				kinds = append(slices.Clone(kinds), RuleBeforeDamage)
+			}
+			for _, kind := range kinds {
+				name := fmt.Sprintf("%s, event %d", tc.name, kind)
+				// play is one machine. gone are the units its script removed.
+				play := func() (w *World, gone []uint32, hashes []uint64) {
+					w, cmds := tc.world(t, second)
+					w.scripted.words = spawnWords{}
+					var next uint32
+					var freed cell
+					rulesOf := func(w *World) Rules {
+						r := w.Rules()
+						for k := RuleTraining; k <= ruleMissionSecond; k++ {
+							if k == RuleBeforeDamage && kind != k {
+								continue
+							}
+							r = r.WithDecision(k, RuleDecision{Calls: 200, Decide: func(e RuleEvent, over bool) int64 {
+								if over {
+									return 0
+								}
+								if !e.NoHero && slices.Contains(gone, e.Hero.ID) || !e.NoEnemy && slices.Contains(gone, e.Enemy.ID) {
+									t.Fatalf("%s: event %d tells of a removed unit", name, k)
+								}
+								if k != kind || gone != nil || e.Act == nil || k == ruleWeapon && e.WeaponPhase != "attack" ||
+									tc.name == "fight" && !e.NoEnemy && e.Enemy.ID == 1 {
+									return actingAnswer(k, e)
+								}
+								spawnFree(w, e, tc.row)
+								answer := actingAnswer(k, e)
+								id := e.Enemy.ID
+								if len(e.Spells) != 0 {
+									id = e.Spells[0].Targets[0].ID
+									answer = castAnswer(e.Spells[0].ID, id)
+								}
+								at := indexOfEntity(w.entities, EntityID(id))
+								stands := at >= 0 && w.entities[at].HP > 0
+								if why := remove(e, id); why == "" {
+									gone = append(gone, id)
+								} else if (why == "unit") == stands || stands && why != "hero" {
+									t.Fatalf("%s: unit %d is refused with %q", name, id, why)
+								}
+								first, was := spawnFree(w, e, tc.row)
+								gone = append(gone, first)
+								if remove(e, first) != "" || remove(e, first) != "unit" {
+									t.Fatal(name, "a new unit stays")
+								}
+								w.runInstant(ScriptInstant{Op: ScriptInstantReturnToMap, Unit: EntityID(first), HasUnit: true})
+								if i := indexOfEntity(w.entities, EntityID(first)); w.returnToMap(i) || !w.entities[i].OffMap {
+									t.Fatal(name, "an instant puts a removed unit back")
+								}
+								if next, freed = spawnFree(w, e, tc.row); freed != was {
+									t.Fatal(name, "the cell of a removed unit is not free", freed, was)
+								}
+								return answer
+							}})
+						}
+						return r
+					}
+					w.SetRules(rulesOf(w))
+					var cold *World
+					for step := 0; step < 400 && len(hashes) < 60; step++ {
+						if kind == ruleMissionWon && step == 20 {
+							w.won = 1
+						}
+						Step(w, cmds)
+						cmds = nil
+						if gone == nil {
+							continue
+						}
+						if hashes = append(hashes, w.Hash()); cold != nil {
+							Step(cold, nil)
+							if cold.Hash() != w.Hash() {
+								t.Fatalf("%s: the loaded World differs %d steps later", name, len(hashes))
+							}
+							continue
+						}
+						for _, id := range gone {
+							if indexOfEntity(w.entities, EntityID(id)) >= 0 || slices.ContainsFunc(w.deadBodies, func(b DeadBody) bool { return b.ID == EntityID(id) }) {
+								t.Fatalf("%s: unit %d has not left", name, id)
+							}
+						}
+						// Later in the play the new unit walks, fights and may fall.
+						if len(hashes) == 1 {
+							if len(w.scripted.leaving) != 0 || kind != RuleKill && len(w.Sacks()) != 0 {
+								t.Fatal(name, "the step leaves", w.scripted.leaving, w.Sacks())
+							}
+							e := entityAt(t, w, EntityID(next))
+							if e.OffMap || e.X != freed.x || e.Y != freed.y {
+								t.Fatalf("%s: the unit made on %v stands on %d,%d, off the map %t", name, freed, e.X, e.Y, e.OffMap)
+							}
+							for _, o := range w.entities {
+								if o.ID != e.ID && o.Alive() && !o.OffMap && o.Domain.layer() == e.Domain.layer() && footprintsOverlap(o.X, o.Y, o.TokenSize, e.X, e.Y, e.TokenSize) {
+									t.Fatalf("%s: unit %d holds the cell of the new one", name, o.ID)
+								}
+							}
+						}
+						// The second game's mages play without a script: that World has no form.
+						if w.rom2ScriptStateFault() != nil && tc.name != "fight" {
+							continue
+						}
+						// The World form takes no reference to a unit that has gone.
+						loaded := mustUnmarshal(t, mustMarshal(t, w))
+						if tc.name == "fight" {
+							soleCells(t, w, name)
+							cold = loaded
+							cold.SetMainHeroes([]EntityID{1})
+							cold.scripted.words = spawnWords{}
+							cold.SetRules(rulesOf(cold))
+						}
+					}
+					return w, gone, hashes
+				}
+				_, gone, one := play()
+				_, _, two := play()
+				if gone == nil || !slices.Equal(one, two) {
+					t.Fatal(name, "two machines differ, or nobody left:", gone)
+				}
+			}
+		}
+
+		// The mission names unit 2, a quest of an Inn names unit 3, and a check
+		// that counts the Group of unit 4 keeps nobody.
+		group := uint32(4)
+		ents := []Entity{asFighter(1, SelfSlot, 20, 20), asFoe(2, 21, 20), asFoe(3, 22, 20), asFoe(4, 23, 20), asFoe(5, 24, 20), asFoe(6, 25, 20), asFoe(7, 26, 20), asFoe(8, 27, 20)}
+		ents[3].Group, ents[4].Group = group, group
+		checks := []ScriptCheck{
+			{Op: ScriptCheckAlive, Register: 1, Unit: 2, HasUnit: true},
+			{Op: ScriptCheckGroupCount, Register: 2, Group: group, HasGroup: true},
+			constCheck(3, 0),
+		}
+		wins := []ScriptTrigger{{Pairs: [3]ScriptPair{pair(2, 3, ScriptCmpEQ)}, Instants: acts(0), Once: true}}
+		script := mustScript(t, checks, []ScriptInstant{{Op: ScriptInstantWin}}, wins)
+		if second {
+			script = secondGameScript(t, checks, []ScriptInstant{{Op: ScriptInstantWin}}, wins)
+		}
+		w, err := NewStockedSpelledWorld(1, Bounds{Width: 64, Height: 64}, ModeCanonical, Terrain{}, ents, script,
+			engRel(t, [3]uint32{asSide, SelfSlot, 1}, [3]uint32{SelfSlot, asSide, 1}), nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.SetMainHeroes([]EntityID{1})
+		w.entities[5].OffMap, w.entities[6].HP = true, 0
+		w.inn.InnQuests = []InnQuest{{Kind: innKill, State: innActive, Owner: SelfSlot, Subject: 3, Count: 1}, {Kind: innKill, State: innFailed, Owner: SelfSlot, Subject: 8, Count: 1}}
+		before := w.Hash()
+		for id, want := range map[uint32]string{1: "hero", 2: "mission", 3: "mission", 6: "unit", 7: "unit", 99: "unit"} {
+			inEvent(t, w, func(e RuleEvent) {
+				if why := remove(e, id); why != want || w.Hash() != before || len(w.scripted.leaving) != 0 {
+					t.Fatalf("unit %d: %q, want %q and nothing changed", id, why, want)
+				}
+			})
+		}
+		press := eventAct{w: w, event: &RuleEvent{}, player: SelfSlot}
+		if why, err := press.RemoveUnit(eventTarget{Recipient: RuleRecipient{ID: 5}}); why != "unit" || err != nil || w.Hash() != before {
+			t.Fatal("a press takes the unit of another player", why, err)
+		}
+
+		// What still runs in the step finds nobody to hit, order or count.
+		inEvent(t, w, func(e RuleEvent) {
+			e.Units.UnitsNear(unitsAsk{Reach: 255})
+			if remove(e, 8) != "" || remove(e, 4) != "" || remove(e, 5) != "" {
+				t.Fatal("the units of a Group are refused")
+			}
+			if near, err := e.Units.UnitsNear(unitsAsk{Reach: 255}); err != nil || !slices.Equal(near, []uint32{1, 2, 3}) {
+				t.Fatal("a list of units still holds a removed one", near, err)
+			}
+		})
+		i := indexOfEntity(w.entities, 4)
+		hp := w.entities[i].HP
+		w.resolveBlow(0, i, nil)
+		if left, missed := w.dealt(0, i, harm{amount: 5}); left != 0 || !missed || w.entities[i].HP != hp || w.entities[i].HasKillCredit || w.reachesUnit(&w.entities[i]) {
+			t.Fatal("a removed unit is harmed", left, missed)
+		}
+		w.applyCommands([]Command{Attack(1, 4), MoveTo(4, CellPoint{X: 30, Y: 30})}, nil)
+		if w.entities[0].HasAttackTarget || w.entities[i].HasTarget {
+			t.Fatal("an order reaches a removed unit")
+		}
+		w.takeLeaving()
+		if won, _ := w.ScriptCounters(); won != 0 || len(w.entities) != 5 {
+			t.Fatal("before the script runs", won, len(w.entities))
+		}
+		for range 40 {
+			Step(w, nil)
+		}
+		if won, _ := w.ScriptCounters(); won != 1 {
+			t.Fatal("a mission to clear a Group is not won by its removal", won)
+		}
+	})
 }
 
 // soleCells fails when two units of one layer stand on one cell.

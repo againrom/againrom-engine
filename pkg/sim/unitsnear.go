@@ -7,11 +7,12 @@ import "fmt"
 type pictureKey struct {
 	tick   uint64
 	units  int
+	left   int
 	viewer uint32
 }
 
 func (u *ScriptUnits) pictureKey() pictureKey {
-	return pictureKey{u.w.tick, len(u.w.entities), u.viewer}
+	return pictureKey{u.w.tick, len(u.w.entities), len(u.w.scripted.leaving), u.viewer}
 }
 
 // unitPlaces are the living units on the map by id, those alone the viewer is
