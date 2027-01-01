@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -375,8 +376,8 @@ func (s *mapInspectionEdits) carry(p *editorModDocument, pack editorPackageSpec)
 	s.carried++
 }
 
-// A step can edit any mission. Restore its fields on the current rows by ID.
-// A changed row list can return whole only if other tabs left it alone.
+// A step's fields return to rows by ID, a changed row list whole if no
+// other tab wrote it.
 func (p *editorModDocument) restoreMissions(step, left *editorModDocument) error {
 	if !slices.EqualFunc(step.Missions, left.Missions, func(a, b mod.Mission) bool { return shownID(a) == shownID(b) }) {
 		if !reflect.DeepEqual(p.Missions, left.Missions) {
@@ -411,16 +412,17 @@ func (p *editorModDocument) restoreMissions(step, left *editorModDocument) error
 	return nil
 }
 
+func sameFile(a, b map[string][]byte, name string) bool {
+	x, in := a[name]
+	y, held := b[name]
+	return in == held && (x == nil) == (y == nil) && bytes.Equal(x, y)
+}
+
+// restoreCited deletes no key: another tab may cite it.
 func (s *mapInspectionEdits) restoreCited(w *editorWorkspaceState, step, left *editorModDocument) error {
-	var keys []string
-	for _, r := range step.Missions {
-		for _, key := range []string{r.TitleKey, r.BriefKey} {
-			if key != "" {
-				keys = append(keys, key)
-			}
-		}
-	}
-	if len(keys) == 0 {
+	if !slices.ContainsFunc(textFiles(), func(rel string) bool {
+		return !sameFile(step.Files, left.Files, rel) && !sameFile(step.Files, w.Project.Files, rel)
+	}) {
 		return nil
 	}
 	var held [3]mod.Data
@@ -433,7 +435,7 @@ func (s *mapInspectionEdits) restoreCited(w *editorWorkspaceState, step, left *e
 	want, was, now := held[0].Strings, held[1].Strings, held[2].Strings
 	type text struct{ lang, key, value string }
 	var texts []text
-	for _, key := range keys {
+	for _, key := range textKeys(want) {
 		for _, l := range textLanguages() {
 			v, old := want[l][key], was[l][key]
 			if v != old && now[l][key] == old {
@@ -480,20 +482,16 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (
 			pack.Title = w.Package.Title
 		}
 		left := departed.Project
-		for name, b := range left.Files {
-			current, held := now.Files[name]
-			if held && (current == nil) == (b == nil) && bytes.Equal(current, b) {
-				if prior, ok := step.Project.Files[name]; ok {
-					p.Files[name] = prior
-				} else {
+		names := slices.AppendSeq(slices.Collect(maps.Keys(left.Files)), maps.Keys(step.Project.Files))
+		for _, name := range names {
+			prior, ok := step.Project.Files[name]
+			switch {
+			case sameFile(now.Files, left.Files, name):
+				if p.Files[name] = prior; !ok {
 					delete(p.Files, name)
 				}
-			}
-		}
-		for name, prior := range step.Project.Files {
-			_, was := left.Files[name]
-			if _, held := now.Files[name]; !was && !held {
-				p.Files[name] = prior
+			case mod.HeldDraft(name) && !slices.Contains(textFiles(), name) && !sameFile(step.Project.Files, left.Files, name) && !sameFile(step.Project.Files, now.Files, name):
+				return nil, wordErr("editor.mod.err.history")
 			}
 		}
 		if reflect.DeepEqual(now.Points, left.Points) {
@@ -504,6 +502,8 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (
 		}
 		if reflect.DeepEqual(now.TownRecords, left.TownRecords) {
 			p.TownRecords = w.Project.TownRecords
+		} else if !reflect.DeepEqual(w.Project.TownRecords, left.TownRecords) && !reflect.DeepEqual(w.Project.TownRecords, now.TownRecords) {
+			return nil, wordErr("editor.mod.err.history")
 		}
 	}
 	for _, name := range s.ownDraftNames(p) {

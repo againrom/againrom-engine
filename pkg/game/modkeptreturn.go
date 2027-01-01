@@ -387,6 +387,13 @@ func handedTo(p sim.LoadedPlace, worn bool) keptAt {
 	return keptAt{actor: p.Owner.Entity, worn: worn}
 }
 
+// away reports a holder whose party waits while guests play.
+func (h missionHands) away(k keptHolder) bool {
+	g := h.l.src.guest
+	_, here := h.place(k)
+	return !here && k.Member != "" && g != nil && len(g.stash) != 0
+}
+
 func (h missionHands) first() (sim.LoadedPlace, bool) {
 	var p sim.LoadedPlace
 	if len(h.l.ms.Start.IDs) == 0 {
@@ -495,13 +502,13 @@ func (l originalLoad) returnToMission() {
 	defer w.SetPositionRule(nil)
 	buildings := l.returnBuildings(town.kept)
 	kept, units := l.returnUnits(town.kept)
-	guests := &keptPart{}
+	guests, hands := &keptPart{}, missionHands{l, party}
 	if kept != nil {
 		kept = &keptPart{Things: kept.thingsIn(l.src.campaign.mission), Spells: slices.Clone(kept.Spells), Values: kept.Values}
-		guests.Things = cut(&kept.Things, func(v keptThing) bool { return v.Guest != "" })
+		guests.Things = cut(&kept.Things, func(v keptThing) bool { return v.Guest != "" || hands.away(v.keptHolder) })
 		guests.Spells = cut(&kept.Spells, func(v keptSpell) bool { return v.Guest != "" })
 	}
-	left := kept.giveBack(l.in.table, loss.mods, missionHands{l, party})
+	left := kept.giveBack(l.in.table, loss.mods, hands)
 	r := w.Rules()
 	fields, rows := r.LiveFields(), w.LiveSettings()
 	seated := len(rows)
@@ -558,8 +565,7 @@ func (l originalLoad) returnToMission() {
 	}
 }
 
-// cut takes the rows of list that is names out of it: those of guests, who
-// wait in another mission and get their things in the town.
+// cut takes the rows that is names out of list: the holders are not here.
 func cut[T any](list *[]T, is func(T) bool) (out []T) {
 	*list = slices.DeleteFunc(*list, func(v T) bool {
 		if is(v) {

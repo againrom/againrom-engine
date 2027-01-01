@@ -407,9 +407,9 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 		return gone
 	}
 	title := base == missionTitleKey
-	cited := r.TitleKey
+	cited, name := r.TitleKey, titlePage
 	if !title {
-		cited = r.BriefKey
+		cited, name = r.BriefKey, briefingPage
 	}
 	otherMissionCites := func(k string) bool {
 		for i, m := range d.Missions {
@@ -425,11 +425,27 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 		}
 		return false
 	}
+	page := func(l string) string {
+		layer, err := r.ReadPageLayer(mod.PageMod, x.mod.dir, l)
+		if err != nil || layer.Other[name] {
+			return ""
+		}
+		return s.missionPageOf(*r, base, l)
+	}
 	store := func(lang, value string) error {
 		return kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
 			was := cited
-			err := keyText{sets: t.Strings, key: &cited, base: missionTextBase(*r, title),
-				shared: func(k string) bool { return otherMissionCites(k) || s.keyCitedElsewhere(d, k, mod.MissionsFile) },
+			shared := func(k string) bool { return otherMissionCites(k) || s.keyCitedElsewhere(d, k, mod.MissionsFile) }
+			seed := page
+			if was != "" {
+				seed = nil
+				if value == "" && !shared(was) && !slices.ContainsFunc(textLanguages(), func(l string) bool { return l != lang && t.Strings[l][was] != page(l) }) {
+					for _, set := range t.Strings {
+						delete(set, was)
+					}
+				}
+			}
+			err := keyText{sets: t.Strings, key: &cited, base: missionTextBase(*r, title), shared: shared, seed: seed,
 				emptied: func(k string) {
 					s.textEmptied(d, t.Strings, k, r, title)
 					cited = ""

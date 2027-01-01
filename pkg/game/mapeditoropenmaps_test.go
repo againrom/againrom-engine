@@ -2,9 +2,11 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"image"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -247,6 +250,231 @@ func TestRedoOfAMissionTitleAfterATextInAnotherTab(t *testing.T) {
 	}
 	if got["m1"] != "One" || got["m2"] != "Other" {
 		t.Fatalf("saved titles %q, want One and Other", got)
+	}
+}
+
+func TestAStepKeepsItsTextsAfterAnotherTabWroteSome(t *testing.T) {
+	open := func(t *testing.T) (*ui.MapEditor, *mapInspectionEdits, string) {
+		f, e := workspaceFixture(t)
+		builtCampaign(t, f)
+		charactersInstall(t, f.x, "en")
+		e.SetWords(words.For(""))
+		e.Layout(1280, 800)
+		dir := openMapsMod(t, e, 2)
+		if err := workspaceField(e, "package", 9, "2"); err != nil {
+			t.Fatal(err)
+		}
+		openMapsTab(t, e, 0)
+		return e, formHost(e), dir
+	}
+	beside := func(t *testing.T, e *ui.MapEditor, edit func(s *mapInspectionEdits)) {
+		t.Helper()
+		openMapsTab(t, e, 1)
+		for _, l := range textLanguages() {
+			if _, err := formHost(e).SetWorkspaceField("package", missionTitleKey+"."+l, "Other "+l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if edit != nil {
+			edit(formHost(e))
+		}
+		openMapsTab(t, e, 0)
+	}
+	texts := func(t *testing.T, s *mapInspectionEdits) map[string]string {
+		t.Helper()
+		sets, err := heldTexts(s, s.project0())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for l, set := range sets {
+			for k, v := range set {
+				out[l+" "+k] = v
+			}
+		}
+		return out
+	}
+	starts := func(t *testing.T, s *mapInspectionEdits, dir string) modrt.Result {
+		t.Helper()
+		if _, err := s.SaveIntoMod(); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := mod.Resolve(filepath.Dir(dir), []string{filepath.Base(dir)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run, err := modrt.Load(entries, "rom1-en", nil, modrt.Options{})
+		if err != nil {
+			t.Fatal("the saved mod does not start:", err)
+		}
+		return run
+	}
+	for _, kind := range []string{"town", "character"} {
+		for _, again := range []bool{false, true} {
+			if kind == "character" && again {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s, named again %t", kind, again), func(t *testing.T) {
+				e, a, dir := open(t)
+				name := func(v string) {
+					if kind == "character" {
+						addCharacter(t, a, "new")
+						return
+					}
+					for _, l := range textLanguages() {
+						if err := townsKeysEdit(a, "name."+l, v+" "+l); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				name("One")
+				want := texts(t, a)
+				if len(want) == 0 {
+					t.Fatal("the step wrote no text")
+				}
+				travel := a.Redo
+				if steps := len(textLanguages()); again {
+					name("Two")
+					beside(t, e, nil)
+					travel = func() (*ui.InspectionDocument, error) {
+						for range steps - 1 {
+							if _, err := a.Undo(); err != nil {
+								return nil, err
+							}
+						}
+						return a.Undo()
+					}
+				} else {
+					undone := 0
+					for ; len(texts(t, a)) != 0; undone++ {
+						if _, err := a.Undo(); err != nil {
+							t.Fatal(err)
+						}
+					}
+					beside(t, e, nil)
+					travel = func() (*ui.InspectionDocument, error) {
+						for range undone - 1 {
+							if _, err := a.Redo(); err != nil {
+								return nil, err
+							}
+						}
+						return a.Redo()
+					}
+				}
+				if _, err := travel(); err != nil {
+					t.Fatal(err)
+				}
+				got := texts(t, a)
+				for k, v := range want {
+					if got[k] != v {
+						t.Errorf("text %s is %q, want %q", k, got[k], v)
+					}
+				}
+				if len(got) != len(want)+len(textLanguages()) {
+					t.Errorf("texts %q, want those of the step and the other tab's title", got)
+				}
+				run := starts(t, a, dir)
+				for _, r := range run.Towns.Records {
+					if !strings.HasPrefix(r.Entry.Name, "One") {
+						t.Errorf("the town is named %q", r.Entry.Name)
+					}
+				}
+				if kind == "character" && (len(run.Characters.Rows) != 1 || run.Characters.Rows[0].Name == "") {
+					t.Errorf("characters %+v", run.Characters.Rows)
+				}
+			})
+		}
+	}
+	t.Run("another character added there", func(t *testing.T) {
+		e, a, _ := open(t)
+		addCharacter(t, a, "new")
+		addCharacter(t, a, "new")
+		if _, err := a.Undo(); err != nil {
+			t.Fatal(err)
+		}
+		beside(t, e, func(s *mapInspectionEdits) {
+			addCharacter(t, s, "new")
+		})
+		held, steps := texts(t, a), len(a.redoWorkspace)
+		if _, err := a.Redo(); err == nil || len(a.redoWorkspace) != steps || !maps.Equal(texts(t, a), held) {
+			t.Fatalf("redo: %v, %d steps of %d, texts %q of %q", err, len(a.redoWorkspace), steps, texts(t, a), held)
+		}
+	})
+	t.Run("the other tab cites the title too", func(t *testing.T) {
+		e, a, dir := open(t)
+		if _, err := a.SetWorkspaceField("package", missionTitleKey+".en", "One"); err != nil {
+			t.Fatal(err)
+		}
+		key := a.project0().Missions[0].TitleKey
+		beside(t, e, func(s *mapInspectionEdits) {
+			if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { citeMissionText(&w.Project.Missions[1], true, key); return nil }); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if _, err := a.Undo(); err != nil {
+			t.Fatal(err)
+		}
+		if got := texts(t, a)["en "+key]; got != "One" || a.project0().Missions[0].TitleKey != "" {
+			t.Fatalf("the cited text is %q, the first mission cites %q", got, a.project0().Missions[0].TitleKey)
+		}
+		starts(t, a, dir)
+	})
+}
+
+func TestAMissionTextOfPagesKeepsTheOtherLanguage(t *testing.T) {
+	for _, c := range []struct{ field, page string }{{missionTitleKey, titlePage}, {missionBriefKey, briefingPage}, {missionTitleKey, ""}} {
+		t.Run(c.field+c.page, func(t *testing.T) {
+			alone := c.page == ""
+			c.page = cmp.Or(c.page, titlePage)
+			f, e := workspaceFixture(t)
+			builtCampaign(t, f)
+			dir := writeEditorMod(t, t.TempDir(), "[[mission]]\nkey='m1'\nnumber=21\nmap='map1.alm'\nafter=20\ntexts='pages/{lang}'\nparty=[{character='npc22'}]\n")
+			writeTestPlayInput(t, filepath.Join(dir, "map1.alm"), e.Document().SourceBytes)
+			old := map[string]string{"en": "Old page\r\nsecond line\r\n", "ru": "Старая\r\nстраница\r\n"}
+			if alone {
+				delete(old, "ru")
+			}
+			for l, text := range old {
+				writeTestPlayInput(t, filepath.Join(dir, "pages", l, c.page), []byte(text))
+			}
+			if err := workspaceField(e, "package", 0, dir); err != nil {
+				t.Fatal(err)
+			}
+			s := formHost(e)
+			shows := func(want map[string]string) {
+				t.Helper()
+				field, _ := packageField(s, c.field+".en")
+				if !maps.Equal(field.Langs, want) {
+					t.Fatalf("the field holds %q, want %q", field.Langs, want)
+				}
+			}
+			set := func(v string) {
+				t.Helper()
+				if _, err := s.SetWorkspaceField("package", c.field+".en", v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !alone {
+				shows(old)
+				set("New")
+				shows(map[string]string{"en": "New", "ru": old["ru"]})
+				set("")
+				shows(old)
+			}
+			set("New")
+			if _, err := s.SaveIntoMod(); err != nil {
+				t.Fatal(err)
+			}
+			for l, want := range map[string]string{"en": "New", "ru": cmp.Or(old["ru"], "New")} {
+				d, _, err := mod.DescribeMissions(dir, "ambush", l)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if m := d.Missions[0]; m.Title+m.Brief != want {
+					t.Fatalf("the game in %s reads %q, want %q", l, m.Title+m.Brief, want)
+				}
+			}
+		})
 	}
 }
 

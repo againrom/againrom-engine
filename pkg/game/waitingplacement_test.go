@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // waitingPlacementCases are the two places companion 22 waits in: the party,
@@ -197,4 +199,112 @@ func TestAWaitingCompanionWhoDiesOnAMapIsDead(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAThingOfAnAbsentModWaitsWithItsWaitingOwner(t *testing.T) {
+	ring := mapload.ModItem{Mod: "extra", Key: "ring", Code: 0x0e71, StandInCode: 0x0e02}
+	modded := func(f *FrontEnd, on bool) *FrontEnd {
+		if f.Table.Mods.Items = nil; on {
+			f.Table.Mods.Items = []mapload.ModItem{ring}
+			f.Table.Mods.Set.Mods = append(slices.Clone(f.Table.Mods.Set.Mods), mod.SetEntry{ID: ring.Mod, Version: "1", Digest: "e"})
+		}
+		return f
+	}
+	load := func(f *FrontEnd, raw []byte) *FrontEnd {
+		t.Helper()
+		open, town, err := f.RestoreOriginal(raw)
+		if n := (*ui.ModLoadNotice)(nil); err != nil && !errors.As(err, &n) {
+			t.Fatal(err)
+		}
+		if !town {
+			if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return f
+	}
+	played := func(f *FrontEnd, code uint16) (n uint32) {
+		for _, id := range f.live.mission.ids {
+			pack, _ := f.live.world.CarriedStacks(id)
+			for _, s := range pack {
+				if s.Code == code {
+					n += s.Count
+				}
+			}
+		}
+		return n
+	}
+	held := func(f *FrontEnd, who string, code uint16) (n int) {
+		for _, p := range f.Carried {
+			for _, it := range mapload.MemberCarriedItems(p, f.Table) {
+				if p.ID == who && it.Code == code {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	waits := func(f *FrontEnd) int {
+		if f.Town.kept == nil {
+			return 0
+		}
+		return len(f.Town.kept.Things)
+	}
+
+	t.Run("the mod comes back in the guest's mission", func(t *testing.T) {
+		front, f, _ := waitingPlacement(t, true)
+		g := f.Town.guestMission()
+		party, _, err := f.waitingRegistry(g.stash, g.previous, g.fallen)
+		if err != nil || len(party) == 0 {
+			t.Fatal("nobody waits:", err)
+		}
+		hero := party[0].ID
+		f.Town.kept = &keptPart{Things: []keptThing{newKeptThing(keptHolder{Member: hero}, modMarkItem{Mod: ring.Mod, Key: ring.Key, Code: ring.Code}, sim.PlainItem(ring.Code), 1, 0, "")}}
+		raw := guestMissionSave(t, f)
+		for range 2 {
+			f = load(modded(front(), true), raw)
+			if n := played(f, ring.Code); n != 0 || waits(f) != 1 {
+				t.Fatalf("in the guest's mission she has %d rings and %d wait, want none and 1", n, waits(f))
+			}
+			raw = guestMissionSave(t, f)
+		}
+		winMissionFlow(t, f, 36)
+		openMissionFlow(t, f, 36)
+		winRegistry(t, f)
+		if f = load(modded(front(), true), modTownSave(t, f)); held(f, hero, ring.Code) != 1 || waits(f) != 0 {
+			t.Fatalf("home the hero has %d rings and %d wait, want 1 and none", held(f, hero, ring.Code), waits(f))
+		}
+	})
+
+	t.Run("the waiting companion plays the next link", func(t *testing.T) {
+		rows := afterRow(35, 30, `party = "hero"`) + afterRow(36, 35, `party = "npc22"`)
+		front := func(on bool) *FrontEnd { return modded(registryFront(t, registryRows(t, rows), false, true), on) }
+		f := front(true)
+		openMissionFlow(t, f, 10)
+		winMissionFlow(t, f, 20)
+		openMissionFlow(t, f, 20)
+		winMissionFlow(t, f, 0)
+		openMissionFlow(t, f, 30)
+		i := slices.IndexFunc(f.live.mission.party, func(p mapload.PartyMember) bool { return p.CompanionNPC == 22 })
+		if i < 0 || !f.live.world.CheatAddItem(f.live.mission.ids[i], sim.PlainStack(ring.Code, 1)) {
+			t.Fatal("companion 22 took no ring")
+		}
+		who := f.live.mission.party[i].ID
+		winMissionFlow(t, f, 35)
+		openMissionFlow(t, f, 35)
+		f = load(front(false), guestMissionSave(t, f))
+		winMissionFlow(t, f, 36)
+		openMissionFlow(t, f, 36)
+		if n := played(f, ring.StandInCode); n != 0 {
+			t.Fatalf("with the mod off he plays link 36 with %d plain things", n)
+		}
+		winRegistry(t, f)
+		if waits(f) != 1 || held(f, who, ring.StandInCode) != 0 {
+			t.Fatalf("home %d things wait and he has %d plain ones, want 1 and none", waits(f), held(f, who, ring.StandInCode))
+		}
+		f = load(front(true), modTownSave(t, f))
+		if held(f, who, ring.Code) != 1 || held(f, who, ring.StandInCode) != 0 || waits(f) != 0 {
+			t.Fatalf("with the mod on again he has %d rings and %d plain things, %d wait, want 1, none, none", held(f, who, ring.Code), held(f, who, ring.StandInCode), waits(f))
+		}
+	})
 }

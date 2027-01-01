@@ -3401,8 +3401,9 @@ What belongs to a mod that is off is put away in the save, not lost: its items
 wherever they were held, its spells, and its settings, memory, globals,
 documents and reports. No screen shows it, and every SAVE writes it again. When
 the mod is on, a LOAD gives each thing back once and lists it. It goes to the
-one who held it, and to the same slot if that is free. If the holder is gone,
-the first hero gets it. The window has separate words for things put away,
+one who held it, and to the same slot if that is free. The thing of a hero who
+waits while guests play a mission waits for him, and a LOAD after it gives it
+back. If the holder is gone, the first hero gets it. The window has separate words for things put away,
 returned and lost for good. A mod that is on but no longer has the thing loses
 it for good.
 

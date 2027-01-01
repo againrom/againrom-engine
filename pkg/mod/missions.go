@@ -1436,7 +1436,7 @@ func (m Mission) pageFolders(lang string) missionPageFolders {
 	place := MissionPlace{Map: m.Map}
 	at := missionPageFolders{own: []string{place.Pages(lang), place.Pages("")}, other: []string{place.Pages(otherLang)}}
 	if m.Texts != "" {
-		at.declared = missionPath(m.Texts, lang)
+		at.declared = path.Clean(missionPath(m.declared(m.Texts, m.textsTemplate), lang))
 		at.own = append(at.own, at.declared)
 		if tail := path.Base(at.declared); locale.Known(tail) {
 			at.fallback = path.Dir(at.declared)

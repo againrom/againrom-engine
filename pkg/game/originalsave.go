@@ -848,8 +848,11 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []str
 			return err
 		}
 		draft = &CampaignSession{}
-		_, _, err = draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value())
-		return err
+		_, loss, err := draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value())
+		if err != nil {
+			return err
+		}
+		return f.takeModLoss(draft, loss)
 	})
 	if err != nil {
 		return nil, nil, err

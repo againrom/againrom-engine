@@ -20,6 +20,16 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [BASE] When a mod comes back during a mission that guests play, a thing of it that belongs to your waiting hero now waits for him. It went to the guest and could leave with her.
+- [BASE] When a mod goes off during a chain of guest missions, a companion who waited and plays the next one no longer carries plain things in place of the mod's.
+
+### For map makers and modders
+
+- [BASE] Redo of a town's name or of an added character now brings its name back in both languages after you typed a text in another tab. A town lost its name without a word, and a character showed the other language's name or could not be redone.
+- [BASE] A new title or briefing of a mission whose texts stand in page files now changes one language. The game in the other language showed the new text in place of its own page, and the editor showed one language's page under both.
+
 ## 0.184.0
 
 ### For players
