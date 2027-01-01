@@ -14,6 +14,7 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -76,6 +77,7 @@ func TestReleaseShopShelvesRunCheapestFirstInsideEachGroup(t *testing.T) {
 		}
 	}
 
+	shopOrderGive(t, f, s)
 	sold := shopOrderSell(t, app, s, shopOrderNewStock(t, s))
 	into := shopShelfForItem(sold, f.Shop.tbl)
 	// The unit stands after every element it ties with and before every one that
@@ -368,6 +370,43 @@ func shopOrderPackStack(t *testing.T, s *townScreen, item ShopItem) int {
 	}
 	t.Fatalf("the pack holds no %s", shopOrderLabelIn(s.in, item))
 	return -1
+}
+
+func shopOrderGive(t *testing.T, f *FrontEnd, s *townScreen) {
+	t.Helper()
+	camp := f.Campaign.Value()
+	var give sim.ItemInstance
+	sides := 0
+	for _, n := range camp.Main {
+		ceiling := int32(camp.Chapters[n].ShopMax)
+		shop := NewShop(ceiling)
+		shop.Generate(f.Table, shopSeed(n, 0, ceiling))
+		for _, shelf := range [...]ShopShelf{ShelfWeapons, ShelfArmour} {
+			for _, drawn := range shop.Shelf(shelf) {
+				unit := mapload.MakeItem(drawn.Code, f.Table)
+				item := shopItemFromInstance(unit, 1)
+				held := s.sess.Shop.Shelf(shopShelfForItem(item, s.sess.Shop.tbl))
+				if item.Price <= 0 || slices.ContainsFunc(held, func(e ShopItem) bool { return e.Code == item.Code }) {
+					continue
+				}
+				before := 0
+				for _, e := range held {
+					if shopOrderCompare(s.in.Table, e, item) <= 0 {
+						before++
+					}
+				}
+				if min(before, len(held)-before) > sides {
+					give, sides = unit, min(before, len(held)-before)
+				}
+			}
+		}
+	}
+	if sides == 0 {
+		t.Fatal("no thing the shelf lacks stands inside it")
+	}
+	if err := s.goods().putPack(shopItemFromInstance(give, 1), true); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // shopOrderNewStock is the pack stack to sell whose code its shelf lacks: the
