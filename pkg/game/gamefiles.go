@@ -657,21 +657,42 @@ func MultiplayerMapRuleOf(g base.Game) MultiplayerMapRule { return filesOf(g).mu
 // tableEdition is mapload.TableEdition(t), as a value.
 func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(t) }
 
-// hireProfile is the hire of the game campaign c belongs to: the bank's, and
-// the tavern's for no bank campaign.
+// hireProfile is the hire of the game campaign c belongs to: the bank's, as
+// the book bound last states it, and the tavern's for no bank campaign.
 func (c *secondCampaign) hireProfile() *hireProfile {
-	if c == nil {
+	switch {
+	case c == nil:
 		return &tavernHires
+	case c.hire != nil:
+		return c.hire
 	}
 	return &bankHires
 }
 
-// hireProfile is the hire of the game whose catalog the book is.
+// bindHires takes the hires as layered book b states them, nil where no mod
+// does. Whatever makes or restores a campaign binds it, and its town screen
+// and a won mission bind it again.
+func (c *secondCampaign) bindHires(b *townBook) {
+	if c != nil {
+		c.hire = b.hiresOver(nil)
+	}
+}
+
+// hireProfile is the hire of the game whose catalog the book is, as its mods
+// state it.
 func (b *townBook) hireProfile() *hireProfile {
 	if b.offerTable() == town.InnTable {
-		return &bankHires
+		return b.hiresOver(&bankHires)
 	}
-	return &tavernHires
+	return b.hiresOver(&tavernHires)
+}
+
+// hiresOver is the hires of b's mods, or the game's own without any.
+func (b *townBook) hiresOver(own *hireProfile) *hireProfile {
+	if b == nil || b.hires == nil {
+		return own
+	}
+	return b.hires
 }
 
 // tableCampaign and tableFiles are the campaign service and file readers of

@@ -765,26 +765,74 @@ var offerThings = offerKey{name: "things",
 	},
 	has: func(r town.OfferRow) bool { return len(r.Things) > 0 }}
 
-// offerHireFrom is the first stage a hire's price holds at, a key part the
-// row may leave out for a price from the start.
+// offerHireFrom is the first chapter or stage a hire's row holds at, a key
+// part the row may leave out to hold from the start.
 var offerHireFrom = func() offerKey {
 	k := offerInt("from", true, 1, func(r *town.OfferRow) *int { return &r.From })
 	k.optional, k.has = true, func(r town.OfferRow) bool { return r.From != 0 }
 	return k
 }()
 
-// offerHirePrice is the gold a hire takes.
-var offerHirePrice = func() offerKey {
-	k := offerInt("price", false, 0, func(r *town.OfferRow) *int { return &r.Price })
-	k.read = func(file string, p tomlPair, r *town.OfferRow) (err error) {
-		if p.val.kind == tomlInt && p.val.num > MaxHirePrice {
-			return badAt(file, p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 0, MaxHirePrice)
-		}
-		r.Price, err = townInt(file, p, 0)
-		return err
+// offerHire is a key that states one of a hire's terms.
+func offerHire(name string, term func(*town.HireTerms) *town.HireValue, read func(file string, p tomlPair) (town.HireValue, error)) offerKey {
+	return offerKey{name: name,
+		read: func(file string, p tomlPair, r *town.OfferRow) (err error) {
+			*term(&r.Terms), err = read(file, p)
+			return err
+		},
+		copy:  func(dst *town.OfferRow, src town.OfferRow) { *term(&dst.Terms) = *term(&src.Terms) },
+		write: func(r town.OfferRow) string { return term(&r.Terms).Text() },
+		has:   func(r town.OfferRow) bool { return term(&r.Terms).Form != town.HireUnstated },
 	}
-	return k
-}()
+}
+
+// hireInt reads a term that is a whole number from min to most.
+func hireInt(min, most int64) func(file string, p tomlPair) (town.HireValue, error) {
+	return func(file string, p tomlPair) (town.HireValue, error) {
+		if p.val.kind == tomlInt && p.val.num > most {
+			return town.HireValue{}, badAt(file, p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, min, most)
+		}
+		n, err := townInt(file, p, min)
+		return town.HireValue{Form: town.HireIs, N: n}, err
+	}
+}
+
+// hirePrice reads the gold of one man or, as "N%", the part of the game's
+// price.
+func hirePrice(file string, p tomlPair) (town.HireValue, error) {
+	if p.val.kind != tomlString {
+		return hireInt(0, MaxHirePrice)(file, p)
+	}
+	s, percent := strings.CutSuffix(p.val.str, "%")
+	n, err := strconv.ParseUint(s, 10, 32)
+	if !percent || err != nil || n < 1 || n > maxHirePercent {
+		return town.HireValue{}, badAt(file, p.line, "hireprice", "price is %q; write gold for one man, or \"N%%\" of the game's price with N from 1 to %d", p.val.str, maxHirePercent)
+	}
+	return town.HireValue{Form: town.HirePercent, N: int(n)}, nil
+}
+
+// hireLevel reads a level or, as adjust writes it, a step from the game's.
+func hireLevel(file string, p tomlPair) (town.HireValue, error) {
+	if p.val.kind != tomlString {
+		return hireInt(1, MaxHireLevel)(file, p)
+	}
+	v, err := adjustNumber(p.key, p.val)
+	if err != nil || !v.Add || v.N < -MaxHireLevel || v.N > MaxHireLevel {
+		return town.HireValue{}, badAt(file, p.line, "hirelevel", "level is %q; write a level, or \"+N\" or \"-N\" with N from 1 to %d", p.val.str, MaxHireLevel)
+	}
+	return town.HireValue{Form: town.HireStep, N: v.N}, nil
+}
+
+func hireFlag(file string, p tomlPair) (town.HireValue, error) {
+	if p.val.kind != tomlBool {
+		return town.HireValue{}, badAt(file, p.line, "mustbool", "%s must be true or false, not %s", p.key, p.val.kind)
+	}
+	v := town.HireValue{Form: town.HireFlag}
+	if p.val.flag {
+		v.N = 1
+	}
+	return v, nil
+}
 
 // The condition keys every offer table reads, in their dump order.
 var (
@@ -808,8 +856,8 @@ func offerTable(keys ...offerKey) []offerKey {
 // them. A tavern table's chapter is the row's one stage and its mission the
 // topic, which also gives the kind; a shop and a school table are a tavern
 // catalog's rows with no NPC record; an inn table names every other field,
-// and its mission stands for topic and kind; a hire table prices a hire and
-// takes no condition (DIV-8047).
+// and its mission stands for topic and kind; a hire table states a hire's terms
+// and takes no condition (DIV-8047).
 var offerTables = map[town.OfferTable][]offerKey{
 	town.TavernTable: append(offerTable(
 		offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
@@ -841,7 +889,11 @@ var offerTables = map[town.OfferTable][]offerKey{
 	town.HireTable: {
 		offerInt("hire", true, 1, func(r *town.OfferRow) *int { return &r.Hire }),
 		offerHireFrom,
-		offerHirePrice,
+		offerHire("price", func(t *town.HireTerms) *town.HireValue { return &t.Price }, hirePrice),
+		offerHire("level", func(t *town.HireTerms) *town.HireValue { return &t.Level }, hireLevel),
+		offerHire("full", func(t *town.HireTerms) *town.HireValue { return &t.Full }, hireInt(1, MaxHireMen)),
+		offerHire("town", func(t *town.HireTerms) *town.HireValue { return &t.Town }, hireInt(1, 1<<20)),
+		offerHire("open", func(t *town.HireTerms) *town.HireValue { return &t.Open }, hireFlag),
 	},
 }
 
@@ -1049,7 +1101,7 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		}
 	}
 	switch {
-	case len(r.Fields) == 0 && table.Place() == "":
+	case len(r.Fields) == 0 && table.Place() == "", table == town.HireTable && !r.Off && r.Row.Terms == (town.HireTerms{}):
 		return OfferRecord{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", table, r.Key())
 	case r.Off && fields > 1:
 		return OfferRecord{}, bad(t.line, "offalone", "[[%s]] %v switches the row off and sets other keys; off = true stands alone", table, r.Key())
@@ -1132,9 +1184,17 @@ func townString(file string, p tomlPair) (string, error) {
 	return p.val.str, nil
 }
 
-// MaxHirePrice is the highest price of a hire: a seat of the inn has room for
-// six digits.
-const MaxHirePrice = 999_999
+const (
+	// MaxHirePrice is the highest price of a hire or a squad: a seat of the
+	// inn has room for six digits.
+	MaxHirePrice = 999_999
+	// MaxHireMen is the largest squad a mod states.
+	MaxHireMen = 12
+	// MaxHireLevel is the last level a definition row of either game can have.
+	MaxHireLevel = 9
+
+	maxHirePercent = 10_000
+)
 
 // townInt reads an integer value from min to 1<<20.
 func townInt(file string, p tomlPair, min int64) (int, error) {

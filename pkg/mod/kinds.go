@@ -431,10 +431,10 @@ var dataKinds = []DataKind{
 	{
 		Format: "TOML subset; JSON; BMP; PNG; UTF-8 TXT", Language: "shared; name, description and talk texts per language", Found: "held file; description; mod: art; talk install path", State: true,
 		Paths: []string{"assets/towns/**/*.json", "assets/towns/**/*.bmp", "assets/towns/**/*.png"}, references: []Reference{TownDescription, TownPicture},
-		Name: "towns", Files: []string{TownsFile}, Key: "`id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a price by `hire` and `from`",
+		Name: "towns", Files: []string{TownsFile}, Key: "`id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a hire by `hire` and `from`",
 		Class: CatalogData, Layer: LayerMerged, Dump: true,
 		Base:   "the install's town catalog; its tavern rows are the scenario's, its inn rows the catalog's",
-		Shared: mergedShared + "; `off` removes an extra chapter town, a tavern row, an inn row or a price of an earlier mod",
+		Shared: mergedShared + "; `off` removes an extra chapter town, a tavern row, an inn row or a hire's row of an earlier mod",
 		read:   readTowns, text: true, write: writeTownRows,
 		order: func(d *Data) (bool, *Precedence) { return d.Towns.Empty(), &d.Towns.Order },
 		summary: func(d Data) string {

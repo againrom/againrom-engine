@@ -358,14 +358,41 @@ func TestSecondGameModEditsAnInnTalk(t *testing.T) {
 		t.Fatalf("the prices: %v, overrides %v, warnings %v", err, overrides, warned)
 	}
 	for _, p := range [][3]int{{1, 30, 6}, {1, 40, 0}, {2, 30, 0}, {7, 110, 2}, {3, 60, 0}} {
-		if got := book.hires.at(p[0], p[1]); got != p[2] {
+		row, _ := book.hires.row(p[0])
+		if got, _ := book.hires.cost(hireState{stage: p[1]}, row, 1); got != p[2] {
 			t.Errorf("hire %d at stage %d costs %d, want %d", p[0], p[1], got, p[2])
 		}
 	}
 	d := t.TempDir()
 	writeInnMod(t, d, "price", hirePriceRows)
-	if _, _, err := layerTownBook(townBooks["rom1"], runTownModsFor(t, "rom1-en", d, "price").Towns, Campaign{}, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), "data/towns.toml:1: this game takes no [[hire]] table") {
-		t.Fatalf("the first game took a price: %v", err)
+	chapters := Campaign{Main: []int{20, 30, 40}, MercenaryCount: []int{1, 1, 3}}
+	first, _, err := layerTownBook(townBooks["rom1"], runTownModsFor(t, "rom1-en", d, "price").Towns, chapters, nil, nil, modTownInstall{})
+	if err != nil {
+		t.Fatalf("the first game refuses a price: %v", err)
+	}
+	squad, _ := first.hires.row(1)
+	if got, _ := first.hires.cost(hireState{stage: 40}, squad, 2); got != 600 {
+		t.Fatalf("two men at 300 cost %d", got)
+	}
+	if townBooks["rom1"].hires != nil || townBooks["rom1"].hireProfile() != &tavernHires {
+		t.Fatal("the shipped book took the rows of a mod")
+	}
+	for _, bad := range []struct{ base, rows, want string }{
+		{"rom1-en", "hire = 3\nfrom = 35\nprice = 5\n", "the campaign has no chapter 35"},
+		{"rom1-en", "hire = 2\nlevel = 2\n", "hire 2 has one row and takes no level"},
+		{"rom1-en", "hire = 3\nlevel = 5\n", "the game has no row of this level for hire 3"},
+		{"rom1-en", "hire = 3\ntown = 9\n", "town = 9 is not a town of the catalog"},
+		{"rom1-en", "hire = 3\nprice = 400000\n", "3 men cost 1200000 at 20; a squad costs 999999 at most"},
+		{"rom1-en", "hire = 101\nprice = 5\n", "the game has no hire 101; its hires are 1 to 15"},
+		{"rom2-en", "hire = 1\nprice = \"150%\"\n", "this game has no price of its own"},
+		{"rom2-en", "hire = 1\nfull = 2\n", "a hire of this game is one man"},
+		{"rom2-en", "hire = 1\nopen = true\n", "set_hire(1, open=True)"},
+	} {
+		d := t.TempDir()
+		writeInnMod(t, d, "bad", "[[hire]]\n"+bad.rows)
+		if _, _, err := layerTownBook(townBooks[bad.base[:4]], runTownModsFor(t, bad.base, d, "bad").Towns, chapters, nil, nil, modTownInstall{}); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("%q: %v, want %q", bad.rows, err, bad.want)
+		}
 	}
 	writeInnMod(t, d, "first", innRowsFixture)
 	res = runTownModsFor(t, "rom1-en", d, "first")

@@ -1,14 +1,18 @@
 package game
 
 import (
+	"encoding/json"
 	"errors"
 	"image"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -197,6 +201,8 @@ func TestPaidHireSumsSurviveSaveAndLoad(t *testing.T) {
 	f.Town.hirePaid = hireSums{{Hire: 1, Paid: 120}, {Hire: 3, Paid: 50}}
 	marks := hireMarks{{Hire: 3}, {Hire: 4, Removed: true}}
 	f.Town.hireMarks = marks
+	facts := hireFacts{{Hire: 1, Level: 3}, {Hire: 2, Opened: true}}
+	f.Town.hireFacts = facts
 	raw := save(f)
 	if m, _ := mark(raw); !reflect.DeepEqual(m.Hires, want) {
 		t.Fatalf("the mark holds %v", m.Hires)
@@ -208,6 +214,9 @@ func TestPaidHireSumsSurviveSaveAndLoad(t *testing.T) {
 		}
 		if !reflect.DeepEqual(f.Town.hireMarks, marks) {
 			t.Fatalf("mod on %v: the loaded town holds the closed and removed hires %v", on, f.Town.hireMarks)
+		}
+		if !reflect.DeepEqual(f.Town.hireFacts, facts) {
+			t.Fatalf("mod on %v: the loaded town holds the facts %v", on, f.Town.hireFacts)
 		}
 		raw = save(f)
 	}
@@ -228,12 +237,185 @@ func TestPaidHireSumsSurviveSaveAndLoad(t *testing.T) {
 		t.Fatalf("a sum without a selection came back: %v, %v", f.Town.hirePaid, err)
 	}
 	for _, bad := range []hireSums{{{Hire: 0, Paid: 5}}, {{Hire: 2, Paid: 5}, {Hire: 1, Paid: 5}}, {{Hire: 1, Paid: 5}, {Hire: 1, Paid: 5}},
-		{{Hire: 1, Paid: 0}}, {{Hire: 1, Paid: -5}}, {{Hire: 1, Paid: mod.MaxHirePrice + 1}}} {
+		{{Hire: 1, Paid: -5}}, {{Hire: 1, Paid: mod.MaxHirePrice + 1}}} {
 		if _, err := markedHireSums(bad); err == nil {
 			t.Fatalf("the broken sums %v pass", bad)
 		}
 	}
 	if m, ok := mark(save(load(false, secondTownSave(t)))); ok {
 		t.Fatalf("a save without mods has the mark %+v", m)
+	}
+}
+
+// A mod's rows of a first-game squad: the price of one man and the part of the
+// game's price, a larger full squad, a level, a town and a closed row. What a
+// dismissal gives back is the sum paid after the rows changed or went. The pool
+// never holds more than the campaign's count, and what it does not count stands
+// in the town's facts through a march, a mission at home, SAVE and LOAD. Without
+// a row nothing of it is kept.
+func TestTheRowsOfASquadHoldAtTheHireTheMarchAndTheLoad(t *testing.T) {
+	f := shellFrontEnd()
+	s, tw := f.townUI, f.Town
+	humans := f.Table.Humans.(dbCollection)
+	f.Table.Humans = append(humans, dbEntry{name: "NPC03_2", params: humansParams(40, 0, 1)})
+	book := *townBooks["rom1"]
+	tw.camp.Towns = &book
+	is := func(n int) town.HireValue { return town.HireValue{Form: town.HireIs, N: n} }
+	shut := town.HireValue{Form: town.HireFlag}
+	rows := func(terms ...town.HireTerms) {
+		book.hires = nil
+		if len(terms) != 0 {
+			book.hires = tavernHires.over([]town.OfferRow{{Hire: 3, Terms: terms[0]}})
+		}
+	}
+	state := func() (*hireProfile, hireState, hireRow) {
+		p := tw.hires()
+		r, _ := p.row(3)
+		return p, s.hireState(), r
+	}
+	offer := func(step string, men, full, price int) {
+		t.Helper()
+		got := s.tavernMercenaries()
+		if len(got) != 1 || got[0].Count != men || got[0].Capacity != full || got[0].Price != price {
+			t.Fatalf("%s: the tavern offers %+v, want %d of %d for %d", step, got, men, full, price)
+		}
+	}
+	press := func(step string, gold int, paid hireSums) {
+		t.Helper()
+		if line, ok := s.toggleMercenary(3); !ok || tw.gold != gold || !reflect.DeepEqual(tw.hirePaid, paid) {
+			t.Fatalf("%s: %v %q, gold %d of %d, sums %v of %v", step, ok, line, tw.gold, gold, tw.hirePaid, paid)
+		}
+	}
+
+	offer("the game", 2, 2, 50)
+	press("the game's hire", 950, nil)
+	press("the game's dismissal", 1000, nil)
+	if tw.hireFacts != nil {
+		t.Fatal("a game without a mod keeps", tw.hireFacts)
+	}
+	// A hired squad is the men hired, and its seat shows one of them.
+	shows := func(step string, row uint16) {
+		t.Helper()
+		if m, ok := s.seatMember(3); !ok || m.DefinitionRow != row {
+			t.Fatalf("%s: the seat shows a man of row %d, want %d", step, m.DefinitionRow, row)
+		}
+	}
+	better := town.HireTerms{Full: is(5), Level: town.HireValue{Form: town.HireStep, N: 1}}
+	press("hired before the mod", 950, nil)
+	rows(better)
+	offer("two hired before the mod", 2, 5, 50)
+	shows("two hired before the mod", 1)
+	if tw.hireFacts != nil {
+		t.Fatal("the pool says the men and the town keeps", tw.hireFacts)
+	}
+	press("dismissed under the mod", 1000, nil)
+	offer("back in the tavern", 5, 5, 110)
+	shows("back in the tavern", 2)
+	rows(town.HireTerms{Price: is(40), Full: is(5)})
+
+	offer("a price of one man", 5, 5, 200)
+	press("five men", 800, hireSums{{Hire: 3, Paid: 200}})
+	if n := s.mercenaryPartyCount(3); n != 5 || tw.mercPool[3] != 2 {
+		t.Fatalf("%d men march, the pool is %d", n, tw.mercPool[3])
+	}
+	snap, _, err := f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := f.Table
+	if got, own := cityHireCost(snap, table), uint32(50); got != own {
+		t.Fatalf("the file keeps the cost %d, want the game's own %d", got, own)
+	}
+	five := 5
+	if want := (hireFacts{{Hire: 3, Men: &five, Whole: true}}); !reflect.DeepEqual(snap.hireFacts, want) {
+		t.Fatalf("the save keeps of the five %+v", snap.hireFacts)
+	}
+	rows()
+	offer("five hired, the mod off", 5, 5, 200)
+	// A mission restarted now builds the five again.
+	f.Carried = slices.DeleteFunc(slices.Clone(f.Carried), func(m mapload.PartyMember) bool { return m.Membership().Matches(mapload.TavernMember, 3) })
+	if err := f.CampaignSession.rebuildHired(f.Table, restartHireRebuildCap); err != nil || s.mercenaryPartyCount(3) != 5 {
+		t.Fatalf("the restart gives %d men back, %v", s.mercenaryPartyCount(3), err)
+	}
+	press("dismissed without the mod", 1000, nil)
+	offer("five dismissed without the mod", 2, 2, 50)
+	if tw.hireFacts != nil {
+		t.Fatal("after the dismissal the town keeps", tw.hireFacts)
+	}
+	rows(town.HireTerms{Price: is(0)})
+	press("a squad for nothing", 1000, hireSums{{Hire: 3, Paid: 0}})
+	rows()
+	press("and nothing back", 1000, nil)
+	rows(town.HireTerms{Price: town.HireValue{Form: town.HirePercent, N: 150}, Full: is(5)})
+	offer("a part of the game's price", 5, 5, 165)
+
+	// Three of five come back, then one more each mission at home.
+	tw.mercHired[3] = true
+	for _, men := range []int{3, 4} {
+		p, st, r := state()
+		count := map[int]hireCount{}
+		if men == 3 {
+			count[3] = hireCount{living: 3, fallen: 2}
+		}
+		p.endMission(st, hiresHome, count)
+		if got := r.stand(st); got.men != men || got.full != 5 || tw.mercPool[3] != 2 || tw.mercHired[3] {
+			t.Fatalf("after the mission the squad stands at %+v, the pool at %d; want %d men", got, tw.mercPool[3], men)
+		}
+	}
+	snap, _, err = f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(snap.hireFacts)
+	if err != nil || string(raw) != `[{"hire":3,"men":4}]` {
+		t.Fatalf("the save keeps %s, %v", raw, err)
+	}
+	back, err := restoreTown(tw.camp, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, full := range []int{5, 2, 5} {
+		if rows(); full == 5 {
+			rows(town.HireTerms{Full: is(5)})
+		}
+		if got := back.hires().told(hireState{town: back, table: f.Table})[2]; got.Men != 4 || int(got.Full) != full || back.mercPool[3] != 2 {
+			t.Fatalf("the loaded town has %+v, pool %d; want 4 of %d", got, back.mercPool[3], full)
+		}
+	}
+	// Four of five stay four through a hire and a dismissal.
+	rows(town.HireTerms{Full: is(5)})
+	press("four of five", 910, hireSums{{Hire: 3, Paid: 90}})
+	offer("four hired", 4, 5, 90)
+	press("four back", 1000, nil)
+	offer("four back", 4, 5, 90)
+	tw.hireFacts = nil
+
+	rows(town.HireTerms{Level: town.HireValue{Form: town.HireStep, N: 3}})
+	p, st, r := state()
+	if got := r.built(st); got != 2 || !p.takesLevel(st, 3, 2) || p.takesLevel(st, 3, 3) {
+		t.Fatalf("the step ends at level %d", got)
+	}
+	if men, ok := hireMembers(p, st, 3, 1); !ok || men[0].DefinitionRow != 2 {
+		t.Fatalf("the squad is built of %+v", men)
+	}
+	rows(town.HireTerms{Town: is(2)})
+	if got := s.tavernMercenaries(); len(got) != 0 {
+		t.Fatalf("town 1 offers the squad of town 2: %+v", got)
+	}
+	rows(town.HireTerms{Open: shut})
+	if got := s.tavernMercenaries(); len(got) != 0 {
+		t.Fatalf("a closed squad is offered: %+v", got)
+	}
+	if p, st, _ := state(); !p.setOpen(st, 3, true) {
+		t.Fatal("a script cannot open the closed squad")
+	}
+	offer("opened by a script", 2, 2, 50)
+
+	men := func(n int) *int { return &n }
+	for _, bad := range []hireFacts{{{Hire: 0, Level: 1}}, {{Hire: 101, Level: 1}}, {{Hire: 3}}, {{Hire: 3, Level: 1, Whole: true}}, {{Hire: 3, Level: 10}}, {{Hire: 3, Town: 1, Men: men(1)}}, {{Hire: 3, Town: 2, Level: 1}},
+		{{Hire: 3, Men: men(-1)}}, {{Hire: 3, Men: men(256)}}, {{Hire: 4, Level: 1}, {Hire: 3, Level: 1}}, {{Hire: 3, Level: 1}, {Hire: 3, Level: 1}}} {
+		if _, err := markedHireFacts(bad); err == nil {
+			t.Errorf("the broken facts %+v pass", bad)
+		}
 	}
 }

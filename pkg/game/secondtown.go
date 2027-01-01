@@ -435,6 +435,14 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 	return buildRoomPage(r, page.Picture, len(list), hires, content)
 }
 
+// seatPrice is the number at a hire's seat; a free one shows none.
+func seatPrice(price int) string {
+	if price <= 0 {
+		return ""
+	}
+	return ui.GroupDigits(int64(price))
+}
+
 // campaignSeats are the campaign seats' inputs: each person's frame, the
 // price of a hire a mod prices, and the hired mark over a hire actor whose
 // copied word has the high bit. No hire actor is drawn while no seat is
@@ -454,8 +462,8 @@ func (v roomPageView) campaignSeats(r *town.RoomSpec, page *screenart.Set, list 
 			}
 			s.frames, s.frame = frames, frame
 			s.hired = i < hires && c.hired(o.word.npc)
-			if i < hires && o.word.price > 0 {
-				s.price = ui.GroupDigits(int64(o.word.price))
+			if i < hires {
+				s.price = seatPrice(o.word.price)
 			}
 		}
 		seats = append(seats, s)

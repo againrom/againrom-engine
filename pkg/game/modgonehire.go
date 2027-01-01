@@ -54,7 +54,7 @@ func (src *originalSource) settleHires(s *CampaignSession, in *InstallResources,
 	var left []string
 	for _, m := range s.Carried {
 		if movedUnitHire(m, in.Table) {
-			now, ok := hireMembers(c.hireProfile(), state, m.CampaignHireID(), 1)
+			now, ok := hireMembers(s.Town.hires(), state, m.CampaignHireID(), 1)
 			if !ok || !now[0].UnitMember() {
 				gone, left = append(gone, m), append(left, m.ID)
 				continue

@@ -73,7 +73,7 @@ func (t *townScreen) tavernStockActors() []tavernStockActor {
 		if mapload.TableEdition(nil).TavernUnit(typ) {
 			continue
 		}
-		name := fmt.Sprintf("NPC%02d_%d", typ, mercenaryLevel(t.sess.Town.Chapter()))
+		name := fmt.Sprintf("NPC%02d_%d", typ, t.squadLevel(typ))
 		i := data.FindHumanByName(t.in.Table.Humans, name)
 		if i == data.NotFound {
 			continue
@@ -102,9 +102,9 @@ func (t *townScreen) tavernSpeakerCast() speakerCast {
 	c.actors = c.actors[len(party):]
 	worn, layers := make(map[sim.EntityID]data.Equipment, len(stock)), map[sim.EntityID][]figureLayer{}
 	for k, unit := range stock {
-		if squad, ok := t.tavernSquad(unit.typ, 1); ok && len(squad) == 1 {
-			worn[c.actors[k].id] = mapload.PartyDoll(squad[0], t.in.Table)
-			layers[c.actors[k].id] = figureLayersFor(squad[0].Positions, t.in.Table)
+		if m, ok := t.seatMember(unit.typ); ok {
+			worn[c.actors[k].id] = mapload.PartyDoll(m, t.in.Table)
+			layers[c.actors[k].id] = figureLayersFor(m.Positions, t.in.Table)
 		}
 	}
 	c.worn = func(id sim.EntityID) data.Equipment { return worn[id] }

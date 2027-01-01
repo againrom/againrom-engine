@@ -1010,6 +1010,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	}
 	if currentSession != nil {
 		restoredTown.second = currentSession.Second.restore()
+		restoredTown.second.bindHires(campaign.Towns)
 		for _, r := range currentSession.Taken {
 			restoredTown.taken[offerRef{r.Chapter, TownBuilding(r.Building), r.Index}] = true
 		}

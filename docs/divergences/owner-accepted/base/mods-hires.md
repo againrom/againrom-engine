@@ -1,0 +1,7 @@
+# Divergences: mods hires
+
+State: owner accepted. Game: both games and the engine's own surfaces. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-8052 | mods / the game's own hires changed by a mod | Owner: a mod has its table of hires; hired people follow the original in everything, so without a mod nothing changes | `MERC-LEVEL-005`, `MERC-PRICE-004`, `MERC-DEATH-006`: in the first game the chapter gives a squad its level and price and the campaign its number of men; `R2-ENGINE-221`, `R2-ENGINE-380` (Medium), `R2-ENGINE-524` (High / Medium): in the second the bank words say who is offered and the stage picks his row | A `[[hire]]` row of a mod gives a hire of either game, from a chapter or stage on, a price of one man, a level, a town and a closed door; in the first game also a part of the game's price, the men of the full squad up to 12 and an offer in every chapter. Each value comes from the latest row that states it. `set_hire(id, level=N)` goes before the rows. A level changes no price and no man already hired, and a hired one stays hired when town or door change. A hired squad stays the men hired until it is dismissed or comes back; then the rows of that moment hold for a squad that was whole. A dismissal gives back the sum paid | DEVIATION | Owner directive for mods; an install without such a mod is unchanged | A mod's own hires | ACCEPTED |

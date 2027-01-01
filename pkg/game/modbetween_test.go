@@ -265,16 +265,26 @@ func TestScriptChangesTheHiresBetweenMissions(t *testing.T) {
 	})
 	t.Run("rom2", func(t *testing.T) {
 		c := innAt(2, 30, map[int]int32{532: 1, 552: 2, 533: 1, 553: 2})
+		table := keyedHireTable(t)
+		knight := mercenaryHumanRow(7, 1, 0, 10)
+		knight[24] = 10023
+		table.Humans = append(table.Humans.(dbCollection), dbEntry{name: "2MercenaryKnight50", params: knight})
 		p, s := tell(t, "rom2-ru", []string{`    h = get_hires()[0]
-    if h.count != 1 or h.full != 1 or h.open != 1:
+    if h.count != 1 or h.full != 1 or h.open != 1 or h.level != 0 or h.price != 0:
         fail("before")
+    set_hire(2, level=3)
+    if get_hires()[1].level != 3:
+        fail("the level")
     if modify_hire(1, -1) != 0 or modify_hire(1, -1) != 0 or modify_hire(3, 1) != 1:
         fail("the count")
     remove_hire(2)
-`}, &Town{second: c}, keyedHireTable(t))
+`}, &Town{second: c}, table)
 		told := p.told(s)
 		if told[0].Open || told[1].Open || !told[1].Removed || !told[2].Open || c.bank[554] != 3 {
 			t.Fatal("after the script", told[:3], c.bank[554])
+		}
+		if members, ok := hireMembers(p, s, 2, 1); !ok || table.Humans.EntryName(int(members[0].DefinitionRow)) != "2MercenaryKnight50" || p.takesLevel(s, 2, 4) || p.setLevel(s, 2, 3) {
+			t.Fatal("the next man", members, ok)
 		}
 		if n, ok := p.modify(s, 1, 5); !ok || n != 1 || p.setOpen(s, 2, true) || p.setOpen(s, 20, true) {
 			t.Fatal("opened again", n, ok, p.told(s)[:3])

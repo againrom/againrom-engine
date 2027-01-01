@@ -63,11 +63,11 @@ type OfferRow struct {
 	// Things makes a shop row a goods row: the items the shops always have
 	// while the row stands. It hands out no mission and joins no catalog.
 	Things []string `json:"things,omitempty"`
-	// Hire and Price make the row a hire's price: the game's hire number and
-	// the gold he takes at every stage from From on, until a row of a later
-	// From. It is offered to nobody and joins no catalog.
-	Hire  int `json:"hire,omitempty"`
-	Price int `json:"price,omitempty"`
+	// Hire and Terms make the row a hire's: the game's hire number and what
+	// holds of him at every chapter or stage from From on, each value until a
+	// row of a later From states it. The row joins no catalog.
+	Hire  int       `json:"hire,omitempty"`
+	Terms HireTerms `json:"terms,omitzero"`
 }
 
 // MaxOfferOrder bounds a row's order on both sides of 0.
@@ -248,7 +248,7 @@ const (
 	// rows that a shop and a school hand out.
 	ShopTable   OfferTable = PlaceShop
 	SchoolTable OfferTable = PlaceSchool
-	// HireTable is the mod table of the hires' prices.
+	// HireTable is the mod table of the hires.
 	HireTable OfferTable = "hire"
 )
 
@@ -283,7 +283,7 @@ const (
 
 // OfferKey names a row: town, chapter, NPC and order in a tavern, town,
 // chapter and mission in a shop or school, topic and NPC in an inn, the hire
-// number, as NPC, and the first stage, as Chapter, in a hire's price. Table is
+// number, as NPC, and the first stage, as Chapter, in a hire's row. Table is
 // the mod table that writes the row.
 type OfferKey struct {
 	Table                            OfferTable
@@ -370,7 +370,7 @@ func (r OfferRow) Equal(o OfferRow) bool {
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
 		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts &&
-		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order && slices.Equal(r.Things, o.Things) && r.Hire == o.Hire && r.Price == o.Price
+		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order && slices.Equal(r.Things, o.Things) && r.Hire == o.Hire && r.Terms == o.Terms
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }

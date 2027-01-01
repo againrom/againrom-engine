@@ -190,7 +190,7 @@ the other mod mandatory.
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/story/1901_2000/1941/story.md` |
 | dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/story/1901_2000/1996/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; the last mod in load order gives a mission's `map-point`, with or without `load-after`; `off` switches a mission off; one guest mission plays after one win | Missions, Moving a mission on the world map, `docs/story/1401_1500/1408/story.md`, `docs/story/1501_1600/1508/story.md`, `docs/story/2101_2200/2164/story.md`, `DIV-4001`, `DIV-8043` |
-| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a price by `hire` and `from` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row, an inn row or a price of an earlier mod | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
+| towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc`; a hire by `hire` and `from` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` removes an extra chapter town, a tavern row, an inn row or a hire's row of an earlier mod | Towns, Tavern rows, Inn rows, `docs/story/1401_1500/1486/story.md`, `docs/story/1501_1600/1513/story.md`, `docs/story/1501_1600/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/story/1601_1700/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/story/1901_2000/1985/story.md` |
 | objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
@@ -685,7 +685,7 @@ The next mod sees the first mod's changes.
 | item | `name`, `word`, `count`, `worn`, `kind`, `two_handed`, `price`, `effects`, `weight`, `capacity`, `free`, `damage_min`, `damage_max`, `to_hit`, `defence`, `armor`, `range`, `slot`, `wearer`, `lines` |
 | choice | `word`, `name` |
 | cell | `passable`, `free` |
-| hire | `id`, `count`, `full`, `open`, `rest`, `removed` |
+| hire | `id`, `count`, `full`, `open`, `rest`, `level`, `price`, `removed` |
 | player | `id`, `name`, `human`, `playing`, `units` |
 | unit effect | `word`, `seconds` |
 | enchantment | `word`, `name`, `value`, `minimum`, `limit` |
@@ -1387,9 +1387,10 @@ The hires of the campaign can be changed here and nowhere else:
 
 | Call | Result |
 |---|---|
-| `get_hires()` | All hires of the game by number, from 1. Each has `id`, `count` of the men who can be hired, the `full` number, `open` (1 while the town can offer him), `rest` (missions he still rests) and `removed` |
+| `get_hires()` | All hires of the game by number, from 1. Each has `id`, `count` of the men who can be hired, the `full` number, `open` (1 while the town can offer him), `rest` (missions he still rests), `level` of the next man hired (0 where he has none), `price` of all his men together and `removed` |
 | `modify_hire(id, amount)` | Adds men, or takes them away with a negative amount, within none and the full number. Returns how many there are now. At none the tavern does not offer them |
 | `set_hire(id, open=False)` | Closes a hire until a script calls `set_hire(id, open=True)`. The game keeps counting his men and his rest. Returns `None` |
+| `set_hire(id, level=3)` | Gives the men hired from now on this level. Those already hired keep theirs. Both values may stand in one call. Returns `None` |
 | `remove_hire(id)` | Removes him from this campaign for good: no tavern offers him again and he does not recover. The other calls on him stop the function |
 
 In the first game a hire is a squad: numbers 1 and 2 are the Catapult and the Ballista, 3 to 15 the rows `NPC03` to
@@ -1400,8 +1401,10 @@ In the second game a hire is one man, numbers 1 to 20. His `full` is always 1, a
 hired and 0 while he is closed or lost. `modify_hire(id, -1)` closes him and `modify_hire(id, 1)` opens him, also after he
 fell, and no win brings him back by itself. A number the game holds no man for is refused.
 
-A script sets no level: the chapter or the stage of the campaign gives it. `set_hire(id, level=...)` is an error.
-What a script closed or removed stands in the save and stays there when the mod is off. A refusal reads `hire` in `-trace-rules`.
+The chapter or the stage of the campaign gives the level, a `[[hire]]` row of a mod may state another
+([Hires of a mod](#hires-of-a-mod)), and a script's level goes before both. A level the game has no row for stops the function: 1 to 4 in
+the first game, none for hires 1 and 2; in the second game the levels its table holds for that hire. A level changes no price.
+What a script closed or removed, and the level it gave, stands in the save and stays there when the mod is off. A refusal reads `hire` in `-trace-rules`.
 
 Copy [guards](examples/guards/) to `mods/guards/`. The three mace guards of mission 20 of the first game are the men the
 tavern hires out as number 14. Each who dies there is missing from that squad in the town, and with all three dead the tavern
@@ -7696,8 +7699,8 @@ and 110), the town 3 talks of NPC records 5 and 675 after stage 60, and the
 town 2 mission talks of NPC records 2022 and 22 (R2-ENGINE-161,
 R2-ENGINE-215 to R2-ENGINE-228). The inn shows, in row order, every row the
 party's town, the stage (bank slot 768) and the bank admit, then the hire
-actors of the hire bank. No row offers a hire; a `[[hire]]` table gives one a
-price (see Prices of hires). The four-way mission talks of
+actors of the hire bank. No row offers a hire; a `[[hire]]` table changes
+one (see Hires of a mod). The four-way mission talks of
 NPC record 2022 (topics 74 to 77, 84 to 87 and 93 to 96) and topics 81 and
 82 of layer 0 also name the starting hero they show for, hero conditions of
 their `when` list, read in the bank slots the catalog's `hero-slots` names
@@ -7831,10 +7834,11 @@ npc   = 2110
 off   = true
 ```
 
-### Prices of hires
+### Hires of a mod
 
-In the second game a hired person costs nothing. A `[[hire]]` table of
-`data/towns.toml` gives him a price in gold:
+A `[[hire]]` table of `data/towns.toml` changes a hired person or squad the game
+already has: the price, the level, the number of men, the town, and whether he is
+offered. It works in both games.
 
 ```toml
 [[hire]]
@@ -7845,32 +7849,74 @@ price = 100
 hire  = 1
 from  = 40
 price = 1000
+level = "+1"
 ```
 
 | key | value |
 |---|---|
-| `hire` | the hire's number, 1 to 20 |
-| `from` | the first stage the price holds at, 10 or 30 to 110 in tens; without it the price holds from the start |
-| `price` | gold, 0 to 999999; 0 makes him free, as in the game |
-| `off` | `true` alone removes the price an earlier mod gives under the same `hire` and `from` |
+| `hire` | the hire's number: 1 to 15 in the first game, 1 to 20 in the second |
+| `from` | the first chapter (first game) or stage (second game: 10 or 30 to 110 in tens) the row holds at; without it the row holds from the start |
+| `price` | gold for one man, 0 to 999999; 0 makes him free. In the first game also `"N%"`, N from 1 to 10000: that part of the game's price of the whole squad, rounded down |
+| `level` | the level of the men hired from then on: 1 to 4 in the first game, 1 to 9 in the second, or `"+1"`, `"-1"` and so on from the level the game gives him then. A step stops at the first and at the last level there is |
+| `full` | the men of the whole squad, 1 to 12; in the second game a hire is one man, and only 1 is taken |
+| `town` | the number of the one town that offers him |
+| `open` | `false` closes him until a script calls `set_hire(id, open=True)`. `true`, in the first game alone, offers the squad in every chapter |
+| `off` | `true` alone removes the row an earlier mod gives under the same `hire` and `from` |
 
-`hire` and `from` name the row. Of the rows of one hire the one with the
-highest `from` that is not above the stage holds. When two mods set one price,
-`load-after` must order them, and the check names the override.
+`hire` and `from` name the row, and a row states at least one value. Each value
+is taken by itself: from the row of that hire with the highest `from` that is not
+above the chapter or the stage and that states it. What no row states stays as in
+the game. When two mods write one row, `load-after` must order them, and the check
+names the override.
+
+Twice as many mace guards in the first game, six where the game has three, at
+130 hundredths of what the game would ask for six, and later a level better:
+
+```toml
+[[hire]]
+hire  = 14
+full  = 6
+price = "130%"
+
+[[hire]]
+hire  = 14
+from  = 50
+level = "+1"
+```
+
+The check counts the whole squad in the dearest chapter the row holds in. There
+these six cost 988000; with `"150%"` they would pass 999999, and the check
+refuses the row.
+
+How the values work:
+
+- A level changes no price. Men already hired stay as they are: their number and
+  their level are those of the hire until they are dismissed or come back.
+- A larger `full` counts at once for a squad that is whole. One with losses gets
+  one man back after each mission it stays at home. When `full` goes down or the
+  mod is switched off, men a squad with losses still has stay until they fall.
+- `town` and `open` decide who is offered. Someone already hired stays hired.
+- A script's word goes before a row: `set_hire` and `remove_hire` hold whatever
+  the row says.
 
 The money goes this way:
 
-- The price stands at the lower left of his seat in the inn. Hire takes it from
-  the party's purse. With too little gold the Hire button is off, a double
-  click on the seat plays the refusal, and nobody comes.
-- Fire before the march gives back what was paid, also after the price changed
-  or the mod was switched off, and he can be hired again. Someone hired without
-  a price gives nothing back.
-- The march spends the sum when the mission is won. A mission restarted or left
-  without a win keeps the hire and the sum. If he fell and is lost, so is the sum.
-- A hire who rests after a mission refuses as before and shows no price.
+- The price stands at his seat. Hire takes it from the party's purse. With too
+  little gold he cannot be hired; in the second game the Hire button is off and a
+  double click on the seat plays the refusal.
+- Fire before the march gives back what was paid, also after the price, the level
+  or the chapter changed or the mod was switched off, and he can be hired again.
+  Someone hired for nothing gives nothing back.
+- The march spends the sum when the mission is won. A mission restarted keeps the
+  hire and the sum. One left without a win keeps them in the second game; in the
+  first the squads go home and the sum is spent. If he fell, it is lost too.
+- A hire of the second game who rests after a mission refuses as before and shows
+  no price.
 
-The campaign offers these hires. The game names all of them Mercenary, in Russian
+The save stays a SAV. It counts at most the game's own number of men in a squad
+and the game's own price, which the original reads; the true numbers stand beside them.
+
+The campaign of the second game offers these hires. The game names all of them Mercenary, in Russian
 Наемник (hire 7: Катапульта), so the table gives the name of the kind.
 
 | hire | English | Russian | where | from stage |
@@ -7887,10 +7933,15 @@ The campaign offers these hires. The game names all of them Mercenary, in Russia
 Numbers 8 to 20 have a place in the campaign's memory, but the installed game holds
 no person and no talk for them. Whether anything offers them is unknown.
 
+In the first game 1 and 2 are the Catapult and the Ballista, which have no levels,
+and 3 to 15 the rows `NPC03` to `NPC15`.
+
 `againrom -check` refuses, with the file and the line, a number the game has no
-hire for, a price outside the range and a stage no inn is visited at. It warns of
-a hire the campaign never offers and of a price that no stage can show. The first
-game refuses the table: its mercenaries keep the game's own prices.
+hire for, a value outside its range, a chapter or stage the campaign never comes
+to, a level the hire has no row for, a town that does not exist, a squad dearer
+than 999999, and in the second game `"N%"`, a `full` above 1 and `open = true`. It
+warns of a hire the campaign never offers, of a row that no chapter or stage can
+show and of a level step that stops at the last level.
 
 Copy [Hire price](examples/hire-price/) to `mods/hire-price/` for the prices above.
 The editor keeps `[[hire]]` tables and has no page for them.

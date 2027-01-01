@@ -38,7 +38,7 @@ func (o innOffer) checksLiveConditions() bool { return o.live != nil }
 // the party stands in (every admits the rows of every town), the stage, the
 // bank the rows' gates read, nil reading zero, and the hire the hire
 // options come from, absent when hire is nil, read over the bank, the
-// town's pools and purse in home, the mods' prices and the actor table. won
+// town's pools and purse in home, and the actor table. won
 // answers whether a mission is won; nil admits every row whatever is won, which is the census of a
 // stage's rows. globals reads a row's global condition; nil admits it, as
 // won does. heard answers whether a once row has played; nil admits every one.
@@ -58,7 +58,6 @@ type innState struct {
 	bank     *[innBankSlots]int32
 	hire     *hireProfile
 	home     *Town
-	prices   hirePrices
 	table    *mapload.Table
 }
 
@@ -214,7 +213,7 @@ func innOffers(rows []town.OfferRow, s innState) []innOffer {
 		}
 	}
 	if s.hire != nil {
-		out = append(out, hireOffers(s.hire, hireState{town: s.home, bank: s.bank, here: s.town, prices: s.prices, table: s.table})...)
+		out = append(out, hireOffers(s.hire, hireState{town: s.home, bank: s.bank, here: s.town, table: s.table})...)
 	}
 	return out
 }

@@ -626,8 +626,11 @@ func (d *drawChecks) read(f *syntax.File, main bool) error {
 							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: id})
 						}
 					case "set_hire":
-						if arg := elementArgument(x, "level", 2); arg != nil {
-							d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: "level"})
+						arg := elementArgument(x, "level", 2)
+						if v := writeLiteral(arg, known); v != nil {
+							if _, err := hireLevel(v); err != nil {
+								d.words = append(d.words, drawCall{name: target.name, handler: target.file, pos: syntax.Start(arg), id: err.Error()})
+							}
 						}
 					case "enchant_choices":
 						word = elementArgument(x, "replace", 1)
@@ -923,7 +926,7 @@ func (d *drawChecks) errors(modID string, pages []registration, fields []rules.L
 			}
 		case "set_hire":
 			if _, own := d.handlers[drawName{word.handler, word.name}]; !own {
-				err = errors.New("set_hire: level: " + hireLevel)
+				err = errors.New(word.id)
 			}
 		case "enchant_choices", "enchanted", "enchant_item", "give_item", "take_item", "count_item", "has_room", "find_item", "row", "tier", "material", "slot", "pair", "item", "item kind", "spell", "kind", "type", "name":
 			*items = append(*items, pageItem{source, word.name, word.id, word.pair})

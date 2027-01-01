@@ -1,100 +1,83 @@
-# Hires of both games stand on one set of properties
+# A mod changes the hires of both games
 
 ## Result
 
-A player notices nothing: hiring, prices, recovery, rest and saves of both games are as before.
-Hires of the two games are now described by the same properties and end a mission by the same steps.
-This is the ground for hires of a mod and for events between missions that change how many are left.
+A mod can change the people and squads for hire that both games have: the price, the level, the number of men,
+the town, and whether they are offered. A script can give the next hired men a level.
+Saves keep the true men, levels and sums, with the mod on, off and on again.
+Without such a mod hiring, prices, recovery, rest and saves of both games are as before.
 
 ## Authority
 
-- Owner: hires of both games stand on one set of properties, and neither game changes by it.
-- Owner: hired people follow the original in everything.
+- Owner: a mod has its table of hires; hires of both games stand on one set of properties.
+- Owner: hired people follow the original in everything, so without a mod nothing changes.
 - `MERC-DEATH-006`: in the first game the living become the pool, and a pool left at home grows by one.
 - `R2-ENGINE-221`, `R2-ENGINE-380` (Medium): the words of a hire in the second game and who is offered where.
-- `R2-SESSION-195`, DIV-4645: a hire of the second game who fell is lost.
-- DIV-7453: a hire flag above 1 of a file. DIV-8047, DIV-8048: the price of a mod and the paid sum.
+- `R2-SESSION-195`, DIV-4645: a hire of the second game who fell is lost. DIV-7453: a hire flag above 1 of a file.
+- DIV-8047, DIV-8048, DIV-8052, DIV-8053: the table of a mod, its sums and its facts in the save.
 
 ## Rules
 
-1. A hire has one description, and each game is a set of its values: the first table under Code.
-2. The state of a hire is read from the pools and flags of the towns, or from the bank, and is kept nowhere else.
+1. A hire has one description, and each game is a set of its values; a mod's rows stand over them.
+2. The state of a hire is the game's pools and flags, or its bank; beside them stands only what they cannot hold.
 3. The men are counted first; a body the carry home raises is fallen in the first game and alive in the second.
-4. Then a hire who is lost for good is closed, and his hire ends.
-5. Then a hire who marched is left with his living men and rests; one selected who did not enter does the same.
-6. Then one left at home gets men back up to the full squad and has one mission of rest less.
-7. After that nobody is hired. In the first game this holds for the squads of every town.
-8. The first game settles when the party is carried home, after a win and after a mission left.
-9. The second settles at the departure of a won mission; a mission left only closes the fallen and drops their sums.
-10. A restart puts the hires back as they entered, and a city save from a mission changes no bank.
-11. No World, no settling. A win whose party cannot be carried home settles too.
+4. Then a hire who is lost for good is closed; one who marched keeps his living men and rests.
+5. Then one left at home gets men back up to the full squad and has one mission of rest less.
+6. After that nobody is hired. In the first game this holds for the squads of every town.
+7. The first game settles at every carry home, the second at a won departure; a mission left closes only the fallen.
+8. A restart puts the hires back as they entered. Without a World nothing settles.
+9. Each value of a hire comes from the row with the highest `from` not above the chapter or stage that states it.
+10. A removed or closed hire comes first, then the script's word, then the row, then the game.
+11. A level changes no price and no man already hired; a step ends at the first and at the last level there is.
+12. A dismissal gives back the sum paid, also after the row, the level or the chapter changed.
+13. The pool in a save never passes the game's number of men, and the city's cost is the game's own sum.
+14. A value the game has no room for is refused at its line; a row nobody can see is warned of.
+15. Hire numbers from 101 on are refused.
+16. A hired squad is the men hired, whatever the rows say since; dismissed, a whole one follows the rows again.
 
 ## Code
 
 | property | first game | second game |
 |---|---|---|
 | who | types 1 and 2 by Units row, 3 to 15 by Humans row | hires 1 to 20 by server number |
-| men in the full squad | the campaign's count of the type | one |
-| price | the squad's price by its men and the chapter | free, or the price of a mod |
+| men in the full squad | the campaign's count, or a mod's 1 to 12 | one |
+| price | by men and chapter, or a mod's | free, or a mod's |
 | men back a mission at home | one, up to the full squad | none |
 | missions of rest after a march | none | one |
 | a fallen one | leaves the pool, which recovers | is closed for good |
-| level | by the chapter | by the stage |
-| offered | by the lists of the chapter and the campaign | by his town and availability |
-| order of the offers | the tavern's stock order | by number |
+| level | 1 to 4 by chapter, or a mod's | 1 to 9 by stage, or a mod's |
+| offered | by the lists of chapter and campaign | by his town and availability |
 | built | when hired | at mission entry |
-| counts as alive | stands on his feet | not below -10 health, and in the World |
-
-The kinds and their builders:
 
 | kind | its one builder | change |
 |---|---|---|
-| description of a hire | `pkg/game/hire.go` hireRow, hireProfile | Values in the place of the tavern branches |
-| state of a hire | `pkg/game/hire.go` hireCells | A view over the towns' cells and the bank's |
-| end of a mission for hires | `pkg/game/hire.go` endMission, count | In the place of three walks and two counts |
-| choice of a game's hires | `pkg/game/gamefiles.go` hireProfile | The only place that names them, beside the record reader |
-| guard | `internal/archtest/hire.go` CheckHire | Old names retired; flags, pools and profiles by list |
-
-A level set by hand will be answered in `hireRow.stageOf`. The mark of a hire a mod removes for good stands in
-`hireRow.stand`, before the cells, and `endMission` leaves the row of such a hire out.
-
-The order at a won mission:
-
-| step | first game | second game, by its bank |
-|---|---|---|
-| 1 | hires counted, then settled, in `carryMissionHome` | party and purse home, in `carryMissionHome` |
-| 2 | party and purse home, same place | hires counted and settled, in `depart` |
-| 3 | `recordWin`: win, payment, unlocks, chapter, then fame | `depart`: win, case row with new hires, stage |
-| 4 | the event | `bankComplete`: paid sums dropped, companions, payment, fame, the mission offered |
-| 5 | the next mission, a mod's mission, or the town's stock and companions | the event, then the next mission or the map |
-
-The event will be called from:
-
-- `recordWin`, after the fame, and in its arm that travels without a win;
-- a last settle write of the bank's row in `winRowSets`;
-- `guestOnward`, where the campaign's own party plays the next link, before that link starts;
-- `guestHome`: before the town's stock for the campaign's own party; for a waiting party after its town is put back,
-  whose stock stands by then. A mod's campaign mission goes on to `recordWin` and has its event only there.
-
-The walk over the hires stands before all of these. Nothing between has to come before it: the unlocks and the case
-row open hires, and what they open must not be settled by the mission just won.
+| description of a hire | `pkg/game/hire.go` hireRow, hireProfile | `over` lays the rows of the mods on it |
+| values of a row | `pkg/town/hireterms.go` HireTerms | New |
+| state of a hire | `pkg/game/hire.go` hireCells | `squadIn` and `keepSquad` count a larger squad |
+| price | `pkg/game/hire.go` cost, refund, shown | In the place of two prices |
+| facts in the save | `pkg/game/modhires.go` hireFacts | New, `hire_cells` of the mod mark |
+| check of the rows | `pkg/game/modhires.go` layerHires | Both games |
+| end of a mission | `pkg/game/hire.go` endMission, count | Unchanged |
 
 ## Proof
 
 | test | rules |
 |---|---|
-| `TestHiresEndAMissionByOneWalk` | 1, 2, 4, 5, 6, 7, 8, 9 |
+| `TestTheRowsOfASquadHoldAtTheHireTheMarchAndTheLoad` | 1, 2, 5, 8, 9, 10, 11, 12, 13, 16 |
+| `TestSecondGameModEditsAnInnTalk` | 9, 14, 15 |
+| `TestScriptChangesTheHiresBetweenMissions` | 10, 11 |
+| `TestPaidHireSumsSurviveSaveAndLoad` | 2, 12 |
+| `TestHiresEndAMissionByOneWalk` | 1, 4, 5, 6, 7 |
 | `TestHireRecord` | 1, 2 |
 | `TestFinishMissionTalliesBeforeItCulls` | 3 |
-| `TestHireEndsInItsTownWhereverTheMissionEnds` | 7, 8 |
-| `TestRestartOfALoadedMissionKeepsItsSquads` | 8, 10 |
-| `TestSecondDeadHireIsNotOfferedAgain` | 4, 5, 6, 9 |
-| `TestFinishMissionWithNoWorldLeavesTheTavernEconomyAlone` | 11 |
-| `TestCheckHireNamesEveryShape` | 2, 7 |
+| `TestHireEndsInItsTownWhereverTheMissionEnds` | 6, 7 |
+| `TestRestartOfALoadedMissionKeepsItsSquads` | 7, 8 |
+| `TestFinishMissionWithNoWorldLeavesTheTavernEconomyAlone` | 8 |
 
-Release tests at the release: `TestReleaseSecondDeadUnitHireSavesAndLoads`.
+Release tests at the release: `TestReleaseHireRowsOfAModHoldThroughTheTavernAndTheMission`,
+`TestReleaseSecondDeadUnitHireSavesAndLoads`.
 
 ## Open debt
 
-- Slice 2: a mod's table of hires.
-- Slice 3: the calls `get_hires`, `set_hire`, `modify_hire` and `remove_hire`, and the event between missions.
+- Slice 3: a mod's own hires, numbers 101 to 200.
+- Slice 4: their talk and figure, the list in the map editor and its commands.

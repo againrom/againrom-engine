@@ -83,10 +83,11 @@ func TestTownsWriterRoundTripsATownATavernRowAndAnInnRow(t *testing.T) {
 	}
 	next := append([]OfferRecord(nil), held...)
 	next[0].Row.Topic = 35
-	next = append(next, OfferRecordOf(town.HireTable, town.OfferRow{Hire: 2, Price: 250}, false))
+	next = append(next, OfferRecordOf(town.HireTable, town.OfferRow{Hire: 2, Terms: town.HireTerms{Price: town.HireValue{Form: town.HireIs, N: 250},
+		Level: town.HireValue{Form: town.HireStep, N: 1}, Open: town.HireValue{Form: town.HireFlag}}}, false))
 	out, err := WriteOfferRows([]byte(priced), held, next)
 	if err != nil || !strings.Contains(string(out), "hire    = 1 # the crossbowman\nfrom    = 40\nprice   = 0\n") ||
-		!strings.Contains(string(out), "[[hire]]\nhire    = 2\nprice   = 250") {
+		!strings.Contains(string(out), "[[hire]]\nhire    = 2\nprice   = 250\nlevel   = \"+1\"\nopen    = false") {
 		t.Fatalf("the prices are written as %v:\n%s", err, out)
 	}
 	gone := write(TownData{Records: records[:0], Offers: offers[:1]})

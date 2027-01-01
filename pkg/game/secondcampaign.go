@@ -62,8 +62,9 @@ type secondCampaign struct {
 	// offers are the inn rows of the mods' layered book (bindRows), nil for
 	// the shipped book's; they are not saved.
 	offers []town.OfferRow
-	// prices are the mods' prices of the hires, bound and dropped with offers.
-	prices hirePrices
+	// hire is the game's hires as the mods' layered book states them, bound
+	// with offers and at a LOAD; nil before.
+	hire *hireProfile
 	// The screen binds the global and companion readers with the rows.
 	globals  globalReader
 	campaign *CampaignSession
@@ -308,6 +309,7 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	// (R2-ENGINE-5850). The session's seed is that counter.
 	f.Town.playerColor = joinedPlayerColor
 	f.Town.second = newSecondCampaign()
+	f.Town.second.bindHires(f.Campaign.Value().Towns)
 	counter := f.randomService().Fresh(clockSessionSeed()).Seed
 	kept := &secondTailKept{Pairs: slices.Clone(secondNewPairs), PlayerRaw: binary.LittleEndian.AppendUint64(nil, counter)}
 	f.Town.second.kept = kept.held()

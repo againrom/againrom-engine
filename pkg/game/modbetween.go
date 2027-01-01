@@ -102,9 +102,15 @@ func (a betweenAct) Hires() []rules.Hire {
 	return p.told(s)
 }
 
-func (a betweenAct) OpenHire(id int32, open bool) bool {
+func (a betweenAct) SetHire(id int32, open *bool, level int32) (ok, known bool) {
 	p, s := a.hires()
-	return p.setOpen(s, int(id), open)
+	if level != 0 && !p.takesLevel(s, int(id), int(level)) {
+		return false, false
+	}
+	if open != nil && !p.setOpen(s, int(id), *open) {
+		return false, true
+	}
+	return level == 0 || p.setLevel(s, int(id), int(level)), true
 }
 
 func (a betweenAct) ModifyHire(id int32, amount int64) (int32, bool) {

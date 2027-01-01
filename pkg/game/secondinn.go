@@ -23,7 +23,7 @@ func (c *secondCampaign) innOptions() []innOffer {
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
 	at := innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) },
-		globals: &c.globals, bank: &c.bank, home: c.home(), prices: c.prices, audience: &offerAudience{hero: hero, campaign: c.campaign}}
+		globals: &c.globals, bank: &c.bank, home: c.home(), audience: &offerAudience{hero: hero, campaign: c.campaign}}
 	at.handed = func(n int) bool { return c.handedOut(n) && !slices.Contains(c.innTaken, n) }
 	if home := c.home(); home != nil {
 		at.heard = home.heardIn(town.InnTable)
@@ -45,12 +45,13 @@ func (c *secondCampaign) handedOut(n int) bool {
 	return c.has(secondMission(n)) || secondMissionWon(&c.bank, n)
 }
 
-// bindRows takes the inn rows and the hires' prices of layered book b; the
-// shipped book's are the default, which prices nobody.
+// bindRows takes the inn rows and the hires of layered book b; the shipped
+// book's are the default, which prices nobody.
 func (c *secondCampaign) bindRows(b *townBook) {
-	c.offers, c.prices = nil, nil
+	c.offers = nil
+	c.bindHires(b)
 	if b != nil && b.catalog != secondBook().catalog {
-		c.offers, c.prices = b.offerRows(), b.hires
+		c.offers = b.offerRows()
 	}
 }
 
@@ -203,10 +204,11 @@ func (c *secondCampaign) seatHire(npc int) string {
 		// Only kind 1 moves the selection, so only it moves gold.
 		d.refusal = fmt.Sprintf("npc%dreject%d", npc, c.bank[768])
 	} else if home := c.home(); home != nil {
-		d.row, _ = c.hireProfile().row(npc)
-		d.purse, d.sums, d.price = home, &home.hirePaid, o.price
+		p := c.hireProfile()
+		d.row, _ = p.row(npc)
+		d.purse, d.sums, d.price, d.keep = home, &home.hirePaid, o.price, o.price != 0
 		if d.fire {
-			d.price = home.heldSums().of(npc)
+			d.price, _ = p.refund(hireState{town: home}, d.row)
 		}
 	} else if !d.fire {
 		d.price = o.price

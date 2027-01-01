@@ -190,13 +190,32 @@ func (t *townScreen) mercenaryPrice(typ, count int) (int, bool) {
 	if t == nil || t.sess == nil || t.sess.Town == nil {
 		return 0, false
 	}
-	return mercenarySquadPrice(t.in.Table, t.sess.Town.Chapter(), typ, count)
+	p := t.sess.Town.hires()
+	r, ok := p.row(typ)
+	if !ok {
+		return 0, false
+	}
+	return p.cost(t.hireState(), r, count)
 }
 
-// mercenarySquadPrice is the one whole-squad price used by card presentation,
-// affordability and the hire/return action. Keeping the mission argument here
-// also lets the installed campaign census exercise every shipped row without
-// mutating live town progress.
+// hireState is the state the tavern's hires are read over.
+func (t *townScreen) hireState() hireState {
+	return hireState{town: t.sess.Town, table: t.in.Table}
+}
+
+// squadLevel is the level the squad of type typ is hired at now, the chapter's
+// for a number that is none.
+func (t *townScreen) squadLevel(typ int) int {
+	if r, ok := t.sess.Town.hires().row(typ); ok {
+		return r.stageOf(t.hireState())
+	}
+	return mercenaryLevel(t.sess.Town.Chapter())
+}
+
+// mercenarySquadPrice is the game's own price of a squad, which
+// hireProfile.cost and hireProfile.refund read. Keeping the mission argument
+// here also lets the installed campaign census exercise every shipped row
+// without mutating live town progress.
 func mercenarySquadPrice(table *mapload.Table, mission, typ, count int) (int, bool) {
 	if table == nil || table.NPC == nil || count <= 0 {
 		return 0, false
@@ -239,10 +258,19 @@ func (t *townScreen) pressMercenary(typ int) {
 		return
 	}
 	if !hired {
-		if price, priced := t.mercenaryPrice(typ, t.sess.Town.MercenaryPool(typ)); priced && price > t.sess.Town.Gold() {
+		if price, priced := t.mercenaryPrice(typ, t.squadMen(typ)); priced && price > t.sess.Town.Gold() {
 			t.raiseRoomEvent(roomTavern, roomEventHireShort)
 		}
 	}
+}
+
+// squadMen is the men the tavern has of type typ.
+func (t *townScreen) squadMen(typ int) int {
+	r, ok := t.sess.Town.hires().row(typ)
+	if !ok {
+		return 0
+	}
+	return r.stand(t.hireState()).men
 }
 
 func (t *townScreen) toggleMercenary(typ int) (string, bool) {
@@ -250,13 +278,15 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 		return "tavern unavailable", false
 	}
 	tw := t.sess.Town
+	p, s := tw.hires(), t.hireState()
+	row, _ := p.row(typ)
 	if tw.MercenaryHired(typ) {
-		price, ok := t.mercenaryPrice(typ, tw.MercenaryPool(typ))
+		price, ok := p.refund(s, row)
 		if !ok {
 			return "the squad cannot be returned", false
 		}
 		d := tw.squadDeal(typ, price, true)
-		d.party = &t.sess.Carried
+		d.party, d.sums = &t.sess.Carried, &tw.hirePaid
 		_, ok, returned := d.run()
 		if !ok {
 			return "the squad cannot be returned", false
@@ -267,7 +297,7 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 		return "", true
 	}
 
-	count := tw.MercenaryPool(typ)
+	count := t.squadMen(typ)
 	price, ok := t.mercenaryPrice(typ, count)
 	if !ok {
 		return "mercenary data unavailable", false
@@ -277,7 +307,11 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 		return "mercenary template unavailable", false
 	}
 	d := tw.squadDeal(typ, price, false)
-	d.party, d.members = &t.sess.Carried, members
+	d.party, d.members, d.sums = &t.sess.Carried, members, &tw.hirePaid
+	// A hire at the game's own price without a mod's row leaves no sum: the
+	// dismissal computes it, as the original does.
+	own, _ := mercenarySquadPrice(s.table, s.chapter(), typ, tw.MercenaryPool(typ))
+	d.keep = price != own || row.terms(s) != (town.HireTerms{})
 	if _, ok, _ := d.run(); !ok {
 		return "the squad cannot be hired", false
 	}
@@ -297,7 +331,7 @@ func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
 		return d
 	}
 	d.purse, d.held = t, &t.mercHired[typ]
-	if t.mercenaryHiredElsewhere(typ) || t.mercPool[typ] <= 0 {
+	if t.mercenaryHiredElsewhere(typ) || row.stand(hireState{town: t}).men <= 0 {
 		d.refusal = "the squad cannot be hired"
 	}
 	return d
@@ -307,13 +341,33 @@ func (t *Town) squadDeal(typ, price int, fire bool) hireDeal {
 // rule.
 func mercenaryLevel(mission int) int { return tavernRule.Level(mission) }
 
+// seatMember is the man the seat of tavern type typ shows: one of the squad the
+// party has hired where the tavern would build him of another row by now, else
+// the one it builds.
+func (t *townScreen) seatMember(typ int) (mapload.PartyMember, bool) {
+	built, ok := t.tavernSquad(typ, 1)
+	ok = ok && len(built) == 1
+	if t == nil || t.sess == nil {
+		return mapload.PartyMember{}, false
+	}
+	for _, m := range t.sess.Carried {
+		if m.Membership().Matches(mapload.TavernMember, typ) && (!ok || m.DefinitionRow != built[0].DefinitionRow) {
+			return m, true
+		}
+	}
+	if !ok {
+		return mapload.PartyMember{}, false
+	}
+	return built[0], true
+}
+
 // tavernSquad is count members of tavern type typ through the hire
 // producer, at the chapter the town is in.
 func (t *townScreen) tavernSquad(typ, count int) ([]mapload.PartyMember, bool) {
 	if t == nil || t.sess == nil {
 		return nil, false
 	}
-	return hireMembers(t.sess.Town.hires(), hireState{town: t.sess.Town, table: t.in.Table}, typ, count)
+	return hireMembers(t.sess.Town.hires(), t.hireState(), typ, count)
 }
 
 // siegeHireName is the Units row name of a hired siege engine (tavern type 1

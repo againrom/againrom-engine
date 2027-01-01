@@ -81,6 +81,7 @@ func (f *FrontEnd) setModTowns(d mod.TownData, warn func(error)) ([]mod.Override
 	if f.Table != nil {
 		in.Joins, in.Globals = f.Table.Mods.Companions, &f.Table.Mods.Globals
 		table := f.Table
+		in.Table = table
 		in.Item = func(name string) bool { _, ok := mapload.ItemByModName(name, table); return ok }
 		in.Character = func(key string) (string, bool) {
 			c, ok := catalogCharacter(table, key)
@@ -591,6 +592,9 @@ type modTownInstall struct {
 	// Character is the registry key of a character key of the catalog;
 	// nil reads an install character's key (npc<N>).
 	Character func(key string) (string, bool)
+	// Table holds the definitions hires are built from and the prices of the
+	// game; nil judges no level and no price of a squad.
+	Table *mapload.Table
 	// Item reports whether a name is an item's; nil judges none.
 	Item func(name string) bool
 }

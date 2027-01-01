@@ -635,11 +635,10 @@ func (t *townScreen) mercenaryTalkPicture(typ int) (*image.RGBA, bool) {
 	if t == nil || t.sess == nil {
 		return nil, false
 	}
-	members, ok := t.tavernSquad(typ, 1)
-	if !ok || len(members) != 1 {
+	m, ok := t.seatMember(typ)
+	if !ok {
 		return nil, false
 	}
-	m := members[0]
 	if data.ComposesFigure(m.Class) {
 		detail, _, _, ok := t.tavernCandidateDetail(typ)
 		return detail.Figure, ok && detail.Figure != nil

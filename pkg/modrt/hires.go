@@ -7,14 +7,23 @@ import (
 
 	"go.starlark.net/starlark"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/rules"
 )
 
-var hireNames = []string{"count", "full", "id", "open", "removed", "rest"}
+var hireNames = []string{"count", "full", "id", "level", "open", "price", "removed", "rest"}
 
-// hireLevel is why a script sets no level: a game gives it by its chapter or
-// its stage and a save has no place for another.
-const hireLevel = "the chapter or the stage of the campaign gives a hire his level. Use open="
+// hireLevel is the level set_hire gets, 0 for None.
+func hireLevel(v starlark.Value) (int32, error) {
+	if v == starlark.None {
+		return 0, nil
+	}
+	n, err := starlark.AsInt32(v)
+	if _, whole := v.(starlark.Int); !whole || err != nil || n < 1 || n > mod.MaxHireLevel {
+		return 0, fmt.Errorf("set_hire: level is %s. Write a whole number from 1 to %d", v, mod.MaxHireLevel)
+	}
+	return int32(n), nil
+}
 
 // hireValue is a hire as get_hires found him.
 type hireValue struct {
@@ -34,6 +43,10 @@ func (v *hireValue) Attr(name string) (starlark.Value, error) {
 		return starlark.MakeInt64(int64(v.row.Men)), nil
 	case "full":
 		return starlark.MakeInt64(int64(v.row.Full)), nil
+	case "level":
+		return starlark.MakeInt64(int64(v.row.Level)), nil
+	case "price":
+		return starlark.MakeInt64(int64(v.row.Price)), nil
 	case "rest":
 		return starlark.MakeInt64(int64(v.row.Rest)), nil
 	case "open":
@@ -96,14 +109,20 @@ func (a *action) hire(call string, args starlark.Tuple, kw []starlark.Tuple) (st
 	answer := starlark.Value(starlark.None)
 	switch call {
 	case "set_hire":
-		if level != starlark.None {
-			return nil, errors.New("set_hire: level: " + hireLevel)
+		to, err := hireLevel(level)
+		if err != nil {
+			return nil, err
 		}
-		to, flag := open.(starlark.Bool)
-		if !flag {
+		var opened *bool
+		if flag, is := open.(starlark.Bool); is {
+			opened = (*bool)(&flag)
+		} else if open != starlark.None || to == 0 {
 			return nil, errors.New("set_hire: open needs True or False")
 		}
-		ok = act.OpenHire(int32(id), bool(to))
+		var known bool
+		if ok, known = act.SetHire(int32(id), opened, to); !known {
+			return nil, fmt.Errorf("set_hire: the game has no row of level %d for hire %d", to, id)
+		}
 	case "modify_hire":
 		var by int64
 		if err := starlark.AsInt(amount, &by); err != nil {

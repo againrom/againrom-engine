@@ -481,7 +481,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		return nil, err
 	}
 	d.Offers = offers
-	offers, priced, err := layerHires(book, d, in)
+	offers, priced, err := layerHires(book, d, c, in)
 	if err != nil {
 		return nil, err
 	}

@@ -60,13 +60,9 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 		if row == 0 && profile.ServerStride != 0 && s.Identity > 0 {
 			row, unit = campaignKeyRow(t, int32(s.Identity))
 		} else if row != 0 && profile.StageDivisor != 0 {
-			collection, find := t.Humans, data.FindHumanByServerID
-			if unit {
-				collection, find = t.Units, data.FindUnitByServerID
-			}
 			for suffix := int32(1); suffix <= 9; suffix++ {
-				if find(collection, key+suffix) != 0 {
-					if variant := find(collection, key+int32(profile.StageBias+s.Stage/profile.StageDivisor)); variant != 0 {
+				if keyedRow(t, unit, key+suffix) != 0 {
+					if variant := keyedRow(t, unit, key+profile.tier(s.Stage)); variant != 0 {
 						row = variant
 					}
 					break
@@ -132,6 +128,37 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 		p.Profile.Female = femaleCaps(p, t)
 	}
 	return p, true
+}
+
+// tier is the last figure of the row key of stage.
+func (p CampaignActorProfile) tier(stage int) int32 {
+	return int32(p.StageBias + stage/p.StageDivisor)
+}
+
+// keyedRow is the Humans or Units row keyed key, 0 for none.
+func keyedRow(t *Table, unit bool, key int32) int {
+	if unit {
+		return data.FindUnitByServerID(t.Units, key)
+	}
+	return data.FindHumanByServerID(t.Humans, key)
+}
+
+// CampaignActorTier reports whether t holds a row of s's own for its stage,
+// so that CampaignActor builds another actor there than at no stage.
+func CampaignActorTier(t *Table, s CampaignActorSpec) bool {
+	profile := s.Profile
+	switch {
+	case t == nil:
+		return false
+	case profile.HumanName != "":
+		return data.FindHumanByName(t.Humans, fmt.Sprintf(profile.HumanName, s.Identity, s.Stage)) != 0
+	case profile.ServerBase == 0 || profile.StageDivisor == 0:
+		return false
+	}
+	key := profile.ServerBase + profile.ServerStride*int32(s.Identity)
+	row, unit := campaignKeyRow(t, key)
+	tier := profile.tier(s.Stage)
+	return row != 0 && tier >= 1 && tier <= 9 && keyedRow(t, unit, key+tier) != 0
 }
 
 func campaignKeyRow(t *Table, key int32) (int, bool) {

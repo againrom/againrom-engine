@@ -131,7 +131,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		marked.locations = marked.locations.inTown(decoded.town, decoded.stands)
 	}
 	if decoded.town != nil {
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, hirePaid: marked.hirePaid, hireMarks: marked.hireMarks, hireFacts: marked.hireFacts, dead: marked.dead, locations: marked.locations, kept: marked.kept}})
 	}
 	if marked.changed {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)
@@ -551,7 +551,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	if src.graph.CurrentPopulation || src.mission.namesParty() {
 		fresh = nil
 	}
-	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown, src.mission)
+	restored, report := restoreFileParty(sf, fresh, in.bodies, in.table, restoredTown, src.mission, src.mods.changed || restoredTown.hiresLeveled())
 	src.mission.seatParty(restored, report.SourceOffsets, src.graph)
 	if src.missingLocations != nil {
 		restoredTown.locations = src.missingLocations(restored)

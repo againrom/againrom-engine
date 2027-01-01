@@ -294,6 +294,7 @@ func campaignAdvance(ports missionPorts, n int, ms *Mission, driver ui.MapAdvanc
 func (e mapEntry) seatCandidate(c *restoreCandidate, r *missionRequest) error {
 	if e.bank == bankSeated {
 		c.town.second = newSecondCampaign()
+		c.town.second.bindHires(c.town.camp.Towns)
 	}
 	return e.guests.candidate(c, r)
 }

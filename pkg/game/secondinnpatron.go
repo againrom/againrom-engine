@@ -185,7 +185,7 @@ var roomPersonNames = map[string]func(*townScreen, mapload.PartyMember, int, ui.
 	"template": func(t *townScreen, m mapload.PartyMember, key int, s ui.PanelSubject) roomPersonHeading {
 		index := int(m.Class)
 		if key > 2 {
-			template := fmt.Sprintf("NPC%02d_%d", key, mercenaryLevel(t.sess.Town.Chapter()))
+			template := fmt.Sprintf("NPC%02d_%d", key, t.squadLevel(key))
 			if i := data.FindHumanByName(t.in.Table.Humans, template); i != data.NotFound {
 				if d, err := data.NewHumanDef(template, t.in.Table.Humans.EntryParams(i)); err == nil {
 					index = int(d.TypeID)

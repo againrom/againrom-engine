@@ -133,6 +133,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A mod can now change the game's own hires by `[[hire]]` rows in `data/towns.toml`: the price of one man, the level, the town that offers them, and whether they are offered at all. Without such a mod nothing changes.
+- [ROM1] The table of hires now works in the first game too. There a mod also sets how many men a squad has, up to 12, and takes a part of the game's price, such as `"150%"`. A dismissed squad gives back what was paid for it.
+- [BASE] A script gives the next hired men a level with `set_hire(id, level=3)`. `get_hires()` also tells the level and the price.
 - [BASE] A mod script can act once in each second of a mission with `on_second`, in both games and in network play. The example `thorn-ring` hurts who wears a silver ring.
 - [BASE] A script finds the units near a unit or a cell with `get_units`, the nearest first. A button and a window see only those the player sees.
 - [BASE] A script takes things out of a pack with `take_item`, all or none, and `give_item` can give several at once. The example `bones` changes five bones for a ring.

@@ -28,7 +28,7 @@ func TestSecondMissionRecordsResumeCombatAndHires(t *testing.T) {
 		{"Swordsman", 257, false},
 	} {
 		actor := sav.Character{Off: 10, Class: "Human", DisplayBacking: 1, Name: tc.name, DefRow: tc.row}
-		m := missionHireRecords([]sav.Character{actor}, &bankHires, state)[actor.Off]
+		m := missionHireRecords([]sav.Character{actor}, &bankHires, state, false)[actor.Off]
 		if m.Hired() != tc.join || tc.join && (m.CampaignHireID() != 1 || m.DefinitionRow != 257) {
 			t.Fatalf("name %q row %d: got hire %d row %d, want join %t", tc.name, tc.row, m.CampaignHireID(), m.DefinitionRow, tc.join)
 		}
@@ -38,7 +38,7 @@ func TestSecondMissionRecordsResumeCombatAndHires(t *testing.T) {
 		{Off: 20, Class: "Human", DisplayBacking: 1, Name: "Bowman", DefRow: 257},
 		{Off: 30, Class: "Human", DisplayBacking: 2, Name: "Bowman", DefRow: 258},
 	}
-	for _, m := range missionHireRecords(candidates, &bankHires, state) {
+	for _, m := range missionHireRecords(candidates, &bankHires, state, false) {
 		if m.Hired() {
 			t.Fatal("ambiguous or mismatched hire joined the party")
 		}

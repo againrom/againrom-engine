@@ -185,7 +185,7 @@ func withdrawSavedPartyPlacements(m *alm.Map, party []mapload.PartyMember) int {
 // Fallback so an empty, unplayable party is not silently substituted.
 func RestoreParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList,
 	t *mapload.Table) ([]mapload.PartyMember, RestoredParty) {
-	return restoreFileParty(sf, fresh, bodies, t, nil, nil)
+	return restoreFileParty(sf, fresh, bodies, t, nil, nil, false)
 }
 
 type partyRecords struct {
@@ -194,8 +194,8 @@ type partyRecords struct {
 }
 
 // restoreFileParty is the party of sf: a mission's with the town and the rows of
-// the file, which may be nil.
-func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList, t *mapload.Table, town *Town, rows *currentMissionRows) ([]mapload.PartyMember, RestoredParty) {
+// the file, which may be nil. leveled is missionHireRecords' own.
+func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.BodyList, t *mapload.Table, town *Town, rows *currentMissionRows, leveled bool) ([]mapload.PartyMember, RestoredParty) {
 	all, err := sf.Party()
 	chars := rows.withoutBeside(slices.Clone(all))
 	kind := townRecord
@@ -203,7 +203,7 @@ func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.Bod
 		kind = missionRecord
 	}
 	read := recordRulesFor(base.Game(sf.EnvelopeGame()).Edition(), kind)
-	records := partyRecords{modifiedStats: read.modifiedStats, hires: missionHireRecords(chars, read.hires, fileCampaign(sf).hires(town, t))}
+	records := partyRecords{modifiedStats: read.modifiedStats, hires: missionHireRecords(chars, read.hires, fileCampaign(sf).hires(town, t), leveled)}
 	party, report := restorePartyCharacters(chars, err, fresh, bodies, t, records)
 	report.Temporary += len(all) - len(chars)
 	return party, report
@@ -212,8 +212,10 @@ func restoreFileParty(sf *sav.File, fresh []mapload.PartyMember, bodies data.Bod
 // missionHireRecords matches the selected bank rows to unique actors in the
 // Player list. The hire producer resolves the installed collection and stage
 // variant (R2-ENGINE-380, R2-ENGINE-524, R2-ENGINE-525). An ambiguous
-// match stays empty so it cannot enter by the tavern rule.
-func missionHireRecords(chars []sav.Character, profile *hireProfile, s hireState) map[int]mapload.PartyMember {
+// match stays empty so it cannot enter by the tavern rule. leveled says that a
+// mod may have sent a hire at another level than his stage's: one the stage's
+// row does not match is then asked at each of his levels.
+func missionHireRecords(chars []sav.Character, profile *hireProfile, s hireState, leveled bool) map[int]mapload.PartyMember {
 	if profile == nil || s.bank == nil || s.table == nil {
 		return nil
 	}
@@ -226,26 +228,33 @@ func missionHireRecords(chars []sav.Character, profile *hireProfile, s hireState
 		if !ok {
 			continue
 		}
-		m := members[0]
-		at, count := -1, 0
-		for i, c := range chars {
-			word := mapload.RecordKindWord(c.DisplayBacking)
-			if c.Hero || int(word) != row.identity {
-				continue
-			}
-			templateRow := c.DefRow == m.DefinitionRow && (c.Name == "" || c.Name == m.Name)
-			namedType := c.Name != "" && c.Name == m.Name && int32(c.DefRow) == m.ServerTypeID()
-			matches := c.Class == "Human" && (templateRow || namedType)
-			if m.UnitMember() {
-				matches = c.Class == "Unit" && templateRow
-			}
-			if matches {
-				out[c.Off] = mapload.PartyMember{}
-				at, count = i, count+1
-			}
+		if leveled {
+			members = append(members, profile.everyLevel(s, row)...)
 		}
-		if count == 1 {
-			out[chars[at].Off] = m
+		for _, m := range members {
+			at, count := -1, 0
+			for i, c := range chars {
+				word := mapload.RecordKindWord(c.DisplayBacking)
+				if c.Hero || int(word) != row.identity {
+					continue
+				}
+				templateRow := c.DefRow == m.DefinitionRow && (c.Name == "" || c.Name == m.Name)
+				namedType := c.Name != "" && c.Name == m.Name && int32(c.DefRow) == m.ServerTypeID()
+				matches := c.Class == "Human" && (templateRow || namedType)
+				if m.UnitMember() {
+					matches = c.Class == "Unit" && templateRow
+				}
+				if matches {
+					out[c.Off] = mapload.PartyMember{}
+					at, count = i, count+1
+				}
+			}
+			if count == 1 {
+				out[chars[at].Off] = m
+			}
+			if count != 0 {
+				break
+			}
 		}
 	}
 	return out

@@ -77,6 +77,9 @@ type Snapshot struct {
 	// hireMarks are the hires a script closed or removed, at capture; the mod
 	// mark writes them.
 	hireMarks hireMarks
+	// hireFacts are what the game's cells of the hires do not hold, at
+	// capture; the mod mark writes them.
+	hireFacts hireFacts
 	kept      *keptPart
 	// dead is the town's registry dead at capture; the mod mark writes it.
 	dead []string
@@ -424,6 +427,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	c = c.townData(campaignOf(s.game).continuations.bank)
 	t := NewTown(c)
 	t.second = s.second.restore()
+	t.second.bindHires(c.Towns)
 	restoredCampaign := false
 	if s.CampaignState {
 		if progress, err := campaignProgressFromSAV(c, s.Campaign); err == nil {

@@ -77,8 +77,9 @@ type townBook struct {
 	addedOffers map[town.OfferKey]bool
 	// goods are the mods' [[shop]] rows of things kept on sale.
 	goods []town.OfferRow
-	// hires are the prices the mods' [[hire]] rows state.
-	hires hirePrices
+	// hires are the game's hires as the mods' [[hire]] rows state them, nil
+	// when none does.
+	hires *hireProfile
 	// globals are the declarations the offer rows' global conditions read.
 	globals mod.GlobalData
 	// dialogues are the mods' own dialogue folders the rows' talks name,

@@ -100,6 +100,9 @@ type Town struct {
 	// hireMarks are the hires a script closed or removed (hireMarks); nil
 	// for none.
 	hireMarks hireMarks
+	// hireFacts are what the game's own cells of the hires do not hold
+	// (hireFacts); nil for a campaign no mod's row or level touched.
+	hireFacts hireFacts
 	kept      *keptPart
 	// dead are the registry keys of the characters dead in the registry
 	// (carryRegistryDead), sorted; nil at a new campaign.
@@ -283,6 +286,7 @@ func newTownState(e town.Entry, c Campaign, bank *secondCampaign) townState {
 		if bank == nil {
 			initial := partyPlace{kind: placeTown, id: 1}
 			bank = &secondCampaign{available: []partyPlace{initial}, current: initial, shop: newSecondShop(), bank: sim.NewGameScenarioBank()}
+			bank.bindHires(c.Towns)
 		}
 		s.bankOffers = bank
 		return s
@@ -712,15 +716,22 @@ func (t *Town) mercenaryHiredElsewhere(typ int) bool {
 	return false
 }
 
-// hiredSquad is how many men of type typ march with the party: the pool of the
+// hiredSquad is how many men of type typ march with the party: the squad of the
 // town that holds the type hired, 0 when none does.
 func (t *Town) hiredSquad(typ int) int {
+	r, ok := t.hires().row(typ)
+	if !ok {
+		return 0
+	}
+	state := hireState{town: t}
 	if t.mercHired[typ] {
-		return t.mercPool[typ]
+		men, _ := r.squadIn(state, &t.townState)
+		return men
 	}
 	for _, s := range t.others {
 		if s.mercHired[typ] {
-			return s.mercPool[typ]
+			men, _ := r.squadIn(state, &s)
+			return men
 		}
 	}
 	return 0

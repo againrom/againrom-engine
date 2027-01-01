@@ -69,7 +69,7 @@ func (t *townScreen) tavernCandidates() []tavernCandidate {
 	for _, seat := range seats {
 		if seat.hire() {
 			o := mercenaries[seat.word.npc]
-			cell := ui.TownSurfaceCell{Detail: fmt.Sprintf("%d/%d", o.Count, o.Capacity), Price: ui.GroupDigits(int64(o.Price)), Semantic: fmt.Sprintf("Mercenary %d", o.Type), Enabled: o.Affordable, Hired: o.Hired, Portrait: true}
+			cell := ui.TownSurfaceCell{Detail: fmt.Sprintf("%d/%d", o.Count, o.Capacity), Price: seatPrice(o.Price), Semantic: fmt.Sprintf("Mercenary %d", o.Type), Enabled: o.Affordable, Hired: o.Hired, Portrait: true}
 			if art != nil && o.Type > 0 && o.Type < len(art.Units) {
 				cell.Picture, cell.Frames = art.Units[o.Type], art.UnitFrames[o.Type]
 			}
@@ -150,11 +150,11 @@ func (t *townScreen) tavernCandidateDetail(typ int) (ui.TownCharacterView, *ui.S
 		return t.tavernDetail, t.tavernDetailMask, t.tavernDetailInfo, true
 	}
 	var info [sim.EquipSlots][]string
-	members, ok := t.tavernSquad(typ, 1)
-	if !ok || len(members) != 1 {
+	m, ok := t.seatMember(typ)
+	if !ok {
 		return ui.TownCharacterView{}, nil, info, false
 	}
-	p := t.buildRoomPatron(members[0], typ, roomPersonProfiles["stock"], nil)
+	p := t.buildRoomPatron(m, typ, roomPersonProfiles["stock"], nil)
 	v := t.roomPersonCard(p.subject, p.figure, true)
 	v.Goods = p.goods
 	t.tavernDetailType, t.tavernDetail, t.tavernDetailMask, t.tavernDetailInfo = typ, v, p.mask, p.info
