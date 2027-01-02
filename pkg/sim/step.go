@@ -1043,7 +1043,7 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 		// The new Group leaves its member at Guard; a pickup leaves the order
 		// the unit held, so no post calls it back (AI-1223, R2-ENGINE-1626).
 		// Its progress stands: a strike the order has left does not hold it.
-		e.ActorState = actorStateAcquire
+		e.enterState(actorStateAcquire)
 		w.syncSavedOrderState(i)
 	}
 	w.syncSavedDestination(i)

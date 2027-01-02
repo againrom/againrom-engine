@@ -107,8 +107,8 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	s.game = edition.SaveTag
 	s.randomSession = f.randomSessionNow()
 	difficulty, err := campaignDifficulty(int64(f.Difficulty))
-	if err != nil {
-		return Snapshot{}, "", err
+	if saveLeaves("the difficulty", err) {
+		difficulty = mapload.DifficultyNormal
 	}
 	s.Difficulty = difficulty
 	captureTownDifficulty(f.campaign(), f, &s, onMap)
@@ -131,9 +131,7 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	s.Offered = f.Offered
 	s.OriginalCity = f.originalCity.snapshot()
 	s.townOptions, err = f.savedTownOptions(s.OriginalCity)
-	if err != nil {
-		return Snapshot{}, "", err
-	}
+	saveLeaves("the options of the town", err)
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
@@ -145,7 +143,9 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	if f.liveMission == 0 {
 		return Snapshot{}, "", f.campaign().refusals.refuse(refusedListMap)
 	}
-	b, err := worldBytes(f.live.world)
+	world, left := f.live.world.SaveView()
+	logSaveLosses(left)
+	b, err := worldBytes(world)
 	if err != nil {
 		return Snapshot{}, "", err
 	}
@@ -162,15 +162,13 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	}
 	ghost := f.live.world.Ghost()
 	s.ghost = &ghost
-	captureWorldCarriers(f.live.world, &s)
+	captureWorldCarriers(world, &s)
 	s.Residue = f.live.residue()
 	s.trace = f.live.traceFlags()
 	f.campaign().captureMission(f, &s)
 	f.recordShortcuts(&s, true)
 	s.ApplicationState, err = f.captureApplicationState(f.live)
-	if err != nil {
-		return Snapshot{}, "", err
-	}
+	saveLeaves("the state of the screen", err)
 	if f.live.view != nil {
 		// A zero zoom is no camera: the viewer has none to record.
 		if view := f.live.view.SaveApplication(); view.Zoom > 0 {
@@ -179,13 +177,16 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 	}
 	if f.live.mission != nil && f.live.mission.state != nil {
 		s.ActorManifest, err = snapshotActorManifest(f.live.mission.state.ActorManifest, f.live.world)
-		if err != nil {
-			return Snapshot{}, "", err
-		}
+		saveLeaves("the names of the actors", err)
 		if ms := f.live.mission.state; queued && ms.savedDocument != nil {
 			s.unprojected = &unprojectedDocument{ms.savedDocument, ms.Start.ConstructionTable, sim.SaveInputsOf(f.live.world)}
-		} else if s.SavedDocument, err = snapshotSavedDocument(ms); err != nil {
-			return Snapshot{}, "", err
+		} else {
+			if world != f.live.world {
+				view := *ms
+				view.World = world
+				ms = &view
+			}
+			s.SavedDocument = savedDocumentOf(ms)
 		}
 	}
 	// The party the mission was opened with, not f.Carried, which the last
@@ -235,8 +236,8 @@ func (f *FrontEnd) captured(onMap, queued bool) (Snapshot, string, error) {
 		for _, e := range f.live.world.Entities() {
 			if e.SourceBinding.Generated() {
 				record, err := f.campaignRecord(s, resumedMissionRecord)
-				if err != nil {
-					return Snapshot{}, "", err
+				if saveLeaves("the record of the campaign", err) {
+					break
 				}
 				s.Campaign, s.CampaignState = record, true
 				s.ConsumedHeroGrants = nil

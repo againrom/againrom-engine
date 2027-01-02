@@ -21,7 +21,7 @@ func (w *World) standDownTerminalEscort(i, ti int) bool {
 		return false
 	}
 	w.clearEscort(i)
-	w.entities[i].ActorState = actorStateAcquire
+	w.entities[i].enterState(actorStateAcquire)
 	w.latchPost(i)
 	e := &w.entities[i]
 	w.stopTargetOrder(i)

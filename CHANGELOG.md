@@ -41,6 +41,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] After a won mission the tavern never has more men of a squad than the full squad. A save that the original wrote over an older one could hold a squad twice, and both came back.
 - [BASE] A map of a mod keeps its own creatures, buildings, objects and things when another mod changes the load order of the mods it requires. A pine on the map could stand as a rock.
 - [ROM1] A thing made of a mod's own material now gets that material back also when the mod of the thing is on again before the mod of the material, or when you put on one of a stack while the mod was off. It stayed plain for good.
+- [BASE] The game saves in every state of a mission or a town, and such a save opens. A unit that had been on patrol and then got another order could stop every save of the mission.
 
 ### For map makers and modders
 

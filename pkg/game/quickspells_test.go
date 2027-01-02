@@ -65,8 +65,17 @@ func TestQuickSpellsNativeIndependentOldNewAndMalformed(t *testing.T) {
 			before := *f
 			invalid := snapshot
 			invalid.QuickSpells = bad
-			if _, err := f.ExportCurrentSave(invalid, label); err == nil {
-				t.Fatal("writer accepted malformed slots")
+			// SAVE is never refused (owner): the malformed slot alone is left out.
+			kept := ui.ShortcutSlots{}
+			if bad[0].Spell <= 65535 {
+				kept[0] = bad[0]
+			}
+			without, err := f.ExportCurrentSave(invalid, label)
+			if err != nil {
+				t.Fatal("malformed slots refused the SAVE", err)
+			}
+			if _, _, err := g.RestoreOriginal(without); err != nil || g.quickSpells != kept {
+				t.Fatal("SAVE of malformed slots", g.quickSpells, err)
 			}
 			changed, err := sav.DecodeDocumentData(raw)
 			if err != nil {

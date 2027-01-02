@@ -133,6 +133,8 @@ type Snapshot struct {
 	// unprojected is what the save queue projects SavedDocument from; nil in
 	// any other snapshot.
 	unprojected *unprojectedDocument
+	// salvage is set once a strict export of this snapshot failed.
+	salvage *saveSalvage
 	// loadedDocument is the loaded document while the writer replaces
 	// SavedDocument with the World-built one; only unknown spans read it.
 	loadedDocument *SnapshotSAVDocument
@@ -546,5 +548,7 @@ func worldBytes(w *sim.World) ([]byte, error) {
 	if w == nil {
 		return nil, errors.New("no world to save")
 	}
-	return w.MarshalBinary()
+	raw, left, err := w.SaveForm(nil)
+	logSaveLosses(left)
+	return raw, err
 }

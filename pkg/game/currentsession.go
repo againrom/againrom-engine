@@ -153,6 +153,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot, table *mapload.Tab
 		}
 	}
 	holdSideAges(&doc.Campaign, a.Session)
+	a.Session.settle()
 	b, err := json.Marshal(a)
 	if err != nil {
 		return err

@@ -115,9 +115,10 @@ func (t *refusalTable) townSavePoint(f *FrontEnd) error {
 
 // exportable admits a snapshot with no second-campaign state unless the
 // table refuses it here. With that state it admits a quiet town square and a
-// mission map without a standing message; a town's shop and inn refuse. A won mission is admitted once the
-// player answered its panel with Continue (owner direction); a
-// lost one never is.
+// mission map without a standing message; a town's shop and inn refuse. A won
+// mission is admitted once the player answered its panel with Continue (owner
+// direction); a lost one never is. Only the point is asked here: what the state
+// holds never refuses a SAVE (owner), and the export settles it.
 func (t *refusalTable) exportable(s Snapshot) error {
 	if s.second == nil {
 		if t.holds(refusedHere) {
@@ -132,24 +133,18 @@ func (t *refusalTable) exportable(s Snapshot) error {
 		if room := s.second.Room; room != nil && *room != secondTownSquare {
 			return t.refuse(refusedRoom)
 		}
-		if s.second.validateTown() != nil || len(s.World) != 0 || len(s.Party) == 0 || s.Residue.hasMissionState() {
-			return t.refuse(refusedHere)
-		}
-		return s.second.validate()
+		return nil
 	}
+	// A World no decoder reads is the export's to settle.
 	var w sim.World
-	if err := w.UnmarshalBinary(s.World); err != nil {
-		return err
-	}
+	saveLeaves("the outcome of the mission", w.UnmarshalBinary(s.World))
 	switch {
 	case s.Residue.MissionLost || w.Outcome() == sim.OutcomeLost:
 		return t.refuse(refusedLost)
 	case s.noticeOpen || w.Outcome() == sim.OutcomeWon && !s.victoryContinued:
 		return t.refuse(refusedNotice)
-	case !secondSaveMission(int(s.Mission)) || s.second.Current != (currentSecondLocation{1, int(s.Mission)}) || s.Residue.FogVisible == nil || !w.Script().Dialect().HoldsScriptState():
-		return t.refuse(refusedHere)
 	}
-	return s.second.validate()
+	return nil
 }
 
 // refuseCompleted refuses a town save of a completed campaign: at the bank's
@@ -168,11 +163,9 @@ func (t *refusalTable) refuseCompleted(f *FrontEnd, s Snapshot) error {
 		}
 		return nil
 	}
+	// A town no LOAD restores closes no save point (owner): the export settles it.
 	town, err := restoreTown(campaign, s)
-	if err != nil {
-		return err
-	}
-	if campaign.completedBy(town) {
+	if !saveLeaves("the end of the campaign", err) && campaign.completedBy(town) {
 		return t.refuse(refusedCompleted)
 	}
 	return nil

@@ -20,6 +20,7 @@ pkg/game.TestReleaseLoadedHiresThenTrain
 pkg/game.TestReleaseAModButtonThatIsOffIsDimmer
 pkg/game.TestReleaseModCheckTellsATierItsBaseLacks
 pkg/game.TestReleaseModPageFromFileUsesSettingsWindow
+pkg/game.TestReleaseSAVIsNeverRefused
 pkg/game.TestReleaseSecondGameMissionMagePaletteInputs
 pkg/game.TestReleaseSecondGameInnFollowsTheInstalledProfileData
 pkg/game.TestReleaseSecondDeadUnitHireSavesAndLoads

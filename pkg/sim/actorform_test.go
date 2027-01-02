@@ -123,6 +123,16 @@ func TestAPatrollingActorRoundTrips(t *testing.T) {
 	if got, want := w.Hash(), fnv1a(form); got != want {
 		t.Errorf("the decoded world hashes %#016x, the form's own FNV-1a is %#016x", got, want)
 	}
+
+	// An order that takes him out of his patrol ends the ring.
+	w.acquireInPlace(0)
+	again, err = w.MarshalBinary()
+	if err == nil {
+		err = new(World).UnmarshalBinary(again)
+	}
+	if err != nil {
+		t.Errorf("a unit that left its patrol: %v", err)
+	}
 }
 
 // ---------------------------------------------------------------- AC-4

@@ -379,7 +379,9 @@ func TestAutosaveMissionStartPanicIsShownToThePlayer(t *testing.T) {
 	}
 }
 
-func TestAutosaveTimedPanicIsShownToThePlayer(t *testing.T) {
+// SAVE is never refused (owner): a step that panics on the worker costs what
+// it writes, and the file is there.
+func TestAutosaveTimedPanicStillSaves(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	f.SetDeterministicFrames(false)
 	store := SaveStore{Dir: t.TempDir()}
@@ -404,8 +406,11 @@ func TestAutosaveTimedPanicIsShownToThePlayer(t *testing.T) {
 	if err := app.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
-	if got := messageText(app, f); !strings.Contains(got, "Timed autosave failed: autosave stopped:") {
-		t.Fatalf("panic not shown: %q", got)
+	if got := messageText(app, f); strings.Contains(got, "failed") {
+		t.Fatalf("the timed save failed: %q", got)
+	}
+	if slots := testTimedKind.scan(store.Dir); slots[0].sequence == 0 {
+		t.Fatalf("no timed save: %+v", slots)
 	}
 }
 

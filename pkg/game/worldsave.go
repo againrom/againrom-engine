@@ -27,7 +27,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if len(tables) != 0 {
 		table = tables[0]
 	}
-	if err := validatePendingGameOptions(s.Residue.PendingGameOptions); err != nil {
+	if err := validatePendingGameOptions(s.Residue.PendingGameOptions); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	fail := func(reason string) (sav.DocumentData, error) {
@@ -47,7 +47,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 		return fail(state.Unavailable)
 	}
 	difficulty, err := campaignDifficulty(int64(s.Difficulty))
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	writeDifficulty(state.Document, campaignOf(s.game), difficulty)
@@ -57,11 +57,11 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	}
 	decodeWorldCarriers(s, &world)
 	actions, err := readCurrentActions(state.Document)
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	if actions != nil {
-		if err := retireCurrentAreaDocument(&Mission{World: &world, savedDocument: state}, actions.NativeAreas, actions.NativeDeliveries); err != nil {
+		if err := retireCurrentAreaDocument(&Mission{World: &world, savedDocument: state}, actions.NativeAreas, actions.NativeDeliveries); s.salvage.refuses(err) {
 			return sav.DocumentData{}, err
 		}
 	}
@@ -70,22 +70,22 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if len(tables) != 0 {
 		policy.KeepSpellDeviations(mapload.SpellRules(tables[0]))
 	}
-	if err := armCarriedSpellGraph(state, &world); err != nil {
+	if err := armCarriedSpellGraph(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := rootDeadActors(state, &world); err != nil {
+	if err := rootDeadActors(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	// Recompute supported fields from World even when a caller supplies an old
 	// retained Document. Bindings, not equal field values, select each object.
-	state, err = snapshotSavedDocument(&Mission{World: &world, savedDocument: state, Start: mapload.Start{ConstructionTable: table}}, fresh)
+	state, err = snapshotSavedDocument(&Mission{World: &world, savedDocument: state, salvage: s.salvage, Start: mapload.Start{ConstructionTable: table}}, fresh)
 	if err != nil {
 		return sav.DocumentData{}, fmt.Errorf("capture current document: %w", err)
 	}
-	if err := projectCurrentPartyActorFields(state, &world, s, table); err != nil {
+	if err := projectCurrentPartyActorFields(state, &world, s, table); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := retireCurrentActors(state, &world); err != nil {
+	if err := retireCurrentActors(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, fmt.Errorf("retire current actors: %w", err)
 	}
 	if state.GroupBindings == nil {
@@ -96,31 +96,31 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if state.PlayerPurses == nil {
 		return fail("current purse bindings are absent")
 	}
-	if err := projectDeadActorContainers(state, &world); err != nil {
+	if err := projectDeadActorContainers(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectItems(state, &world, tables...); err != nil {
+	if err := projectItems(state, &world, tables...); s.salvage.refuses(err) {
 		return sav.DocumentData{}, fmt.Errorf("project current holdings: %w", err)
 	}
 	// An effect the projection cannot bind keeps its loaded record or is left
 	// out; ActorEffects and WorldEffects Unavailable name it (DIV-6677).
-	if err := sav.SetNativeRandomState(&state.Document.State, world.RandomState()); err != nil {
+	if err := sav.SetNativeRandomState(&state.Document.State, world.RandomState()); s.salvage.refuses(err) {
 		return fail(err.Error())
 	}
-	if err := projectActionClocks(state, &world); err != nil {
+	if err := projectActionClocks(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectMotion(state, &world); err != nil {
+	if err := projectMotion(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := writeWorldCarriers(carrierSave{s: &s, state: state, world: &world}, graphStage); err != nil {
+	if err := writeWorldCarriers(carrierSave{s: &s, state: state, world: &world}, graphStage); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectRemovedNativeBasis(state, &world); err != nil {
+	if err := projectRemovedNativeBasis(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	terminalBindings, err := currentTerminalActorBindings(state, &world)
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	removed := map[uint32]bool{}
@@ -137,13 +137,13 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 			removed[key] = true
 		}
 	}
-	if err := projectCrossingProgress(state, &world); err != nil {
+	if err := projectCrossingProgress(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectCurrentCastWire(state, &world); err != nil {
+	if err := projectCurrentCastWire(state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := writeWorldCarriers(carrierSave{s: &s, state: state, world: &world}, recordStage); err != nil {
+	if err := writeWorldCarriers(carrierSave{s: &s, state: state, world: &world}, recordStage); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	state.Document.World.Session.Results = world.ScriptRegisters()
@@ -158,39 +158,41 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	}
 	// Group/root reindexing also moves actor bindings used by selection.
 	s.SavedDocument = state
-	if err := projectApplicationState(state.Document, s, &world); err != nil {
+	if err := projectApplicationState(state.Document, s, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	doc := *state.Document
-	if err := projectCurrentActions(&doc, state, &world, s, table, policy); err != nil {
+	if err := projectCurrentActions(&doc, state, &world, s, table, policy); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectCurrentCreatureSpells(&doc, state, &world); err != nil {
+	if err := projectCurrentCreatureSpells(&doc, state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectCurrentWithdrawalThresholds(&doc, state, &world); err != nil {
+	if err := projectCurrentWithdrawalThresholds(&doc, state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	if s.CampaignState {
-		doc, err = sav.ProjectDocumentCampaign(doc, s.Campaign)
-		if err != nil {
+		campaign, err := sav.ProjectDocumentCampaign(doc, s.Campaign)
+		if s.salvage.refuses(err) {
 			return sav.DocumentData{}, err
+		} else if err == nil {
+			doc = campaign
 		}
 	}
-	if err := projectNativeAreas(&doc, &world); err != nil {
+	if err := projectNativeAreas(&doc, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectNativeSpellDeliveries(&doc, state, &world); err != nil {
+	if err := projectNativeSpellDeliveries(&doc, state, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := projectWorldEffectOrder(&doc, &world); err != nil {
+	if err := projectWorldEffectOrder(&doc, &world); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := writeWorldCarriers(carrierSave{s: &s, doc: &doc, state: state, world: &world}, graftStage); err != nil {
+	if err := writeWorldCarriers(carrierSave{s: &s, doc: &doc, state: state, world: &world}, graftStage); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	projectCurrentTerrain(&doc, &world, fresh)
-	if err := projectTerminalActorRegistry(&doc, removed); err != nil {
+	if err := projectTerminalActorRegistry(&doc, removed); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	// Bind the next checkpoint to this exact projected document.
@@ -199,7 +201,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 		return sav.DocumentData{}, err
 	}
 	state.Document = &doc
-	if err := remapSavedSackDocument(state, permutation); err != nil {
+	if err := remapSavedSackDocument(state, permutation); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	return doc, nil

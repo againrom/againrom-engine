@@ -76,7 +76,7 @@ func (w *World) savedEngage(i int, o *SavedActorOrder) {
 		return
 	}
 	e := &w.entities[i]
-	e.ActorState = actorStateEngage
+	e.enterState(actorStateEngage)
 	o.Raw[8], o.Raw[0x14] = 5, uint8(e.Reach)
 }
 
@@ -91,7 +91,7 @@ func (w *World) engageHasNothingLeft(i int) bool {
 // stone refusal must not leave a latent state3 order that revives later.
 func (w *World) publishEngagementOrder(i int) {
 	e := &w.entities[i]
-	e.ActorState = actorStateEngage
+	e.enterState(actorStateEngage)
 	if o := w.syncSavedActorCommand(i); o != nil {
 		o.Raw[8], o.Raw[0x14] = 0, uint8(e.Reach)
 	}

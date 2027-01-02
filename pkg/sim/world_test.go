@@ -235,6 +235,8 @@ func init() {
 	worldArgReaders["UnitsRow"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["SackRecordIndex"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
 	worldMethods = append(worldMethods, "RunesIn", "CarriesRune", "VisitSacks", "SackCount")
+	worldArgReaders["SaveForm"] = []reflect.Value{reflect.Zero(reflect.TypeFor[func([]byte) error]())}
+	worldMethods = append(worldMethods, "SaveForm", "SaveView")
 	worldArgReaders["RunesIn"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
 	worldArgReaders["VisitSacks"] = []reflect.Value{reflect.ValueOf(true), reflect.ValueOf(func(x, y int32, runes [2]bool, value int64) {})}
 	worldArgReaders["CarriesRune"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(1)}

@@ -405,8 +405,8 @@ func (t *Town) secondNoticePending() bool { return t != nil && t.second.noticePe
 
 func (c *secondCampaign) savePoint(talk talkCursor) bool {
 	// R2-ENGINE-4878, R2-ENGINE-5022: the save page opens on the square, not in
-	// the shop or the inn.
-	return c != nil && c.room == secondTownSquare && talk.payload == nil && talk.part == 0 && captureSecondCampaign(c).validateTown() == nil
+	// the shop or the inn. What the campaign holds closes no point (owner).
+	return c != nil && c.room == secondTownSquare && talk.payload == nil && talk.part == 0 && c.current.kind == placeTown
 }
 
 func (c *secondCampaign) noticePending(talk talkCursor) bool {

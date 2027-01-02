@@ -1070,7 +1070,7 @@ func seatEntrant(c carrierSeat) error {
 func buildWorldCarriers(at carrierBuildPoint, c carrierBuild) error {
 	for _, carrier := range worldCarrierSet() {
 		if build := carrier.build[at]; build != nil {
-			if err := build(c); err != nil {
+			if err := build(c); err != nil && (c.s == nil || c.s.salvage.refuses(err)) {
 				return err
 			}
 		}
@@ -1103,7 +1103,7 @@ func detachWorldCarriers(c carrierDetach) {
 func writeWorldCarriers(c carrierSave, stage carrierStage) error {
 	for _, carrier := range worldCarrierSet() {
 		if carrier.writer != nil && carrier.stage == stage {
-			if err := carrier.writer(c); err != nil {
+			if err := carrier.writer(c); c.s.salvage.refuses(err) {
 				return err
 			}
 		}

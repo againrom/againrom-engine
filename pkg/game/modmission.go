@@ -1177,7 +1177,7 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		return nil
 	})
 	if err == nil {
-		if g.stash, err = draft.ExportCurrentSave(s, "guest"); err == nil {
+		if g.stash, _, err = draft.playerMissionSave(s, "guest"); err == nil {
 			f.Town.guest = g
 			if candidate != nil {
 				candidate.guest = g

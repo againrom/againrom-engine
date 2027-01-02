@@ -335,6 +335,7 @@ func (w *World) restoreMissionActions(a *MissionActions, recorded func(EntityID)
 		if e.HeldOrder.Kind == HeldOrderResidue && !w.residueIdle(e) {
 			e.HeldOrder = HeldOrder{}
 		}
+		e.endLeftPatrol()
 		if err := cmp.Or(w.actionFault(*e), attackFault(*e)); err != nil {
 			return missionRowFault{e.ID, err}
 		}

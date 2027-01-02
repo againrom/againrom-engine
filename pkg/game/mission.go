@@ -52,6 +52,8 @@ func MissionMap(n int) (string, bool) {
 // and re-decoding to get at it would be both wasteful and a second chance to
 // disagree about what the file says.
 type Mission struct {
+	// salvage is the SAVE's that projects this copy, nil elsewhere.
+	salvage      *saveSalvage
 	rolesUnbound bool
 	changedMods  bool
 	// goneSpells are the spells of absent mods a changed save may hold.

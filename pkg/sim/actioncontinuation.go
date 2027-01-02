@@ -617,6 +617,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		} else if v.ImportedMotion {
 			return fmt.Errorf("sim: current action lost its imported motion")
 		}
+		e.endLeftPatrol()
 		if err := movementFault(*e); err != nil {
 			return err
 		}

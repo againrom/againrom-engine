@@ -38,7 +38,7 @@ func (w *World) CompleteSackPickup(id EntityID) bool {
 	if !w.castHolds(i, waitCastAction) {
 		e.clearTurn()
 	}
-	e.ActorState = actorStatePickupComplete
+	e.enterState(actorStatePickupComplete)
 	w.latchPost(i) // the completion stores the post at the own cell (AI-645)
 	w.syncSavedOrderState(i)
 	w.syncSavedPost(i)
@@ -81,7 +81,7 @@ func (w *World) stepPickupCompletion(i int) {
 	if e.OffMap {
 		return
 	}
-	e.ActorState = actorStateAcquire
+	e.enterState(actorStateAcquire)
 	w.syncSavedOrderState(i)
 }
 

@@ -219,7 +219,7 @@ func (w *World) stepSackPickup(i int, scratch *routeScratch, obs *castObs) (comp
 		actor.clearActiveAttack()
 		actor.clearGroupSpeed()
 		actor.PendingOrder.RowAdmitted = true
-		actor.ActorState = actorStatePickupComplete
+		actor.enterState(actorStatePickupComplete)
 		o := w.ensureSavedOrder(i)
 		w.syncSavedOrderState(i)
 		o.Raw[8], o.Raw[9] = 7, 0

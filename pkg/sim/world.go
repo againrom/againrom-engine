@@ -929,6 +929,21 @@ func (e *Entity) clearPatrol() {
 	e.PatrolLeg = patrolLegHead
 }
 
+// enterState puts e in a state other than patrol and ends its patrol ring: only
+// a patrol reads the ring, and each new one writes both its ends.
+func (e *Entity) enterState(state uint8) {
+	e.clearPatrol()
+	e.ActorState = state
+}
+
+// endLeftPatrol ends the ring of a unit that a loaded file states out of
+// patrol: no order reads it.
+func (e *Entity) endLeftPatrol() {
+	if e.ActorState != actorStatePatrol {
+		e.enterState(e.ActorState)
+	}
+}
+
 // clearEscort is clearPatrol's counterpart for the escort triple (0166 D-13):
 // the state back to guard and the target, its presence bit and the range all
 // gone. It is written once for the reason clearPatrol is — the three fields make

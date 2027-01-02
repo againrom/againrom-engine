@@ -475,6 +475,11 @@ func (f *FrontEnd) captureApplicationState(mw *mapWorld) (*SnapshotApplicationSt
 			Baseline: ui.SaveApplicationState{Zoom: 1, PeriodUS: mw.clock.Period()}}
 	}
 	out.View = mw.view.SaveApplication()
+	// A LOAD refuses a selected unit that is off the map.
+	out.View.Selection = slices.DeleteFunc(slices.Clone(out.View.Selection), func(id uint32) bool {
+		e, ok := mw.world.Entity(sim.EntityID(id))
+		return ok && e.OffMap
+	})
 	// MapCadence's world-side reader is the authority even before App adoption.
 	out.View.PeriodUS, out.View.Unpaced = mw.clock.Period(), mw.unpaced
 	if out.LocalOnly {

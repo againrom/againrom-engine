@@ -410,21 +410,17 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	if err := app.HeadlessSaveEdit(dir, "Malformed shortcut", ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessSaveAction("save"); err == nil {
-		t.Fatal("invalid current shortcut was saved")
+	// SAVE is never refused (owner): the shortcut is left out of the file.
+	if err := app.HeadlessSaveAction("save"); err != nil {
+		t.Fatal("an invalid shortcut refused the SAVE", err)
 	}
-	for _, ext := range []string{".ags", ".sav", ".savx"} {
-		if _, err := os.Stat(filepath.Join(dir, "Malformed shortcut"+ext)); !os.IsNotExist(err) {
-			t.Fatal("failed preparation published output", err)
-		}
+	if _, err := os.Stat(filepath.Join(dir, "Malformed shortcut.sav")); err != nil {
+		t.Fatal(err)
 	}
 	if f.quickSpells[0].Item == "" {
-		t.Fatal("failed preparation changed the current shortcut")
+		t.Fatal("SAVE changed the current shortcut")
 	}
 	f.quickSpells[0] = bound
-	if err := app.HeadlessSaveAction("save"); err != nil {
-		t.Fatal("valid current SAV retry", err)
-	}
 	unicodeName := "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435"
 	unicodeDir := filepath.Join(dir, "\u041f\u0430\u043f\u043a\u0430")
 	// The refusal is worded in the install's language and names the rune

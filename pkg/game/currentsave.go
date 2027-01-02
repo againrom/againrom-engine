@@ -22,10 +22,16 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	}
 	if s.Mission == 0 {
 		s.Party = currentCityParty(s.Party, f.Table)
+		if len(s.World) != 0 || s.Residue.hasMissionState() {
+			return nil, errTownHoldsMission
+		}
 	}
-	s, err := f.resolveShopSnapshot(s)
-	if err != nil {
+	s.second, s.Party, s.QuickSpells = s.second.settled(int(s.Mission)), settledParty(s.Party), settledShortcuts(s.QuickSpells)
+	shop, err := f.resolveShopSnapshot(s)
+	if s.salvage.refuses(err) {
 		return nil, err
+	} else if err == nil {
+		s = shop
 	}
 	f.seatCarriedCampaignRecord(&s)
 	if s.Mission != 0 && f.live != nil && f.live.mission != nil && f.live.mission.state != nil {
@@ -43,7 +49,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := projectCurrentSession(&doc, s, f.Table); err != nil {
+	if err := projectCurrentSession(&doc, s, f.Table); s.salvage.refuses(err) {
 		return nil, err
 	}
 	doc.Label = []byte(label)
@@ -53,14 +59,14 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := projectCurrentRuntimeIDs(&doc, s); err != nil {
+	if err := projectCurrentRuntimeIDs(&doc, s); s.salvage.refuses(err) {
 		return nil, err
 	}
 	doc, err = sav.CompleteDocumentKeys(doc)
 	if err != nil {
 		return nil, err
 	}
-	if err := writeWorldCarriers(carrierSave{f: f, s: &s, doc: &doc}, keysStage); err != nil {
+	if err := writeWorldCarriers(carrierSave{f: f, s: &s, doc: &doc}, keysStage); s.salvage.refuses(err) {
 		return nil, err
 	}
 	sealCastSources(&doc)
@@ -71,30 +77,30 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if marked.Empty() && !lifted {
 		projectOriginalAttack(&doc)
 	}
-	if err := markDocumentForMods(&doc, marked, f.modContext().Items, s.markedPositions(f.Table), s.globals, s.registers, s.reports, s.locations, &s); err != nil {
+	if err := markDocumentForMods(&doc, marked, f.modContext().Items, s.markedPositions(f.Table), s.globals, s.registers, s.reports, s.locations, &s); s.salvage.refuses(err) {
 		return nil, err
 	}
 	// The zero session writes no leaf, so a game that never chose a seed
 	// writes the bytes it wrote before the session existed; a LOAD of an
 	// engine SAV without the leaf begins the zero session again.
 	if rs := s.randomSession; rs != (random.Session{}) {
-		if err := sav.SetNativeSession(&doc.State, sav.NativeSession{Seed: rs.Seed, Mode: uint32(rs.Mode), Shared: rs.Shared, Reseeds: rs.Reseeds}); err != nil {
+		if err := sav.SetNativeSession(&doc.State, sav.NativeSession{Seed: rs.Seed, Mode: uint32(rs.Mode), Shared: rs.Shared, Reseeds: rs.Reseeds}); s.salvage.refuses(err) {
 			return nil, err
 		}
 	}
 	if !lifted {
 		clampOriginalLevels(&doc)
 	}
-	if err := f.clampOriginalView(&doc); err != nil {
+	if err := f.clampOriginalView(&doc); s.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := writeWorldCarriers(carrierSave{f: f, s: &s, doc: &doc}, lateStage); err != nil {
+	if err := writeWorldCarriers(carrierSave{f: f, s: &s, doc: &doc}, lateStage); s.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := markKeptItemOperands(&doc, f.Table); err != nil {
+	if err := markKeptItemOperands(&doc, f.Table); s.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := stateRuntimeOrphans(&doc, s); err != nil {
+	if err := stateRuntimeOrphans(&doc, s); s.salvage.refuses(err) {
 		return nil, err
 	}
 	raw, err := sav.EncodeDocumentData(doc)
@@ -165,8 +171,11 @@ func (f *FrontEnd) currentMissionDocument(s Snapshot) (sav.DocumentData, error) 
 	if err != nil {
 		return sav.DocumentData{}, err
 	}
-	if s.Campaign, err = f.campaignRecord(s, missionRecord); err != nil {
+	campaign, err := f.campaignRecord(s, missionRecord)
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
+	} else if err == nil {
+		s.Campaign = campaign
 	}
 	s.CampaignState = true
 	return currentWorldDocument(s, native, f.Table)
@@ -188,7 +197,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot, wordSelection bool) (sav
 		return objects, nil
 	}
 	applyHuman := func(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
-		if err := (cityHumanSource{town: true}).write(unit, member, table); err != nil {
+		if err := (cityHumanSource{town: true}).write(unit, member, table); s.salvage.refuses(err) {
 			return err
 		}
 		// The member's held placement cell is the cell the town SAVE names.
@@ -213,18 +222,18 @@ func cityBaseDocument(table *mapload.Table, s Snapshot, wordSelection bool) (sav
 	if err != nil {
 		return sav.DocumentData{}, nil, err
 	}
-	if err := writeTownActors(&city, s.Party); err != nil {
+	if err := writeTownActors(&city, s.Party); s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
 	}
-	if err := writeTownPlayerColor(&city, s.playerColor); err != nil {
+	if err := writeTownPlayerColor(&city, s.playerColor); s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
 	}
 	order := writeCityGroups(&city, s.Party, s.cityGroups)
 	city.MapName = s.LastMap
-	if err := nativeCityPlayerFormation(&city, s.ApplicationState, nil, s.townOptions); err != nil {
+	if err := nativeCityPlayerFormation(&city, s.ApplicationState, nil, s.townOptions); s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
 	}
-	if err := projectCityApplication(&city, s.ApplicationState, gameBookRows(s.game), s.townOptions); err != nil {
+	if err := projectCityApplication(&city, s.ApplicationState, gameBookRows(s.game), s.townOptions); s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
 	}
 	writeTownGroups(&city, s.townOptions, cityNumberedUnits(city, s.Party), wordSelection)
@@ -237,11 +246,13 @@ func cityBaseDocument(table *mapload.Table, s Snapshot, wordSelection bool) (sav
 		return sav.DocumentData{}, nil, err
 	}
 	nativeCityHeadRows(&doc, s.Party, table)
-	doc, err = graftSnapshotCityResidue(doc, s)
-	if err != nil {
+	grafted, err := graftSnapshotCityResidue(doc, s)
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
+	} else if err == nil {
+		doc = grafted
 	}
-	if err := seatTownCarriers(townWrite, carrierTown{s: &s, doc: &doc}); err != nil {
+	if err := seatTownCarriers(townWrite, carrierTown{s: &s, doc: &doc}); s.salvage.refuses(err) {
 		return sav.DocumentData{}, nil, err
 	}
 	return doc, order, nil
@@ -256,7 +267,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 	if err != nil {
 		return sav.DocumentData{}, err
 	}
-	if err := projection.constructSpellRecords(doc); err != nil {
+	if err := projection.constructSpellRecords(doc); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	keys, err := reserveCurrentCityDocumentKeys(doc, projection.graph, 65536)
@@ -287,11 +298,11 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 		}
 		actors = byMember
 	}
-	if err := projection.emit(&b, &a); err != nil {
+	if err := projection.emit(&b, &a); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	for i, index := range actors {
-		if err := projection.holdings(&b, index, s.Party[i]); err != nil {
+		if err := projection.holdings(&b, index, s.Party[i]); s.salvage.refuses(err) {
 			return sav.DocumentData{}, err
 		}
 		if dose := s.Party[i].PotionEffect; dose != nil {
@@ -305,13 +316,13 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 			}
 			actor := &b.doc.Objects[index-1]
 			mask, err := savedStructureValue(actor, "U144")
-			if err != nil {
+			if s.salvage.refuses(err) {
 				return sav.DocumentData{}, err
 			}
 			savedObjectSetValue(actor, "U144", mask|1)
 		}
 	}
-	if err := writeTownDiaries(&b, s.Party, actors); err != nil {
+	if err := writeTownDiaries(&b, s.Party, actors); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	b.doc.GlobalDWord = cityHireCost(s, f.Table)
@@ -320,14 +331,14 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 		mustSetValue(p, "Money", sim.PurseWord(int64(s.Gold)))
 		mustSetText(p, "Name", nativeCityHeroOf(s.Party).Name)
 	}
-	if err := projectCurrentCityParty(&b.doc, s.Party, actors, &a, f.Table); err != nil {
+	if err := projectCurrentCityParty(&b.doc, s.Party, actors, &a, f.Table); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
-	if err := writeKeptOrderKeys(&b.doc, s.Party, actors); err != nil {
+	if err := writeKeptOrderKeys(&b.doc, s.Party, actors); s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	campaign, err := f.campaignRecord(s, townRecord)
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	b.doc, _, err = sav.ReindexDocumentData(b.doc)
@@ -339,12 +350,12 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 		return sav.DocumentData{}, err
 	}
 	difficulty, err := campaignDifficulty(int64(s.Difficulty))
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	writeDifficulty(&doc, campaignOf(s.game), difficulty)
 	shortcuts, err := quickSpellsToOriginalIndices(s.QuickSpells, campaignOf(s.game))
-	if err != nil {
+	if s.salvage.refuses(err) {
 		return sav.DocumentData{}, err
 	}
 	writeQuickSpellLeaf(&doc, shortcuts)

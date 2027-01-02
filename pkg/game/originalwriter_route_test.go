@@ -205,7 +205,8 @@ func TestSaveSeamsUsesOneProducerAcrossProvenance(t *testing.T) {
 	}
 }
 
-func TestSaveSeamsRejectsInvalidCurrentStateWithoutPublishing(t *testing.T) {
+// SAVE is never refused (owner): what no file holds is left out of it.
+func TestSaveSeamsLeaveAnInvalidShortcutOut(t *testing.T) {
 	f, document := originalCityRouteFixture(t)
 	document.err = errors.New("obsolete writer must not choose the route")
 	f.quickSpells[0] = ui.Shortcut{Spell: 1, Item: "both a spell and an item"}
@@ -213,14 +214,14 @@ func TestSaveSeamsRejectsInvalidCurrentStateWithoutPublishing(t *testing.T) {
 	dir := t.TempDir()
 	save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 	name, err := save(false)
-	if name != "" || err == nil {
-		t.Fatal("invalid current shortcut accepted", name, err)
+	if name == "" || err != nil {
+		t.Fatal("an invalid shortcut refused the SAVE", name, err)
 	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 0 {
-		t.Fatal("failed SAVE published a file", entries, err)
+	if err != nil || len(entries) != 1 || f.quickSpells[0].Item == "" {
+		t.Fatal("SAVE published no file or changed the running game", entries, err)
 	}
 	if !reflect.DeepEqual(before, f.Carried) || len(document.updates) != 0 {
-		t.Fatal("failed SAVE changed state or chose another writer")
+		t.Fatal("SAVE changed state or chose another writer")
 	}
 }

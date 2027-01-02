@@ -385,52 +385,52 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	// live-only Group membership: a retired actor's object may have had no
 	// other root, and rootDeadActors' own add() is dedup-checked so a later
 	// materializeCurrentWorld pass repeating this call is a harmless no-op.
-	if err := rootDeadActors(state, ms.World); err != nil {
+	if err := rootDeadActors(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := validateSavedDocumentWorld(state, ms.World); err != nil {
+	if err := validateSavedDocumentWorld(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedActorValues(state.Document, state.Actors, ms.World, fresh...); err != nil {
+	if err := projectSavedActorValues(state.Document, state.Actors, ms.World, fresh...); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectWornWeaponArm(state.Document, state.Actors, ms.World, ms.Start.ConstructionTable); err != nil {
+	if err := projectWornWeaponArm(state.Document, state.Actors, ms.World, ms.Start.ConstructionTable); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectWornOwnWeight(state.Document, state.Actors, ms.World); err != nil {
+	if err := projectWornOwnWeight(state.Document, state.Actors, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedActorMotions(state, ms.World); err != nil {
+	if err := projectSavedActorMotions(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedStructures(state.Document, ms.World); err != nil {
+	if err := projectSavedStructures(state.Document, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedGroups(state, ms.World); err != nil {
+	if err := projectSavedGroups(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := savedFormationWorld(state, ms.World, true); err != nil {
+	if err := savedFormationWorld(state, ms.World, true); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedPlayerParticipants(state, ms.World); err != nil {
+	if err := projectSavedPlayerParticipants(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedPlayerPurses(state, ms.World); err != nil {
+	if err := projectSavedPlayerPurses(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := savedAutoHealingWorld(state, ms.World, true); err != nil {
+	if err := savedAutoHealingWorld(state, ms.World, true); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedSackObjects(state, ms.World, ms.Start.ConstructionTable); err != nil {
+	if err := projectSavedSackObjects(state, ms.World, ms.Start.ConstructionTable); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedActorEffects(state, ms.World); err != nil {
+	if err := projectSavedActorEffects(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := projectSavedWorldEffects(state, ms.World); err != nil {
+	if err := projectSavedWorldEffects(state, ms.World); ms.salvage.refuses(err) {
 		return nil, err
 	}
-	if err := keepLoadedDeadRecords(state, ms.World, ms.savedDocument); err != nil {
+	if err := keepLoadedDeadRecords(state, ms.World, ms.savedDocument); ms.salvage.refuses(err) {
 		return nil, err
 	}
 	doc, permutation, err := sav.ReindexDocumentData(*state.Document)
@@ -438,7 +438,7 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 		return nil, err
 	}
 	state.Document = &doc
-	if err := remapSavedSackDocument(state, permutation); err != nil {
+	if err := remapSavedSackDocument(state, permutation); ms.salvage.refuses(err) {
 		return nil, err
 	}
 	return state, nil

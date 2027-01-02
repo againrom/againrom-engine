@@ -2555,7 +2555,7 @@ func (w *World) stopGroupMembers(group uint32) []int {
 func (w *World) acquireInPlace(i int) {
 	e := &w.entities[i]
 	w.clearEscort(i)
-	e.ActorState = actorStateAcquire
+	e.enterState(actorStateAcquire)
 	w.latchPost(i)
 }
 
@@ -2669,7 +2669,7 @@ func (w *World) cmdGroupEscort(in ScriptInstant, state uint8) {
 			continue
 		}
 		e := &w.entities[mi]
-		e.ActorState = state
+		e.enterState(state)
 		e.EscortTarget, e.HasEscortTarget = in.Unit, true
 		e.EscortRange = span
 	}

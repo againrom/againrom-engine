@@ -101,12 +101,12 @@ func (s Snapshot) withDocument() (Snapshot, error) {
 	}
 	s.unprojected = nil
 	w, err := u.inputs.Decode(s.World)
-	if err != nil {
-		return s, err
+	if saveLeaves("the loaded document", err) {
+		return s, nil
 	}
 	decodeWorldCarriers(s, w)
-	s.SavedDocument, err = snapshotSavedDocument(&Mission{World: w, savedDocument: u.state, Start: mapload.Start{ConstructionTable: u.table}})
-	return s, err
+	s.SavedDocument = savedDocumentOf(&Mission{World: w, savedDocument: u.state, Start: mapload.Start{ConstructionTable: u.table}})
+	return s, nil
 }
 
 // pruneGroupsForSave removes the Groups the original's SAVE removes from the

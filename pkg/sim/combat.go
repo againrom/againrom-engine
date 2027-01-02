@@ -520,7 +520,7 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 		w.clearOrder(i)
 	}
 	o := w.ensureSavedOrder(i)
-	e.ActorState = actorStateAcquire
+	e.enterState(actorStateAcquire)
 	w.latchPost(i)
 	o.State = uint32(actorStateAcquire)
 	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
