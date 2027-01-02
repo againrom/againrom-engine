@@ -25,6 +25,8 @@ PUBLIC_FILES = (
     "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md",
 )
 PROGRAMS = ("againrom", "starter", "almtool")
+# The ready mod of the tar.gz; the AppImage is one file and has none.
+SHIPPED = tuple(f"mods/killxp/{name}" for name in ("main.star", "mod.toml", "settings.toml"))
 COMMON_FILES = (*PUBLIC_FILES, *PROGRAMS, "BUILD-INFO.json")
 APPIMAGE_FILES = ("AppRun", "againrom.desktop", "againrom.png", ".DirIcon", "LICENSES/AppImage-runtime.txt")
 INSTALL_ARCHIVES = {"main.res", "graphics.res", "scenario.res", "world.res", "movies.res"}
@@ -157,6 +159,10 @@ def stage_public(binaries, stage, manifest):
     for name in PROGRAMS:
         shutil.copyfile(binaries / name, stage / name)
         (stage / name).chmod(0o755)
+    (stage / "mods/killxp").mkdir(parents=True)
+    for name in SHIPPED:
+        shutil.copyfile(REPOSITORY / "docs/mods/examples" / name.removeprefix("mods/"), stage / name)
+        (stage / name).chmod(0o644)
     (stage / "BUILD-INFO.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     (stage / "BUILD-INFO.json").chmod(0o644)
 
@@ -164,7 +170,7 @@ def stage_public(binaries, stage, manifest):
 def write_tar(stage, target, epoch):
     with target.open("xb") as destination, gzip.GzipFile(filename="", mode="wb", fileobj=destination, mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w", format=tarfile.USTAR_FORMAT) as archive:
-            for name in sorted(COMMON_FILES):
+            for name in sorted((*COMMON_FILES, *SHIPPED)):
                 data = (stage / name).read_bytes()
                 entry = tarfile.TarInfo(f"againrom/{name}")
                 entry.size, entry.mtime = len(data), epoch
@@ -173,7 +179,7 @@ def write_tar(stage, target, epoch):
 
 
 def stage_appimage(stage, appdir):
-    shutil.copytree(stage, appdir)
+    shutil.copytree(stage, appdir, ignore=shutil.ignore_patterns("mods"))
     (appdir / "AppRun").write_text(APP_RUN, encoding="utf-8", newline="\n")
     (appdir / "AppRun").chmod(0o755)
     (appdir / "againrom.desktop").write_text(DESKTOP, encoding="utf-8", newline="\n")

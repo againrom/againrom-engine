@@ -64,10 +64,14 @@ foreach ($file in $files) {
     if (-not (Test-Path -LiteralPath (Join-Path $repository $file) -PathType Leaf)) { throw "Missing public file: $file" }
 }
 $stage = Join-Path $output 'againrom'
+# The ready mod of the package, switched off until the player ticks it.
+$shipped = @('main.star', 'mod.toml', 'settings.toml' | ForEach-Object { "mods/killxp/$_" })
 New-Item -ItemType Directory -Path $output | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $stage 'LICENSES') | Out-Null
 foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $repository $file) -Destination (Join-Path $stage $file) }
 foreach ($name in @($programs | ForEach-Object { $_.Name + '.exe' })) { Copy-Item -LiteralPath (Join-Path $binaries $name) -Destination $stage }
+New-Item -ItemType Directory -Path (Join-Path $stage 'mods/killxp') | Out-Null
+foreach ($file in $shipped) { Copy-Item -LiteralPath (Join-Path $repository "docs/mods/examples/$($file.Substring(5))") -Destination (Join-Path $stage $file) }
 $manifest = [ordered]@{
     version = $version; starter_version = $starterVersion; revision = $Revision; tag = $Tag
     target = 'windows/amd64'; go = $goVersion
@@ -79,7 +83,7 @@ $zip = Join-Path $output $name
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
 try {
-    foreach ($file in @($files + @($programs | ForEach-Object { $_.Name + '.exe' }) + @('BUILD-INFO.json') | Sort-Object)) {
+    foreach ($file in @($files + @($programs | ForEach-Object { $_.Name + '.exe' }) + @('BUILD-INFO.json') + $shipped | Sort-Object)) {
         $entry = $archive.CreateEntry(('againrom/' + $file), [IO.Compression.CompressionLevel]::Optimal)
         $entry.LastWriteTime = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
         $input = [IO.File]::OpenRead((Join-Path $stage $file))

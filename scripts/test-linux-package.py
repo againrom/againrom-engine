@@ -25,6 +25,8 @@ EXPECTED = (
     "LICENSES/LGPL-2.1.txt", "LICENSES/ebiten-NOTICE.md", "LICENSES/lz4-BSD-3-Clause.txt",
     "LICENSES/starlark-BSD-3-Clause.txt", "README.md", "README.ru.md", "THIRD_PARTY_NOTICES.md", "againrom", "almtool", "starter",
 )
+SHIPPED = tuple(f"mods/killxp/{name}" for name in ("main.star", "mod.toml", "settings.toml"))
+TAR_EXPECTED = tuple(sorted((*EXPECTED, *SHIPPED)))
 IMAGE_EXTRA = (".DirIcon", "AppRun", "LICENSES/AppImage-runtime.txt", "againrom.desktop", "againrom.png")
 
 
@@ -78,7 +80,7 @@ def check_png(data):
 
 def check_tar(path, epoch):
     with tarfile.open(path, "r:gz") as archive:
-        check(archive.getnames() == [f"againrom/{name}" for name in EXPECTED], "Tar members differ from the public allowlist.")
+        check(archive.getnames() == [f"againrom/{name}" for name in TAR_EXPECTED], "Tar members differ from the public allowlist.")
         for entry in archive.getmembers():
             name = entry.name.removeprefix("againrom/")
             mode = 0o755 if name in PACKAGE.PROGRAMS else 0o644
@@ -120,7 +122,7 @@ def unit(evidence):
     stage = evidence / "stage"
     PACKAGE.stage_public(binaries, stage, {"fixture": True})
     check_unchanged(before, inventory(binaries), "Staging wrote into input files.")
-    check(sorted(inventory(stage)) == list(EXPECTED), "Private files entered staging.")
+    check(sorted(inventory(stage)) == list(TAR_EXPECTED), "Private files entered staging.")
     tar, repeat = evidence / "fixture.tar.gz", evidence / "repeat.tar.gz"
     PACKAGE.write_tar(stage, tar, 123456)
     PACKAGE.write_tar(stage, repeat, 123456)

@@ -35,7 +35,8 @@ try {
         'againrom/README.md', 'againrom/README.ru.md', 'againrom/LICENSE', 'againrom/THIRD_PARTY_NOTICES.md',
         'againrom/LICENSES/Apache-2.0.txt', 'againrom/LICENSES/BSD-3-Clause.txt',
         'againrom/LICENSES/LGPL-2.1.txt', 'againrom/LICENSES/lz4-BSD-3-Clause.txt',
-        'againrom/LICENSES/starlark-BSD-3-Clause.txt', 'againrom/LICENSES/ebiten-NOTICE.md' | Sort-Object)
+        'againrom/LICENSES/starlark-BSD-3-Clause.txt', 'againrom/LICENSES/ebiten-NOTICE.md',
+        'againrom/mods/killxp/main.star', 'againrom/mods/killxp/mod.toml', 'againrom/mods/killxp/settings.toml' | Sort-Object)
     Assert-True (($actual -join "`n") -ceq ($expected -join "`n")) 'ZIP contents differ from the public allowlist.'
 } finally { $archive.Dispose() }
 $extracted = Join-Path $evidence 'extracted'
@@ -86,4 +87,4 @@ foreach ($name in @('MAIN.RES', 'GRAPHICS.RES', 'SCENARIO.RES', 'WORLD.RES', 'MO
 }
 Assert-Refused { & $packager @arguments -OutputDirectory (Join-Path $install 'package') } 'Install-contained output was accepted.'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'package'))) 'Install refusal wrote output.'
-Write-Output "windows-package: 13 entries; private sentinels excluded; extracted stamps, versions, version resources, manifest, returned digest, no checksum file and repeat bytes verified; existing output, missing starter.exe, four invalid tags, wrong revision and install-contained output refused. SHA256=$hash"
+Write-Output "windows-package: 16 entries; private sentinels excluded; extracted stamps, versions, version resources, manifest, returned digest, no checksum file and repeat bytes verified; existing output, missing starter.exe, four invalid tags, wrong revision and install-contained output refused. SHA256=$hash"

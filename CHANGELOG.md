@@ -24,6 +24,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] On a Mac the first press of the left mouse button on a mission map no longer freezes the game. Every version since 0.179.0 stood still there for good, and earlier ones at the first picture with "Keep the mouse in the game window" on. Mac builds come only with a release: a Mac player gets this now only by building the main branch himself, otherwise with the next release.
 - [ROM1] With mods: after a won mission whose next mission has no place on the world map, the town shop now has new goods when the party comes home. In the game itself every next mission has its place on the map.
+- [Starter] Mods are now taken from the `mods` folder beside what you start, on macOS beside `AgainROM.app`; the packages bring one example there, switched off. Before, macOS and AppImage players had to find a hidden folder.
 
 ### For map makers and modders
 

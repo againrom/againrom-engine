@@ -237,7 +237,12 @@ func (a *app) fieldOf(id fieldID) (field, bool) {
 		}
 		return f, true
 	case id == fModsDir:
-		return field{text: a.s.ModsDir, empty: launch.ModsFolder("", a.selfDir()), take: func(s string) {
+		// A line the package wrote itself is not shown as the player's.
+		text, used := a.s.ModsDir, a.s.modsDir(a.selfDir())
+		if used != strings.TrimSpace(text) {
+			text = ""
+		}
+		return field{text: text, empty: used, take: func(s string) {
 			a.s.ModsDir = s
 			a.rescan()
 		}}, true

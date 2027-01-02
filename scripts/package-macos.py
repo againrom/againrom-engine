@@ -24,6 +24,8 @@ PUBLIC_FILES = (
     "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md",
 )
 BUNDLE = "AgainROM.app/Contents"
+# The ready mod of the package, beside the bundle, never inside it.
+SHIPPED_MOD = ("main.star", "mod.toml", "settings.toml")
 # The bundle carries its own notices: the player may move it away from the rest,
 # and the starter's About page reads them there.
 BUNDLE_NOTICES = tuple(name for name in PUBLIC_FILES if not name.startswith("README"))
@@ -165,6 +167,10 @@ def package(arguments):
     for name in PUBLIC_FILES:
         shutil.copyfile(repository / name, stage / name)
         (stage / name).chmod(0o644)
+    (stage / "mods/killxp").mkdir(parents=True)
+    for name in SHIPPED_MOD:
+        shutil.copyfile(repository / "docs/mods/examples/killxp" / name, stage / "mods/killxp" / name)
+        (stage / "mods/killxp" / name).chmod(0o644)
     app = stage / "AgainROM.app"
     (stage / BUNDLE / "MacOS").mkdir(parents=True)
     (stage / BUNDLE / "Resources/LICENSES").mkdir(parents=True)

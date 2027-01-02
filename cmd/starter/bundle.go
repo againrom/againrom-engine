@@ -13,7 +13,15 @@ import (
 // inBundle reports whether the program self runs inside a macOS application
 // bundle.
 func inBundle(self, goos string) bool {
-	return goos == "darwin" && strings.HasSuffix(filepath.ToSlash(filepath.Dir(self)), ".app/Contents/MacOS")
+	return launch.InBundle(filepath.Dir(self), goos)
+}
+
+// translocated reports whether macOS runs the bundle from its hidden read-only
+// copy of a downloaded application, beside which nothing lies, while the player
+// has named no mods folder of his own.
+func translocated(self, goos, named string) bool {
+	return inBundle(self, goos) && strings.Contains(filepath.ToSlash(self), "/AppTranslocation/") &&
+		(named == "" || filepath.Clean(named) == filepath.Join(os.Getenv(launch.ProfileEnv), "mods"))
 }
 
 // bundleProfile is the player's folder of a starter that runs inside a macOS

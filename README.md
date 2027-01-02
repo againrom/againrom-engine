@@ -72,8 +72,10 @@ copy its `.res` files ([details](#rage-of-mages-ii)).
    and choose the game folder, the one that holds `main.res`. Then click the
    logo of the game.
 
-The starter started from the application keeps `starter.ini`, `mods/`, game
-preferences and `saves/` in `~/Library/Application Support/Againrom`.
+The starter started from the application keeps `starter.ini`, game preferences
+and `saves/` in `~/Library/Application Support/Againrom`. Put mods into the
+`mods` folder beside `AgainROM.app`; if you move the application, move `mods`
+with it. See [Mods](#mods).
 
 `starter`, `againrom` and `almtool` beside the application are links to the
 programs inside it, for Terminal. `./starter` and
@@ -107,12 +109,12 @@ File names are found in any letter case, so nothing needs renaming.
    Without either, the click opens the **Settings** page with the folder of the
    game ready to type or paste (Ctrl+V): give the absolute path and press Enter.
 
-The AppImage keeps `starter.ini`, `mods/`, game preferences and `saves/` in
+The AppImage keeps `starter.ini`, game preferences and `saves/` in
 `$XDG_CONFIG_HOME/Againrom`, or `~/.config/Againrom` when that variable is
 unset. Existing settings are kept; explicit paths chosen in the starter still
-apply. With the tar.gz, settings,
-mods and the player profile use the same layout beside the programs as on
-Windows and macOS.
+apply. Put mods into a `mods` folder beside the AppImage file; see
+[Mods](#mods). With the tar.gz, settings, mods and the player profile use the
+same layout beside the programs as on Windows.
 Install X11 or XWayland for the display. Ebitengine loads these libraries from
 the system; install their distribution packages:
 
@@ -267,8 +269,21 @@ list of open games.
 
 ## Mods
 
-Mods live in the `mods` folder beside the starter; each mod is one folder or one
-`.res` file. Open **Modules**, choose the game, tick a mod and press **set up**
+Mods live in the `mods` folder beside what you start: beside `starter` on
+Windows and in the Linux tar.gz, beside `AgainROM.app` on macOS, beside the
+AppImage file on Linux. Each mod is one folder or one `.res` file. The Windows,
+macOS and tar.gz packages bring one ready mod, **Experience for kills**,
+switched off; unpacking an update over an old copy replaces its files and leaves
+your other mods alone. The AppImage brings none.
+
+On macOS and with the AppImage the `mods` folder of the player profile (see the
+install sections) is used instead while there is no `mods` folder beside, or it
+holds no mod of yours and the profile's folder holds some. A folder you choose on
+the **Modules** page always wins. If the page says macOS runs AgainROM from a
+hidden copy, move `AgainROM.app` to another folder in the Finder and start it
+again.
+
+Open **Modules**, choose the game, tick a mod and press **set up**
 for its own options. Each game keeps its own list. The logos start the games with
 their mods, or without any while **Plain game, no modules** is chosen. **rescan**
 finds a mod you added while the starter was open. A mod that does not fit the

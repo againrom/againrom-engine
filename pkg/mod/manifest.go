@@ -445,17 +445,11 @@ func Scan(modsDir string) ([]Entry, error) {
 	}
 	var out, packed []Entry
 	for _, d := range entries {
-		if Kept(d.Name(), d.IsDir()) {
-			continue
-		}
-		p := filepath.Join(modsDir, d.Name())
-		switch {
+		switch p := filepath.Join(modsDir, d.Name()); {
+		case !listed(p, d):
 		case d.IsDir():
-			if _, err := os.Stat(filepath.Join(p, ManifestName)); err != nil {
-				continue
-			}
 			out = append(out, Load(p))
-		case hostfile.IsFileEntry(d) && looksPacked(d.Name()):
+		default:
 			packed = append(packed, Load(p))
 		}
 	}
@@ -470,6 +464,34 @@ func Scan(modsDir string) ([]Entry, error) {
 		out[i].Err, out[i+1].Err = err, err
 	}
 	return out, nil
+}
+
+// listed reports whether Scan takes the entry d, at the path p, for a mod.
+func listed(p string, d os.DirEntry) bool {
+	switch {
+	case Kept(d.Name(), d.IsDir()):
+		return false
+	case d.IsDir():
+		_, err := os.Stat(filepath.Join(p, ManifestName))
+		return err == nil
+	}
+	return hostfile.IsFileEntry(d) && looksPacked(d.Name())
+}
+
+// Holds reports whether Scan would list in modsDir a mod other than the one
+// named except. It reads no mod, so a page may ask at every drawing.
+func Holds(modsDir, except string) bool {
+	entries, _ := os.ReadDir(modsDir)
+	return slices.ContainsFunc(entries, func(d os.DirEntry) bool {
+		if !listed(filepath.Join(modsDir, d.Name()), d) {
+			return false
+		}
+		id := d.Name()
+		if !d.IsDir() {
+			id, _ = packedID(id)
+		}
+		return id != except
+	})
 }
 
 // twoForms refuses a mod id the mods directory holds twice: as the folder or

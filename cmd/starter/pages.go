@@ -606,7 +606,13 @@ func (p *paper) mods() {
 		hint = ""
 	case len(rows) == 0:
 		p.text(a.t(cNoMods), sheetLeft, first, lookDim, sheetRight-sheetLeft)
+		for k, line := range wrap(a.s.modsDir(a.selfDir()), tipWord, sheetRight-sheetLeft) {
+			p.text(line, sheetLeft, first+pitch+k*15, lookDim, sheetRight-sheetLeft)
+		}
 		hint = ""
+	}
+	if translocated(a.selfPath, a.goos, strings.TrimSpace(a.s.ModsDir)) {
+		hint, bad = a.t(cTranslocated), true
 	}
 	const folderY = 350
 	folder := p.text(a.t(cFolder), sheetLeft, folderY, lookDim, 100)

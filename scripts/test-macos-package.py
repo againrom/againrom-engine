@@ -102,6 +102,7 @@ def verify(arguments):
             "Info.plist", "MacOS/againrom", "MacOS/almtool", "MacOS/starter", "Resources/AgainROM.icns",
             "_CodeSignature/CodeResources")),
         "againrom/README.md", "againrom/README.ru.md",
+        *(f"againrom/mods/killxp/{name}" for name in ("main.star", "mod.toml", "settings.toml")),
         *(f"againrom/{name}" for name in notices),
         *(f"againrom/{BUNDLE}/Resources/{name}" for name in notices),
     ))

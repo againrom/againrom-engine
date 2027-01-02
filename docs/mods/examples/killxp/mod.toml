@@ -1,4 +1,5 @@
 id = "killxp"
 title = "Experience for kills"
 version = "1.0"
+description = "Experience comes for a kill, not for a hit. Опыт даётся за убийство, а не за удар."
 api = 2

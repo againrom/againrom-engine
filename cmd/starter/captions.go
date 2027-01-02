@@ -31,6 +31,7 @@ const (
 	cModsReadError      captionID = "mods-read-error"
 	cNoMods             captionID = "no-mods"
 	cModsFound          captionID = "mods-found"
+	cTranslocated       captionID = "translocated"
 	cRefusedAPI         captionID = "refused-api"
 	cRefusedBase        captionID = "refused-base"
 	cRefusedConflict    captionID = "refused-conflict"
@@ -309,6 +310,8 @@ var captionRows = []captionRow{
 	row(cRescan, "rescan", "обновить список", ""),
 	row(cModsReadError, "cannot read the folder of modules: %s", "не удалось прочитать папку модулей: %s", ""),
 	row(cNoMods, "No modules in this folder.", "Модулей в этой папке нет.", ""),
+	row(cTranslocated, "macOS runs AgainROM from a hidden copy, so modules beside it are not seen. In the Finder, move AgainROM.app to another folder and start it again.",
+		"macOS запустила AgainROM из скрытой копии, поэтому модулей рядом не видно. Переместите AgainROM.app в Finder в другую папку и запустите снова.", ""),
 
 	row(cModsFound, "%d module folder(s) found in %s", "Найдено папок с модулями: %d, в %s", ""),
 	row(cRefusedAPI, "written for module api %d, this game runs api %d", "написан для api модулей %d, игра поддерживает api %d", ""),

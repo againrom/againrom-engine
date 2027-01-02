@@ -148,14 +148,6 @@ func StarterGameMods(programDir, game string) StarterMods {
 	return m
 }
 
-// ModsFolder chooses the named folder or the mods folder beside the programs.
-func ModsFolder(named, programDir string) string {
-	if d := strings.TrimSpace(named); d != "" {
-		return d
-	}
-	return filepath.Join(programDir, "mods")
-}
-
 // StarterModsDir is the mods folder the StarterFile of the programs in
 // programDir names, blank when it names none or cannot be read.
 func StarterModsDir(programDir string) string {
