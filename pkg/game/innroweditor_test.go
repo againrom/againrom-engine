@@ -130,6 +130,29 @@ func TestInnTownsPageEditsTalkAndSwitchesOff(t *testing.T) {
 	if got := townsField(t, s, prefix+"talk.en").TextValue; got != "Old words." {
 		t.Fatal(got)
 	}
+	before := workspaceBytes(s.workspace)
+	setTowns(t, s, prefix+"npc", "4321")
+	moved := townsOfferName(town.OfferKey{Table: town.InnTable, NPC: 4321, Topic: 31})
+	file, _ := talkFile(s.workspace.Project, "en", secondTownText)
+	src := s.workspace.Project.Files[file]
+	if got := string(talkPart(src, secondTalkKey(4321, 31))); got != "<part=1 npc=2108>\r\nOld words.\r\n" || string(talkPart(src, "other")) != "Keep.\r\n" {
+		t.Fatalf("moved section or neighbour changed: %q", src)
+	}
+	if f := townsField(t, s, moved+"talk.warning"); f.Note != ui.NoteWarning || !strings.Contains(f.TextValue, "files/ru/"+secondTownText) || !strings.Contains(f.TextValue, secondTalkKey(4321, 31)) {
+		t.Fatalf("missing translation warning: %+v", f)
+	}
+	setTowns(t, s, moved+"npc", "2108")
+	if _, held := talkFile(s.workspace.Project, "en", secondTownText); held {
+		t.Fatal("round trip left a copy of the town text")
+	}
+	for range 2 {
+		if _, err := s.Undo(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(before, workspaceBytes(s.workspace)) {
+		t.Fatal("undo changed the original workspace")
+	}
 	setTowns(t, s, "town.2.name.en", "Harbor")
 	setTowns(t, s, "town.2.brief.en", "A quiet port.")
 	setTowns(t, s, "town.2.x", "333")

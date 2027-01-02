@@ -4105,6 +4105,8 @@
 "editor.towns.talk" = "Talk text"
 "editor.towns.talk.hint" = "What the character says, in this language."
 "editor.towns.talk.default" = "Hello, traveler."
+"editor.towns.talk.greeting" = "%s has only the editor's greeting. Write the talk in %s."
+"editor.towns.talk.missing" = "The %s talk is missing. Write it in %s."
 "editor.towns.offer.off" = "Switch offer off"
 "editor.towns.offer.off.hint" = "The game's offer stops being heard. An offer that is the only one giving a mission of this mod cannot be switched off."
 "editor.towns.offer.remove" = "Remove offer"

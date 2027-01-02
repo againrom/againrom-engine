@@ -770,7 +770,9 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, err
 		}
 	}
-	if (offerRowOf(k.Table).Topics || key == "more") && op != "off" && op != "remove" {
+	moved := isRow && next.Place == "" && next.Talk.Name == "" &&
+		before.Topic == next.Topic && before.Kind == next.Kind && k.Table.Key(next) != k
+	if (offerRowOf(k.Table).Topics || key == "more" || moved) && op != "off" && op != "remove" {
 		if err := s.ensureTalk(w, next); err != nil {
 			return pick, err
 		}
@@ -1124,18 +1126,24 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 		put(at(key), mod.OfferRecordOf(table, next, false))
 		return rowPick(key), nil
 	}
-	i := at(old)
+	i, to := at(old), at(key)
 	switch {
 	case held:
 		gone := town.ChapterOffer(old.Town, old.Chapter, old.NPC, old.Topic)
 		gone.Order = old.Order
 		put(i, mod.OfferRecordOf(old.Table, gone, true))
 		i = at(key)
-	case i >= 0 && old.Table != key.Table:
-		// The file's table names the place: the old row leaves and the
-		// row of the new table is added.
+	case i >= 0 && (old.Table != key.Table || to >= 0 && d.Towns[to].Off):
 		d.Towns = slices.Delete(d.Towns, i, i+1)
 		i = at(key)
+		// Moving back can restore the original row without a patch.
+		if stock := s.inspector.installFlow(); stock != nil && i >= 0 && d.Towns[i].Off {
+			base, ok := keyed(stock.campaign.Towns.baseOffers(stock.campaign), key)
+			if ok && base.Equal(next) {
+				d.Towns = slices.Delete(d.Towns, i, i+1)
+				return rowPick(key), nil
+			}
+		}
 	}
 	put(i, mod.OfferRecordOf(table, next, false))
 	return rowPick(key), nil

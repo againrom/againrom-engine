@@ -218,7 +218,7 @@ func TestCampaignGraphHandoutsSaveAsTheHandMadeModAndReopen(t *testing.T) {
 func reopenedGraph(t *testing.T, dir string) []string {
 	t.Helper()
 	x := contextInspector(t)
-	x.table = speakerTable(t)
+	withInstallSpeakers(t, x)
 	x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return graphRegistry(), nil })
 	x.archives.Containers.Overlay("scenario/10.alm", func() ([]byte, error) { return synth.ALM(synth.ALMOptions{Width: 24, Height: 24}), nil })
 	for _, p := range handoutTalks {

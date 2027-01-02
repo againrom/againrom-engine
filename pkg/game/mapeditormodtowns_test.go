@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/render/text"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func townsField(t *testing.T, s *mapInspectionEdits, key string) ui.InspectionField {
@@ -96,6 +97,64 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 			}
 			quest := townsOfferName(town.TavernTable.Key(game.shown[at]))
 			path, other := "main/text/inn/npc/npc05m30.txt", map[string]string{"en": "ru", "ru": "en"}[own]
+			installed, err := s.inspector.installEventText(townDialogueSource.named(path))
+			if err != nil || len(installed) == 0 {
+				t.Fatalf("quest text: %v", err)
+			}
+			moved := game.shown[at]
+			moved.NPC = 8
+			dest, _ := talkPath(moved)
+			if installText(s.inspector.archives.Containers, townDialogueSource.named(dest), TextCode{}).present() {
+				t.Fatalf("fixture already holds %s", dest)
+			}
+			prefix := townsOfferName(town.TavernTable.Key(moved))
+			warning := func(tab *mapInspectionEdits, row, file string, want int) {
+				t.Helper()
+				count := 0
+				for _, f := range tab.WorkspaceFields(ui.ModTownsScope) {
+					if f.Detail == row && f.Note == ui.NoteWarning && strings.Contains(f.TextValue, file) && strings.Contains(f.TextValue, languageLabel(other)) {
+						count++
+					}
+				}
+				if count != want {
+					t.Fatalf("%s has %d warnings for %s, want %d", row, count, file, want)
+				}
+			}
+			beforeMove := workspaceBytes(s.workspace)
+			original, _ := talkFile(s.workspace.Project, other, path)
+			setTowns(t, s, quest+"npc", "8")
+			ownFile, _ := talkFile(s.workspace.Project, own, dest)
+			otherFile, _ := talkFile(s.workspace.Project, other, dest)
+			greeting := words.For(other).Text("editor.towns.talk.default")
+			if !bytes.Equal(s.workspace.Project.Files[ownFile], installed) || mod.TalkBody(s.workspace.Project.Files[otherFile]) != greeting {
+				t.Fatalf("wrong talk at %s or %s", ownFile, otherFile)
+			}
+			warning(s, prefix, otherFile, 1)
+			afterMove := workspaceBytes(s.workspace)
+			setTowns(t, s, prefix+"npc", "5")
+			for _, lang := range textLanguages() {
+				for _, address := range []string{path, dest} {
+					if rel, held := talkFile(s.workspace.Project, lang, address); held {
+						t.Fatalf("round trip left %s", rel)
+					}
+				}
+			}
+			warning(s, quest, original, 0)
+			for _, want := range [][]byte{afterMove, beforeMove} {
+				if _, err := s.Undo(); err != nil || !bytes.Equal(workspaceBytes(s.workspace), want) {
+					t.Fatalf("undo of the move: %v", err)
+				}
+			}
+			_, opened, _ := handoutEditFixture(t, entry, "", [2]string{original, string(mod.TalkText(8, greeting))})
+			warning(opened, quest, original, 1)
+			setTowns(t, opened, quest+"talk."+own, "New words")
+			warning(opened, quest, original, 1)
+			setTowns(t, opened, quest+"talk."+other, "Translated words")
+			warning(opened, quest, original, 0)
+			setTowns(t, opened, quest+"npc", "8")
+			if mod.TalkBody(opened.workspace.Project.Files[ownFile]) != "New words" || mod.TalkBody(opened.workspace.Project.Files[otherFile]) != "Translated words" {
+				t.Fatal("moving the quest lost a translation")
+			}
 			setTowns(t, s, quest+"lasts", "1")
 			setTowns(t, s, quest+"talk."+own, "Typed words")
 			if _, held := talkFile(s.workspace.Project, own, path); !held {
@@ -161,6 +220,30 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 				t.Fatalf("the town after the per-language name:\n%s\n%v", src, err)
 			}
 		})
+	}
+}
+
+func TestGraphMovesAChapterTalkWithItsTags(t *testing.T) {
+	_, s, _ := handoutEditFixture(t, "english", "")
+	row := town.ChapterOffer(1, 30, 6, 0)
+	old, _ := talkPath(row)
+	text := []byte("<part=1 npc=6>\r\nFirst.\r\n<part=2 npc=5>\r\nSecond.\r\n")
+	s.inspector.archives.Containers.Overlay(old, func() ([]byte, error) { return text, nil })
+	if _, err := s.SetWorkspaceField("handout", "select", rowPick(town.TavernTable.Key(row))); err != nil {
+		t.Fatal(err)
+	}
+	before := workspaceBytes(s.workspace)
+	if _, err := s.SetWorkspaceField("handout", "chapter", "40"); err != nil {
+		t.Fatal(err)
+	}
+	dest, _ := talkPath(town.ChapterOffer(1, 40, 6, 0))
+	en, _ := talkFile(s.workspace.Project, "en", dest)
+	ru, _ := talkFile(s.workspace.Project, "ru", dest)
+	if !bytes.Equal(s.workspace.Project.Files[en], text) || mod.TalkBody(s.workspace.Project.Files[ru]) != words.For("ru").Text("editor.towns.talk.default") {
+		t.Fatal("the chapter change lost the talk or its translation file")
+	}
+	if _, err := s.Undo(); err != nil || !bytes.Equal(before, workspaceBytes(s.workspace)) {
+		t.Fatalf("undo of the chapter change: %v", err)
 	}
 }
 

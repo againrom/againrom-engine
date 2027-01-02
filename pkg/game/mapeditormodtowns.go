@@ -207,6 +207,22 @@ func talkPart(source []byte, section string) []byte {
 	return []byte(installText(nil, heldSectionSource.holding(source), TextCode{}).section(section))
 }
 
+func talkGreeting(lang, body string) bool {
+	return body == strings.TrimSpace(words.For(lang).Text("editor.towns.talk.default"))
+}
+
+func putTalkPart(d *editorModDocument, rel, section string, src, part []byte) error {
+	if section != "" {
+		full, err := withTextSection(string(src), section, string(part))
+		if err != nil {
+			return err
+		}
+		part = []byte(full)
+	}
+	d.Files[rel] = part
+	return nil
+}
+
 func talkBodyAllowed(value string, section bool) bool {
 	return strings.TrimSpace(value) != "" && utf8.RuneCountInString(value) <= 1000 && (!section || !strings.ContainsAny(value, "#\x00"))
 }
@@ -229,16 +245,8 @@ func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town
 			return refused
 		}
 		part := mod.EditTalkText(talkPart(src, section), offerFace(r), value)
-		if section != "" {
-			full, err := withTextSection(string(src), section, string(part))
-			if err != nil {
-				return err
-			}
-			part = []byte(full)
-		}
 		rel, _ := talkFile(d, lang, path)
-		d.Files[rel] = part
-		return nil
+		return putTalkPart(d, rel, section, src, part)
 	}
 	return langText{gone: refused, bad: bad, store: store}.set(lang, value)
 }
@@ -1281,13 +1289,40 @@ func showOfferTalk(at *offerAt) shown {
 	case own.err != nil:
 		return shown{at.x.pageLine(ui.NoteWarning, at.key+l, "", own.err.Error())}
 	}
-	return at.langs(func(lang string) string {
+	fields := at.langs(func(lang string) string {
 		t := read(lang)
 		if !t.available || t.err != nil {
 			return ""
 		}
 		return mod.TalkBody(talkPart(t.data, section))
 	})
+	if at.r.Talk.Name != "" {
+		return fields
+	}
+	for _, lang := range textLanguages() {
+		if lang == l {
+			continue
+		}
+		body := fields[0].Langs[lang]
+		word := "editor.towns.talk.greeting"
+		if !talkGreeting(lang, body) {
+			if section == "" || body != "" {
+				continue
+			}
+			other := read(lang)
+			if len(talkPart(other.data, section)) != 0 || !other.available && (at.r.game || at.x.hasTalk(path, section)) {
+				continue
+			}
+			word = "editor.towns.talk.missing"
+		}
+		rel, _ := talkFile(at.project, lang, path)
+		if section != "" {
+			rel += " #" + section
+		}
+		msg := fmt.Sprintf(at.x.word(word), languageLabel(lang), rel)
+		fields = append(fields, at.x.pageLine(ui.NoteWarning, at.key+"warning", "", msg))
+	}
+	return fields
 }
 
 // moreOffer adds the next row of the offer's character.
@@ -1616,26 +1651,35 @@ func (s *mapInspectionEdits) offerNeeded(rows []town.OfferRow, r town.OfferRow, 
 	return nil
 }
 
-// ensureTalk gives row r a talk text in each language where neither the
-// project nor the game holds one. A talk file of the install open stands at the
-// same path in every language of the game, so the mod adds none over it.
+func (x *MapInspector) hasTalk(path, section string) bool {
+	if x.archives == nil || x.archives.Containers == nil {
+		return false
+	}
+	if section != "" {
+		return installText(x.archives.Containers, townTextSource.at(), TextCode{}).section(section) != ""
+	}
+	return installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).present()
+}
+
+// An installed talk file stands at the same path in every language.
 func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow) error {
 	x := s.inspector
 	path, section, ok := s.talkAddress(r)
 	if !ok {
 		return nil
 	}
-	if _, common := talkFile(w.Project, mod.CommonFiles, path); common && section == "" {
+	_, common := talkFile(w.Project, mod.CommonFiles, path)
+	if section == "" && (common || x.hasTalk(path, section)) {
 		return nil
 	}
 	for _, l := range textLanguages() {
-		// The install's own talk needs no text.
-		if section != "" && l == x.pageLanguage() && x.archives != nil && x.archives.Containers != nil {
-			_, langHeld := talkFile(w.Project, l, path)
-			_, commonHeld := talkFile(w.Project, mod.CommonFiles, path)
-			if !langHeld && !commonHeld && installText(x.archives.Containers, townTextSource.at(), TextCode{}).section(section) != "" {
-				continue
-			}
+		rel, held := talkFile(w.Project, l, path)
+		if section == "" && held {
+			continue
+		}
+		installed := section != "" && l == x.pageLanguage() && x.hasTalk(path, section)
+		if installed && !held && !common {
+			continue
 		}
 		src, available, err := s.talkSource(w.Project, l, path, section)
 		if err != nil {
@@ -1644,8 +1688,14 @@ func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow
 		if !available || len(talkPart(src, section)) > 0 {
 			continue
 		}
-		if section == "" && x.archives != nil && x.archives.Containers != nil &&
-			installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok {
+		if installed {
+			base, err := x.installEventText(townTextSource.at())
+			if err != nil {
+				return err
+			}
+			if err := putTalkPart(w.Project, rel, section, src, talkPart(base, section)); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := s.writeTalk(w.Project, l, r, words.For(l).Text("editor.towns.talk.default")); err != nil {

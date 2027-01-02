@@ -2,15 +2,14 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
-	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/town"
-	"againrom/pkg/words"
 )
 
 func (s *mapInspectionEdits) moveGraphText(w *editorWorkspaceState, old, lang, address string, keepOld bool) error {
@@ -77,7 +76,7 @@ func (s *mapInspectionEdits) dropDialogue(w *editorWorkspaceState, name string) 
 	return nil
 }
 
-func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, after town.OfferRow) error {
+func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, after town.OfferRow, pending ...town.OfferRow) error {
 	d := w.Project
 	old, section, ok := s.talkAddress(before)
 	if !ok {
@@ -88,36 +87,97 @@ func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, afte
 	if keep && dest == old && section == newSection {
 		return nil
 	}
+	same := keep && before.Topic == after.Topic && before.Kind == after.Kind && before.Talk.Name == "" && after.Talk.Name == ""
 	used := s.references(w).offerUses(func(row town.OfferRow) bool {
-		p, _, ok := s.talkAddress(row)
-		return ok && p == old
+		p, key, ok := s.talkAddress(row)
+		return ok && p == old && key == section
 	})
+	x := s.inspector
+	own := x.pageLanguage()
+	hasProjectText := func(path string) bool {
+		_, common := talkFile(d, mod.CommonFiles, path)
+		_, local := talkFile(d, own, path)
+		return common || local
+	}
+	installed := same && x.hasTalk(dest, newSection)
+	// When several rows join, a later row's own text takes priority over an install copy.
+	carry := same && !installed && !hasProjectText(old) && !hasProjectText(dest)
+	if carry && slices.ContainsFunc(pending, func(r town.OfferRow) bool {
+		path, _, ok := s.talkAddress(r)
+		return ok && hasProjectText(path)
+	}) {
+		carry = false
+	}
 	for _, lang := range append([]string{mod.CommonFiles}, textLanguages()...) {
 		rel, held := talkFile(d, lang, old)
 		if !held {
 			continue
 		}
+		src := d.Files[rel]
+		part := talkPart(src, section)
+		generated := lang != mod.CommonFiles && talkGreeting(lang, mod.TalkBody(part)) && bytes.Count(part, []byte("<")) <= 1
 		if section != "" {
-			if !keep || before.Talk.Name != "" {
+			if !keep || before.Talk.Name != "" || len(part) == 0 || generated {
 				continue
 			}
-			part := talkPart(d.Files[rel], section)
-			if len(part) > 0 && mod.TalkBody(part) != strings.TrimSpace(words.For(lang).Text("editor.towns.talk.default")) {
+			if !same {
 				return wordErr("editor.graph.reference", rel+" #"+section, before.Topic)
+			}
+			target := talkPart(src, newSection)
+			// Drop the shared file only if the move accounts for every change.
+			if !used && lang == own && installed && bytes.Equal(part, target) {
+				base, err := x.installEventText(townTextSource.at())
+				if err != nil {
+					return err
+				}
+				withCopy, err := withTextSection(string(base), section, string(part))
+				if err == nil && withCopy == string(src) && !bytes.Equal(base, src) {
+					if err := (kindFiles{s: s, w: w}).drop(rel); err != nil {
+						return err
+					}
+				}
+			}
+			if len(target) == 0 && (!installed || lang != own && lang != mod.CommonFiles) {
+				if err := putTalkPart(d, rel, newSection, src, part); err != nil {
+					return err
+				}
 			}
 			continue
 		}
-		defaultText := mod.TalkText(offerFace(before), words.For(lang).Text("editor.towns.talk.default"))
-		generated := lang != mod.CommonFiles && bytes.Equal(d.Files[rel], defaultText)
-		if keep && !(generated && (before.NPC != after.NPC || before.Place != after.Place || offerFace(before) != offerFace(after))) {
+		_, taken := talkFile(d, lang, dest)
+		redundant := generated && (!keep || installed || taken || before.Place != after.Place || offerFace(before) != offerFace(after))
+		if installed && lang == own && !generated {
+			base, err := x.installEventText(townDialogueSource.named(dest))
+			redundant = err == nil && bytes.Equal(src, base)
+		}
+		if keep && !redundant {
 			if err := s.moveGraphText(w, rel, lang, dest, used); err != nil {
 				return err
 			}
-		} else if generated && !used {
+		} else if redundant && !used {
 			if err := (kindFiles{s: s, w: w}).drop(rel); err != nil {
 				return err
 			}
 		}
 	}
-	return nil
+	if !carry {
+		return nil
+	}
+	address := townDialogueSource.named(old)
+	if section != "" {
+		address = townTextSource.at()
+	}
+	src, err := x.installEventText(address)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	part := talkPart(src, section)
+	if len(part) == 0 {
+		return nil
+	}
+	to, _ := talkFile(d, own, dest)
+	return putTalkPart(d, to, newSection, src, part)
 }

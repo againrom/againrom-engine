@@ -4102,6 +4102,8 @@
 "editor.towns.talk" = "Текст разговора"
 "editor.towns.talk.hint" = "Что говорит персонаж, на этом языке."
 "editor.towns.talk.default" = "Здравствуй, путник."
+"editor.towns.talk.greeting" = "%s — только приветствие редактора. Напишите текст в %s."
+"editor.towns.talk.missing" = "Нет текста на языке %s. Напишите его в %s."
 "editor.towns.offer.off" = "Выключить предложение"
 "editor.towns.offer.off.hint" = "Предложение игры перестает звучать. Предложение, которое одно дает миссию этого мода, выключить нельзя."
 "editor.towns.offer.remove" = "Удалить предложение"

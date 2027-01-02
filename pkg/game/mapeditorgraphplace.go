@@ -258,8 +258,8 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 	case "number":
 		d.Missions[at].Number = n
 	}
-	for _, r := range previous {
-		if err := s.moveOfferTalk(w, r, placed); err != nil {
+	for i, r := range previous {
+		if err := s.moveOfferTalk(w, r, placed, previous[i+1:]...); err != nil {
 			return err
 		}
 	}
