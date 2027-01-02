@@ -1,10 +1,6 @@
 package sim
 
-import (
-	"testing"
-
-	"againrom/pkg/rules"
-)
+import "testing"
 
 // firstGameAwardFighter is a first-game fighter at Mind 24 trained in blades
 // at 20 and skill 5 at 10, as the first game's producers build him.
@@ -36,8 +32,8 @@ func TestFirstGameAwardsKeepTheirWorldHash(t *testing.T) {
 		v.KillCreditSource, v.HasKillCredit = w.entities[0].ID, true
 		w.processKillCredit(ti)
 	}
-	if e := w.entities[0]; e.Skill[1] != 21 || e.ToHit != rules.SkillToHit(1) || e.DamageBase != 0 {
-		t.Errorf("blade level %d, to-hit %d, damage %d; want 21, %d, 0", e.Skill[1], e.ToHit, e.DamageBase, rules.SkillToHit(1))
+	if e := w.entities[0]; e.Skill[1] != 21 || e.ToHit != 3 || e.DamageBase != 0 {
+		t.Errorf("blade level %d, to-hit %d, damage %d; want 21, 3, 0", e.Skill[1], e.ToHit, e.DamageBase)
 	}
 	t.Logf("skill experience %v, hash %#016x", w.entities[0].SkillXP, w.Hash())
 	if got := w.Hash(); got != firstGameAwardHash {
