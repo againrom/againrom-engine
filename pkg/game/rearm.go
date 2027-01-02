@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -192,7 +193,7 @@ func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload
 	hero.Skill = e.TrainedSkills(mw.skillBonus[c.id])
 	d := hero.RecomputeWithSkillXP(c.member.Profile, loadout, e.SkillXP)
 	if e.Humanoid {
-		d.RotationSpeed = mapload.HumanTurnRate(d.Speed)
+		d.RotationSpeed = rules.HumanTurnRate(d.Speed)
 	}
 	d.Combat.SecondBase, d.Combat.SecondSpread = mapload.SecondPair(e)
 	spellID, _ := mapload.SpellIDByToken(c.table, d.Combat.SpellName)

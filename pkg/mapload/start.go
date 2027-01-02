@@ -502,7 +502,7 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 	loadout := PartyLoadout(p, t)
 	ApplyItemEffects(t, &loadout, equipped, p.Profile.Fighter, p.Positions...)
 	d, health, mana = partySpawn(p, loadout)
-	d.RotationSpeed = HumanTurnRate(SpawnSpeedWord(d, PartyLoad(p, t)))
+	d.RotationSpeed = rules.HumanTurnRate(SpawnSpeedWord(d, PartyLoad(p, t)))
 	if k := p.Kept; k != nil && k.HealthMax > 0 {
 		// A kept actor holds his maxima until his next derive.
 		d.HealthMax, d.ManaMax = k.HealthMax, k.ManaMax
@@ -602,7 +602,7 @@ func partySpawn(p PartyMember, loadout data.Loadout) (d data.Derived, health, ma
 	} else {
 		d = p.Hero.Recompute(p.Profile, loadout)
 	}
-	d.RotationSpeed = HumanTurnRate(d.Speed)
+	d.RotationSpeed = rules.HumanTurnRate(d.Speed)
 
 	health = SpawnHP
 	if p.Profile.HealthColumn && d.HealthMax > 0 {

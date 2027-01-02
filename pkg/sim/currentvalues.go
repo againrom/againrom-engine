@@ -336,8 +336,8 @@ func (e *Entity) liftSavedLevels(widths []ActorNumericResidue) {
 			}
 			e.Skill[j] = level
 			if int(e.XPSlot) == j {
-				e.ToHit = int32(int16(e.ToHit + skillToHitPerLevel*(level-rules.ROM1SkillCap)))
-				e.DamageBase = int32(uint8(e.DamageBase + level/skillDamageDivisor - rules.ROM1SkillCap/skillDamageDivisor))
+				e.ToHit = int32(int16(e.ToHit + rules.SkillToHit(level) - rules.SkillToHit(rules.ROM1SkillCap)))
+				e.DamageBase = int32(uint8(e.DamageBase + rules.SkillDamage(level) - rules.SkillDamage(rules.ROM1SkillCap)))
 			}
 		}
 	}

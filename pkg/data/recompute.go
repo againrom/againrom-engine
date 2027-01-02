@@ -8,17 +8,13 @@ import (
 // The recompute's own constants, named the same way hero.go's are rather
 // than inlined: how many discrete units a slot's experience scales by, the
 // divisor experience is normalised through before it feeds a pool's
-// logarithm, the divisor of a pool's own exponential growth term, the
-// protection clamp's additive floor and its ceiling, the class multiplier
-// the health and mana arms invert between them, and the divisor Spirit is
-// halved by for a protection's base and again for the clamp's own ceiling
-// term.
+// logarithm, the divisor of a pool's own exponential growth term, and the
+// class multiplier the health and mana arms invert between them.
 const (
 	skillXPScale      = 1000
 	poolXPDivisor     = 5000
 	poolGrowthDivisor = 100
 	classMult         = 2
-	spiritHalfDivisor = 2
 )
 
 // The carry capacity's own two constants: capacity is the capped Body times

@@ -91,8 +91,8 @@ func (e *Entity) adjustSkillAttack(old, level int32) {
 }
 
 func adjustSkillAttack(toHit, damageBase *int32, old, level int32) {
-	*toHit += skillToHitPerLevel * (level - old)
-	*damageBase += level/skillDamageDivisor - old/skillDamageDivisor
+	*toHit += rules.SkillToHit(level) - rules.SkillToHit(old)
+	*damageBase += rules.SkillDamage(level) - rules.SkillDamage(old)
 }
 
 // wornSkillBonus folds the class-selected skill family of the worn items;

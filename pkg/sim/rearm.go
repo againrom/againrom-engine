@@ -255,7 +255,7 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 		prior := w.rearmDelta(id, protectionField+rearmField(k))
 		e.Protection[k] = c.Protection[k]
 		hasEffect := e.Humanoid && EffectKind(k) <= EffectProtectionEarth-EffectProtectionFire
-		if word, ok := e.protectionWord(EffectProtectionFire + EffectKind(k)); hasEffect && ok && e.Protection[k] == humanProtection(e.Spirit, word) {
+		if word, ok := e.protectionWord(EffectProtectionFire + EffectKind(k)); hasEffect && ok && e.Protection[k] == rules.HumanProtection(rules.HumanOwnProtection(e.Spirit), word) {
 			// The block already holds the modifier word, and the word holds the
 			// standing effects with their whole amounts (MAGIC-908).
 			continue
@@ -269,7 +269,7 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 		}
 		ceiling := int32(100)
 		if e.Humanoid {
-			ceiling = rules.HumanProtectionCeiling(e.Spirit)
+			ceiling = rules.HumanProtectionCeiling(rules.HumanOwnProtection(e.Spirit))
 		}
 		e.Protection[k] = min(e.Protection[k], ceiling)
 		if hasEffect {

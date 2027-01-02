@@ -203,7 +203,7 @@ func humanDamage(body, level int32) (base, spread int32, err error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	return intmath.Add32(damage, level/skillDamageDiv), damage, nil
+	return intmath.Add32(damage, rules.SkillDamage(level)), damage, nil
 }
 
 // humanToHit is the own to-hit: Body's and Reaction's powers over five
@@ -213,7 +213,7 @@ func humanToHit(body, reaction, level int32) (int32, error) {
 	if err != nil {
 		return 0, err
 	}
-	return intmath.Add32(toHit, skillToHitMult*level), nil
+	return intmath.Add32(toHit, rules.SkillToHit(level)), nil
 }
 
 // humanDefence is the own defence: Reaction over three.
@@ -224,7 +224,7 @@ func humanArmour() int32 { return 0 }
 
 // humanProtection is the own protection: Spirit halved, one number for the
 // five schools.
-func humanProtection(spirit int32) int32 { return spirit / spiritHalfDivisor }
+func humanProtection(spirit int32) int32 { return rules.HumanOwnProtection(spirit) }
 
 // DeriveHuman is the one Human derive (HERO-ORDER-014). Every Human goes
 // through it: native heroes, the party, rearm and placed persons through
@@ -265,9 +265,8 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	out.DamageSpread = max(0, intmath.Add32(own.damageSpread, t.DamageSpread))
 	out.Defence = max(0, intmath.Add32(own.defence, t.Defence))
 	out.Absorption = max(0, intmath.Add32(own.armour, t.Absorption))
-	ceiling := rules.HumanProtectionCeiling(in.Stat[3])
 	for i := range out.Protection {
-		out.Protection[i] = max(0, min(ceiling, intmath.Add32(own.protection, t.Protection[i])))
+		out.Protection[i] = rules.HumanProtection(own.protection, t.Protection[i])
 		out.Resistance[i] = t.Resistance[i]
 	}
 	return out, nil

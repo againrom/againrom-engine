@@ -3,6 +3,7 @@ package mapload
 import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -222,7 +223,7 @@ func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 	// levels included (HERO-GENERAL-091).
 	derived := h.RecomputeWithSkillXP(profile, loadout, before.SkillXP)
 	if before.Humanoid {
-		derived.RotationSpeed = HumanTurnRate(derived.Speed)
+		derived.RotationSpeed = rules.HumanTurnRate(derived.Speed)
 	}
 	// Resolve the derived weapon spell through the installed table.
 	spellID, _ := SpellIDByToken(t, derived.Combat.SpellName)
