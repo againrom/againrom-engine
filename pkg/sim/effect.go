@@ -473,12 +473,13 @@ func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode Ef
 			if !e.Humanoid {
 				return e, 0, true
 			}
-			amount = humanProtection(e.Spirit, next) - humanProtection(e.Spirit, word)
+			own := rules.HumanOwnProtection(e.Spirit)
+			amount = rules.HumanProtection(own, next) - rules.HumanProtection(own, word)
 		} else if !e.Humanoid {
 			return e, 0, false
 		}
 		v := max(0, intmath.Add32(before, amount))
-		v = min(v, rules.HumanProtectionCeiling(e.Spirit))
+		v = min(v, rules.HumanProtectionCeiling(rules.HumanOwnProtection(e.Spirit)))
 		e.Protection[k] = v
 		return e, v - before, true
 	}
@@ -497,12 +498,6 @@ func (e *Entity) protectionWord(kind EffectKind) (int32, bool) {
 		return 0, false
 	}
 	return int32(int16(binary.LittleEndian.Uint16(e.NativeBasis.Modifier[at:]))), true
-}
-
-// humanProtection is a Human's protection as the derive stores it: Spirit/2
-// plus the modifier word, held to its two bounds and then to 0 (MAGIC-908).
-func humanProtection(spirit, word int32) int32 {
-	return max(0, min(intmath.Add32(spirit/2, word), rules.HumanProtectionCeiling(spirit)))
 }
 
 // clearMoved is clearFelled after an effect moved body i. A body whose fall

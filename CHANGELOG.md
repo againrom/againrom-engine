@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] On a Mac the first press of the left mouse button on a mission map no longer freezes the game. Every version since 0.179.0 stood still there for good, and earlier ones at the first picture with "Keep the mouse in the game window" on.
 - [ROM1] With mods: after a won mission whose next mission has no place on the world map, the town shop now has new goods when the party comes home. In the game itself every next mission has its place on the map.
 
 ### For map makers and modders

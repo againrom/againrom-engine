@@ -267,13 +267,6 @@ func (w *World) deriveSource(i int) bool {
 	return true
 }
 
-// Active-skill terms of the attack block: three times the level joins the
-// to-hit and a fifth of it the damage base (pkg/data restores the same pair).
-const (
-	skillToHitPerLevel = 3
-	skillDamageDivisor = 5
-)
-
 // LiftEffectiveSkills raises the live levels, to-hit and damage base of a
 // Human from the original domain to base plus bonus (DIV-2217). The source
 // block holds the level the original writes: base plus bonus clamped to the

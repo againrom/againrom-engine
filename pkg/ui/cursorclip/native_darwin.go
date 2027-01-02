@@ -5,52 +5,47 @@ import (
 	"runtime"
 	"structs"
 
-	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 )
 
-var (
-	cursorMainQueue, cursorMainQueueError = purego.Dlsym(purego.RTLD_DEFAULT, "_dispatch_main_q")
-	cursorMainSync                        func(uintptr, objc.Block)
-	cursorConfineSelector                 = objc.RegisterName("setMouseConfinementRect:")
-)
-
-func init() {
-	if address, err := purego.Dlsym(purego.RTLD_DEFAULT, "dispatch_sync"); err == nil && cursorMainQueueError == nil {
-		purego.RegisterFunc(&cursorMainSync, address)
-	}
-}
+var cursorConfineSelector = objc.RegisterName("setMouseConfinementRect:")
 
 // YUp says the client rectangle's Y grows upwards.
 const YUp = true
 
-type System struct{ window objc.ID }
+type System struct {
+	window objc.ID
+	// main runs a function on the main thread and returns after it.
+	main func(func())
+}
 
 type cursorCocoaRect struct {
 	_          structs.HostLayout
 	X, Y, W, H float64
 }
 
-// cursorOnMain runs AppKit calls on its window thread without cgo.
-func cursorOnMain(f func()) {
+// onMain runs AppKit calls on the window's thread, by the window loop's own
+// queue. That thread waits for the game's and serves no queue of the system
+// meanwhile, so a wait for the system's main queue would never end. On the main
+// thread itself, after the loop, the calls run at once.
+func (n *System) onMain(f func()) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if objc.Send[bool](objc.ID(objc.GetClass("NSThread")), objc.RegisterName("isMainThread")) {
 		f()
 		return
 	}
-	if cursorMainSync != nil {
-		block := objc.NewBlock(func(_ objc.Block) { f() })
-		defer block.Release()
-		cursorMainSync(cursorMainQueue, block)
+	if n.main != nil {
+		n.main(f)
 	}
 }
 
-// Start has nothing to remember: a limit here belongs to the game's window.
-func (n *System) Start() {}
+// Start takes the window loop's way to the main thread. There is no limit to
+// remember: one set here belongs to the game's window.
+func (n *System) Start(main func(func())) { n.main = main }
 
 func (n *System) Rectangle() (r image.Rectangle, focused bool) {
-	cursorOnMain(func() {
+	n.onMain(func() {
 		w := cursorCocoaWindow()
 		if w == 0 {
 			return
@@ -81,7 +76,7 @@ func cursorCocoaWindow() objc.ID {
 }
 
 func (n *System) Clip(r *image.Rectangle) (ok bool) {
-	cursorOnMain(func() { ok = n.set(r) })
+	n.onMain(func() { ok = n.set(r) })
 	return
 }
 

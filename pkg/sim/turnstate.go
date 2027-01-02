@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/rules"
+
 // TurnState separates the mover flag and counter from the client message run.
 // Client fields never choose a simulation step or an action gate.
 type TurnState struct {
@@ -38,7 +40,7 @@ func (e *Entity) deriveNativeHumanSpeed() {
 // setHumanTurnRate is the one store of a Human's mover turn rate from its speed
 // word: the low byte, and a turn in flight ends when that byte is zero.
 func (e *Entity) setHumanTurnRate(word int32) {
-	e.RotationSpeed = int32(uint8(word))
+	e.RotationSpeed = rules.HumanTurnRate(word)
 	if e.RotationSpeed == 0 && e.Turning() {
 		e.Facing = e.DesiredFacing
 		e.TurnState.Active = false

@@ -97,7 +97,8 @@ func (e *Entity) setStartingIdentity(d ActorDefinition) {
 	e.Class, e.TypeID, e.Humanoid, e.Domain = d.Class, d.TypeID, d.Humanoid, d.Domain
 	e.HealthRegenPeriod, e.ManaRegenPeriod = d.HealthRegenPeriod, d.ManaRegenPeriod
 	e.SeeInvisible, e.TokenSize = d.SeeInvisible, d.TokenSize
-	e.DyingTime, e.Withdraw, e.Wimpy = d.DyingTime, d.Withdraw, d.Wimpy
+	e.DyingTime = d.DyingTime
+	e.SetRetreatThresholds(RetreatThresholds{Withdraw: d.Withdraw, Wimpy: d.Wimpy})
 	e.KnownSpells, e.Book, e.CreatureSpells, e.AutoSpells = d.KnownSpells, d.Book, d.CreatureSpells, d.AutoSpells
 	e.GainsXP, e.SuppressCorpseLoot = d.GainsXP, d.SuppressCorpseLoot
 	e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = d.GoldChance, d.TreasureMin, d.TreasureMax, d.DeathItem

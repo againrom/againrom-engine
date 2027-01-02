@@ -99,8 +99,9 @@ func (w *World) MissionBodies() (out []MissionBody) {
 		if e.Alive() || e.Decay < DecayBones || e.Decay > decayLast || loaded[e.ID] {
 			continue
 		}
+		thresholds := e.RetreatThresholds()
 		out = append(out, MissionBody{Entity: e.ID, Stage: e.Decay, ActorState: e.ActorState, PostX: e.PostX, PostY: e.PostY,
-			Withdraw: e.Withdraw, Wimpy: e.Wimpy, ScanRange: e.ScanRange, SeeInvisible: e.SeeInvisible})
+			Withdraw: thresholds.Withdraw, Wimpy: thresholds.Wimpy, ScanRange: e.ScanRange, SeeInvisible: e.SeeInvisible})
 	}
 	return out
 }
@@ -122,7 +123,8 @@ func (w *World) RestoreMissionBodies(rows []MissionBody) error {
 		e.Decay, e.Dwell, e.CorpseDecayed, e.SuppressCorpseLoot = row.Stage, 0, true, true
 		e.Stride, e.Transit, e.TransitTotal = NativeStride{}, 0, 0
 		e.ActorState, e.PostX, e.PostY = row.ActorState, row.PostX, row.PostY
-		e.Withdraw, e.Wimpy, e.ScanRange, e.SeeInvisible = row.Withdraw, row.Wimpy, row.ScanRange, row.SeeInvisible
+		e.SetRetreatThresholds(RetreatThresholds{Withdraw: row.Withdraw, Wimpy: row.Wimpy})
+		e.ScanRange, e.SeeInvisible = row.ScanRange, row.SeeInvisible
 	}
 	w.entities = next
 	return nil

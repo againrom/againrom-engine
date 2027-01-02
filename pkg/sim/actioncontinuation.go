@@ -248,6 +248,7 @@ func (w *World) Actions() ActionContinuations {
 				order.Strike = &k
 			}
 		}
+		thresholds := e.RetreatThresholds()
 		a.Actors = append(a.Actors, ActorContinuation{
 			Entity: e.ID, X: e.X, Y: e.Y, TargetX: e.TargetX, TargetY: e.TargetY,
 			HasTarget: e.HasTarget, OffMap: e.OffMap, Stall: e.Stall, Retreat: retreat,
@@ -261,7 +262,7 @@ func (w *World) Actions() ActionContinuations {
 			AcquirePursuit: e.AcquirePursuit, PursuitIdle: e.PursuitIdle,
 			AttackPhase: e.AttackPhase, AttackCountdown: e.AttackCountdown, ClientClassFixed: e.ClientClassFixed,
 			CastWait: e.CastWait, AutoSpells: e.AutoSpells, ActionClock: e.ActionClock,
-			Withdraw: e.Withdraw, Wimpy: e.Wimpy, PatrolHeadX: e.PatrolHeadX, PatrolHeadY: e.PatrolHeadY,
+			Withdraw: thresholds.Withdraw, Wimpy: thresholds.Wimpy, PatrolHeadX: e.PatrolHeadX, PatrolHeadY: e.PatrolHeadY,
 			PatrolTailX: e.PatrolTailX, PatrolTailY: e.PatrolTailY, PatrolLeg: e.PatrolLeg,
 			PostX: e.PostX, PostY: e.PostY, EscortTarget: e.EscortTarget,
 			HasEscortTarget: e.HasEscortTarget, EscortRange: e.EscortRange, CommandGroup: e.CommandGroup, Order: order, ProfileBasis: &basis,
@@ -564,7 +565,8 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		if err := n.restoreAction(e, v); err != nil {
 			return err
 		}
-		e.AutoSpells, e.ActionClock, e.Withdraw, e.Wimpy = v.AutoSpells, v.ActionClock, v.Withdraw, v.Wimpy
+		e.AutoSpells, e.ActionClock = v.AutoSpells, v.ActionClock
+		e.SetRetreatThresholds(RetreatThresholds{Withdraw: v.Withdraw, Wimpy: v.Wimpy})
 		e.ClientClassFixed = v.ClientClassFixed
 		if (v.Current == nil || !v.Current.SprayAtStart) && n.sprayAtStart(*e) && !n.swingHasRay(*e) {
 			e.HeldCastSpell, e.HeldCastLevel = e.WeaponSpell, e.WeaponSpellLevel

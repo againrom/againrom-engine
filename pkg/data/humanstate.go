@@ -318,7 +318,7 @@ func (h *HumanState) derive() error {
 	if h.HasOwner {
 		h.ManaFloor = intmath.MulDiv(int32(h.ManaReservePercent), h.ManaMax, 100)
 	}
-	h.MoverSpeed = uint8(h.Speed)
+	h.MoverSpeed = uint8(rules.HumanTurnRate(int32(h.Speed)))
 	h.Load = max(0, h.Load)
 	return nil
 }

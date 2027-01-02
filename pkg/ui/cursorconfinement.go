@@ -5,6 +5,8 @@ import (
 	"math"
 
 	"againrom/pkg/ui/cursorclip"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 type cursorConfinement struct {
@@ -62,7 +64,7 @@ func (c *cursorConfinement) within(r image.Rectangle) image.Rectangle {
 }
 
 func (c *cursorConfinement) apply() {
-	c.native.Start()
+	c.native.Start(ebiten.RunOnMainThread)
 	if !c.enabled && c.part.Empty() {
 		c.release()
 		return

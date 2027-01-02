@@ -9,6 +9,6 @@ const YUp = false
 
 type System struct{}
 
-func (*System) Start()                             {}
+func (*System) Start(func(func()))                 {}
 func (*System) Rectangle() (image.Rectangle, bool) { return image.Rectangle{}, false }
 func (*System) Clip(*image.Rectangle) bool         { return true }

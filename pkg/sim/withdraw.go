@@ -54,16 +54,17 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 	if e.ActorState == actorStateRetreat && w.retreatProgressBusy(i) {
 		return withdrawNone, nil
 	}
+	thresholds := e.RetreatThresholds()
 	// ROM1 reads HP as a signed WORD here (`AI-WITHDRAW-026`); this
 	// build compares canonical Entity.HP as int32. The shipped bounds and
 	// the unrepresentable high-health edge are recorded by DIV-352.
-	if e.HP <= e.Wimpy {
+	if thresholds.Flees(e.HP) {
 		if hostile := w.withdrawalHostiles(i, w.fleeTestRadius(i)); len(hostile) != 0 {
 			return withdrawFlee, hostile
 		}
 	}
 	// The back-off test reads no curse either (R2-ENGINE-2969).
-	if e.HP <= e.Withdraw {
+	if thresholds.BacksOff(e.HP) {
 		if hostile := w.withdrawalHostiles(i, 2); len(hostile) != 0 {
 			return withdrawBackOff, hostile
 		}
@@ -153,7 +154,14 @@ func (w *World) flightHoldsCast(i int, c bookCast) bool {
 	if !w.walksToCast(e) || !c.Retained || w.orderStateAt(i).approaching() {
 		return false
 	}
-	return w.withdrawalHolds(i) || e.HasTarget && (e.HP <= e.Wimpy || e.HP <= e.Withdraw)
+	if w.withdrawalHolds(i) {
+		return true
+	}
+	if !e.HasTarget {
+		return false
+	}
+	thresholds := e.RetreatThresholds()
+	return thresholds.Flees(e.HP) || thresholds.BacksOff(e.HP)
 }
 
 func anyLiving(w *World, list []int) bool {

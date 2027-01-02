@@ -62,3 +62,33 @@ func TestCursorConfinementNativeImportsStayInLeaf(t *testing.T) {
 		t.Errorf("cursor confinement must not reach simulation: %v", vs)
 	}
 }
+
+// A wait for the system's main queue never ends from the game's thread: on
+// macOS the main thread waits for that thread in the window loop and serves no
+// system queue meanwhile. ebiten.RunOnMainThread is the one way there.
+func TestNoSourceWaitsForTheSystemMainQueue(t *testing.T) {
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := FindModuleRoot(wd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := sourceList(root, shippedGo, "cmd", "internal", "pkg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	native := false
+	for _, f := range files {
+		native = native || f.Rel == "pkg/ui/cursorclip/native_darwin.go"
+		for _, call := range []string{"dispatch_sync", "dispatch_barrier_sync", "dispatch_async_and_wait", "_dispatch_main_q", "performSelectorOnMainThread"} {
+			if strings.Contains(string(f.Src), call) {
+				t.Errorf("%s uses %s: call ebiten.RunOnMainThread", f.Rel, call)
+			}
+		}
+	}
+	if !native {
+		t.Error("the macOS pointer limit was not read")
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -1089,7 +1090,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spaw
 			// ever reads KnownSpells from.
 			knownSpells:        h.KnownSpells | taught,
 			healthRegeneration: der.HealthRegeneration, manaRegeneration: der.ManaRegeneration,
-			rotationSpeed:      HumanTurnRate(speed),
+			rotationSpeed:      rules.HumanTurnRate(speed),
 			secondaryDamage:    der.SecondaryDamage,
 			suppressCorpseLoot: SuppressesCorpseLoot(personRowName(u, t)),
 			worn:               hworn, positions: positions, carried: hcarried}, nil

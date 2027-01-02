@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -78,20 +79,13 @@ func trainingCapAttack(a data.HumanAttack, trainingCap int32) data.HumanAttack {
 			continue
 		}
 		if int(a.Active) == j {
-			a.ToHit = intmath.Add32(a.ToHit, -sourceSkillToHitPerLevel*(level-trainingCap))
-			a.DamageBase = intmath.Add32(a.DamageBase, trainingCap/sourceSkillDamageDivisor-level/sourceSkillDamageDivisor)
+			a.ToHit = intmath.Add32(a.ToHit, rules.SkillToHit(trainingCap)-rules.SkillToHit(level))
+			a.DamageBase = intmath.Add32(a.DamageBase, rules.SkillDamage(trainingCap)-rules.SkillDamage(level))
 		}
 		a.Skill[j] = uint16(trainingCap)
 	}
 	return a
 }
-
-// The active skill's terms in the attack block: three times the level joins
-// the to-hit and a fifth of it the damage base.
-const (
-	sourceSkillToHitPerLevel = 3
-	sourceSkillDamageDivisor = 5
-)
 
 func humanSourceWithRuntime(h data.HumanState, prior sim.SourceActor) sim.SourceActor {
 	out := HumanSourceActor(h, prior.Class)

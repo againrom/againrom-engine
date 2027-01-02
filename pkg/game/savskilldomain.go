@@ -15,11 +15,7 @@ import (
 // SAVE writes the original's values; a LOAD derives the lift again from the
 // base and modifier blocks, which stay as they are.
 
-const (
-	savLevelBlock       = "UA6"
-	savSkillToHitFactor = 3
-	savSkillDamageDiv   = 5
-)
+const savLevelBlock = "UA6"
 
 // savHumanAttack returns the attack block of a Human record, or nil.
 func savHumanAttack(r *sav.DocumentRecordData) []byte {
@@ -50,10 +46,9 @@ func projectOriginalAttack(doc *sav.DocumentData) {
 		if level <= rules.ROM1SkillCap {
 			continue
 		}
-		excess := level - rules.ROM1SkillCap
-		toHit := binary.LittleEndian.Uint16(b) - uint16(savSkillToHitFactor*excess)
+		toHit := binary.LittleEndian.Uint16(b) - uint16(rules.SkillToHit(level)-rules.SkillToHit(rules.ROM1SkillCap))
 		binary.LittleEndian.PutUint16(b, toHit)
-		b[14] -= uint8(level/savSkillDamageDiv - rules.ROM1SkillCap/savSkillDamageDiv)
+		b[14] -= uint8(rules.SkillDamage(level) - rules.SkillDamage(rules.ROM1SkillCap))
 	}
 }
 

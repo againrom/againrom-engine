@@ -29,9 +29,22 @@ func HumanSpeed(base, modifier int16, load, capacity int32) (speed, kept int16, 
 	return speed, modifier, true
 }
 
+// HumanTurnRate is a Human's mover turn rate: the low byte of his speed word.
+func HumanTurnRate(word int32) int32 { return int32(uint8(word)) }
+
+// HumanOwnProtection is a Human's protection from any element before his
+// items and effects add to it: Spirit halved.
+func HumanOwnProtection(spirit int32) int32 { return spirit / 2 }
+
 // HumanProtectionCeiling is the highest elemental protection a Human of this
-// Spirit holds (R2-ENGINE-4267).
-func HumanProtectionCeiling(spirit int32) int32 { return min(spirit/2+70, 100) }
+// own protection holds (R2-ENGINE-4267).
+func HumanProtectionCeiling(own int32) int32 { return min(intmath.Add32(own, 70), 100) }
+
+// HumanProtection is the protection the derive stores: the own protection
+// plus the terms, held to the ceiling and then to 0 (MAGIC-908).
+func HumanProtection(own, terms int32) int32 {
+	return max(0, min(intmath.Add32(own, terms), HumanProtectionCeiling(own)))
+}
 
 // NativeHumanSpeed is HumanSpeed for a native Human, which holds the
 // unencumbered sum speed with the signed modifier inside it. A speed at or

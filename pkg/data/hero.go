@@ -58,14 +58,11 @@ const (
 
 // The constants of the derive itself, each read out of the image's own bytes
 // rather than out of a decompilation: the base of every exponential in the
-// graph, the damage divisor, the to-hit divisor, the to-hit multiplier on the
-// active skill and the damage divisor on it.
+// graph, the damage divisor, the to-hit divisor and the defence divisor.
 const (
 	statBase       = 1.1
 	damageDivisor  = 20
 	toHitDivisor   = 5
-	skillToHitMult = 3
-	skillDamageDiv = 5
 	defenceDivisor = 3
 )
 
