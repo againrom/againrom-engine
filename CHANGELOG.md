@@ -20,58 +20,54 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+## 0.185.0
+
 ### For players
 
-- [BASE] When a mod comes back during a mission that guests play, a thing of it that belongs to your waiting hero now waits for him. It went to the guest and could leave with her.
-- [BASE] When a mod goes off during a chain of guest missions, a companion who waited and plays the next one no longer carries plain things in place of the mod's.
-- [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
-- [ROM2] A town saved while a mission of a mod is open on the map now keeps everything also when the second copy of it inside the file is damaged. The file could name the wrong place of the party.
-- [ROM2] Mods can now bring new towns to the second game. A save made in such a town does not open in an older 1.x build. Without the mod it opens in the nearest town of the game.
-- [BASE] If your game files differ, the connection window now lists the files to check before you play. Previously the game could break off during a mission.
-- [ROM1] A thing of a mod stays one thing when the mod goes off and on during missions that guests play, and it follows the one who had it, whether he waits or plays. A hero could come home with two of it, lose it for good, or see it go to another.
-- [ROM2] A mod can now close a town of the second game. The party can always leave such a town, but cannot come back to it.
-- [ROM1] The LOAD window now names the town your party stands in after the mod of its own town is off with readable letters and one full stop. A Russian name came out unreadable.
-- [Starter] With close on Play set, a wrong flag in the extra arguments now shows a message. The starter closed and the game ended without a word.
-- [Starter] A settings file written by hand is read right with a mod section in capital letters and with one mod listed twice. A check with -help in the extra arguments no longer says that it passed.
-- [BASE] Closing the window in a network game now says that your hero could not be saved and waits. A selection also stays after the menu is opened during a right-button drag.
-- [ROM2] Play now plays after Stop once the music has faded out. The track stopped at once, and so did the music of every later screen.
-- [BASE] In a network game, an order to a cell far off the map, which only a spoiled message can bring, no longer stops every game of the session.
-- [BASE] A hire of a mod now belongs to his mod. With that mod off and another on whose hire has the same number, the men you hired became the other mod's, or his man went along unpaid. Now he waits for his own mod, and the other mod's hire is offered anew at his own price.
-- [ROM1] A hired Catapult or Ballista adds nothing to the tavern's stock after a won mission, as in the original. The tavern gets it back after the next mission you win without it.
-- [ROM1] After a won mission the tavern never has more men of a squad than the full squad. A save that the original wrote over an older one could hold a squad twice, and both came back.
-- [BASE] A map of a mod keeps its own creatures, buildings, objects and things when another mod changes the load order of the mods it requires. A pine on the map could stand as a rock.
-- [ROM1] A thing made of a mod's own material now gets that material back also when the mod of the thing is on again before the mod of the material, or when you put on one of a stack while the mod was off. It stayed plain for good.
 - [BASE] The game saves in every state of a mission or a town, and such a save opens. A unit that had been on patrol and then got another order could stop every save of the mission.
-- [BASE] In a network game, a Shop deal of a changed program that brings an item no game makes is now refused. Such a deal left a game that could be saved and not loaded, and that nobody could join.
 - [ROM1] Towers and other buildings that cast spells go on casting after you load a saved game. They fell silent, as in the original.
+- [ROM1] Selling a thing in the town shop no longer closes the game after a won mission whose next mission has no place on the world map, when that mission had been loaded from a save. One player also met a crash at a sale in Plagat after the escape from the monastery. We could not repeat his way there, so if it happens again, please send us the file from the `crashes` folder.
+- [BASE] A network game needs this version on both sides: players of other builds cannot play together with this one.
+- [BASE] If your game files differ from those of the other player, the connection window now lists the files to check before you play. Previously the game could break off during a mission.
+- [BASE] In a network game, closing the window now says that your hero could not be saved, and waits. An order to a cell far off the map or a shop deal with an item no game makes, which only a spoiled message or a changed program can bring, no longer stops or spoils the game of the others.
+- [BASE] With the spell book shut, pressing the key of a scroll and then the key of a spell now casts the spell and keeps the scroll. The click used to spend the scroll.
+- [ROM2] Mods can now bring new towns to the second game. A save made in such a town does not open in an older version. Without the mod it opens in the nearest town of the game.
+- [ROM2] A mod can now close a town of the second game. The party can always leave such a town, but cannot come back to it.
+- [BASE] A thing of a mod stays one thing when the mod goes off and on during missions that guests play, and it follows the one who had it, whether he waits or plays. A hero could come home with two of it, lose it for good, or see it go to a guest.
+- [ROM1] A thing made of a mod's own material gets that material back in whatever order the mods are turned on again, also when you put on one of a stack while the mod was off. It stayed plain for good.
+- [BASE] A hire of a mod now belongs to his mod. With that mod off and another on whose hire has the same number, the men you hired became the other mod's, or his man went along unpaid. Now he waits for his own mod, and the other mod's hire is offered anew at his own price.
+- [BASE] A map of a mod keeps its own creatures, buildings, objects and things when another mod changes the load order of the mods it requires. A pine on the map could stand as a rock.
+- [ROM1] After a won mission the tavern never has more men of a squad than the full squad. A hired Catapult or Ballista adds nothing to the tavern's stock after a won mission, as in the original: the tavern gets it back after the next mission you win without it.
+- [ROM2] A town saved while a mission of a mod is open on the map keeps everything also when the second copy of it inside the file is damaged. The file could name the wrong place of the party.
+- [ROM1] The load window names the town your party stands in with readable letters after the mod of its own town is off. A Russian name came out unreadable.
+- [ROM2] Play now plays after Stop once the music has faded out. The track stopped at once, and so did the music of every later screen.
+- [BASE] A selection stays when you open the menu during a right-button drag.
 - [Starter] After a press that starts the game, a mission or the editor, the start buttons turn grey for about five seconds, so fast clicks start one game. They come back at once when the start fails. Every click used to start another game.
-- [ROM1] The town shop buys and sells again after a won mission whose next mission has no place on the world map. Selling a thing there could close the game.
+- [Starter] With close on Play set, a wrong flag in the extra arguments now shows a message. The starter closed and the game ended without a word. A check with `-help` in the extra arguments no longer says that it passed.
+- [Starter] A settings file written by hand is read right with a mod section in capital letters and with one mod listed twice.
 
 ### For map makers and modders
 
-- [BASE] Redo of a town's name or of an added character now brings its name back in both languages after you typed a text in another tab. A town lost its name without a word, and a character showed the other language's name or could not be redone.
-- [BASE] A new title or briefing of a mission whose texts stand in page files now changes one language. The game in the other language showed the new text in place of its own page, and the editor showed one language's page under both.
-- [BASE] The check of a mod now names an item that is sold in shops and has no price. It stood on the shelf and could not be bought.
-- [BASE] Two mods that set one town's name or brief, one as text and one by a key, are now refused without a load order, as the guide says. The same holds for `stages` and `from` of an inn row, and a later tavern or shop row of one chapter keeps an earlier mod's `from`.
-- [Starter] A double click on the map editor button now opens one editor. It used to open two.
-- [BASE] The check of a mod no longer calls a right script broken over a count, a reach or a hire level held in a name, such as a count of 0 behind an `if` or one that grows in a loop. A wrong number written in the call itself is still named.
-- [BASE] A mod script can take a unit off the map with `remove_unit`: no body, no loot, no experience. Heroes and the people a mission needs stay. In the example `familiar` a squirrel keeps the hero company for thirty seconds.
 - [ROM2] A mod can now add a town to the second game: a `[[town]]` with a new `id` and `key` in `data/towns.toml`. After the win of the mission in `opens-after` it stands on the world map. It has a square, music, an inn for the rows of mods and a shop, and `stock` says which town of the game the goods follow. The example `lantern` is such a town.
 - [ROM2] `closes-after` in a `[[town]]` row takes a town of the second game off the world map after the win of a mission, and `off = true` takes it off from the start. It works on Kaarg, the town of the druids and a town of a mod. If a main mission is given only in the closed town, the check refuses the mod and says which row to write. The example `kaarg-burnt` shows it.
-- [BASE] A mod script can hurt a unit with `deal_damage`, and the unit can die of it. Loot, the count of kills and `on_kill` come as after any death. In the example `thorn-ring` a silver ring hurts the enemies beside its bearer.
-- [BASE] `on_before_damage` is also asked about the harm of a script, with the cause `"script"`.
-- [BASE] A mod script can cast a spell with `cast_spell`, from a unit or from a cell, without mana and book. A save keeps the spell in flight, the fire it leaves and the poison. In the example `burster` a dying orc leaves a Fire Ball.
-- [ROM2] The Towns page of the editor now adds a town to the second game, sets when a town opens and closes and whose goods its shop sells, and closes Kaarg or the druids' town. The mark of a mod's town is dragged on the World map page in both games. The assistant does the same.
-- [BASE] A mod can now put its small button into each of the four corners of the statistics card below the portrait in a mission. It works like the one in the corner of the portrait.
-- [BASE] In the map editor, Undo after saving a renumbered global now gives back the maps that are not open and the town offers. An offer naming the global made Undo refuse.
-- [BASE] The command-line check of a mission now opens the map the game opens when a mod replaces it for one class or sex. The guide no longer says in one place that such a row is refused.
-- [BASE] In the map editor, units keep the colours of their player on sharper unit pictures.
-- [BASE] The check of a mod now says plainly when two mods bring a hire under one number. The two examples of the guide no longer share a number.
+- [ROM2] The Towns page of the editor adds a town to the second game, sets when a town opens and closes and whose goods its shop sells, and closes Kaarg or the druids' town. The mark of a mod's town is dragged on the World map page in both games. The assistant does the same.
 - [BASE] A mod script can give a unit of a computer player an order with `order_unit`: move, attack, patrol, guard, defend, follow and the rest. The check names a wrong order or a target the order does not take.
-- [BASE] `on_item_used` tells a mod when a unit spends a potion, a scroll or a book, and how much health it gave.
-- [BASE] `on_gear_changed` tells a mod when a hero changes what he wears, with the things he put on and the things he took off.
-- [BASE] The editor now takes a new text of a town talk on the English second game; it refused every one. A line of a game text that a mod leaves as it was stays byte for byte.
+- [BASE] A mod script can hurt a unit with `deal_damage`, and the unit can die of it. Loot, the count of kills and `on_kill` come as after any death, and `on_before_damage` is asked about it with the cause `"script"`. In the example `thorn-ring` a silver ring hurts the enemies beside its bearer.
+- [BASE] A mod script can cast a spell with `cast_spell`, from a unit or from a cell, without mana and book. A save keeps the spell in flight, the fire it leaves and the poison. In the example `burster` a dying orc leaves a Fire Ball.
+- [BASE] A mod script can take a unit off the map with `remove_unit`: no body, no loot, no experience. Heroes and the people a mission needs stay. In the example `familiar` a squirrel keeps the hero company for thirty seconds.
+- [BASE] `on_item_used` tells a mod when a unit spends a potion, a scroll or a book, and how much health it gave. `on_gear_changed` tells when a hero changes what he wears, with the things he put on and the things he took off.
+- [BASE] A mod can put its small button into each of the four corners of the statistics card below the portrait in a mission. It works like the one in the corner of the portrait.
 - [BASE] A map added to a mod and opened in its tab now stays unsaved until it is written. Switching tabs or closing it dropped the map without a word, and Save mod then wrote a mission that named a missing file; such a save is now refused.
+- [BASE] Redo of a town's name or of an added character brings its name back in both languages after you typed a text in another tab. A town lost its name without a word, and a character showed the other language's name or could not be redone.
+- [BASE] A new title or briefing of a mission whose texts stand in page files now changes one language. The game in the other language showed the new text in place of its own page, and the editor showed one language's page under both.
+- [BASE] Undo after saving a renumbered global gives back the maps that are not open and the town offers. An offer naming the global made Undo refuse.
+- [BASE] The editor takes a new text of a town talk on the English second game; it refused every one. A line of a game text that a mod leaves as it was stays byte for byte.
+- [BASE] In the map editor, units keep the colours of their player on sharper unit pictures.
+- [BASE] The check of a mod names an item that is sold in shops and has no price, and says plainly when two mods bring a hire under one number. It no longer calls a right script broken over a count, a reach or a hire level held in a name; a wrong number written in the call itself is still named.
+- [BASE] Two mods that set one town's name or brief, one as text and one by a key, are now refused without a load order, as the guide says. The same holds for `stages` and `from` of an inn row, and a later tavern or shop row of one chapter keeps an earlier mod's `from`.
+- [BASE] The command-line check of a mission opens the map the game opens when a mod replaces it for one class or sex.
+- [BASE] Known, to be cured later: when a mission has no row of its own, the editor puts the payment of its tavern quest back to 0. Write the `[[mission]]` row by hand.
+- [BASE] Known, to be cured later: the editor saves a size or a join that does not fit without a word, and the mod then does not start. Undo and Save put it right.
 
 ## 0.184.0
 
@@ -226,193 +222,3 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] A mission can be run with mods without a window, so a mod can be checked from a scenario file. Shop scenarios pick the visible copy of an item after scrolling.
 - [BASE] `savtool set` writes only to a new file and refuses numbers that do not fit.
-
-## 0.182.0
-
-### For players
-
-- [ROM2] Saved games now keep your hero's class and face and the true kill count. Item classes and finished bodies are recorded correctly too, and older saves are corrected when loaded.
-- [BASE] You can save and reload large missions with more than 65,535 saved records, including maps with thousands of separate loot items.
-- [BASE] You can save immediately after a blast destroys a building queued for attack.
-- [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
-- [BASE] If saving a character fails between network maps, you can retry before leaving the map.
-- [BASE] If an automatic save fails as you quit, the game stays open and shows the error. You can save again or quit.
-- [BASE] Failed quick saves and automatic saves no longer leave an extra numbered copy on each retry.
-- [BASE] You can delete a single save even when the disk has no room for another copy. A failed deletion closes the question.
-- [BASE] F3 loads the latest quick save even if an older file was temporarily unreadable when you pressed F2.
-- [ROM2] Typing a title on Empty Slot keeps older saves whose file names only look the same. A save that appears while the game is writing is kept too, under its own name.
-- [BASE] Save and Load wait for automatic saves to finish before listing files.
-- [BASE] The Load list refreshes a replaced save in the game folder even if its size and time stayed the same. Files too large to be saves are skipped.
-- [BASE] On Linux, an installed save named like one in your own list opens its own file and stays read-only.
-- [ROM2] The first automatic save counts time from arrival in town, so creating a hero takes none of the interval.
-- [BASE] Leaving a multiplayer map keeps a character that a second copy of the game saved under the same file name.
-- [BASE] Loading a damaged mission save with the wrong kind of item data now reports an error instead of crashing.
-- [BASE] Loading a damaged save now reports an error if a weapon points to the wrong data for its spell.
-- [ROM1] Loading a damaged save with a missing or invalid step before an attack now reports the error before play resumes.
-- [BASE] A loaded original save now says when some hero roles of the mission were not restored.
-- [BASE] Optimised pathfinding no longer hangs when neighbouring cells cost nothing to cross.
-- [BASE] Loading during a spell keeps its pending impact sound without repeating the cast. It plays once when due.
-- [BASE] Loading on pause shows active spell effects, including Shield rings, before time starts again.
-- [BASE] A shot still in flight stays the same shot when you load a game and save it again.
-- [BASE] Loading a save made while reading two scrolls now keeps the first spell separate from the scroll in hand when both spells can be identified.
-- [BASE] A scroll deep in a large pack can target a fallen unit after loading a save.
-- [ROM2] A spell shortcut now reads scrolls from the heroes carrying them.
-- [ROM2] Adding a hero to the selection while aiming a book scroll includes that hero in the cast.
-- [BASE] A staff can still fire a charged shot or cast an area spell where its target died.
-- [BASE] Fighters keep attacking while their target falls. Once it dies, they finish any swing under way and look for another enemy on their next group turn.
-- [BASE] A mage who gets back on his feet through an item while still in the first stage of dying now grunts when he drains life.
-- [BASE] Fighters gain the accuracy and damage of a higher weapon skill as soon as it rises.
-- [BASE] A mod can let fighters learn from misses and from wounds they survive. Choose the two shares in the starter.
-- [BASE] A mod can help a party mage practise a weaker school or keep mana for healing.
-- [BASE] When you select a group, the first unit in the order now determines which commands are available. The same order is used when picking a voice for the group.
-- [BASE] A companion who changes sides no longer carries out a group order still waiting from the previous player.
-- [BASE] In network games, pressing the pickup key during a swing now collects the sack after the blow.
-- [ROM1] After loading a save made while a unit was turning, an attack order now lets the turn and the step it began finish first. Before, the unit turned to the target at once.
-- [BASE] After loading a game saved mid-turn, a unit keeps facing the same way on screen until it starts walking or gets a new order.
-- [BASE] After loading, a fighter who fell mid-step finishes sliding into place.
-- [ROM2] Loading an idle unit no longer gives it an extra order, and a mission save now records a unit's speed on its current cell.
-- [ROM2] A hero sent far away whose path is closed on the way now keeps the order and no longer starts attacking the units around him.
-- [ROM2] After a failed escape, a computer mage can walk into Teleport range of the original target.
-- [ROM2] After loading a save, a computer fighter who reached the end of his route can still attack nearby enemies, even when the occupied goal is several cells away.
-- [ROM2] Abandoning or restarting a mission restores the shortcuts you had on entry, even after saving and loading in town.
-- [BASE] A finished quest that later fails now gives a failure notice.
-- [BASE] Scripts that return or swap units on the map now leave visitors inside shops and inns until they leave.
-- [BASE] Network inns confirm a quest or reward only after the choice succeeds.
-- [BASE] Inn rewards show the correct item count and label allies separately.
-- [BASE] The quest panel keeps the target name shown at the inn.
-- [BASE] A dialogue reply whose condition has ended no longer pays its reward. The page is shown again with the replies you can still take.
-- [BASE] A shop now applies an attribute potion or leaves it where it was. Before, a failed drink could cost you the potion.
-- [BASE] A potion drunk in a shop on a mission map now takes effect. Before, the whole visit's deal could be dropped without a word.
-- [BASE] Returning a dragged item in a shop, or scrolling a shelf with the mouse button held, no longer uses that item or puts its replacement on the counter.
-- [ROM2] If another customer buys the last item you are dragging in a map shop, the drag ends. Identical goods from separate shelf places stay separate on the counter.
-- [ROM2] A shop returns the exact item you put on the table even when the game has no description of it.
-- [ROM2] Drag one gold coin in the shop or hold Shift to lift the whole purse. Returning the coins temporarily raises the shown balance without changing what you can spend.
-- [ROM1] After loading a town save with identical potions in separate stacks, you can sell the stack you choose.
-- [ROM1] When a map shop has two equal stacks, returned goods once again join the first matching stack.
-- [ROM2] Shop labels show the names that mods give to individual items.
-- [ROM2] In town a hero or companion who carries more than he can bear now shows and saves his lower speed, as in a mission. Before, the town showed his full speed.
-- [BASE] Mod clothing can have wear places of its own. It leaves the pack when worn, counts its protection, weight and magic, and shows in E, the shop and the inn.
-- [BASE] A save in which extra clothing from a mod is worn is written as .savx.
-- [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
-- [BASE] The description of a spare weapon shows only its own spells.
-- [BASE] Changing gear with a shortcut during a drag no longer lets you drop the replacement by mistake.
-- [ROM1] An item dragged from the pack or the figure and let go over a hired man now falls at the feet of the one who held it. Before, it could fall on a cell next to him.
-- [BASE] On a map without placed units, clearing a selection without a pack brings back the first hero's pack.
-- [BASE] A mod can add buttons and windows, opened from a button or a shortcut set in Keys; a shared button offers a list. Up to three mod readouts can show on the map, hidden together or separately in Game Options.
-- [BASE] Mod settings can change during a mission: shared ones under Mods in the game options, a hero's from the button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
-- [BASE] Mod pages use the settings window and show which mod they belong to. Long menus open a scrolling Mods list, and mods can add more pages to the main and game menus.
-- [BASE] Ctrl+Shift+F9 in a mission, or when trying a map, shows the debug mode: every creature's orders, way and goal, even for creatures you cannot see. It outlines the areas the map's triggers watch and tells whether they have fired and their conditions hold.
-- [BASE] After the `#show map` cheat the cards of enemy people stay open in later missions and after a load, until `#hide map`, as in the original. Before, you had to give the command again.
-- [BASE] A speed, retreat or tips choice made by a key now says when it cannot be saved.
-- [BASE] Pressing a volume shortcut at 100% no longer reports a save error on a read-only profile.
-- [BASE] Turning on Animation and Lighting together now keeps both on after you press OK and after a restart.
-- [BASE] Dragging from the minimap across the command bar no longer activates a command or swallows the next map click.
-- [BASE] On custom maps, creatures and buildings of unknown types no longer appear on the minimap or respond to clicks.
-- [BASE] Some custom buildings that look like shops no longer sell goods.
-- [ROM1] A save marked as being in town now opens in town even if it also names a mission.
-- [ROM2] Loading a victory when the campaign has already reached its final stage now starts the ending without another click.
-- [BASE] Loading a victory that goes straight to the ending now skips the victory sound, the victory panel and the map music.
-- [BASE] The credits music starts once, after the final movie.
-- [BASE] After the computer has run long enough for its clock to wrap, a unit that has yet to speak waits two seconds to answer a selection and three to answer an order.
-- [BASE] In network games the automatic spell mark stays visible while the order travels, so a second press switches it off.
-- [ROM2] After joining a network game, press Ctrl+T to show or hide your current, average and peak incoming data rates.
-- [BASE] In network games the debug mode of the map is off unless the host allows it in his starter. Each player then sees only his own creatures.
-- [BASE] While the multiplayer map list refreshes, the host keeps the chosen map, and OK or Enter no longer starts the first map instead. Guests no longer see a brief switch to the first map.
-- [ROM2] Replacing a multiplayer map under the same name now changes which characters can enter it as soon as you reopen the list.
-- [BASE] The host sees the name of the map sent to the other players, even after replacing the file.
-- [BASE] If a character file changes in the lobby, choose the character again before starting the map.
-- [BASE] A host whose character has the exact name of a computer player must choose another map or rename the character.
-- [BASE] Highlighting a grey map keeps the last playable map selected for the guest.
-- [BASE] Create waits for a connecting player to send their character and receive the map.
-- [ROM2] Joining while the host chooses a new map opens the same map list and chat for both players.
-- [BASE] The waiting room shows Cyrillic map file names in the Russian menu font.
-- [BASE] If hosting fails, a message on the map explains why you are playing alone.
-- [BASE] Messages from a map stay out of the chat while choosing the next map.
-- [BASE] When another player asks for more information in a conversation, you can read the next page too.
-- [BASE] A repeating question in a network game now waits its turn behind other conversations.
-- [BASE] A guest who starts a conversation sees the words and choices for their own hero. The host reads the same words.
-- [BASE] A player whose unit triggered a question keeps the answer even if another trigger immediately gives the unit away.
-- [ROM2] When a player leaves a team match, a rune still carried returns home as that player is removed. A rune dropped before then stays on the ground.
-- [Starter] The starter's buttons now go down when pressed, light up under the pointer, act when the button is released and click with your game's own sound.
-- [Starter] A missing game folder stays in Settings. Play and Editor use a working copy when one is available.
-- [Starter] If the starter cannot save your settings when you switch games and play, it shows the first warning in full. The game still starts.
-- [Starter] When the starter reads an old settings file, it keeps modules meant only for the other game off each game's list, even if you close it straight away.
-- [Starter] The editor follows the modules of the selected game even when two starter windows save changes in turn.
-- [Starter] If a module changes while you type a number, the starter keeps the edit with the same setting and drops it if that setting is gone.
-- [Starter] The plus and minus buttons stop at the largest and smallest allowed numbers, even for the widest number ranges a module can use.
-- [BASE] The starter now says when the game data passed its check. Starting the game can still require other settings.
-- [BASE] The starter keeps the latest check result even when an earlier check finishes last.
-- [BASE] The starter keeps quotes around names with spaces when you paste extra arguments.
-
-### For map makers and modders
-
-- [BASE] Saving one map keeps a copy of outside changes when you later save another open map over them.
-- [BASE] Save As leaves another open map alone even if its file has moved.
-- [BASE] Saving one map starts a recovery copy for unsaved work in the other tabs, even before the first timed copy.
-- [ROM1] Saving a map leaves untouched dialogues alone and keeps a copy if you and someone else edited the same dialogue.
-- [ROM1] Saving map texts leaves existing backup folders and nested translation folders alone.
-- [ROM1] If replacing the text folder fails, the editor restores the previous map or keeps its backup.
-- [BASE] If the editor cannot keep the current map and its texts in the mod draft, it explains why and keeps the mission open when you switch or remove it.
-- [BASE] Closing the last map keeps unsaved changes to the mod in the mod window.
-- [BASE] Undoing a mission removal after switching tabs no longer brings back discarded drafts from another open map.
-- [BASE] Undo and Redo work on the mod title after switching maps and keep changes to other fields.
-- [ROM1] Undoing a saved text change in a mod marks the map as changed and asks you to save before closing.
-- [ROM1] Undoing a new event page and saving removes the page from the map folder.
-- [ROM1] Publishing saves changes in all open maps before building the mod archive.
-- [ROM1] Publishing a mod with dependencies checks new mission reports against the dialogues you just saved.
-- [BASE] Publishing warns about pictures copied into this mod, including those in disabled entries. Pictures from required mods are no longer listed.
-- [BASE] New packages and test play report mission file errors. Recovery keeps unfinished missions beside the map.
-- [BASE] New mission packages keep character adjustments and the replacement party's gold.
-- [BASE] Replacement missions show their companion and hero restrictions. The mission command also respects read-only values.
-- [BASE] The map editor now uses the active mods and your mod settings of the game you are editing, in its previews and in test play.
-- [BASE] The editor's assistant connection now works on mod pages and maps through a few shared commands: read, find, set, add, copy, move, remove and paint. The old map and page commands are gone, so refresh the tool list and update scripts.
-- [BASE] An assistant can read a row or map entry to see its values, choices and commands, and preview changes. It can change many at once and undo them in one step.
-- [ROM2] An assistant can add shop stock or an inn offer by naming the building.
-- [BASE] Switching off the editor's assistant connection closes its window and hides the old address and token.
-- [BASE] A mod's creature page in the first game can take all creatures of the second game in one step, even with no map open: the fifth tier of shared ones and all tiers of the others, with weapons and spells.
-- [BASE] The Creatures page now edits a creature's weapon, spells and magic skills. Skeletons whose bodies another class draws can be taken too.
-- [ROM1] Importing a creature now leaves creatures from required mods and existing picture and sound folders intact.
-- [BASE] A mod can bring a spell only the other game has, and mages learn and cast it. The first game can take Ice Missile, Blizzard and Diamond Dust with their casters, books and scrolls; the second takes Fire Sacrifice and Freezing Cloud, without books and scrolls in the shops.
-- [ROM1] The card of a person placed on a map now offers the open mod's and required mods' dolls after the game's faces. The card and the map check name a face whose doll is gone.
-- [BASE] Adding a doll now skips face numbers used by required mods.
-- [ROM1] The picture list shows the new image even when a replacement PNG has the same size.
-- [ROM1] Cancelling a picture replacement discards the crop so you can choose a fresh one.
-- [ROM1] Copying a spell without a custom icon clears the old custom icon at its destination.
-- [ROM1] The import help lists the kinds of items you can copy.
-- [ROM1] Importing two entries under the same new name reports the conflict before either is written.
-- [BASE] You can enter zero for a spell multiplier. Clearing the box still restores the game default.
-- [BASE] Changing a mod setting refreshes the spells that use it, including on undo.
-- [BASE] A batch edit now uses the choices available after each change, so reordering a list keeps a default selected by name.
-- [BASE] A page edit lists all files it would replace. Confirmation applies only to those edits and that draft.
-- [ROM2] Deleting an inn with a high map number also removes its offer.
-- [BASE] Unit cards compare the full game values with the map, even when the display shortens a large number.
-- [BASE] When choice lists overlap, clicking selects from the list drawn on top.
-- [BASE] Painting, resizing and randomizing heights clear the previous save message.
-- [BASE] The height report includes slope changes outside the brush outline.
-- [BASE] The editor recognizes extended script, text and speaker sections and the extra sections in second-game maps.
-- [BASE] The trigger preview skips a saved condition when several entries share its number.
-- [BASE] The map script listing explains which party and name links were missing from its run. A second party member can still be found in play.
-- [BASE] New map saves keep the building numbers that scripts expect, even very large ones.
-- [ROM1] In mission dialogue, naming a mercenary type now shows a living hire of that type when available.
-- [BASE] Scenario reports use the same dialogue pages as the game, including mission sections and character presence in the second game.
-- [BASE] Loading an extended map with two creatures sharing a number keeps dialogue rewards tied to the right script actions.
-- [BASE] On extended maps, a missing companion now counts as zero in the same checks for dialogue replies and triggers.
-- [ROM1] On extended maps that count up a script counter, the editor keeps new variables and once-only replies off that counter and reports existing conflicts.
-- [ROM1] A teleport trigger moves a large unit to the nearest free spot when the destination overlaps the unit.
-- [BASE] When equipment drives mind and reaction below zero in total, the saved sight range keeps the same fraction as the character sheet.
-- [BASE] Town descriptions flag unsafe sound and position choices. A repeating draw can no longer freeze the square.
-- [BASE] Towns recognize conditional menu buttons and flag instructions that mix two actions.
-- [BASE] A mod setting can be marked to change in play, for the whole mod or for each hero, and the game builds its page. Rules can read and change it, and a page can show it as a check box or slider with buttons to change or reset it.
-- [BASE] Scripts can add buttons, fill standard windows and show the selected hero or a monster tally in both games.
-- [BASE] A mod can add more than three pages to the main menu and more than two to the game menu, including in the editor.
-- [BASE] A mod choice given as its label now takes that choice even when the labels are numbers.
-- [BASE] Write a combat rule in a script. Check names the mod that supplies it, and the trace shows each decision and the experience gained.
-- [BASE] A script can choose a spell and a visible target for a free mage, but is never offered an area spell that would hurt the mage, your units or allies. The mod guide has two complete examples.
-- [BASE] A mod's items can name where clothing is worn: gambeson, trousers, cloak, underwear or a place of your own. Update older clothing layer and anchor settings before loading the mod.
-- [BASE] On Wear positions in the editor, add clothing places and choose where the fighter and mage draw them.
-
-### For developers
-
-- [BASE] Campaign reports now read maps and look up units using the rules of the detected game.
-- [BASE] Tavern screenshots and scripted NPC conversations now find the Talk button even when its caption changes.
-- [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
