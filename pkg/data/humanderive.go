@@ -72,73 +72,184 @@ func HumanBaseSpeed(reaction int32, rider bool) int32 {
 	return speed
 }
 
+// humanOwn is a Human's own numbers: what the formulas give from the
+// statistics, experience and skill, before any term adds to them.
+type humanOwn struct {
+	health, mana             int32
+	sight, capacity          int32
+	speed                    int32
+	damageBase, damageSpread int32
+	toHit                    int32
+	defence, armour          int32
+	protection               int32
+}
+
+// humanOwnNumbers fills the own numbers from the input and the effective
+// level of the active skill, 0 for none.
+func humanOwnNumbers(in HumanInput, level int32) (humanOwn, error) {
+	var own humanOwn
+	body, reaction, mind, spirit := in.Stat[0], in.Stat[1], in.Stat[2], in.Stat[3]
+	growth := humanGrowth(in.Experience)
+	health, err := humanHealth(body, growth, in.Fighter)
+	if err != nil {
+		return own, err
+	}
+	own.health = health
+	if own.mana, err = humanMana(spirit, growth, in.ManaPool, in.Fighter); err != nil {
+		return own, err
+	}
+	own.sight = humanSight(mind, reaction, in.Sight)
+	own.capacity = humanCapacity(body)
+	own.speed = humanSpeed(reaction, in.Rider, in.Speed)
+	if own.damageBase, own.damageSpread, err = humanDamage(body, level); err != nil {
+		return own, err
+	}
+	if own.toHit, err = humanToHit(body, reaction, level); err != nil {
+		return own, err
+	}
+	own.defence, own.armour = humanDefence(reaction), humanArmour()
+	own.protection = humanProtection(spirit)
+	return own, nil
+}
+
+// humanSkills restores the skill block: General passes through and the
+// trained slots are held to the training cap plus their bonus (DIV-2217).
+func humanSkills(in HumanInput) [SkillSlots]int32 {
+	skills := [SkillSlots]int32{SkillGeneral: in.Skill[SkillGeneral]}
+	for i := SkillGeneral + 1; i < SkillSlots; i++ {
+		skills[i] = rules.EffectiveSkillWord(in.Skill[i], in.Terms.SkillBonus[i], in.TrainingCap, in.SkillsUnfloored)
+	}
+	return skills
+}
+
+// humanActiveLevel is the effective level of the active skill, 0 for none.
+func humanActiveLevel(skills [SkillSlots]int32, active int32) int32 {
+	if active <= SkillGeneral || active >= SkillSlots {
+		return 0
+	}
+	return skills[active]
+}
+
+// humanGrowth is the experience's growth term, the logarithm both pools take.
+func humanGrowth(experience int32) float64 {
+	return logBase11(float64(experience)/poolXPDivisor + 1)
+}
+
+// humanPool adds a pool's growth term to its base and scales by the stat's,
+// truncating between the two products (HERO-HP-005, HERO-MP-006).
+func humanPool(base, stat int32, growth, multiplier float64) (int32, error) {
+	v, err := humanFTOL(float64(base) + float64(growth*multiplier))
+	if err != nil {
+		return 0, err
+	}
+	return humanFTOL(float64(v) * (pow11(stat)/poolGrowthDivisor + 1))
+}
+
+// humanHealth is the health pool: Body's arm, doubled when the fighter flag
+// is set; a zero base stays zero (HERO-HP-005).
+func humanHealth(body int32, growth float64, fighter bool) (int32, error) {
+	multiplier := float64(1)
+	if fighter {
+		multiplier = classMult
+	}
+	base := intmath.Clamp32(int64(body) * int64(multiplier))
+	if base == 0 {
+		return 0, nil
+	}
+	return humanPool(base, body, growth, multiplier)
+}
+
+// humanMana is the mana pool, present only with a mana column: Spirit's arm,
+// doubled when the fighter flag is clear (HERO-MP-006).
+func humanMana(spirit int32, growth float64, manaPool, fighter bool) (int32, error) {
+	if !manaPool {
+		return 0, nil
+	}
+	multiplier := float64(classMult)
+	if fighter {
+		multiplier = 1
+	}
+	return humanPool(intmath.Clamp32(int64(spirit)*classMult), spirit, growth, multiplier)
+}
+
+// humanSight is the sight word in 1/256 cell: the authored whole-cell sight
+// when one is set, else the stat word (HERO-SIGHT-007).
+func humanSight(mind, reaction, authored int32) int32 {
+	if authored != 0 {
+		return authored << 8
+	}
+	return rules.SightSubCells(mind, reaction)
+}
+
+// humanCapacity is the carry capacity: Body times ten plus one, capped
+// (HERO-SIGHT-007).
+func humanCapacity(body int32) int32 {
+	return intmath.Clamp32(int64(body)*capacityMultiplier + capacityAddend)
+}
+
+// humanSpeed is the own speed: the authored base when one is set, else
+// HumanBaseSpeed (HERO-SPEED-008).
+func humanSpeed(reaction int32, rider bool, authored int32) int32 {
+	if authored != 0 {
+		return authored
+	}
+	return HumanBaseSpeed(reaction, rider)
+}
+
+// humanDamage is the damage pair: Body's power over twenty truncated, plus
+// the active level's fifth on the base (HERO-DAMAGE-022, DIV-7018).
+func humanDamage(body, level int32) (base, spread int32, err error) {
+	damage, err := humanFTOL(pow11(body) / damageDivisor)
+	if err != nil {
+		return 0, 0, err
+	}
+	return intmath.Add32(damage, level/skillDamageDiv), damage, nil
+}
+
+// humanToHit is the own to-hit: Body's and Reaction's powers over five
+// truncated, plus three a level of the active skill (HERO-DAMAGE-022).
+func humanToHit(body, reaction, level int32) (int32, error) {
+	toHit, err := humanFTOL((pow11(body) + pow11(reaction)) / toHitDivisor)
+	if err != nil {
+		return 0, err
+	}
+	return intmath.Add32(toHit, skillToHitMult*level), nil
+}
+
+// humanDefence is the own defence: Reaction over three.
+func humanDefence(reaction int32) int32 { return reaction / defenceDivisor }
+
+// humanArmour is the own armour: every point of it is a term's.
+func humanArmour() int32 { return 0 }
+
+// humanProtection is the own protection: Spirit halved, one number for the
+// five schools.
+func humanProtection(spirit int32) int32 { return spirit / spiritHalfDivisor }
+
 // DeriveHuman is the one Human derive (HERO-ORDER-014). Every Human goes
 // through it: native heroes, the party, rearm and placed persons through
 // Hero.Recompute, original-SAV, source-backed and town Humans through
-// HumanState. Its steps: the two pools with a
-// truncation between products (HERO-HP-005, HERO-MP-006), sight and capacity
-// (HERO-SIGHT-007), speed (SAV-1116, rules.HumanSpeed), the damage pair and
-// to-hit, the skill restore (DIV-2217), defence and protection, the fold of
-// the modifier terms and the final clamps. A mod formula attaches here.
+// HumanState. Its steps: the effective skills, the own numbers, the terms
+// added to them — the speed's overload through rules.HumanSpeed (SAV-1116) —
+// and the clamps. A mod formula attaches here.
 func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	out := HumanOutput{Stat: in.Stat}
-	body, reaction, mind, spirit := out.Stat[0], out.Stat[1], out.Stat[2], out.Stat[3]
-	growth := logBase11(float64(in.Experience)/poolXPDivisor + 1)
-	pool := func(base, stat int32, multiplier float64) (int32, error) {
-		v, err := humanFTOL(float64(base) + float64(growth*multiplier))
-		if err != nil {
-			return 0, err
-		}
-		return humanFTOL(float64(v) * (pow11(stat)/poolGrowthDivisor + 1))
+	skills := humanSkills(in)
+	// The block a failed derive returns holds the fields filled before the
+	// error; Hero.recompute reads it past the error.
+	own, err := humanOwnNumbers(in, humanActiveLevel(skills, in.Active))
+	if err != nil {
+		out.HealthMax = own.health
+		return out, err
 	}
-	healthMultiplier, manaMultiplier := float64(1), float64(classMult)
-	if in.Fighter {
-		healthMultiplier, manaMultiplier = classMult, 1
-	}
-	var err error
-	if base := intmath.Clamp32(int64(body) * int64(healthMultiplier)); base != 0 {
-		if out.HealthMax, err = pool(base, body, healthMultiplier); err != nil {
-			return out, err
-		}
-	}
-	if in.ManaPool {
-		if out.ManaMax, err = pool(intmath.Clamp32(int64(spirit)*classMult), spirit, manaMultiplier); err != nil {
-			return out, err
-		}
-	}
-	out.Sight = rules.SightSubCells(mind, reaction)
-	if in.Sight != 0 {
-		out.Sight = in.Sight << 8
-	}
-	out.Capacity = intmath.Clamp32(int64(body)*capacityMultiplier + capacityAddend)
-	out.BaseSpeed = HumanBaseSpeed(reaction, in.Rider)
-	if in.Speed != 0 {
-		out.BaseSpeed = in.Speed
-	}
-	speed, kept, ok := rules.HumanSpeed(int16(intmath.Word(out.BaseSpeed)), int16(intmath.Word(in.Terms.Speed)), in.Load, out.Capacity)
+	t := in.Terms
+	out.HealthMax, out.ManaMax = own.health, own.mana
+	out.Sight, out.Capacity, out.BaseSpeed = own.sight, own.capacity, own.speed
+	speed, kept, ok := rules.HumanSpeed(int16(intmath.Word(own.speed)), int16(intmath.Word(t.Speed)), in.Load, own.capacity)
 	if !ok {
 		return out, fmt.Errorf("Human derive would divide by zero capacity")
 	}
-	out.Speed, out.SpeedModifier = int32(speed), int32(kept)
-	damage, err := humanFTOL(pow11(body) / damageDivisor)
-	if err != nil {
-		return out, err
-	}
-	toHit, err := humanFTOL((pow11(body) + pow11(reaction)) / toHitDivisor)
-	if err != nil {
-		return out, err
-	}
-	out.DamageBase, out.DamageSpread = damage, damage
-	out.Skill[SkillGeneral] = in.Skill[SkillGeneral]
-	for i := SkillGeneral + 1; i < SkillSlots; i++ {
-		out.Skill[i] = rules.EffectiveSkillWord(in.Skill[i], in.Terms.SkillBonus[i], in.TrainingCap, in.SkillsUnfloored)
-	}
-	if in.Active > SkillGeneral && in.Active < SkillSlots {
-		level := out.Skill[in.Active]
-		toHit = intmath.Add32(toHit, skillToHitMult*level)
-		out.DamageBase = intmath.Add32(out.DamageBase, level/skillDamageDiv)
-	}
-	t := in.Terms
+	out.Speed, out.SpeedModifier, out.Skill = int32(speed), int32(kept), skills
 	out.HealthMax = intmath.Add32(out.HealthMax, t.HealthMax)
 	if in.HealthMax != 0 {
 		out.HealthMax = in.HealthMax
@@ -149,13 +260,14 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	}
 	out.Sight = intmath.Add32(out.Sight, t.Sight)
 	out.Capacity = intmath.Add32(out.Capacity, t.Capacity)
-	out.ToHit = intmath.Add32(toHit, t.ToHit)
-	out.DamageBase = max(0, intmath.Add32(out.DamageBase, t.DamageBase))
-	out.DamageSpread = max(0, intmath.Add32(out.DamageSpread, t.DamageSpread))
-	out.Defence = max(0, intmath.Add32(reaction/defenceDivisor, t.Defence))
-	out.Absorption = max(0, t.Absorption)
+	out.ToHit = intmath.Add32(own.toHit, t.ToHit)
+	out.DamageBase = max(0, intmath.Add32(own.damageBase, t.DamageBase))
+	out.DamageSpread = max(0, intmath.Add32(own.damageSpread, t.DamageSpread))
+	out.Defence = max(0, intmath.Add32(own.defence, t.Defence))
+	out.Absorption = max(0, intmath.Add32(own.armour, t.Absorption))
+	ceiling := rules.HumanProtectionCeiling(in.Stat[3])
 	for i := range out.Protection {
-		out.Protection[i] = max(0, min(rules.HumanProtectionCeiling(spirit), intmath.Add32(spirit/spiritHalfDivisor, t.Protection[i])))
+		out.Protection[i] = max(0, min(ceiling, intmath.Add32(own.protection, t.Protection[i])))
 		out.Resistance[i] = t.Resistance[i]
 	}
 	return out, nil
