@@ -20,6 +20,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [ROM1] With mods: after a won mission whose next mission has no place on the world map, the town shop now has new goods when the party comes home. In the game itself every next mission has its place on the map.
+
 ### For map makers and modders
 
 - [BASE] The map editor keeps a title and a briefing typed for a mission whose map only carries the mission's number as its file name, and the payment of a tavern quest that leads to it. They were gone after Save. The mod gets a line for that mission, and Undo takes it away again.

@@ -56,6 +56,6 @@ func (f *FrontEnd) leaveMission(n int, ms *Mission, action ui.NoticeAction) (ui.
 	if own {
 		f.Town.guest = id.record.previous
 	}
-	f.winRows(true).home(f, n)
+	f.winRows(true).home(f, n, false)
 	return ui.NoticeToTown, "", nil
 }

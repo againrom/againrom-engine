@@ -48,7 +48,7 @@ func (f *fakeTransitions) travelOn(n, successor int) bool {
 	return f.travels
 }
 
-func (f *fakeTransitions) returnToTown(n int) { f.calls = append(f.calls, "town") }
+func (f *fakeTransitions) returnToTown(n int, stock bool) { f.calls = append(f.calls, "town") }
 
 func TestContinueMissionRunsOverAFakeTransitionRule(t *testing.T) {
 	won := continuityMission(t, 10, sim.ScriptInstantWin)

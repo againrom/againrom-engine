@@ -1,6 +1,7 @@
 package game
 
 import (
+	"reflect"
 	"testing"
 
 	"againrom/internal/synth"
@@ -48,9 +49,20 @@ func TestSellAfterAbandonedFirstGameMission(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			oldShop := f.Shop
+			var old [numShopShelves][]ShopItem
+			if !loaded {
+				if oldShop == nil {
+					t.Fatal("fixture: the mission holds no old shop")
+				}
+				old = shopStockState(oldShop)
+			}
 			abandonViaEnd(t, a, "Abandon mission")
 			if a.Screen() != ui.ScreenTown {
 				t.Fatalf("abandon: on %s (%s)", a.Screen(), a.HeadlessMessage())
+			}
+			if !loaded && (f.Shop != oldShop || !reflect.DeepEqual(shopStockState(f.Shop), old)) {
+				t.Fatal("the abandon redrew the shop stock")
 			}
 			s := f.TownScreen().(*townScreen)
 			for range 1000 {

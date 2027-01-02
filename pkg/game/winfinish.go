@@ -128,7 +128,7 @@ type winRowSet struct {
 	bank  bool
 	rows  []winRow
 	route func(f *FrontEnd, n, successor int) winRoute
-	home  func(f *FrontEnd, n int)
+	home  func(f *FrontEnd, n int, stock bool)
 	// travel shows the passage into a declared successor; false opens it
 	// directly.
 	travel func(f *FrontEnd, n, successor int) bool
@@ -384,7 +384,7 @@ func bankRoute(f *FrontEnd, n, successor int) winRoute {
 	return winTown
 }
 
-func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLive()) }
+func bankHome(f *FrontEnd, _ int, _ bool) { releaseWorldAudio(f.runtimeAudio(), f.endLive()) }
 
 // Record the declared party first, then companions placed from their records.
 // A missing named companion requires the player's waiver.
@@ -658,7 +658,11 @@ func chapterTravel(f *FrontEnd, n, successor int) bool {
 }
 
 // chapterHome travels home on the world map from the mission the identity
-// returns to.
-func chapterHome(f *FrontEnd, n int) {
-	f.TownScreen().(*townScreen).beginWorldMapReturn(f.missionIdentity(n).back)
+// returns to, stocking the merchant first when stock is due.
+func chapterHome(f *FrontEnd, n int, stock bool) {
+	screen := f.TownScreen().(*townScreen)
+	if stock {
+		screen.stockShop()
+	}
+	screen.beginWorldMapReturn(f.missionIdentity(n).back)
 }

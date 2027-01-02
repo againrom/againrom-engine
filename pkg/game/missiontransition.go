@@ -23,9 +23,9 @@ type missionTransitions interface {
 	// travelOn shows the passage from won mission n into successor; false
 	// opens it directly.
 	travelOn(n, successor int) bool
-	// returnToTown rebuilds the reused gates screen after mission n and
-	// travels home.
-	returnToTown(n int)
+	// returnToTown rebuilds the reused gates screen after mission n, stocks
+	// the merchant when stock is due, and travels home.
+	returnToTown(n int, stock bool)
 }
 
 // continueMission carries an acknowledged win through ordinary campaign
@@ -75,8 +75,8 @@ func continueMission(t missionTransitions, n int, ms *Mission, advance ui.MapAdv
 				return ui.NoticeToMission, line, t.opener(successor)
 			case winTown:
 				// Rebuild the reused gates screen after completion, then travel
-				// home. This is not another economic arrival (DIV-137).
-				t.returnToTown(n)
+				// home; a win with a successor above zero stocks the shop first.
+				t.returnToTown(n, successor > 0)
 				return ui.NoticeToTown, line, nil
 			}
 			return dest, line, open
@@ -147,4 +147,6 @@ func (t frontTransitions) travelOn(n, successor int) bool {
 	return t.f.winRows(true).travel(t.f, n, successor)
 }
 
-func (t frontTransitions) returnToTown(n int) { t.f.winRows(true).home(t.f, n) }
+func (t frontTransitions) returnToTown(n int, stock bool) {
+	t.f.winRows(true).home(t.f, n, stock)
+}

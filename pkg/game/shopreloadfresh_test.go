@@ -51,6 +51,16 @@ func TestFirstGameLoadDrawsFreshSeed(t *testing.T) {
 	if want := shopSeed(f.Town.Chapter(), f.Town.finishedCount(), f.Shop.Ceiling()); c != want {
 		t.Fatal("a town arrival that is not a load left the campaign seed", c, want)
 	}
+	// A loaded town with a pending return home keeps the stock the load drew.
+	g := continuityFront(t)
+	g.Town.Arrive()
+	g.Random = random.NewService(random.Session{Seed: 5})
+	g.arriveInTownAs(arrivedByLoad)
+	before := g.Shop
+	g.restoreWorldMapReturn(&restoreCandidate{worldMapReturn: &SnapshotMapReturn{Mission: 10, Shown: 1}})
+	if g.Shop != before {
+		t.Fatal("a loaded town's pending return redrew the stock")
+	}
 }
 
 // A second-game arrival that is not a load keeps drawing on the shop stock

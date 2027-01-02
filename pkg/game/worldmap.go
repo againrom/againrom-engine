@@ -587,12 +587,22 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 }
 
 // stockReturn gives the town a party comes home to a merchant where the session
-// holds none: a LOAD drops the stock, and a win whose next mission the map does
-// not place, an abandon and a refused travel come home with no arrival that
-// draws it. A game with a departure record keeps its stock there.
+// holds none: a LOAD drops the stock, and an abandon and a refused travel come
+// home with no arrival that draws it. The way home from a win whose declared
+// successor leads to the town draws its stock before this runs.
 func (t *townScreen) stockReturn() {
 	s := t.sess
-	if s == nil || s.Town == nil || s.Shop != nil || s.partyItems(t.in.Table).departure() != nil {
+	if s == nil || s.Town == nil || s.Shop != nil {
+		return
+	}
+	t.stockShop()
+}
+
+// stockShop builds the merchant stock from this screen's install and draw,
+// unless a departure record keeps the stock the session has.
+func (t *townScreen) stockShop() {
+	s := t.sess
+	if s == nil || s.Town == nil || s.partyItems(t.in.Table).departure() != nil {
 		return
 	}
 	in := t.switches.townInstall(t.in)
