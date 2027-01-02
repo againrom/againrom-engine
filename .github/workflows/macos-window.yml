@@ -1,0 +1,41 @@
+name: macOS window
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hotfix-mac-first-click]
+
+permissions:
+  contents: read
+
+jobs:
+  press:
+    name: darwin/${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: macos-15-intel
+          - arch: arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      GOOS: darwin
+      GOARCH: ${{ matrix.arch }}
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Press the left button on a map in a real window
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          go test -trimpath -count=1 -v -timeout 3m -tags realwindow ./pkg/ui -run '^TestAMapPressInARealWindowGoesOn$'
