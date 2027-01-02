@@ -43,6 +43,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A thing made of a mod's own material now gets that material back also when the mod of the thing is on again before the mod of the material, or when you put on one of a stack while the mod was off. It stayed plain for good.
 - [BASE] The game saves in every state of a mission or a town, and such a save opens. A unit that had been on patrol and then got another order could stop every save of the mission.
 - [BASE] In a network game, a Shop deal of a changed program that brings an item no game makes is now refused. Such a deal left a game that could be saved and not loaded, and that nobody could join.
+- [ROM1] Towers and other buildings that cast spells go on casting after you load a saved game. They fell silent, as in the original.
 
 ### For map makers and modders
 

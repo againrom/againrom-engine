@@ -62,7 +62,7 @@ func virtualCasterRecords(w *sim.World, doc *sav.DocumentData) ([]sav.DocumentRe
 // without one is lost, as is the cap on a power.
 func unownedBuildingCasters(w *sim.World, file *sav.DocumentData) []sim.BuildingCaster {
 	list := w.BuildingCasters()
-	if len(list) == 0 || !w.SavesBuildingCasters() {
+	if len(list) == 0 {
 		return nil
 	}
 	players := map[uint32]bool{}
@@ -87,20 +87,15 @@ func unownedBuildingCasters(w *sim.World, file *sav.DocumentData) []sim.Building
 const virtualCasterKeyBase = 0x5f000000
 
 // applyOriginalBuildingCasters replaces the world's caster list with the saved
-// one. A game that saves no list has none after a LOAD (UNIT-615). In the
-// second game the list is the one the engine's own document says it carried,
-// else that of rows, the leaf of a file read by its records, else the file's
-// records, else the map's for the buildings still standing: an original file
-// where the list is empty, and every save this engine wrote before it carried
-// the list (DIV-4718). In a file with rows an empty list says that no tower is
-// left. A file's caster whose reference names no Player takes the owner of the
-// map's caster on its cell word.
+// one: the list the engine's own document says it carried, else that of rows,
+// the leaf of a file read by its records, else the file's records, else the
+// map's for the buildings still standing: an original file without a list,
+// which is every one of the first game, and every save this engine wrote before
+// it carried the list (DIV-4718, DIV-8078). In a file with rows an empty list
+// says that no tower is left. A file's caster whose reference names no Player
+// takes the owner of the map's caster on its cell word.
 func applyOriginalBuildingCasters(ms *Mission, a *currentActionData, rows *currentMissionRows, casters []sav.VirtualCaster) {
 	if ms == nil || ms.Map == nil || ms.World == nil {
-		return
-	}
-	if !ms.World.SavesBuildingCasters() {
-		ms.World.DeclareBuildingCasters(nil)
 		return
 	}
 	if a != nil && a.BuildingCastersWritten {

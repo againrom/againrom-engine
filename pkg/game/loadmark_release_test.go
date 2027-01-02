@@ -51,7 +51,6 @@ func TestReleaseLoadMarkChangesNothingInPlay(t *testing.T) {
 	raw := skillExport(t, f, true, "load mark")
 	g, ga := open(raw)
 	guest, _ := open(raw)
-	adoptAllocator(f.live.world, g.live.world)
 	unmark(f.live.world)
 	marked := func(w *sim.World) (n int) {
 		for _, p := range worldPieces(w) {

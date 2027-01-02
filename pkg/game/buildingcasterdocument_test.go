@@ -205,18 +205,22 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, &currentMissionRows{}, nil)
 	checkCasterList(t, "a file with rows and no caster", w.BuildingCasters())
 
-	first, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: 20, Height: 20}, sim.ModeCanonical, sim.Terrain{}, nil, nil, sim.Relations{}, nil, nil, nil)
+	// The first game's LOAD takes the list its SAVE stated, an empty one too; a
+	// SAVE without the list, an original one among them, takes the map's for the
+	// buildings that stand (DIV-8078).
+	first, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: 60, Height: 60}, sim.ModeCanonical, sim.Terrain{}, nil, nil, sim.Relations{}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first game's LOAD leaves no caster, whatever the map and the actions
-	// leaf hold, and its SAVE says it carried none (UNIT-615).
-	first.DeclareBuildingCasters([]sim.BuildingCaster{casterFixtureFromMap()})
-	checkCasterList(t, "first game's map start", first.BuildingCasters(), casterFixtureFromMap())
-	applyOriginalBuildingCasters(&Mission{Map: m, World: first}, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{casterFixtureFromMap()}},
-		nil, []sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
-	checkCasterList(t, "first game's LOAD", first.BuildingCasters())
-	if first.SavesBuildingCasters() {
-		t.Fatal("a first-game world saves its casters")
-	}
+	ms := &Mission{Map: m, World: first}
+	tower := sim.Structure{Col: int32(casterFixtureCell & 0xff), Row: int32(casterFixtureCell >> 8), Width: 1, Height: 1, Field42: 50, MaxHealth: 100}
+	first.DeclareStructures([]sim.Structure{tower})
+	kept := casterFixtureFromMap()
+	kept.Spell, kept.Owner = 7, 5
+	applyOriginalBuildingCasters(ms, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{kept}}, nil, nil)
+	checkCasterList(t, "first game, the list of the SAVE", first.BuildingCasters(), kept)
+	applyOriginalBuildingCasters(ms, &currentActionData{BuildingCastersWritten: true}, nil, nil)
+	checkCasterList(t, "first game, every tower down at the SAVE", first.BuildingCasters())
+	applyOriginalBuildingCasters(ms, &currentActionData{}, nil, nil)
+	checkCasterList(t, "first game, a SAVE without the list", first.BuildingCasters(), casterFixtureFromMap())
 }

@@ -10,21 +10,12 @@ import (
 	"againrom/pkg/sim"
 )
 
-// adoptLoadedAllocator gives w the loaded World's building-caster presence and
-// the marks of adoptPlainMarks, and returns w. The runtime ids stay w's own.
+// adoptLoadedAllocator gives w the marks of adoptPlainMarks from the loaded
+// World and returns w. The runtime ids stay w's own.
 func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	t.Helper()
-	adoptAllocator(w, loaded)
 	adoptPlainMarks(t, w, loaded)
 	return w
-}
-
-// adoptAllocator is adoptLoadedAllocator without the marks: a first-game LOAD
-// leaves no building caster (UNIT-615), so w drops its own.
-func adoptAllocator(w, loaded *sim.World) {
-	if !w.SavesBuildingCasters() {
-		w.DeclareBuildingCasters(nil)
-	}
 }
 
 // adoptPlainMarks gives w's pieces the Codeless mark their copies in loaded

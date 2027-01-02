@@ -436,10 +436,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	}
 	a.DetectorsWritten = table != nil
 	a.WornSpellsWritten = w.NativeMovers()
-	a.BuildingCastersWritten = w.SavesBuildingCasters()
-	if a.BuildingCastersWritten {
-		a.BuildingCasters = w.BuildingCasters()
-	}
+	a.BuildingCastersWritten, a.BuildingCasters = true, w.BuildingCasters()
 	var objectErr error
 	a.Inventory, a.Ownership, objectErr = captureCurrentObjects(state, w)
 	if objectErr != nil {

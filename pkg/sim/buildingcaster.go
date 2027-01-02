@@ -48,30 +48,24 @@ type buildingCasterRule struct {
 	// announced: a cast of Delivery 2 builds its flying record and plays its
 	// cast sound at the record's cell, and any other plays none.
 	announced bool
-	// saved: a SAVE holds the list, and a LOAD with none builds the map's.
-	saved bool
 }
 
 var (
 	// firstGameBuildingCasters: AI-1579 (draws), MAGIC-862 (power), UNIT-616
-	// (release), ANIM-491 (shot), UNIT-615 (LOAD).
+	// (release), ANIM-491 (shot).
 	firstGameBuildingCasters = &buildingCasterRule{
 		powerMax:   100,
 		drawsEmpty: true, drawsFacing: true, releaseNeedsDamage: true, announced: true,
 	}
 	// secondGameBuildingCasters: R2-ENGINE-1008, R2-ENGINE-1010, R2-ENGINE-1011,
 	// DIV-4718.
-	secondGameBuildingCasters = &buildingCasterRule{powerMax: 255, saved: true}
+	secondGameBuildingCasters = &buildingCasterRule{powerMax: 255}
 )
 
 // BuildingCasters returns the world's caster list as a fresh slice.
 func (w *World) BuildingCasters() []BuildingCaster {
 	return append([]BuildingCaster(nil), w.buildingCasters...)
 }
-
-// SavesBuildingCasters reports whether this world's game keeps the caster list
-// over a SAVE and a LOAD.
-func (w *World) SavesBuildingCasters() bool { return w.game.buildingCasters.saved }
 
 // mapCastPower is the power of a cast that a map's trap or casting structure
 // makes: a capped record stops where the game's own caster does (MAGIC-862),

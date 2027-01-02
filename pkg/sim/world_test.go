@@ -19,7 +19,7 @@ func init() {
 	worldMethods = append(worldMethods, "AwaitsReady", "Ready")
 	worldArgReaders["Ready"] = []reflect.Value{reflect.ValueOf(uint32(1))}
 	worldWriters = append(worldWriters, "ReceiveStockItem", "AddArmourBlock")
-	worldMethods = append(worldMethods, "SpellGame", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "IdleCompletion", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters", "RewritesBooksAfterLoad")
+	worldMethods = append(worldMethods, "SpellGame", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "IdleCompletion", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "RewritesBooksAfterLoad")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldMethods = append(worldMethods, "InReach", "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners", "SeatHuman", "AdmitHumans", "TakesDiplomacy")
