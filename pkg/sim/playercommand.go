@@ -76,7 +76,7 @@ func (w *World) uniformRetreatMode(player uint32, percent int64, known bool) {
 	}
 	for i := range w.entities {
 		if e := &w.entities[i]; e.Owner == player {
-			e.Withdraw, e.Wimpy = int32(int64(e.MaxHP)*percent/100), 0
+			e.SetRetreatThresholds(RetreatThresholds{Withdraw: int32(int64(e.MaxHP) * percent / 100)})
 		}
 	}
 }
@@ -87,7 +87,7 @@ func (w *World) uniformRetreatMode(player uint32, percent int64, known bool) {
 func (w *World) flightRetreatMode(player uint32, percent int64, _ bool) {
 	for i := range w.entities {
 		if e := &w.entities[i]; e.Owner == player {
-			e.Withdraw, e.Wimpy = 0, int32(int64(e.MaxHP)*percent/100)
+			e.SetRetreatThresholds(RetreatThresholds{Wimpy: int32(int64(e.MaxHP) * percent / 100)})
 		}
 	}
 }

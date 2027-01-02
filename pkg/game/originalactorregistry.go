@@ -448,7 +448,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		// zero included (AI-WITHDRAW-027); the class value is only the
 		// constructor's start.
 		if withdraw, wimpy, ok := a.WithdrawalThresholds(); ok {
-			e.Withdraw, e.Wimpy = withdraw, wimpy
+			e.SetRetreatThresholds(sim.RetreatThresholds{Withdraw: withdraw, Wimpy: wimpy})
 		}
 		if a.HasCommand {
 			e.AutoSpells = sim.AutoSpellsOf(uint16(a.CommandAutoSpell))

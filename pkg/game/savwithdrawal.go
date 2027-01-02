@@ -30,7 +30,8 @@ func projectCurrentWithdrawalThresholds(doc *sav.DocumentData, state *SnapshotSA
 		if err != nil {
 			return fmt.Errorf("actor %d withdrawal thresholds: %w", e.ID, err)
 		}
-		sav.PutOrderWithdrawalThresholds(order, e.Withdraw, e.Wimpy)
+		thresholds := e.RetreatThresholds()
+		sav.PutOrderWithdrawalThresholds(order, thresholds.Withdraw, thresholds.Wimpy)
 	}
 	return nil
 }
