@@ -41,7 +41,7 @@ jobs:
           - arch: arm64
             runner: macos-15
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 25
     env:
       GOOS: darwin
       GOARCH: ${{ matrix.arch }}
