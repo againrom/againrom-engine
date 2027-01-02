@@ -145,6 +145,7 @@ const (
 	cCannotPlay         captionID = "cannot-play"
 	cCannotStart        captionID = "cannot-start"
 	cStarted            captionID = "started"
+	cStarting           captionID = "starting"
 	cGameFailed         captionID = "game-failed"
 	cCrashReport        captionID = "crash-report"
 	cOpenFolder         captionID = "open-folder"
@@ -424,6 +425,7 @@ var captionRows = []captionRow{
 	row(cCannotPlay, "cannot play: %v", "не удалось начать игру: %v", ""),
 	row(cCannotStart, "cannot start %s: %v", "не удалось запустить %s: %v", ""),
 	row(cStarted, "started %s", "запущено: %s", ""),
+	row(cStarting, "Starting…", "Запускается…", ""),
 	row(cGameFailed, "the program ended with an error: %s", "программа закрылась с ошибкой: %s", ""),
 	row(cCrashReport, "crash report %s in the folder", "отчет о сбое %s в папке", ""),
 	row(cOpenFolder, "Open folder", "Открыть папку", ""),

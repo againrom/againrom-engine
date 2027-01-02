@@ -110,6 +110,9 @@ const (
 	langLeft    = 566
 	langStep    = 34
 	versionLeft = 20
+	// The upper corner of every page, above the ornaments: a start on its way.
+	startingLine = 11
+	startingWide = 100
 )
 
 // The message covers the logos, and the lines too when it is long.
@@ -262,7 +265,7 @@ func (a *app) frontLayout(p *paper) {
 // big is a choice in the letters of the front page; one that is off is grey.
 func (p *paper) big(id captionID, act action, x, y int, off bool) {
 	w, s := choiceWord.at(x, y), p.a.t(id)
-	if off {
+	if off = off || p.a.waits(act); off {
 		w.look = lookGrey
 	}
 	half := int(p.wide(w, s)/2) + 6
@@ -287,9 +290,9 @@ func (p *paper) game(i int) {
 	a := p.a
 	g, act, art := frontGames[i], action{aFrontGame, i}, a.front.pics[i]
 	_, named := a.gameBase(i)
-	full := caption(a.nameLang(i), g.name)
+	full, waits := caption(a.nameLang(i), g.name), a.waits(act)
 	if named && (art.logo != nil || art.pending) {
-		one := item{kind: iLogo, rect: g.place, text: full, pic: art.logo, act: act}
+		one := item{kind: iLogo, rect: g.place, text: full, pic: art.logo, act: act, off: waits}
 		if art.logo != nil {
 			size, place := art.logo.Rect.Size(), g.place.Size()
 			s, off := widgetkit.FitContent(place.X, place.Y, size.X, size.Y, 1)
@@ -301,8 +304,10 @@ func (p *paper) game(i int) {
 	name, rest, _ := strings.Cut(full, ": ")
 	const wide = 430.0
 	line, main, sub := g.middle+12, nameWord, subWord
-	if main.look, sub.look = g.look, g.look; !named {
+	if main.look, sub.look = g.look, g.look; !named || waits {
 		main.look, sub.look = lookGrey, lookGrey
+	}
+	if !named {
 		line -= 8
 	}
 	if rest != "" {
@@ -314,9 +319,9 @@ func (p *paper) game(i int) {
 	}
 	half := int(min(max(across, 200), wide) / 2)
 	zone := image.Rect(frontW/2-half, g.middle-46, frontW/2+half, g.middle+46)
-	p.put(main.at(frontW/2, line), name, wide, act, zone)
+	p.put(main.at(frontW/2, line), name, wide, act, zone).off = waits
 	if rest != "" {
-		p.put(sub.at(frontW/2, line+27), rest, wide, act, zone)
+		p.put(sub.at(frontW/2, line+27), rest, wide, act, zone).off = waits
 	}
 	if named {
 		return
@@ -339,7 +344,7 @@ func (a *app) hint() (string, bool) {
 	hot := a.front.hot
 	b, named := a.gameBase(hot.i)
 	switch {
-	case hot.kind != aFrontGame || a.message() != nil:
+	case hot.kind != aFrontGame || a.message() != nil || a.waits(hot):
 	case !named && a.foundInstall(hot.i) != "":
 		return a.t(cClickTake), false
 	case !named:

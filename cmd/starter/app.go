@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/campaignset"
@@ -180,6 +181,7 @@ type deps struct {
 	// click plays the click of the folder root at volume, or with play unset
 	// only makes it ready. It never waits; nil is silence.
 	click func(root string, volume int, play bool)
+	now   func() time.Time // nil is the clock of the computer
 }
 
 // app is the starter's state. It has no window code: Update and Draw in main.go
@@ -250,7 +252,7 @@ type app struct {
 	versionProgram string
 	versionProbe   uint64
 	checkProbe     uint64
-	editorChecking bool
+	launch         launching
 
 	components []string // rows of the notices file, read by the About view
 	notices    string   // the folder that holds that file, "" when absent
@@ -259,6 +261,54 @@ type app struct {
 	folderDialogResults chan folderDialogResult
 	dirty               bool
 	closing             bool
+}
+
+// launchWait is how long the buttons that start a program take no press after
+// one of them did: a window needs about as long to come up.
+const launchWait = 5 * time.Second
+
+// launching is the last start of a program: until when the buttons wait, and
+// whether the editor's map list check still runs.
+type launching struct {
+	until    time.Time
+	checking bool
+}
+
+func (a *app) now() time.Time {
+	if a.deps.now != nil {
+		return a.deps.now()
+	}
+	return time.Now()
+}
+
+// launches reports whether act starts a program.
+func (a *app) launches(act action) bool {
+	switch act.kind {
+	case aFrontGame:
+		_, named := a.gameBase(act.i)
+		return named
+	case aStartMission, aFrontEditor:
+		return true
+	}
+	return false
+}
+
+// starting reports whether a start is on its way.
+func (a *app) starting() bool { return a.launch.checking || a.now().Before(a.launch.until) }
+
+// waits reports whether act starts a program and another start is on its way.
+// While the map list check goes on for long, only the editor still waits.
+func (a *app) waits(act action) bool {
+	return a.launches(act) && (a.now().Before(a.launch.until) || a.launch.checking && act.kind == aFrontEditor)
+}
+
+// launched makes the buttons wait from now on, or with on unset take presses
+// again.
+func (a *app) launched(on bool) {
+	a.launch.until, a.launch.checking, a.dirty = time.Time{}, false, true
+	if on {
+		a.launch.until = a.now().Add(launchWait)
+	}
 }
 
 type programFailure struct {
@@ -881,6 +931,11 @@ func (a *app) layout() []item {
 	} else {
 		a.sheetLayout(p)
 	}
+	if a.starting() {
+		w := versionWord.at(versionLeft, startingLine)
+		w.side, w.look = left, lookPale
+		p.put(w, a.t(cStarting), startingWide, action{}, image.Rectangle{})
+	}
 	return p.items
 }
 
@@ -927,7 +982,7 @@ func quoteArgs(args []string) string {
 
 // apply does what a choice says and keeps what that changed.
 func (a *app) apply(act action) {
-	if a.folderDialogResults != nil {
+	if a.folderDialogResults != nil || a.waits(act) {
 		return
 	}
 	sure := a.sure
@@ -1438,6 +1493,7 @@ func (a *app) start(mission string) {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
+	a.launched(true)
 	root, _ := a.selectedRoot()
 	if untested(a.infos[root]) {
 		a.ok(cStartedUntried, filepath.Base(exe))
@@ -1460,7 +1516,7 @@ func (a *app) gameFailed(line string) { a.results <- result{kind: "failed", outp
 func (a *app) showFailure(output string) {
 	line, report, _ := strings.Cut(output, "\n")
 	a.failures = append(a.failures, programFailure{line: line, report: report})
-	a.dirty = true
+	a.launched(false)
 }
 
 func (a *app) openReportFolder() {
@@ -1562,7 +1618,7 @@ func editorArgs(root, cwd string, list bool) ([]string, error) {
 // the way Play starts the game when the list passed, and otherwise shows the
 // editor's own error output, which a window started without a console loses.
 func (a *app) openMapEditor() {
-	if a.editorChecking {
+	if a.launch.checking {
 		return
 	}
 	exe, over, args, check, err := a.mapEditorPlan()
@@ -1572,7 +1628,8 @@ func (a *app) openMapEditor() {
 	}
 	a.ok(cCheckingEditor, filepath.Base(exe), over.Key)
 	a.printed(nil)
-	a.editorChecking = true
+	a.launched(true)
+	a.launch.checking = true
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, check)
 		a.results <- result{kind: "editor", output: out, err: err, launch: append([]string{exe}, args...)}
@@ -1581,7 +1638,7 @@ func (a *app) openMapEditor() {
 
 // startMapEditor takes in the map list check of openMapEditor.
 func (a *app) startMapEditor(r result) {
-	a.editorChecking = false
+	a.launched(false)
 	exe := r.launch[0]
 	if r.err != nil {
 		a.printed(outputOf(r))
@@ -1592,6 +1649,7 @@ func (a *app) startMapEditor(r result) {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
+	a.launched(true)
 	a.ok(cStarted, filepath.Base(exe))
 }
 
@@ -1631,6 +1689,9 @@ func (a *app) setGameVersion(line string) {
 
 // poll takes in the results of finished background work.
 func (a *app) poll() {
+	if !a.launch.until.IsZero() && !a.now().Before(a.launch.until) {
+		a.launch.until, a.dirty = time.Time{}, true
+	}
 	for {
 		select {
 		case r := <-a.results:

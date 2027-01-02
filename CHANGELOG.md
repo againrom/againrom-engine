@@ -44,6 +44,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The game saves in every state of a mission or a town, and such a save opens. A unit that had been on patrol and then got another order could stop every save of the mission.
 - [BASE] In a network game, a Shop deal of a changed program that brings an item no game makes is now refused. Such a deal left a game that could be saved and not loaded, and that nobody could join.
 - [ROM1] Towers and other buildings that cast spells go on casting after you load a saved game. They fell silent, as in the original.
+- [Starter] After a press that starts the game, a mission or the editor, the start buttons turn grey for about five seconds, so fast clicks start one game. They come back at once when the start fails. Every click used to start another game.
 
 ### For map makers and modders
 

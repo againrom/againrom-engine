@@ -153,6 +153,7 @@ func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 		t.Fatalf("Start with no mission chosen started %q, status %q", r.fakes.started, a.status)
 	}
 	r.fakes.started = nil
+	a.launched(false)
 	do(t, a, action{aSelectMission, 1})
 	do(t, a, action{kind: aStartMission})
 	want := []string{exe, "-assets", r.root, "-mods", "ambush", "-mods-dir", mods, "-mission", "26"}
@@ -179,6 +180,7 @@ func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 	// list's.
 	a.s.Mission = "7"
 	a.play()
+	a.launched(false)
 	do(t, a, action{kind: aStartMission})
 	if n := len(r.fakes.started); n != 3 || !slices.Equal(r.fakes.started[1][len(want):], []string{"-mission", "7"}) ||
 		!slices.Equal(r.fakes.started[2][len(want):], []string{"-mission", "27"}) {

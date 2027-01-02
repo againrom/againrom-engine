@@ -115,11 +115,14 @@ const (
 	poseRest pose = iota
 	poseHot
 	posePressed
+	poseOff // a picture that waits
 )
 
 // poseOf is how it stands. A held item that the pointer has left is at rest.
 func (a *app) poseOf(it item) pose {
 	switch {
+	case it.off && it.kind == iLogo:
+		return poseOff
 	case it.act.kind == aNone || it.off:
 	case a.held.holds(control{act: it.act, rect: it.rect}):
 		if a.held.over {
@@ -136,6 +139,7 @@ func (a *app) poseOf(it item) pose {
 const (
 	sinkPoints   = 2
 	pressedLight = 0.82
+	offLight     = 0.35 // of a picture that waits
 )
 
 // drawing is a picture and the point of it that is laid at a place.
@@ -266,7 +270,7 @@ var (
 func (a *app) draw(dst *image.RGBA, it item) {
 	f := &a.front.face
 	stands := a.poseOf(it)
-	hot, sink := stands != poseRest, 0
+	hot, sink := stands == poseHot || stands == posePressed, 0
 	if stands == posePressed {
 		sink = max(1, int(math.Round(sinkPoints*f.scale)))
 	}
@@ -358,6 +362,8 @@ func (a *app) draw(dst *image.RGBA, it item) {
 			switch stands {
 			case poseHot:
 				lighten(pic, 1.2)
+			case poseOff:
+				lighten(pic, offLight)
 			case posePressed:
 				lighten(pic, pressedLight)
 				return pressedShade(pic, f.scale)

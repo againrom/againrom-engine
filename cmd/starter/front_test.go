@@ -204,6 +204,7 @@ func TestFrontPageChoices(t *testing.T) {
 		t.Fatalf("a new starter opens view %d with mods %v on", a.view, a.s.Mods)
 	}
 	for i, g := range []basepkg.Game{first, second} {
+		a.launched(false)
 		clickOn(t, a, action{aFrontGame, i})
 		if got := last(r); !strings.Contains(got, "folder of "+string(g)) || strings.Contains(got, " -editor ") {
 			t.Fatalf("the logo of %s started %q", g, got)
@@ -211,16 +212,19 @@ func TestFrontPageChoices(t *testing.T) {
 	}
 	started := len(r.fakes.started)
 	selected := a.selected()
+	a.launched(false)
 	clickOn(t, a, action{kind: aFrontEditor})
 	if got := last(r); len(r.fakes.started) != started+1 || !strings.Contains(got, "folder of "+string(second)) || !strings.Contains(got, " -editor ") || a.selected() != selected {
 		t.Fatalf("with two games one click started %q and selected %v", got, a.selected())
 	}
 	// The selected folder is gone: the editor starts over the other game's.
 	delete(r.fakes.validRoots, selected.Path)
+	a.launched(false)
 	clickOn(t, a, action{kind: aFrontEditor})
 	if got := last(r); !strings.Contains(got, "folder of "+string(first)) || !strings.Contains(got, " -editor ") || a.message() != nil {
 		t.Fatalf("with one of two folders left the editor started %q and the page says %q", got, a.message())
 	}
+	a.launched(false)
 	clickOn(t, a, action{aFrontGame, 0})
 	clickOn(t, a, action{kind: aLanguage})
 	if !containsText(a, caption("en", cFrontMods)) || a.baseLang(a.selected()) != "ru" {

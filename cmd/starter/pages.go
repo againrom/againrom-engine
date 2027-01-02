@@ -167,8 +167,14 @@ func (p *paper) text(s string, x, y int, l look, wide float64) *item {
 func (p *paper) link(s string, x, y int, act action, end side) int {
 	w := textWord.at(x, y)
 	w.look, w.side = lookRed, end
+	waits := p.a.waits(act)
+	if waits {
+		w.look = lookDim
+	}
 	it := p.put(w, s, frontW, act, image.Rectangle{})
-	it.line = linkLine
+	if it.off = waits; !waits {
+		it.line = linkLine
+	}
 	r := it.word.ink(it.text)
 	grow := max(4, (16-r.Dx())/2)
 	it.rect = image.Rect(r.Min.X-grow, y-14, r.Max.X+grow, y+7)

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"image"
 	"slices"
 	"testing"
+	"time"
 
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/launch"
@@ -74,6 +76,7 @@ func TestPressRunsOnReleaseOverTheItem(t *testing.T) {
 		t.Fatalf("release over: started %v", r.fakes.started)
 	}
 
+	a.launched(false)
 	a.press(over)
 	a.wheel(1)
 	a.release(over)
@@ -103,6 +106,7 @@ func TestPressRunsOnReleaseOverTheItem(t *testing.T) {
 	if clicks != 5 {
 		t.Errorf("%d clicks of five presses", clicks)
 	}
+	a.launched(false)
 	a.s.Sound = launch.SoundOff
 	a.press(over)
 	a.release(over)
@@ -137,4 +141,72 @@ func TestGreyItemTakesNoPress(t *testing.T) {
 	if slices.Contains(a.choices(), mods) {
 		t.Errorf("Tab reaches a grey choice: %v", a.choices())
 	}
+}
+
+// Fast presses on any button that starts a program give one start: the buttons
+// stand grey in their own words, a line in the corner of every page says so, and
+// they come back after the wait, or at once when the program ended with an error.
+func TestFastPressesGiveOneStart(t *testing.T) {
+	r, a := frontApp(t, basepkg.Games()...)
+	clock := time.Unix(0, 0)
+	a.deps.now = func() time.Time { return clock }
+	var checks []func()
+	a.deps.async = func(f func()) { checks = append(checks, f) }
+	logo, other, editor := action{aFrontGame, 0}, action{aFrontGame, 1}, action{kind: aFrontEditor}
+	hammer := func(want int, when string) {
+		t.Helper()
+		for range 20 {
+			for _, act := range []action{logo, other, editor, {kind: aStartMission}} {
+				if it := itemOf(t, a, logo); act.kind != aStartMission && !it.off {
+					t.Fatalf("%s: a button can be pressed", when)
+				}
+				a.apply(act)
+				a.heat(act)
+				a.keyDown(byEnter)
+				a.keyUp(byEnter)
+			}
+		}
+		if len(r.fakes.started) != want {
+			t.Fatalf("%s: started %d, want %d", when, len(r.fakes.started), want)
+		}
+		for _, v := range []viewKind{viewMissions, viewMods, viewFront} {
+			if a.show(v); !containsText(a, a.t(cStarting)) || v == viewFront && !containsText(a, a.t(cFrontEditor)) {
+				t.Fatalf("%s: page %d shows %q", when, v, texts(a))
+			}
+		}
+	}
+	ready := func(when string) {
+		t.Helper()
+		a.poll()
+		if itemOf(t, a, logo).off || itemOf(t, a, editor).off || containsText(a, a.t(cStarting)) {
+			t.Fatalf("%s: the buttons wait: %q", when, texts(a))
+		}
+	}
+	clickOn(t, a, logo)
+	hammer(1, "after the game")
+	clock = clock.Add(launchWait)
+	ready("after the wait")
+
+	r.fakes.failLine = "againrom: no picture"
+	clickOn(t, a, logo)
+	a.poll()
+	if a.message() == nil {
+		t.Fatal("no message of the failed start")
+	}
+	a.escape()
+	ready("after a failed start")
+	r.fakes.failLine, r.fakes.startErr = "", errors.New("boom")
+	clickOn(t, a, other)
+	a.escape()
+	ready("after a program that is not there")
+
+	r.fakes.started, r.fakes.startErr = nil, nil
+	clickOn(t, a, editor)
+	hammer(0, "while the editor checks")
+	if len(checks) != 1 {
+		t.Fatalf("%d checks run", len(checks))
+	}
+	checks[0]()
+	a.poll()
+	hammer(1, "after the editor")
 }
