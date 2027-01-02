@@ -45,6 +45,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game, a Shop deal of a changed program that brings an item no game makes is now refused. Such a deal left a game that could be saved and not loaded, and that nobody could join.
 - [ROM1] Towers and other buildings that cast spells go on casting after you load a saved game. They fell silent, as in the original.
 - [Starter] After a press that starts the game, a mission or the editor, the start buttons turn grey for about five seconds, so fast clicks start one game. They come back at once when the start fails. Every click used to start another game.
+- [ROM1] The town shop buys and sells again after a won mission whose next mission has no place on the world map. Selling a thing there could close the game.
 
 ### For map makers and modders
 

@@ -384,11 +384,6 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 			c.hireProfile().endMission(c.hireState(), hiresLeft, men)
 			s.Town.hirePaid = s.Town.heldSums()
 		}
-		// A mission SAV's session holds no merchant stock; the town's one stock
-		// builder stocks it. A game with a departure record keeps none here.
-		if s.Shop == nil && s.partyItems(in.table).departure() == nil {
-			s.Shop = s.Town.newShop(in)
-		}
 	}
 	if s.live != nil && s.live.mission != nil {
 		s.quickSpells = s.live.mission.entryQuickSpells

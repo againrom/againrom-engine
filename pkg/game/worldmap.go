@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/intmath"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/random"
 	"againrom/pkg/screenart"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -564,6 +565,7 @@ func (t *townScreen) openGatesMap() {
 // for the mission. Campaign completion has already happened; neither this
 // method nor arrival pays again.
 func (t *townScreen) beginWorldMapReturn(mission int) {
+	t.stockReturn()
 	a := t.art.worldMap()
 	t.closeWorldMap()
 	t.worldPosition, t.worldPositionSet = worldMapHome(t.partyTown(), a), true
@@ -582,6 +584,20 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	t.worldMap.returnMission = mission
 	t.worldMap.roads, t.worldMap.anchors = nil, nil
 	t.worldMap.route = worldMapRoute(a.mode(t.worldMap.mode).graph, t.worldPosition, t.worldMap.home(), worldMapFallbackStep)
+}
+
+// stockReturn gives the town a party comes home to a merchant where the session
+// holds none: a LOAD drops the stock, and a win whose next mission the map does
+// not place, an abandon and a refused travel come home with no arrival that
+// draws it. A game with a departure record keeps its stock there.
+func (t *townScreen) stockReturn() {
+	s := t.sess
+	if s == nil || s.Town == nil || s.Shop != nil || s.partyItems(t.in.Table).departure() != nil {
+		return
+	}
+	in := t.switches.townInstall(t.in)
+	in.draw = newShopDraw(arrivedFromMap, nil, func() *random.Stream { return t.draws.stream(random.ShopStock) })
+	s.Shop = s.Town.newShop(in)
 }
 
 // missionState: no entry, an entry not Valid, or a Valid one.
