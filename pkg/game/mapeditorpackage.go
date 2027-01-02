@@ -135,7 +135,11 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 	var err error
 	if s.model != nil {
 		// The saved bytes hold no texts record; the switch stays as it is.
-		if d, err = x.inspect(bytes.Clone(s.saved), s.source); err == nil {
+		saved := s.saved
+		if saved == nil {
+			saved = s.model.Bytes()
+		}
+		if d, err = x.inspect(bytes.Clone(saved), s.source); err == nil {
 			if next, ok := d.Edits.(*mapInspectionEdits); ok {
 				next.textsInside, next.savedInside = s.textsInside, s.savedInside
 			}
@@ -369,8 +373,10 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	var candidate *ui.InspectionDocument
 	var err error
 	place := draftPlace(entry)
+	fromDraft := false
 	if b, ok := w.Project.Files[place.Map]; ok {
 		candidate, err = x.inspect(b, source)
+		fromDraft = true
 	} else {
 		candidate, err = x.Open(source)
 	}
@@ -409,6 +415,9 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	s.restoreSection(w)
 	s.model, s.source, s.workspace, s.textsInside, s.savedInside = next.model, source, w, next.textsInside, next.savedInside
 	s.saved = next.saved
+	if fromDraft && s.modDiskBytes(place.Map) == nil {
+		s.saved = nil
+	}
 	s.savedWorkspace = textsOf(s.savedWorkspace, next.savedWorkspace)
 	s.eventBase, s.eventNote = next.eventBase, next.eventNote
 	s.workspaceImage = workspaceBytes(w)

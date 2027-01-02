@@ -415,7 +415,7 @@ func (w *World) changeShop(hero EntityID, c *ShopChange) bool {
 		}
 	}
 	for _, g := range c.Give {
-		if !g.valid() || !next.give(next.place(owner, g)) {
+		if !g.valid() || !loadedWordJoins(g.Units) || !next.give(next.place(owner, g)) {
 			return false
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/mod"
@@ -41,11 +42,53 @@ func (s *mapInspectionEdits) SaveIntoModWithout(left []ui.InspectionEdits) (_ st
 
 // saveWholeMod is SaveIntoModWithout before its refusal is worded.
 func (s *mapInspectionEdits) saveWholeMod(left []ui.InspectionEdits) (string, error) {
+	if err := s.rowsHaveMaps(left); err != nil {
+		s.startSave()
+		s.savedWhole = true
+		return s.settleSave("", err)
+	}
 	target, err := s.saveOverMission(false, true)
 	if err == nil {
 		s.saveOtherMaps(left)
 	}
 	return s.settleSave(target, err)
+}
+
+func (s *mapInspectionEdits) rowsHaveMaps(left []ui.InspectionEdits) error {
+	d := s.project0()
+	if m := s.inspector.mod; d == nil || m == nil || m.packed {
+		return nil
+	}
+	for _, row := range d.Missions {
+		if row.Off || row.Map == "" || strings.Contains(row.DeclaredMap(), "{") {
+			continue
+		}
+		name, drafted := s.draftName(d, row.Map)
+		tab := s.openMapAt(row.Map)
+		if slices.ContainsFunc(d.Original, func(h mod.Mission) bool { return h.RowID() == row.RowID() && h.Map == row.Map }) {
+			continue
+		}
+		if tab == s || tab != nil && tab.MapDirty() && !slices.Contains(left, ui.InspectionEdits(tab)) {
+			continue
+		}
+		if tab == nil && drafted && d.Files[name] != nil {
+			continue
+		}
+		if !(tab == nil && drafted) && s.modDiskBytes(row.Map) != nil {
+			continue
+		}
+		return wordErr("editor.mod.err.rowmap", row.RowID(), row.Map)
+	}
+	return nil
+}
+
+func (s *mapInspectionEdits) draftName(d *editorModDocument, rel string) (string, bool) {
+	for name := range d.Files {
+		if namefold.ModTree(name) == namefold.ModTree(rel) {
+			return name, true
+		}
+	}
+	return rel, false
 }
 
 // saveOtherMaps saves each other open map with unsaved changes, but those of

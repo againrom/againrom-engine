@@ -241,3 +241,36 @@ func TestSecondGameShopStockKeepsEmptyPlacesAndRoundTrips(t *testing.T) {
 		}
 	}
 }
+
+func TestShopDealRefusesLoadedBytesNoItemHas(t *testing.T) {
+	bad := PlainItem(0x0e05)
+	bad.LoadedWord = 1 << 24
+	w := structureUseWorld(t, 34)
+	w.SetBuildingVisits(true, []EntityID{0})
+	if len(visitUse(t, w)) != 1 {
+		t.Fatal("hero did not enter Shop")
+	}
+	w.StockShop(0, [ShopShelves][]ItemStack{{StackItem(ItemInstance{Code: 0x0e03, Kind: 3, Price: 10}, 1)}})
+	give := func(it ItemInstance) bool {
+		deals := shopDealSource{1: {Purse: int64(w.Purse(uint32(w.entities[0].Owner))), Stock: &ShopChange{Structure: 0, Give: []ShopCell{{Shelf: 1, Units: StackItem(it, 1)}}}}}
+		rep := StepHeld(w, []Command{TradeCarried(0, 1)}, deals)
+		return len(rep.Settled) == 1 && rep.Settled[0].OK
+	}
+	if give(bad) {
+		t.Error("the Shop took the item into its goods")
+	}
+	if !give(PlainItem(0x0e05)) {
+		t.Fatal("control: the Shop did not take a plain item")
+	}
+	for _, bit := range []uint{24, 39, 55} {
+		bad := PlainItem(0xe05)
+		bad.LoadedWord = 1
+		bad.LoadedWord <<= bit
+		w := cheatWorld(t)
+		hash := w.Hash()
+		if w.TradeCarried(1, nil, []ItemStack{StackItem(bad, 1)}, 5) || w.WearCarried(1, []ItemStack{StackItem(bad, 1)}, nil) || w.Hash() != hash {
+			t.Errorf("bit %d: a deal with the item was taken", bit)
+		}
+		cheatCold(t, w)
+	}
+}

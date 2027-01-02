@@ -1,6 +1,15 @@
 package sim
 
-import "slices"
+import (
+	"slices"
+
+	"againrom/pkg/itemvalue"
+)
+
+func loadedWordJoins(stack ItemStack) bool {
+	_, ok := itemvalue.Join(stack.LoadedWord.Halves())
+	return ok
+}
 
 // TradeCarried applies one Shop deal to hero's pack and its owner's purse as
 // one atomic operation that advances no clock, the rule UseCarriedPotion and
@@ -21,7 +30,7 @@ func (w *World) tradeCarriedLearning(hero EntityID, sold []int, bought []ItemSta
 		return false
 	}
 	for _, stack := range bought {
-		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.Instance().ValidateWeight() != nil {
+		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.Instance().ValidateWeight() != nil || !loadedWordJoins(stack) {
 			return false
 		}
 	}
@@ -103,7 +112,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 		return false
 	}
 	for _, stack := range bought {
-		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.Instance().ValidateWeight() != nil {
+		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.Instance().ValidateWeight() != nil || !loadedWordJoins(stack) {
 			return false
 		}
 	}
