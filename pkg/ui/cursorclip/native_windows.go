@@ -32,7 +32,7 @@ type cursorRect struct{ Left, Top, Right, Bottom int32 }
 
 // Start remembers the limit the pointer had when the game started, which a
 // release gives back (MENU-542, R2-ENGINE-6030). Later calls do nothing.
-func (n *System) Start() {
+func (n *System) Start(func(func())) {
 	if !n.read {
 		n.read = true
 		cursorGetClip.Call(uintptr(unsafe.Pointer(&n.start)))
