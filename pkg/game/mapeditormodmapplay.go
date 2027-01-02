@@ -601,8 +601,8 @@ func (s *mapInspectionEdits) anotherMission(rel string) (*ui.InspectionDocument,
 	next, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 		d := w.Project
 		for _, at := range missionRowsOfMap(d.Missions, rel) {
-			if s.makeRow(w, at); d.Missions[at].ByFileName() {
-				return wordErr("editor.mod.err.filemission", rel)
+			if _, err := s.makeRow(w, at); err != nil {
+				return err
 			}
 		}
 		list, data := s.mapList(d)

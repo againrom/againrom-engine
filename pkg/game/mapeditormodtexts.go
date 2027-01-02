@@ -406,6 +406,12 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 	if !ok || (base != missionTitleKey && base != missionBriefKey) {
 		return gone
 	}
+	if value != "" {
+		var err error
+		if r, err = s.makeRow(w, d.Selected); err != nil {
+			return err
+		}
+	}
 	title := base == missionTitleKey
 	cited, name := r.TitleKey, titlePage
 	if !title {

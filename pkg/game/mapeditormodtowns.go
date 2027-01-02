@@ -331,27 +331,20 @@ func (at *fieldAt) holds(f shown, missing func() string) shown {
 	return f
 }
 
-// questMission is the campaign mission row of the mod d that tavern row r
-// offers: the row the row's MissionKey names, else a campaign row of its
-// number; nil for none.
-func questMission(d *editorModDocument, r town.OfferRow) *mod.Mission {
-	for i := range d.Missions {
-		m := &d.Missions[i]
-		if m.Off || !m.Campaign() {
-			continue
-		}
-		if r.MissionKey != "" && m.Key == r.MissionKey || r.MissionKey == "" && r.Topic > 0 && m.Number == r.Topic {
-			return m
-		}
-	}
-	return nil
+// questMission is the place in d of the campaign mission that tavern row r
+// offers: the one the row's MissionKey names, else the one of its number;
+// -1 for none.
+func questMission(d *editorModDocument, r town.OfferRow) int {
+	return slices.IndexFunc(d.Missions, func(m mod.Mission) bool {
+		return !m.Off && m.Campaign() && (r.MissionKey != "" && m.Key == r.MissionKey || r.MissionKey == "" && r.Topic > 0 && m.Number == r.Topic)
+	})
 }
 
 // questPayment is the gold a tavern row's quest pays: its campaign mission
 // row's Payment, 0 for a row that names none of the mod.
 func (s *mapInspectionEdits) questPayment(d *editorModDocument, r town.OfferRow) int {
-	if m := questMission(d, r); m != nil && m.Payment != nil {
-		return *m.Payment
+	if i := questMission(d, r); i >= 0 && d.Missions[i].Payment != nil {
+		return *d.Missions[i].Payment
 	}
 	return 0
 }
@@ -1624,7 +1617,8 @@ func (s *mapInspectionEdits) offerNeeded(rows []town.OfferRow, r town.OfferRow, 
 }
 
 // ensureTalk gives row r a talk text in each language where neither the
-// project nor the install language's own text holds one.
+// project nor the game holds one. A talk file of the install open stands at the
+// same path in every language of the game, so the mod adds none over it.
 func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow) error {
 	x := s.inspector
 	path, section, ok := s.talkAddress(r)
@@ -1650,7 +1644,7 @@ func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow
 		if !available || len(talkPart(src, section)) > 0 {
 			continue
 		}
-		if section == "" && l == x.pageLanguage() && x.archives != nil && x.archives.Containers != nil &&
+		if section == "" && x.archives != nil && x.archives.Containers != nil &&
 			installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok {
 			continue
 		}

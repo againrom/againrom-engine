@@ -872,14 +872,19 @@ func offerQuestRows() []fieldRow[townOffer] {
 			if err != nil {
 				return err
 			}
-			m := questMission(at.project, at.r.OfferRow)
-			if m == nil {
+			i := questMission(at.project, at.r.OfferRow)
+			if i < 0 {
 				return wordErr("editor.towns.err.paymentmission")
 			}
-			if m.Payment = &n; n == 0 {
-				m.Payment = nil
+			if n == 0 {
+				at.project.Missions[i].Payment = nil
+				return nil
 			}
-			return nil
+			m, err := at.s.makeRow(at.k.w, i)
+			if err == nil {
+				m.Payment = &n
+			}
+			return err
 		}},
 		showFor(offerIsTalk, offerDialogueOpen("talkopen", "talk", offerTalk))[0],
 		{key: "speaker", word: "editor.towns.offer.speaker", when: offerIsTalk, show: showOfferSpeaker, set: func(at *offerAt) error {

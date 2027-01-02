@@ -10244,11 +10244,11 @@ mission list too, after the rows of `data/missions.toml` and named by its file
 (`10.alm`). The list and the campaign graph open its map as they open any
 row's. The file's name is its route: Route and Mission number are read-only,
 Move and Remove are refused, and Save writes the map and its pages and no row
-for it. An edit of its flow or party, from the graph or from Follows at once
-and Lands as on this page, adds an explicit campaign row for its map; Save
-then moves a map from the mod's root to `maps/m20.alm`, and a map under
-`maps/` keeps its name. A map of such an `.alm` name that became extended is written
-as `.almx` in its place.
+for it. An edit of its title, briefing, passage, flow or party, or of the
+payment of a tavern quest that leads to it, adds an explicit replacing row for
+its map, which Undo takes away; Save then moves a map from the mod's root to
+`maps/m20.alm`, and a map under `maps/` keeps its name. A map of such an
+`.alm` name that became extended is written as `.almx` in its place.
 
 The editor edits a mod folder in place. **Save mod** writes the editor's
 ownership record (`.editor-files.json`) into it while retaining scripts,

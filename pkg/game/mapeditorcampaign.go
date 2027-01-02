@@ -31,11 +31,8 @@ func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, e
 			if m.Off {
 				return -1, wordErr("editor.graph.err.campaign", n)
 			}
-			if m.ByFileName() {
-				w.Project.Missions[i] = mod.Mission{Mod: m.Mod, File: mod.MissionsFile, Key: s.campaignKey(w, n),
-					Kind: mod.MissionCampaign, Number: n, Map: m.Map, MapBytes: m.MapBytes}
-			}
-			return i, nil
+			_, err := s.makeRow(w, i)
+			return i, err
 		}
 	}
 	flow := s.inspector.installFlow()
@@ -63,7 +60,6 @@ func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {
 		return offers
 	}
 	w.Project.Selected = i
-	s.makeRow(w, i)
 	w.Package = modPackageSpec(w.Project.Missions[i], w.Package)
 	trial := *s
 	trial.workspace = w
@@ -148,7 +144,6 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 		return err
 	}
 	w.Project.Selected = i
-	s.makeRow(w, i)
 	w.Package = modPackageSpec(w.Project.Missions[i], pack)
 	trial := *s
 	trial.workspace = w

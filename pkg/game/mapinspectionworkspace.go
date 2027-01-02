@@ -1020,7 +1020,7 @@ func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionD
 
 // editPackageField sets the field key of the chosen mission's row in w.
 func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, value string) error {
-	if err := s.fileMissionFixed(w); err != nil {
+	if err := s.fileMissionFixed(w); err != nil && !isMissionTextKey(key) {
 		return err
 	}
 	at := s.missionSpec(w, &w.Package, value)

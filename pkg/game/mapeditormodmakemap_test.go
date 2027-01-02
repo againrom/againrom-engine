@@ -180,7 +180,9 @@ func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 	if at < 0 {
 		t.Fatal("the project holds no file-form mission 20")
 	}
-	spare.makeRow(spare.workspace, at)
+	if _, err := spare.makeRow(spare.workspace, at); err != nil {
+		t.Fatal(err)
+	}
 	if row := d.Missions[at]; row.ByFileName() || row.Kind != mod.MissionReplace || row.Number != 20 || row.Key == "" {
 		t.Fatalf("the project holds the row %+v", row)
 	}

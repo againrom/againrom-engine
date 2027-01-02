@@ -20,6 +20,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For map makers and modders
+
+- [BASE] The map editor keeps a title and a briefing typed for a mission whose map only carries the mission's number as its file name, and the payment of a tavern quest that leads to it. They were gone after Save. The mod gets a line for that mission, and Undo takes it away again.
+- [ROM1] Changing one of the game's own tavern quests in the map editor leaves its talk in the other language as the game has it. The editor wrote "Hello, traveler." there.
+
 ## 0.185.0
 
 ### For players

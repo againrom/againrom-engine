@@ -1035,9 +1035,12 @@ func (s *mapInspectionEdits) chooseWorldMission(number string) error {
 // screen, or its mission's point (setMissionPoint); a mission's field write
 // goes through it.
 func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, value string) error {
-	m := &w.Project.Missions[at]
 	if key == "map-point" {
-		return s.setMissionPoint(w, m.Number, value)
+		return s.setMissionPoint(w, w.Project.Missions[at].Number, value)
+	}
+	m, err := s.makeRow(w, at)
+	if err != nil {
+		return err
 	}
 	if !s.inspector.showsPassages() {
 		return wordErr("editor.worldmap.err.catalog")

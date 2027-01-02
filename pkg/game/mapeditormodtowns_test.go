@@ -88,6 +88,27 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 			if len(s.workspace.Project.TownRecords) != 0 {
 				t.Fatal("the town change stayed after Undo changes")
 			}
+			// A quest of the game keeps its own talk in the language not typed.
+			game, err := s.townOffers(s.workspace)
+			at := slices.IndexFunc(game.shown, func(r town.OfferRow) bool { return r.NPC == 5 && r.Topic == 30 })
+			if err != nil || at < 0 {
+				t.Fatalf("the game's quest of mission 30 is not listed: %v", err)
+			}
+			quest := townsOfferName(town.TavernTable.Key(game.shown[at]))
+			path, other := "main/text/inn/npc/npc05m30.txt", map[string]string{"en": "ru", "ru": "en"}[own]
+			setTowns(t, s, quest+"lasts", "1")
+			setTowns(t, s, quest+"talk."+own, "Typed words")
+			if _, held := talkFile(s.workspace.Project, own, path); !held {
+				t.Fatalf("the %s talk of the game's quest was not written", own)
+			}
+			if rel, held := talkFile(s.workspace.Project, other, path); held {
+				t.Fatalf("an edit in %s wrote %s: %q", own, rel, s.workspace.Project.Files[rel])
+			}
+			for range 2 {
+				if _, err := s.Undo(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			setTowns(t, s, "add", "5")
 			d := s.workspace.Project
 			if len(d.Towns) != 1 || d.Towns[0].Row.NPC != 5 || d.Towns[0].Table != town.TavernTable {

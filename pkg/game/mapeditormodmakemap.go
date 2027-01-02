@@ -216,25 +216,34 @@ func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) 
 	return nil
 }
 
-// makeRow makes the file-form mission at its row.
-func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, at int) {
+// makeRow is mission at of w for writing its fields. A mission its map file
+// alone declares gets its row first: a save keeps no field without one.
+func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, at int) (*mod.Mission, error) {
 	x, d := s.inspector, w.Project
-	if d == nil || x.mod == nil || at < 0 || at >= len(d.Missions) {
-		return
+	if d == nil || at < 0 || at >= len(d.Missions) {
+		return nil, wordErr("editor.mod.err.nomission")
+	}
+	m := &d.Missions[at]
+	if !m.ByFileName() {
+		return m, nil
+	}
+	if x.mod == nil {
+		return nil, wordErr("editor.mod.err.filemission", m.Map)
 	}
 	list, data := s.mapList(d)
-	i := mapEntryOf(list, d.Missions[at].Map)
-	if i < 0 {
-		return
-	}
-	row, err := mod.MakeMission(w.Package.ID, data, list[i], mod.Mission{}, mod.ReplaceTarget{ByName: true}, x.pageLanguage(), x.missionAnswer())
+	e, err := s.mapOf(list, m.Map)
 	if err != nil {
-		return
+		return nil, err
 	}
-	d.Missions[at] = row
-	if at == d.Selected {
+	row, err := mod.MakeMission(w.Package.ID, data, e, mod.Mission{}, mod.ReplaceTarget{ByName: true}, x.pageLanguage(), x.missionAnswer())
+	if err != nil {
+		return nil, x.mapRefusal(err, m.Map, m.Number)
+	}
+	row.MapBytes = m.MapBytes
+	if *m = row; at == d.Selected {
 		w.Package = modPackageSpec(row, w.Package)
 	}
+	return m, nil
 }
 
 // addOpenMap copies the open map into the mod as a draft no row names. While

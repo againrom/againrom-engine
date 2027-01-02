@@ -21,11 +21,11 @@ func TestModMissionSetHasOneBuilder(t *testing.T) {
 		t.Fatal(err)
 	}
 	byName := map[string][]string{
-		"pkg/game/mapeditorcampaign.go": {"campaignRow"},
-		"pkg/game/mapeditormod.go":      {"selected", "fileMissionFixed", "retainedPackageFiles"},
-		"pkg/game/mapeditormodtexts.go": {"opensMission"},
+		"pkg/game/mapeditormodmakemap.go": {"makeRow"},
+		"pkg/game/mapeditormod.go":        {"selected", "fileMissionFixed", "retainedPackageFiles"},
+		"pkg/game/mapeditormodtexts.go":   {"opensMission"},
 		// The page of a map says which mission its file's name gives it.
-		"pkg/game/mapeditormodmapplay.go": {"playFields", "anotherMission"},
+		"pkg/game/mapeditormodmapplay.go": {"playFields"},
 		"pkg/game/mapedittestplay.go":     {"testPlayAsDeclared"},
 		"cmd/starter/app.go":              {"missionLabel"},
 	}
